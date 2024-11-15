@@ -503,13 +503,22 @@ end
 """
     $(SIGNATURES)
 
-Delete negetive bvectors for Γ-point calculation.
-
-Since bvectors are symmetric, this removes half of the bvectors.
+Keep one b-vector of each pair `b`, `-b` for a Γ-point calculation, with
+twice the weight: the first of the two in the neighbor order of wannier90
+([`sort_kpb`](@ref)), which is the one wannier90 keeps, so that the stencil
+is that of its `nnkp` and `mmn` files.
 """
 function delete_shells_Γ(shells::KSpaceStencilShells)
+    translations = _w90_sorted_translations(shells.recip_lattice)
+    inv_recip_lattice = inv(shells.recip_lattice)
     bvectors = map(shells.bvectors) do bvecs  # for each shell
-        bvecs_new = filter(v -> all(v .>= 0), bvecs)
+        bvecs_frac = [inv_recip_lattice * b for b in bvecs]
+        ik_equiv, G_equiv = bvectors_to_kpb(bvecs_frac, shells.kpoints[1], shells.kpoints)
+        perm = sort_kpb(norm.(bvecs), ik_equiv, G_equiv, translations; atol = shells.atol)
+        bvecs_new = empty(bvecs)
+        for b in bvecs[perm]
+            any(c -> isapprox(c, -b; atol = shells.atol), bvecs_new) || push!(bvecs_new, b)
+        end
         if length(bvecs_new) != length(bvecs) // 2
             error("Non-symmetric bvectors for Γ-point calculation: ", bvecs)
         end

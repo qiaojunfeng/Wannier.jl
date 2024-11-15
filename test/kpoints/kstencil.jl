@@ -414,3 +414,21 @@ end
     @test kspace_stencil(recip_symmetric, kgrid, kpoints; max_shells = 200).bvectors ==
         kspace_stencil(recip_symmetric, kgrid, kpoints).bvectors
 end
+
+@testitem "kspace_stencil of a Γ-point calculation" begin
+    using LinearAlgebra
+    # the Na chain of wannier90's test-suite (`testw90_na_chain_gamma`), a
+    # 30 × 10 × 10 Å cell with the Γ point alone. A Γ-point calculation keeps
+    # one b-vector of each pair ±b, with twice the weight: the one wannier90
+    # keeps, which has negative components in the second shell
+    recip_lattice = Wannier.reciprocal_lattice(Wannier.Mat3(Diagonal([30.0, 10.0, 10.0])))
+    kstencil = Wannier.kspace_stencil(
+        recip_lattice, [1, 1, 1], [Wannier.Vec3(0.0, 0.0, 0.0)], Wannier.FirstOrderKSpaceStencil()
+    )
+    bx, by = 2π / 30, 2π / 10
+    @test kstencil.bvectors ≈ [[bx, 0, 0], [bx, by, 0], [bx, 0, by], [bx, 0, -by], [bx, -by, 0]]
+    # the weights of the `wout`
+    @test kstencil.bweights ≈ [17.731207, 1.266515, 1.266515, 1.266515, 1.266515] atol = 1.0e-6
+    # completeness, Marzari–Vanderbilt Eq. (B1), with half of the b-vectors
+    @test sum(w * b * b' for (w, b) in zip(kstencil.bweights, kstencil.bvectors)) ≈ I
+end
