@@ -81,19 +81,33 @@ Genuine fields (`model.overlaps`, `model.gauges`, `model.eigenvalues`,
 syntax. The same accessor functions are defined for `SpinModel`, so code
 written against them works unchanged for both.
 
-### InterpolationModel
+### TightBindingModel
 
-[`InterpolationModel`](@ref Wannier.InterpolationModel) is the long-lived data
-model for pointwise Wannier interpolation. Its primitive operators are a typed
-named collection on one common real-space domain; the Hamiltonian is the
-`:hamiltonian` entry rather than a special storage type. Construction from a
-`Model`, `HrDat`, or `TbDat` absorbs Wigner--Seitz or minimum-distance weights
-before evaluation.
+[`TightBindingModel`](@ref Wannier.TightBindingModel) (formerly
+`InterpolationModel`, kept as a deprecated alias) is the long-lived data model
+for real-space operators in a localized orthonormal basis. Its primitive
+operators are a typed named collection on one common real-space domain; the
+Hamiltonian is the `:hamiltonian` entry rather than a special storage type.
+Construction from a `Model`, `HrDat`, or `TbDat` absorbs Wigner--Seitz or
+minimum-distance weights before evaluation; construction from a hopping
+table, `TightBindingModel(lattice, centers, hoppings)`, gives analytic models.
+
+It is used in both directions. Wannier interpolation evaluates its operators
+at arbitrary momenta (`interpolate`). Re-Wannierization turns it back into a
+`Model` on a k mesh, `Model(tb, kgrid; bands, projections)`, with eigenvalues
+from `H(k)`, overlaps from the position operator in the Wannier90 Bloch
+convention, and Löwdin-orthonormalized projections; the symmetry-constrained
+counterpart `SymmetricModel(tb, kgrid, symops, actions; target)` builds the
+irreducible-zone data (`tight_binding_symmetry_data`) from the orbital actions
+of the magnetic group (`OrbitalAction`, `orbital_actions`,
+`TargetRepresentation`). Analytic models such as Kane--Mele therefore exercise
+the whole constrained pipeline without any DFT input (see
+`test/symmetry/kane_mele_model.jl`).
 
 The external seam stays small:
 
 ```julia
-interpolation_model = InterpolationModel(model; real_space = MinimumDistance())
+interpolation_model = TightBindingModel(model; real_space = MinimumDistance())
 result = interpolate(
     interpolation_model, kpoints, (BandEnergy(), BandVelocity())
 )
@@ -106,7 +120,7 @@ Hermitian eigendecomposition. The allocation-reusing `Wannier.interpolate!`
 implementation writes into views whose final axis is the current k-point
 batch; only the public result arrays scale with the complete request. Adding an
 observable therefore extends the recipe interface without adding fields to
-`InterpolationModel` or creating another observable-specific interpolator.
+`TightBindingModel` or creating another observable-specific interpolator.
 For example, `BandEnergy`, `BandVelocity`, `SpinExpectation`, and
 `BerryCurvature` share the Hamiltonian eigensystem. The spin recipe alone adds
 evaluation of the `:spin` primitive on the already-computed Fourier phase
@@ -123,7 +137,7 @@ construction seam prevents the generic Cartesian-tensor machinery from making
 an incorrect symmetry promise. `HamiltonianPosition` and
 `PositionHamiltonianPosition` follow the same recipe seam for the additional
 moments consumed by `OrbitalMagnetization`; the latter owns the external `uHu`
-neighbor-pair data while `InterpolationModel` stores only its packed
+neighbor-pair data while `TightBindingModel` stores only its packed
 real-space result. Symmetry construction centers these affine moments on their
 adjacent Wannier functions, applies the ordinary homogeneous polar-vector or
 rank-two-tensor projector, and restores the uncentered representation. This

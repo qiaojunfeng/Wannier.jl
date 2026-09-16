@@ -86,7 +86,7 @@ requirements(::BerryCurvature) = _ObservableRequirements(
 
 function _allocate_observable_result(
         observable::BerryCurvature,
-        model::InterpolationModel,
+        model::TightBindingModel,
         number_kpoints::Integer,
     )
     T = typeof(real(zero(eltype(model.operators.hamiltonian.coefficients))))
@@ -110,7 +110,7 @@ struct _BerryCurvatureWorkspace{T <: Complex}
     product::Matrix{T}
 end
 
-function _allocate_berry_curvature_workspace(model::InterpolationModel)
+function _allocate_berry_curvature_workspace(model::TightBindingModel)
     number_wannier = n_wannier(model)
     T = promote_type(
         eltype(model.operators.hamiltonian.coefficients),
@@ -132,7 +132,7 @@ function _allocate_berry_curvature_workspace(model::InterpolationModel)
     )
 end
 
-_allocate_observable_workspace(::BerryCurvature, model::InterpolationModel) =
+_allocate_observable_workspace(::BerryCurvature, model::TightBindingModel) =
     _allocate_berry_curvature_workspace(model)
 
 function _rotate_from_band_basis!(

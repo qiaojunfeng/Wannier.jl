@@ -6,7 +6,7 @@ function result_name end
 function requirements end
 function _allocate_observable_result end
 function _assemble_observable! end
-_allocate_observable_workspace(::Observable, ::InterpolationModel) = nothing
+_allocate_observable_workspace(::Observable, ::TightBindingModel) = nothing
 
 struct _ObservableRequirements{P <: Tuple, I <: Tuple}
     primitive_operators::P
@@ -53,7 +53,7 @@ function _derivative_operator(intermediate::Symbol)
 end
 
 function _plan_interpolation(
-        model::InterpolationModel,
+        model::TightBindingModel,
         observables::Tuple,
         number_kpoints::Integer,
     )
@@ -180,7 +180,7 @@ function _allocate_interpolation_workspace(plan::_InterpolationPlan)
 end
 
 function _allocate_interpolation_result(
-        model::InterpolationModel,
+        model::TightBindingModel,
         observables::Tuple,
         number_kpoints::Integer,
     )
@@ -283,7 +283,7 @@ final axis of every result array. A combined request shares Fourier phases,
 Hamiltonian derivatives, and eigendecompositions.
 """
 function interpolate(
-        model::InterpolationModel,
+        model::TightBindingModel,
         kpoints::AbstractVector,
         observable::Observable,
     )
@@ -291,7 +291,7 @@ function interpolate(
 end
 
 function interpolate(
-        model::InterpolationModel,
+        model::TightBindingModel,
         kpoints::AbstractVector,
         observables::Tuple,
     )

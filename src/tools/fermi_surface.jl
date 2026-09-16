@@ -21,7 +21,7 @@ Interpolate Fermi surface.
 - `--outprefix`: output prefix for bxsf. Default is `wjl`
 """
 function fermisurf(
-        model::InterpolationModel;
+        model::TightBindingModel;
         nk::Int = 50,
         dk::Float64 = -0.04,
         ef::Float64 = 0.0,

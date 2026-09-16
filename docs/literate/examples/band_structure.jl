@@ -11,7 +11,7 @@ In this tutorial, we will use Wannier interpolation to compute the band structur
 of silicon valence + conduction bands. A bit different from previous tutorials, we will
 
 1. Construct a [`Model`](@ref) by reading the `win`, `mmn`, `eig`, and `chk` files
-2. Construct an [`InterpolationModel`](@ref) from the `Model`
+2. Construct an [`TightBindingModel`](@ref) from the `Model`
 3. Request [`BandEnergy`](@ref) through [`interpolate`](@ref)
 4. Read wannier90 interpolated `band.dat` and compare with our interpolated bands
 =#
@@ -35,13 +35,13 @@ spread(model)
 # Construct the persistent interpolation model. This transforms the Hamiltonian
 # into a compact real-space representation once; subsequent observable requests
 # reuse it.
-interpolation_model = InterpolationModel(model)
+interpolation_model = TightBindingModel(model)
 
 #=
 !!! tip
 
     `Model` stores the sampled quantities needed for Wannierization, whereas
-    `InterpolationModel` stores the resulting real-space operators. Additional
+    `TightBindingModel` stores the resulting real-space operators. Additional
     physical operators can be constructed on the same real-space domain and
     evaluated together without changing either data model.
 

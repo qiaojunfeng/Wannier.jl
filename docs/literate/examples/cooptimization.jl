@@ -108,12 +108,12 @@ In our case, the projection-only WFs are `Cr:4s,3d` and `I:5s,5p` orbitals
 centered on atoms. We will use Wannier interpolation for band structures,
 and compare them with QE bands.
 
-We first construct two [`InterpolationModel`](@ref)s for the spin-up and
+We first construct two [`TightBindingModel`](@ref)s for the spin-up and
 spin-down channels. The path is supplied separately when the band energy is
 requested.
 =#
-interpolation_model_up_projection = InterpolationModel(model_up)
-interpolation_model_dn_projection = InterpolationModel(model_dn)
+interpolation_model_up_projection = TightBindingModel(model_up)
+interpolation_model_dn_projection = TightBindingModel(model_dn)
 
 # then interpolate eigenvalues
 E_up_projonly = interpolate(
@@ -181,7 +181,7 @@ spread(model_up, U_up_mlwf)
 # model and construct its real-space operators.
 model_up_mlwf = deepcopy(model_up)
 model_up_mlwf.gauges .= U_up_mlwf
-interpolation_model_up_mlwf = InterpolationModel(model_up_mlwf)
+interpolation_model_up_mlwf = TightBindingModel(model_up_mlwf)
 E_up_mlwf = interpolate(
     interpolation_model_up_mlwf, kpi, BandEnergy()
 ).band_energy
@@ -197,7 +197,7 @@ spread(model_dn, U_dn_mlwf)
 # and the interpolated bands
 model_dn_mlwf = deepcopy(model_dn)
 model_dn_mlwf.gauges .= U_dn_mlwf
-interpolation_model_dn_mlwf = InterpolationModel(model_dn_mlwf)
+interpolation_model_dn_mlwf = TightBindingModel(model_dn_mlwf)
 E_dn_mlwf = interpolate(
     interpolation_model_dn_mlwf, kpi, BandEnergy()
 ).band_energy
@@ -327,8 +327,8 @@ model_up_cooptimized = deepcopy(model_up)
 model_up_cooptimized.gauges .= U_up
 model_dn_cooptimized = deepcopy(model_dn)
 model_dn_cooptimized.gauges .= U_dn
-interpolation_model_up = InterpolationModel(model_up_cooptimized)
-interpolation_model_dn = InterpolationModel(model_dn_cooptimized)
+interpolation_model_up = TightBindingModel(model_up_cooptimized)
+interpolation_model_dn = TightBindingModel(model_dn_cooptimized)
 E_up = interpolate(interpolation_model_up, kpi, BandEnergy()).band_energy;
 E_dn = interpolate(interpolation_model_dn, kpi, BandEnergy()).band_energy;
 

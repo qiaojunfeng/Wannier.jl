@@ -20,7 +20,7 @@
         dataset"Fe_soc_coarse/Fe", dataset"Fe_soc_coarse/outputs/Fe.chk"
     )
     spin_operator = BlochOperator(read_spn(dataset"Fe_soc_coarse/Fe.spn"))
-    interpolation_model = InterpolationModel(
+    interpolation_model = TightBindingModel(
         model;
         operators = (; spin = spin_operator),
         real_space = MinimumDistance(),

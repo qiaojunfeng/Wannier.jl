@@ -45,7 +45,7 @@ function n_wannier end
 """
     n_Rvectors(::RealSpaceDomain)
     n_Rvectors(::RealSpaceOperator)
-    n_Rvectors(::InterpolationModel)
+    n_Rvectors(::TightBindingModel)
 
 Number of ``\\mathbf{R}``-vectors.
 """

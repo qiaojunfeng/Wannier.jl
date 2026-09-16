@@ -1,4 +1,4 @@
-export BlochOperator, InterpolationModel
+export BlochOperator, TightBindingModel
 export WignerSeitz, MinimumDistance
 export Even, Odd, Scalar, PolarVector, AxialVector, CartesianTensor
 export component_shape
@@ -151,7 +151,7 @@ end
     RealSpaceDomain(lattice, vectors)
 
 A canonical finite set of lattice translations shared by every primitive
-operator in an [`InterpolationModel`](@ref). `vectors` are integer fractional
+operator in an [`TightBindingModel`](@ref). `vectors` are integer fractional
 coordinates; `cartesian_vectors` are the corresponding vectors in Cartesian
 coordinates.
 """
@@ -263,7 +263,7 @@ struct WannierBasis{T <: Real}
 end
 
 """
-    InterpolationModel(model; operators = (;), real_space = MinimumDistance(),
+    TightBindingModel(model; operators = (;), real_space = MinimumDistance(),
                        symmetry = nothing)
 
 A persistent set of primitive real-space operators ready for Wannier
@@ -272,14 +272,14 @@ be reused throughout a calculation. Supplying a [`WannierSymmetry`](@ref)
 closes and projects the operators in real space during construction, after
 which ordinary Fourier evaluation is covariant at arbitrary k points.
 """
-struct InterpolationModel{C, B, D, O <: NamedTuple, S}
+struct TightBindingModel{C, B, D, O <: NamedTuple, S}
     crystal::C
     basis::B
     real_space::D
     operators::O
     symmetry::S
 
-    function InterpolationModel(
+    function TightBindingModel(
             crystal::C,
             basis::B,
             real_space::D,
@@ -291,7 +291,18 @@ struct InterpolationModel{C, B, D, O <: NamedTuple, S}
     end
 end
 
-function InterpolationModel(
+"""
+    InterpolationModel
+
+Deprecated alias of [`TightBindingModel`](@ref): the type holds real-space
+operators in a localized orthonormal basis and is used both for Wannier
+interpolation and as the input of re-Wannierization, so it is no longer named
+after one use.
+"""
+const InterpolationModel = TightBindingModel
+export InterpolationModel
+
+function TightBindingModel(
         crystal,
         basis,
         real_space::RealSpaceDomain,
@@ -328,12 +339,12 @@ function InterpolationModel(
             )
         end
     end
-    return InterpolationModel(
+    return TightBindingModel(
         crystal, basis, real_space, operators, symmetry, Val(:validated)
     )
 end
 
-n_wannier(model::InterpolationModel) = n_wannier(first(values(model.operators)))
-n_Rvectors(model::InterpolationModel) = length(model.real_space)
-CrystalBase.real_lattice(model::InterpolationModel) = model.crystal.lattice
-CrystalBase.reciprocal_lattice(model::InterpolationModel) = reciprocal_lattice(real_lattice(model))
+n_wannier(model::TightBindingModel) = n_wannier(first(values(model.operators)))
+n_Rvectors(model::TightBindingModel) = length(model.real_space)
+CrystalBase.real_lattice(model::TightBindingModel) = model.crystal.lattice
+CrystalBase.reciprocal_lattice(model::TightBindingModel) = reciprocal_lattice(real_lattice(model))

@@ -81,7 +81,7 @@ function _interpolation_model_from_w90_operators(
     basis = _wannier_basis(
         fractional_centers, number_wannier, eltype(crystal.lattice)
     )
-    return InterpolationModel(crystal, basis, domain, operators, symmetry)
+    return TightBindingModel(crystal, basis, domain, operators, symmetry)
 end
 
 function _interpolation_model_from_w90_hamiltonian(
@@ -132,7 +132,7 @@ function _tb_fractional_centers(tbdat::WannierIO.TbDat)
 end
 
 """
-    InterpolationModel(hrdat, lattice; fractional_centers, wsvec=nothing,
+    TightBindingModel(hrdat, lattice; fractional_centers, wsvec=nothing,
                        atom_positions=[], atom_labels=[])
 
 Construct a Hamiltonian interpolation model directly from Wannier90 `HrDat`
@@ -141,7 +141,7 @@ When the corresponding `WsvecDat` is supplied, its minimum-distance replicas
 are absorbed into the stored coefficients; otherwise the `hrdat` Wigner--Seitz
 degeneracies are used.
 """
-function InterpolationModel(
+function TightBindingModel(
         hrdat::WannierIO.HrDat,
         lattice::AbstractMatrix;
         fractional_centers::AbstractVector,
@@ -184,14 +184,14 @@ function BlochOperator(spn::WannierIO.Spn)
 end
 
 """
-    InterpolationModel(tbdat; fractional_centers, wsvec=nothing,
+    TightBindingModel(tbdat; fractional_centers, wsvec=nothing,
                        atom_positions=[], atom_labels=[])
 
 Construct a Hamiltonian interpolation model directly from Wannier90 `TbDat`
 file data. The lattice is read from `tbdat`; other behavior matches the
 [`HrDat`](@ref) constructor.
 """
-function InterpolationModel(
+function TightBindingModel(
         tbdat::WannierIO.TbDat;
         fractional_centers::Union{Nothing, AbstractVector} = nothing,
         wsvec::Union{Nothing, WannierIO.WsvecDat} = nothing,

@@ -2,7 +2,7 @@
     using Wannier.Datasets
 
     model = load_dataset("Si2_valence")
-    interpolation_model = InterpolationModel(
+    interpolation_model = TightBindingModel(
         model; real_space = MinimumDistance()
     )
     kpoints = [Vec3(0.1, 0.2, 0.3), Vec3(0.17, -0.08, 0.23)]
@@ -57,7 +57,7 @@
     )
     @test_throws ArgumentError interpolate(interpolation_model, kpoints, ())
 
-    no_hamiltonian = InterpolationModel(
+    no_hamiltonian = TightBindingModel(
         interpolation_model.crystal,
         interpolation_model.basis,
         interpolation_model.real_space,

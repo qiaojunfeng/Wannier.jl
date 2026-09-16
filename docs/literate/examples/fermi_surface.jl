@@ -87,7 +87,7 @@ using Spglib
 import Brillouin
 kpath = KPath(KSegment(model), 100)
 
-interpolation_model = InterpolationModel(model)
+interpolation_model = TightBindingModel(model)
 
 # interpolate band structure; E_mat is n_bands × n_kpoints
 E_mat = interpolate(

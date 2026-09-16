@@ -37,7 +37,7 @@ requirements(::SpinExpectation) = _ObservableRequirements(
 
 function _allocate_observable_result(
         observable::SpinExpectation,
-        model::InterpolationModel,
+        model::TightBindingModel,
         number_kpoints::Integer,
     )
     T = typeof(real(zero(eltype(model.operators.spin.coefficients))))

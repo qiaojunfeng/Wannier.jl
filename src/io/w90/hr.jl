@@ -5,7 +5,7 @@ export read_w90_hr, write_w90_hr
                 atom_labels=[], symmetry=nothing)
 
 Read `prefix_hr.dat` and its optional `prefix_wsvec.dat` directly into a
-Hamiltonian [`InterpolationModel`](@ref). `fractional_centers` are required
+Hamiltonian [`TightBindingModel`](@ref). `fractional_centers` are required
 because an `hr.dat` file carries no Wannier-center information.
 """
 function read_w90_hr(
@@ -17,7 +17,7 @@ function read_w90_hr(
         symmetry = nothing,
     )
     hrdat = read_w90_hr_dat(prefix * "_hr.dat")
-    return InterpolationModel(
+    return TightBindingModel(
         hrdat,
         lattice;
         fractional_centers,
@@ -31,14 +31,14 @@ end
 """
     write_w90_hr(prefix, model; write_wsvec=true)
 
-Write the Hamiltonian primitive of an [`InterpolationModel`](@ref) to
+Write the Hamiltonian primitive of an [`TightBindingModel`](@ref) to
 `prefix_hr.dat`. The packed real-space domain is written with unit
 degeneracies. By default a matching non-MDRS `prefix_wsvec.dat` records that
 already-expanded domain.
 """
 function write_w90_hr(
         prefix::AbstractString,
-        model::InterpolationModel;
+        model::TightBindingModel;
         write_wsvec::Bool = true,
     )
     haskey(model.operators, :hamiltonian) ||

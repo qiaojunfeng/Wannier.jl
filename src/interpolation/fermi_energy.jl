@@ -255,7 +255,7 @@ function AdaptiveKgrid(kpoints::AbstractVector, eigenvalues::AbstractVector)
 end
 
 function _interpolated_band_energy(
-        model::InterpolationModel,
+        model::TightBindingModel,
         kpoints::AbstractVector,
     )
     energy = interpolate(model, kpoints, BandEnergy()).band_energy
@@ -270,7 +270,7 @@ Compute Fermi energy by recursively refining the kgrid when interpolating the Ha
 """
 function compute_fermi_energy(
         kgrid::AbstractVector,
-        model::InterpolationModel,
+        model::TightBindingModel,
         n_electrons::Real,
         kBT::Real,
         smearing::SmearingFunction;
@@ -310,7 +310,7 @@ Compute Fermi energy by recursively refining the kgrid when interpolating the Ha
 """
 function compute_fermi_energy!(
         adpt_kgrid::AdaptiveKgrid,
-        model::InterpolationModel,
+        model::TightBindingModel,
         n_electrons::Real,
         kBT::Real,
         smearing::SmearingFunction;

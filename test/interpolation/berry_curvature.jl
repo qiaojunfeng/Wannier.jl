@@ -25,7 +25,7 @@
     deleteat!(kpoints, ik_H)
     @test all(norm.(kpoints - ref_kpt.kpoints) .< 1.0e-6)
 
-    interpolation_model = InterpolationModel(
+    interpolation_model = TightBindingModel(
         model;
         operators = (;
             berry_connection = BerryConnection(; imlog_diag = false),

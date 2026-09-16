@@ -8,7 +8,7 @@ component_shape(::_BerryConnectionLaw) = (3,)
     BerryConnection(; imlog_diag = true, force_hermiticity = true)
 
 Construction recipe for the finite-difference Wannier-gauge Berry connection.
-Supply it as the `:berry_connection` entry of `InterpolationModel(...;
+Supply it as the `:berry_connection` entry of `TightBindingModel(...;
 operators = ...)`. `imlog_diag` and `force_hermiticity` have the same meaning as
 in [`compute_berry_connection_kspace`](@ref).
 

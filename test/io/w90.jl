@@ -154,7 +154,7 @@ end
         dataset"Fe_soc_coarse/Fe",
         dataset"Fe_soc_coarse/outputs/Fe.chk",
     )
-    reference = InterpolationModel(
+    reference = TightBindingModel(
         source_model;
         operators = (;
             spin = BlochOperator(read_spn(dataset"Fe_soc_coarse/Fe.spn")),

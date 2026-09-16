@@ -167,12 +167,12 @@ kpath = Wannier.generate_kpath(
 kpi = Wannier.generate_w90_kpoint_path(kpath)
 
 model.gauges .= U;
-interpolation_model = InterpolationModel(model)
+interpolation_model = TightBindingModel(model)
 E = interpolate(interpolation_model, kpi, BandEnergy()).band_energy
 
 # and top valence band,
 model_val.gauges .= U4;
-interpolation_model_val = InterpolationModel(model_val)
+interpolation_model_val = TightBindingModel(model_val)
 E_val = interpolate(interpolation_model_val, kpi, BandEnergy()).band_energy
 # and plot the band structure
 P = plot_band_diff(kpi, E, E_val)
@@ -208,7 +208,7 @@ model_top.gauges .= U_top;
 U_top2 = localize(model_top)
 spread(model_top, U_top2)
 # and band interpolation
-interpolation_model_top = InterpolationModel(model_top)
+interpolation_model_top = TightBindingModel(model_top)
 E_top = interpolate(interpolation_model_top, kpi, BandEnergy()).band_energy
 # and compare
 P = plot_band_diff(kpi, E, E_top)

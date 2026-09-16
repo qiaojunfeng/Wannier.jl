@@ -3,7 +3,7 @@
     model = read_w90_with_chk(
         dataset"Si2_valence/Si2_valence", dataset"Si2_valence/outputs/Si2_valence.chk.fmt"
     )
-    interpolation_model = InterpolationModel(model)
+    interpolation_model = TightBindingModel(model)
     kgrid = [12, 12, 12]
 
     εF = Wannier.compute_fermi_energy(
@@ -17,7 +17,7 @@ end
     using Wannier.Datasets
     model = load_dataset("graphene_coarse"; prefix = "graphene")
     model.gauges .= read_amn(dataset"graphene_coarse/outputs/graphene.dis.amn").A
-    interpolation_model = InterpolationModel(model)
+    interpolation_model = TightBindingModel(model)
     # on purposely choose 5x5x1 since this grid skips the K point, and
     # a simple Fermi energy search would fail.
     kgrid = [5, 5, 1]

@@ -1,10 +1,10 @@
-@testitem "InterpolationModel Wigner-Seitz bands" begin
+@testitem "TightBindingModel Wigner-Seitz bands" begin
     using Wannier.Datasets
 
     model = read_w90_with_chk(
         dataset"Si2_valence/Si2_valence", dataset"Si2_valence/outputs/Si2_valence.chk.fmt"
     )
-    interpolation_model = InterpolationModel(model; real_space = WignerSeitz())
+    interpolation_model = TightBindingModel(model; real_space = WignerSeitz())
 
     @test keys(interpolation_model.operators) == (:hamiltonian,)
     @test issorted(interpolation_model.real_space.vectors; by = Tuple)
@@ -43,7 +43,7 @@
     @test length(bands.path_coordinate) == length(path)
 end
 
-@testitem "InterpolationModel minimum-distance bands and tensor storage" begin
+@testitem "TightBindingModel minimum-distance bands and tensor storage" begin
     using Wannier.Datasets
     using LinearAlgebra: Diagonal
 
@@ -60,7 +60,7 @@ end
     test_vector = BlochOperator(
         vector_values; law = PolarVector(time_reversal = Even()), hermitian = true
     )
-    interpolation_model = InterpolationModel(
+    interpolation_model = TightBindingModel(
         model; operators = (; test_vector), real_space = MinimumDistance()
     )
 
@@ -100,7 +100,7 @@ end
     )
 end
 
-@testitem "InterpolationModel operator validation" begin
+@testitem "TightBindingModel operator validation" begin
     using Wannier.Datasets
 
     model = load_dataset("Si2_valence")
@@ -111,7 +111,7 @@ end
     explicit_hamiltonian = BlochOperator(
         model.eigenvalues; law = scalar_even, hermitian = true
     )
-    interpolation_model = InterpolationModel(
+    interpolation_model = TightBindingModel(
         model;
         operators = (; explicit_hamiltonian),
         real_space = WignerSeitz(),
@@ -129,7 +129,7 @@ end
     @test occursin("explicit transformation law", sprint(showerror, missing_law_error))
 
     untyped_operator_error = try
-        InterpolationModel(model; operators = (; spin = zeros(number_bands, number_kpoints)))
+        TightBindingModel(model; operators = (; spin = zeros(number_bands, number_kpoints)))
         nothing
     catch error
         error
@@ -144,7 +144,7 @@ end
         hermitian = true,
     )
     band_dimension_error = try
-        InterpolationModel(model; operators = (; wrong_band_dimension))
+        TightBindingModel(model; operators = (; wrong_band_dimension))
         nothing
     catch error
         error
@@ -159,7 +159,7 @@ end
         hermitian = true,
     )
     component_error = try
-        InterpolationModel(model; operators = (; wrong_components))
+        TightBindingModel(model; operators = (; wrong_components))
         nothing
     catch error
         error
@@ -168,7 +168,7 @@ end
     @test occursin(":wrong_components", sprint(showerror, component_error))
     @test occursin("requires (3,)", sprint(showerror, component_error))
 
-    energy_model = InterpolationModel(model)
+    energy_model = TightBindingModel(model)
     dependency_error = try
         interpolate(energy_model, [Vec3(0.1, 0.2, 0.3)], SpinExpectation())
         nothing
@@ -203,8 +203,8 @@ end
         hrdat = read_w90_hr_dat(prefix * "_hr.dat")
         wsvec = read_w90_wsvec_dat(prefix * "_wsvec.dat")
 
-        from_tb = InterpolationModel(tbdat; fractional_centers, wsvec)
-        from_hr = InterpolationModel(
+        from_tb = TightBindingModel(tbdat; fractional_centers, wsvec)
+        from_hr = TightBindingModel(
             hrdat, source_model.lattice; fractional_centers, wsvec
         )
         @test from_tb.real_space.vectors == from_hr.real_space.vectors

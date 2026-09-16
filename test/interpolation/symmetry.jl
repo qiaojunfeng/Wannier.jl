@@ -38,8 +38,8 @@
         frozen,
     )
 
-    raw_model = InterpolationModel(model; real_space = WignerSeitz())
-    closed_model = InterpolationModel(
+    raw_model = TightBindingModel(model; real_space = WignerSeitz())
+    closed_model = TightBindingModel(
         model;
         real_space = WignerSeitz(),
         symmetry = constraint.wannier_symmetry,
@@ -132,12 +132,12 @@
     domain = Wannier.RealSpaceDomain(model.lattice, vectors)
     Random.seed!(1234)
 
-    raw_connection_model = InterpolationModel(
+    raw_connection_model = TightBindingModel(
         model;
         operators = (; berry_connection = BerryConnection()),
         real_space = WignerSeitz(),
     )
-    closed_connection_model = InterpolationModel(
+    closed_connection_model = TightBindingModel(
         model;
         operators = (; berry_connection = BerryConnection()),
         real_space = WignerSeitz(),
@@ -204,7 +204,7 @@
         closed_connection_model.real_space;
         hermitian = true,
     )
-    centered_connection_model = InterpolationModel(
+    centered_connection_model = TightBindingModel(
         closed_connection_model.crystal,
         closed_connection_model.basis,
         closed_connection_model.real_space,
@@ -222,7 +222,7 @@
                 _ in 1:Wannier.n_bvectors(model)
         ]
     end
-    closed_moment_model = InterpolationModel(
+    closed_moment_model = TightBindingModel(
         model;
         operators = (;
             berry_connection = BerryConnection(),
@@ -255,7 +255,7 @@
         law = PolarVector(time_reversal = Even()),
         hermitian = false,
     )
-    multi_operator_model = InterpolationModel(
+    multi_operator_model = TightBindingModel(
         model;
         operators = (; test_vector = vector_operator),
         real_space = WignerSeitz(),
@@ -297,7 +297,7 @@
         closed_operator = Wannier.RealSpaceOperator(
             closed_coefficients, law, component_domain; hermitian = false
         )
-        component_model = InterpolationModel(
+        component_model = TightBindingModel(
             closed_model.crystal,
             closed_model.basis,
             component_domain,
@@ -426,7 +426,7 @@
             :hamiltonian_position => centered_position_operator,
             :position_hamiltonian_position => centered_second_operator,
         )
-        moment_model = InterpolationModel(
+        moment_model = TightBindingModel(
             closed_model.crystal,
             closed_model.basis,
             closed_domain,

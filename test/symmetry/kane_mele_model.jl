@@ -1,0 +1,195 @@
+# Analytic Kane–Mele model as a test fixture for the tight-binding builders.
+# A copy of this file lives in the WannierDatasets `KaneMele_model/examples`
+# folder so that the paper's table script runs without the test tree.
+#
+# H = t Σ_<ij> c†_i c_j + i λ_SO Σ_<<ij>> ν_ij c†_i s_z c_j + λ_v Σ_i ξ_i c†_i c_i,
+# ξ = +1 on A, −1 on B. Lattice a₁ = a(1,0,0), a₂ = a(−1/2, √3/2, 0), a₃ = (0,0,c)
+# (vacuum axis); A at (1/3, 2/3, 0), B at (2/3, 1/3, 0); basis A↑, A↓, B↑, B↓.
+# Point operations about the hexagon center (0,0,0). Topological (Z₂) for
+# |λ_v| < 3√3 λ_SO. Since ξ_A = +1 the trivial phase has B-like occupied bands.
+using LinearAlgebra
+using Wannier.StaticArrays: SMatrix
+using Wannier
+using WannierIO: SymOp
+
+"""Parameters of the Kane–Mele model; instantiate with `TightBindingModel(km)`."""
+struct KaneMeleModel{T <: Real}
+    t::T
+    λ_SO::T
+    λ_v::T
+    a::T
+    c::T
+end
+KaneMeleModel(; t = 1.0, λ_SO = 0.06, λ_v = 0.5, a = 1.0, c = 30.0) =
+    KaneMeleModel(promote(float(t), float(λ_SO), float(λ_v), float(a), float(c))...)
+
+const KM_SITES = (Wannier.Vec3(1 / 3, 2 / 3, 0.0), Wannier.Vec3(2 / 3, 1 / 3, 0.0))
+const KM_XI = (1, -1)
+const KM_TREV = SMatrix{2, 2, ComplexF64}(0, -1, 1, 0)   # Θ = Trev K, Trev = [0 1; -1 0]
+
+km_lattice(km::KaneMeleModel) = Wannier.Mat3([km.a -km.a / 2 0; 0 km.a * sqrt(3) / 2 0; 0 0 km.c])
+km_centers() = [KM_SITES[1], KM_SITES[1], KM_SITES[2], KM_SITES[2]]
+
+"""Hopping table `H(R)[α-block, β-block] = ⟨0α|H|Rβ⟩` (2×2 spin blocks)."""
+function km_hoppings(km::KaneMeleModel)
+    lat = km_lattice(km)
+    cart(α, R) = lat * (KM_SITES[α] + R)
+    dnn = km.a / sqrt(3)
+    id2 = SMatrix{2, 2, ComplexF64}(I)
+    sz = SMatrix{2, 2, ComplexF64}(1, 0, 0, -1)
+    Rs = [Wannier.Vec3{Int}(i, j, 0) for i in -2:2 for j in -2:2]
+    table = Dict{Wannier.Vec3{Int}, Matrix{ComplexF64}}()
+    add!(α, β, R, T) = begin
+        H = get!(table, R, zeros(ComplexF64, 4, 4))
+        H[(2α - 1):(2α), (2β - 1):(2β)] .+= T
+    end
+    for α in 1:2, β in 1:2, R in Rs
+        (α == β && iszero(R)) && continue
+        d = cart(β, R) - cart(α, Wannier.Vec3{Int}(0, 0, 0))
+        if α != β && isapprox(norm(d), dnn; atol = 1.0e-8)
+            add!(α, β, R, km.t * id2)
+        elseif α == β && isapprox(norm(d), km.a; atol = 1.0e-8)
+            γ = 3 - α
+            ri = cart(α, Wannier.Vec3{Int}(0, 0, 0))
+            rj = cart(β, R)
+            ν = 0
+            for Rk in Rs
+                rk = cart(γ, Rk)
+                if isapprox(norm(rk - ri), dnn; atol = 1.0e-8) && isapprox(norm(rk - rj), dnn; atol = 1.0e-8)
+                    d1 = rk - rj
+                    d2 = ri - rk
+                    ν = sign(d1[1] * d2[2] - d1[2] * d2[1]) > 0 ? 1 : -1
+                    break
+                end
+            end
+            ν == 0 && error("no common neighbor for next-nearest pair")
+            add!(α, β, R, im * km.λ_SO * ν * sz)
+        end
+    end
+    for α in 1:2
+        add!(α, α, Wannier.Vec3{Int}(0, 0, 0), km.λ_v * KM_XI[α] * id2)
+    end
+    return table
+end
+
+Wannier.TightBindingModel(km::KaneMeleModel) = TightBindingModel(
+    km_lattice(km), km_centers(), km_hoppings(km);
+    atom_positions = collect(KM_SITES), atom_labels = ["A", "B"],
+)
+
+# ---------------------------------------------------------------------------
+# Symmetry operations: (W, u) pairs, u the SU(2) lift (exp(−iθσ_z/2) for
+# rotations, −i n·σ for a mirror with in-plane normal n); closure by products.
+# ---------------------------------------------------------------------------
+function km_point_group(group::Symbol)
+    W6 = Wannier.Mat3{Int}([1 -1 0; 1 0 0; 0 0 1])
+    u6 = SMatrix{2, 2, ComplexF64}(exp(-im * π / 6), 0, 0, exp(im * π / 6))
+    Wm = Wannier.Mat3{Int}([-1 1 0; 0 1 0; 0 0 1])
+    um = SMatrix{2, 2, ComplexF64}(0, -im, -im, 0)   # −i σ_x
+    gens = if group == :p6mm
+        [(W6, u6), (Wm, um)]
+    elseif group == :p3m1
+        [(W6 * W6, u6 * u6), (Wm, um)]
+    elseif group == :pm
+        [(Wm, um)]
+    elseif group == :p1
+        Tuple{Wannier.Mat3{Int}, SMatrix{2, 2, ComplexF64}}[]
+    else
+        throw(ArgumentError("group must be :p6mm, :p3m1, :pm, or :p1, got $group"))
+    end
+    ops = [(Wannier.Mat3{Int}(I), SMatrix{2, 2, ComplexF64}(I))]
+    changed = true
+    while changed
+        changed = false
+        for (W, u) in copy(ops), (Wg, ug) in gens
+            Wn, un = W * Wg, u * ug
+            if !any(o -> o[1] == Wn, ops)
+                push!(ops, (Wn, un))
+                changed = true
+            end
+        end
+    end
+    return ops
+end
+
+"""`SymOp` list of `group × {E, Θ}` (or `group` alone), in the `read_isym` convention."""
+function km_symops(group::Symbol; time_reversal::Bool = true)
+    pg = km_point_group(group)
+    n = length(pg)
+    ops = SymOp[]
+    v0 = Wannier.Vec3(0.0, 0.0, 0.0)
+    for trev in (time_reversal ? (false, true) : (false,)), (i, (W, u)) in enumerate(pg)
+        Wk = Wannier.Mat3{Int}(round.(Int, transpose(inv(Matrix{Float64}(W)))))
+        Winv = Wannier.Mat3{Int}(round.(Int, inv(Matrix{Float64}(W))))
+        iinv = findfirst(o -> o[1] == Winv, pg)
+        isym = i + (trev ? n : 0)
+        isym_inv = iinv + (trev ? n : 0)
+        push!(ops, SymOp((trev ? "T*" : "") * "W=" * string(vec(W[1:2, 1:2])), W, v0, Wk, trev, u, isym, isym_inv))
+    end
+    return ops
+end
+
+"""Faithful 2×2 spin matrix part of the operation (`Trev·conj(u)` for antiunitary ones)."""
+km_spin_matrix(op::SymOp) = op.time_reversal ? KM_TREV * conj.(op.u) : SMatrix{2, 2, ComplexF64}(op.u)
+
+km_orbital_actions(symops) = orbital_actions(symops, km_centers(), (op, site) -> km_spin_matrix(op))
+
+# ---------------------------------------------------------------------------
+# Targets: Kramers pair on A (basis orbitals 1:2), on B (3:4), or at the
+# hexagon center (symmetric combination of the six surrounding orbitals).
+# ---------------------------------------------------------------------------
+const KM_CENTER_CORNERS = [
+    (1, Wannier.Vec3{Int}(0, 0, 0)), (1, Wannier.Vec3{Int}(0, -1, 0)), (1, Wannier.Vec3{Int}(-1, -1, 0)),
+    (2, Wannier.Vec3{Int}(0, 0, 0)), (2, Wannier.Vec3{Int}(-1, 0, 0)), (2, Wannier.Vec3{Int}(-1, -1, 0)),
+]
+
+"""Trial coefficients (4 × 2) of the hexagon-center pair at `k`, Wannier90 Bloch convention."""
+function km_center_trial(k)
+    T = zeros(ComplexF64, 4, 2)
+    for (α, R) in KM_CENTER_CORNERS, s in 1:2
+        T[2α - 2 + s, s] += exp(-2π * im * dot(k, R))
+    end
+    return T ./ sqrt(length(KM_CENTER_CORNERS))
+end
+
+function km_target(target::Symbol)
+    target == :A && return (target = 1:2, projections = 1:2)
+    target == :B && return (target = 3:4, projections = 3:4)
+    target == :center && return (
+        target = TargetRepresentation([Wannier.Vec3(0.0, 0.0, 0.0), Wannier.Vec3(0.0, 0.0, 0.0)], km_spin_matrix),
+        projections = km_center_trial,
+    )
+    throw(ArgumentError("target must be :A, :B or :center, got $target"))
+end
+
+"""
+    kane_mele_symmetric_model(N; t, λ_SO, λ_v, a, c, target, group, time_reversal)
+
+Symmetry-reduced in-memory dataset of the Kane–Mele model on an `N × N × 1`
+mesh: returns `(model, sm, sc, isym)`. `group` is `:p3m1`, `:p6mm`, `:pm`,
+`:p1`, or `:auto` (`:p6mm` for `λ_v = 0`, else `:p3m1`).
+"""
+function kane_mele_symmetric_model(
+        N::Integer; t = 1.0, λ_SO = 0.06, λ_v = 0.5, a = 1.0, c = 30.0,
+        target::Symbol = :A, group::Symbol = :auto, time_reversal::Bool = true,
+    )
+    km = KaneMeleModel(; t, λ_SO, λ_v, a, c)
+    group == :auto && (group = iszero(km.λ_v) ? :p6mm : :p3m1)
+    target in (:A, :B) && group == :p6mm &&
+        throw(ArgumentError("target $target is a single site only without C6; use group = :p3m1, :pm, :p1, or target = :center"))
+    tb = TightBindingModel(km)
+    symops = km_symops(group; time_reversal)
+    data = kane_mele_symmetry_data(km, N, symops, target)
+    sm = SymmetricModel(tb, data)
+    return sm.model, sm, sm.constraint, data.isym
+end
+
+function kane_mele_symmetry_data(km::KaneMeleModel, N::Integer, symops, target::Symbol)
+    tb = TightBindingModel(km)
+    tgt = km_target(target)
+    return tight_binding_symmetry_data(
+        tb, [N, N, 1], symops, km_orbital_actions(symops);
+        bands = 1:2, target = tgt.target, projections = tgt.projections,
+        header = "Kane-Mele, $(length(symops)) operations, N = $N",
+    )
+end

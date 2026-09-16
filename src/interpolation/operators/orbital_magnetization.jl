@@ -12,7 +12,7 @@ component_shape(::_PositionHamiltonianPositionLaw) = (3, 3)
 Construct the Wannier-gauge matrix elements
 ``\\langle\\mathbf{0}m|H(\\mathbf{r}-\\mathbf{R})|\\mathbf{R}n\\rangle``
 needed by [`OrbitalMagnetization`](@ref). Supply the recipe as the
-`:hamiltonian_position` entry of `InterpolationModel(...; operators = ...)`.
+`:hamiltonian_position` entry of `TightBindingModel(...; operators = ...)`.
 """
 struct HamiltonianPosition end
 
@@ -78,7 +78,7 @@ Construct the Wannier-gauge matrix elements
 ``\\langle\\mathbf{0}m|r_\\alpha H(r_\\beta-R_\\beta)|\\mathbf{R}n\\rangle``
 needed by [`OrbitalMagnetization`](@ref). `uHu` is the neighbor-pair matrix
 returned as `read_uHu(path).uHu`. Supply the recipe as the
-`:position_hamiltonian_position` entry of `InterpolationModel(...;
+`:position_hamiltonian_position` entry of `TightBindingModel(...;
 operators = ...)`.
 """
 struct PositionHamiltonianPosition{U}

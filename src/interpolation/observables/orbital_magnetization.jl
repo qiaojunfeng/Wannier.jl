@@ -43,7 +43,7 @@ requirements(::OrbitalMagnetization) = _ObservableRequirements(
 
 function _allocate_observable_result(
         ::OrbitalMagnetization,
-        model::InterpolationModel,
+        model::TightBindingModel,
         number_kpoints::Integer,
     )
     T = typeof(real(zero(eltype(model.operators.hamiltonian.coefficients))))
@@ -58,7 +58,7 @@ end
 
 function _allocate_observable_workspace(
         ::OrbitalMagnetization,
-        model::InterpolationModel,
+        model::TightBindingModel,
     )
     number_wannier = n_wannier(model)
     berry = _allocate_berry_curvature_workspace(model)

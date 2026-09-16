@@ -3,7 +3,7 @@
     model = read_w90_with_chk(
         dataset"Si2_valence/Si2_valence", dataset"Si2_valence/outputs/Si2_valence.chk.fmt"
     )
-    interpolation_model = InterpolationModel(
+    interpolation_model = TightBindingModel(
         model;
         operators = (;
             berry_connection = BerryConnection(; force_hermiticity = false),

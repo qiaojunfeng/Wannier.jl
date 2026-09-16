@@ -5,10 +5,10 @@ CurrentModule = Wannier
 ```
 
 Wannier interpolation starts by constructing one persistent
-[`InterpolationModel`](@ref):
+[`TightBindingModel`](@ref):
 
 ```julia
-interpolation_model = InterpolationModel(
+interpolation_model = TightBindingModel(
     model;
     real_space = MinimumDistance(),
 )
@@ -28,7 +28,7 @@ evaluation:
 
 | Task | Interface |
 |:-----|:----------|
-| Construct from a Wannier model | `InterpolationModel(model; operators, real_space, symmetry)` |
+| Construct from a Wannier model | `TightBindingModel(model; operators, real_space, symmetry)` |
 | Construct from Wannier90 real-space data | `read_w90_hr`, `read_w90_tb`, or `read_w90_tb_chk_spn` |
 | Evaluate one or several observables | `interpolate(interpolation_model, kpoints, observable_or_tuple)` |
 | Retain labeled path metadata | `band_structure(interpolation_model, kpath)` |
@@ -110,7 +110,7 @@ Wigner--Seitz selection. Scheme-specific degeneracies and replica translations
 are absorbed during construction; evaluation uses one ordinary Fourier sum on
 the resulting [`RealSpaceDomain`](@ref).
 
-Every primitive operator in an `InterpolationModel` uses the same domain. Its
+Every primitive operator in an `TightBindingModel` uses the same domain. Its
 coefficients have the layout
 
 ```text
@@ -128,7 +128,7 @@ constructor:
 
 ```julia
 symmetry = WannierSymmetry(isym, fractional_centers)
-interpolation_model = InterpolationModel(
+interpolation_model = TightBindingModel(
     model;
     real_space = MinimumDistance(),
     symmetry,
@@ -171,8 +171,8 @@ infer fractional Wannier centers from the diagonal `R = 0` position elements.
 `hr.dat` contains no position data, so its reader requires explicit centers.
 The file degeneracies and minimum-distance translations are absorbed directly
 into the common `RealSpaceDomain` representation during construction. The
-lower-level `InterpolationModel(::HrDat, ...)` and
-`InterpolationModel(::TbDat, ...)` adapters remain available when the data
+lower-level `TightBindingModel(::HrDat, ...)` and
+`TightBindingModel(::TbDat, ...)` adapters remain available when the data
 have already been parsed.
 
 Writers consume the common model as well:
@@ -199,7 +199,7 @@ spin = BlochOperator(
     hermitian = true,
 )
 
-interpolation_model = InterpolationModel(
+interpolation_model = TightBindingModel(
     model;
     operators = (; spin),
     real_space = MinimumDistance(),
@@ -268,7 +268,7 @@ The finite-difference Wannier-gauge Berry connection is constructed directly
 from the model overlaps and gauges:
 
 ```julia
-interpolation_model = InterpolationModel(
+interpolation_model = TightBindingModel(
     model;
     operators = (;
         berry_connection = BerryConnection(; imlog_diag = false),
@@ -316,7 +316,7 @@ moments derived from a Wannier90 `uHu` file:
 
 ```julia
 uHu = read_uHu(prefix * ".uHu").uHu
-interpolation_model = InterpolationModel(
+interpolation_model = TightBindingModel(
     model;
     operators = (;
         berry_connection = BerryConnection(; imlog_diag = false),
@@ -365,4 +365,4 @@ Pages = [
 
 The former operator-specific real-space containers and interpolator wrappers
 have been removed. All supported pointwise physical quantities use
-`InterpolationModel`, observable recipes, and `interpolate`.
+`TightBindingModel`, observable recipes, and `interpolate`.

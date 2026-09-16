@@ -6,7 +6,7 @@ CurrentModule = Wannier
 
 Wannier interpolation represents a smooth, lattice-periodic Bloch-space
 operator by a finite set of real-space matrix elements. In Wannier.jl,
-[`InterpolationModel`](@ref) owns these matrix elements and [`interpolate`](@ref)
+[`TightBindingModel`](@ref) owns these matrix elements and [`interpolate`](@ref)
 is the single pointwise evaluation interface.
 
 ## From the sampled mesh to real space
@@ -44,8 +44,8 @@ latter usually reduces phase errors for off-mesh interpolation. Both schemes
 are construction choices:
 
 ```julia
-ws_model = InterpolationModel(model; real_space = WignerSeitz())
-md_model = InterpolationModel(model; real_space = MinimumDistance())
+ws_model = TightBindingModel(model; real_space = WignerSeitz())
+md_model = TightBindingModel(model; real_space = MinimumDistance())
 ```
 
 All primitive operators in an interpolation model are remapped onto one common
@@ -89,7 +89,7 @@ The planner computes these derivative sums only for observables that need them.
 
 ## Symmetry-preserving construction
 
-Supplying `symmetry` to [`InterpolationModel`](@ref) is a strong guarantee. At
+Supplying `symmetry` to [`TightBindingModel`](@ref) is a strong guarantee. At
 construction time, the real-space support is closed under the symmetry group
 and Hermitian conjugation, and each coefficient orbit is projected according
 to the operator's scalar, vector, or tensor transformation law. Ordinary

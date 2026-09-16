@@ -123,7 +123,7 @@
         [1.0 0.5 0.0; 0.0 sqrt(3) / 2 0.0; 0.0 0.0 3.0]
     )
     graphene_like_model = synthetic_model(hexagonal_lattice, (3, 3, 1))
-    graphene_like_interpolation = InterpolationModel(
+    graphene_like_interpolation = TightBindingModel(
         graphene_like_model; real_space = WignerSeitz(), symmetry = d3
     )
     k_corner = Vec3(2 / 3, 1 / 3, 0.0)
@@ -152,7 +152,7 @@
         inverses = [1, 2],
     )
     spinful_model = synthetic_model(Wannier.Mat3{Float64}(I), (3, 3, 3))
-    spinful_interpolation = InterpolationModel(
+    spinful_interpolation = TightBindingModel(
         spinful_model; real_space = WignerSeitz(), symmetry = kramers_symmetry
     )
     time_reversal_invariant_momenta = [

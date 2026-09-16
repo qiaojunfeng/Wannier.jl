@@ -155,17 +155,17 @@ kpath = KPath(kseg, 100)
 kpoints = collect(kpath)
 
 # the valence + conduction,
-interpolation_model = InterpolationModel(model)
+interpolation_model = TightBindingModel(model)
 E_mat = interpolate(interpolation_model, kpoints, BandEnergy()).band_energy
 E = collect.(eachcol(E_mat))
 
 # the valence,
-interpolation_model_v = InterpolationModel(model_v)
+interpolation_model_v = TightBindingModel(model_v)
 Ev_mat = interpolate(interpolation_model_v, kpoints, BandEnergy()).band_energy
 Ev = collect.(eachcol(Ev_mat))
 
 # the conduction,
-interpolation_model_c = InterpolationModel(model_c)
+interpolation_model_c = TightBindingModel(model_c)
 Ec_mat = interpolate(interpolation_model_c, kpoints, BandEnergy()).band_energy
 Ec = collect.(eachcol(Ec_mat))
 

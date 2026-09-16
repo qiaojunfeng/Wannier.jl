@@ -608,7 +608,7 @@ function _project_operator_at_kpoint(
 end
 
 function _symmetry_covariance_residual(
-        model::InterpolationModel,
+        model::TightBindingModel,
         operator_name::Symbol,
         kpoints::AbstractVector,
     )

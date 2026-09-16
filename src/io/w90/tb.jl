@@ -10,7 +10,7 @@ end
                 atom_labels=[], symmetry=nothing)
 
 Read `prefix_tb.dat` and its optional `prefix_wsvec.dat` directly into an
-[`InterpolationModel`](@ref). The model contains both `:hamiltonian` and
+[`TightBindingModel`](@ref). The model contains both `:hamiltonian` and
 `:berry_connection` primitive operators. If `fractional_centers` is omitted,
 the centers are inferred from the diagonal `R = 0` position matrix elements.
 """
@@ -22,7 +22,7 @@ function read_w90_tb(
         symmetry = nothing,
     )
     tbdat = read_w90_tb_dat(prefix * "_tb.dat")
-    return InterpolationModel(
+    return TightBindingModel(
         tbdat;
         fractional_centers,
         wsvec = _read_optional_wsvec(prefix),
@@ -36,13 +36,13 @@ end
     write_w90_tb(prefix, model; write_wsvec=true)
 
 Write the Hamiltonian and Berry-connection primitives of an
-[`InterpolationModel`](@ref) to `prefix_tb.dat`. The packed real-space domain
+[`TightBindingModel`](@ref) to `prefix_tb.dat`. The packed real-space domain
 is written with unit degeneracies. By default a matching non-MDRS
 `prefix_wsvec.dat` records that already-expanded domain.
 """
 function write_w90_tb(
         prefix::AbstractString,
-        model::InterpolationModel;
+        model::TightBindingModel;
         write_wsvec::Bool = true,
     )
     haskey(model.operators, :hamiltonian) ||

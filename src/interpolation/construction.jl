@@ -178,7 +178,7 @@ function _wannier_basis(fractional_centers, number_wannier::Integer, ::Type{T}) 
     return WannierBasis{T}(Vector{Vec3{T}}(fractional_centers))
 end
 
-function InterpolationModel(
+function TightBindingModel(
         model::Model;
         operators::NamedTuple = (;),
         real_space::RealSpaceScheme = MinimumDistance(),
@@ -258,5 +258,5 @@ function InterpolationModel(
     basis = _wannier_basis(
         fractional_centers, n_wannier(model), eltype(crystal.lattice)
     )
-    return InterpolationModel(crystal, basis, domain, operator_tuple, symmetry)
+    return TightBindingModel(crystal, basis, domain, operator_tuple, symmetry)
 end

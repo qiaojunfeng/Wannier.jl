@@ -2,7 +2,7 @@ const _DEFAULT_INTERPOLATION_MEMORY = 64 * 1024 * 1024
 const _MAXIMUM_INTERPOLATION_BATCH = 4096
 
 function _interpolation_batch_size(
-        model::InterpolationModel,
+        model::TightBindingModel,
         number_kpoints::Integer;
         operator_names::Tuple = (:hamiltonian,),
         derivative_operator_names::Tuple = (),

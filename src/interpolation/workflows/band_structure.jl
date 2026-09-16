@@ -17,7 +17,7 @@ Base.length(bands::BandStructure) = length(bands.kpoints)
 Interpolate the band energy along a `KPath`, retaining its linear path
 coordinate and high-symmetry labels.
 """
-function band_structure(model::InterpolationModel, kpath::KPath)
+function band_structure(model::TightBindingModel, kpath::KPath)
     path_coordinate, symmetry_point_indices, symmetry_point_labels = linear_path(kpath)
     result = interpolate(model, kpath.points, BandEnergy())
     return BandStructure(

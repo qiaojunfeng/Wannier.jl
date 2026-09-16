@@ -163,7 +163,7 @@ ef = 4.6459
 win = read_win(dataset"CuBr2/CuBr2.win")
 kpath = Wannier.get_kpath(win.unit_cell, win.kpoint_path)
 
-interpolation_model = InterpolationModel(model)
+interpolation_model = TightBindingModel(model)
 
 # interpolate band structure
 # the QE bands use 50 points per segment, so we use 50 here as well

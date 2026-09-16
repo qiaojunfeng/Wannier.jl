@@ -15,7 +15,7 @@ requirements(::BandEnergy) = _ObservableRequirements(
 
 function _allocate_observable_result(
         ::BandEnergy,
-        model::InterpolationModel,
+        model::TightBindingModel,
         number_kpoints::Integer,
     )
     T = typeof(real(zero(eltype(model.operators.hamiltonian.coefficients))))
