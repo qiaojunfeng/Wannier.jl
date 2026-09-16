@@ -296,7 +296,10 @@ function find_wf_symmetry_translations(
             Sw = symops[is].W * centers[iw] + symops[is].v
             d = Sw - c
             # They should be integer translations, but `all(isinteger.(d))` is too strict
-            if isapprox(d, round.(d); atol = 1.0e-8)
+            # QE detects symmetry with a 1e-5 tolerance on positions, so isym
+            # translations (printed with limited precision) and nnkp centers agree
+            # only to roughly that level
+            if isapprox(d, round.(d); atol = 1.0e-4)
                 Rs[is][iw] = round.(d)
             else
                 error(
