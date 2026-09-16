@@ -85,6 +85,7 @@ include("symmetry/model.jl")
 include("io/w90/symmetry.jl")
 
 # Some convenience functions for users
+include("tools/kane_mele.jl")
 include("tools/Tools.jl")
 
 # Plotting functions, requires Makie
