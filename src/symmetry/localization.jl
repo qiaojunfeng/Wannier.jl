@@ -2,7 +2,7 @@ using LinearAlgebra
 using SparseArrays: SparseMatrixCSC, sparse, droptol!, rowvals, nonzeros, nzrange
 using WannierIO: SymOp, OrbitalRep, LittleGroupRep
 
-export SymmetryConstraint
+export SymmetryConstraint, feasibility_report
 
 # -----------------------------------------------------------------------------
 # Symmetry-constrained (SAWF) localization on the irreducible Brillouin zone.
@@ -1368,6 +1368,115 @@ function _classify_aop(
     return out
 end
 
+# Irrep classes at one IBZ kpoint, shared by `schur_basis` and
+# `feasibility_report`. Returns `(classes, band_only)`: `classes` holds one
+# entry `(ρref, orbital copies Qo, band copies Qb, n frozen band copies)` per
+# irrep present in the orbital (target-Wannier) representation, in the order
+# the irreps were first found; `band_only` holds the same tuple (with empty
+# `Qo`) for irreps that occur in the band space but not in the target
+# representation. Frozen band copies are stored first in `Qb`.
+function _schur_classes(
+        sc::SymmetryConstraint{T}, frozen_ibz::AbstractMatrix{Bool}, iki::Int, rng;
+        rtol::Real = 1.0e-3
+    ) where {T}
+    CT = Complex{T}
+    nb = sc.nbands
+    entries = sc.projector[iki]
+    uidx = findall(e -> !e[3], entries)
+
+    # orbital representation W(ĥ) = A(ĥ)†
+    Wo = [Matrix(entries[i][2])' for i in uidx]
+    db = [Matrix(entries[i][1]) for i in uidx]
+
+    ok = sc.covariant_bands[iki]
+    f = frozen_ibz[:, iki] .& ok
+    r = ok .& .!f
+    # the frozen subspace must be invariant (energy blocks)
+    for d in db
+        norm(d[f, r]) < 1.0e-5 * max(1, norm(d)) ||
+            error("frozen window cuts a degenerate multiplet at IBZ kpoint $iki")
+    end
+
+    ClassT = Tuple{Vector{Matrix{CT}}, Vector{Matrix{CT}}, Vector{Matrix{CT}}, Int}
+    # copies: orbital side (defines the references), then band side
+    ocopies = _irrep_copies([Matrix{CT}(w) for w in Wo], rng)
+    classes = ClassT[]
+    for (Q, ρQ) in ocopies
+        matched = false
+        for cl in classes
+            u = _align_to(ρQ, cl[1]; rtol)
+            if u !== nothing
+                push!(cl[2], Q * u)
+                matched = true
+                break
+            end
+        end
+        matched || push!(classes, (ρQ, [Q], Matrix{CT}[], 0))
+    end
+    # band side: frozen subspace first, then the rest
+    band_only = ClassT[]
+    for (sub, is_froz) in ((f, true), (r, false))
+        count(sub) == 0 && continue
+        idx = findall(sub)
+        ρsub = [d[idx, idx] for d in db]
+        for (Qs, ρQ) in _irrep_copies(ρsub, rng)
+            Q = zeros(CT, nb, size(Qs, 2))
+            Q[idx, :] .= Qs
+            matched = false
+            for cls in (classes, band_only), (ci, cl) in enumerate(cls)
+                u = _align_to(ρQ, cl[1]; rtol)
+                if u !== nothing
+                    if is_froz
+                        insert!(cl[3], cl[4] + 1, Q * u)
+                        cls[ci] = (cl[1], cl[2], cl[3], cl[4] + 1)
+                    else
+                        push!(cl[3], Q * u)
+                    end
+                    matched = true
+                    break
+                end
+            end
+            # unmatched band copies carry irreps absent from the orbitals:
+            # a covariant gauge has no weight there; `schur_basis` drops them,
+            # `feasibility_report` lists them.
+            matched || push!(band_only, (ρQ, Matrix{CT}[], [Q], is_froz ? 1 : 0))
+        end
+    end
+    return classes, band_only
+end
+
+"""
+    $(SIGNATURES)
+
+Per-irrep multiplicity counts of the pointwise feasibility condition
+`m_f ≤ m_w ≤ m_b` at every IBZ kpoint, without throwing. `frozen_ibz` is the
+frozen-band mask at the IBZ kpoints. Returns a vector over IBZ kpoints; each
+entry is a vector of named tuples `(dim, mf, mw, mb, feasible)` with the irrep
+dimension `dim`, the multiplicities of that irrep in the frozen subspace
+(`mf`), the target Wannier representation (`mw`), and the band space (`mb`).
+Irreps present in the band space but absent from the target representation
+are listed with `mw = 0`. The little-group irreps are identified numerically
+from the representation matrices in `sc`; the same `rtol` as
+[`schur_basis`](@ref) controls the matching. Use `all(c.feasible for k in
+report for c in k)` for a single verdict.
+"""
+function feasibility_report(
+        sc::SymmetryConstraint{T}, frozen_ibz::AbstractMatrix{Bool}; rtol::Real = 1.0e-3
+    ) where {T}
+    rng = MersenneTwister(20260819)
+    out = Vector{Vector{@NamedTuple{dim::Int, mf::Int, mw::Int, mb::Int, feasible::Bool}}}(undef, sc.nk_ibz)
+    for iki in 1:sc.nk_ibz
+        classes, band_only = _schur_classes(sc, frozen_ibz, iki, rng; rtol)
+        rows = @NamedTuple{dim::Int, mf::Int, mw::Int, mb::Int, feasible::Bool}[]
+        for (ρref, Qos, Qbs, nf) in vcat(classes, band_only)
+            mw, mb, mf = length(Qos), length(Qbs), nf
+            push!(rows, (dim = size(ρref[1], 1), mf = mf, mw = mw, mb = mb, feasible = mf <= mw <= mb))
+        end
+        out[iki] = rows
+    end
+    return out
+end
+
 """
     $(SIGNATURES)
 
@@ -1391,66 +1500,13 @@ function schur_basis(
     blocks = Vector{Vector{SchurBlock{T}}}(undef, sc.nk_ibz)
 
     for iki in 1:sc.nk_ibz
+        classes, _ = _schur_classes(sc, frozen_ibz, iki, rng; rtol)
         entries = sc.projector[iki]
-        uidx = findall(e -> !e[3], entries)
         aidx = findall(e -> e[3], entries)
-
-        # orbital representation W(ĥ) = A(ĥ)†
-        Wo = [Matrix(entries[i][2])' for i in uidx]
-        db = [Matrix(entries[i][1]) for i in uidx]
-
-        ok = sc.covariant_bands[iki]
-        f = frozen_ibz[:, iki] .& ok
-        r = ok .& .!f
-        # the frozen subspace must be invariant (energy blocks)
-        for d in db
-            norm(d[f, r]) < 1.0e-5 * max(1, norm(d)) ||
-                error("frozen window cuts a degenerate multiplet at IBZ kpoint $iki")
-        end
-
-        # copies: orbital side (defines the references), then band side
-        ocopies = _irrep_copies([Matrix{CT}(w) for w in Wo], rng)
-        classes = Vector{Tuple{Vector{Matrix{CT}}, Vector{Matrix{CT}}, Vector{Matrix{CT}}, Int}}()
-        # per class: (ρref, orbital copies Qo, band copies Qb, n frozen band copies)
-        for (Q, ρQ) in ocopies
-            matched = false
-            for cl in classes
-                u = _align_to(ρQ, cl[1]; rtol)
-                if u !== nothing
-                    push!(cl[2], Q * u)
-                    matched = true
-                    break
-                end
-            end
-            matched || push!(classes, (ρQ, [Q], Matrix{CT}[], 0))
-        end
-        # band side: frozen subspace first, then the rest
-        for (sub, is_froz) in ((f, true), (r, false))
-            count(sub) == 0 && continue
-            idx = findall(sub)
-            ρsub = [d[idx, idx] for d in db]
-            for (Qs, ρQ) in _irrep_copies(ρsub, rng)
-                Q = zeros(CT, nb, size(Qs, 2))
-                Q[idx, :] .= Qs
-                for (ci, cl) in enumerate(classes)
-                    u = _align_to(ρQ, cl[1]; rtol)
-                    if u !== nothing
-                        if is_froz
-                            insert!(cl[3], cl[4] + 1, Q * u)
-                            classes[ci] = (cl[1], cl[2], cl[3], cl[4] + 1)
-                        else
-                            push!(cl[3], Q * u)
-                        end
-                        break
-                    end
-                end
-                # unmatched band copies carry irreps absent from the orbitals:
-                # a covariant gauge has no weight there; drop them.
-            end
-        end
 
         blks = SchurBlock{T}[]
         for (ρref, Qos, Qbs, nf) in classes
+            isempty(Qos) && continue   # band-only irrep classes carry no gauge weight
             dλ = size(ρref[1], 1)
             mo, mb, mf = length(Qos), length(Qbs), nf
             mf <= mo <= mb || error(

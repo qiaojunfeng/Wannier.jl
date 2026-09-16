@@ -1,0 +1,43 @@
+@testitem "feasibility_report" begin
+    using WannierIO
+    using Wannier.Datasets
+
+    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
+    kstencil = Wannier.KSpaceStencil(
+        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+    )
+    isym = read_isym(dataset"Si2_hse/Si2.isym")
+    eig_ibz = read_eig(dataset"Si2_hse/Si2.ieig")
+    Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eig_ibz)
+    centers = [p.center for p in nnkp["projections"]]
+    sc = Wannier.SymmetryConstraint(kstencil, isym, centers)
+    frozen = falses(sc.nbands, sc.nk_ibz)
+
+    report = Wannier.feasibility_report(sc, frozen)
+    @test length(report) == sc.nk_ibz
+    # the target s+p set embeds into the 16-band window at every kpoint
+    @test all(c.feasible for rows in report for c in rows)
+    # target dimension is recovered from the classes present in the target
+    @test all(sum(c.dim * c.mw for c in rows) == sc.nwann for rows in report)
+    # band-space dimension counts every covariant band, including irreps
+    # absent from the target (listed with mw = 0)
+    @test all(
+        sum(c.dim * c.mb for c in rows) == count(sc.covariant_bands[iki])
+            for (iki, rows) in enumerate(report)
+    )
+    # consistent with the Schur blocks actually built
+    sb = Wannier.schur_basis(sc, frozen)
+    for (iki, rows) in enumerate(report)
+        present = filter(c -> c.mw > 0, rows)
+        @test sort([(b.dim, b.mf, b.mo, b.mb) for b in sb.blocks[iki]]) ==
+            sort([(c.dim, c.mf, c.mw, c.mb) for c in present])
+    end
+
+    # an infeasible target: keep only the first Wannier column's worth of
+    # centers by pretending the frozen subspace is the whole band space, so
+    # m_f > m_w for irreps with more band than target copies
+    all_frozen = trues(sc.nbands, sc.nk_ibz)
+    report_frozen = Wannier.feasibility_report(sc, all_frozen)
+    @test !all(c.feasible for rows in report_frozen for c in rows)
+    @test_throws ErrorException Wannier.schur_basis(sc, all_frozen)
+end

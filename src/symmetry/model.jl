@@ -99,6 +99,15 @@ function schur_basis(sm::SymmetricModel)
     return sb
 end
 
+"""
+    feasibility_report(sm::SymmetricModel; rtol = 1e-3)
+
+Pointwise feasibility counts `m_f ≤ m_w ≤ m_b` for the model's constraint and
+frozen subspace; see [`feasibility_report(::SymmetryConstraint, ::AbstractMatrix{Bool})`](@ref).
+"""
+feasibility_report(sm::SymmetricModel; kwargs...) =
+    feasibility_report(sm.constraint, frozen_bands_ibz(sm); kwargs...)
+
 function Base.show(io::IO, ::MIME"text/plain", sm::SymmetricModel)
     println(io, "SymmetricModel:")
     println(io, "  n_bands        =  ", n_bands(sm))
