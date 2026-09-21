@@ -53,7 +53,7 @@ Its size is read through accessor functions rather than by poking at fields:
     n_kpoints = n_kpoints(model),
     n_bvectors = n_bvectors(model),
     n_atoms = n_atoms(model),
-    kgrid_size = kgrid_size(model),
+    kgrid = kgrid(model),
 )
 
 #=

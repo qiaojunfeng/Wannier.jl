@@ -71,7 +71,7 @@ Derived quantities are read through functions, never through magic
 ```julia
 n_bands(model)          n_kpoints(model)      n_bvectors(model)
 n_wannier(model)        n_atoms(model)
-kpoints(model)          kgrid_size(model)     bweights(model)
+kpoints(model)          kgrid(model)          bweights(model)
 kpb_k(model)            kpb_G(model)
 real_lattice(model)     reciprocal_lattice(model)
 ```

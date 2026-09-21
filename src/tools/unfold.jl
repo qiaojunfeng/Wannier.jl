@@ -74,7 +74,7 @@ function unfold(
     # at the Γ point, and the b vectors of remaining kpoints are always the same
     # at each kpoint in the IBZ mmn file.
     kstencil_ibz = Wannier.KSpaceStencil(
-        kstencil.recip_lattice, kstencil.kgrid_size, kpoints_ibz,
+        kstencil.recip_lattice, kstencil.kgrid, kpoints_ibz,
         get_bvectors(kstencil; fractional = true),
         kstencil.bweights, kpb_k_i, kpb_G_i
     )

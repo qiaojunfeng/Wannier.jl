@@ -2,12 +2,12 @@
     using Wannier.Datasets
     win = read_win(dataset"Si2/Si2.win")
     kpoints = win["kpoints"]
-    kgrid_size = win["mp_grid"]
+    kgrid = win["mp_grid"]
 
-    k_xyz, xyz_k = Wannier.get_kpoint_mappings(kpoints, kgrid_size)
+    k_xyz, xyz_k = Wannier.get_kpoint_mappings(kpoints, kgrid)
 
-    n_kx, n_ky, n_kz = kgrid_size
-    n_kpts = prod(kgrid_size)
+    n_kx, n_ky, n_kz = kgrid
+    n_kpts = prod(kgrid)
 
     k_xyz_ref = Vector{Wannier.Vec3{Int}}(undef, n_kpts)
     xyz_k_ref = Array{Int, 3}(undef, n_kx, n_ky, n_kz)
@@ -97,32 +97,32 @@ end
     @test sorted_kpoints ≈ ref_kpoints
 end
 
-@testitem "guess_kgrid_size" begin
+@testitem "guess_kgrid" begin
     using Wannier: Vec3
-    kgrid_size = [2, 2, 2]
-    kpoints = Wannier.get_kpoints(kgrid_size)
+    kgrid = [2, 2, 2]
+    kpoints = Wannier.get_kpoints(kgrid)
     kpoints[1] = Vec3(0.5, 0.5, 0.0)
     kpoints[end - 1] = Vec3(0, 0, 0)
-    @test Wannier.guess_kgrid_size(kpoints) == kgrid_size
+    @test Wannier.guess_kgrid(kpoints) == kgrid
 end
 
-@testitem "guess_kgrid_size shifted" begin
+@testitem "guess_kgrid shifted" begin
     using Wannier: Vec3
     using Wannier.Datasets
     # this kgrid has negative coordinates
     mp_grid = [4, 4, 4]
     kpoints = Wannier.get_kpoints(mp_grid; negative = true)
-    @test Wannier.guess_kgrid_size(kpoints) == mp_grid
+    @test Wannier.guess_kgrid(kpoints) == mp_grid
 end
 
-@testitem "guess_kgrid_size partially shifted" begin
+@testitem "guess_kgrid partially shifted" begin
     using Wannier: Vec3
     using Wannier.Datasets
     # this kgrid has negative coordinates
     mp_grid = [4, 4, 4]
     kpoints = Wannier.get_kpoints(mp_grid)
     kpoints[end - 2] = kpoints[end - 2] .- 1
-    @test Wannier.guess_kgrid_size(kpoints) == mp_grid
+    @test Wannier.guess_kgrid(kpoints) == mp_grid
 end
 
 @testitem "rationalize_points" begin
@@ -132,10 +132,10 @@ end
     @test rationalized == ref_kpoints
 end
 
-@testitem "guess_kgrid_size inexact" begin
+@testitem "guess_kgrid inexact" begin
     # See issue #54
-    kgrid_size = [2, 2, 2]
-    kpoints = Wannier.get_kpoints(kgrid_size)
+    kgrid = [2, 2, 2]
+    kpoints = Wannier.get_kpoints(kgrid)
     kpoints[1] = kpoints[1] + [5.0e-10, 0, 0]
-    @test Wannier.guess_kgrid_size(kpoints) == kgrid_size
+    @test Wannier.guess_kgrid(kpoints) == kgrid
 end

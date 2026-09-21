@@ -245,7 +245,7 @@ do not contain periodically repeated points (i.e., if 0 is included, then 1
 should be excluded).
 """
 function AdaptiveKgrid(kpoints::AbstractVector, eigenvalues::AbstractVector)
-    kgrid = guess_kgrid_size(kpoints)
+    kgrid = guess_kgrid(kpoints)
     dv = Vec3(1 ./ kgrid)
     kweight = default_kweights(eigenvalues)[1]
     kvoxels = map(kpoints) do kpt

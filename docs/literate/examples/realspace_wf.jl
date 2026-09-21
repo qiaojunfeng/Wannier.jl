@@ -103,9 +103,9 @@ There are some other functions that might be useful for evaluating operators
 in real space, e.g., computing WF centers.
 
 First we need to read the `UNK` files, and construct the real space WFs
-in a `3 * 3 * 1`-sized super cell (i.e., `kgrid_size(model)`),
+in a `3 * 3 * 1`-sized super cell (i.e., `kgrid(model)`),
 =#
-rgrid, W = read_realspace_wf(model, kgrid_size(model))
+rgrid, W = read_realspace_wf(model, kgrid(model))
 #=
 The real space WFs `W`, are defined on the grid `rgrid`.
 

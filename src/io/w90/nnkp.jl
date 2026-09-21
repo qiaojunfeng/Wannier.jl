@@ -32,7 +32,7 @@ function WannierIO.read_nnkp(
     recip_lattice = nnkp["recip_lattice"]
     kpb_k = nnkp["kpb_k"]
     kpb_G = nnkp["kpb_G"]
-    kgrid_size = guess_kgrid_size(kpoints)
+    kgrid = guess_kgrid(kpoints)
     bvectors = get_bvectors(recip_lattice, kpoints, kpb_k, kpb_G)
 
     n_bvecs = size(kpb_k, 1)
@@ -45,7 +45,7 @@ function WannierIO.read_nnkp(
     end
 
     return KSpaceStencil{Float64}(
-        recip_lattice, kgrid_size, kpoints, bvectors, weights, kpb_k, kpb_G
+        recip_lattice, kgrid, kpoints, bvectors, weights, kpb_k, kpb_G
     )
 end
 
@@ -97,10 +97,10 @@ function has_cubic_neighbors(
         kpoints::AbstractVector,
         kpb_k::AbstractMatrix,
         kpb_G::AbstractMatrix;
-        kgrid_size::AbstractVector = guess_kgrid_size(kpoints),
+        kgrid::AbstractVector = guess_kgrid(kpoints),
         atol::AbstractFloat = 1.0e-6,
     )
-    dkx, dky, dkz = 1 ./ kgrid_size
+    dkx, dky, dkz = 1 ./ kgrid
     # In fractional coordinates
     bvectors_cubic = [
         [dkx, 0.0, 0.0],
@@ -125,7 +125,7 @@ end
 
 function has_cubic_neighbors(kstencil::KSpaceStencil; atol::AbstractFloat = 1.0e-6)
     return has_cubic_neighbors(
-        kstencil.kpoints, kstencil.kpb_k, kstencil.kpb_G; kstencil.kgrid_size, atol
+        kstencil.kpoints, kstencil.kpb_k, kstencil.kpb_G; kstencil.kgrid, atol
     )
 end
 

@@ -22,7 +22,7 @@ struct KSpaceStencil{T <: Real}
     recip_lattice::Mat3{T}
 
     """number of kpoints along three reciprocal lattice vectors"""
-    kgrid_size::Vec3{Int}
+    kgrid::Vec3{Int}
 
     """kpoint fractional coordinates, length-`n_kpoints` vector of `Vec3`.
     Should be a uniformlly-spaced kpoint grid."""
@@ -59,9 +59,9 @@ end
 function KSpaceStencil(recip_lattice, kpoints, kpb_k, kpb_G)
     bvectors = get_bvectors(recip_lattice, kpoints, kpb_k, kpb_G)
     bweights = compute_bweights(bvectors)
-    kgrid_size = vec3(guess_kgrid_size(kpoints))
+    kgrid = vec3(guess_kgrid(kpoints))
     return KSpaceStencil(
-        recip_lattice, kgrid_size, kpoints, bvectors, bweights, kpb_k, kpb_G
+        recip_lattice, kgrid, kpoints, bvectors, bweights, kpb_k, kpb_G
     )
 end
 
@@ -127,7 +127,7 @@ function Base.show(io::IO, ::MIME"text/plain", kstencil::KSpaceStencil)
         @printf(io, "\n%3d    %11.6f %11.6f %11.6f %11.6f %11.6f", i, v..., norm(v), w)
     end
     println(io, "\n")
-    @printf(io, "kgrid_size  =  %d %d %d\n", kstencil.kgrid_size...)
+    @printf(io, "kgrid       =  %d %d %d\n", kstencil.kgrid...)
     @printf(io, "n_kpoints   =  %d\n", n_kpoints(kstencil))
     return @printf(io, "n_bvectors  =  %d", n_bvectors(kstencil))
 end
@@ -443,7 +443,7 @@ function sort_bvectors(
     end
 
     return KSpaceStencil(
-        recip_lattice, shells.kgrid_size, kpoints, bvectors, bweights, kpb_k, kpb_G
+        recip_lattice, shells.kgrid, kpoints, bvectors, bweights, kpb_k, kpb_G
     )
 end
 
@@ -490,12 +490,12 @@ function generate_kspace_stencil end
 
 function generate_kspace_stencil(
         recip_lattice::Mat3,
-        kgrid_size::AbstractVector,
+        kgrid::AbstractVector,
         kpoints::AbstractVector,
         ::FirstOrderKSpaceStencil;
         atol = default_w90_kmesh_tol(),
     )
-    shells = KSpaceStencilShells(recip_lattice, kgrid_size, kpoints; atol)
+    shells = KSpaceStencilShells(recip_lattice, kgrid, kpoints; atol)
     # generate bvectors for each kpoint
     return sort_bvectors(shells; atol)
 end
@@ -520,14 +520,14 @@ function reorder(stencil::KSpaceStencil)
         kpb_G[:, ik] .= G_equiv
     end
     return KSpaceStencil(
-        stencil.recip_lattice, stencil.kgrid_size, stencil.kpoints,
+        stencil.recip_lattice, stencil.kgrid, stencil.kpoints,
         stencil.bvectors, stencil.bweights, kpb_k, kpb_G
     )
 end
 
 function generate_kspace_stencil(
         recip_lattice::Mat3,
-        kgrid_size::AbstractVector,
+        kgrid::AbstractVector,
         kpoints::AbstractVector,
         ::UnsortedFirstOrderKSpaceStencil;
         atol = default_w90_kmesh_tol(),
@@ -535,7 +535,7 @@ function generate_kspace_stencil(
     # I still sort all the bvectors, since I want the bvector order
     # at Γ to be the same as wannier90
     stencil = generate_kspace_stencil(
-        recip_lattice, kgrid_size, kpoints, FirstOrderKSpaceStencil(); atol
+        recip_lattice, kgrid, kpoints, FirstOrderKSpaceStencil(); atol
     )
     # now reorder
     return reorder(stencil)
@@ -545,10 +545,10 @@ end
 default_kstencil_algo() = FirstOrderKSpaceStencil()
 
 function generate_kspace_stencil(
-        recip_lattice::Mat3, kgrid_size::AbstractVector, kpoints::AbstractVector; kwargs...
+        recip_lattice::Mat3, kgrid::AbstractVector, kpoints::AbstractVector; kwargs...
     )
     return generate_kspace_stencil(
-        recip_lattice, kgrid_size, kpoints, default_kstencil_algo(); kwargs...
+        recip_lattice, kgrid, kpoints, default_kstencil_algo(); kwargs...
     )
 end
 
@@ -625,11 +625,11 @@ end
 
 function generate_kspace_stencil(
         recip_lattice::Mat3,
-        kgrid_size::AbstractVector,
+        kgrid::AbstractVector,
         kpoints::AbstractVector,
         ::CubicNearestKSpaceStencil,
     )
-    dkx, dky, dkz = 1 ./ kgrid_size
+    dkx, dky, dkz = 1 ./ kgrid
     T = eltype(recip_lattice)
 
     # only 6 nearest neighbors
@@ -661,6 +661,6 @@ function generate_kspace_stencil(
         recip_lattice * b
     end
     return KSpaceStencil(
-        recip_lattice, kgrid_size, kpoints, bvectors, bweights, kpb_k, kpb_G
+        recip_lattice, kgrid, kpoints, bvectors, bweights, kpb_k, kpb_G
     )
 end

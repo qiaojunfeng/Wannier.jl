@@ -19,7 +19,7 @@ struct KSpaceStencilShells{T <: Real}
     recip_lattice::Mat3{T}
 
     """number of kpoints along three reciprocal lattice vectors"""
-    kgrid_size::Vec3{Int}
+    kgrid::Vec3{Int}
 
     """kpoint fractional coordinates, length-`n_kpoints` vector of `Vec3`.
     Should be a uniformlly-spaced kpoint grid."""
@@ -56,19 +56,19 @@ Convenience constructor of `KSpaceStencilShells`, auto set `n_degens`.
 # Arguments
 See the fields of [`KSpaceStencilShells`](@ref) struct.
 """
-function KSpaceStencilShells(recip_lattice, kgrid_size, kpoints, bvectors, bweights)
+function KSpaceStencilShells(recip_lattice, kgrid, kpoints, bvectors, bweights)
     n_degens = [length(bvecs) for bvecs in bvectors]
     return KSpaceStencilShells(
-        recip_lattice, Vec3(kgrid_size), kpoints, n_degens, bvectors, bweights
+        recip_lattice, Vec3(kgrid), kpoints, n_degens, bvectors, bweights
     )
 end
 
 function KSpaceStencilShells(
-        recip_lattice, kgrid_size, kpoints;
+        recip_lattice, kgrid, kpoints;
         atol = default_w90_kmesh_tol(),
     )
     # find shells
-    shells = search_shells(recip_lattice, kgrid_size, kpoints; atol)
+    shells = search_shells(recip_lattice, kgrid, kpoints; atol)
     keep_shells = check_parallel(shells)
     shells = delete_shells(shells, keep_shells)
 
@@ -77,7 +77,7 @@ function KSpaceStencilShells(
     shells.bweights .= bweights
 
     # Γ-point calculation only keep half of the bvectors
-    if all(kgrid_size .== 1)
+    if all(kgrid .== 1)
         shells = delete_shells_Γ(shells)
     end
 
@@ -124,7 +124,7 @@ Search bvector shells satisfing completeness condition.
 """
 function search_shells(
         recip_lattice::Mat3,
-        kgrid_size::AbstractVector,
+        kgrid::AbstractVector,
         kpoints::AbstractVector;
         atol = default_w90_kmesh_tol(),
         max_shells = default_w90_bvectors_search_shells(),
@@ -181,7 +181,7 @@ function search_shells(
     @debug "Found bvector shells" bvectors
 
     bweights = zeros(T, length(shells))
-    return KSpaceStencilShells(recip_lattice, kgrid_size, kpoints, bvectors, bweights)
+    return KSpaceStencilShells(recip_lattice, kgrid, kpoints, bvectors, bweights)
 end
 
 """
@@ -294,7 +294,7 @@ function delete_shells(shells::KSpaceStencilShells, keep_shells)
     bvectors = delete_shells(shells.bvectors, keep_shells)
     bweights = shells.bweights[keep_shells]
     return KSpaceStencilShells(
-        shells.recip_lattice, shells.kgrid_size, shells.kpoints, bvectors, bweights
+        shells.recip_lattice, shells.kgrid, shells.kpoints, bvectors, bweights
     )
 end
 
@@ -315,7 +315,7 @@ function delete_shells_Γ(shells::KSpaceStencilShells)
     end
     bweights = [2w for w in shells.bweights]
     return KSpaceStencilShells(
-        shells.recip_lattice, shells.kgrid_size, shells.kpoints, bvectors, bweights
+        shells.recip_lattice, shells.kgrid, shells.kpoints, bvectors, bweights
     )
 end
 

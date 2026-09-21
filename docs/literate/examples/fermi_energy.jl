@@ -51,13 +51,13 @@ can be saved to a `bxsf` file.
 !!! warning
 
     This function assumes the kpoints of the input `adpt_kgrid` are constructed
-    by `get_kpoints(kgrid_size; endpoint=false)`, i.e.,
+    by `get_kpoints(kgrid; endpoint=false)`, i.e.,
     - uniformly spaced
     - do not contain kpoints having coordinate equal 1
     - the z coordinate increases the fastest
 """
 function to_periodic_vals(adpt_kgrid::Wannier.AdaptiveKgrid)
-    nks = Wannier.guess_kgrid_size([kv.point for kv in adpt_kgrid.kvoxels])
+    nks = Wannier.guess_kgrid([kv.point for kv in adpt_kgrid.kvoxels])
     nbands = length(adpt_kgrid.vals[1])
     E = zeros(Float64, nbands, (nks .+ 1)...)
     counter = 1

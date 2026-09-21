@@ -143,7 +143,7 @@ function mrwf(
         weights = zeros(Float64, nbvecs)
         kstencil_cubic = Wannier.KSpaceStencil{Float64}(
             reciprocal_lattice(model),
-            kgrid_size(model),
+            kgrid(model),
             kpoints(model),
             bvectors,
             weights,

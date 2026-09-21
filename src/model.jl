@@ -1,5 +1,5 @@
 export isisolated, isentangled
-export kpoints, kgrid_size, kpb_k, kpb_G, bweights
+export kpoints, kgrid, kpb_k, kpb_G, bweights
 export n_atoms, n_kpoints, n_bvectors, n_bands, n_wannier, real_lattice, reciprocal_lattice
 
 """
@@ -162,13 +162,13 @@ kpoints(model::Model) = model.kstencil.kpoints
 kpoints(kstencil::KSpaceStencil) = kstencil.kpoints
 
 """
-    kgrid_size(::Model)
-    kgrid_size(::KSpaceStencil)
+    kgrid(::Model)
+    kgrid(::KSpaceStencil)
 
 Number of kpoints along the three reciprocal lattice vectors.
 """
-kgrid_size(model::Model) = model.kstencil.kgrid_size
-kgrid_size(kstencil::KSpaceStencil) = kstencil.kgrid_size
+kgrid(model::Model) = model.kstencil.kgrid
+kgrid(kstencil::KSpaceStencil) = kstencil.kgrid
 
 """
     kpb_k(::Model)
@@ -226,7 +226,7 @@ function Base.show(io::IO, ::MIME"text/plain", model::Model)
     println(io, repeat("-", 80))
 
     println(io, "Summary:")
-    @printf(io, "  kgrid_size  =  %d %d %d\n", kgrid_size(model)...)
+    @printf(io, "  kgrid       =  %d %d %d\n", kgrid(model)...)
     @printf(io, "  n_kpoints   =  %d\n", n_kpoints(model))
     @printf(io, "  n_bvectors  =  %d\n", n_bvectors(model))
     @printf(io, "  n_bands     =  %d\n", n_bands(model))

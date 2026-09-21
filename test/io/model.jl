@@ -49,7 +49,7 @@ end
     @test isempty(chk.exclude_bands)
     @test model.lattice ≈ chk.lattice
     @test reciprocal_lattice(model) ≈ chk.recip_lattice
-    @test kgrid_size(model) == chk.kgrid
+    @test kgrid(model) == chk.kgrid
     @test kpoints(model) ≈ chk.kpoints
     @test true == chk.have_disentangled
     @test model.entangled_bands == chk.dis_bands
@@ -78,7 +78,7 @@ end
 
     @test chk.lattice ≈ model.lattice
     @test chk.recip_lattice ≈ reciprocal_lattice(model)
-    @test chk.kgrid == kgrid_size(model)
+    @test chk.kgrid == kgrid(model)
     @test chk.kpoints ≈ kpoints(model)
     @test chk.M ≈ model.overlaps
 end

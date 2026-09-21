@@ -220,7 +220,7 @@ function TightBindingModel(
         symmetry.centers
     end
     selection = _real_space_selection(
-        real_space, model.lattice, kgrid_size(model), fractional_centers
+        real_space, model.lattice, kgrid(model), fractional_centers
     )
 
     transformed_operators = map(values(operator_inputs)) do operator

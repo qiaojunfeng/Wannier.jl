@@ -76,7 +76,7 @@ function write_chk(
         exclude_bands,
         model.lattice,
         reciprocal_lattice(model),
-        kgrid_size(model),
+        kgrid(model),
         kpoints(model),
         checkpoint,
         have_disentangled,

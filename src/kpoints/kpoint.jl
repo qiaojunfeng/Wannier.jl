@@ -8,10 +8,10 @@ Get the mappings between kpoint indices and kpoint coordinates.
 # Arguments
 - `kpoints`: length-`n_kpts` vector of fractional coordinates, e.g. `Vec3`.
     The kpoint fractional coordinates should be
-    `[(ikx - 1)/n_kx, (iky - 1)/n_ky, (ikz - 1)/n_kz]` where `n_kx, n_ky, n_kz = kgrid_size`
+    `[(ikx - 1)/n_kx, (iky - 1)/n_ky, (ikz - 1)/n_kz]` where `n_kx, n_ky, n_kz = kgrid`
     are the number of kpoints along each reciprocal lattice vector, and
     `ikx`, `iky`, `ikz` are integers in `1:n_kx`, `1:n_ky`, `1:n_kz`, respectively.
-- `kgrid_size`: length-`3` vector, number of kpoints along each reciprocal lattice vector
+- `kgrid`: length-`3` vector, number of kpoints along each reciprocal lattice vector
 
 # Return
 - `k_xyz`: mapping from linear index to Cartesian index, such that
@@ -19,11 +19,10 @@ Get the mappings between kpoint indices and kpoint coordinates.
     `[ix, iy, iz] ./ kgrid`
 - `xyz_k`: `xyz_k[ikx, iky, ikz]` maps kpoint coordinates `[ikx, iky, ikz]` to kpoint index `ik`
 """
-function get_kpoint_mappings(kpoints::AbstractVector, kgrid_size::AbstractVector)
-    n_kpts = prod(kgrid_size)
-    n_kx, n_ky, n_kz = kgrid_size
+function get_kpoint_mappings(kpoints::AbstractVector, kgrid::AbstractVector)
+    n_kpts = prod(kgrid)
+    n_kx, n_ky, n_kz = kgrid
     dk = Vec3(1 / n_kx, 1 / n_ky, 1 / n_kz)
-    kgrid = Vec3(kgrid_size...)
 
     kpoints_int = map(kpoints) do k
         t = round.(Int, k ./ dk)
@@ -105,7 +104,7 @@ end
 Get the kpoint integer indices from a kpoint grid.
 
 # Arguments
-- `kgrid_size`: length-`3` vector, number of kpoints along each reciprocal lattice vector
+- `kgrid`: length-`3` vector, number of kpoints along each reciprocal lattice vector
 - `contain_zero`: whether to include 0 or 1 in the returned indices
 
 # Return
@@ -114,9 +113,9 @@ Get the kpoint integer indices from a kpoint grid.
 
 See also [`get_kpoints`](@ref).
 """
-function get_kpoint_indices(kgrid_size::AbstractVector; contain_zero::Bool = false)
-    n_kx, n_ky, n_kz = kgrid_size
-    n_kpts = prod(kgrid_size)
+function get_kpoint_indices(kgrid::AbstractVector; contain_zero::Bool = false)
+    n_kx, n_ky, n_kz = kgrid
+    n_kpts = prod(kgrid)
 
     kpoint_indices = zeros(Vec3{Int}, n_kpts)
     counter = 1
@@ -147,7 +146,7 @@ end
 Generate list of kpoint coordinates from kpoint grid.
 
 # Arguments
-- `kgrid_size`: length-`3` vector, number of kpoints along each reciprocal lattice vector
+- `kgrid`: length-`3` vector, number of kpoints along each reciprocal lattice vector
 
 # Keyword arguments
 - `endpoint`: whether the last point is 1.0 or not, e.g. `[0.0, 1.0]` instead of
@@ -161,15 +160,15 @@ See also [`get_kpoint_indices`](@ref).
 
     If the default keyword arguments are used, this function works just like `kmesh.pl` of wannier90.
 """
-function get_kpoints(kgrid_size::AbstractVector{<:Integer}; endpoint::Bool = false, negative::Bool = false)
-    any(isone, kgrid_size) &&
+function get_kpoints(kgrid::AbstractVector{<:Integer}; endpoint::Bool = false, negative::Bool = false)
+    any(isone, kgrid) &&
         endpoint &&
         error("cannot have endpoint when kgrid contains 1")
 
-    kpoint_indices = get_kpoint_indices(kgrid_size; contain_zero = true)
-    denom = Vec3(kgrid_size)
+    kpoint_indices = get_kpoint_indices(kgrid; contain_zero = true)
+    denom = Vec3(kgrid)
     if endpoint
-        denom = Vec3(kgrid_size) .- 1
+        denom = Vec3(kgrid) .- 1
     end
 
     kpts = map(kpoint_indices) do k
@@ -217,7 +216,7 @@ end
 """
     $(SIGNATURES)
 
-Guess kgrid_size from list of kpoint coordinates.
+Guess kgrid from list of kpoint coordinates.
 
 Input `kpoints` has size `3 * n_kpts`, where `n_kpts = nkx * nky *  nkz`,
 output `[nkx, nky, nkz]`.
@@ -228,7 +227,7 @@ output `[nkx, nky, nkz]`.
 # Keyword arguments
 - `atol`: absolute tolerance for comparing kpoint coordinates
 """
-function guess_kgrid_size(kpoints::AbstractVector; atol = 1.0e-5)
+function guess_kgrid(kpoints::AbstractVector; atol = 1.0e-5)
     @assert length(kpoints) > 0 "kpoints is empty"
 
     # Move negative kpoints to [0, 1) range
@@ -237,18 +236,18 @@ function guess_kgrid_size(kpoints::AbstractVector; atol = 1.0e-5)
     end
 
     kpoints_rationalized = rationalize_points(kpoints; atol)
-    kgrid_size = map(1:3) do i
+    kgrid = map(1:3) do i
         maximum(denominator.(k[i] for k in kpoints_rationalized))
     end
-    if prod(kgrid_size) != length(kpoints)
-        error("kgrid_size and kpoints do not match")
+    if prod(kgrid) != length(kpoints)
+        error("kgrid and kpoints do not match")
     end
 
     # do some sanity check to be very safe
     if eltype(kpoints[1]) <: Integer
-        kpoints_recovered = get_kpoint_indices(kgrid_size; contain_zero = true)
+        kpoints_recovered = get_kpoint_indices(kgrid; contain_zero = true)
     else
-        kpoints_recovered = get_kpoints(kgrid_size; endpoint = false)
+        kpoints_recovered = get_kpoints(kgrid; endpoint = false)
     end
     # Note that I need to sort the `kpoints_rationalized`, otherwise if
     # there exists e.g. 1e-10 floating point inexactness, the sort would
@@ -261,8 +260,8 @@ function guess_kgrid_size(kpoints::AbstractVector; atol = 1.0e-5)
     diff = kpoints_rationalized_sorted .- kpoints_recovered_sorted
     diff .-= Ref(diff[1])
     if !all(isapprox.(diff, Ref([0, 0, 0]); atol))
-        error("cannot guess kgrid_size from kpoint coordinates")
+        error("cannot guess kgrid from kpoint coordinates")
     end
 
-    return kgrid_size
+    return kgrid
 end
