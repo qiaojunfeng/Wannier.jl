@@ -195,6 +195,21 @@ Is isolated manifold?
 """
 isisolated(model::Model) = n_bands(model) == n_wannier(model)
 
+"""
+Read-only accessors every model-like wrapper forwards to its inner `Model`.
+
+A wrapper (`SpinModel`, `SymmetricModel`) forwards this whole list with one
+`@eval` loop, so the accessor surface of `Model` and its wrappers cannot drift
+apart. `real_lattice` / `reciprocal_lattice` are `CrystalBase` functions and
+are listed by their qualified names.
+"""
+const MODEL_ACCESSORS = (
+    :n_atoms, :n_kpoints, :n_bvectors, :n_bands, :n_wannier,
+    :kpoints, :kgrid, :kpb_k, :kpb_G, :bweights,
+    :isentangled, :isisolated,
+    :(CrystalBase.real_lattice), :(CrystalBase.reciprocal_lattice),
+)
+
 function Base.show(io::IO, ::MIME"text/plain", model::Model)
     show(io, MIME"text/plain"(), model.crystal)
     println(io)

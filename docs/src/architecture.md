@@ -76,8 +76,19 @@ real_lattice(model)     reciprocal_lattice(model)
 
 Genuine fields (`model.overlaps`, `model.gauges`, `model.eigenvalues`,
 `model.frozen_bands`, `model.entangled_bands`) are still reached with dot
-syntax. The same accessor functions are defined for `SpinModel`, so code
-written against them works unchanged for both.
+syntax. The list of accessors is the constant `Wannier.MODEL_ACCESSORS`; the
+wrappers `SpinModel` and `SymmetricModel` forward the whole list to their inner
+`Model` in one loop, so code written against the accessors works unchanged for
+all three and the surfaces cannot drift apart.
+
+### Composition rule: products outside decorators
+
+Two wrappers extend `Model`, of two different kinds. `SymmetricModel` is a
+*decorator*: one gauge plus a `SymmetryConstraint`. `SpinModel` is a
+*product*: two independent gauges plus a coupling. Products always sit outside
+decorators, so the channel type of `SpinModel{M}` may be `Model` or
+`SymmetricModel`; the reverse nesting would force `SymmetricModel` to know
+about channels and hold a tuple of constraints.
 
 ### TightBindingModel
 
@@ -153,19 +164,21 @@ localization.
 
 ### SpinModel
 
-[`SpinModel`](@ref Wannier.SpinModel) is a pair of `Model`s plus the Bloch-basis ``\uparrow\downarrow``
-overlap used by the co-optimization coupling term:
+[`SpinModel`](@ref Wannier.SpinModel) (`src/spin_model.jl`) is a pair of
+channel models plus the Bloch-basis ``\uparrow\downarrow`` overlap used by the
+co-optimization coupling term:
 
 ```julia
-struct SpinModel{T}
-    up::Model{T}
-    dn::Model{T}
-    M::Array{Complex{T},3}   # ⟨u_nk^↑ | u_mk^↓⟩, (n_bands, n_bands, n_kpoints)
+struct SpinModel{M, T}
+    up::M                                # Model{T} today; SymmetricModel later
+    dn::M
+    overlaps_updn::Array{Complex{T},3}   # ⟨u_nk^↑ | u_mk^↓⟩, (n_bands, n_bands, n_kpoints)
 end
 ```
 
 The inner constructor enforces that `up` and `dn` describe the same system —
-matching lattice, atom positions, atom labels, and ``k``-space stencil.
+matching lattice, atom positions, atom labels, and ``k``-space stencil — and
+have the same band and Wannier counts.
 Duplicating the stencil across the two channels is negligible next to the
 overlap arrays.
 

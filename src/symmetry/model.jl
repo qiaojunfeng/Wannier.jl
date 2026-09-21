@@ -33,14 +33,12 @@ other model; the optimization variables are the gauges at the IBZ kpoints
 only, and the returned gauge is the `(U_fbz, U_ibz)` pair of the optimized
 covariant gauge reconstructed on the full mesh plus its IBZ representative.
 """
-# The wrapped-model type `M` is a free parameter: symmetrization is a decorator
-# orthogonal to the spin axis, so a future `SymmetricModel{SpinModel}` can
-# carry one `SymmetryConstraint` per spin channel and compose the per-channel
-# symmetry layouts via `ProductLayout`.
-#
-# Physics caveat: per-channel constraints are valid only when no (antiunitary)
-# symmetry operation couples the spin channels; magnetic systems may need a
-# spin-space-group constraint acting on the composite (↑, ↓) gauge instead.
+# The wrapped-model type `M` is a free parameter, today always `Model`.
+# `SymmetricModel` is a *decorator* (one gauge + one constraint); the spin
+# *product* `SpinModel` sits outside it (`SpinModel{SymmetricModel}`, one
+# constraint per channel, per-channel layouts composed by `ProductLayout`),
+# never the other way round — see the header of src/spin_model.jl for the
+# composition rule and its physics caveat.
 struct SymmetricModel{M, T <: Real}
     model::M
     constraint::SymmetryConstraint{T}
@@ -68,16 +66,10 @@ function SymmetricModel(
 end
 
 # accessors forward to the inner full-mesh model; generic in the wrapped
-# type — any `M` supporting these accessors works
-n_bands(sm::SymmetricModel) = n_bands(sm.model)
-n_wannier(sm::SymmetricModel) = n_wannier(sm.model)
-n_kpoints(sm::SymmetricModel) = n_kpoints(sm.model)
-n_bvectors(sm::SymmetricModel) = n_bvectors(sm.model)
-n_atoms(sm::SymmetricModel) = n_atoms(sm.model)
-CrystalBase.real_lattice(sm::SymmetricModel) = real_lattice(sm.model)
-CrystalBase.reciprocal_lattice(sm::SymmetricModel) = reciprocal_lattice(sm.model)
-isentangled(sm::SymmetricModel) = isentangled(sm.model)
-isisolated(sm::SymmetricModel) = isisolated(sm.model)
+# type — any `M` supporting `MODEL_ACCESSORS` works
+for f in MODEL_ACCESSORS
+    @eval $f(sm::SymmetricModel) = $f(sm.model)
+end
 
 """Number of IBZ kpoints (the kpoints carrying optimization variables)."""
 n_kpoints_ibz(sm::SymmetricModel) = sm.constraint.nk_ibz

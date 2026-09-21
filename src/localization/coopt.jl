@@ -1,58 +1,6 @@
-export SpinModel
-
-"""
-Model for spin polarized system with constraint.
-
-Traditionally, we run two independent Wannierizations for spin up and spin down.
-Here we add a constraint to maximally overlap the spin-up and spin-down WFs,
-so that they map one-by-one to each other.
-
-The constructor enforces that `up` and `dn` describe the same real-space /
-reciprocal-space system (lattice, atoms, kstencil); the `overlaps_updn` field stores the
-Bloch-basis ↑↓ overlap `< u_nk^↑ | u_mk^↓ >` read from the coupling amn file.
-"""
-struct SpinModel{T <: Real}
-    up::Model{T}
-    dn::Model{T}
-
-    "< u_nk^↑ | u_mk^↓ >, size: (n_bands, n_bands, n_kpts)"
-    overlaps_updn::Array{Complex{T}, 3}
-
-    function SpinModel{T}(up::Model{T}, dn::Model{T}, M::AbstractArray{<:Complex, 3}) where {T <: Real}
-        isapprox(up.crystal, dn.crystal) || error("SpinModel: up/dn crystal mismatch")
-        isapprox(up.kstencil, dn.kstencil) || error("SpinModel: up/dn kstencil mismatch")
-        size(M, 3) == n_kpoints(up) || error("SpinModel: M has wrong number of kpoints")
-        size(M, 1) == size(M, 2) == n_bands(up) || error("SpinModel: M has wrong n_bands")
-        return new{T}(up, dn, Array{Complex{T}, 3}(M))
-    end
-end
-
-function SpinModel(up::Model{T}, dn::Model{T}, M::AbstractArray{<:Complex, 3}) where {T <: Real}
-    return SpinModel{T}(up, dn, M)
-end
-
-function Base.show(io::IO, ::MIME"text/plain", model::SpinModel)
-    println(io, "spin up:")
-    show(io, model.up)
-    println(io, "\n")
-
-    println(io, "spin down:")
-    return show(io, model.dn)
-end
-
-# Accessors delegate to `up` — constructor invariants guarantee they match `dn`.
-n_atoms(m::SpinModel) = n_atoms(m.up)
-n_kpoints(m::SpinModel) = n_kpoints(m.up)
-n_bvectors(m::SpinModel) = n_bvectors(m.up)
-n_bands(m::SpinModel) = n_bands(m.up)
-n_wannier(m::SpinModel) = n_wannier(m.up)
-CrystalBase.real_lattice(m::SpinModel) = real_lattice(m.up)
-CrystalBase.reciprocal_lattice(m::SpinModel) = reciprocal_lattice(m.up)
-kpoints(m::SpinModel) = kpoints(m.up)
-kgrid(m::SpinModel) = kgrid(m.up)
-kpb_k(m::SpinModel) = kpb_k(m.up)
-kpb_G(m::SpinModel) = kpb_G(m.up)
-bweights(m::SpinModel) = bweights(m.up)
+# Spin co-optimization: the ↑↓ coupling term of the spread and the
+# `SpinCoupledVariance` kernels. The `SpinModel` data type lives in
+# src/spin_model.jl.
 
 struct SpreadMag{T <: Real, S <: AbstractSpread} <: AbstractSpread
     # up spread

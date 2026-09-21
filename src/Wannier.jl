@@ -29,6 +29,7 @@ include("kpoints/kstencil_shell.jl")
 include("kpoints/kstencil.jl")
 
 include("model.jl")
+include("spin_model.jl")
 include("spread.jl")
 
 include("io/w90/nnkp.jl")
