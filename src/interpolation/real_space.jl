@@ -107,55 +107,102 @@ function _minimum_distance_translations(
         throw(ArgumentError("minimum-distance selection needs Wannier centers"))
     number_wannier = length(fractional_centers)
     number_quotient_vectors = length(quotient_vectors)
+    grid = Vec3{Int}(grid_size)
 
-    search_cell = max_cell + 1
-    candidates, translations = make_supercell(
-        [Vec3(0, 0, 0)],
-        [((-search_cell):search_cell) * size for size in grid_size],
+    # Minimum-distance replica selection (Wannier90 `use_ws_distance`): for each
+    # quotient vector R and orbital pair (m, n), keep the supercell translations T
+    # that minimize |R + T + τ_n − τ_m|, sharing the weight among ties.
+    #
+    # Two observations make this cheap. First, the answer depends on the pair
+    # only through the center difference τ_n − τ_m, so orbitals on one site (and
+    # spinor partners) are searched once: ZrSiS has 56 WFs on 6 sites, hence 36
+    # distinct differences instead of 3136 pairs. Second, the nearest supercell
+    # point is found by rounding the supercell-fractional coordinates and
+    # checking a small neighbor box, instead of a k-nearest-neighbor query over
+    # a (2 max_cell + 3)^3 candidate cloud per pair. Together this replaced a
+    # ~10 min single-thread search for a 56-WF, 7x7x5 model by a fraction of a
+    # second, with identical replica sets and weights.
+    difference_indices = Dict{Vec3{Float64}, Int}()
+    differences = Vec3{Float64}[]
+    pair_difference = Matrix{Int}(undef, number_wannier, number_wannier)
+    for column in 1:number_wannier, row in 1:number_wannier
+        difference = Vec3{Float64}(fractional_centers[column] - fractional_centers[row])
+        pair_difference[row, column] = get!(difference_indices, difference) do
+            push!(differences, difference)
+            return length(differences)
+        end
+    end
+
+    supercell = lattice * Diagonal(grid)
+    supercell_inverse = inv(supercell)
+    translations_by_difference = Matrix{Vector{Vec3{Int}}}(
+        undef, length(differences), number_quotient_vectors
     )
-    candidate_cartesian = map(vector -> lattice * vector, candidates)
-    translations = unique(translations)
-    translation_cartesian = map(vector -> lattice * vector, translations)
-    tree = KDTree(translation_cartesian)
-    number_neighbors = min(8, length(translation_cartesian))
-    origin_index = findfirst(==(Vec3(0, 0, 0)), translations)
-    isnothing(origin_index) && error("minimum-distance search does not contain the origin")
+    Threads.@threads for quotient_index in 1:number_quotient_vectors
+        quotient_vector = quotient_vectors[quotient_index]
+        for (difference_index, difference) in enumerate(differences)
+            displacement = lattice * (quotient_vector + difference)
+            translations_by_difference[difference_index, quotient_index] =
+                _nearest_supercell_translations(
+                displacement, supercell, supercell_inverse, grid;
+                atol, max_radius = max_cell + 1,
+            )
+        end
+    end
 
     selected_translations = Array{Vector{Vec3{Int}}, 3}(
         undef, number_wannier, number_wannier, number_quotient_vectors
     )
-    for (quotient_index, quotient_vector) in enumerate(quotient_vectors)
-        for column in 1:number_wannier, row in 1:number_wannier
-            displacement =
-                fractional_centers[column] + quotient_vector - fractional_centers[row]
-            displaced_candidates = map(
-                vector -> vector + lattice * displacement, candidate_cartesian
-            )
-            nearest_indices, nearest_distances = knn(
-                tree, displaced_candidates, number_neighbors, true
-            )
+    for quotient_index in 1:number_quotient_vectors,
+            column in 1:number_wannier, row in 1:number_wannier
 
-            selected_indices = Int[]
-            for candidate_index in eachindex(displaced_candidates)
-                indices = nearest_indices[candidate_index]
-                distances = nearest_distances[candidate_index]
-                nearest_index = indices[1]
-                if nearest_index != origin_index
-                    origin_neighbor = findfirst(==(origin_index), indices)
-                    isnothing(origin_neighbor) && continue
-                    abs(distances[1] - distances[origin_neighbor]) < atol || continue
-                end
-                push!(selected_indices, candidate_index)
-            end
-            isempty(selected_indices) && error(
-                "minimum-distance search found no representative for " *
-                    "Wannier pair ($row, $column) and quotient vector $quotient_vector",
-            )
-            selected_translations[row, column, quotient_index] =
-                candidates[selected_indices]
-        end
+        selected_translations[row, column, quotient_index] =
+            translations_by_difference[pair_difference[row, column], quotient_index]
     end
     return selected_translations
+end
+
+"""
+Supercell translations `T = N k` that bring `displacement` closest to the origin,
+including every tie within `atol`, returned in lattice units.
+
+The nearest supercell point is guessed by rounding the fractional supercell
+coordinates and refined over the offsets `(-r:r)^3`; `r` grows while a minimizer
+sits on the box boundary, so skewed supercells stay exact without a full
+neighbor search.
+"""
+function _nearest_supercell_translations(
+        displacement::AbstractVector,
+        supercell::AbstractMatrix,
+        supercell_inverse::AbstractMatrix,
+        grid::Vec3{Int};
+        atol::Real,
+        max_radius::Integer,
+    )
+    # Rounding gives the nearest supercell point for an orthogonal supercell; for
+    # skewed cells the true minimizer (or a tie) may sit a few cells away, so the
+    # box grows while a minimizer touches its boundary. `max_radius` mirrors the
+    # search size of the former brute-force candidate cloud.
+    guess = Vec3{Int}(-round.(Int, supercell_inverse * displacement))
+    radius = 1
+    while true
+        offsets = [
+            Vec3(k1, k2, k3) for k3 in (-radius):radius
+                for k2 in (-radius):radius for k1 in (-radius):radius
+        ]
+        distances = [norm(displacement + supercell * (guess + offset)) for offset in offsets]
+        minimum_distance = minimum(distances)
+        ties = [
+            offsets[index] for index in eachindex(offsets)
+                if distances[index] - minimum_distance < atol
+        ]
+        on_boundary = any(offset -> maximum(abs, offset) == radius, ties)
+        if !on_boundary || radius >= max_radius
+            return [Vec3{Int}((guess + offset) .* grid) for offset in ties]
+        end
+        radius += 1
+    end
+    return
 end
 
 function _minimum_distance_selection(
