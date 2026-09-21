@@ -54,7 +54,7 @@
     @test isapprox(spd.Ω, spr.Ω; atol = 1.0e-8)
 
     # the transport (IBZ-factorized) objective equals the full-mesh spread
-    prob = Wannier.Problem(Wannier.Variance(), sm, Wannier.SchurLayout())
+    prob = Wannier.Problem(Wannier.Variance(), sm, Wannier.SchurLayout(sm))
     x = Wannier.initial_parameters(prob.layout, sm)
     Ω = Wannier._optimizer_callback(prob)(1.0, zero(x), x)
     Ufull, _ = Wannier.finalize_result(prob.layout, x, sm)
@@ -73,7 +73,7 @@ end
     # A infeasible exactly at K
     model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
     @test all(verdict(Wannier.feasibility_report(sm)))
-    U_fbz, U_ibz = Wannier.localize(Wannier.Variance(), sm, Wannier.SchurLayout(); max_iter = 500, g_tol = 1.0e-8)
+    U_fbz, U_ibz = Wannier.localize(Wannier.Variance(), sm, Wannier.SchurLayout(sm); max_iter = 500, g_tol = 1.0e-8)
     @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-10
     Ω = Wannier.spread(model.kstencil, model.overlaps, U_fbz).Ω
     @test 0 < Ω < 1
@@ -104,7 +104,7 @@ end
     function sawf_spread(N; λ_v, target)
         model, sm, sc, _ = kane_mele_symmetric_model(N; λ_v, target)
         @test all(c.feasible for k in Wannier.feasibility_report(sm) for c in k)
-        U_fbz, _ = Wannier.localize(Wannier.Variance(), sm, Wannier.SchurLayout(); max_iter = 1000, g_tol = 1.0e-8)
+        U_fbz, _ = Wannier.localize(Wannier.Variance(), sm, Wannier.SchurLayout(sm); max_iter = 1000, g_tol = 1.0e-8)
         return Wannier.spread(model.kstencil, model.overlaps, U_fbz).Ω
     end
 
@@ -124,7 +124,7 @@ end
     sawf(N; λ_v, group) = begin
         model, sm, sc, _ = kane_mele_symmetric_model(N; λ_v, target = :B, group)
         @test all(c.feasible for k in Wannier.feasibility_report(sm) for c in k)
-        U_fbz, U_ibz = Wannier.localize(Wannier.Variance(), sm, Wannier.SchurLayout(); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
+        U_fbz, U_ibz = Wannier.localize(Wannier.Variance(), sm, Wannier.SchurLayout(sm); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
         @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-10
         Wannier.spread(model.kstencil, model.overlaps, U_fbz).Ω
     end

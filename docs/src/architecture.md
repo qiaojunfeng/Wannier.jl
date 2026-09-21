@@ -345,8 +345,10 @@ gauge and runs the reference full-mesh kernels. Independently, the layout owns
 the parameterization and constraint handling:
 [`SymmetricXYLayout`](@ref Wannier.SymmetricXYLayout) assembles through the
 covariance projector (and pulls the gradient back through its adjoint), while
-[`SchurLayout`](@ref Wannier.SchurLayout) parameterizes the covariant gauges exactly by their
-per-irrep Schur blocks — fewer real parameters, no projector calls.
+[`SchurLayout`](@ref Wannier.SchurLayout), the default, parameterizes the
+covariant gauges exactly by their per-irrep Schur blocks — fewer real
+parameters, no projector calls. The layout owns the Schur basis, built once
+from the model at `SchurLayout(sm)`.
 Its setup extracts irrep copies using a random Hermitian commutant, but
 matches them deterministically: character inner products identify equivalent
 copies and an SVD solves their intertwining equations. Numerical residuals
@@ -357,10 +359,10 @@ semiunitarity and frozen-state inclusion. Because
 these axes are separate, either layout can use either evaluation:
 
 ```julia
-U_fbz, U_ibz = localize(sm) # SymmetricXYLayout + IBZFactorizedEvaluation
-U_fbz, U_ibz = localize(Variance(), sm, SchurLayout())
+U_fbz, U_ibz = localize(sm) # SchurLayout(sm) + IBZFactorizedEvaluation
+U_fbz, U_ibz = localize(Variance(), sm, SymmetricXYLayout())
 U_fbz, U_ibz = localize(
-    Variance(), sm, SchurLayout(); evaluation = FullMeshEvaluation()
+    Variance(), sm, SchurLayout(sm); evaluation = FullMeshEvaluation()
 )
 U_fbz, U_ibz = solve(Problem(Variance(), sm), OptimLBFGS(; max_iter = 300)).solution
 ```

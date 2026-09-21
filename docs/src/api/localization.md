@@ -31,7 +31,7 @@ W = localize(Variance(), model, WLayout())
 
 # Symmetry-constrained localization: choose parameterization and evaluation independently
 U_fbz, U_ibz = localize(
-    Variance(), symmetric_model, SchurLayout();
+    Variance(), symmetric_model, SymmetricXYLayout();
     evaluation = IBZFactorizedEvaluation(),
 )
 

@@ -1521,7 +1521,8 @@ function schur_basis(
             mo, mb, mf = length(Qos), length(Qbs), nf
             mf <= mo <= mb || error(
                 "infeasible symmetry constraint at IBZ kpoint $iki: " *
-                    "irrep with (m_f, m_o, m_b) = ($mf, $mo, $mb) violates m_f ≤ m_o ≤ m_b"
+                    "irrep with (m_f, m_o, m_b) = ($mf, $mo, $mb) violates m_f ≤ m_o ≤ m_b; " *
+                    "see feasibility_report"
             )
             Bo = [hcat((Q[:, j] for Q in Qos)...) for j in 1:dλ]
             Bb = [hcat((Q[:, j] for Q in Qbs)...) for j in 1:dλ]
@@ -1536,7 +1537,8 @@ function schur_basis(
             isempty(failed) || error(
                 "corepresentation classification failed at IBZ kpoint $iki for classes $failed; " *
                     "check representation accuracy and antiunitary closure. " *
-                    "Schur parameterization cannot use a coset average without violating gauge constraints"
+                    "Schur parameterization cannot use a coset average without violating gauge constraints; " *
+                    "SymmetricXYLayout() optimizes through the covariance projector instead"
             )
         end
         blocks[iki] = blks

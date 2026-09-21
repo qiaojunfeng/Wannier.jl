@@ -21,8 +21,7 @@ ordering (see [`globalize_bvector_ordering`](@ref)) and whose overlaps were
 reconstructed from the IBZ, together with the [`SymmetryConstraint`](@ref)
 tables. The IBZ data (`.immn` overlaps, gauges, eigenvalues, frozen mask) are
 index slices of the full-mesh arrays at `constraint.ibz2fbz`; see
-[`overlaps_ibz`](@ref). The Schur-adapted bases of [`schur_basis`](@ref) are
-built lazily on first use (only the [`SchurLayout`](@ref) needs them).
+[`overlaps_ibz`](@ref).
 
 The wrapper is parametric on the wrapped model type (`SymmetricModel{M}`,
 today `M = Model`); see the comment on the struct for the composition plan
@@ -42,8 +41,6 @@ covariant gauge reconstructed on the full mesh plus its IBZ representative.
 struct SymmetricModel{M, T <: Real}
     model::M
     constraint::SymmetryConstraint{T}
-    # lazily built Schur-adapted bases; `Ref` so the bundle stays immutable
-    schur::Base.RefValue{Union{Nothing, SchurBasis{T}}}
 end
 
 function SymmetricModel(model, constraint::SymmetryConstraint{T}) where {T}
@@ -53,9 +50,7 @@ function SymmetricModel(model, constraint::SymmetryConstraint{T}) where {T}
         error("model must live on the full mesh of the symmetry constraint")
     n_bvectors(model) == constraint.nbvecs ||
         error("model stencil must carry the global b shell of the symmetry constraint")
-    return SymmetricModel{typeof(model), T}(
-        model, constraint, Base.RefValue{Union{Nothing, SchurBasis{T}}}(nothing)
-    )
+    return SymmetricModel{typeof(model), T}(model, constraint)
 end
 
 # accessors forward to the inner full-mesh model; generic in the wrapped
@@ -80,20 +75,6 @@ overlaps_ibz(sm::SymmetricModel) = view(sm.model.overlaps, :, :, :, sm.constrain
 
 """Frozen-band mask restricted to the IBZ kpoints."""
 frozen_bands_ibz(sm::SymmetricModel) = sm.model.frozen_bands[:, sm.constraint.ibz2fbz]
-
-"""
-    schur_basis(sm::SymmetricModel)
-
-The lazily built [`SchurBasis`](@ref) of the bundle (built on first call,
-cached afterwards).
-"""
-function schur_basis(sm::SymmetricModel)
-    sb = sm.schur[]
-    sb === nothing || return sb
-    sb = schur_basis(sm.constraint, frozen_bands_ibz(sm))
-    sm.schur[] = sb
-    return sb
-end
 
 """
     feasibility_report(sm::SymmetricModel; rtol = 1e-3)
@@ -214,18 +195,30 @@ end
 # -----------------------------------------------------------------------------
 
 """
-    SchurLayout()
+    SchurLayout(sm::SymmetricModel; rtol = 1e-3)
 
-[`Layout`](@ref) for [`SymmetricModel`](@ref): `x` is the flat REAL vector
-of per-(IBZ kpoint, irrep class) Schur block parameters (see
-[`schur_basis`](@ref)). Fewer parameters than [`SymmetricXYLayout`](@ref), no
-projector calls, and exact little-group covariance (including anti-unitary
-elements) by construction; optimized on the [`SchurManifold`](@ref).
-Irrep matching is deterministic. Inconsistent representation data or failed
-magnetic-corepresentation classification raise an error during setup; no
-linear-averaging fallback is used to bypass the gauge constraints.
+[`Layout`](@ref) for [`SymmetricModel`](@ref), and its default: `x` is the
+flat REAL vector of per-(IBZ kpoint, irrep class) Schur block parameters. The
+layout owns the [`SchurBasis`](@ref) of `sm`, built once by
+[`schur_basis`](@ref) from the constraint and the IBZ frozen mask. Fewer
+parameters than [`SymmetricXYLayout`](@ref), no projector calls, and exact
+little-group covariance (including anti-unitary elements) by construction;
+optimized on the [`SchurManifold`](@ref). Irrep matching is deterministic.
+An infeasible constraint, inconsistent representation data or a failed
+magnetic-corepresentation classification raise an error at construction; no
+linear-averaging fallback is used to bypass the gauge constraints. Pass
+[`SymmetricXYLayout`](@ref) explicitly to optimize through the covariance
+projector instead.
 """
-struct SchurLayout <: Layout end
+struct SchurLayout{T <: Real} <: Layout
+    basis::SchurBasis{T}
+end
+
+SchurLayout(sm::SymmetricModel; rtol::Real = 1.0e-3) =
+    SchurLayout(schur_basis(sm.constraint, frozen_bands_ibz(sm); rtol))
+
+Base.show(io::IO, layout::SchurLayout) =
+    print(io, "SchurLayout(", layout.basis.nx, " parameters)")
 
 """
 Workspace for the [`SchurLayout`](@ref): the scratch space selected by the
@@ -238,28 +231,28 @@ struct SchurWorkspace{T, W}
     x::Vector{T}
 end
 
-initial_parameters(::SchurLayout, sm::SymmetricModel) =
-    initial_parameters(_initial_U_ibz(sm), schur_basis(sm))
+initial_parameters(layout::SchurLayout, sm::SymmetricModel) =
+    initial_parameters(_initial_U_ibz(sm), layout.basis)
 
 function assemble_gauge!(
-        ::SchurLayout, x::AbstractVector, sm::SymmetricModel, ws::SchurWorkspace
+        layout::SchurLayout, x::AbstractVector, sm::SymmetricModel, ws::SchurWorkspace
     )
     copyto!(ws.x, x)
-    return assemble_gauge!(ws.inner.U_ibz, x, schur_basis(sm))
+    return assemble_gauge!(ws.inner.U_ibz, x, layout.basis)
 end
 
 pullback_gradient!(
-    g::AbstractVector, ::SchurLayout, sm::SymmetricModel, ws::SchurWorkspace
-) = pullback_gradient!(g, ws.inner.G_ibz, ws.x, schur_basis(sm))
+    g::AbstractVector, layout::SchurLayout, sm::SymmetricModel, ws::SchurWorkspace
+) = pullback_gradient!(g, ws.inner.G_ibz, ws.x, layout.basis)
 
-function finalize_result(::SchurLayout, x, sm::SymmetricModel{<:Any, T}) where {T}
+function finalize_result(layout::SchurLayout, x, sm::SymmetricModel{<:Any, T}) where {T}
     sc = sm.constraint
     U_ibz = zeros(Complex{T}, sc.nbands, sc.nwann, sc.nk_ibz)
-    assemble_gauge!(U_ibz, x, schur_basis(sm))
+    assemble_gauge!(U_ibz, x, layout.basis)
     return reconstruct_gauges(U_ibz, sc), U_ibz
 end
 
-manifold(::SchurLayout, sm::SymmetricModel) = SchurManifold(schur_basis(sm))
+manifold(layout::SchurLayout, sm::SymmetricModel) = SchurManifold(layout.basis)
 
 # -----------------------------------------------------------------------------
 # Variance objective on a SymmetricModel
@@ -270,7 +263,7 @@ _canonical_gradient(ws::SymmetricFullMeshWorkspace) = ws.G_ibz
 _canonical_gradient(ws::SymmetricTransportWorkspace) = ws.G_ibz
 _canonical_gradient(ws::SchurWorkspace) = ws.inner.G_ibz
 
-default_layout(::Union{Variance, CenteredVariance}, ::SymmetricModel) = SymmetricXYLayout()
+default_layout(::Union{Variance, CenteredVariance}, sm::SymmetricModel) = SchurLayout(sm)
 
 default_evaluation(
     ::Union{Variance, CenteredVariance}, ::SymmetricModel,
@@ -293,10 +286,10 @@ end
 
 function allocate_workspace(
         obj::Union{Variance, CenteredVariance}, sm::SymmetricModel{<:Any, T},
-        ::SchurLayout, evaluation::SymmetricEvaluation; backend = CPU(),
+        layout::SchurLayout, evaluation::SymmetricEvaluation; backend = CPU(),
     ) where {T}
     inner = allocate_workspace(obj, sm, SymmetricXYLayout(), evaluation; backend)
-    return SchurWorkspace(inner, zeros(T, schur_basis(sm).nx))
+    return SchurWorkspace(inner, zeros(T, layout.basis.nx))
 end
 
 # `U_ibz` is the covariant IBZ gauge assembled by the layout (normally aliasing the
@@ -369,12 +362,12 @@ end
 
 Symmetry-constrained (SAWF) localization: minimize the MV spread over
 covariant gauges parameterized at the IBZ kpoints only, via [`Variance`](@ref)
-+ [`SymmetricXYLayout`](@ref), evaluated with
-[`IBZFactorizedEvaluation`](@ref) by default. Returns `(U_fbz, U_ibz)`.
-`kwargs` forward to [`OptimLBFGS`](@ref). The layout and evaluation can be
-selected independently, for example
-`localize(Variance(), sm, SchurLayout())` or
-`localize(Variance(), sm, SymmetricXYLayout(); evaluation=FullMeshEvaluation())`.
++ [`SchurLayout`](@ref), evaluated with [`IBZFactorizedEvaluation`](@ref) by
+default. Returns `(U_fbz, U_ibz)`. `kwargs` forward to [`OptimLBFGS`](@ref).
+The layout and evaluation can be selected independently, for example
+`localize(Variance(), sm, SymmetricXYLayout())` (covariance projector instead
+of the exact Schur parameterization) or
+`localize(Variance(), sm, SchurLayout(sm); evaluation=FullMeshEvaluation())`.
 """
 function localize(
         sm::SymmetricModel;

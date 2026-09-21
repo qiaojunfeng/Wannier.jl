@@ -245,12 +245,13 @@ end
 
     # Evaluation and parameterization are independent: the same comparison
     # also works with the exact Schur parameterization.
+    schur_layout = Wannier.SchurLayout(sm)
     schur1 = Wannier.Problem(
-        Wannier.Variance(), sm, Wannier.SchurLayout();
+        Wannier.Variance(), sm, schur_layout;
         evaluation = Wannier.FullMeshEvaluation(),
     )
     schur2 = Wannier.Problem(
-        Wannier.Variance(), sm, Wannier.SchurLayout();
+        Wannier.Variance(), sm, schur_layout;
         evaluation = Wannier.IBZFactorizedEvaluation(),
     )
     xs = Wannier.initial_parameters(schur2.layout, sm)
@@ -663,16 +664,17 @@ end
     @test Wannier.n_wannier(sm) == Wannier.n_wannier(model)
     @test Wannier.n_kpoints(sm) == sc.nk_fbz
     @test Wannier.n_kpoints_ibz(sm) == sc.nk_ibz
-    @test default_layout(Variance(), sm) == SymmetricXYLayout()
+    @test default_layout(Variance(), sm) isa SchurLayout
     @test fieldcount(SymmetricXYLayout) == 0
     @test_throws ArgumentError SymmetricXYLayout(:fullmesh)
     @test default_evaluation(Variance(), sm, SymmetricXYLayout()) ==
         IBZFactorizedEvaluation()
     @test Problem(Variance(), sm).evaluation == IBZFactorizedEvaluation()
 
-    # framework path (Problem + solve under the hood), a few LBFGS iterations
+    # framework path (Problem + solve under the hood), a few LBFGS iterations,
+    # through the covariance projector
     niter = 5
-    U_fbz, U_ibz = localize(sm; max_iter = niter)
+    U_fbz, U_ibz = localize(Variance(), sm, SymmetricXYLayout(); max_iter = niter)
     # the optimized gauge is covariant to the data floor and consistently reconstructed
     @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-3
     @test U_fbz ≈ Wannier.reconstruct_gauges(U_ibz, sc)
@@ -688,8 +690,9 @@ end
         opnorm(U_ibz[:, :, k]' * U_ibz[:, :, k] - I) for k in 1:sc.nk_ibz
     ) < 1.0e-4
 
-    # Schur layout through the explicit Problem + solve route
-    prob = Problem(Variance(), sm, SchurLayout())
+    # Schur layout (the default) through the explicit Problem + solve route
+    prob = Problem(Variance(), sm)
+    @test prob.layout isa SchurLayout
     schur_result = solve(prob, OptimLBFGS(; max_iter = niter, store_trace = true))
     Us_fbz, Us_ibz = schur_result.solution
     @test schur_result.iterations == niter
@@ -698,6 +701,9 @@ end
     # hard-coded 5-iteration regression anchor (SchurLayout)
     Ωs = Wannier.spread(model.kstencil, model.overlaps, Us_fbz).Ω
     @test isapprox(Ωs, 22.07929818239718; atol = 1.0e-7)
+    # and the same through the no-layout `localize`
+    Ud_fbz, _ = localize(sm; max_iter = niter)
+    @test isapprox(Wannier.spread(model.kstencil, model.overlaps, Ud_fbz).Ω, Ωs; atol = 1.0e-7)
 
     # Full-mesh evaluation with the same layout: same variables and optimum as
     # the default IBZ-factorized evaluation.
@@ -744,7 +750,8 @@ end
     λ = 1.0
     obj = CenteredVariance(r0, λ)
 
-    prob2 = Problem(obj, sm) # default: SymmetricXYLayout + IBZ-factorized evaluation
+    # same (complex XY) parameterization, the two evaluation strategies
+    prob2 = Problem(obj, sm, SymmetricXYLayout()) # default evaluation: IBZ-factorized
     prob1 = Problem(
         obj, sm, SymmetricXYLayout(); evaluation = FullMeshEvaluation()
     )

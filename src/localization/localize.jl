@@ -24,7 +24,7 @@ dispatch paths live here:
 
 The no-method forms default to [`Variance`](@ref) on a `Model` and
 [`SpinCoupledVariance`](@ref) on a `SpinModel`. A [`SymmetricModel`](@ref) routes
-to `Variance` with the symmetry-constrained [`SymmetricXYLayout`](@ref) and returns
+to `Variance` with the symmetry-constrained [`SchurLayout`](@ref) and returns
 the `(U_fbz, U_ibz)` gauge pair. Its `evaluation` keyword independently
 selects [`IBZFactorizedEvaluation`](@ref) or [`FullMeshEvaluation`](@ref).
 """
