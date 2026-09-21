@@ -22,6 +22,7 @@ EXAMPLES = [
     "Constrain WF center" => "examples/center_constraint.md",
     "Objectives, layouts & solvers" => "examples/objectives_and_solvers.md",
     "Fermi surface" => "examples/fermi_surface.md",
+    "Symmetry-adapted WFs: graphene" => "examples/sawf_graphene.md",
     # "Spin texture" => "examples/spin_texture.md",
     # "Cooptimize spin-polarized WFs" => "examples/10-coopt.md",
     "Tips & code snippets" => "snippets/nearest_neighbors.md",

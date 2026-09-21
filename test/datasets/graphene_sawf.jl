@@ -1,0 +1,113 @@
+@testmodule GrapheneSAWF begin
+    # Published gauges and reference numbers of the graphene SAWF paper example;
+    # the tutorial docs/literate/examples/sawf_graphene.jl shows the same
+    # quantities with prose. Both must agree with reference/ in the artifact.
+    using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles, TOML
+    export prefix, model, sm, gauges, reference_dir, metrics, reference_summary
+
+    prefix = dataset"graphene_sawf/graphene_sawf"
+    reference_dir = dataset"graphene_sawf/reference"
+    gauges_dir = dataset"graphene_sawf/gauges"
+
+    model = read_w90(prefix)
+    # the full-mesh .win carries no disentanglement window; the paper freezes bands 1-4
+    model.frozen_bands[1:4, :] .= true
+    centers = Wannier.vec3.(
+        [
+            [1 / 3, 2 / 3, 0], [2 / 3, 1 / 3, 0], [1 / 2, 1 / 2, 0], [0, 1 / 2, 0], [1 / 2, 0, 0],
+        ]
+    )
+    sm = read_w90_ibz(prefix; centers, frozen_band_indices = 1:4)
+
+    read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
+    gauges = (;
+        mlwf = read_gauge("mlwf_u.mat"),
+        reconstructed_mlwf = read_gauge("reconstructed_mlwf_u.mat"),
+        sawf = read_gauge("sawf_u.mat"),
+        sawf_ibz = read_gauge("sawf_u_ibz.mat"),
+    )
+
+    raw = readdlm(joinpath(reference_dir, "method_metrics.csv"), ','; skipstart = 1)
+    metrics = Dict(
+        String(raw[i, 1]) => (;
+            omega = raw[i, 2], iterations = Int(raw[i, 3]), little_group = raw[i, 5],
+            full_mesh = raw[i, 6], dirac_gap = raw[i, 7],
+        ) for i in axes(raw, 1)
+    )
+    reference_summary = TOML.parsefile(joinpath(reference_dir, "summary.toml"))
+end
+
+@testitem "graphene SAWF: inputs and constraint" setup = [GrapheneSAWF] begin
+    @test n_kpoints(model) == 49 == reference_summary["nk_fbz"]
+    @test Wannier.n_kpoints_ibz(sm) == 8 == reference_summary["nk_ibz"]
+    @test n_bands(model) == 20 && n_wannier(model) == 5
+    @test length(sm.constraint.wannier_symmetry.symops) == reference_summary["nsymmetry_operations"]
+    @test all(model.frozen_bands[1:4, :]) && all(sm.model.frozen_bands[1:4, :])
+    @test !any(sm.model.frozen_bands[5:end, :])
+    # both interfaces describe one calculation
+    mismatch = eigenvalue_mismatch(sm.model, model)
+    @test isapprox(mismatch, reference_summary["direct_vs_reconstructed_eigenvalue_max_error_eV"]; rtol = 1.0e-6)
+    @test mismatch < 1.0e-9
+    @test isfeasible(feasibility_report(sm))
+end
+
+@testitem "graphene SAWF: published gauges" setup = [GrapheneSAWF] begin
+    using LinearAlgebra
+    for (key, m, U) in (
+            ("direct_fbz_mlwf", model, gauges.mlwf),
+            ("ibz_reconstructed_mlwf", sm.model, gauges.reconstructed_mlwf),
+            ("ibz_sawf", sm.model, gauges.sawf),
+        )
+        @test maximum(opnorm(U[:, :, k]' * U[:, :, k] - I) for k in axes(U, 3)) < 1.0e-12
+        # the reference Ω of the SAWF row is the optimizer objective evaluated on
+        # the IBZ; it differs from the full-mesh spread by the representation noise
+        @test isapprox(spread(m, U).Ω, metrics[key].omega; atol = key == "ibz_sawf" ? 1.0e-7 : 1.0e-9)
+    end
+    # the ordinary MLWF is nearly covariant at the representatives but its
+    # full-mesh gauge is unrelated by symmetry
+    res = constraint_residual(gauges.reconstructed_mlwf, sm)
+    @test isapprox(res.little_group, metrics["ibz_reconstructed_mlwf"].little_group; rtol = 1.0e-6)
+    @test isapprox(res.full_mesh, metrics["ibz_reconstructed_mlwf"].full_mesh; rtol = 1.0e-6)
+    # the SAWF gauge is covariant to the representation noise and exactly reconstructed
+    @test isapprox(
+        covariance_residual(gauges.sawf_ibz, sm), metrics["ibz_sawf"].little_group; rtol = 1.0e-6
+    )
+    @test reconstruction_residual(gauges.sawf, gauges.sawf_ibz, sm) < 1.0e-12
+    @test frozen_eigenvalue_defect(sm.model, gauges.sawf) < 1.0e-10
+    # a short optimization from the projection start heads towards the published spread
+    U5, _ = localize(sm; max_iter = 5)
+    @test spread(sm.model).Ω > spread(sm.model, U5).Ω > metrics["ibz_sawf"].omega - 1.0e-6
+end
+
+@testitem "graphene SAWF: Dirac point and published bands" setup = [GrapheneSAWF] begin
+    using DelimitedFiles
+    # the published path: the 594 kpoints of reference/bands.csv
+    table, header = readdlm(joinpath(reference_dir, "bands.csv"), ','; header = true)
+    column(name) = findfirst(==(name), vec(header))
+    points = [Wannier.Vec3(table[i, column("kx")], table[i, column("ky")], table[i, column("kz")]) for i in axes(table, 1)]
+    ticks = readdlm(joinpath(reference_dir, "path_ticks.csv"), ','; skipstart = 1)
+    iK = Int(ticks[findfirst(==("K"), String.(ticks[:, 1])), 2])
+
+    tb_direct = TightBindingModel(model, gauges.mlwf)
+    tb_recon = TightBindingModel(sm.model, gauges.reconstructed_mlwf)
+    tb_raw = TightBindingModel(sm.model, gauges.sawf)
+    tb_sawf = TightBindingModel(sm, gauges.sawf_ibz; atol = 1.0e-6)
+    @test n_Rvectors(tb_sawf) > n_Rvectors(tb_raw)
+    bands(tb) = interpolate(tb, points, BandEnergy()).band_energy
+    gap(E) = E[5, iK] - E[4, iK]
+
+    E_direct, E_recon, E_raw, E_sawf = bands(tb_direct), bands(tb_recon), bands(tb_raw), bands(tb_sawf)
+    # Dirac gaps: the ordinary interpolants split K, the closed SAWF interpolant does not
+    @test isapprox(gap(E_direct), metrics["direct_fbz_mlwf"].dirac_gap; rtol = 1.0e-3)
+    @test isapprox(gap(E_recon), metrics["ibz_reconstructed_mlwf"].dirac_gap; rtol = 1.0e-3)
+    @test isapprox(gap(E_raw), reference_summary["raw_sawf_fourier_dirac_gap_eV"]; rtol = 1.0e-3)
+    @test gap(E_sawf) < 1.0e-9
+    @test gap(E_raw) > 100 * gap(E_sawf)
+    # the interpolated bands reproduce the published table
+    for (E, name) in ((E_direct, "direct"), (E_recon, "reconstructed"), (E_raw, "raw_sawf"), (E_sawf, "realspace_sawf"))
+        reference = permutedims(table[:, [column("$(name)_band$(i)_eV") for i in 1:5]])
+        @test maximum(abs, E - reference) < 1.0e-8
+    end
+    # Dirac energy of the closed interpolant
+    @test isapprox((E_sawf[4, iK] + E_sawf[5, iK]) / 2, reference_summary["dirac_energy_eV"]; atol = 1.0e-8)
+end
