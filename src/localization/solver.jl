@@ -176,7 +176,7 @@ function _optimizer_callback end
 # below because its gradient is a contraction over kpoints rather than a repack.
 
 _canonical_gradient(ws::Workspace) = ws.GU
-_canonical_gradient(ws::SpinWorkspace) = (ws.up.GU, ws.dn.GU)
+_canonical_gradient(ws::SpinWorkspace) = (_canonical_gradient(ws.up), _canonical_gradient(ws.dn))
 
 function _optimizer_callback(prob::Problem)
     obj, model, layout, ws = prob.objective, prob.model, prob.layout, prob.workspace
@@ -224,8 +224,8 @@ function _optim_trace(opt, store_trace)
     store_trace || return LocalizationTraceEntry{Float64}[]
     return [
         LocalizationTraceEntry(
-                state.iteration, Float64(state.value), Float64(state.g_norm)
-            ) for state in Optim.trace(opt)
+            state.iteration, Float64(state.value), Float64(state.g_norm)
+        ) for state in Optim.trace(opt)
     ]
 end
 

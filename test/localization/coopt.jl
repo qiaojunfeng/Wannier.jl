@@ -108,3 +108,34 @@ end
     end
     @test_throws ErrorException Wannier.SpinModel(model.up, model.dn, model.overlaps_updn[:, :, 1:2])
 end
+
+@testitem "ProductLayout is the generic product of its factors" setup = [CooptEnv] begin
+    using Wannier
+    const Optim = Wannier.Optim
+    layout = Wannier.ProductLayout(Wannier.XYLayout(), Wannier.XYLayout())
+    x = Wannier.initial_parameters(layout, model)
+    nup = length(Wannier.initial_parameters(Wannier.XYLayout(), model.up))
+    @test length(x) == nup + length(Wannier.initial_parameters(Wannier.XYLayout(), model.dn))
+
+    prob = Wannier.Problem(Wannier.SpinCoupledVariance(λ), model, layout)
+    @test prob.workspace.nparameters_up == nup
+    Uup, Udn = Wannier.assemble_gauge!(layout, x, model, prob.workspace)
+    @test Uup ≈ Wannier.assemble_gauge!(Wannier.XYLayout(), x[1:nup], model.up, prob.workspace.up)
+    @test Udn ≈ Wannier.assemble_gauge!(Wannier.XYLayout(), x[(nup + 1):end], model.dn, prob.workspace.dn)
+    @test Wannier.finalize_result(layout, x, model) == (
+        Wannier.finalize_result(Wannier.XYLayout(), x[1:nup], model.up),
+        Wannier.finalize_result(Wannier.XYLayout(), x[(nup + 1):end], model.dn),
+    )
+
+    # product manifold agrees with the two-structure XYManifold it replaces
+    M = Wannier.manifold(layout, model)
+    @test M isa Wannier.ProductManifold
+    up = Wannier._xy_structure(model.up.frozen_bands, n_wannier(model.up))
+    dn = Wannier._xy_structure(model.dn.frozen_bands, n_wannier(model.dn))
+    Mxy = Wannier.XYManifold(up, dn)
+    y = x .+ 0.1 .* randn(ComplexF64, length(x))
+    @test Optim.retract!(M, copy(y)) ≈ Optim.retract!(Mxy, copy(y))
+    g = randn(ComplexF64, length(x))
+    xr = Optim.retract!(M, copy(y))
+    @test Optim.project_tangent!(M, copy(g), xr) ≈ Optim.project_tangent!(Mxy, copy(g), xr)
+end

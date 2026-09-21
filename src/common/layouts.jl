@@ -27,7 +27,16 @@ struct ULayout <: Layout end
 """Disentangled layout: `x` compactly packs the active `X`/`Y` blocks."""
 struct XYLayout <: Layout end
 
-"""Product of two layouts; used to parameterize `SpinModel` gauges."""
+"""
+    ProductLayout(first, second)
+
+Product of two vector-valued layouts, one per channel of a [`SpinModel`](@ref):
+`x = vcat(x_up, x_dn)`, and every interface method forwards each half to the
+channel layout acting on the channel model and the channel workspace
+(`ws.up`, `ws.dn`). The split point is `ws.nparameters_up`, fixed when the
+workspace is allocated. Factors must pack their parameters as vectors
+(`XYLayout`, `SymmetricXYLayout`, `SchurLayout`); `ULayout` does not qualify.
+"""
 struct ProductLayout{L1 <: Layout, L2 <: Layout} <: Layout
     first::L1
     second::L2
@@ -301,35 +310,28 @@ pullback_gradient!(g::AbstractVector, ::XYLayout, model, ws) =
 
 # ---- ProductLayout -------------------------------------------------------
 
-function initial_parameters(::ProductLayout{XYLayout, XYLayout}, model)
-    up = _xy_structure(model.up.frozen_bands, n_wannier(model.up))
-    dn = _xy_structure(model.dn.frozen_bands, n_wannier(model.dn))
+_split_halves(x::AbstractVector, nfirst::Int) =
+    (view(x, 1:nfirst), view(x, (nfirst + 1):length(x)))
+
+function initial_parameters(layout::ProductLayout, model)
     return vcat(
-        _initial_xy_parameters(model.up.gauges, model.up.frozen_bands, up),
-        _initial_xy_parameters(model.dn.gauges, model.dn.frozen_bands, dn),
+        initial_parameters(layout.first, model.up),
+        initial_parameters(layout.second, model.dn),
     )
 end
 
-function assemble_gauge!(::ProductLayout{XYLayout, XYLayout}, x::AbstractVector, model, ws)
-    nup = ws.up.xy.nparameters
+function assemble_gauge!(layout::ProductLayout, x::AbstractVector, model, ws)
+    xu, xd = _split_halves(x, ws.nparameters_up)
     return (
-        assemble_gauge!(ws.up.U, ws.up.X, ws.up.Y, view(x, 1:nup), ws.up.xy),
-        assemble_gauge!(
-            ws.dn.U, ws.dn.X, ws.dn.Y, view(x, (nup + 1):length(x)), ws.dn.xy
-        ),
+        assemble_gauge!(layout.first, xu, model.up, ws.up),
+        assemble_gauge!(layout.second, xd, model.dn, ws.dn),
     )
 end
 
-function pullback_gradient!(
-        g::AbstractVector, ::ProductLayout{XYLayout, XYLayout}, model, ws
-    )
-    nup = ws.up.xy.nparameters
-    pullback_gradient!(
-        view(g, 1:nup), ws.up.GU, ws.up.X, ws.up.Y, ws.up.xy
-    )
-    pullback_gradient!(
-        view(g, (nup + 1):length(g)), ws.dn.GU, ws.dn.X, ws.dn.Y, ws.dn.xy
-    )
+function pullback_gradient!(g::AbstractVector, layout::ProductLayout, model, ws)
+    gu, gd = _split_halves(g, ws.nparameters_up)
+    pullback_gradient!(gu, layout.first, model.up, ws.up)
+    pullback_gradient!(gd, layout.second, model.dn, ws.dn)
     return g
 end
 
@@ -378,11 +380,11 @@ function finalize_result(::XYLayout, x, model)
     return assemble_gauge!(U, X, Y, x, xy)
 end
 
-function finalize_result(::ProductLayout{XYLayout, XYLayout}, x, model)
-    up = _xy_structure(model.up.frozen_bands, n_wannier(model.up))
-    nup = up.nparameters
-    return finalize_result(XYLayout(), view(x, 1:nup), model.up),
-        finalize_result(XYLayout(), view(x, (nup + 1):length(x)), model.dn)
+function finalize_result(layout::ProductLayout, x, model)
+    nup = length(initial_parameters(layout.first, model.up))
+    xu, xd = _split_halves(x, nup)
+    return finalize_result(layout.first, xu, model.up),
+        finalize_result(layout.second, xd, model.dn)
 end
 
 # ---- Manifold construction ----------------------------------------------
@@ -471,8 +473,34 @@ end
 
 manifold(::WLayout, _model) = Optim.Stiefel_SVD()
 
-function manifold(::ProductLayout{XYLayout, XYLayout}, model)
-    up = _xy_structure(model.up.frozen_bands, n_wannier(model.up))
-    dn = _xy_structure(model.dn.frozen_bands, n_wannier(model.dn))
-    return XYManifold(up, dn)
+"""
+Product of two Optim manifolds acting on the two halves of one flat vector;
+the manifold of a [`ProductLayout`](@ref).
+"""
+struct ProductManifold{M1 <: Optim.Manifold, M2 <: Optim.Manifold} <: Optim.Manifold
+    first::M1
+    second::M2
+    nfirst::Int
+end
+
+function Optim.retract!(M::ProductManifold, x)
+    xu, xd = _split_halves(x, M.nfirst)
+    Optim.retract!(M.first, xu)
+    Optim.retract!(M.second, xd)
+    return x
+end
+
+function Optim.project_tangent!(M::ProductManifold, g, x)
+    gu, gd = _split_halves(g, M.nfirst)
+    xu, xd = _split_halves(x, M.nfirst)
+    Optim.project_tangent!(M.first, gu, xu)
+    Optim.project_tangent!(M.second, gd, xd)
+    return g
+end
+
+function manifold(layout::ProductLayout, model)
+    nup = length(initial_parameters(layout.first, model.up))
+    return ProductManifold(
+        manifold(layout.first, model.up), manifold(layout.second, model.dn), nup
+    )
 end

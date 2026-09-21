@@ -172,10 +172,29 @@ independent `Workspace{T}` buffers; `overlaps_updn` holds the Bloch-basis
 ``\\uparrow\\downarrow`` overlap that the coupling term needs, copied out of
 the `SpinModel` when the workspace is allocated.
 """
-struct SpinWorkspace{T}
-    up::Workspace{T}
-    dn::Workspace{T}
+struct SpinWorkspace{T, WU, WD}
+    up::WU
+    dn::WD
     overlaps_updn::Array{Complex{T}, 3}
+    "number of optimizer parameters of the `up` channel; the `ProductLayout` split"
+    nparameters_up::Int
+end
+
+# One channel workspace per factor of the `ProductLayout`, allocated by the
+# per-channel `Variance` objective so any (channel model, channel layout) pair
+# that `Variance` supports works here too.
+function SpinWorkspace(model::SpinModel, layout::ProductLayout)
+    up = allocate_workspace(
+        Variance(), model.up, layout.first,
+        default_evaluation(Variance(), model.up, layout.first),
+    )
+    dn = allocate_workspace(
+        Variance(), model.dn, layout.second,
+        default_evaluation(Variance(), model.dn, layout.second),
+    )
+    nup = length(initial_parameters(layout.first, model.up))
+    T = real(eltype(model.overlaps_updn))
+    return SpinWorkspace(up, dn, Array{Complex{T}, 3}(model.overlaps_updn), nup)
 end
 
 """
@@ -191,9 +210,8 @@ end
 
 default_layout(::SpinCoupledVariance, ::SpinModel) = ProductLayout(XYLayout(), XYLayout())
 
-function allocate_workspace(::SpinCoupledVariance, model::SpinModel, ::Layout; backend = CPU())
-    return SpinWorkspace(Workspace(model.up), Workspace(model.dn), Array{eltype(model.overlaps_updn), 3}(model.overlaps_updn))
-end
+allocate_workspace(::SpinCoupledVariance, model::SpinModel, layout::ProductLayout; backend = CPU()) =
+    SpinWorkspace(model, layout)
 
 """
     CenteredSpinCoupledVariance(r0, λ, λ_spin)
@@ -209,9 +227,8 @@ end
 
 default_layout(::CenteredSpinCoupledVariance, ::SpinModel) = ProductLayout(XYLayout(), XYLayout())
 
-function allocate_workspace(::CenteredSpinCoupledVariance, model::SpinModel, ::Layout; backend = CPU())
-    return SpinWorkspace(Workspace(model.up), Workspace(model.dn), Array{eltype(model.overlaps_updn), 3}(model.overlaps_updn))
-end
+allocate_workspace(::CenteredSpinCoupledVariance, model::SpinModel, layout::ProductLayout; backend = CPU()) =
+    SpinWorkspace(model, layout)
 
 # -------------------------------------------------------------------------
 # Problem (commit Q): solver-agnostic run bundle
