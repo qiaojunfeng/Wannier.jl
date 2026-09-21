@@ -44,6 +44,33 @@
     @test closed_model.basis.fractional_centers == centers
     @test Wannier.n_Rvectors(closed_model) > Wannier.n_Rvectors(raw_model)
 
+    # the same models through the gauge-taking constructors
+    sm = SymmetricModel(model, constraint)
+    regauged = TightBindingModel(model, gauge_fbz; real_space = WignerSeitz())
+    @test regauged.operators.hamiltonian.coefficients ≈ raw_model.operators.hamiltonian.coefficients
+    from_target = TightBindingModel(
+        sm, gauge_ibz; real_space = WignerSeitz(), centers = :target
+    )
+    @test from_target.symmetry === constraint.wannier_symmetry
+    @test from_target.real_space.vectors == closed_model.real_space.vectors
+    @test from_target.operators.hamiltonian.coefficients ≈
+        closed_model.operators.hamiltonian.coefficients
+    from_fbz = TightBindingModel(sm, gauge_fbz; real_space = WignerSeitz(), centers = :target)
+    @test from_fbz.operators.hamiltonian.coefficients ≈ from_target.operators.hamiltonian.coefficients
+    # gauge centers: the Si sites are fixed Wyckoff positions, so the centers of
+    # the covariant gauge coincide with the targets up to data noise and the
+    # closure reproduces the target-center model
+    from_gauge = TightBindingModel(sm, gauge_ibz; real_space = WignerSeitz(), atol = 1.0e-3)
+    @test from_gauge.symmetry !== constraint.wannier_symmetry
+    @test from_gauge.symmetry.translations == constraint.wannier_symmetry.translations
+    @test maximum(
+        norm(c - t) for (c, t) in zip(from_gauge.basis.fractional_centers, centers)
+    ) < 1.0e-3
+    @test from_gauge.operators.hamiltonian.coefficients ≈
+        from_target.operators.hamiltonian.coefficients atol = 1.0e-6
+    @test_throws DimensionMismatch TightBindingModel(sm, gauge_fbz[:, :, 1:2])
+    @test_throws ArgumentError TightBindingModel(sm, gauge_ibz; centers = :nowhere)
+
     kpoints = [Vec3(0.137, -0.083, 0.219), Vec3(-0.071, 0.191, 0.043)]
     for kpoint in kpoints
         reference = Wannier._project_operator_at_kpoint(

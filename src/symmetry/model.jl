@@ -88,6 +88,57 @@ feasibility_report(sm::SymmetricModel; kwargs...) = feasibility_report(
 )
 
 """
+    TightBindingModel(sm::SymmetricModel, U; real_space = MinimumDistance(),
+                      centers = :gauge, atol = 1e-4, operators = (;))
+
+Tight-binding model of the symmetry-constrained gauge `U`, either the IBZ
+gauge (`n_kpoints_ibz` kpoints, expanded with [`reconstruct_gauges`](@ref)) or
+the full-mesh gauge, with one-shot real-space symmetry closure under the
+constraint's own [`WannierSymmetry`](@ref); no separate symmetry argument.
+
+`centers` selects the Wannier centers that define the real-space replica
+selection and the closure mapping. `:gauge` (default) computes them from the
+gauged model, so the domain is built around where the WFs actually are, as
+the plain `TightBindingModel(::Model)` does; the symmetry translations are
+recomputed from those centers and checked within `atol`, which fails loudly
+for a gauge that is covariant only to a loose optimizer tolerance. `:target`
+keeps the constraint's prescribed centers. The two agree exactly when every
+target sits on a Wyckoff position without free parameters; otherwise a
+covariant gauge may place a center anywhere along the free direction and
+`:gauge` follows it.
+"""
+function TightBindingModel(
+        sm::SymmetricModel, U::AbstractArray{<:Complex, 3};
+        real_space::RealSpaceScheme = MinimumDistance(),
+        centers::Symbol = :gauge,
+        atol::Real = 1.0e-4,
+        operators::NamedTuple = (;),
+    )
+    sc = sm.constraint
+    U_fbz = if size(U, 3) == sc.nk_fbz
+        U
+    elseif size(U, 3) == sc.nk_ibz
+        reconstruct_gauges(U, sc)
+    else
+        throw(
+            DimensionMismatch(
+                "gauge has $(size(U, 3)) kpoints; expected $(sc.nk_ibz) (IBZ) or $(sc.nk_fbz) (full mesh)"
+            )
+        )
+    end
+    gauged = Model(sm.model, sm.model.kstencil, sm.model.overlaps, U_fbz)
+    symmetry = sc.wannier_symmetry
+    if centers === :gauge
+        inverse_lattice = inv(real_lattice(gauged))
+        fractional = [Vec3(inverse_lattice * c) for c in center(gauged)]
+        symmetry = WannierSymmetry(symmetry.symops, symmetry.orbital_reps, fractional; atol)
+    elseif centers !== :target
+        throw(ArgumentError("centers must be :gauge or :target, got :$centers"))
+    end
+    return TightBindingModel(gauged; real_space, symmetry, operators)
+end
+
+"""
     constraint_residual(U_fbz, sm::SymmetricModel)
     reconstruction_residual(U_fbz, U_ibz, sm::SymmetricModel)
 

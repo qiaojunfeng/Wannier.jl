@@ -388,6 +388,13 @@ The per-channel constraints are valid only when no (antiunitary) symmetry
 operation couples the spin channels; magnetic systems may instead need a
 spin-space-group constraint on the composite gauge.
 
+Interpolating a symmetry-constrained gauge needs no separate symmetry
+argument: `TightBindingModel(sm, U_ibz)` expands the gauge, builds the
+real-space domain around the computed WF centers (`centers = :gauge`, the
+default, or `:target` for the prescribed ones) and closes the operators under
+the constraint's own `WannierSymmetry`. `TightBindingModel(model, U)` is the
+unconstrained counterpart for a re-gauged `Model`.
+
 The IBZ overlaps are not stored twice: `SymmetryConstraint` pins the
 symmetry operation of every star representative to the identity, so
 `reconstruct_overlaps` copies the `.immn` data verbatim to the representatives

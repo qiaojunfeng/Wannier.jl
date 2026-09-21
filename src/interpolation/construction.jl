@@ -169,6 +169,17 @@ function _wannier_basis(fractional_centers, number_wannier::Integer, ::Type{T}) 
     return WannierBasis{T}(Vector{Vec3{T}}(fractional_centers))
 end
 
+"""
+    TightBindingModel(model::Model, gauge; kwargs...)
+
+Build the tight-binding model of `model` re-gauged with `gauge`
+(`n_bands × n_wannier × n_kpoints`, for example an optimized gauge returned by
+[`localize`](@ref)) instead of `model.gauges`. Keyword arguments are those of
+`TightBindingModel(::Model)`.
+"""
+TightBindingModel(model::Model, gauge::AbstractArray{<:Complex, 3}; kwargs...) =
+    TightBindingModel(Model(model, model.kstencil, model.overlaps, gauge); kwargs...)
+
 function TightBindingModel(
         model::Model;
         operators::NamedTuple = (;),
