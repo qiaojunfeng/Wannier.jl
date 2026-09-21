@@ -368,14 +368,25 @@ U_fbz, U_ibz = solve(Problem(Variance(), sm), OptimLBFGS(; max_iter = 300)).solu
 ```
 
 `SymmetricModel` is a decorator on one gauge; the spin product sits outside
-it (see *Composition rule* above). A future `SpinModel{SymmetricModel}`
-composes through the existing rails — a
-[`ProductLayout`](@ref Wannier.ProductLayout) of the two channels' symmetry
-layouts, one [`SymmetryConstraint`](@ref Wannier.SymmetryConstraint) per
-channel, plus one new transport identity for the ``\uparrow\downarrow``
-coupling overlap. The per-channel constraints are valid only when no
-(antiunitary) symmetry operation couples the spin channels; magnetic systems
-may instead need a spin-space-group constraint on the composite gauge.
+it (see *Composition rule* above). `SpinModel{SymmetricModel}` composes
+through the existing rails: a
+[`ProductLayout`](@ref Wannier.ProductLayout) of the two channels' Schur
+layouts (the default), one
+[`SymmetryConstraint`](@ref Wannier.SymmetryConstraint) per channel, and each
+channel's own spread kernel. The ``\uparrow\downarrow`` coupling
+``\Omega_{\uparrow\downarrow}`` is a plain k sum without b-vectors, so it is
+evaluated on the reconstructed full-mesh gauges and its gradient pulled back to
+the IBZ with the adjoint of the reconstruction (`src/symmetry/spin.jl`); this
+is cheap next to the spread kernels and exact for any pair of constraints.
+
+```julia
+spin = SpinModel(sm_up, sm_dn, overlaps_updn)   # two SymmetricModels
+(U_fbz_up, U_ibz_up), (U_fbz_dn, U_ibz_dn) = localize(spin; λ_spin = 1.0)
+```
+
+The per-channel constraints are valid only when no (antiunitary) symmetry
+operation couples the spin channels; magnetic systems may instead need a
+spin-space-group constraint on the composite gauge.
 
 The IBZ overlaps are not stored twice: `SymmetryConstraint` pins the
 symmetry operation of every star representative to the identity, so

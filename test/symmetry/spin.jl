@@ -1,0 +1,83 @@
+@testitem "SpinModel of two SymmetricModels" begin
+    using LinearAlgebra
+    include(joinpath(@__DIR__, "kane_mele_model.jl"))
+
+    # two identical symmetry-constrained channels; ⟨u↑|u↓⟩ = 1 at every k
+    model_up, sm_up, sc, _ = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
+    model_dn, sm_dn, _, _ = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
+    nb, nk = Wannier.n_bands(sm_up), Wannier.n_kpoints(sm_up)
+    M_updn = zeros(ComplexF64, nb, nb, nk)
+    for ik in 1:nk
+        M_updn[:, :, ik] .= Matrix{ComplexF64}(I, nb, nb)
+    end
+    spin = Wannier.SpinModel(sm_up, sm_dn, M_updn)
+    @test spin isa Wannier.SpinModel{<:Wannier.SymmetricModel}
+    @test Wannier.n_kpoints(spin) == sc.nk_fbz
+
+    λ = 0.7
+    obj = Wannier.SpinCoupledVariance(λ)
+    layout = Wannier.default_layout(obj, spin)
+    @test layout isa Wannier.ProductLayout{<:Wannier.SchurLayout, <:Wannier.SchurLayout}
+    prob = Wannier.Problem(obj, spin)
+    @test prob.workspace.coupling isa Wannier.SymmetricCouplingWorkspace
+    fg! = Wannier._optimizer_callback(prob)
+
+    # move the two channels apart so the coupling term is nonzero
+    x0 = Wannier.initial_parameters(layout, spin)
+    x = x0 .+ 0.2 .* randn(length(x0))
+    Wannier.Optim.retract!(Wannier.manifold(layout, spin), x)
+    G = zero(x)
+    Ω = fg!(1.0, G, x)
+
+    # value: per-channel spreads of the reconstructed gauges plus λ Ω↑↓
+    (Uf_up, Ui_up), (Uf_dn, Ui_dn) = Wannier.finalize_result(layout, x, spin)
+    @test Uf_up ≈ Wannier.reconstruct_gauges(Ui_up, sc)
+    @test Wannier.covariance_residual(Ui_up, sc) < 1.0e-10
+    Ω_up = Wannier.spread(model_up.kstencil, model_up.overlaps, Uf_up).Ω
+    Ω_dn = Wannier.spread(model_dn.kstencil, model_dn.overlaps, Uf_dn).Ω
+    Ω_updn = Wannier.omega_updn(M_updn, Uf_up, Uf_dn)
+    @test Ω_updn > 1.0e-3
+    @test isapprox(Ω, Ω_up + Ω_dn + λ * Ω_updn; atol = 1.0e-8)
+
+    # the same through the full-mesh SpinModel of the two channel Models
+    spin_fbz = Wannier.SpinModel(model_up, model_dn, M_updn)
+    prob_fbz = Wannier.Problem(obj, spin_fbz, Wannier.ProductLayout(Wannier.ULayout(), Wannier.ULayout()))
+    ws_fbz = prob_fbz.workspace
+    Ω_fbz = Wannier.fg!(1.0, nothing, obj, (Uf_up, Uf_dn), spin_fbz, ws_fbz)
+    @test isapprox(Ω, Ω_fbz; atol = 1.0e-8)
+
+    # λ_spin = 0 decouples into two symmetry-constrained problems
+    prob0 = Wannier.Problem(Wannier.SpinCoupledVariance(0.0), spin, layout)
+    Ω0 = Wannier._optimizer_callback(prob0)(1.0, nothing, x)
+    @test isapprox(Ω0, Ω_up + Ω_dn; atol = 1.0e-8)
+
+    # directional finite differences of the real Schur parameters
+    f = x -> fg!(1.0, nothing, x)
+    for _ in 1:3
+        dx = randn(length(x))
+        dx ./= norm(dx)
+        ε = 1.0e-5
+        fd = (f(x .+ ε .* dx) - f(x .- ε .* dx)) / (2ε)
+        @test isapprox(fd, dot(G, dx); rtol = 1.0e-5)
+    end
+
+    # end to end: co-optimization pulls the channels back together
+    result = Wannier.solve(prob, Wannier.OptimLBFGS(; max_iter = 200, g_tol = 1.0e-8))
+    (Vf_up, Vi_up), (Vf_dn, Vi_dn) = result.solution
+    @test Wannier.covariance_residual(Vi_up, sc) < 1.0e-10
+    @test Wannier.covariance_residual(Vi_dn, sc) < 1.0e-10
+    @test Wannier.omega_updn(M_updn, Vf_up, Vf_dn) < 1.0e-6
+    Ωfinal = Wannier.spread(model_up.kstencil, model_up.overlaps, Vf_up).Ω
+    @test Ωfinal <= Wannier.spread(model_up.kstencil, model_up.overlaps, model_up.gauges).Ω + 1.0e-8
+
+    # localize entry point with the centered objective
+    r0 = Wannier.spread(model_up.kstencil, model_up.overlaps, model_up.gauges).r
+    cobj = Wannier.CenteredSpinCoupledVariance(r0, 0.5, λ)
+    cprob = Wannier.Problem(cobj, spin)
+    xc = Wannier.initial_parameters(cprob.layout, spin)
+    Gc = zero(xc)
+    Ωc = Wannier._optimizer_callback(cprob)(1.0, Gc, xc)
+    @test isfinite(Ωc) && all(isfinite, Gc)
+    (Wf_up, _), _ = Wannier.localize(spin; λ_spin = λ, max_iter = 20)
+    @test size(Wf_up) == size(model_up.gauges)
+end

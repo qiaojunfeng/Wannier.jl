@@ -84,6 +84,7 @@ include("symmetry/operations.jl")
 include("interpolation/symmetry.jl")
 include("symmetry/localization.jl")
 include("symmetry/model.jl")
+include("symmetry/spin.jl")
 include("io/w90/symmetry.jl")
 
 # Some convenience functions for users

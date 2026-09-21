@@ -172,12 +172,14 @@ independent `Workspace{T}` buffers; `overlaps_updn` holds the Bloch-basis
 ``\\uparrow\\downarrow`` overlap that the coupling term needs, copied out of
 the `SpinModel` when the workspace is allocated.
 """
-struct SpinWorkspace{T, WU, WD}
+struct SpinWorkspace{T, WU, WD, C}
     up::WU
     dn::WD
     overlaps_updn::Array{Complex{T}, 3}
     "number of optimizer parameters of the `up` channel; the `ProductLayout` split"
     nparameters_up::Int
+    "extra scratch of the ↑↓ coupling term; `nothing` for full-mesh channels"
+    coupling::C
 end
 
 # One channel workspace per factor of the `ProductLayout`, allocated by the
@@ -194,8 +196,14 @@ function SpinWorkspace(model::SpinModel, layout::ProductLayout)
     )
     nup = length(initial_parameters(layout.first, model.up))
     T = real(eltype(model.overlaps_updn))
-    return SpinWorkspace(up, dn, Array{Complex{T}, 3}(model.overlaps_updn), nup)
+    return SpinWorkspace(
+        up, dn, Array{Complex{T}, 3}(model.overlaps_updn), nup, _coupling_workspace(model)
+    )
 end
+
+# Full-mesh channels evaluate the ↑↓ term directly on the canonical gauges;
+# symmetry-constrained channels add a method in src/symmetry/spin.jl.
+_coupling_workspace(::SpinModel) = nothing
 
 """
     SpinCoupledVariance(λ_spin)
