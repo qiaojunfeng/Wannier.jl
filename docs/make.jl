@@ -25,6 +25,7 @@ EXAMPLES = [
     "Symmetry-adapted WFs: graphene" => "examples/sawf_graphene.md",
     "Symmetry-adapted WFs: Ge4Ru4" => "examples/sawf_ge4ru4.md",
     "Symmetry-adapted WFs: ZrSiS with SOC" => "examples/sawf_zrsis.md",
+    "Symmetry-adapted WFs: Fe Berry curvature" => "examples/sawf_fe.md",
     # "Spin texture" => "examples/spin_texture.md",
     # "Cooptimize spin-polarized WFs" => "examples/10-coopt.md",
     "Tips & code snippets" => "snippets/nearest_neighbors.md",
