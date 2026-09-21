@@ -1,7 +1,7 @@
 using LinearAlgebra
 using WannierIO: SymOp, OrbitalRep, LittleGroupRep
 
-export WannierSymmetry
+export WannierSymmetry, wannier_orbits, center_covariance_residual
 
 # All symmetry operations are in the standard (ITA) Seitz convention as
 # returned by `WannierIO.read_isym` (see `WannierIO.standardize`):
@@ -367,6 +367,91 @@ WannierSymmetry(isym, centers::AbstractVector; atol::Real = 1.0e-4) =
     WannierSymmetry(isym.symops, isym.orbital_reps, centers; atol)
 
 n_wannier(::WannierSymmetry{<:Any, N}) where {N} = N
+
+"""
+    wannier_orbits(symmetry::WannierSymmetry; atol = 1e-6) -> Vector{Vector{Int}}
+
+Partition of the Wannier functions into orbits of the symmetry group: two
+functions belong to one orbit when some operation's orbital representation
+`D` couples them (`|D[m, n]| > atol`). Orbits are sorted by their smallest
+member. Members of one orbit share every symmetry-invariant property of a
+covariant gauge, such as the spread, so the spread range within an orbit
+measures how far a gauge is from symmetry-adapted.
+"""
+function wannier_orbits(symmetry::WannierSymmetry; atol::Real = 1.0e-6)
+    n = n_wannier(symmetry)
+    parent = collect(1:n)
+    function root(i)
+        while parent[i] != i
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        end
+        return i
+    end
+    for rep in symmetry.orbital_reps, m in 1:n, j in 1:n
+        abs(rep.D[m, j]) > atol || continue
+        rm, rj = root(m), root(j)
+        rm == rj || (parent[max(rm, rj)] = min(rm, rj))
+    end
+    groups = Dict{Int, Vector{Int}}()
+    for i in 1:n
+        push!(get!(groups, root(i), Int[]), i)
+    end
+    return sort!(collect(values(groups)); by = first)
+end
+
+"""
+    center_covariance_residual(centers, symmetry::WannierSymmetry, lattice; atol = 1e-6)
+
+Geometric test of the symmetry of Wannier centers. For every operation
+`g = {W|v}` that acts on Wannier function `n` as a pure permutation up to a
+phase (a single entry of `D(g)` of unit modulus in column `n`, the partner
+`m`), the transformed center `g · r_n` must coincide with `r_m` up to a lattice
+translation. Returns, per Wannier function, the largest such mismatch in Å
+over all operations, minimised over lattice images; `NaN` for functions
+that some operation mixes with others (a non-monomial action, for which
+individual centers are not symmetry-related). `centers` are Cartesian (Å),
+`lattice` has the lattice vectors as columns.
+
+A symmetry-adapted gauge gives residuals at the level of the representation
+noise; an ordinary MLWF gauge gives residuals set by how far the optimizer
+strayed from symmetry.
+"""
+function center_covariance_residual(
+        centers::AbstractVector{<:AbstractVector},
+        symmetry::WannierSymmetry, lattice::AbstractMatrix; atol::Real = 1.0e-6,
+    )
+    n = n_wannier(symmetry)
+    length(centers) == n || throw(DimensionMismatch("expected $n centers, got $(length(centers))"))
+    A = Mat3{Float64}(lattice)
+    Ainv = inv(A)
+    frac = [Vec3{Float64}(Ainv * Vec3{Float64}(c)) for c in centers]
+    residual = zeros(Float64, n)
+    for (op, rep) in zip(symmetry.symops, symmetry.orbital_reps), j in 1:n
+        isnan(residual[j]) && continue
+        column = view(rep.D, :, j)
+        nonzero = findall(x -> abs(x) > atol, column)
+        if length(nonzero) != 1 || abs(abs(column[only(nonzero)]) - 1) > atol
+            residual[j] = NaN
+            continue
+        end
+        m = only(nonzero)
+        transformed = op.W * frac[j] + op.v
+        residual[j] = max(residual[j], _minimum_image_distance(A, transformed - frac[m]))
+    end
+    return residual
+end
+
+# shortest Cartesian length of a fractional displacement modulo the lattice;
+# the 27 neighbours of the rounded image cover any cell shape
+function _minimum_image_distance(lattice::Mat3, d_frac::AbstractVector)
+    d0 = Vec3{Float64}(d_frac) - round.(Vec3{Float64}(d_frac))
+    best = Inf
+    for i in -1:1, j in -1:1, k in -1:1
+        best = min(best, norm(lattice * (d0 + Vec3(i, j, k))))
+    end
+    return best
+end
 
 """
 Wannier-space expansion matrix for the operation `symmetry.symops[isym]` at

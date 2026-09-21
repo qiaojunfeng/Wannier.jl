@@ -188,6 +188,8 @@ Pages   = ["symmetry/model.jl", "symmetry/localization.jl"]
 
 ```@docs
 Wannier.clean_littlegroup_reps!
+Wannier.wannier_orbits
+Wannier.center_covariance_residual
 ```
 
 ## Parallel transport
