@@ -11,6 +11,12 @@ export SymmetricEvaluation, FullMeshEvaluation, IBZFactorizedEvaluation
 # live in the kernels it reuses.
 # -----------------------------------------------------------------------------
 
+# The wrapped-model type `M` is a free parameter, today always `Model`.
+# `SymmetricModel` is a *decorator* (one gauge + one constraint); the spin
+# *product* `SpinModel` sits outside it (`SpinModel{SymmetricModel}`, one
+# constraint per channel, per-channel layouts composed by `ProductLayout`),
+# never the other way round — see the header of src/spin_model.jl for the
+# composition rule and its physics caveat.
 """
     SymmetricModel(model, constraint)
 
@@ -24,20 +30,14 @@ index slices of the full-mesh arrays at `constraint.ibz2fbz`; see
 [`overlaps_ibz`](@ref).
 
 The wrapper is parametric on the wrapped model type (`SymmetricModel{M}`,
-today `M = Model`); see the comment on the struct for the composition plan
-and its physics caveat.
+today `M = Model`); see the comment above for the composition rule and its
+physics caveat.
 
 Works with [`localize`](@ref) / [`Problem`](@ref) + [`solve`](@ref) like any
 other model; the optimization variables are the gauges at the IBZ kpoints
 only, and the returned gauge is the `(U_fbz, U_ibz)` pair of the optimized
 covariant gauge reconstructed on the full mesh plus its IBZ representative.
 """
-# The wrapped-model type `M` is a free parameter, today always `Model`.
-# `SymmetricModel` is a *decorator* (one gauge + one constraint); the spin
-# *product* `SpinModel` sits outside it (`SpinModel{SymmetricModel}`, one
-# constraint per channel, per-channel layouts composed by `ProductLayout`),
-# never the other way round — see the header of src/spin_model.jl for the
-# composition rule and its physics caveat.
 struct SymmetricModel{M, T <: Real}
     model::M
     constraint::SymmetryConstraint{T}
