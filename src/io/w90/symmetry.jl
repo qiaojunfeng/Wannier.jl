@@ -102,5 +102,5 @@ function read_w90_ibz(
         eigenvalues_fbz,
         frozen,
     )
-    return SymmetricModel(model, constraint, overlaps_ibz)
+    return SymmetricModel(model, constraint)
 end

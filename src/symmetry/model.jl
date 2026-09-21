@@ -12,17 +12,17 @@ export SymmetricEvaluation, FullMeshEvaluation, IBZFactorizedEvaluation
 # -----------------------------------------------------------------------------
 
 """
-    SymmetricModel(model, constraint, overlaps_ibz)
+    SymmetricModel(model, constraint)
 
 Model-side bundle for symmetry-constrained (SAWF) localization.
 
 Wraps a full-mesh [`Model`](@ref) whose stencil uses the *global* b-vector
-ordering (see [`globalize_bvector_ordering`](@ref)) and whose overlaps were reconstructed
-from the IBZ, together with the [`SymmetryConstraint`](@ref) tables and the
-IBZ overlaps `overlaps_ibz` (the `.immn` data, `n_bands × n_bands ×
-n_bvectors × n_kpoints_ibz`, global b ordering). The Schur-adapted bases of
-[`schur_basis`](@ref) are built lazily on first use (only the
-[`SchurLayout`](@ref) needs them).
+ordering (see [`globalize_bvector_ordering`](@ref)) and whose overlaps were
+reconstructed from the IBZ, together with the [`SymmetryConstraint`](@ref)
+tables. The IBZ data (`.immn` overlaps, gauges, eigenvalues, frozen mask) are
+index slices of the full-mesh arrays at `constraint.ibz2fbz`; see
+[`overlaps_ibz`](@ref). The Schur-adapted bases of [`schur_basis`](@ref) are
+built lazily on first use (only the [`SchurLayout`](@ref) needs them).
 
 The wrapper is parametric on the wrapped model type (`SymmetricModel{M}`,
 today `M = Model`); see the comment on the struct for the composition plan
@@ -42,26 +42,19 @@ covariant gauge reconstructed on the full mesh plus its IBZ representative.
 struct SymmetricModel{M, T <: Real}
     model::M
     constraint::SymmetryConstraint{T}
-    overlaps_ibz::Array{Complex{T}, 4}
     # lazily built Schur-adapted bases; `Ref` so the bundle stays immutable
     schur::Base.RefValue{Union{Nothing, SchurBasis{T}}}
 end
 
-function SymmetricModel(
-        model,
-        constraint::SymmetryConstraint{T},
-        overlaps_ibz::AbstractArray{<:Complex, 4},
-    ) where {T}
+function SymmetricModel(model, constraint::SymmetryConstraint{T}) where {T}
     n_bands(model) == constraint.nbands && n_wannier(model) == constraint.nwann ||
         error("model and symmetry constraint sizes do not match")
     n_kpoints(model) == constraint.nk_fbz ||
         error("model must live on the full mesh of the symmetry constraint")
-    nb = constraint.nbands
-    size(overlaps_ibz) == (nb, nb, constraint.nbvecs, constraint.nk_ibz) ||
-        error("overlaps_ibz must be n_bands × n_bands × n_bvectors × n_kpoints_ibz")
+    n_bvectors(model) == constraint.nbvecs ||
+        error("model stencil must carry the global b shell of the symmetry constraint")
     return SymmetricModel{typeof(model), T}(
-        model, constraint, Array{Complex{T}, 4}(overlaps_ibz),
-        Base.RefValue{Union{Nothing, SchurBasis{T}}}(nothing),
+        model, constraint, Base.RefValue{Union{Nothing, SchurBasis{T}}}(nothing)
     )
 end
 
@@ -73,6 +66,17 @@ end
 
 """Number of IBZ kpoints (the kpoints carrying optimization variables)."""
 n_kpoints_ibz(sm::SymmetricModel) = sm.constraint.nk_ibz
+
+"""
+    overlaps_ibz(sm::SymmetricModel)
+
+The IBZ overlaps `M(k_i, b)` (the `.immn` data, `n_bands × n_bands ×
+n_bvectors × n_kpoints_ibz`, global b ordering) as a view of the full-mesh
+`overlaps` at the star representatives `constraint.ibz2fbz`. The constraint
+pins the representative's symmetry operation to the identity, so this slice is
+what `reconstruct_overlaps` copied there verbatim.
+"""
+overlaps_ibz(sm::SymmetricModel) = view(sm.model.overlaps, :, :, :, sm.constraint.ibz2fbz)
 
 """Frozen-band mask restricted to the IBZ kpoints."""
 frozen_bands_ibz(sm::SymmetricModel) = sm.model.frozen_bands[:, sm.constraint.ibz2fbz]
@@ -304,7 +308,7 @@ function fg!(
         ws::SymmetricTransportWorkspace,
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
-    return _fg_transport_core!(F, G_ibz, sm.overlaps_ibz, sm.constraint, ws)
+    return _fg_transport_core!(F, G_ibz, overlaps_ibz(sm), sm.constraint, ws)
 end
 
 fg!(
@@ -338,7 +342,7 @@ function fg!(
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
     pen = center_penalty(obj.r0, obj.λ)
-    Ω = _fg_transport_core!(F, G_ibz, pen, sm.overlaps_ibz, sm.constraint, ws)
+    Ω = _fg_transport_core!(F, G_ibz, pen, overlaps_ibz(sm), sm.constraint, ws)
     F === nothing && return nothing
     return Ω + _omega_center_value(ws.r, obj.r0, obj.λ)
 end

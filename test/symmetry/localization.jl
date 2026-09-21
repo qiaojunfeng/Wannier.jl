@@ -161,7 +161,9 @@ end
         ks, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
     )
 
-    sm = Wannier.SymmetricModel(model, sc, mmn_i.M)
+    sm = Wannier.SymmetricModel(model, sc)
+    # the IBZ overlaps are the full-mesh slice at the star representatives
+    @test Wannier.overlaps_ibz(sm) ≈ mmn_i.M
     prob = Wannier.Problem(
         Wannier.Variance(), sm, Wannier.SymmetricXYLayout();
         evaluation = Wannier.FullMeshEvaluation(),
@@ -216,7 +218,9 @@ end
         ks, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
     )
 
-    sm = Wannier.SymmetricModel(model, sc, mmn_i.M)
+    sm = Wannier.SymmetricModel(model, sc)
+    # the IBZ overlaps are the full-mesh slice at the star representatives
+    @test Wannier.overlaps_ibz(sm) ≈ mmn_i.M
     prob1 = Wannier.Problem(
         Wannier.Variance(), sm, Wannier.SymmetricXYLayout();
         evaluation = Wannier.FullMeshEvaluation(),
@@ -654,7 +658,7 @@ end
         ks, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
     )
 
-    sm = SymmetricModel(model, sc, mmn_i.M)
+    sm = SymmetricModel(model, sc)
     @test Wannier.n_bands(sm) == Wannier.n_bands(model)
     @test Wannier.n_wannier(sm) == Wannier.n_wannier(model)
     @test Wannier.n_kpoints(sm) == sc.nk_fbz
@@ -731,7 +735,7 @@ end
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),
         ks, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
     )
-    sm = SymmetricModel(model, sc, mmn_i.M)
+    sm = SymmetricModel(model, sc)
 
     # target centers: those of the starting covariant gauge, shifted so the
     # penalty gradient is nonzero

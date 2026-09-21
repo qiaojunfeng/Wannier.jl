@@ -229,10 +229,20 @@ function SymmetryConstraint(
         push!(stars[iki], ikf)
     end
     ibz2fbz = zeros(Int, nk_ibz)
+    # Every star representative is reached from itself by the identity. Pinning
+    # that choice (rather than whichever little-group element `map_fbz_to_ibz`
+    # met first) makes `reconstruct_overlaps` copy the IBZ data verbatim to the
+    # representatives, so the IBZ overlaps are an index slice of the full-mesh
+    # ones — `overlaps_ibz(::SymmetricModel)` relies on it.
+    isym_identity = findfirst(
+        op -> op.W == I && all(iszero, op.v) && !op.time_reversal, symops
+    )
+    isnothing(isym_identity) && error("symmetry operations do not contain the identity")
     for (iki, ki) in enumerate(kpts_ibz)
         ikf = findfirst(isequivalent(ki), kpts_fbz)
         isnothing(ikf) && error("IBZ kpoint $iki not found in the FBZ mesh")
         ibz2fbz[iki] = ikf
+        fbz2ibz[ikf] = (iki, isym_identity)
     end
 
     # little-group (projector) tables

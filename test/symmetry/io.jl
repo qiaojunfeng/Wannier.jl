@@ -23,7 +23,7 @@
         @test Wannier.n_kpoints_ibz(symmetric_model) == constraint.nk_ibz
         @test all(model.frozen_bands[1:4, :])
         @test !any(model.frozen_bands[5:end, :])
-        @test size(symmetric_model.overlaps_ibz, 4) == constraint.nk_ibz
+        @test size(Wannier.overlaps_ibz(symmetric_model), 4) == constraint.nk_ibz
         gauge_ibz = Wannier.extract_ibz_gauges(model.gauges, constraint)
         @test maximum(
             opnorm(gauge_ibz[:, :, k]' * gauge_ibz[:, :, k] - I)

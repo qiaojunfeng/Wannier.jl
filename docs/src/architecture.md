@@ -366,15 +366,21 @@ U_fbz, U_ibz = localize(
 U_fbz, U_ibz = solve(Problem(Variance(), sm), OptimLBFGS(; max_iter = 300)).solution
 ```
 
-`SymmetricModel` is parametric on the wrapped model (`SymmetricModel{M}`,
-today `M = Model`): symmetrization is a decorator orthogonal to the spin
-axis. A future `SymmetricModel{SpinModel}` composes through the existing
-rails — a [`ProductLayout`](@ref Wannier.ProductLayout) of the symmetry layouts with one
-[`SymmetryConstraint`](@ref Wannier.SymmetryConstraint) per spin channel, plus one new transport
-identity for the ``\uparrow\downarrow`` coupling overlap. The per-channel
-constraints are valid only when no (antiunitary) symmetry operation couples
-the spin channels; magnetic systems may instead need a spin-space-group
-constraint on the composite gauge.
+`SymmetricModel` is a decorator on one gauge; the spin product sits outside
+it (see *Composition rule* above). A future `SpinModel{SymmetricModel}`
+composes through the existing rails — a
+[`ProductLayout`](@ref Wannier.ProductLayout) of the two channels' symmetry
+layouts, one [`SymmetryConstraint`](@ref Wannier.SymmetryConstraint) per
+channel, plus one new transport identity for the ``\uparrow\downarrow``
+coupling overlap. The per-channel constraints are valid only when no
+(antiunitary) symmetry operation couples the spin channels; magnetic systems
+may instead need a spin-space-group constraint on the composite gauge.
+
+The IBZ overlaps are not stored twice: `SymmetryConstraint` pins the
+symmetry operation of every star representative to the identity, so
+`reconstruct_overlaps` copies the `.immn` data verbatim to the representatives
+and `overlaps_ibz(sm)` is an index slice of the full-mesh `overlaps` at
+`constraint.ibz2fbz`.
 
 ### Parallel transport is a separate path
 
