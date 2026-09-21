@@ -92,8 +92,7 @@ about channels and hold a tuple of constraints.
 
 ### TightBindingModel
 
-[`TightBindingModel`](@ref Wannier.TightBindingModel) (formerly
-`InterpolationModel`, kept as a deprecated alias) is the long-lived data model
+[`TightBindingModel`](@ref Wannier.TightBindingModel) is the long-lived data model
 for real-space operators in a localized orthonormal basis. Its primitive
 operators are a typed named collection on one common real-space domain; the
 Hamiltonian is the `:hamiltonian` entry rather than a special storage type.

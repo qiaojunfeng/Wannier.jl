@@ -285,17 +285,6 @@ struct TightBindingModel{C, B, D, O <: NamedTuple, S}
     end
 end
 
-"""
-    InterpolationModel
-
-Deprecated alias of [`TightBindingModel`](@ref): the type holds real-space
-operators in a localized orthonormal basis and is used both for Wannier
-interpolation and as the input of re-Wannierization, so it is no longer named
-after one use.
-"""
-const InterpolationModel = TightBindingModel
-export InterpolationModel
-
 function TightBindingModel(
         crystal,
         basis,

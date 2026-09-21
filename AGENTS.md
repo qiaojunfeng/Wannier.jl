@@ -75,7 +75,7 @@ projected overlap matrix"). Renames of public names require prior approval.
   `d(ĥ, k) = ⟨ψ_m|ĥ ψ_n⟩` (`littlegroup_reps`)
 - `a2b` — a mapping from index space `a` to index space `b`, indexed by
   `a` (`fbz2ibz`, `ibz2fbz`, `b2b`, `ikisym2ih`); read it as "a to b"
-- `interpolation_model` — persistent `InterpolationModel` with all primitive
+- `interpolation_model` — persistent `TightBindingModel` with all primitive
   operators on one common real-space domain
 - `WS` / `MDRS` — Wigner--Seitz and minimum-distance replica selection,
   exposed as the `WignerSeitz()` and `MinimumDistance()` construction schemes
