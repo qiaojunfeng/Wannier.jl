@@ -252,12 +252,6 @@ component_shape(operator::RealSpaceOperator) = Tuple(size(operator.coefficients)
 n_wannier(operator::RealSpaceOperator) = size(operator.coefficients, 1)
 n_Rvectors(operator::RealSpaceOperator) = size(operator.coefficients, ndims(operator.coefficients))
 
-struct InterpolationCrystal{T <: Real}
-    lattice::Mat3{T}
-    atom_positions::Vector{Vec3{T}}
-    atom_labels::Vector{String}
-end
-
 struct WannierBasis{T <: Real}
     fractional_centers::Vector{Vec3{T}}
 end

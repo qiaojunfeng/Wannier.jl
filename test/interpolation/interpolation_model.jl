@@ -28,9 +28,8 @@
 
     reference = read_w90_band(dataset"Si2_valence/outputs/WS/Si2_valence")
     win = read_win(dataset"Si2_valence/Si2_valence.win")
-    segment = KSegment(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
-    path = KPath(segment)
-    result = interpolate(interpolation_model, path.points, BandEnergy())
+    path = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
+    result = interpolate(interpolation_model, kpoints(path), BandEnergy())
     @test keys(result) == (:band_energy,)
     @test all(
         isapprox(view(result.band_energy, :, index), reference.eigenvalues[index]; atol = 2.0e-6)
@@ -39,8 +38,8 @@
 
     bands = band_structure(interpolation_model, path)
     @test bands.band_energy == result.band_energy
-    @test bands.kpoints == path.points
-    @test length(bands.path_coordinate) == length(path)
+    @test bands.kpoints == kpoints(path)
+    @test length(bands.path_coordinate) == n_kpoints(path)
 end
 
 @testitem "TightBindingModel minimum-distance bands and tensor storage" begin
@@ -91,9 +90,8 @@ end
 
     reference = read_w90_band(dataset"Si2_valence/outputs/MDRS/Si2_valence")
     win = read_win(dataset"Si2_valence/Si2_valence.win")
-    segment = KSegment(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
-    path = KPath(segment)
-    result = interpolate(interpolation_model, path.points, (BandEnergy(),))
+    path = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
+    result = interpolate(interpolation_model, kpoints(path), (BandEnergy(),))
     @test all(
         isapprox(view(result.band_energy, :, index), reference.eigenvalues[index]; atol = 1.0e-7)
             for index in axes(result.band_energy, 2)
@@ -187,13 +185,12 @@ end
         dataset"Si2_valence/Si2_valence",
         dataset"Si2_valence/outputs/Si2_valence.chk.fmt",
     )
-    inverse_lattice = inv(source_model.lattice)
+    inverse_lattice = inv(real_lattice(source_model))
     fractional_centers = map(Wannier.center(source_model)) do cartesian_center
         inverse_lattice * cartesian_center
     end
     win = read_win(dataset"Si2_valence/Si2_valence.win")
-    segment = KSegment(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
-    path = KPath(segment)
+    path = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
 
     for (directory, tolerance) in (("WS", 2.0e-6), ("MDRS", 2.0e-7))
         prefix = joinpath(
@@ -205,7 +202,7 @@ end
 
         from_tb = TightBindingModel(tbdat; fractional_centers, wsvec)
         from_hr = TightBindingModel(
-            hrdat, source_model.lattice; fractional_centers, wsvec
+            hrdat, real_lattice(source_model); fractional_centers, wsvec
         )
         @test from_tb.real_space.vectors == from_hr.real_space.vectors
         @test maximum(
@@ -215,23 +212,23 @@ end
         ) < 6.0e-7
 
         reference = read_w90_band(prefix)
-        result_tb = interpolate(from_tb, path.points, BandEnergy())
-        result_hr = interpolate(from_hr, path.points, BandEnergy())
+        result_tb = interpolate(from_tb, kpoints(path), BandEnergy())
+        result_hr = interpolate(from_hr, kpoints(path), BandEnergy())
         @test all(
             isapprox(
-                    view(result_tb.band_energy, :, index),
-                    reference.eigenvalues[index];
-                    atol = tolerance,
-                )
+                view(result_tb.band_energy, :, index),
+                reference.eigenvalues[index];
+                atol = tolerance,
+            )
                 for index in axes(result_tb.band_energy, 2)
         )
         # The formatted hr.dat stores fewer decimal places than tb.dat.
         @test all(
             isapprox(
-                    view(result_hr.band_energy, :, index),
-                    reference.eigenvalues[index];
-                    atol = 5.0e-5,
-                )
+                view(result_hr.band_energy, :, index),
+                reference.eigenvalues[index];
+                atol = 5.0e-5,
+            )
                 for index in axes(result_hr.band_energy, 2)
         )
     end

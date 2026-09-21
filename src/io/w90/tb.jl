@@ -6,19 +6,18 @@ function _read_optional_wsvec(prefix::AbstractString)
 end
 
 """
-    read_w90_tb(prefix; fractional_centers=nothing, atom_positions=[],
-                atom_labels=[], symmetry=nothing)
+    read_w90_tb(prefix; fractional_centers=nothing, crystal=nothing, symmetry=nothing)
 
 Read `prefix_tb.dat` and its optional `prefix_wsvec.dat` directly into an
 [`TightBindingModel`](@ref). The model contains both `:hamiltonian` and
 `:berry_connection` primitive operators. If `fractional_centers` is omitted,
 the centers are inferred from the diagonal `R = 0` position matrix elements.
+`crystal` optionally supplies the atoms; its lattice must match the file.
 """
 function read_w90_tb(
         prefix::AbstractString;
         fractional_centers::Union{Nothing, AbstractVector} = nothing,
-        atom_positions::AbstractVector = Vec3{Float64}[],
-        atom_labels::AbstractVector = String[],
+        crystal::Union{Nothing, Crystal} = nothing,
         symmetry = nothing,
     )
     tbdat = read_w90_tb_dat(prefix * "_tb.dat")
@@ -26,8 +25,7 @@ function read_w90_tb(
         tbdat;
         fractional_centers,
         wsvec = _read_optional_wsvec(prefix),
-        atom_positions,
-        atom_labels,
+        crystal,
         symmetry,
     )
 end

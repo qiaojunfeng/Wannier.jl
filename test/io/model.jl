@@ -47,7 +47,7 @@ end
     # header contains date, always different
     # @test chk.header == chk2.header
     @test isempty(chk.exclude_bands)
-    @test model.lattice ≈ chk.lattice
+    @test real_lattice(model) ≈ chk.lattice
     @test reciprocal_lattice(model) ≈ chk.recip_lattice
     @test kgrid(model) == chk.kgrid
     @test kpoints(model) ≈ chk.kpoints
@@ -76,7 +76,7 @@ end
     chk = read_chk(dataset"Si2/outputs/Si2.chk")
     model = Wannier.Model(chk)
 
-    @test chk.lattice ≈ model.lattice
+    @test chk.lattice ≈ real_lattice(model)
     @test chk.recip_lattice ≈ reciprocal_lattice(model)
     @test chk.kgrid == kgrid(model)
     @test chk.kpoints ≈ kpoints(model)

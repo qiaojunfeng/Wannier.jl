@@ -2,8 +2,7 @@ export read_w90_tb_chk_spn
 
 """
     read_w90_tb_chk_spn(prefix; chk=prefix*".chk", spn=prefix*".spn",
-                        fractional_centers=nothing, atom_positions=[],
-                        atom_labels=[], symmetry=nothing)
+                        fractional_centers=nothing, crystal=nothing, symmetry=nothing)
 
 Read Wannier90 `tb.dat`, optional `wsvec.dat`, `chk`, and `spn` data directly
 into one [`TightBindingModel`](@ref). The returned model contains
@@ -15,8 +14,7 @@ function read_w90_tb_chk_spn(
         chk::AbstractString = prefix * ".chk",
         spn::AbstractString = prefix * ".spn",
         fractional_centers::Union{Nothing, AbstractVector} = nothing,
-        atom_positions::AbstractVector = Vec3{Float64}[],
-        atom_labels::AbstractVector = String[],
+        crystal::Union{Nothing, Crystal} = nothing,
         symmetry = nothing,
     )
     tbdat = read_w90_tb_dat(prefix * "_tb.dat")
@@ -54,8 +52,7 @@ function read_w90_tb_chk_spn(
         tbdat.Rdegens;
         fractional_centers = centers,
         wsvec = _read_optional_wsvec(prefix),
-        atom_positions,
-        atom_labels,
+        crystal,
         symmetry,
     )
 end

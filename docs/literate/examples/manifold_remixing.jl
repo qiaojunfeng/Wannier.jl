@@ -150,9 +150,8 @@ Finally, let's compare band interpolation,
 # Auto-generate kpath from Si crystal structure
 using Spglib
 import Brillouin
-kseg = KSegment(model)
-kpath = KPath(kseg, 100)
-kpoints = collect(kpath)
+kpath = KPath(model; n_points_first_segment = 100)
+kpoints = Wannier.kpoints(kpath)
 
 # the valence + conduction,
 interpolation_model = TightBindingModel(model)

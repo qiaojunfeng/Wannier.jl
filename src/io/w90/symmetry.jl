@@ -94,12 +94,8 @@ function read_w90_ibz(
         end
     end
 
-    atom_positions = [atom.second for atom in win["atoms_frac"]]
-    atom_labels = [string(atom.first) for atom in win["atoms_frac"]]
     model = Model(
-        win["unit_cell_cart"],
-        atom_positions,
-        atom_labels,
+        Crystal(win["unit_cell_cart"], win["atoms_frac"]),
         globalize_bvector_ordering(stencil_ibz),
         overlaps_fbz,
         projections_fbz,

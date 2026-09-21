@@ -17,10 +17,10 @@
         -2 * Wannier.axialvector_to_antisymmetrictensor(value)
     end
 
-    segment = KSegment(
-        reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"]
+    kpath = KPath(
+        reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"]; n_points_first_segment = 5
     )
-    kpoints = collect(KPath(segment, 5))
+    kpoints = Wannier.kpoints(kpath)
     # postw90.x omits the H point at index 22.
     deleteat!(kpoints, 22)
     @test all(norm.(kpoints - ref_kpt.kpoints) .< 1.0e-6)
@@ -41,9 +41,9 @@
     )
     @test all(
         isapprox(
-                view(result.orbital_magnetization, :, :, index), reference[index];
-                atol = 5.0e-7,
-            )
+            view(result.orbital_magnetization, :, :, index), reference[index];
+            atol = 5.0e-7,
+        )
             for index in eachindex(kpoints)
     )
 

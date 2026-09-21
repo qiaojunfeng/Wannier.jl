@@ -56,11 +56,10 @@ First read the `win` file,
 win = read_win(dataset"Si2/Si2.win")
 # the returned `win` is an `OrderedDict` that contains all the input tags in the `win` file.
 #
-# Then generate a `KPath` based on crystal structure and `kpoint_path` block:
-# `KSegment` holds the segment definitions, `KPath` samples the kpoints on them.
-# Passing 100 points per segment matches Wannier90's default spacing.
-kseg = KSegment(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
-kpath = KPath(kseg, 100)
+# Then generate a `KPath` based on the reciprocal lattice and the `kpoint_path` block.
+# The path stores the labeled corners and a division count per segment;
+# 100 points along the first segment matches Wannier90's default spacing.
+kpath = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"]; n_points_first_segment = 100)
 
 #=
 ### Auto generate kpath from lattice
@@ -70,14 +69,14 @@ stored in the `Model` (uses spacegroup symmetry via `Brillouin.jl` and `Spglib.j
 =#
 using Spglib
 import Brillouin
-kpath_auto = KPath(KSegment(model), 100)
+kpath_auto = KPath(model; n_points_first_segment = 100)
 
 #=
 ## Band interpolation
 
 Request the band energy at all points on the path:
 =#
-result = interpolate(interpolation_model, collect(kpath), BandEnergy())
+result = interpolate(interpolation_model, kpoints(kpath), BandEnergy())
 
 #=
 The named result keeps k point as its final axis. Here `result.band_energy` has

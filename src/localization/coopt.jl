@@ -19,13 +19,7 @@ struct SpinModel{T <: Real}
     overlaps_updn::Array{Complex{T}, 3}
 
     function SpinModel{T}(up::Model{T}, dn::Model{T}, M::AbstractArray{<:Complex, 3}) where {T <: Real}
-        isapprox(up.lattice, dn.lattice) || error("SpinModel: up/dn lattice mismatch")
-        (
-            length(up.atom_positions) == length(dn.atom_positions) &&
-                all(isapprox(a, b) for (a, b) in zip(up.atom_positions, dn.atom_positions))
-        ) ||
-            error("SpinModel: up/dn atom_positions mismatch")
-        up.atom_labels == dn.atom_labels || error("SpinModel: up/dn atom_labels mismatch")
+        isapprox(up.crystal, dn.crystal) || error("SpinModel: up/dn crystal mismatch")
         isapprox(up.kstencil, dn.kstencil) || error("SpinModel: up/dn kstencil mismatch")
         size(M, 3) == n_kpoints(up) || error("SpinModel: M has wrong number of kpoints")
         size(M, 1) == size(M, 2) == n_bands(up) || error("SpinModel: M has wrong n_bands")

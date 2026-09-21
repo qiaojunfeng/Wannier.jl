@@ -81,13 +81,8 @@ function read_w90(prefix::AbstractString; ortho_amn::Bool = true, use_mmn_bvecs:
         frozen_bands = falses(nbands, nkpts)
     end
 
-    atom_labels = map(x -> string(x.first), win["atoms_frac"])
-    atom_positions = map(x -> x.second, win["atoms_frac"])
-
     return Model(
-        lattice,
-        atom_positions,
-        atom_labels,
+        Crystal(lattice, win["atoms_frac"]),
         kstencil,
         overlaps,
         gauges,
@@ -129,12 +124,9 @@ function write_w90(prefix::AbstractString, model::Model; binary::Bool = false)
 end
 
 """
-    $(SIGNATURES)
+    KPath(model::Model; n_points_first_segment = 100)
 
-Generate a `KPath` for the `Model`.
-
+Standard high-symmetry k-point path of the crystal structure of `model`,
+see [`KPath(::Crystal)`](@ref). Requires `using Spglib, Brillouin`.
 """
-function CrystalBase.KSegment(model::Model)
-    # kseg = CrystalBase.KSegment(win["unit_cell_cart"], win["kpoint_path"])
-    return KSegment(model.lattice, model.atom_positions, model.atom_labels)
-end
+CrystalBase.KPath(model::Model; kwargs...) = KPath(model.crystal; kwargs...)

@@ -8,6 +8,7 @@ using DocStringExtensions
 using Reexport: @reexport
 
 @reexport using CrystalBase
+import CrystalBase: n_atoms, n_kpoints, kpoints
 @reexport using WannierIO
 
 include("common/const.jl")

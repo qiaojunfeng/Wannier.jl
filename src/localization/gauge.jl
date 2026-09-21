@@ -172,9 +172,7 @@ function transform_gauge(
     end
 
     model2 = Model(
-        model.lattice,
-        model.atom_positions,
-        model.atom_labels,
+        model.crystal,
         model.kstencil,
         M2,
         U2,

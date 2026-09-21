@@ -47,9 +47,7 @@
                 0.07cospi(2kpoint_3)
         end
         return Wannier.Model(
-            lattice,
-            Vec3{Float64}[],
-            String[],
+            Crystal(lattice, Vec3{Float64}[], String[]),
             stencil,
             overlaps,
             gauges,

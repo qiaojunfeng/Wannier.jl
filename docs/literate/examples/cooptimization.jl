@@ -286,7 +286,7 @@ atom_idx = vcat(
     fill(3, 4), fill(4, 4), fill(5, 4),           # three I atoms, 4 WFs each
     fill(6, 4), fill(7, 4), fill(8, 4),           # three more I atoms
 )
-r0 = [sm.up.lattice * sm.up.atom_positions[i] for i in atom_idx]
+r0 = [atom_positions_cart(sm.up.crystal)[i] for i in atom_idx]
 
 #=
 Now we need to choose the Lagrange multiplier factors for the two constraints.

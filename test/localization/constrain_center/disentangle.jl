@@ -9,7 +9,7 @@
     # Note I shift a little bit to avoid the center constraint being zero
     δ = 0.1
     # In Cartesian coordinates
-    a1, a2 = Ref(model.lattice) .* model.atom_positions
+    a1, a2 = atom_positions_cart(model.crystal)
     r0 = [
         [Vec3(a1 .+ δ) for i in 1:(n_wannier(model) / 2)]
         [Vec3(a2) for i in 1:(n_wannier(model) / 2)]

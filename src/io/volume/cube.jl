@@ -81,3 +81,24 @@ function write_cube(
 
     return WannierIO.write_cube(filename, all_pos, all_atoms, O, spanvec, W)
 end
+
+"""
+    write_cube(filename, crystal, wf_center, rgrid, W; radius=4.0)
+
+Write `cube` file for a WF centered at fractional `wf_center`, with the atoms
+of the [`Crystal`](@ref) `crystal`.
+"""
+function write_cube(
+        filename::AbstractString,
+        crystal::Crystal{T},
+        wf_center::AbstractVector,
+        rgrid::RGrid,
+        W::AbstractArray{<:Real, 3};
+        kwargs...,
+    ) where {T <: Real}
+    atom_positions = Matrix{T}(reduce(hcat, crystal.atom_positions; init = zeros(T, 3, 0)))
+    return write_cube(
+        filename, Matrix{T}(crystal.lattice), atom_positions, crystal.atom_numbers,
+        Vector{T}(wf_center), rgrid, Array{T, 3}(W); kwargs...
+    )
+end

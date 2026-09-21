@@ -161,10 +161,10 @@ Finally, let's have a look at the band interpolation.
 
 Valence + conduction bands,
 =#
-kpath = Wannier.generate_kpath(
-    model_val.lattice, model_val.atom_positions, model_val.atom_labels
-)
-kpi = Wannier.generate_w90_kpoint_path(kpath)
+using Spglib
+import Brillouin
+kpath = KPath(model_val)
+kpi = kpoints(kpath)
 
 model.gauges .= U;
 interpolation_model = TightBindingModel(model)

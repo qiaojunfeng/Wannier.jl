@@ -85,13 +85,13 @@ qe_bands = QuantumEspressoIO.read_band_dat(dataset"Cu/outputs/qe_bands.dat");
 # Cu.win only has a Monkhorst-Pack grid, no explicit kpoint_path block.
 using Spglib
 import Brillouin
-kpath = KPath(KSegment(model), 100)
+kpath = KPath(model; n_points_first_segment = 100)
 
 interpolation_model = TightBindingModel(model)
 
 # interpolate band structure; E_mat is n_bands × n_kpoints
 E_mat = interpolate(
-    interpolation_model, collect(kpath), BandEnergy()
+    interpolation_model, kpoints(kpath), BandEnergy()
 ).band_energy;
 E = collect.(eachcol(E_mat))
 

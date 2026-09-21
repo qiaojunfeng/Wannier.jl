@@ -159,15 +159,6 @@ function _pack_real_space_operators(
     return domain, NamedTuple{keys(operator_descriptions)}(real_space_operators)
 end
 
-function _interpolation_crystal(lattice, atom_positions, atom_labels)
-    length(atom_positions) == length(atom_labels) ||
-        throw(DimensionMismatch("atom-position and atom-label counts differ"))
-    T = float(eltype(lattice))
-    return InterpolationCrystal{T}(
-        Mat3{T}(lattice), Vector{Vec3{T}}(atom_positions), String.(atom_labels)
-    )
-end
-
 function _wannier_basis(fractional_centers, number_wannier::Integer, ::Type{T}) where {T}
     length(fractional_centers) == number_wannier || throw(
         DimensionMismatch(
@@ -209,7 +200,7 @@ function TightBindingModel(
     operator_descriptions = map(_operator_description, operator_inputs)
 
     fractional_centers = if isnothing(symmetry)
-        inverse_lattice = inv(model.lattice)
+        inverse_lattice = inv(real_lattice(model))
         map(center(model)) do cartesian_center
             Vec3(inverse_lattice * cartesian_center)
         end
@@ -220,7 +211,7 @@ function TightBindingModel(
         symmetry.centers
     end
     selection = _real_space_selection(
-        real_space, model.lattice, kgrid(model), fractional_centers
+        real_space, real_lattice(model), kgrid(model), fractional_centers
     )
 
     transformed_operators = map(values(operator_inputs)) do operator
@@ -238,7 +229,7 @@ function TightBindingModel(
     representative_vectors = _representative_vectors(selection)
     if !isnothing(symmetry)
         representative_vectors, selected_coefficients = _close_real_space_operators(
-            model.lattice,
+            real_lattice(model),
             representative_vectors,
             operator_descriptions,
             selected_coefficients,
@@ -247,16 +238,13 @@ function TightBindingModel(
     end
 
     domain, operator_tuple = _pack_real_space_operators(
-        model.lattice,
+        real_lattice(model),
         representative_vectors,
         operator_descriptions,
         selected_coefficients,
     )
-    crystal = _interpolation_crystal(
-        model.lattice, model.atom_positions, model.atom_labels
-    )
     basis = _wannier_basis(
-        fractional_centers, n_wannier(model), eltype(crystal.lattice)
+        fractional_centers, n_wannier(model), eltype(model.crystal.lattice)
     )
-    return TightBindingModel(crystal, basis, domain, operator_tuple, symmetry)
+    return TightBindingModel(model.crystal, basis, domain, operator_tuple, symmetry)
 end

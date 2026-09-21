@@ -74,7 +74,7 @@ function write_chk(
     chk = WannierIO.Chk(
         header,
         exclude_bands,
-        model.lattice,
+        real_lattice(model),
         reciprocal_lattice(model),
         kgrid(model),
         kpoints(model),
@@ -117,8 +117,7 @@ Construct a `Model` from a `WannierIO.Chk` struct.
     so that `E` stores the diagonal eigenvalues of the Hamiltonian.
 """
 function Model(chk::WannierIO.Chk; kmesh_tol = default_w90_kmesh_tol())
-    atom_positions = Vec3{Float64}[]
-    atom_labels = Vector{String}()
+    crystal = Crystal(chk.lattice, Vec3{Float64}[], String[])
     @warn "chk file does not contain info on atom positions and labels, set them to empty"
 
     # I try to generate bvectors, but it might happen that the generated bvectors
@@ -148,9 +147,7 @@ function Model(chk::WannierIO.Chk; kmesh_tol = default_w90_kmesh_tol())
     @warn "chk file does not contain energy eigenvalues, set all to zero"
 
     return Model(
-        chk.lattice,
-        atom_positions,
-        atom_labels,
+        crystal,
         kstencil,
         overlaps,
         gauges,

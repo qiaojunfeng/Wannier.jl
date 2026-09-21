@@ -1,29 +1,26 @@
 export read_w90_hr, write_w90_hr
 
 """
-    read_w90_hr(prefix, lattice; fractional_centers, atom_positions=[],
-                atom_labels=[], symmetry=nothing)
+    read_w90_hr(prefix, lattice; fractional_centers, symmetry=nothing)
+    read_w90_hr(prefix, crystal; fractional_centers, symmetry=nothing)
 
 Read `prefix_hr.dat` and its optional `prefix_wsvec.dat` directly into a
-Hamiltonian [`TightBindingModel`](@ref). `fractional_centers` are required
-because an `hr.dat` file carries no Wannier-center information.
+Hamiltonian [`TightBindingModel`](@ref). An `hr.dat` file carries neither the
+lattice nor the Wannier centers, so the `lattice` (or a [`Crystal`](@ref)
+with atoms) and `fractional_centers` are required.
 """
 function read_w90_hr(
         prefix::AbstractString,
-        lattice::AbstractMatrix;
+        crystal::Union{AbstractMatrix, Crystal};
         fractional_centers::AbstractVector,
-        atom_positions::AbstractVector = Vec3{Float64}[],
-        atom_labels::AbstractVector = String[],
         symmetry = nothing,
     )
     hrdat = read_w90_hr_dat(prefix * "_hr.dat")
     return TightBindingModel(
         hrdat,
-        lattice;
+        crystal;
         fractional_centers,
         wsvec = _read_optional_wsvec(prefix),
-        atom_positions,
-        atom_labels,
         symmetry,
     )
 end

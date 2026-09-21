@@ -73,8 +73,7 @@ function km_hoppings(km::KaneMeleModel)
 end
 
 Wannier.TightBindingModel(km::KaneMeleModel) = TightBindingModel(
-    km_lattice(km), km_centers(), km_hoppings(km);
-    atom_positions = collect(KM_SITES), atom_labels = ["A", "B"],
+    Crystal(km_lattice(km), collect(KM_SITES), ["X1", "X2"]), km_centers(), km_hoppings(km)
 )
 
 # ---------------------------------------------------------------------------

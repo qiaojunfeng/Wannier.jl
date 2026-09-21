@@ -31,8 +31,7 @@ function _interpolation_model_from_w90_operators(
         degeneracies;
         fractional_centers,
         wsvec,
-        atom_positions,
-        atom_labels,
+        crystal,
         symmetry,
     )
     isnothing(symmetry) || symmetry isa WannierSymmetry ||
@@ -77,11 +76,23 @@ function _interpolation_model_from_w90_operators(
     domain, operators = _pack_real_space_operators(
         lattice, representative_vectors, descriptions, selected_coefficients
     )
-    crystal = _interpolation_crystal(lattice, atom_positions, atom_labels)
+    crystal = _w90_crystal(lattice, crystal)
     basis = _wannier_basis(
         fractional_centers, number_wannier, eltype(crystal.lattice)
     )
     return TightBindingModel(crystal, basis, domain, operators, symmetry)
+end
+
+# The crystal structure of a Wannier90 operator file: the file lattice with
+# no atoms unless a `Crystal` is supplied, whose lattice must match the file.
+function _w90_crystal(lattice, ::Nothing)
+    return Crystal(lattice, Vec3{Float64}[], String[])
+end
+
+function _w90_crystal(lattice, crystal::Crystal)
+    isapprox(crystal.lattice, lattice; atol = 1.0e-5) ||
+        throw(ArgumentError("the crystal lattice differs from the lattice of the Wannier90 file"))
+    return crystal
 end
 
 function _interpolation_model_from_w90_hamiltonian(
@@ -132,35 +143,38 @@ function _tb_fractional_centers(tbdat::WannierIO.TbDat)
 end
 
 """
-    TightBindingModel(hrdat, lattice; fractional_centers, wsvec=nothing,
-                       atom_positions=[], atom_labels=[])
+    TightBindingModel(hrdat, lattice; fractional_centers, wsvec=nothing, symmetry=nothing)
+    TightBindingModel(hrdat, crystal; fractional_centers, wsvec=nothing, symmetry=nothing)
 
 Construct a Hamiltonian interpolation model directly from Wannier90 `HrDat`
-file data. `fractional_centers` are the Wannier centers in lattice coordinates.
-When the corresponding `WsvecDat` is supplied, its minimum-distance replicas
-are absorbed into the stored coefficients; otherwise the `hrdat` Wigner--Seitz
-degeneracies are used.
+file data. An `hr.dat` file carries no lattice, so either the `lattice`
+(columns, Å) or a full [`Crystal`](@ref) is required; with a bare lattice the
+model has no atoms. `fractional_centers` are the Wannier centers in lattice
+coordinates. When the corresponding `WsvecDat` is supplied, its
+minimum-distance replicas are absorbed into the stored coefficients; otherwise
+the `hrdat` Wigner--Seitz degeneracies are used.
 """
 function TightBindingModel(
         hrdat::WannierIO.HrDat,
-        lattice::AbstractMatrix;
+        crystal::Crystal;
         fractional_centers::AbstractVector,
         wsvec::Union{Nothing, WannierIO.WsvecDat} = nothing,
-        atom_positions::AbstractVector = Vec3{Float64}[],
-        atom_labels::AbstractVector = String[],
         symmetry = nothing,
     )
     return _interpolation_model_from_w90_hamiltonian(
         hrdat.H,
-        lattice,
+        crystal.lattice,
         hrdat.Rvectors,
         hrdat.Rdegens;
         fractional_centers,
         wsvec,
-        atom_positions,
-        atom_labels,
+        crystal,
         symmetry,
     )
+end
+
+function TightBindingModel(hrdat::WannierIO.HrDat, lattice::AbstractMatrix; kwargs...)
+    return TightBindingModel(hrdat, Crystal(lattice, Vec3{Float64}[], String[]); kwargs...)
 end
 
 """
@@ -184,19 +198,19 @@ function BlochOperator(spn::WannierIO.Spn)
 end
 
 """
-    TightBindingModel(tbdat; fractional_centers, wsvec=nothing,
-                       atom_positions=[], atom_labels=[])
+    TightBindingModel(tbdat; fractional_centers, wsvec=nothing, crystal=nothing,
+                      symmetry=nothing)
 
 Construct a Hamiltonian interpolation model directly from Wannier90 `TbDat`
-file data. The lattice is read from `tbdat`; other behavior matches the
+file data. The lattice is read from `tbdat`; `crystal` optionally supplies the
+atoms and must have the same lattice. Other behavior matches the
 [`HrDat`](@ref) constructor.
 """
 function TightBindingModel(
         tbdat::WannierIO.TbDat;
         fractional_centers::Union{Nothing, AbstractVector} = nothing,
         wsvec::Union{Nothing, WannierIO.WsvecDat} = nothing,
-        atom_positions::AbstractVector = Vec3{Float64}[],
-        atom_labels::AbstractVector = String[],
+        crystal::Union{Nothing, Crystal} = nothing,
         symmetry = nothing,
     )
     centers = isnothing(fractional_centers) ?
@@ -220,8 +234,7 @@ function TightBindingModel(
         tbdat.Rdegens;
         fractional_centers = centers,
         wsvec,
-        atom_positions,
-        atom_labels,
+        crystal,
         symmetry,
     )
 end

@@ -16,10 +16,9 @@
     # around 1e-4, this is because the kpoints coordinates do not have enough
     # digits. Therefore, I read the win file and construct the kpoints myself.
     # kpoints = ref_kpt.kpoints
-    kseg = KSegment(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
     # I use less kpoints to speedup the test
-    kpath = KPath(kseg, 5)
-    kpoints = collect(kpath)
+    kpath = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"]; n_points_first_segment = 5)
+    kpoints = Wannier.kpoints(kpath)
     # postw90.x has a bug, it misses the `H` point
     ik_H = 22
     deleteat!(kpoints, ik_H)
@@ -42,9 +41,9 @@
     )
     @test all(
         isapprox(
-                view(combined.berry_curvature, :, :, index), ref_Ω[index];
-                atol = 5.0e-5,
-            )
+            view(combined.berry_curvature, :, :, index), ref_Ω[index];
+            atol = 5.0e-5,
+        )
             for index in eachindex(kpoints)
     )
 
@@ -83,9 +82,9 @@
     )
     @test all(
         isapprox(
-                view(lvts.berry_curvature, :, :, index), ref_Ω[index];
-                atol = 5.0e-5,
-            )
+            view(lvts.berry_curvature, :, :, index), ref_Ω[index];
+            atol = 5.0e-5,
+        )
             for index in eachindex(kpoints)
     )
     default_formulation = interpolate(

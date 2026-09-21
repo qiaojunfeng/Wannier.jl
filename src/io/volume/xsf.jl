@@ -92,3 +92,18 @@ function write_xsf(
 
     return WannierIO.write_xsf(filename, xsf)
 end
+
+"""
+    write_xsf(filename, crystal, rgrid, W)
+
+Write `xsf` file for the [`Crystal`](@ref) `crystal`, with optional
+volumetric data `W` on `rgrid`.
+"""
+function write_xsf(
+        filename::AbstractString,
+        crystal::Crystal,
+        rgrid::Union{RGrid, Nothing} = nothing,
+        W::Union{AbstractArray{<:Real, 3}, Nothing} = nothing,
+    )
+    return write_xsf(filename, crystal.lattice, crystal.atom_positions, crystal.atom_numbers, rgrid, W)
+end

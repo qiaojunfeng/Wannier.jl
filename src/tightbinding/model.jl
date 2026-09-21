@@ -21,25 +21,36 @@
 export bloch_hamiltonians
 
 """
-    TightBindingModel(lattice, centers, hoppings; atom_positions, atom_labels, position)
+    TightBindingModel(crystal, centers, hoppings; position)
+    TightBindingModel(lattice, centers, hoppings; position)
 
 Analytic tight-binding model from a table of real-space hoppings
 `hoppings[R] = H(R)` with `H(R)_{mn} = ⟨w_{m0}|Ĥ|w_{nR}⟩` (`R` an integer
 lattice vector, `H(R)` an `n × n` matrix). Missing `-R` partners are completed
-by Hermiticity. `centers` are the fractional orbital centers, `lattice` the
-column-vector lattice (Å). `position` optionally gives on-site or general
-position matrix elements as a table `position[R]` of `n × n × 3` arrays
-(Cartesian components, Å); when omitted the position operator is diagonal in
-the basis with the given centers.
+by Hermiticity. `centers` are the fractional orbital centers. The structure is
+a [`Crystal`](@ref), or a bare column-vector `lattice` (Å), in which case a
+dummy atom `X` is placed at every center. `position` optionally gives on-site
+or general position matrix elements as a table `position[R]` of `n × n × 3`
+arrays (Cartesian components, Å); when omitted the position operator is
+diagonal in the basis with the given centers.
 """
 function TightBindingModel(
         lattice::AbstractMatrix,
         centers::AbstractVector,
         hoppings::AbstractDict;
-        atom_positions::AbstractVector = centers,
-        atom_labels::AbstractVector{<:AbstractString} = fill("X", length(atom_positions)),
+        kwargs...,
+    )
+    crystal = Crystal(lattice, centers, fill(CrystalBase.DUMMY_SYMBOL, length(centers)))
+    return TightBindingModel(crystal, centers, hoppings; kwargs...)
+end
+
+function TightBindingModel(
+        crystal::Crystal,
+        centers::AbstractVector,
+        hoppings::AbstractDict;
         position::Union{Nothing, AbstractDict} = nothing,
     )
+    lattice = crystal.lattice
     n = length(centers)
     table = Dict{Vec3{Int}, Matrix{ComplexF64}}()
     for (R, H) in hoppings
@@ -73,8 +84,7 @@ function TightBindingModel(
             (; position = RealSpaceOperator(rcoef, PolarVector(; time_reversal = Even()), domain; hermitian = true)),
         )
     end
-    crystal = _interpolation_crystal(lattice, atom_positions, atom_labels)
-    basis = _wannier_basis(centers, n, float(eltype(lattice)))
+    basis = _wannier_basis(centers, n, eltype(lattice))
     return TightBindingModel(crystal, basis, domain, operators, nothing)
 end
 
@@ -180,8 +190,5 @@ function Model(
         A[:, :, ik] .= C[ik]' * _tb_trial_matrix(projections, n, k)
     end
     frozen = falses(nbands, length(kpts))
-    return Model(
-        lattice, tb.crystal.atom_positions, tb.crystal.atom_labels,
-        kstencil, M, lowdin_orthonormalize(A), E, frozen,
-    )
+    return Model(tb.crystal, kstencil, M, lowdin_orthonormalize(A), E, frozen)
 end

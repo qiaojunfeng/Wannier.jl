@@ -23,10 +23,7 @@ function win2xsf(xsf::AbstractString, win::Union{NamedTuple, AbstractDict})
     else
         error("No atoms found in the W90 input file.")
     end
-    atom_numbers = atomic_number(first.(atoms_frac))
-    atom_positions = last.(atoms_frac)
-
-    return write_xsf(xsf, cell, atom_positions, atom_numbers)
+    return write_xsf(xsf, Crystal(cell, atoms_frac))
 end
 
 function win2xsf(xsf::AbstractString, win::AbstractString)

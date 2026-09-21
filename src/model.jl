@@ -17,7 +17,6 @@ categorized into two classes:
 
 # Fields
 Using these accronyms,
-    - `n_atoms`: number of atoms
     - `n_kpoints`: number of kpoints
     - `n_bvectors`: number of b-vectors
     - `n_bands`: number of bands
@@ -26,15 +25,9 @@ the fields are defined as follows:
 $(FIELDS)
 """
 struct Model{T <: Real}
-    """unit cell, 3 * 3, each column is a lattice vector in Å unit"""
-    lattice::Mat3{T}
-
-    """atomic positions, length-`n_atoms` vector, each element is a `Vec3` of
-    fractional coordinates"""
-    atom_positions::Vector{Vec3{T}}
-
-    """atomic labels, length-`n_atoms` vector of string"""
-    atom_labels::Vector{String}
+    """crystal structure: lattice (Å, columns) and atoms (fractional), see
+    [`Crystal`](@ref)"""
+    crystal::Crystal{T}
 
     """stencil for finite differences on the kpoint grid, also called
     ``\\mathbf{b}``-vectors. Should satisfy completeness condition, see
@@ -67,9 +60,7 @@ struct Model{T <: Real}
 end
 
 function Model(
-        lattice::AbstractMatrix,
-        atom_positions::AbstractVector,
-        atom_labels::AbstractVector,
+        crystal::Crystal,
         kstencil::KSpaceStencil,
         overlaps::AbstractArray{<:Complex, 4},
         gauges::AbstractArray{<:Complex, 3},
@@ -77,9 +68,6 @@ function Model(
         frozen_bands::AbstractMatrix{Bool},
         entangled_bands::AbstractMatrix{Bool} = default_entangled_bands(gauges),
     )
-    natoms = length(atom_positions)
-    @assert length(atom_labels) == natoms "atom_labels has wrong number of atoms"
-
     nkpts = n_kpoints(kstencil)
     nbvecs = n_bvectors(kstencil)
     @assert nkpts > 0 "empty kpoints"
@@ -99,13 +87,11 @@ function Model(
     @assert size(frozen_bands, 1) == nbands "frozen_bands has wrong number of bands"
     @assert size(entangled_bands, 1) == nbands "entangled_bands has wrong number of bands"
 
-    T = promote_type(eltype(lattice), real(eltype(overlaps)), real(eltype(gauges)))
+    T = promote_type(eltype(crystal.lattice), real(eltype(overlaps)), real(eltype(gauges)))
     CT = Complex{T}
 
     return Model{T}(
-        Mat3{T}(lattice),
-        Vector{Vec3{T}}(atom_positions),
-        atom_labels,
+        Crystal{T}(crystal),
         kstencil,
         Array{CT, 4}(overlaps),
         Array{CT, 3}(gauges),
@@ -118,8 +104,8 @@ end
 """
     $(SIGNATURES)
 
-Construct a `Model` from an existing `Model`, reuse the lattice and atomic
-information, but change the `kstencil` and `overlaps`.
+Construct a `Model` from an existing `Model`, reuse the crystal structure,
+but change the `kstencil` and `overlaps`.
 
 For instance, use a cubic-6-neighbors `KSpaceStencil` for
 [`parallel_transport`](@ref).
@@ -133,9 +119,7 @@ function Model(
         frozen_bands::AbstractMatrix{Bool} = model.frozen_bands,
     )
     return Model(
-        model.lattice,
-        model.atom_positions,
-        model.atom_labels,
+        model.crystal,
         kstencil,
         overlaps,
         gauges,
@@ -144,12 +128,12 @@ function Model(
     )
 end
 
-n_atoms(model::Model) = length(model.atom_positions)
+n_atoms(model::Model) = n_atoms(model.crystal)
 n_kpoints(model::Model) = n_kpoints(model.kstencil)
 n_bvectors(model::Model) = n_bvectors(model.kstencil)
 n_bands(model::Model) = size(model.gauges, 1)
 n_wannier(model::Model) = size(model.gauges, 2)
-CrystalBase.real_lattice(model::Model) = model.lattice
+CrystalBase.real_lattice(model::Model) = model.crystal.lattice
 CrystalBase.reciprocal_lattice(model::Model) = reciprocal_lattice(model.kstencil)
 
 """
@@ -212,13 +196,8 @@ Is isolated manifold?
 isisolated(model::Model) = n_bands(model) == n_wannier(model)
 
 function Base.show(io::IO, ::MIME"text/plain", model::Model)
-    show_lattice(io, model.lattice)
+    show(io, MIME"text/plain"(), model.crystal)
     println(io)
-
-    @printf(io, "atoms:             fractional\n")
-    for (i, (label, pos)) in enumerate(zip(model.atom_labels, model.atom_positions))
-        @printf(io, " %3d  %3s: %9.6f %9.6f %9.6f\n", i, label, pos...)
-    end
     println(io, repeat("-", 80))
 
     show(io, MIME"text/plain"(), model.kstencil)

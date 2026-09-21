@@ -156,9 +156,7 @@ function truncate(
     entanged_bands = model.entangled_bands[keep_bands, :]
 
     model2 = Model(
-        model.lattice,
-        model.atom_positions,
-        model.atom_labels,
+        model.crystal,
         model.kstencil,
         M,
         U,

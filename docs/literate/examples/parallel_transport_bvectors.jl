@@ -56,9 +56,8 @@ We will use the [`read_w90`](@ref) function to read the
     structure, you can use the following functions to auto generate a kpath
     ```julia
     win = read_win("CuBr2.win")
-    kp = get_kpath(win.unit_cell, win.atoms_frac, win.atom_labels)
-    kpi = Wannier.generate_w90_kpoint_path(kp, 100)
-    Wannier.write_w90_kpt_label("CuBr2", kpi)
+    kp = KPath(Crystal(win); n_points_first_segment = 100)
+    WannierIO.write_w90_band_kpt_labelinfo("CuBr2", kp)
     ```
     The outputs are two files: `CuBr2_band.kpt` and `CuBr2_band.labelinfo.dat`,
     which are exactly in the same format as the `Wannier90` output bands, you
@@ -119,9 +118,7 @@ Now, we load the new `mmn` file, and construct a new [`Model`](@ref)
 =#
 M_nn, _, _ = read_mmn("CuBr2_nn.mmn");
 model_nn = Wannier.Model(
-    model.lattice,
-    model.atom_positions,
-    model.atom_labels,
+    model.crystal,
     model.kgrid,
     model.kpoints,
     bvectors_nn,

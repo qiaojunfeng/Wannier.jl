@@ -156,10 +156,8 @@ end
     win = read_win(dataset"Si2_hse/Si2.win")
     Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
     frozen = Wannier.get_frozen_bands(Ef, get(win, "dis_froz_max", -Inf))
-    atom_positions = [p.second for p in win["atoms_frac"]]
-    atom_labels = map(x -> string(x.first), win["atoms_frac"])
     model = Wannier.Model(
-        win["unit_cell_cart"], atom_positions, atom_labels,
+        Crystal(win["unit_cell_cart"], win["atoms_frac"]),
         ks, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
     )
 
@@ -213,10 +211,8 @@ end
     win = read_win(dataset"Si2_hse/Si2.win")
     Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
     frozen = Wannier.get_frozen_bands(Ef, get(win, "dis_froz_max", -Inf))
-    atom_positions = [p.second for p in win["atoms_frac"]]
-    atom_labels = map(x -> string(x.first), win["atoms_frac"])
     model = Wannier.Model(
-        win["unit_cell_cart"], atom_positions, atom_labels,
+        Crystal(win["unit_cell_cart"], win["atoms_frac"]),
         ks, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
     )
 
@@ -653,10 +649,8 @@ end
     win = read_win(dataset"Si2_hse/Si2.win")
     Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
     frozen = Wannier.get_frozen_bands(Ef, get(win, "dis_froz_max", -Inf))
-    atom_positions = [p.second for p in win["atoms_frac"]]
-    atom_labels = map(x -> string(x.first), win["atoms_frac"])
     model = Wannier.Model(
-        win["unit_cell_cart"], atom_positions, atom_labels,
+        Crystal(win["unit_cell_cart"], win["atoms_frac"]),
         ks, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
     )
 
@@ -733,10 +727,8 @@ end
     win = read_win(dataset"Si2_hse/Si2.win")
     Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
     frozen = Wannier.get_frozen_bands(Ef, get(win, "dis_froz_max", -Inf))
-    atom_positions = [p.second for p in win["atoms_frac"]]
-    atom_labels = map(x -> string(x.first), win["atoms_frac"])
     model = Wannier.Model(
-        win["unit_cell_cart"], atom_positions, atom_labels,
+        Crystal(win["unit_cell_cart"], win["atoms_frac"]),
         ks, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
     )
     sm = SymmetricModel(model, sc, mmn_i.M)

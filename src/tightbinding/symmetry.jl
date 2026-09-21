@@ -264,9 +264,6 @@ function SymmetricModel(tb::TightBindingModel, data::NamedTuple)
     E_fbz = unfold_eigvals(data.eig_ibz, [collect(t) for t in sc.fbz2ibz])
     A_fbz = lowdin_orthonormalize(reconstruct_gauges(project_covariant(data.A_ibz, sc), sc))
     frozen = falses(size(E_fbz))
-    model = Model(
-        tb.crystal.lattice, tb.crystal.atom_positions, tb.crystal.atom_labels,
-        ks_fbz, M_fbz, A_fbz, E_fbz, frozen,
-    )
+    model = Model(tb.crystal, ks_fbz, M_fbz, A_fbz, E_fbz, frozen)
     return SymmetricModel(model, sc, data.M_ibz)
 end

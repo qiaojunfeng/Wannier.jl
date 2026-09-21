@@ -256,7 +256,7 @@ function read_realspace_wf(
         unkdir::AbstractString = ".";
         R::AbstractVector{Int} = [0, 0, 0],
     ) where {T <: Real}
-    return read_realspace_wf(model.lattice, U, kpoints(model), n_supercells, unkdir; R = R)
+    return read_realspace_wf(real_lattice(model), U, kpoints(model), n_supercells, unkdir; R = R)
 end
 
 """
@@ -281,7 +281,7 @@ function read_realspace_wf(
 end
 
 """
-    write_realspace_wf(seedname, U, kpoints, lattice, atom_positions, atom_labels;
+    write_realspace_wf(seedname, U, kpoints, crystal;
         n_supercells=2, unkdir=".", part=real, format=:xsf, wf_center=nothing)
 
 Write real space WFs to `xsf` or `cube` files.
@@ -290,9 +290,7 @@ Write real space WFs to `xsf` or `cube` files.
 - `seedname`: the name prefix for `cube` files, e.g., `seedname_00001.cube`
 - `U`: gauge rotation matrix
 - `kpoints`: each column is a kpoint, fractional coordinates
-- `lattice`: each column is a lattice vector
-- `atom_positions`: each column is an atom position, fractional coordinates w.r.t. lattice
-- `atom_labels`: each element is an atom label
+- `crystal`: the [`Crystal`](@ref) structure (lattice and atoms)
 
 # Keyword arguments
 - `n_supercells`: number of supercells in each direction,
@@ -315,9 +313,7 @@ function write_realspace_wf(
         seedname::AbstractString,
         U::AbstractArray,
         kpoints::Vector,
-        lattice::AbstractMatrix,
-        atom_positions::AbstractVector,
-        atom_labels::AbstractVector{String};
+        crystal::Crystal;
         n_supercells::Union{AbstractArray{Int}, Int} = 2,
         unkdir::AbstractString = ".",
         part::Function = real,
@@ -326,6 +322,7 @@ function write_realspace_wf(
     )
     format ∈ [:xsf, :cube] || error("format must be :xsf or :cube")
 
+    lattice = crystal.lattice
     rgrid, W = read_realspace_wf(lattice, U, kpoints, n_supercells, unkdir)
     n_wann = length(W)
     ns = nspin(W[1])
@@ -349,8 +346,6 @@ function write_realspace_wf(
     # W .*= sqrt(length(W[1].values) / n_supcells)
 
     # seems W90 always write the real part, so I use real as default
-    atom_numbers = atomic_number(atom_labels)
-
     if format == :xsf
         for i in 1:n_wann
             for is in 1:ns
@@ -359,14 +354,7 @@ function write_realspace_wf(
                 else
                     @sprintf("%s_%05d_%05d.%s", seedname, i, is, "xsf")
                 end
-                write_xsf(
-                    filename,
-                    lattice,
-                    atom_positions,
-                    atom_numbers,
-                    rgrid,
-                    map(x -> part(x[is]), W[i].values),
-                )
+                write_xsf(filename, crystal, rgrid, map(x -> part(x[is]), W[i].values))
             end
         end
     elseif format == :cube
@@ -378,13 +366,7 @@ function write_realspace_wf(
                     @sprintf("%s_%05d_%05d.%s", seedname, i, is, "cube")
                 end
                 write_cube(
-                    filename,
-                    lattice,
-                    atom_positions,
-                    atom_numbers,
-                    wf_center[i],
-                    rgrid,
-                    map(x -> part(x[is]), W[i].values),
+                    filename, crystal, wf_center[i], rgrid, map(x -> part(x[is]), W[i].values)
                 )
             end
         end
@@ -411,15 +393,13 @@ function write_realspace_wf(
     wf_center = nothing
     if format == :cube
         # compute in recip space, more accurate than realspace
-        wf_center = map(c -> inv(model.lattice) * c, center(model))
+        wf_center = map(c -> inv(real_lattice(model)) * c, center(model))
     end
     return write_realspace_wf(
         seedname,
         model.gauges,
         kpoints(model),
-        model.lattice,
-        model.atom_positions,
-        model.atom_labels;
+        model.crystal;
         n_supercells,
         unkdir,
         part,
@@ -525,7 +505,7 @@ function generate_wannierfunctions(
     return read_realspace_wf(
         model.gauges,
         kpoints(model),
-        model.lattice,
+        real_lattice(model),
         wannier_plot_supercell,
         unkdir;
         R,

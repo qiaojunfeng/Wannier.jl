@@ -14,16 +14,16 @@ Wannier.jl separates *physics data* from *optimization machinery*.
 ┌────────────────────────┐        ┌──────────────────────────────────┐
 │ Model / SpinModel      │ ◄───── │ Problem                          │
 │                        │        │   objective :: Objective         │
-│  lattice               │        │   model                          │
-│  atom_positions        │        │   layout    :: Layout            │
-│  atom_labels           │        │   evaluation                     │
-│  kstencil              │        │   workspace :: Workspace         │
-│  overlaps              │        └────────────────┬─────────────────┘
-│  gauges                │        ┌────────────────▼─────────────────┐
-│  eigenvalues           │        │ solve(problem, solver)           │
-│  frozen_bands          │        │   initial parameters → optimize  │
-│  entangled_bands       │        │   assemble → fg! → pullback      │
-└────────────────────────┘        │   solver :: AbstractLocalization…│
+│  crystal               │        │   model                          │
+│  kstencil              │        │   layout    :: Layout            │
+│  overlaps              │        │   evaluation                     │
+│  gauges                │        │   workspace :: Workspace         │
+│  eigenvalues           │        └────────────────┬─────────────────┘
+│  frozen_bands          │        ┌────────────────▼─────────────────┐
+│  entangled_bands       │        │ solve(problem, solver)           │
+└────────────────────────┘        │   initial parameters → optimize  │
+                                  │   assemble → fg! → pullback      │
+                                  │   solver :: AbstractLocalization…│
                                   └──────────────────────────────────┘
 ```
 
@@ -45,9 +45,7 @@ nested vectors of matrices:
 
 | Field | Type | Shape |
 |---|---|---|
-| `lattice` | `Mat3{T}` | `3 × 3`, columns are lattice vectors (Å) |
-| `atom_positions` | `Vector{Vec3{T}}` | length `n_atoms`, fractional |
-| `atom_labels` | `Vector{String}` | length `n_atoms` |
+| `crystal` | `Crystal{T}` | lattice (`3 × 3`, columns, Å), fractional atom positions, atomic numbers and labels |
 | `kstencil` | `KSpaceStencil{T}` | finite-difference ``\mathbf{b}``-vectors |
 | `overlaps` | `Array{Complex{T},4}` | `n_bands × n_bands × n_bvectors × n_kpoints` |
 | `gauges` | `Array{Complex{T},3}` | `n_bands × n_wannier × n_kpoints` |

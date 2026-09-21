@@ -10,10 +10,9 @@
     # digits. Therefore, I read the win file and construct the kpoints myself.
     # kpoints = ref_kpt.kpoints
     win = read_win(dataset"Fe_soc_coarse/Fe.win")
-    kseg = KSegment(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
-    kpath = KPath(kseg, 5)
+    kpath = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"]; n_points_first_segment = 5)
     # postw90.x has a bug, it misses the `H` point at 22
-    kpoints = collect(kpath)
+    kpoints = Wannier.kpoints(kpath)
     deleteat!(kpoints, 22)
     @test all(norm.(kpoints - ref_kpt.kpoints) .< 1.0e-6)
     model = read_w90_with_chk(

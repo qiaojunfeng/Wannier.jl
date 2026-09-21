@@ -42,9 +42,10 @@ Pages   = ["util/kpoint.jl"]
 
 ## Kpath
 
-The `KPath` and `KPathInterpolant` are defined in
-[`Brillouin.jl`](https://thchr.github.io/Brillouin.jl/stable/),
-they are used to store the high-symmetry kpoints and their labels.
+`KPath` is defined in
+[`CrystalBase.jl`](https://atomology.github.io/CrystalBase.jl/stable/) and
+stores the high-symmetry k-point route; `KPath(model)` generates the standard
+path of the crystal structure of a `Model` (requires `Spglib` and `Brillouin`).
 
 ```@autodocs
 Modules = [Wannier]

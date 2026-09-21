@@ -25,12 +25,8 @@
     frozen = Wannier.get_frozen_bands(
         eigenvalues_fbz, get(win, "dis_froz_max", -Inf)
     )
-    atom_positions = [atom.second for atom in win["atoms_frac"]]
-    atom_labels = [string(atom.first) for atom in win["atoms_frac"]]
     model = Wannier.Model(
-        win["unit_cell_cart"],
-        atom_positions,
-        atom_labels,
+        Crystal(win["unit_cell_cart"], win["atoms_frac"]),
         global_stencil,
         overlaps_fbz,
         gauge_fbz,
@@ -53,7 +49,7 @@
         reference = Wannier._project_operator_at_kpoint(
             raw_model.operators.hamiltonian,
             raw_model.real_space,
-            model.lattice,
+            real_lattice(model),
             constraint.wannier_symmetry,
             kpoint,
         )
@@ -129,7 +125,7 @@
     end
     subgroup = WannierSymmetry(subgroup_operations, subgroup_representations, centers)
     vectors = [Vec3(-1, 0, 0), Vec3(0, 0, 0), Vec3(1, 0, 0)]
-    domain = Wannier.RealSpaceDomain(model.lattice, vectors)
+    domain = Wannier.RealSpaceDomain(real_lattice(model), vectors)
     Random.seed!(1234)
 
     raw_connection_model = TightBindingModel(
@@ -148,7 +144,7 @@
         raw_connection.coefficients, raw_connection_model.real_space.vectors
     )
     Wannier._shift_position_center!(
-        raw_centered_realization, subgroup, model.lattice, -1
+        raw_centered_realization, subgroup, real_lattice(model), -1
     )
     raw_centered_coefficients = Wannier._pack_real_space_dictionary(
         raw_centered_realization,
@@ -161,12 +157,12 @@
         raw_connection_model.real_space;
         hermitian = true,
     )
-    cartesian_centers = map(center -> model.lattice * center, centers)
+    cartesian_centers = map(center -> real_lattice(model) * center, centers)
     for kpoint in kpoints
         reference = Wannier._project_operator_at_kpoint(
             raw_centered_connection,
             raw_connection_model.real_space,
-            model.lattice,
+            real_lattice(model),
             subgroup,
             kpoint,
         )
@@ -191,7 +187,7 @@
         closed_connection_model.real_space.vectors,
     )
     Wannier._shift_position_center!(
-        closed_centered_realization, subgroup, model.lattice, -1
+        closed_centered_realization, subgroup, real_lattice(model), -1
     )
     closed_centered_coefficients = Wannier._pack_real_space_dictionary(
         closed_centered_realization,
@@ -287,10 +283,10 @@
             (; law, hermitian = false),
             coefficients,
             subgroup,
-            model.lattice,
+            real_lattice(model),
         )
         closed_vectors = sort!(collect(keys(realization)); by = Tuple)
-        component_domain = Wannier.RealSpaceDomain(model.lattice, closed_vectors)
+        component_domain = Wannier.RealSpaceDomain(real_lattice(model), closed_vectors)
         closed_coefficients = Wannier._pack_real_space_dictionary(
             realization, closed_vectors, law
         )
@@ -306,7 +302,7 @@
         )
 
         reference = Wannier._project_operator_at_kpoint(
-            raw_operator, domain, model.lattice, subgroup, first(kpoints)
+            raw_operator, domain, real_lattice(model), subgroup, first(kpoints)
         )
         evaluated = Wannier._evaluate_real_space_operator(
             closed_operator, component_domain, [first(kpoints)], Base.OneTo(1)
@@ -340,23 +336,23 @@
     raw_position = Wannier._real_space_dictionary(moment_position, vectors)
     raw_second = Wannier._real_space_dictionary(moment_second, vectors)
     centered_position = Wannier._center_hamiltonian_position(
-        raw_hamiltonian, raw_position, subgroup, model.lattice
+        raw_hamiltonian, raw_position, subgroup, real_lattice(model)
     )
     restored_position = Wannier._restore_hamiltonian_position(
-        raw_hamiltonian, centered_position, subgroup, model.lattice
+        raw_hamiltonian, centered_position, subgroup, real_lattice(model)
     )
     @test all(
         restored_position[vector] ≈ raw_position[vector] for vector in vectors
     )
     centered_second = Wannier._center_position_hamiltonian_position(
-        raw_hamiltonian, raw_position, raw_second, subgroup, model.lattice
+        raw_hamiltonian, raw_position, raw_second, subgroup, real_lattice(model)
     )
     restored_second = Wannier._restore_position_hamiltonian_position(
         raw_hamiltonian,
         centered_position,
         centered_second,
         subgroup,
-        model.lattice,
+        real_lattice(model),
     )
     @test all(restored_second[vector] ≈ raw_second[vector] for vector in vectors)
 
@@ -372,14 +368,14 @@
         ),
     )
     closed_moment_vectors, closed_moments = Wannier._close_real_space_operators(
-        model.lattice,
+        real_lattice(model),
         vectors,
         moment_descriptions,
         (moment_hamiltonian, moment_position, moment_second),
         subgroup,
     )
     closed_hamiltonian, closed_position, closed_second = closed_moments
-    closed_domain = Wannier.RealSpaceDomain(model.lattice, closed_moment_vectors)
+    closed_domain = Wannier.RealSpaceDomain(real_lattice(model), closed_moment_vectors)
     closed_hamiltonian_realization = Wannier._real_space_dictionary(
         closed_hamiltonian, closed_moment_vectors
     )
@@ -393,14 +389,14 @@
         closed_hamiltonian_realization,
         closed_position_realization,
         subgroup,
-        model.lattice,
+        real_lattice(model),
     )
     centered_second_realization = Wannier._center_position_hamiltonian_position(
         closed_hamiltonian_realization,
         closed_position_realization,
         closed_second_realization,
         subgroup,
-        model.lattice,
+        real_lattice(model),
     )
     centered_position_operator = Wannier.RealSpaceOperator(
         Wannier._pack_real_space_dictionary(
@@ -460,7 +456,7 @@
     # same scheme-assigned weight, and the closed Fourier sum still equals the
     # independent query projector.
     selection = Wannier._real_space_selection(
-        MinimumDistance(), model.lattice, (1, 1, 1), centers
+        MinimumDistance(), real_lattice(model), (1, 1, 1), centers
     )
     quotient_matrix = randn(ComplexF64, number_wannier, number_wannier)
     quotient_matrix = (quotient_matrix + quotient_matrix') / 2
@@ -496,7 +492,7 @@
     end
 
     selected_vectors = Wannier._representative_vectors(selection)
-    selected_domain = Wannier.RealSpaceDomain(model.lattice, selected_vectors)
+    selected_domain = Wannier.RealSpaceDomain(real_lattice(model), selected_vectors)
     selected_order = Wannier._canonical_vector_order(selected_domain, selected_vectors)
     selected_coefficients_ordered = Wannier._reorder_vector_axis(
         selected_coefficients, selected_order
@@ -512,10 +508,10 @@
         (; law = selected_operator.law, hermitian = false),
         selected_coefficients,
         subgroup,
-        model.lattice,
+        real_lattice(model),
     )
     tied_vectors = sort!(collect(keys(tied_realization)); by = Tuple)
-    tied_domain = Wannier.RealSpaceDomain(model.lattice, tied_vectors)
+    tied_domain = Wannier.RealSpaceDomain(real_lattice(model), tied_vectors)
     tied_coefficients = Wannier._pack_real_space_dictionary(
         tied_realization, tied_vectors, selected_operator.law
     )
@@ -523,7 +519,7 @@
         tied_coefficients, selected_operator.law, tied_domain; hermitian = false
     )
     tied_reference = Wannier._project_operator_at_kpoint(
-        selected_operator, selected_domain, model.lattice, subgroup, first(kpoints)
+        selected_operator, selected_domain, real_lattice(model), subgroup, first(kpoints)
     )
     tied_evaluated = view(
         Wannier._evaluate_real_space_operator(
