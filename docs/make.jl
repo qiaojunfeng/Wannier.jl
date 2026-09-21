@@ -23,6 +23,7 @@ EXAMPLES = [
     "Objectives, layouts & solvers" => "examples/objectives_and_solvers.md",
     "Fermi surface" => "examples/fermi_surface.md",
     "Symmetry-adapted WFs: graphene" => "examples/sawf_graphene.md",
+    "Symmetry-adapted WFs: Ge4Ru4" => "examples/sawf_ge4ru4.md",
     # "Spin texture" => "examples/spin_texture.md",
     # "Cooptimize spin-polarized WFs" => "examples/10-coopt.md",
     "Tips & code snippets" => "snippets/nearest_neighbors.md",

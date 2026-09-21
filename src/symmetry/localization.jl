@@ -4,6 +4,7 @@ using WannierIO: SymOp, OrbitalRep, LittleGroupRep
 
 export SymmetryConstraint, feasibility_report, FeasibilityReport, isfeasible
 export covariance_residual, constraint_residual, reconstruction_residual
+export reconstruct_gauges, extract_ibz_gauges, project_covariant
 
 # -----------------------------------------------------------------------------
 # Symmetry-constrained (SAWF) localization on the irreducible Brillouin zone.
