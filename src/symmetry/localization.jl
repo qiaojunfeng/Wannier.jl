@@ -2,7 +2,8 @@ using LinearAlgebra
 using SparseArrays: SparseMatrixCSC, sparse, droptol!, rowvals, nonzeros, nzrange
 using WannierIO: SymOp, OrbitalRep, LittleGroupRep
 
-export SymmetryConstraint, feasibility_report
+export SymmetryConstraint, feasibility_report, FeasibilityReport, isfeasible
+export covariance_residual, constraint_residual, reconstruction_residual
 
 # -----------------------------------------------------------------------------
 # Symmetry-constrained (SAWF) localization on the irreducible Brillouin zone.
@@ -489,6 +490,48 @@ covariance (0 for a symmetry-adapted gauge).
 function covariance_residual(U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint)
     P = project_covariant(U_ibz, sc)
     return maximum(norm(view(U_ibz, :, :, ik) - view(P, :, :, ik)) for ik in 1:sc.nk_ibz)
+end
+
+"""
+    constraint_residual(U_fbz, sc) -> (; little_group, full_mesh)
+
+How far a full-mesh gauge is from the symmetry constraint. `little_group` is
+[`covariance_residual`](@ref) of its IBZ slices (the representatives at
+`sc.ibz2fbz`); `full_mesh` is `max_k ‖U(kf) − 𝒦_f[𝒫U(ki) Lmat(kf)]‖`, the
+defect between the gauge on the star members and the covariant reconstruction
+of its own representatives. Both are 0 for a symmetry-adapted gauge; an
+ordinary MLWF gauge typically has a small `little_group` and an O(1)
+`full_mesh` residual.
+"""
+function constraint_residual(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint)
+    size(U_fbz, 3) == sc.nk_fbz ||
+        throw(DimensionMismatch("constraint_residual expects a full-mesh gauge with $(sc.nk_fbz) kpoints"))
+    representative = extract_ibz_gauges(U_fbz, sc)
+    projected = project_covariant(representative, sc)
+    little_group = maximum(
+        norm(view(representative, :, :, ik) - view(projected, :, :, ik)) for ik in 1:sc.nk_ibz
+    )
+    full_mesh = reconstruction_residual(U_fbz, projected, sc)
+    return (; little_group, full_mesh)
+end
+
+"""
+    reconstruction_residual(U_fbz, U_ibz, sc)
+
+`max_k ‖U(kf) − 𝒦_f[U(ki) Lmat(kf)]‖`: the defect between a full-mesh gauge
+and the reconstruction of an IBZ gauge on the full mesh. It is 0 for the
+`(U_fbz, U_ibz)` pair returned by symmetry-constrained localization.
+"""
+function reconstruction_residual(
+        U_fbz::AbstractArray{<:Complex, 3}, U_ibz::AbstractArray{<:Complex, 3},
+        sc::SymmetryConstraint,
+    )
+    size(U_fbz, 3) == sc.nk_fbz && size(U_ibz, 3) == sc.nk_ibz ||
+        throw(DimensionMismatch("reconstruction_residual expects a full-mesh and an IBZ gauge"))
+    reconstructed = reconstruct_gauges(U_ibz, sc)
+    return maximum(
+        norm(view(U_fbz, :, :, ik) - view(reconstructed, :, :, ik)) for ik in 1:sc.nk_fbz
+    )
 end
 
 """
@@ -1455,36 +1498,100 @@ function _schur_classes(
     return classes, band_only
 end
 
+const FeasibilityEntry = @NamedTuple{dim::Int, mf::Int, mw::Int, mb::Int, feasible::Bool}
+
 """
-    $(SIGNATURES)
+    FeasibilityReport
+
+Result of [`feasibility_report`](@ref): one vector of per-irrep entries
+`(dim, mf, mw, mb, feasible)` per IBZ kpoint, indexable and iterable like a
+`Vector` over IBZ kpoints, plus the IBZ kpoint coordinates when the caller
+knows them (`nothing` otherwise) and the number of little-group operations at
+each kpoint. [`isfeasible`](@ref) gives the single verdict; `show` prints a
+table.
+"""
+struct FeasibilityReport{T <: Real}
+    entries::Vector{Vector{FeasibilityEntry}}
+    kpoints_ibz::Union{Nothing, Vector{Vec3{T}}}
+    n_littlegroup::Vector{Int}
+end
+
+Base.length(r::FeasibilityReport) = length(r.entries)
+Base.size(r::FeasibilityReport) = size(r.entries)
+Base.getindex(r::FeasibilityReport, i) = r.entries[i]
+Base.firstindex(r::FeasibilityReport) = firstindex(r.entries)
+Base.lastindex(r::FeasibilityReport) = lastindex(r.entries)
+Base.iterate(r::FeasibilityReport, state...) = iterate(r.entries, state...)
+Base.eltype(::Type{<:FeasibilityReport}) = Vector{FeasibilityEntry}
+Base.keys(r::FeasibilityReport) = keys(r.entries)
+
+"""
+    isfeasible(report::FeasibilityReport)
+    isfeasible(report, iki)
+
+Whether `m_f ≤ m_w ≤ m_b` holds for every irrep at every IBZ kpoint (or at
+kpoint `iki`).
+"""
+isfeasible(r::FeasibilityReport) = all(isfeasible(r, iki) for iki in eachindex(r.entries))
+isfeasible(r::FeasibilityReport, iki::Integer) = all(c.feasible for c in r.entries[iki])
+
+"""IBZ kpoint indices at which the constraint is infeasible."""
+infeasible_kpoints(r::FeasibilityReport) = [iki for iki in eachindex(r.entries) if !isfeasible(r, iki)]
+
+function Base.show(io::IO, ::MIME"text/plain", r::FeasibilityReport)
+    bad = infeasible_kpoints(r)
+    println(
+        io, "FeasibilityReport: ", length(r), " IBZ kpoints, ",
+        isempty(bad) ? "feasible everywhere" : "infeasible at $(length(bad)) kpoint(s) $(bad)"
+    )
+    println(io, "  per kpoint: irrep (m_f, m_w, m_b) with dimension d; ✗ marks m_f ≤ m_w ≤ m_b violated")
+    for (iki, rows) in enumerate(r.entries)
+        if isnothing(r.kpoints_ibz)
+            @printf(io, "  k%-3d", iki)
+        else
+            @printf(io, "  k%-3d (%7.4f %7.4f %7.4f)", iki, r.kpoints_ibz[iki]...)
+        end
+        @printf(io, " |G_k|=%2d :", r.n_littlegroup[iki])
+        for c in rows
+            @printf(io, "  d=%d (%d,%d,%d)%s", c.dim, c.mf, c.mw, c.mb, c.feasible ? "" : " ✗")
+        end
+        iki == length(r.entries) || println(io)
+    end
+    return nothing
+end
+
+"""
+    feasibility_report(sc, frozen_ibz; rtol = 1e-3, kpoints_ibz = nothing) -> FeasibilityReport
 
 Per-irrep multiplicity counts of the pointwise feasibility condition
 `m_f ≤ m_w ≤ m_b` at every IBZ kpoint, without throwing. `frozen_ibz` is the
-frozen-band mask at the IBZ kpoints. Returns a vector over IBZ kpoints; each
-entry is a vector of named tuples `(dim, mf, mw, mb, feasible)` with the irrep
-dimension `dim`, the multiplicities of that irrep in the frozen subspace
-(`mf`), the target Wannier representation (`mw`), and the band space (`mb`).
-Irreps present in the band space but absent from the target representation
-are listed with `mw = 0`. The little-group irreps are identified numerically
-from the representation matrices in `sc`; the same `rtol` as
-[`schur_basis`](@ref) controls the matching. Use `all(c.feasible for k in
-report for c in k)` for a single verdict.
+frozen-band mask at the IBZ kpoints. The [`FeasibilityReport`](@ref) holds,
+per IBZ kpoint, a vector of named tuples `(dim, mf, mw, mb, feasible)` with
+the irrep dimension `dim`, the multiplicities of that irrep in the frozen
+subspace (`mf`), the target Wannier representation (`mw`), and the band space
+(`mb`). Irreps present in the band space but absent from the target
+representation are listed with `mw = 0`. The little-group irreps are
+identified numerically from the representation matrices in `sc`; the same
+`rtol` as [`schur_basis`](@ref) controls the matching. [`isfeasible`](@ref)
+gives the single verdict. `kpoints_ibz` only labels the printed table.
 """
 function feasibility_report(
-        sc::SymmetryConstraint{T}, frozen_ibz::AbstractMatrix{Bool}; rtol::Real = 1.0e-3
+        sc::SymmetryConstraint{T}, frozen_ibz::AbstractMatrix{Bool};
+        rtol::Real = 1.0e-3, kpoints_ibz = nothing,
     ) where {T}
     rng = MersenneTwister(20260819)
-    out = Vector{Vector{@NamedTuple{dim::Int, mf::Int, mw::Int, mb::Int, feasible::Bool}}}(undef, sc.nk_ibz)
+    entries = Vector{Vector{FeasibilityEntry}}(undef, sc.nk_ibz)
     for iki in 1:sc.nk_ibz
         classes, band_only = _schur_classes(sc, frozen_ibz, iki, rng; rtol)
-        rows = @NamedTuple{dim::Int, mf::Int, mw::Int, mb::Int, feasible::Bool}[]
+        rows = FeasibilityEntry[]
         for (ρref, Qos, Qbs, nf) in vcat(classes, band_only)
             mw, mb, mf = length(Qos), length(Qbs), nf
             push!(rows, (dim = size(ρref[1], 1), mf = mf, mw = mw, mb = mb, feasible = mf <= mw <= mb))
         end
-        out[iki] = rows
+        entries[iki] = rows
     end
-    return out
+    kpts = isnothing(kpoints_ibz) ? nothing : Vector{Vec3{T}}(collect(kpoints_ibz))
+    return FeasibilityReport{T}(entries, kpts, [length(sc.projector[iki]) for iki in 1:sc.nk_ibz])
 end
 
 """

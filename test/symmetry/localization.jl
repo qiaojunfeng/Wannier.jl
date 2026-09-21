@@ -684,6 +684,23 @@ end
     Ω = Wannier.spread(model.kstencil, model.overlaps, U_fbz).Ω
     @test isapprox(Ω, 22.43757274472156; atol = 1.0e-7)
 
+    # residuals of the optimized pair and of an ordinary (non-covariant) gauge
+    @test Wannier.reconstruction_residual(U_fbz, U_ibz, sc) < 1.0e-10
+    @test Wannier.reconstruction_residual(U_fbz, U_ibz, sm) < 1.0e-10
+    res = Wannier.constraint_residual(U_fbz, sc)
+    @test res.little_group < 1.0e-3 && res.full_mesh < 1.0e-3
+    @test Wannier.constraint_residual(U_fbz, sm) == res
+    @test Wannier.covariance_residual(U_ibz, sm) == Wannier.covariance_residual(U_ibz, sc)
+    U_plain = Wannier.localize(model; max_iter = 5)
+    res_plain = Wannier.constraint_residual(U_plain, sc)
+    @test res_plain.full_mesh > 1.0e-2
+    @test res_plain.full_mesh >= res_plain.little_group
+    @test_throws DimensionMismatch Wannier.constraint_residual(U_ibz, sc)
+    @test_throws DimensionMismatch Wannier.reconstruction_residual(U_ibz, U_fbz, sc)
+    report = Wannier.feasibility_report(sm)
+    @test Wannier.isfeasible(report)
+    @test report.kpoints_ibz == Wannier.kpoints(model)[sc.ibz2fbz]
+
     # SAWF improves on covariance-projected input and stays a semi-unitary gauge
     @test Ω < Wannier.spread(model.kstencil, model.overlaps, model.gauges).Ω
     @test maximum(

@@ -14,7 +14,17 @@
     frozen = falses(sc.nbands, sc.nk_ibz)
 
     report = Wannier.feasibility_report(sc, frozen)
+    @test report isa Wannier.FeasibilityReport
     @test length(report) == sc.nk_ibz
+    @test Wannier.isfeasible(report)
+    @test all(Wannier.isfeasible(report, iki) for iki in 1:sc.nk_ibz)
+    @test isempty(Wannier.infeasible_kpoints(report))
+    @test report[1] == first(report)
+    @test isnothing(report.kpoints_ibz)
+    shown = sprint(show, MIME"text/plain"(), report)
+    @test occursin("feasible everywhere", shown)
+    @test !occursin("✗", join(split(shown, "\n")[3:end]))   # legend line aside
+    @test count("\n", shown) == sc.nk_ibz + 1
     # the target s+p set embeds into the 16-band window at every kpoint
     @test all(c.feasible for rows in report for c in rows)
     # target dimension is recovered from the classes present in the target
@@ -37,7 +47,14 @@
     # centers by pretending the frozen subspace is the whole band space, so
     # m_f > m_w for irreps with more band than target copies
     all_frozen = trues(sc.nbands, sc.nk_ibz)
-    report_frozen = Wannier.feasibility_report(sc, all_frozen)
+    report_frozen = Wannier.feasibility_report(sc, all_frozen; kpoints_ibz = isym.kpoints_ibz)
     @test !all(c.feasible for rows in report_frozen for c in rows)
+    @test !Wannier.isfeasible(report_frozen)
+    bad = Wannier.infeasible_kpoints(report_frozen)
+    @test !isempty(bad) && all(!Wannier.isfeasible(report_frozen, iki) for iki in bad)
+    shown = sprint(show, MIME"text/plain"(), report_frozen)
+    @test occursin("infeasible at $(length(bad)) kpoint(s)", shown)
+    @test occursin("✗", shown)
+    @test occursin("(", split(shown, "\n")[3])   # kpoint coordinates printed
     @test_throws ErrorException Wannier.schur_basis(sc, all_frozen)
 end

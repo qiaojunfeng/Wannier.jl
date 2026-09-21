@@ -82,8 +82,24 @@ frozen_bands_ibz(sm::SymmetricModel) = sm.model.frozen_bands[:, sm.constraint.ib
 Pointwise feasibility counts `m_f ≤ m_w ≤ m_b` for the model's constraint and
 frozen subspace; see [`feasibility_report(::SymmetryConstraint, ::AbstractMatrix{Bool})`](@ref).
 """
-feasibility_report(sm::SymmetricModel; kwargs...) =
-    feasibility_report(sm.constraint, frozen_bands_ibz(sm); kwargs...)
+feasibility_report(sm::SymmetricModel; kwargs...) = feasibility_report(
+    sm.constraint, frozen_bands_ibz(sm);
+    kpoints_ibz = kpoints(sm)[sm.constraint.ibz2fbz], kwargs...,
+)
+
+"""
+    constraint_residual(U_fbz, sm::SymmetricModel)
+    reconstruction_residual(U_fbz, U_ibz, sm::SymmetricModel)
+
+Forward to the [`SymmetryConstraint`](@ref) methods with `sm.constraint`.
+"""
+constraint_residual(U_fbz::AbstractArray{<:Complex, 3}, sm::SymmetricModel) =
+    constraint_residual(U_fbz, sm.constraint)
+reconstruction_residual(
+    U_fbz::AbstractArray{<:Complex, 3}, U_ibz::AbstractArray{<:Complex, 3}, sm::SymmetricModel,
+) = reconstruction_residual(U_fbz, U_ibz, sm.constraint)
+covariance_residual(U_ibz::AbstractArray{<:Complex, 3}, sm::SymmetricModel) =
+    covariance_residual(U_ibz, sm.constraint)
 
 function Base.show(io::IO, ::MIME"text/plain", sm::SymmetricModel)
     println(io, "SymmetricModel:")

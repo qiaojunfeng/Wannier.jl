@@ -86,6 +86,14 @@ function Model(
     @assert size(eigenvalues, 1) == nbands "eigenvalues has wrong number of bands"
     @assert size(frozen_bands, 1) == nbands "frozen_bands has wrong number of bands"
     @assert size(entangled_bands, 1) == nbands "entangled_bands has wrong number of bands"
+    for ik in 1:nkpts
+        nfrozen = count(view(frozen_bands, :, ik))
+        nfrozen <= nwann || throw(
+            ArgumentError(
+                "kpoint $ik freezes $nfrozen bands but there are only $nwann Wannier functions"
+            )
+        )
+    end
 
     T = promote_type(eltype(crystal.lattice), real(eltype(overlaps)), real(eltype(gauges)))
     CT = Complex{T}
