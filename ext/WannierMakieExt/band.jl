@@ -50,18 +50,15 @@ end
 end
 
 function get_xtick_indices_labels(kpath::Wannier.KPath)
-    # Labels of high-symmetry kpoints
-    labs = CrystalBase.unicode_kpoint_labels(kpath.labels)
-    # Indices and labels of merged high-symmetry kpoints
-    xt_idxs, xt_labs = CrystalBase.merge_nearby_labels(kpath.indices, labs)
-    return xt_idxs, xt_labs
+    # Ticks straddling a discontinuity are already merged into "A|B"
+    return CrystalBase.tick_indices(kpath), CrystalBase.unicode_kpoint_labels(CrystalBase.tick_labels(kpath))
 end
 
 function Makie.plot!(
         p::BandPlot{Tuple{K, E}}
     ) where {K <: Wannier.KPath, E <: AbstractVector{<:AbstractVector{<:Real}}}
     map!(p.attributes, [:kpath], :nkpts) do kpath
-        return length(kpath)
+        return CrystalBase.n_kpoints(kpath)
     end
     map!(p.attributes, [:eigenvals], :nbands) do eigenvals
         p.nkpts[] == length(eigenvals) || error("Length of eigenvals does not match length of kpoints")
@@ -69,7 +66,7 @@ function Makie.plot!(
     end
     # Cumulative distance along kpath
     map!(p.attributes, [:kpath], :x) do kpath
-        return Wannier.linear_path(kpath)[1]
+        return CrystalBase.axis(kpath)
     end
     # Positions of vertical lines at high-symmetry kpoints
     map!(p.attributes, [:kpath, :x], :x_ksym) do kpath, x
@@ -147,7 +144,7 @@ function fig_ax_bandplot(kpath::Wannier.KPath; kwargs...)
     ax.ylabel = ylabel
     ax.ygridvisible = false
 
-    x = Wannier.linear_path(kpath)[1]
+    x = CrystalBase.axis(kpath)
     xlims!(ax, [minimum(x), maximum(x)])
 
     xt_idxs, xt_labs = get_xtick_indices_labels(kpath)
