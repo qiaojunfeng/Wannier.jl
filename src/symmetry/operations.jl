@@ -278,7 +278,8 @@ where ``\\tau_n`` are the WF centers.
 function find_wf_symmetry_translations(
         centers::AbstractVector,
         symops::AbstractVector{SymOp},
-        orbital_reps::AbstractVector{<:OrbitalRep},
+        orbital_reps::AbstractVector{<:OrbitalRep};
+        atol::Real = 1.0e-4,
     )
     nwann = length(centers)
     nsymm = length(symops)
@@ -291,7 +292,7 @@ function find_wf_symmetry_translations(
             jws = findall(!iszero, orbital_reps[is].D[:, iw])
             # These WFs should have the same centers
             c = centers[jws[1]]
-            @assert all(isapprox(c), [centers[jw] for jw in jws])
+            @assert all(isapprox(c; atol), [centers[jw] for jw in jws])
             # Rotated center in the standard Seitz convention: ĝ τ = W τ + v
             Sw = symops[is].W * centers[iw] + symops[is].v
             d = Sw - c
@@ -299,7 +300,7 @@ function find_wf_symmetry_translations(
             # QE detects symmetry with a 1e-5 tolerance on positions, so isym
             # translations (printed with limited precision) and nnkp centers agree
             # only to roughly that level
-            if isapprox(d, round.(d); atol = 1.0e-4)
+            if isapprox(d, round.(d); atol)
                 Rs[is][iw] = round.(d)
             else
                 error(
@@ -333,7 +334,8 @@ end
 function WannierSymmetry(
         symops::AbstractVector{SymOp},
         orbital_reps::AbstractVector{<:OrbitalRep{N}},
-        centers::AbstractVector,
+        centers::AbstractVector;
+        atol::Real = 1.0e-4,
     ) where {N}
     isempty(symops) && throw(ArgumentError("Wannier symmetry needs at least one operation"))
     length(symops) == length(orbital_reps) || throw(
@@ -354,15 +356,15 @@ function WannierSymmetry(
     stored_symops = Vector{SymOp}(symops)
     stored_representations = Vector{OrbitalRep{N}}(orbital_reps)
     translations = find_wf_symmetry_translations(
-        stored_centers, stored_symops, stored_representations
+        stored_centers, stored_symops, stored_representations; atol
     )
     return WannierSymmetry{T, N}(
         stored_symops, stored_centers, stored_representations, translations
     )
 end
 
-WannierSymmetry(isym, centers::AbstractVector) =
-    WannierSymmetry(isym.symops, isym.orbital_reps, centers)
+WannierSymmetry(isym, centers::AbstractVector; atol::Real = 1.0e-4) =
+    WannierSymmetry(isym.symops, isym.orbital_reps, centers; atol)
 
 n_wannier(::WannierSymmetry{<:Any, N}) where {N} = N
 
