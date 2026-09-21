@@ -86,12 +86,12 @@ requirements(::BerryCurvature) = _ObservableRequirements(
 
 function _allocate_observable_result(
         observable::BerryCurvature,
-        model::TightBindingModel,
+        tb::TightBindingModel,
         number_kpoints::Integer,
     )
-    T = typeof(real(zero(eltype(model.operators.hamiltonian.coefficients))))
+    T = typeof(real(zero(eltype(tb.operators.hamiltonian.coefficients))))
     observable.formulation isa WYSV06BandResolved &&
-        return Array{T}(undef, 3, 3, n_wannier(model), number_kpoints)
+        return Array{T}(undef, 3, 3, n_wannier(tb), number_kpoints)
     return Array{T}(undef, 3, 3, number_kpoints)
 end
 
@@ -110,11 +110,11 @@ struct _BerryCurvatureWorkspace{T <: Complex}
     product::Matrix{T}
 end
 
-function _allocate_berry_curvature_workspace(model::TightBindingModel)
-    number_wannier = n_wannier(model)
+function _allocate_berry_curvature_workspace(tb::TightBindingModel)
+    number_wannier = n_wannier(tb)
     T = promote_type(
-        eltype(model.operators.hamiltonian.coefficients),
-        eltype(model.operators.berry_connection.coefficients),
+        eltype(tb.operators.hamiltonian.coefficients),
+        eltype(tb.operators.berry_connection.coefficients),
     )
     return _BerryCurvatureWorkspace(
         Array{T}(undef, number_wannier, number_wannier, 3),
@@ -132,8 +132,8 @@ function _allocate_berry_curvature_workspace(model::TightBindingModel)
     )
 end
 
-_allocate_observable_workspace(::BerryCurvature, model::TightBindingModel) =
-    _allocate_berry_curvature_workspace(model)
+_allocate_observable_workspace(::BerryCurvature, tb::TightBindingModel) =
+    _allocate_berry_curvature_workspace(tb)
 
 function _rotate_from_band_basis!(
         destination::AbstractMatrix,

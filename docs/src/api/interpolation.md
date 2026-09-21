@@ -8,12 +8,12 @@ Wannier interpolation starts by constructing one persistent
 [`TightBindingModel`](@ref):
 
 ```julia
-interpolation_model = TightBindingModel(
+tb = TightBindingModel(
     model;
     real_space = MinimumDistance(),
 )
 
-result = interpolate(interpolation_model, kpoints, BandEnergy())
+result = interpolate(tb, kpoints, BandEnergy())
 result.band_energy
 ```
 
@@ -30,9 +30,9 @@ evaluation:
 |:-----|:----------|
 | Construct from a Wannier model | `TightBindingModel(model; operators, real_space, symmetry)` |
 | Construct from Wannier90 real-space data | `read_w90_hr`, `read_w90_tb`, or `read_w90_tb_chk_spn` |
-| Evaluate one or several observables | `interpolate(interpolation_model, kpoints, observable_or_tuple)` |
-| Retain labeled path metadata | `band_structure(interpolation_model, kpath)` |
-| Compute a Fermi energy | `compute_fermi_energy(grid_size, interpolation_model, ...)` |
+| Evaluate one or several observables | `interpolate(tb, kpoints, observable_or_tuple)` |
+| Retain labeled path metadata | `band_structure(tb, kpath)` |
+| Compute a Fermi energy | `compute_fermi_energy(grid_size, tb, ...)` |
 
 Query points are length-three fractional reciprocal coordinates and need not
 belong to the source mesh. The currently supported result contracts are:
@@ -51,7 +51,7 @@ Several observables can be requested together:
 
 ```julia
 result = interpolate(
-    interpolation_model,
+    tb,
     kpoints,
     (BandEnergy(), BandVelocity()),
 )
@@ -69,7 +69,7 @@ For a labeled `KPath`, [`band_structure`](@ref) also retains the linear
 path coordinate and high-symmetry labels:
 
 ```julia
-bands = band_structure(interpolation_model, kpath)
+bands = band_structure(tb, kpath)
 bands.path_coordinate
 bands.symmetry_point_labels
 bands.band_energy
@@ -81,14 +81,14 @@ model rather than constructing a separate Hamiltonian interpolator:
 ```julia
 fermi_energy = compute_fermi_energy(
     [12, 12, 12],
-    interpolation_model,
+    tb,
     number_electrons,
     kBT,
     ColdSmearing(),
 )
 
 Wannier.Tools.fermisurf(
-    interpolation_model; nk = 50, ef = fermi_energy, outprefix = "bands"
+    tb; nk = 50, ef = fermi_energy, outprefix = "bands"
 )
 ```
 
@@ -128,7 +128,7 @@ constructor:
 
 ```julia
 symmetry = WannierSymmetry(isym, fractional_centers)
-interpolation_model = TightBindingModel(
+tb = TightBindingModel(
     model;
     real_space = MinimumDistance(),
     symmetry,
@@ -157,7 +157,7 @@ tight-binding wrapper. The high-level readers absorb the optional `wsvec.dat`
 automatically:
 
 ```julia
-interpolation_model = read_w90_tb(prefix)
+tb = read_w90_tb(prefix)
 
 hamiltonian_model = read_w90_hr(
     prefix,
@@ -178,8 +178,8 @@ have already been parsed.
 Writers consume the common model as well:
 
 ```julia
-write_w90_hr(prefix, interpolation_model)
-write_w90_tb(prefix, interpolation_model)
+write_w90_hr(prefix, tb)
+write_w90_tb(prefix, tb)
 ```
 
 They write the already-expanded packed domain with unit degeneracies and an
@@ -199,7 +199,7 @@ spin = BlochOperator(
     hermitian = true,
 )
 
-interpolation_model = TightBindingModel(
+tb = TightBindingModel(
     model;
     operators = (; spin),
     real_space = MinimumDistance(),
@@ -246,7 +246,7 @@ returns its projection with shape `n_wannier × n_kpoints`:
 
 ```julia
 result = interpolate(
-    interpolation_model,
+    tb,
     kpoints,
     (
         BandEnergy(),
@@ -255,7 +255,7 @@ result = interpolate(
 )
 
 spin_z = interpolate(
-    interpolation_model,
+    tb,
     kpoints,
     SpinExpectation([0, 0, 1]),
 )
@@ -268,7 +268,7 @@ The finite-difference Wannier-gauge Berry connection is constructed directly
 from the model overlaps and gauges:
 
 ```julia
-interpolation_model = TightBindingModel(
+tb = TightBindingModel(
     model;
     operators = (;
         berry_connection = BerryConnection(; imlog_diag = false),
@@ -293,13 +293,13 @@ and returns an antisymmetric Cartesian tensor of shape `3 × 3 × n_kpoints` in
 
 ```julia
 occupied = interpolate(
-    interpolation_model,
+    tb,
     kpoints,
     BerryCurvature(fermi_energy),
 )
 
 by_band = interpolate(
-    interpolation_model,
+    tb,
     kpoints,
     BerryCurvature(; formulation = WYSV06BandResolved()),
 )
@@ -316,7 +316,7 @@ moments derived from a Wannier90 `uHu` file:
 
 ```julia
 uHu = read_uHu(prefix * ".uHu").uHu
-interpolation_model = TightBindingModel(
+tb = TightBindingModel(
     model;
     operators = (;
         berry_connection = BerryConnection(; imlog_diag = false),
@@ -327,7 +327,7 @@ interpolation_model = TightBindingModel(
 )
 
 result = interpolate(
-    interpolation_model,
+    tb,
     kpoints,
     OrbitalMagnetization(fermi_energy),
 )

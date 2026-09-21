@@ -43,10 +43,10 @@ requirements(::OrbitalMagnetization) = _ObservableRequirements(
 
 function _allocate_observable_result(
         ::OrbitalMagnetization,
-        model::TightBindingModel,
+        tb::TightBindingModel,
         number_kpoints::Integer,
     )
-    T = typeof(real(zero(eltype(model.operators.hamiltonian.coefficients))))
+    T = typeof(real(zero(eltype(tb.operators.hamiltonian.coefficients))))
     return Array{T}(undef, 3, 3, number_kpoints)
 end
 
@@ -58,13 +58,13 @@ end
 
 function _allocate_observable_workspace(
         ::OrbitalMagnetization,
-        model::TightBindingModel,
+        tb::TightBindingModel,
     )
-    number_wannier = n_wannier(model)
-    berry = _allocate_berry_curvature_workspace(model)
+    number_wannier = n_wannier(tb)
+    berry = _allocate_berry_curvature_workspace(tb)
     T = promote_type(
-        eltype(model.operators.hamiltonian_position.coefficients),
-        eltype(model.operators.position_hamiltonian_position.coefficients),
+        eltype(tb.operators.hamiltonian_position.coefficients),
+        eltype(tb.operators.position_hamiltonian_position.coefficients),
         eltype(berry.connection),
     )
     return _OrbitalMagnetizationWorkspace(
@@ -196,39 +196,39 @@ function _orbital_magnetization!(
                         connection_pair +=
                             occupied_energy *
                             connection[
-                                occupied_band,
-                                inner_band,
-                                first_component,
-                            ] *
+                            occupied_band,
+                            inner_band,
+                            first_component,
+                        ] *
                             connection[
-                                inner_band,
-                                occupied_band,
-                                second_component,
-                            ]
+                            inner_band,
+                            occupied_band,
+                            second_component,
+                        ]
                         continue
                     end
 
                     j_minus_first =
                         im *
                         gauge_derivative[
-                            occupied_band,
-                            inner_band,
-                            first_component,
-                        ]
+                        occupied_band,
+                        inner_band,
+                        first_component,
+                    ]
                     j_minus_second =
                         im *
                         gauge_derivative[
-                            occupied_band,
-                            inner_band,
-                            second_component,
-                        ]
+                        occupied_band,
+                        inner_band,
+                        second_component,
+                    ]
                     j_plus_second =
                         im *
                         gauge_derivative[
-                            inner_band,
-                            occupied_band,
-                            second_component,
-                        ]
+                        inner_band,
+                        occupied_band,
+                        second_component,
+                    ]
                     mixed_element =
                         connection[
                         occupied_band,
@@ -247,16 +247,16 @@ function _orbital_magnetization!(
                     hamiltonian_connection_pair +=
                         j_minus_first *
                         hamiltonian_position[
-                            inner_band,
-                            occupied_band,
-                            second_component,
-                        ] -
+                        inner_band,
+                        occupied_band,
+                        second_component,
+                    ] -
                         j_minus_second *
                         hamiltonian_position[
-                            inner_band,
-                            occupied_band,
-                            first_component,
-                        ] +
+                        inner_band,
+                        occupied_band,
+                        first_component,
+                    ] +
                         j_minus_first *
                         eigenvalues[inner_band] *
                         j_plus_second

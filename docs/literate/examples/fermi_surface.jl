@@ -87,11 +87,11 @@ using Spglib
 import Brillouin
 kpath = KPath(model; n_points_first_segment = 100)
 
-interpolation_model = TightBindingModel(model)
+tb = TightBindingModel(model)
 
 # interpolate band structure; E_mat is n_bands × n_kpoints
 E_mat = interpolate(
-    interpolation_model, kpoints(kpath), BandEnergy()
+    tb, kpoints(kpath), BandEnergy()
 ).band_energy;
 E = collect.(eachcol(E_mat))
 
@@ -111,7 +111,7 @@ Interpolate eigenvalues on a uniform ``30 \times 30 \times 30`` mesh.
 `Wannier.Tools.fermisurf` handles the endpoint convention (bxsf needs the last kpoint
 to be the periodic image of the first, so the actual grid is ``31^3``).
 =#
-Wannier.Tools.fermisurf(interpolation_model; nk = 30, ef = εF, outprefix = "Cu")
+Wannier.Tools.fermisurf(tb; nk = 30, ef = εF, outprefix = "Cu")
 
 #=
 The output `Cu.bxsf` can be visualised with e.g. FermiSurfer or VESTA.

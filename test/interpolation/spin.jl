@@ -19,18 +19,18 @@
         dataset"Fe_soc_coarse/Fe", dataset"Fe_soc_coarse/outputs/Fe.chk"
     )
     spin_operator = BlochOperator(read_spn(dataset"Fe_soc_coarse/Fe.spn"))
-    interpolation_model = TightBindingModel(
+    tb = TightBindingModel(
         model;
         operators = (; spin = spin_operator),
         real_space = MinimumDistance(),
     )
     combined = interpolate(
-        interpolation_model,
+        tb,
         kpoints,
         (BandEnergy(), SpinExpectation([0.0, 0.0, 1.0]; truncate = true)),
     )
     plan = Wannier._plan_interpolation(
-        interpolation_model,
+        tb,
         (BandEnergy(), SpinExpectation([0.0, 0.0, 1.0])),
         length(kpoints),
     )
@@ -43,14 +43,14 @@
     )
     @test all(isapprox.(eachcol(combined.spin_expectation), ref_dat.extras; atol = 5.0e-5))
 
-    components = interpolate(interpolation_model, kpoints, SpinExpectation())
+    components = interpolate(tb, kpoints, SpinExpectation())
     projected = interpolate(
-        interpolation_model, kpoints, SpinExpectation([0.0, 0.0, 1.0])
+        tb, kpoints, SpinExpectation([0.0, 0.0, 1.0])
     )
     @test view(components.spin_expectation, 3, :, :) ≈ projected.spin_expectation
 
     separate = interpolate(
-        interpolation_model, kpoints, SpinExpectation([0.0, 0.0, 1.0]; truncate = true)
+        tb, kpoints, SpinExpectation([0.0, 0.0, 1.0]; truncate = true)
     )
     @test separate.spin_expectation == combined.spin_expectation
     @test_throws ArgumentError SpinExpectation([0.0, 0.0])

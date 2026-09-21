@@ -4,18 +4,18 @@
     model = read_w90_with_chk(
         dataset"Si2_valence/Si2_valence", dataset"Si2_valence/outputs/Si2_valence.chk.fmt"
     )
-    interpolation_model = TightBindingModel(model; real_space = WignerSeitz())
+    tb = TightBindingModel(model; real_space = WignerSeitz())
 
-    @test keys(interpolation_model.operators) == (:hamiltonian,)
-    @test issorted(interpolation_model.real_space.vectors; by = Tuple)
-    @test length(interpolation_model.real_space.vector_index) == n_Rvectors(interpolation_model)
-    @test size(interpolation_model.operators.hamiltonian.coefficients) ==
-        (n_wannier(model), n_wannier(model), n_Rvectors(interpolation_model))
-    @test interpolation_model.operators.hamiltonian.hermitian
+    @test keys(tb.operators) == (:hamiltonian,)
+    @test issorted(tb.real_space.vectors; by = Tuple)
+    @test length(tb.real_space.vector_index) == n_Rvectors(tb)
+    @test size(tb.operators.hamiltonian.coefficients) ==
+        (n_wannier(model), n_wannier(model), n_Rvectors(tb))
+    @test tb.operators.hamiltonian.hermitian
 
     hamiltonian_on_mesh = Wannier._evaluate_real_space_operator(
-        interpolation_model.operators.hamiltonian,
-        interpolation_model.real_space,
+        tb.operators.hamiltonian,
+        tb.real_space,
         model.kstencil.kpoints,
         eachindex(model.kstencil.kpoints),
     )
@@ -29,14 +29,14 @@
     reference = read_w90_band(dataset"Si2_valence/outputs/WS/Si2_valence")
     win = read_win(dataset"Si2_valence/Si2_valence.win")
     path = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
-    result = interpolate(interpolation_model, kpoints(path), BandEnergy())
+    result = interpolate(tb, kpoints(path), BandEnergy())
     @test keys(result) == (:band_energy,)
     @test all(
         isapprox(view(result.band_energy, :, index), reference.eigenvalues[index]; atol = 2.0e-6)
             for index in axes(result.band_energy, 2)
     )
 
-    bands = band_structure(interpolation_model, path)
+    bands = band_structure(tb, path)
     @test bands.band_energy == result.band_energy
     @test bands.kpoints == kpoints(path)
     @test length(bands.path_coordinate) == n_kpoints(path)
@@ -59,24 +59,24 @@ end
     test_vector = BlochOperator(
         vector_values; law = PolarVector(time_reversal = Even()), hermitian = true
     )
-    interpolation_model = TightBindingModel(
+    tb = TightBindingModel(
         model; operators = (; test_vector), real_space = MinimumDistance()
     )
 
-    @test keys(interpolation_model.operators) == (:hamiltonian, :test_vector)
-    @test component_shape(interpolation_model.operators.test_vector) == (3,)
-    @test interpolation_model.operators.test_vector.hermitian
-    @test size(interpolation_model.operators.test_vector.coefficients) == (
-        n_wannier(model), n_wannier(model), 3, n_Rvectors(interpolation_model),
+    @test keys(tb.operators) == (:hamiltonian, :test_vector)
+    @test component_shape(tb.operators.test_vector) == (3,)
+    @test tb.operators.test_vector.hermitian
+    @test size(tb.operators.test_vector.coefficients) == (
+        n_wannier(model), n_wannier(model), 3, n_Rvectors(tb),
     )
     @test all(
-        n_Rvectors(operator) == n_Rvectors(interpolation_model)
-            for operator in values(interpolation_model.operators)
+        n_Rvectors(operator) == n_Rvectors(tb)
+            for operator in values(tb.operators)
     )
 
     evaluated_vector = Wannier._evaluate_real_space_operator(
-        interpolation_model.operators.test_vector,
-        interpolation_model.real_space,
+        tb.operators.test_vector,
+        tb.real_space,
         model.kstencil.kpoints,
         1:3,
     )
@@ -91,7 +91,7 @@ end
     reference = read_w90_band(dataset"Si2_valence/outputs/MDRS/Si2_valence")
     win = read_win(dataset"Si2_valence/Si2_valence.win")
     path = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
-    result = interpolate(interpolation_model, kpoints(path), (BandEnergy(),))
+    result = interpolate(tb, kpoints(path), (BandEnergy(),))
     @test all(
         isapprox(view(result.band_energy, :, index), reference.eigenvalues[index]; atol = 1.0e-7)
             for index in axes(result.band_energy, 2)
@@ -109,13 +109,13 @@ end
     explicit_hamiltonian = BlochOperator(
         model.eigenvalues; law = scalar_even, hermitian = true
     )
-    interpolation_model = TightBindingModel(
+    tb = TightBindingModel(
         model;
         operators = (; explicit_hamiltonian),
         real_space = WignerSeitz(),
     )
-    @test interpolation_model.operators.hamiltonian.coefficients ==
-        interpolation_model.operators.explicit_hamiltonian.coefficients
+    @test tb.operators.hamiltonian.coefficients ==
+        tb.operators.explicit_hamiltonian.coefficients
 
     missing_law_error = try
         BlochOperator(model.eigenvalues; hermitian = true)

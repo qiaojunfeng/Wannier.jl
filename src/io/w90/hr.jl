@@ -26,7 +26,7 @@ function read_w90_hr(
 end
 
 """
-    write_w90_hr(prefix, model; write_wsvec=true)
+    write_w90_hr(prefix, tb; write_wsvec=true)
 
 Write the Hamiltonian primitive of an [`TightBindingModel`](@ref) to
 `prefix_hr.dat`. The packed real-space domain is written with unit
@@ -35,18 +35,18 @@ already-expanded domain.
 """
 function write_w90_hr(
         prefix::AbstractString,
-        model::TightBindingModel;
+        tb::TightBindingModel;
         write_wsvec::Bool = true,
     )
-    haskey(model.operators, :hamiltonian) ||
-        throw(ArgumentError("the interpolation model has no :hamiltonian operator"))
-    hamiltonian = model.operators.hamiltonian
+    haskey(tb.operators, :hamiltonian) ||
+        throw(ArgumentError("the interpolation tb has no :hamiltonian operator"))
+    hamiltonian = tb.operators.hamiltonian
     component_shape(hamiltonian) == () ||
         throw(ArgumentError("the :hamiltonian operator must be scalar"))
 
-    T = eltype(real_lattice(model))
+    T = eltype(real_lattice(tb))
     coefficients = Array{Complex{T}}(hamiltonian.coefficients)
-    vectors = model.real_space.vectors
+    vectors = tb.real_space.vectors
     hrdat = WannierIO.HrDat(
         "Written by Wannier.jl",
         vectors,
@@ -56,7 +56,7 @@ function write_w90_hr(
     WannierIO.write_w90_hr_dat(prefix * "_hr.dat", hrdat)
     if write_wsvec
         wsvec = WannierIO.WsvecDat(
-            "Written by Wannier.jl", vectors, n_wannier(model)
+            "Written by Wannier.jl", vectors, n_wannier(tb)
         )
         WannierIO.write_w90_wsvec_dat(prefix * "_wsvec.dat", wsvec)
     end

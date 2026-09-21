@@ -24,7 +24,7 @@
     deleteat!(kpoints, ik_H)
     @test all(norm.(kpoints - ref_kpt.kpoints) .< 1.0e-6)
 
-    interpolation_model = TightBindingModel(
+    tb = TightBindingModel(
         model;
         operators = (;
             berry_connection = BerryConnection(; imlog_diag = false),
@@ -32,7 +32,7 @@
         real_space = MinimumDistance(),
     )
     combined = interpolate(
-        interpolation_model,
+        tb,
         kpoints,
         (
             BandEnergy(),
@@ -48,7 +48,7 @@
     )
 
     band_resolved = interpolate(
-        interpolation_model,
+        tb,
         kpoints,
         BerryCurvature(; formulation = WYSV06BandResolved()),
     )
@@ -70,13 +70,13 @@
     end
 
     separate = interpolate(
-        interpolation_model,
+        tb,
         kpoints,
         BerryCurvature(win["fermi_energy"]; formulation = WYSV06()),
     )
     @test separate.berry_curvature == combined.berry_curvature
     lvts = interpolate(
-        interpolation_model,
+        tb,
         kpoints,
         BerryCurvature(win["fermi_energy"]; formulation = LVTS12()),
     )
@@ -88,7 +88,7 @@
             for index in eachindex(kpoints)
     )
     default_formulation = interpolate(
-        interpolation_model, kpoints, BerryCurvature(win["fermi_energy"])
+        tb, kpoints, BerryCurvature(win["fermi_energy"])
     )
     @test default_formulation.berry_curvature == lvts.berry_curvature
     @test_throws ArgumentError BerryCurvature(

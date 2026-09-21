@@ -3,7 +3,7 @@ Interpolate Fermi surface.
 
 # Arguments
 
-- `model`: interpolation model
+- `tb`: the [`TightBindingModel`](@ref) to interpolate
 
 # Options
 
@@ -21,7 +21,7 @@ Interpolate Fermi surface.
 - `--outprefix`: output prefix for bxsf. Default is `wjl`
 """
 function fermisurf(
-        model::TightBindingModel;
+        tb::TightBindingModel;
         nk::Int = 50,
         dk::Float64 = -0.04,
         ef::Float64 = 0.0,
@@ -29,7 +29,7 @@ function fermisurf(
     )
     @printf("* Fermi surface interpolation started on %s\n", string(now()))
 
-    recip_latt = reciprocal_lattice(model)
+    recip_latt = reciprocal_lattice(tb)
 
     if dk > 0
         nk = map(eachcol(recip_latt)) do b
@@ -43,7 +43,7 @@ function fermisurf(
     # kpoints are in fractional coordinates
     kpoints = Wannier.get_kpoints(nks; endpoint = true)
 
-    eigenvalues = interpolate(model, kpoints, BandEnergy()).band_energy
+    eigenvalues = interpolate(tb, kpoints, BandEnergy()).band_energy
 
     # kpoints = reshape(kpoints, 3, n_kz, n_ky, n_kx)
     # E = reshape(E, nwann, n_kz, n_ky, n_kx)
@@ -52,7 +52,7 @@ function fermisurf(
     # E = permutedims(E, (1, 4, 3, 2))
 
     # reshape eigenvalues to a nwann * nkx * nky * nkz array
-    E = zeros(n_wannier(model), nks...)
+    E = zeros(n_wannier(tb), nks...)
     # The kz increase the fastest in kpoints
     counter = 1
     for i in 1:nks[1]

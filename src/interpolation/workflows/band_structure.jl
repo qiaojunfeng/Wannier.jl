@@ -12,14 +12,14 @@ end
 Base.length(bands::BandStructure) = length(bands.kpoints)
 
 """
-    band_structure(model, kpath)
+    band_structure(tb, kpath)
 
 Interpolate the band energy along a `KPath`, retaining its linear path
 coordinate and high-symmetry labels.
 """
-function band_structure(model::TightBindingModel, kpath::KPath)
+function band_structure(tb::TightBindingModel, kpath::KPath)
     kpts = kpoints(kpath)
-    result = interpolate(model, kpts, BandEnergy())
+    result = interpolate(tb, kpts, BandEnergy())
     return BandStructure(
         kpts,
         axis(kpath),

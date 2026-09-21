@@ -160,12 +160,12 @@ ef = 4.6459
 win = read_win(dataset"CuBr2/CuBr2.win")
 kpath = Wannier.get_kpath(win.unit_cell, win.kpoint_path)
 
-interpolation_model = TightBindingModel(model)
+tb = TightBindingModel(model)
 
 # interpolate band structure
 # the QE bands use 50 points per segment, so we use 50 here as well
 kpi = Wannier.generate_w90_kpoint_path(kpath, 50)
-E = interpolate(interpolation_model, kpi, BandEnergy()).band_energy
+E = interpolate(tb, kpi, BandEnergy()).band_energy
 
 # plot band difference
 fig = plot_band_diff(kpi, E_qe, E; fermi_energy = ef)

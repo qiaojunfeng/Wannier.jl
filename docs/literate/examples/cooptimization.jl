@@ -112,15 +112,15 @@ We first construct two [`TightBindingModel`](@ref)s for the spin-up and
 spin-down channels. The path is supplied separately when the band energy is
 requested.
 =#
-interpolation_model_up_projection = TightBindingModel(model_up)
-interpolation_model_dn_projection = TightBindingModel(model_dn)
+tb_up_projection = TightBindingModel(model_up)
+tb_dn_projection = TightBindingModel(model_dn)
 
 # then interpolate eigenvalues
 E_up_projonly = interpolate(
-    interpolation_model_up_projection, kpi, BandEnergy()
+    tb_up_projection, kpi, BandEnergy()
 ).band_energy
 E_dn_projonly = interpolate(
-    interpolation_model_dn_projection, kpi, BandEnergy()
+    tb_dn_projection, kpi, BandEnergy()
 ).band_energy
 
 # and plot the spin-up bands compared with QE
@@ -181,9 +181,9 @@ spread(model_up, U_up_mlwf)
 # model and construct its real-space operators.
 model_up_mlwf = deepcopy(model_up)
 model_up_mlwf.gauges .= U_up_mlwf
-interpolation_model_up_mlwf = TightBindingModel(model_up_mlwf)
+tb_up_mlwf = TightBindingModel(model_up_mlwf)
 E_up_mlwf = interpolate(
-    interpolation_model_up_mlwf, kpi, BandEnergy()
+    tb_up_mlwf, kpi, BandEnergy()
 ).band_energy
 
 # Now the MLWF bands are very accurate, much better than projection-only
@@ -197,9 +197,9 @@ spread(model_dn, U_dn_mlwf)
 # and the interpolated bands
 model_dn_mlwf = deepcopy(model_dn)
 model_dn_mlwf.gauges .= U_dn_mlwf
-interpolation_model_dn_mlwf = TightBindingModel(model_dn_mlwf)
+tb_dn_mlwf = TightBindingModel(model_dn_mlwf)
 E_dn_mlwf = interpolate(
-    interpolation_model_dn_mlwf, kpi, BandEnergy()
+    tb_dn_mlwf, kpi, BandEnergy()
 ).band_energy
 P = plot_band_diff(kpi, qe.E_dn, E_dn_mlwf; fermi_energy = qe.fermi_energy)
 Main.HTMLPlot(P, 500)  # hide
@@ -327,10 +327,10 @@ model_up_cooptimized = deepcopy(model_up)
 model_up_cooptimized.gauges .= U_up
 model_dn_cooptimized = deepcopy(model_dn)
 model_dn_cooptimized.gauges .= U_dn
-interpolation_model_up = TightBindingModel(model_up_cooptimized)
-interpolation_model_dn = TightBindingModel(model_dn_cooptimized)
-E_up = interpolate(interpolation_model_up, kpi, BandEnergy()).band_energy;
-E_dn = interpolate(interpolation_model_dn, kpi, BandEnergy()).band_energy;
+tb_up = TightBindingModel(model_up_cooptimized)
+tb_dn = TightBindingModel(model_dn_cooptimized)
+E_up = interpolate(tb_up, kpi, BandEnergy()).band_energy;
+E_dn = interpolate(tb_dn, kpi, BandEnergy()).band_energy;
 
 # and compare the up bands against QE
 P = plot_band_diff(kpi, qe.E_up, E_up; fermi_energy = qe.fermi_energy)

@@ -255,10 +255,10 @@ function AdaptiveKgrid(kpoints::AbstractVector, eigenvalues::AbstractVector)
 end
 
 function _interpolated_band_energy(
-        model::TightBindingModel,
+        tb::TightBindingModel,
         kpoints::AbstractVector,
     )
-    energy = interpolate(model, kpoints, BandEnergy()).band_energy
+    energy = interpolate(tb, kpoints, BandEnergy()).band_energy
     return [collect(view(energy, :, kpoint_index)) for kpoint_index in axes(energy, 2)]
 end
 
@@ -270,17 +270,17 @@ Compute Fermi energy by recursively refining the kgrid when interpolating the Ha
 """
 function compute_fermi_energy(
         kgrid::AbstractVector,
-        model::TightBindingModel,
+        tb::TightBindingModel,
         n_electrons::Real,
         kBT::Real,
         smearing::SmearingFunction;
         kwargs...,
     )
     kpoints = get_kpoints(kgrid)
-    eigenvalues = _interpolated_band_energy(model, kpoints)
+    eigenvalues = _interpolated_band_energy(tb, kpoints)
     adaptive_grid = AdaptiveKgrid(kpoints, eigenvalues)
     return compute_fermi_energy!(
-        adaptive_grid, model, n_electrons, kBT, smearing; kwargs...
+        adaptive_grid, tb, n_electrons, kBT, smearing; kwargs...
     )
 end
 
@@ -290,7 +290,7 @@ Compute Fermi energy by recursively refining the kgrid when interpolating the Ha
 # Arguments
 - `adpt_kgrid`: on input, usually a uniformally-spaced kpoint grid and its eigenvalues;
     on output, it is modified and contains the refined kgrid and eigenvalues.
-- `model`: interpolation model
+- `tb`: the [`TightBindingModel`](@ref) to interpolate
 - `n_electrons`: number of electrons
 - `kBT`: smearing with in eV
 - `smearing`: type of Smearing
@@ -310,7 +310,7 @@ Compute Fermi energy by recursively refining the kgrid when interpolating the Ha
 """
 function compute_fermi_energy!(
         adpt_kgrid::AdaptiveKgrid,
-        model::TightBindingModel,
+        tb::TightBindingModel,
         n_electrons::Real,
         kBT::Real,
         smearing::SmearingFunction;
@@ -348,7 +348,7 @@ function compute_fermi_energy!(
         # I should iterate odd grid 1st, otherwise it seems the graphene
         # case could still stuck at wrong εF with [8, 8, 1] kgrid
         n_subvoxels = iter % 2 == 0 ? 2 : 3
-        interpolation = kpoints -> _interpolated_band_energy(model, kpoints)
+        interpolation = kpoints -> _interpolated_band_energy(tb, kpoints)
         refine!(adpt_kgrid, refine_iks, interpolation; n_subvoxels, axes)
 
         εF_prev = εF

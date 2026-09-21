@@ -44,7 +44,7 @@ function read_w90_tb_chk_spn(
         berry_connection = _operator_description(BerryConnection()),
         spin = _operator_description(spin_input),
     )
-    return _interpolation_model_from_w90_operators(
+    return _tb_from_w90_operators(
         operator_coefficients,
         descriptions,
         tbdat.lattice,

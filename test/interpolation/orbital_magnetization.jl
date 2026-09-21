@@ -25,7 +25,7 @@
     deleteat!(kpoints, 22)
     @test all(norm.(kpoints - ref_kpt.kpoints) .< 1.0e-6)
 
-    interpolation_model = TightBindingModel(
+    tb = TightBindingModel(
         model;
         operators = (;
             berry_connection = BerryConnection(; imlog_diag = false),
@@ -35,7 +35,7 @@
         real_space = MinimumDistance(),
     )
     result = interpolate(
-        interpolation_model,
+        tb,
         kpoints,
         OrbitalMagnetization(win["fermi_energy"]),
     )
@@ -48,7 +48,7 @@
     )
 
     combined = interpolate(
-        interpolation_model,
+        tb,
         kpoints,
         (
             BandEnergy(),

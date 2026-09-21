@@ -115,9 +115,9 @@ the whole constrained pipeline without any DFT input (see
 The external seam stays small:
 
 ```julia
-interpolation_model = TightBindingModel(model; real_space = MinimumDistance())
+tb = TightBindingModel(model; real_space = MinimumDistance())
 result = interpolate(
-    interpolation_model, kpoints, (BandEnergy(), BandVelocity())
+    tb, kpoints, (BandEnergy(), BandVelocity())
 )
 ```
 

@@ -167,13 +167,13 @@ kpath = KPath(model_val)
 kpi = kpoints(kpath)
 
 model.gauges .= U;
-interpolation_model = TightBindingModel(model)
-E = interpolate(interpolation_model, kpi, BandEnergy()).band_energy
+tb = TightBindingModel(model)
+E = interpolate(tb, kpi, BandEnergy()).band_energy
 
 # and top valence band,
 model_val.gauges .= U4;
-interpolation_model_val = TightBindingModel(model_val)
-E_val = interpolate(interpolation_model_val, kpi, BandEnergy()).band_energy
+tb_val = TightBindingModel(model_val)
+E_val = interpolate(tb_val, kpi, BandEnergy()).band_energy
 # and plot the band structure
 P = plot_band_diff(kpi, E, E_val)
 Main.HTMLPlot(P, 500)  # hide
@@ -208,8 +208,8 @@ model_top.gauges .= U_top;
 U_top2 = localize(model_top)
 spread(model_top, U_top2)
 # and band interpolation
-interpolation_model_top = TightBindingModel(model_top)
-E_top = interpolate(interpolation_model_top, kpi, BandEnergy()).band_energy
+tb_top = TightBindingModel(model_top)
+E_top = interpolate(tb_top, kpi, BandEnergy()).band_energy
 # and compare
 P = plot_band_diff(kpi, E, E_top)
 Main.HTMLPlot(P, 500)  # hide

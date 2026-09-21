@@ -2,27 +2,27 @@ const _DEFAULT_INTERPOLATION_MEMORY = 64 * 1024 * 1024
 const _MAXIMUM_INTERPOLATION_BATCH = 4096
 
 function _interpolation_batch_size(
-        model::TightBindingModel,
+        tb::TightBindingModel,
         number_kpoints::Integer;
         operator_names::Tuple = (:hamiltonian,),
         derivative_operator_names::Tuple = (),
     )
     number_kpoints > 0 || return 0
-    T = eltype(model.operators.hamiltonian.coefficients)
-    number_wannier = n_wannier(model)
-    number_vectors = n_Rvectors(model)
+    T = eltype(tb.operators.hamiltonian.coefficients)
+    number_wannier = n_wannier(tb)
+    number_vectors = n_Rvectors(tb)
     number_complex_values = number_vectors + 2number_wannier^2
     if !isempty(derivative_operator_names)
         number_complex_values += number_vectors
         for operator_name in derivative_operator_names
-            operator = getproperty(model.operators, operator_name)
+            operator = getproperty(tb.operators, operator_name)
             number_complex_values +=
                 3prod(size(operator.coefficients)[1:(end - 1)])
         end
     end
     for operator_name in operator_names
         operator_name == :hamiltonian && continue
-        operator = getproperty(model.operators, operator_name)
+        operator = getproperty(tb.operators, operator_name)
         number_complex_values += prod(size(operator.coefficients)[1:(end - 1)])
     end
     bytes_per_kpoint = sizeof(T) * number_complex_values

@@ -35,7 +35,7 @@ spread(model)
 # Construct the persistent interpolation model. This transforms the Hamiltonian
 # into a compact real-space representation once; subsequent observable requests
 # reuse it.
-interpolation_model = TightBindingModel(model)
+tb = TightBindingModel(model)
 
 #=
 !!! tip
@@ -76,7 +76,7 @@ kpath_auto = KPath(model; n_points_first_segment = 100)
 
 Request the band energy at all points on the path:
 =#
-result = interpolate(interpolation_model, kpoints(kpath), BandEnergy())
+result = interpolate(tb, kpoints(kpath), BandEnergy())
 
 #=
 The named result keeps k point as its final axis. Here `result.band_energy` has

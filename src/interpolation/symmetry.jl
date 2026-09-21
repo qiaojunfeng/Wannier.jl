@@ -608,15 +608,15 @@ function _project_operator_at_kpoint(
 end
 
 function _symmetry_covariance_residual(
-        model::TightBindingModel,
+        tb::TightBindingModel,
         operator_name::Symbol,
         kpoints::AbstractVector,
     )
-    isnothing(model.symmetry) &&
-        throw(ArgumentError("symmetry diagnostics require a symmetry-closed model"))
-    haskey(model.operators, operator_name) ||
-        throw(ArgumentError("interpolation model has no operator :$operator_name"))
-    operator = getproperty(model.operators, operator_name)
+    isnothing(tb.symmetry) &&
+        throw(ArgumentError("symmetry diagnostics require a symmetry-closed tb"))
+    haskey(tb.operators, operator_name) ||
+        throw(ArgumentError("interpolation tb has no operator :$operator_name"))
+    operator = getproperty(tb.operators, operator_name)
     number_wannier = n_wannier(operator)
     number_components = prod(component_shape(operator.law); init = 1)
     maximum_residual = 0.0
@@ -625,20 +625,20 @@ function _symmetry_covariance_residual(
 
     for (kpoint_index, kpoint) in enumerate(kpoints)
         source_logical = _evaluate_real_space_operator(
-            operator, model.real_space, [kpoint], Base.OneTo(1)
+            operator, tb.real_space, [kpoint], Base.OneTo(1)
         )
         source = reshape(source_logical, number_wannier, number_wannier, number_components)
-        for (symmetry_index, operation) in enumerate(model.symmetry.symops)
+        for (symmetry_index, operation) in enumerate(tb.symmetry.symops)
             target_kpoint = rotate_kpoint(kpoint, operation)
             target_logical = _evaluate_real_space_operator(
-                operator, model.real_space, [target_kpoint], Base.OneTo(1)
+                operator, tb.real_space, [target_kpoint], Base.OneTo(1)
             )
             target = reshape(
                 target_logical, number_wannier, number_wannier, number_components
             )
-            transport = _expansion_matrix(symmetry_index, kpoint, model.symmetry)
+            transport = _expansion_matrix(symmetry_index, kpoint, tb.symmetry)
             component_representation = _component_representation(
-                operator.law, operation, model.crystal.lattice
+                operator.law, operation, tb.crystal.lattice
             )
             parity = operation.time_reversal ?
                 _time_reversal_sign(_time_reversal_parity(operator.law)) : 1

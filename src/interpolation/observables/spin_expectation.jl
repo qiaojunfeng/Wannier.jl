@@ -37,13 +37,13 @@ requirements(::SpinExpectation) = _ObservableRequirements(
 
 function _allocate_observable_result(
         observable::SpinExpectation,
-        model::TightBindingModel,
+        tb::TightBindingModel,
         number_kpoints::Integer,
     )
-    T = typeof(real(zero(eltype(model.operators.spin.coefficients))))
+    T = typeof(real(zero(eltype(tb.operators.spin.coefficients))))
     isnothing(observable.direction) &&
-        return Array{T}(undef, 3, n_wannier(model), number_kpoints)
-    return Matrix{T}(undef, n_wannier(model), number_kpoints)
+        return Array{T}(undef, 3, n_wannier(tb), number_kpoints)
+    return Matrix{T}(undef, n_wannier(tb), number_kpoints)
 end
 
 function _spin_expectation!(

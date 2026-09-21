@@ -53,7 +53,7 @@ function _derivative_operator(intermediate::Symbol)
 end
 
 function _plan_interpolation(
-        model::TightBindingModel,
+        tb::TightBindingModel,
         observables::Tuple,
         number_kpoints::Integer,
     )
@@ -64,7 +64,7 @@ function _plan_interpolation(
     for observable in recipes
         observable_requirements = requirements(observable)
         for operator_name in observable_requirements.primitive_operators
-            haskey(model.operators, operator_name) || throw(
+            haskey(tb.operators, operator_name) || throw(
                 ArgumentError(
                     "$(nameof(typeof(observable))) requires the missing primitive " *
                         "operator :$operator_name",
@@ -86,7 +86,7 @@ function _plan_interpolation(
     isempty(unsupported) ||
         error("unsupported interpolation requirements: $(sort!(collect(unsupported)))")
     primitive_operators = Tuple(
-        name for name in keys(model.operators) if name in required_operators
+        name for name in keys(tb.operators) if name in required_operators
     )
     requested_derivatives = Set{Symbol}()
     for intermediate in required_intermediates
@@ -94,16 +94,16 @@ function _plan_interpolation(
         isnothing(operator_name) || push!(requested_derivatives, operator_name)
     end
     derivative_operators = Tuple(
-        name for name in keys(model.operators) if name in requested_derivatives
+        name for name in keys(tb.operators) if name in requested_derivatives
     )
     batch_size = _interpolation_batch_size(
-        model,
+        tb,
         number_kpoints;
         operator_names = primitive_operators,
         derivative_operator_names = derivative_operators,
     )
     return _InterpolationPlan(
-        model,
+        tb,
         recipes,
         primitive_operators,
         derivative_operators,
@@ -180,12 +180,12 @@ function _allocate_interpolation_workspace(plan::_InterpolationPlan)
 end
 
 function _allocate_interpolation_result(
-        model::TightBindingModel,
+        tb::TightBindingModel,
         observables::Tuple,
         number_kpoints::Integer,
     )
     arrays = map(observables) do observable
-        _allocate_observable_result(observable, model, number_kpoints)
+        _allocate_observable_result(observable, tb, number_kpoints)
     end
     return NamedTuple{map(result_name, observables)}(arrays)
 end
@@ -274,8 +274,8 @@ function interpolate!(
 end
 
 """
-    interpolate(model, kpoints, observable)
-    interpolate(model, kpoints, observables)
+    interpolate(tb, kpoints, observable)
+    interpolate(tb, kpoints, observables)
 
 Interpolate one observable recipe or a tuple of recipes at fractional-coordinate
 `kpoints`. The result is always a named tuple, with the k-point index on the
@@ -283,22 +283,22 @@ final axis of every result array. A combined request shares Fourier phases,
 Hamiltonian derivatives, and eigendecompositions.
 """
 function interpolate(
-        model::TightBindingModel,
+        tb::TightBindingModel,
         kpoints::AbstractVector,
         observable::Observable,
     )
-    return interpolate(model, kpoints, (observable,))
+    return interpolate(tb, kpoints, (observable,))
 end
 
 function interpolate(
-        model::TightBindingModel,
+        tb::TightBindingModel,
         kpoints::AbstractVector,
         observables::Tuple,
     )
     number_kpoints = length(kpoints)
     number_kpoints > 0 || throw(ArgumentError("kpoints cannot be empty"))
-    plan = _plan_interpolation(model, observables, number_kpoints)
-    result = _allocate_interpolation_result(model, plan.observables, number_kpoints)
+    plan = _plan_interpolation(tb, observables, number_kpoints)
+    result = _allocate_interpolation_result(tb, plan.observables, number_kpoints)
     workspace = _allocate_interpolation_workspace(plan)
 
     for first_index in 1:plan.batch_size:number_kpoints

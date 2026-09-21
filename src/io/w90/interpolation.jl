@@ -23,7 +23,7 @@ function _w90_real_space_selection(
     )
 end
 
-function _interpolation_model_from_w90_operators(
+function _tb_from_w90_operators(
         operator_coefficients::NamedTuple,
         descriptions::NamedTuple,
         lattice,
@@ -95,7 +95,7 @@ function _w90_crystal(lattice, crystal::Crystal)
     return crystal
 end
 
-function _interpolation_model_from_w90_hamiltonian(
+function _tb_from_w90_hamiltonian(
         hamiltonian,
         lattice,
         vectors,
@@ -109,7 +109,7 @@ function _interpolation_model_from_w90_hamiltonian(
             hermitian = true,
         ),
     )
-    return _interpolation_model_from_w90_operators(
+    return _tb_from_w90_operators(
         coefficients, descriptions, lattice, vectors, degeneracies; kwargs...
     )
 end
@@ -161,7 +161,7 @@ function TightBindingModel(
         wsvec::Union{Nothing, WannierIO.WsvecDat} = nothing,
         symmetry = nothing,
     )
-    return _interpolation_model_from_w90_hamiltonian(
+    return _tb_from_w90_hamiltonian(
         hrdat.H,
         crystal.lattice,
         hrdat.Rvectors,
@@ -226,7 +226,7 @@ function TightBindingModel(
         ),
         berry_connection = _operator_description(BerryConnection()),
     )
-    return _interpolation_model_from_w90_operators(
+    return _tb_from_w90_operators(
         operator_coefficients,
         descriptions,
         tbdat.lattice,
