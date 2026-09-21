@@ -1,4 +1,24 @@
-export get_kpoint_mappings
+export get_kpoint_mappings, match_kpoints
+
+"""
+    match_kpoints(kpoints_a, kpoints_b; atol = 1e-6) -> Vector{Int}
+
+Index `mapping` with `kpoints_b[mapping[i]]` equivalent to `kpoints_a[i]`
+modulo a reciprocal lattice vector (fractional coordinates, see
+[`isequivalent`](@ref)). Errors when some kpoint of `kpoints_a` has no image in
+`kpoints_b`. Use it to compare quantities computed on two orderings of the
+same mesh, for example a directly computed full mesh against one reconstructed
+from the IBZ.
+"""
+function match_kpoints(kpoints_a::AbstractVector, kpoints_b::AbstractVector; atol::Real = 1.0e-6)
+    mapping = Vector{Int}(undef, length(kpoints_a))
+    for (ia, ka) in enumerate(kpoints_a)
+        ib = findfirst(isequivalent(ka; atol = float(atol)), kpoints_b)
+        isnothing(ib) && error("kpoint $ia = $ka of the first mesh has no equivalent in the second mesh")
+        mapping[ia] = ib
+    end
+    return mapping
+end
 
 """
     $(SIGNATURES)

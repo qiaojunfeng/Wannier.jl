@@ -701,6 +701,39 @@ end
     @test Wannier.isfeasible(report)
     @test report.kpoints_ibz == Wannier.kpoints(model)[sc.ibz2fbz]
 
+    # frozen states survive in the SAWF subspace, through the gauge and through
+    # the interpolation models built from it
+    @test Wannier.frozen_eigenvalue_defect(model, U_fbz) < 1.0e-8
+    tb_raw = TightBindingModel(model, U_fbz; real_space = WignerSeitz())
+    @test Wannier.frozen_eigenvalue_defect(model, tb_raw) < 1.0e-8
+    tb_closed = TightBindingModel(sm, U_ibz; real_space = WignerSeitz(), atol = 1.0e-3)
+    @test Wannier.frozen_eigenvalue_defect(model, tb_closed) < 1.0e-2
+    @test_throws DimensionMismatch Wannier.frozen_eigenvalue_defect(model, U_ibz)
+    # a random gauge does not keep the frozen states
+    @test Wannier.frozen_eigenvalue_defect(
+        model, Wannier.lowdin_orthonormalize(randn(ComplexF64, size(U_fbz)))
+    ) > 1.0e-2
+    # mesh eigenvalue comparison, invariant to kpoint ordering
+    @test Wannier.eigenvalue_mismatch(model, model) == 0
+    nk = n_kpoints(model)
+    shuffled = Wannier.Model(
+        model.crystal,
+        Wannier.KSpaceStencil(
+            model.kstencil.recip_lattice, reverse(Wannier.kpoints(model)),
+            (nk + 1) .- model.kstencil.kpb_k[:, end:-1:1], model.kstencil.kpb_G[:, end:-1:1],
+        ),
+        model.overlaps[:, :, :, end:-1:1], model.gauges[:, :, end:-1:1],
+        model.eigenvalues[:, end:-1:1] .+ 0.25, model.frozen_bands[:, end:-1:1],
+    )
+    @test Wannier.eigenvalue_mismatch(model, shuffled) ≈ 0.25
+    # real parameter counts of the two layouts
+    schur = SchurLayout(sm)
+    @test Wannier.n_real_parameters(schur, sm) == length(Wannier.initial_parameters(schur, sm))
+    xy = Wannier.SymmetricXYLayout()
+    @test Wannier.n_real_parameters(xy, sm) == 2 * length(Wannier.initial_parameters(xy, sm))
+    @test Wannier.n_real_parameters(schur, sm) < Wannier.n_real_parameters(xy, sm)
+    @test Wannier.n_real_parameters(Problem(Variance(), sm)) == Wannier.n_real_parameters(schur, sm)
+
     # SAWF improves on covariance-projected input and stays a semi-unitary gauge
     @test Ω < Wannier.spread(model.kstencil, model.overlaps, model.gauges).Ω
     @test maximum(

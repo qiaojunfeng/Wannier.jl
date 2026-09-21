@@ -295,6 +295,9 @@ function Problem(
     return Problem(objective, rotated, layout, evaluation, ws)
 end
 
+"""Real optimizer coordinates of `prob.layout` on `prob.model`; see [`n_real_parameters`](@ref)."""
+n_real_parameters(prob::Problem) = n_real_parameters(prob.layout, prob.model)
+
 function Base.show(io::IO, ::MIME"text/plain", prob::Problem)
     println(io, "Problem:")
     println(io, "  objective  =  ", nameof(typeof(prob.objective)))

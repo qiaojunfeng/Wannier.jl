@@ -139,3 +139,19 @@ end
     kpoints[1] = kpoints[1] + [5.0e-10, 0, 0]
     @test Wannier.guess_kgrid(kpoints) == kgrid
 end
+
+@testitem "match_kpoints" begin
+    using Wannier.Datasets
+    win = read_win(dataset"Si2/Si2.win")
+    kpoints = win["kpoints"]
+    n = length(kpoints)
+    perm = reverse(1:n)
+    shifted = [kpoints[perm[i]] + Wannier.Vec3(1, -2, 0) for i in 1:n]
+    mapping = Wannier.match_kpoints(kpoints, shifted)
+    @test mapping == invperm(perm)
+    @test Wannier.match_kpoints(kpoints, kpoints) == 1:n
+    @test_throws ErrorException Wannier.match_kpoints(kpoints, shifted[1:(n - 1)])
+    @test_throws ErrorException Wannier.match_kpoints(
+        [kpoints[1] + Wannier.Vec3(1.0e-3, 0, 0)], kpoints
+    )
+end

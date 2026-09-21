@@ -1,4 +1,4 @@
-export isisolated, isentangled
+export isisolated, isentangled, eigenvalue_mismatch
 export kpoints, kgrid, kpb_k, kpb_G, bweights
 export n_atoms, n_kpoints, n_bvectors, n_bands, n_wannier, real_lattice, reciprocal_lattice
 
@@ -243,4 +243,21 @@ Compare two `Model` objects.
 """
 function Base.isapprox(a::Model, b::Model; kwargs...)
     return isapprox_struct(a, b; kwargs...)
+end
+
+"""
+    eigenvalue_mismatch(a::Model, b::Model; atol = 1e-6) -> Float64
+
+Largest absolute difference between the eigenvalues of two models on the same
+k mesh, after matching the kpoints of `a` to those of `b` modulo reciprocal
+lattice vectors ([`match_kpoints`](@ref)); the two meshes may be ordered
+differently. Typical use: a directly computed full-mesh model against one
+reconstructed from the IBZ, where the mismatch measures the eigenvalue noise
+of the symmetry data.
+"""
+function eigenvalue_mismatch(a::Model, b::Model; atol::Real = 1.0e-6)
+    size(a.eigenvalues, 1) == size(b.eigenvalues, 1) ||
+        throw(DimensionMismatch("models have different numbers of bands"))
+    mapping = match_kpoints(kpoints(a), kpoints(b); atol)
+    return maximum(abs, a.eigenvalues .- view(b.eigenvalues, :, mapping))
 end

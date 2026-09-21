@@ -1,6 +1,6 @@
 using Optim: Optim
 
-export ULayout, XYLayout, WLayout, ProductLayout
+export ULayout, XYLayout, WLayout, ProductLayout, n_real_parameters
 
 """
 Layout is an abstract interface for parameterizing the canonical gauge array
@@ -72,6 +72,20 @@ layout-native gradient buffer `g`. A compact layout omits coordinates fixed by
 the frozen subspace, so only active derivatives are stored.
 """
 function pullback_gradient! end
+
+"""
+    n_real_parameters(layout, model) -> Int
+
+Number of real optimizer coordinates of `layout` on `model`: the length of
+the parameter container, doubled when it is complex. This counts the ambient
+coordinates the optimizer moves, not the dimension of the constrained
+manifold; it is the parameter count that compares layouts (`XYLayout` versus
+`SchurLayout`, say) on equal footing.
+"""
+function n_real_parameters(layout::Layout, model)
+    x = initial_parameters(layout, model)
+    return length(x) * (eltype(x) <: Complex ? 2 : 1)
+end
 
 # ---- ULayout --------------------------------------------------------------
 

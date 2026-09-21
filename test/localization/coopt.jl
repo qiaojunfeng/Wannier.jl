@@ -119,6 +119,9 @@ end
 
     prob = Wannier.Problem(Wannier.SpinCoupledVariance(λ), model, layout)
     @test prob.workspace.nparameters_up == nup
+    @test Wannier.n_real_parameters(prob) == 2 * length(x)
+    @test Wannier.n_real_parameters(Wannier.ULayout(), model.up) ==
+        2 * n_bands(model.up) * n_wannier(model.up) * n_kpoints(model.up)
     Uup, Udn = Wannier.assemble_gauge!(layout, x, model, prob.workspace)
     @test Uup ≈ Wannier.assemble_gauge!(Wannier.XYLayout(), x[1:nup], model.up, prob.workspace.up)
     @test Udn ≈ Wannier.assemble_gauge!(Wannier.XYLayout(), x[(nup + 1):end], model.dn, prob.workspace.dn)
