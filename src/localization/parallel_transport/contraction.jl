@@ -1,4 +1,5 @@
 using LinearAlgebra
+using Random: MersenneTwister
 
 """
 Propagate U, defined at the first kpt, to the given list of kpts.
@@ -86,6 +87,8 @@ function choose_pole(
     m = 1
     max_dist = 0.0
     max_pole = deepcopy(pole)
+    # fixed seed: the fallback poles are arbitrary, but the gauge must be reproducible
+    rng = MersenneTwister(0)
 
     if diam > 1.5
         # If the diameter of the path on the sphere is too big,
@@ -105,7 +108,7 @@ function choose_pole(
                 pole = zero(pole)
                 pole[m - n_col] = -1
             else
-                pole = randn(n_col) + randn(n_col) * im
+                pole = randn(rng, n_col) + randn(rng, n_col) * im
             end
 
             P = Matrix{T}(I, n_col, n_col) - prev_poles * prev_poles'
@@ -346,10 +349,16 @@ function matrix_transport(matrix_path::AbstractArray{Complex{T}, 3}, t::Abstract
                 end
             end
 
-            m = (ϕ[end] - ϕ[1]) / 2π
-            # TODO
-            # @assert m % 1 ≈ 0 "m = $m"
-            @info "Chern number" m
+            # Winding of the last column around the closed loop: the unwrapped
+            # increments above plus the closing segment from ϕ[end] back to
+            # ϕ[1]. It is an integer by construction; the pointwise phase
+            # removal below is a valid homotopy only when it vanishes (the
+            # determinant winding was factored out before this contraction).
+            closing = rem2pi(ϕ[1] - ϕ[end], RoundNearest)
+            m = round(Int, (ϕ[end] + closing - ϕ[1]) / 2π)
+            @debug "last-column winding" m
+            iszero(m) || @warn "matrix_transport: the last column winds $m times around the loop; the \
+                contraction is not a homotopy to the identity (the k-mesh is likely too coarse)"
 
             for i in 1:n_k, j in 1:n_t
                 U[:, col, i, j] *= exp(-im * (1 - t[j]) * ϕ[i])
