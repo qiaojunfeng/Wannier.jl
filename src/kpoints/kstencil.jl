@@ -120,7 +120,7 @@ CrystalBase.reciprocal_lattice(kstencil::KSpaceStencil) = kstencil.recip_lattice
 CrystalBase.real_lattice(kstencil::KSpaceStencil) = real_lattice(kstencil.recip_lattice)
 
 function Base.show(io::IO, ::MIME"text/plain", kstencil::KSpaceStencil)
-    show_recip_lattice(io, kstencil.recip_lattice)
+    CrystalBase.show_recip_lattice(io, kstencil.recip_lattice)
     println(io)
     @printf(io, "b-vectors:       [bx, by, bz] (Å⁻¹)          norm (Å⁻¹)  weight (Å²)")
     for (i, (v, w)) in enumerate(zip(kstencil.bvectors, kstencil.bweights))
