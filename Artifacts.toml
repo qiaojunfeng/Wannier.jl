@@ -174,14 +174,6 @@ lazy = true
     sha256 = "adfeddccecf4906772ef428463d415bca3dfdd60faebb4c3a251132528bea16e"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/ZrSiS_soc.tar.gz"
 
-[ZrSiS_soc_7x7x5]
-git-tree-sha1 = "33acb5b9acd2176c239c3ab665b5672361787eb2"
-lazy = true
-
-    [[ZrSiS_soc_7x7x5.download]]
-    sha256 = "198ec55b486eab77136eed9e8eb3b5d1529c0e1364bbf8879c17872b8c7de655"
-    url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/ZrSiS_soc_7x7x5.tar.gz"
-
 [graphene]
 git-tree-sha1 = "5fe1c4f318328ab36b5228bbbdd56207184d0b6e"
 lazy = true

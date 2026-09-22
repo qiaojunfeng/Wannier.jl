@@ -20,11 +20,11 @@ none of these points lies on the coarse mesh the Wannier functions are built
 on. The symmetry-adapted gauge with one-shot real-space closure keeps every
 quartet exactly degenerate.
 
-The dataset used by default is the 5 × 5 × 3 comparison mesh of the
-Supplementary Material (75 full-mesh, 12 irreducible k-points). Set
-`WANNIER_ZRSIS_DATASET=ZrSiS_soc_7x7x5` to run the same page on the
-7 × 7 × 5 mesh of the main-text figure (245 / 30 k-points, a larger
-download).
+The dataset is the 5 × 5 × 3 comparison mesh of the Supplementary Material
+(75 full-mesh, 12 irreducible k-points). The 7 × 7 × 5 mesh of the main-text
+figure (245 / 30 k-points) is distributed with the paper's data in the same
+layout; pointing `dataset_dir` below at that folder runs this page on it
+unchanged.
 
 We will
 
@@ -49,8 +49,7 @@ println(
     ", Julia ", VERSION
 )
 
-dataset_name = get(ENV, "WANNIER_ZRSIS_DATASET", "ZrSiS_soc")
-dataset_dir = dataset_name == "ZrSiS_soc_7x7x5" ? dataset"ZrSiS_soc_7x7x5" : dataset"ZrSiS_soc"
+dataset_dir = dataset"ZrSiS_soc"
 prefix = joinpath(dataset_dir, "ZrSiS")
 reference_dir = joinpath(dataset_dir, "reference")
 gauges_dir = joinpath(dataset_dir, "gauges")
