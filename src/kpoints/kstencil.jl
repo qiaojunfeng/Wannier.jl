@@ -119,14 +119,57 @@ n_bvectors(kstencil::KSpaceStencil) = length(kstencil.bvectors)
 CrystalBase.reciprocal_lattice(kstencil::KSpaceStencil) = kstencil.recip_lattice
 CrystalBase.real_lattice(kstencil::KSpaceStencil) = real_lattice(kstencil.recip_lattice)
 
+const HEADER_BVEC = "[bx, by, bz] (Å⁻¹)"
+const HEADER_NORM = "norm (Å⁻¹)"
+const HEADER_WEIGHT = "weight (Å²)"
+
+"""
+    $(SIGNATURES)
+
+Print one **b**-vector per line, optionally with its norm and weight.
+
+Columns are formatted by `CrystalBase._fmt_aligned`, so decimal points line up
+within each column block; a block widens to its header when the numbers are
+narrower than the label.
+"""
+function show_bvector_table(
+        io::IO, bvectors::AbstractVector; norms = nothing, weights = nothing, indent = "  "
+    )
+    n = length(bvectors)
+    fmt = CrystalBase._fmt_aligned
+    T = eltype(eltype(bvectors))
+    cart = reshape(fmt(reduce(vcat, bvectors; init = T[])), 3, n)
+
+    header = [HEADER_BVEC]
+    columns = [[join(view(cart, :, i), "  ") for i in 1:n]]
+    if !isnothing(norms)
+        push!(header, HEADER_NORM)
+        push!(columns, fmt(norms))
+    end
+    if !isnothing(weights)
+        push!(header, HEADER_WEIGHT)
+        push!(columns, fmt(weights))
+    end
+    widths = map((h, c) -> max(maximum(length, c; init = 0), length(h)), header, columns)
+
+    width_index = max(3, ndigits(n))
+    centered = map((h, w) -> rpad(lpad(h, length(h) + (w - length(h)) ÷ 2), w), header, widths)
+    println(io, rstrip(string(indent, " "^width_index, "  ", join(centered, "  "))))
+    for i in 1:n
+        fields = map((c, w) -> lpad(c[i], w), columns, widths)
+        println(io, rstrip(string(indent, lpad(i, width_index), "  ", join(fields, "  "))))
+    end
+    return
+end
+
 function Base.show(io::IO, ::MIME"text/plain", kstencil::KSpaceStencil)
     CrystalBase.show_recip_lattice(io, kstencil.recip_lattice)
     println(io)
-    @printf(io, "b-vectors:       [bx, by, bz] (Å⁻¹)          norm (Å⁻¹)  weight (Å²)")
-    for (i, (v, w)) in enumerate(zip(kstencil.bvectors, kstencil.bweights))
-        @printf(io, "\n%3d    %11.6f %11.6f %11.6f %11.6f %11.6f", i, v..., norm(v), w)
-    end
-    println(io, "\n")
+    println(io, "b-vectors:")
+    show_bvector_table(
+        io, kstencil.bvectors; norms = norm.(kstencil.bvectors), weights = kstencil.bweights
+    )
+    println(io)
     @printf(io, "kgrid       =  %d %d %d\n", kstencil.kgrid...)
     @printf(io, "n_kpoints   =  %d\n", n_kpoints(kstencil))
     return @printf(io, "n_bvectors  =  %d", n_bvectors(kstencil))

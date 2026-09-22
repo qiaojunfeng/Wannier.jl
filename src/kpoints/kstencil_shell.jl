@@ -87,14 +87,29 @@ end
 
 function Base.show(io::IO, ::MIME"text/plain", shells::KSpaceStencilShells)
     nshells = n_shells(shells)
-    @printf(io, "                 [bx, by, bz] (Å⁻¹)\n")
-    for (ish, (bvecs, w)) in enumerate(zip(shells.bvectors, shells.bweights))
-        n = isempty(bvecs) ? NaN : norm(bvecs[1])
-        @printf(
-            io, "b-vector shell %3d:    norm = %8.5f (Å⁻¹)   weight = %8.5f (Å²)", ish, n, w
-        )
-        for (ib, bvec) in enumerate(shells.bvectors[ish])
-            @printf(io, "\n%3d    %11.6f %11.6f %11.6f", ib, bvec...)
+    # format every shell's components in one pass, so the columns line up across
+    # the whole listing rather than only within a shell
+    T = eltype(eltype(eltype(shells.bvectors)))
+    flat = CrystalBase._fmt_aligned(reduce(vcat, reduce(vcat, shells.bvectors; init = Vec3{T}[]); init = T[]))
+    width_index = max(3, ndigits(maximum(length, shells.bvectors; init = 0)))
+    width_field = maximum(length, flat; init = 0)
+    width_block = 3 * width_field + 4
+    println(
+        io, " "^(width_index + 2),
+        lpad(HEADER_BVEC, length(HEADER_BVEC) + (width_block - length(HEADER_BVEC)) ÷ 2)
+    )
+    norms = CrystalBase._fmt_aligned(
+        [isempty(bvecs) ? T(NaN) : norm(bvecs[1]) for bvecs in shells.bvectors]
+    )
+    weights = CrystalBase._fmt_aligned(shells.bweights)
+    offset = 0
+    for (ish, bvecs) in enumerate(shells.bvectors)
+        @printf(io, "b-vector shell %3d:", ish)
+        print(io, "    norm = ", norms[ish], " (Å⁻¹)   weight = ", weights[ish], " (Å²)")
+        for ib in eachindex(bvecs)
+            fields = view(flat, (offset + 1):(offset + 3))
+            offset += 3
+            print(io, "\n", rstrip(string(lpad(ib, width_index), "  ", join(fields, "  "))))
         end
         ish != nshells && println(io)
     end
