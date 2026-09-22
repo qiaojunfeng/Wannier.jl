@@ -11,12 +11,6 @@ In this tutorial, we will use the [manifold-remixing method]()
 to construct MLWFs for the valence and the conduction manifolds of TiO$_2$,
 separately.
 
-!!! warning "Tutorial pending migration"
-    This tutorial still references several pre-rewrite helpers that no longer
-    exist in the current API (`Wannier.get_U`, `Wannier.Tools.mrwf`,
-    `Wannier.Tools.merge_gauge`, `has_cubic_neighbors`, `write_nnkp_cubic`, …).
-    Read it as conceptual overview until the example is fully migrated.
-
 ## Outline
 
 1. construct a [`Model`](@ref) for a Wannier90-Wannierized
@@ -174,8 +168,8 @@ Wannier.Tools.mrwf(dataset"TiO2/TiO2", indices, outdirs, dataset"TiO2/TiO2_cubic
 Specifically, the returned gauge matrices `U_v` and `U_c` are written to the
 `val/TiO2_split.amn` and `cond/TiO2_split.amn` files, respectively.
 =#
-U_v = read_amn(dataset"TiO2/val/TiO2_split.amn");
-U_c = read_amn(dataset"TiO2/cond/TiO2_split.amn");
+U_v = read_amn(dataset"TiO2/val/TiO2_split.amn").A;
+U_c = read_amn(dataset"TiO2/cond/TiO2_split.amn").A;
 
 #=
 Now, we can call [`localize`](@ref) on the `model_v` and `model_c`, respectively.
@@ -217,13 +211,13 @@ If you want to get the gauge matrices that convert the valence+conduction
 you can
 =#
 U_v_tot = merge_gauge(U_v, U_v2);
-size(U_v_tot[1])
+size(U_v_tot)
 #=
 i.e., from 26 Bloch states to 16 valence MLWFs.
 For conduction bands, it's the same
 =#
 U_c_tot = merge_gauge(U_c, U_c2);
-size(U_c_tot[1])
+size(U_c_tot)
 #=
 i.e., from 26 Bloch states to 10 conduction MLWFs.
 
@@ -240,10 +234,8 @@ U_c2_test ≈ U_c2
 To get a full gauge matrix for the valence and conduction MLWFs together,
 i.e., gauge matrices in the block-diagonal form, we can stack them together, by
 =#
-U_tot = map(zip(U_v_tot, U_c_tot)) do (v, c)
-    [v c]
-end;
-size(U_tot[1])
+U_tot = cat(U_v_tot, U_c_tot; dims = 2);
+size(U_tot)
 # and let's check the spreads--the 1st 16 are valence MLWFs, and the last
 # 10 are conduction MLWFs
 spread(model, U_tot)
@@ -255,7 +247,9 @@ spread(model, U_tot)
     into one block-diagonal matrix `TiO2_mrwf.amn`, that maps from the
     valence+conduction `mmn/eig` files directly to the final MRWFs.
 =#
-outdirs = ["val", "cond"];
+## the `chk` files below come from Wannier90 runs shipped with the dataset,
+## while `TiO2_mrwf.amn` is written next to this page
+outdirs = [dataset"TiO2/val", dataset"TiO2/cond"];
 Utot_test = Wannier.Tools.merge_gauge("TiO2", outdirs);
 Utot_test ≈ U_tot
 # and the file header contains a hint for this
