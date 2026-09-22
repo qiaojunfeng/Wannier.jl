@@ -81,13 +81,21 @@ Chern number instead and is not part of this dataset.
 ## The unconstrained positive control
 
 The same 18 bands, reconstructed from the identical irreducible data, do
-localize once no symmetry is imposed: the spread converges to about
-``5.1`` Å² per Wannier function from the ``6^3`` mesh on, with
-time-reversal-breaking Wannier functions. The ``4^3`` value is a
-finite-difference artifact of a mesh far too coarse for the 9.8 Å
-rhombohedral cell. The shipped gauges are used unless
-`WANNIER_TUTORIAL_OPTIMIZE=1` is set (the ``8^3`` optimization takes a few
-minutes).
+localize once no symmetry is imposed: the spread is about ``5`` Å² per
+Wannier function from the ``6^3`` mesh on (88.2 and 92.4 Å² on ``6^3`` and
+``8^3``), with time-reversal-breaking Wannier functions. The ``4^3`` value is
+a finite-difference artifact of a mesh far too coarse for the 9.8 Å
+rhombohedral cell.
+
+Two practical points. The Se-``p`` projection is singular at Γ, precisely
+because the target is infeasible there, so its Löwdin orthonormalization
+already breaks time reversal and the optimizer is not trapped on the
+symmetric manifold (contrast the Kane–Mele tutorial, where a parallel-transport
+start is needed). And the reference runs stop on the gradient norm alone
+(`f_tol = 0`): with the default objective-change criterion L-BFGS halts the
+``6^3`` run at 91.4 Å² with a gradient norm of 12, far from the minimum.
+The shipped gauges are used unless `WANNIER_TUTORIAL_OPTIMIZE=1` is set
+(the ``8^3`` optimization takes about twenty minutes).
 =#
 spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
@@ -95,7 +103,7 @@ optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 for (i, mesh) in enumerate((4, 6, 8))
     s = build(mesh)
     model = s.model
-    U = optimize ? localize(model; max_iter = 3000, g_tol = 1.0e-7) :
+    U = optimize ? localize(model; max_iter = 5000, g_tol = 1.0e-6, f_tol = 0.0) :
         WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_mlwf_u.mat")).U
     @printf("%-5d %8d %14.4f %14.6f %14.6f\n", mesh, Wannier.n_kpoints_ibz(s), spread(model).Ω, spread(model, U).Ω, spreads[i, 5])
 end

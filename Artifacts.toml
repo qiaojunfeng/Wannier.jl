@@ -7,11 +7,11 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/BN.tar.gz"
 
 [Bi2Se3_soc]
-git-tree-sha1 = "5ce17ca4dcc7a39f656e93486183e306ac4765f6"
+git-tree-sha1 = "eb0364a09b58d20f08753c238400865dfa70d2fe"
 lazy = true
 
     [[Bi2Se3_soc.download]]
-    sha256 = "631a58a5ad0bb16e7b7a31f5a6617647cb62c0f42a7b5a1efca77c7deb8bbcad"
+    sha256 = "cb98d4c28879612bb64ab532f18c7f8abd9c988c0f2d994eff698ff756311d39"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/Bi2Se3_soc.tar.gz"
 
 [CrI3]
