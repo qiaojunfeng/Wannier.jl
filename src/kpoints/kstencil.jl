@@ -704,6 +704,6 @@ function generate_kspace_stencil(
         recip_lattice * b
     end
     return KSpaceStencil(
-        recip_lattice, kgrid, kpoints, bvectors, bweights, kpb_k, kpb_G
+        recip_lattice, vec3(kgrid), kpoints, bvectors, bweights, kpb_k, kpb_G
     )
 end
