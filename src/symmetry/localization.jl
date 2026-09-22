@@ -2,7 +2,7 @@ using LinearAlgebra
 using SparseArrays: SparseMatrixCSC, sparse, droptol!, rowvals, nonzeros, nzrange
 using WannierIO: SymOp, OrbitalRep, LittleGroupRep
 
-export SymmetryConstraint, feasibility_report, FeasibilityReport, isfeasible
+export SymmetryConstraint, feasibility_report, FeasibilityReport, isfeasible, infeasible_kpoints
 export covariance_residual, constraint_residual, reconstruction_residual
 export reconstruct_gauges, extract_ibz_gauges, project_covariant
 

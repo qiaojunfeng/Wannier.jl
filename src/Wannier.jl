@@ -91,6 +91,7 @@ include("io/w90/symmetry.jl")
 # Some convenience functions for users
 include("tightbinding/model.jl")
 include("tightbinding/symmetry.jl")
+include("tightbinding/kane_mele.jl")
 include("tools/Tools.jl")
 
 # Plotting functions, requires Makie

@@ -1,18 +1,24 @@
-# Analytic Kane–Mele model as a test fixture for the tight-binding builders.
-# A copy of this file lives in the WannierDatasets `KaneMele_model/examples`
-# folder so that the paper's table script runs without the test tree.
+export KaneMeleModel, kane_mele_symmetric_model
+
+# Analytic Kane–Mele model on the tight-binding builders: a DFT-free,
+# symmetry-reduced example of the SAWF pipeline (constructive
+# band-representation tests of the SAWF paper) and a regression fixture.
 #
 # H = t Σ_<ij> c†_i c_j + i λ_SO Σ_<<ij>> ν_ij c†_i s_z c_j + λ_v Σ_i ξ_i c†_i c_i,
 # ξ = +1 on A, −1 on B. Lattice a₁ = a(1,0,0), a₂ = a(−1/2, √3/2, 0), a₃ = (0,0,c)
 # (vacuum axis); A at (1/3, 2/3, 0), B at (2/3, 1/3, 0); basis A↑, A↓, B↑, B↓.
 # Point operations about the hexagon center (0,0,0). Topological (Z₂) for
 # |λ_v| < 3√3 λ_SO. Since ξ_A = +1 the trivial phase has B-like occupied bands.
-using LinearAlgebra
-using Wannier.StaticArrays: SMatrix
-using Wannier
-using WannierIO: SymOp
 
-"""Parameters of the Kane–Mele model; instantiate with `TightBindingModel(km)`."""
+"""
+    KaneMeleModel(; t = 1.0, λ_SO = 0.06, λ_v = 0.5, a = 1.0, c = 30.0)
+
+Parameters of the Kane–Mele honeycomb model with a staggered sublattice
+potential, `H = t Σ c†c + i λ_SO Σ ν c† s_z c + λ_v Σ ξ c†c` (`ξ = +1` on A,
+`−1` on B), embedded in a 3D cell with vacuum axis `c`. Topological (Z₂) for
+`|λ_v| < 3√3 λ_SO`. `TightBindingModel(km)` builds its real-space Hamiltonian;
+[`kane_mele_symmetric_model`](@ref) the symmetry-reduced localization input.
+"""
 struct KaneMeleModel{T <: Real}
     t::T
     λ_SO::T
@@ -23,11 +29,11 @@ end
 KaneMeleModel(; t = 1.0, λ_SO = 0.06, λ_v = 0.5, a = 1.0, c = 30.0) =
     KaneMeleModel(promote(float(t), float(λ_SO), float(λ_v), float(a), float(c))...)
 
-const KM_SITES = (Wannier.Vec3(1 / 3, 2 / 3, 0.0), Wannier.Vec3(2 / 3, 1 / 3, 0.0))
+const KM_SITES = (Vec3(1 / 3, 2 / 3, 0.0), Vec3(2 / 3, 1 / 3, 0.0))
 const KM_XI = (1, -1)
 const KM_TREV = SMatrix{2, 2, ComplexF64}(0, -1, 1, 0)   # Θ = Trev K, Trev = [0 1; -1 0]
 
-km_lattice(km::KaneMeleModel) = Wannier.Mat3([km.a -km.a / 2 0; 0 km.a * sqrt(3) / 2 0; 0 0 km.c])
+km_lattice(km::KaneMeleModel) = Mat3([km.a -km.a / 2 0; 0 km.a * sqrt(3) / 2 0; 0 0 km.c])
 km_centers() = [KM_SITES[1], KM_SITES[1], KM_SITES[2], KM_SITES[2]]
 
 """Hopping table `H(R)[α-block, β-block] = ⟨0α|H|Rβ⟩` (2×2 spin blocks)."""
@@ -37,20 +43,20 @@ function km_hoppings(km::KaneMeleModel)
     dnn = km.a / sqrt(3)
     id2 = SMatrix{2, 2, ComplexF64}(I)
     sz = SMatrix{2, 2, ComplexF64}(1, 0, 0, -1)
-    Rs = [Wannier.Vec3{Int}(i, j, 0) for i in -2:2 for j in -2:2]
-    table = Dict{Wannier.Vec3{Int}, Matrix{ComplexF64}}()
+    Rs = [Vec3{Int}(i, j, 0) for i in -2:2 for j in -2:2]
+    table = Dict{Vec3{Int}, Matrix{ComplexF64}}()
     add!(α, β, R, T) = begin
         H = get!(table, R, zeros(ComplexF64, 4, 4))
         H[(2α - 1):(2α), (2β - 1):(2β)] .+= T
     end
     for α in 1:2, β in 1:2, R in Rs
         (α == β && iszero(R)) && continue
-        d = cart(β, R) - cart(α, Wannier.Vec3{Int}(0, 0, 0))
+        d = cart(β, R) - cart(α, Vec3{Int}(0, 0, 0))
         if α != β && isapprox(norm(d), dnn; atol = 1.0e-8)
             add!(α, β, R, km.t * id2)
         elseif α == β && isapprox(norm(d), km.a; atol = 1.0e-8)
             γ = 3 - α
-            ri = cart(α, Wannier.Vec3{Int}(0, 0, 0))
+            ri = cart(α, Vec3{Int}(0, 0, 0))
             rj = cart(β, R)
             ν = 0
             for Rk in Rs
@@ -67,12 +73,12 @@ function km_hoppings(km::KaneMeleModel)
         end
     end
     for α in 1:2
-        add!(α, α, Wannier.Vec3{Int}(0, 0, 0), km.λ_v * KM_XI[α] * id2)
+        add!(α, α, Vec3{Int}(0, 0, 0), km.λ_v * KM_XI[α] * id2)
     end
     return table
 end
 
-Wannier.TightBindingModel(km::KaneMeleModel) = TightBindingModel(
+TightBindingModel(km::KaneMeleModel) = TightBindingModel(
     Crystal(km_lattice(km), collect(KM_SITES), ["X1", "X2"]), km_centers(), km_hoppings(km)
 )
 
@@ -81,9 +87,9 @@ Wannier.TightBindingModel(km::KaneMeleModel) = TightBindingModel(
 # rotations, −i n·σ for a mirror with in-plane normal n); closure by products.
 # ---------------------------------------------------------------------------
 function km_point_group(group::Symbol)
-    W6 = Wannier.Mat3{Int}([1 -1 0; 1 0 0; 0 0 1])
+    W6 = Mat3{Int}([1 -1 0; 1 0 0; 0 0 1])
     u6 = SMatrix{2, 2, ComplexF64}(exp(-im * π / 6), 0, 0, exp(im * π / 6))
-    Wm = Wannier.Mat3{Int}([-1 1 0; 0 1 0; 0 0 1])
+    Wm = Mat3{Int}([-1 1 0; 0 1 0; 0 0 1])
     um = SMatrix{2, 2, ComplexF64}(0, -im, -im, 0)   # −i σ_x
     gens = if group == :p6mm
         [(W6, u6), (Wm, um)]
@@ -92,11 +98,11 @@ function km_point_group(group::Symbol)
     elseif group == :pm
         [(Wm, um)]
     elseif group == :p1
-        Tuple{Wannier.Mat3{Int}, SMatrix{2, 2, ComplexF64}}[]
+        Tuple{Mat3{Int}, SMatrix{2, 2, ComplexF64}}[]
     else
         throw(ArgumentError("group must be :p6mm, :p3m1, :pm, or :p1, got $group"))
     end
-    ops = [(Wannier.Mat3{Int}(I), SMatrix{2, 2, ComplexF64}(I))]
+    ops = [(Mat3{Int}(I), SMatrix{2, 2, ComplexF64}(I))]
     changed = true
     while changed
         changed = false
@@ -116,10 +122,10 @@ function km_symops(group::Symbol; time_reversal::Bool = true)
     pg = km_point_group(group)
     n = length(pg)
     ops = SymOp[]
-    v0 = Wannier.Vec3(0.0, 0.0, 0.0)
+    v0 = Vec3(0.0, 0.0, 0.0)
     for trev in (time_reversal ? (false, true) : (false,)), (i, (W, u)) in enumerate(pg)
-        Wk = Wannier.Mat3{Int}(round.(Int, transpose(inv(Matrix{Float64}(W)))))
-        Winv = Wannier.Mat3{Int}(round.(Int, inv(Matrix{Float64}(W))))
+        Wk = Mat3{Int}(round.(Int, transpose(inv(Matrix{Float64}(W)))))
+        Winv = Mat3{Int}(round.(Int, inv(Matrix{Float64}(W))))
         iinv = findfirst(o -> o[1] == Winv, pg)
         isym = i + (trev ? n : 0)
         isym_inv = iinv + (trev ? n : 0)
@@ -138,8 +144,8 @@ km_orbital_actions(symops) = orbital_actions(symops, km_centers(), (op, site) ->
 # hexagon center (symmetric combination of the six surrounding orbitals).
 # ---------------------------------------------------------------------------
 const KM_CENTER_CORNERS = [
-    (1, Wannier.Vec3{Int}(0, 0, 0)), (1, Wannier.Vec3{Int}(0, -1, 0)), (1, Wannier.Vec3{Int}(-1, -1, 0)),
-    (2, Wannier.Vec3{Int}(0, 0, 0)), (2, Wannier.Vec3{Int}(-1, 0, 0)), (2, Wannier.Vec3{Int}(-1, -1, 0)),
+    (1, Vec3{Int}(0, 0, 0)), (1, Vec3{Int}(0, -1, 0)), (1, Vec3{Int}(-1, -1, 0)),
+    (2, Vec3{Int}(0, 0, 0)), (2, Vec3{Int}(-1, 0, 0)), (2, Vec3{Int}(-1, -1, 0)),
 ]
 
 """Trial coefficients (4 × 2) of the hexagon-center pair at `k`, Wannier90 Bloch convention."""
@@ -155,7 +161,7 @@ function km_target(target::Symbol)
     target == :A && return (target = 1:2, projections = 1:2)
     target == :B && return (target = 3:4, projections = 3:4)
     target == :center && return (
-        target = TargetRepresentation([Wannier.Vec3(0.0, 0.0, 0.0), Wannier.Vec3(0.0, 0.0, 0.0)], km_spin_matrix),
+        target = TargetRepresentation([Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0)], km_spin_matrix),
         projections = km_center_trial,
     )
     throw(ArgumentError("target must be :A, :B or :center, got $target"))
@@ -164,9 +170,18 @@ end
 """
     kane_mele_symmetric_model(N; t, λ_SO, λ_v, a, c, target, group, time_reversal)
 
-Symmetry-reduced in-memory dataset of the Kane–Mele model on an `N × N × 1`
-mesh: returns `(model, sm, sc, isym)`. `group` is `:p3m1`, `:p6mm`, `:pm`,
-`:p1`, or `:auto` (`:p6mm` for `λ_v = 0`, else `:p3m1`).
+Symmetry-reduced in-memory dataset of the [`KaneMeleModel`](@ref) on an
+`N × N × 1` mesh, everything (stencil, IBZ overlaps, projections, little-group
+and orbital representations) generated analytically from the Bloch
+coefficients. Returns `(model, sm, sc, isym)`: the reconstructed full-mesh
+[`Model`](@ref), the [`SymmetricModel`](@ref), its [`SymmetryConstraint`](@ref)
+and the `isym`-style symmetry data.
+
+- `target`: `:A` or `:B`, a Kramers pair of ``p_z`` orbitals on that
+  sublattice (Wyckoff `1a`/`1b` of `p3m1`), or `:center`, a Kramers pair at
+  the hexagon center (`1a` of `p6mm`).
+- `group`: the constraint group, `:p3m1`, `:p6mm`, `:pm`, `:p1`, or `:auto`
+  (`:p6mm` for `λ_v = 0`, else `:p3m1`); `time_reversal = false` drops Θ.
 """
 function kane_mele_symmetric_model(
         N::Integer; t = 1.0, λ_SO = 0.06, λ_v = 0.5, a = 1.0, c = 30.0,

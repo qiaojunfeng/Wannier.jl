@@ -1,17 +1,16 @@
-# Synthetic Kane–Mele dataset (fixture: kane_mele_model.jl): the full
+# Synthetic Kane–Mele dataset (src/tightbinding/kane_mele.jl): the full
 # symmetry-reduced pipeline (stencil, isym, IBZ overlaps/projections,
 # SymmetryConstraint) is generated analytically by the tight-binding builders,
 # so every identity below is a machine-precision statement about their
 # conventions versus those of the SAWF code.
 @testitem "Kane-Mele reconstruction identities" begin
     using LinearAlgebra
-    include(joinpath(@__DIR__, "kane_mele_model.jl"))
 
     km = KaneMeleModel(; λ_v = 0.5)
     tb = TightBindingModel(km)
-    symops = km_symops(:p3m1)
-    actions = km_orbital_actions(symops)
-    data = kane_mele_symmetry_data(km, 6, symops, :B)
+    symops = Wannier.km_symops(:p3m1)
+    actions = Wannier.km_orbital_actions(symops)
+    data = Wannier.kane_mele_symmetry_data(km, 6, symops, :B)
     sm = SymmetricModel(tb, data)
     model, sc, isym = sm.model, sm.constraint, data.isym
 
@@ -62,7 +61,6 @@
 end
 
 @testitem "Kane-Mele feasibility outcomes" begin
-    include(joinpath(@__DIR__, "kane_mele_model.jl"))
 
     isK(k) = all(isapprox.(mod.(k[1:2], 1), 1 / 3; atol = 1.0e-8))
     isΓ(k) = all(isapprox.(mod.(k[1:2], 1), 0; atol = 1.0e-8))
@@ -99,7 +97,6 @@ end
 end
 
 @testitem "Kane-Mele spread growth on K-free meshes" begin
-    include(joinpath(@__DIR__, "kane_mele_model.jl"))
 
     function sawf_spread(N; λ_v, target)
         model, sm, sc, _ = kane_mele_symmetric_model(N; λ_v, target)
@@ -119,7 +116,6 @@ end
 end
 
 @testitem "Kane-Mele time-reversal-only obstruction" begin
-    include(joinpath(@__DIR__, "kane_mele_model.jl"))
 
     sawf(N; λ_v, group) = begin
         model, sm, sc, _ = kane_mele_symmetric_model(N; λ_v, target = :B, group)

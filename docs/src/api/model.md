@@ -51,4 +51,6 @@ orbital_actions
 TargetRepresentation
 tight_binding_symmetry_data
 SymmetricModel(::TightBindingModel, ::AbstractVector{<:Integer}, ::AbstractVector, ::AbstractVector)
+KaneMeleModel
+kane_mele_symmetric_model
 ```

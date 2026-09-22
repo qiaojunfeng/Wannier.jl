@@ -1,6 +1,5 @@
 @testitem "wannier_orbits and center_covariance_residual" begin
     using LinearAlgebra
-    include(joinpath(@__DIR__, "kane_mele_model.jl"))
 
     model, sm, sc, _ = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
     ws = sc.wannier_symmetry
