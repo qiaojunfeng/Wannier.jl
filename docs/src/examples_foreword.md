@@ -53,25 +53,33 @@ List all available datasets by
 list_datasets()
 ```
 
-Load a dataset into a `Wannier.jl` [`Model`](@ref) by
-
-```@repl intro_datasets
-model = load_dataset("Si2")
-```
-
-The dataset is just a folder containing input files, you can inspect the folder by
+A dataset is just a folder of Wannier90 files; inspect its contents by
 
 ```@repl intro_datasets
 show_dataset("Si2")
 ```
 
-Finally, you can directly access the individual files by `dataset` string
-which just returns a string of the path to the file
+The `dataset` string macro turns a path inside a dataset into an absolute path
+on disk, and that is all it does
+
 ```@repl intro_datasets
 dataset"Si2/Si2.win"
 ```
 
-For example, you can read the content of a file by
+so you hand it to whichever reader you need, exactly as you would for your own
+files
+
 ```@repl intro_datasets
 readlines(dataset"Si2/Si2.win")
 ```
+
+In particular, a `Wannier.jl` [`Model`](@ref) is constructed by passing the
+seedname of a calculation to [`read_w90`](@ref)
+
+```@repl intro_datasets
+model = read_w90(dataset"Si2/Si2")
+```
+
+A folder often holds several calculations (a coarse and a dense mesh, the
+Wannier90 outputs under `outputs/`, ...), which is why the seedname is always
+spelled out rather than inferred from the folder name.

@@ -14,7 +14,7 @@ See [Architecture](@ref) for how these types fit together and where to plug in w
 ```julia
 using Wannier
 
-model = load_dataset("Si2")                     # or read_w90 / etc.
+model = read_w90(dataset"Si2/Si2")              # or any other Model constructor
 
 # Everyday entry point — single polymorphic driver.
 U = localize(model)                             # → Variance + auto-picked layout

@@ -101,7 +101,7 @@ end
 @testitem "TightBindingModel operator validation" begin
     using Wannier.Datasets
 
-    model = load_dataset("Si2_valence")
+    model = read_w90(dataset"Si2_valence/Si2_valence")
     number_bands = n_bands(model)
     number_kpoints = n_kpoints(model)
     scalar_even = Scalar(time_reversal = Even())

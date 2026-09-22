@@ -2,7 +2,7 @@
     using Wannier.Datasets
     using Manopt, Manifolds
 
-    model = load_dataset("Si2_valence")
+    model = read_w90(dataset"Si2_valence/Si2_valence")
 
     U_optim = localize(Wannier.Variance(), model; g_tol = 1.0e-8, max_iter = 500)
     prob = Wannier.Problem(Wannier.Variance(), model)
@@ -29,7 +29,7 @@ end
     using Manopt, Manifolds
 
     # XYLayout path (entangled) is not yet ported
-    model = load_dataset("Si2")
+    model = read_w90(dataset"Si2/Si2")
     prob = Wannier.Problem(Wannier.Variance(), model)
     @test_throws ErrorException solve(prob, ManoptLBFGS())
 end

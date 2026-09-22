@@ -1,6 +1,6 @@
 @testitem "read_w90" begin
     using Wannier.Datasets
-    model = load_dataset("Si2")
+    model = read_w90(dataset"Si2/Si2")
 
     @test n_bands(model) == 16
     @test n_wannier(model) == 8
@@ -9,7 +9,7 @@ end
 
 @testitem "write_w90" begin
     using Wannier.Datasets
-    model = load_dataset("Si2")
+    model = read_w90(dataset"Si2/Si2")
 
     outdir = mktempdir(; cleanup = true)
     outprefix = joinpath(outdir, "silicon")

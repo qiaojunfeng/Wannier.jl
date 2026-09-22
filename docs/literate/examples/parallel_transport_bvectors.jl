@@ -64,7 +64,7 @@ We will use the [`read_w90`](@ref) function to read the
     can inspect these two files and use them to populate the `kpoint_path` block
     in the `win` file, or the `K_POINTS` block in the `pw.x` bands calculation.
 =#
-model = load_dataset("CuBr2")
+model = read_w90(dataset"CuBr2/CuBr2")
 
 #=
 !!! note

@@ -6,7 +6,7 @@ module BenchDisentangle
 
     SUITE = BenchmarkGroup()
 
-    model = load_dataset("Si2")
+    model = read_w90(dataset"Si2/Si2")
     layout = Wannier.XYLayout()
     SUITE["initial XY parameters"] =
         @benchmarkable Wannier.initial_parameters($layout, $model)

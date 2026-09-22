@@ -1,7 +1,7 @@
 @testitem "BandEnergy and BandVelocity share one plan" begin
     using Wannier.Datasets
 
-    model = load_dataset("Si2_valence")
+    model = read_w90(dataset"Si2_valence/Si2_valence")
     tb = TightBindingModel(
         model; real_space = MinimumDistance()
     )

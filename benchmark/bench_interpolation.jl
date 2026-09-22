@@ -6,7 +6,7 @@ module BenchInterpolation
 
     SUITE = BenchmarkGroup()
 
-    model = load_dataset("Si2_valence")
+    model = read_w90(dataset"Si2_valence/Si2_valence")
     kpoints = Wannier.kpoints(model)
 
     wigner_seitz_model = InterpolationModel(model; real_space = WignerSeitz())

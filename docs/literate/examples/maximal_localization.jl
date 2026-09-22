@@ -42,7 +42,7 @@ DFT calculations to obtain the `amn`/`mmn`/`eig` files.
 
 We can simply load the datasets by
 =#
-model = load_dataset("Si2_valence")
+model = read_w90(dataset"Si2_valence/Si2_valence")
 
 #=
 Internally, it uses the [`read_w90`](@ref) function to read the

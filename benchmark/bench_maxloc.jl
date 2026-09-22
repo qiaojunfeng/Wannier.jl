@@ -6,7 +6,7 @@ module BenchMaxloc
 
     SUITE = BenchmarkGroup()
 
-    model = load_dataset("Si2_valence")
+    model = read_w90(dataset"Si2_valence/Si2_valence")
 
     # just run 10 iterations (ULayout path — isolated bands)
     SUITE["localize"] = @benchmarkable localize($model, max_iter = 10)

@@ -6,7 +6,7 @@ module BenchSpread
 
     SUITE = BenchmarkGroup()
 
-    model = load_dataset("Si2")
+    model = read_w90(dataset"Si2/Si2")
     kstencil = model.kstencil
     overlaps = model.overlaps
     gauges = model.gauges

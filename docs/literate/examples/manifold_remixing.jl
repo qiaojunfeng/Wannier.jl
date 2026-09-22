@@ -71,7 +71,7 @@ using WGLMakie
 We will use the [`read_w90`](@ref) function to read the
 `win`, `amn`, `mmn`, and `eig` files, and construct a [`Model`](@ref) that abstracts the calculation
 =#
-model = load_dataset("Si2")
+model = read_w90(dataset"Si2/Si2")
 
 #=
 ## Disentanglement

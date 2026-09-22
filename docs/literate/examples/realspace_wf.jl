@@ -26,7 +26,7 @@ using Wannier.Datasets
 #=
 ## Model construction
 =#
-model = load_dataset("graphene")
+model = read_w90(dataset"graphene/graphene")
 
 #=
 ## Disentanglement and maximal localization

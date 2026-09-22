@@ -6,7 +6,7 @@ module BenchInterpolationConstruction
 
     SUITE = BenchmarkGroup()
 
-    model = load_dataset("Si2_valence")
+    model = read_w90(dataset"Si2_valence/Si2_valence")
 
     SUITE["Wigner-Seitz"] =
         @benchmarkable InterpolationModel($model; real_space = WignerSeitz())

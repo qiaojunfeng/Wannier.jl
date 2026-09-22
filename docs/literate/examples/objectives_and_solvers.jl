@@ -42,7 +42,7 @@ A [`Model`](@ref Wannier.Model) is pure input data. It holds no solver state and
 buffers, so the same `Model` is reused across localization runs,
 interpolation, and post-processing.
 =#
-model = load_dataset("Si2_valence")
+model = read_w90(dataset"Si2_valence/Si2_valence")
 
 #=
 Its size is read through accessor functions rather than by poking at fields:
@@ -102,7 +102,7 @@ For an isolated manifold the parameters are the gauge itself
 block, and the parameters become a compact vector of full `X` and active `Y`
 blocks (`XYLayout`):
 =#
-model_entangled = load_dataset("Si2")
+model_entangled = read_w90(dataset"Si2/Si2")
 (isentangled = isentangled(model_entangled), layout = default_layout(objective, model_entangled))
 
 #=

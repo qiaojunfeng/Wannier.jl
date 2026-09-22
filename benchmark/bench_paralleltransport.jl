@@ -6,7 +6,7 @@ module BenchParalleltransport
 
     SUITE = BenchmarkGroup()
 
-    model = load_dataset("Si2_valence")
+    model = read_w90(dataset"Si2_valence/Si2_valence")
 
     SUITE["parallel_transport"] = @benchmarkable parallel_transport($model)
 

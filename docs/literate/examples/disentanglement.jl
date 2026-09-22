@@ -21,14 +21,13 @@ using Wannier.Datasets
 
 We load a pre-computed dataset
 =#
-model = load_dataset("Si2")
+model = read_w90(dataset"Si2/Si2")
 
 #=
 !!! tip
 
-    The [`load_dataset`](@ref) internally calls [`read_w90`](@ref) function, which
-    will parse the `win` file and set the frozen window for the `Model` according to
-    the `dis_froz_min` and `dis_froz_max` parameters in the `win` file.
+    [`read_w90`](@ref) parses the `win` file and sets the frozen window for the
+    `Model` according to its `dis_froz_min` and `dis_froz_max` parameters.
     However, you can also change these parameters by calling the
     [`set_frozen_win!`](@ref) function.
 =#
