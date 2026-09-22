@@ -82,6 +82,7 @@ include("interpolation/workflows/frozen_defect.jl")
 include("interpolation/fermi_energy.jl")
 
 include("symmetry/operations.jl")
+include("symmetry/orbital_reps.jl")
 include("interpolation/symmetry.jl")
 include("symmetry/localization.jl")
 include("symmetry/model.jl")

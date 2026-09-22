@@ -6,7 +6,7 @@
 
     root = dataset"Bi2Se3_soc"
     reference_dir = joinpath(root, "reference")
-    build(mesh) = read_w90_ibz(joinpath(root, "k$mesh", "Bi2Se3"))
+    build(mesh; kwargs...) = read_w90_ibz(joinpath(root, "k$mesh", "Bi2Se3"); kwargs...)
     mlwf_gauge(mesh) = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_mlwf_u.mat")).U
     feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)
     spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
@@ -39,8 +39,12 @@ end
         model = sm.model
         U = mlwf_gauge(mesh)
         @test maximum(opnorm(U[:, :, k]' * U[:, :, k] - I) for k in axes(U, 3)) < 1.0e-11
-        @test isapprox(spread(model).Ω, spreads[i, 4]; atol = 1.0e-6)
         @test isapprox(spread(model, U).Ω, spreads[i, 5]; atol = 1.0e-6)
+        # the covariant projection of this infeasible target is exactly singular,
+        # so the spread of its orthonormalized start is not a stable number: it
+        # moves by 0.4 Å² between the .isym and the analytic representations
+        # (which differ by 4e-8). The reference was tabulated with the file's.
+        @test isapprox(spread(build(mesh; orbital_reps = :isym).model).Ω, spreads[i, 4]; atol = 1.0e-6)
     end
     # converged to ~1% from 6^3 on; the 4^3 value is a finite-difference artifact
     @test spreads[1, 5] > 300 && abs(spreads[3, 5] - spreads[2, 5]) / spreads[3, 5] < 0.02

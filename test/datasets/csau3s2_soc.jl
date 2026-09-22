@@ -69,7 +69,7 @@ end
     @test isapprox(sp.Ω, spreads[i, 11]; atol = 1.0e-6)
     @test isapprox(maximum(sp.ω), spreads[i, 12]; atol = 1.0e-6)
     @test sp.Ω > spreads[i, 6] + 3                      # Ω_SAWF 62.0 vs Ω_MLWF 57.6
-    @test covariance_residual(U_ibz, sm) < 1.0e-4       # representation noise of the spinor data
+    @test covariance_residual(U_ibz, sm) < 2.0e-6       # shipped gauge, analytic representations
     U_mlwf = WannierIO.read_u_mat(joinpath(root, "gauges", "k4_comp_Au_s_mlwf_u.mat")).U
     @test isapprox(spread(sm.model, U_mlwf).Ω, spreads[i, 6]; atol = 1.0e-6)
     # Au d + S p composite: converged atomic limit within 0.05 Å² of the MLWF
@@ -80,7 +80,10 @@ end
     @test isapprox(sp.Ω, spreads[i, 11]; atol = 1.0e-6)
     @test 0 < sp.Ω - spreads[i, 6] < 0.05
     @test maximum(sp.ω) < 3.1
-    @test covariance_residual(U_ibz, sm) < 1.0e-4       # representation noise of the spinor data
+    # the shipped gauge was optimized against the quadrature noise (1e-6) of the
+    # .isym representations and keeps that floor; a fresh Schur gauge on the
+    # analytic representations reaches 5e-6 (test/symmetry/orbital_reps.jl)
+    @test covariance_residual(U_ibz, sm) < 5.0e-5
     U_mlwf = WannierIO.read_u_mat(joinpath(root, "gauges", "k4_comp_AuS_dp_mlwf_u.mat")).U
     @test isapprox(spread(sm.model, U_mlwf).Ω, spreads[i, 6]; atol = 1.0e-6)
     # across meshes the 42-WF composite converges while the Au s composite does not

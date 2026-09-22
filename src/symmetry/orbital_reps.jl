@@ -1,0 +1,441 @@
+using WannierIO: HydrogenOrbital, SpinorHydrogenOrbital
+
+export orbital_reps, orbital_reps_mismatch, snap_centers
+
+# Analytic orbital representation matrices D(ĝ) of the trial orbitals.
+#
+# This file reproduces `get_rotation_matrix` of pw2wannier90.f90 (the
+# `rotmat` written to the `Rotation matrix of Wannier functions` section of
+# `.isym`) without its 32-point angular quadrature, which is exact only for
+# operations that map the quadrature grid onto itself. Conventions, all in the
+# standard Seitz form of `WannierIO.standardize` (see the header of
+# `operations.jl`):
+# - ĝ r = W r + v in fractional coordinates; its Cartesian rotation is
+#   R = A W A⁻¹ (A: lattice vectors as columns), re-orthogonalized because the
+#   `.nnkp` lattice carries few digits.
+# - a scalar trial orbital j on site τ_j is w_j(r) = f(|r−τ_j|) Y_j(r−τ_j),
+#   with Y_j the real spherical harmonic (or w90 hybrid) in the orbital's own
+#   frame `vaxis` (rows x̂, ŷ, ẑ built from `xaxis`, `zaxis` as in
+#   pw2wannier90's `set_u_matrix`).
+# - (ĝ w_j)(r) = w_j(ĝ⁻¹ r) = Σ_i D_{ij}(ĝ) w_i(r − R_i) with the entry
+#   `D_{ij} = ∫ Y_i(x) Y_j(R⁻¹ x) dΩ` (column = original orbital), nonzero only
+#   when ĝ τ_j = τ_i + R_i with R_i a lattice vector.
+# - for spinor orbitals w_j = Y_j χ_j the entry is multiplied by the spin
+#   factor of pw2wannier90: `χ_i† U(R⁻¹)† 𝒦_g[χ_j]` where `U` is QE's `find_u`
+#   (the SU(2) matrix with positive cos(θ/2), improper R replaced by −R),
+#   `𝒦_g[χ] = χ` for unitary ĝ and `𝒦_g[χ] = (−iσ_y)⁻¹ conj(χ)` for
+#   antiunitary ĝ (`t_rev_spin^T · conjg(spin2)` in the Fortran). `U(R⁻¹)†`
+#   rather than `U(R)` because pw2wannier90 evaluates `<Y(iw)|S⁻¹ Y(jw)>` for
+#   the inverse operation and `standardize` re-indexes it; the two differ by
+#   the double-group sign, which must agree with the little-group matrices of
+#   the same file.
+# The orbital integral is evaluated exactly: every Y_j is expanded in the
+# real harmonics of the global frame per l block (the frame rotation and the
+# operation rotation are both least-squares fits of exactly representable
+# functions on a fixed point set), so `D_{ij} = Σ_l a_iᵀ Δ^l(R) a_j` with
+# `Δ^l(R)` the (2l+1)×(2l+1) block rotation `Y_lm(R⁻¹x) = Σ_m' Δ^l_{m'm} Y_lm'(x)`.
+
+"""
+Real spherical harmonic `(l, mr)` of w90's projection table (Table 3.1 of the
+Wannier90 user guide, the `ylm_wannier` routine of pw2wannier90) evaluated at
+the unit vector `d = (x, y, z)`.
+"""
+function _real_harmonic(l::Integer, mr::Integer, d)
+    x, y, z = d
+    if l == 0
+        return 1 / sqrt(4π)
+    elseif l == 1
+        mr == 1 && return sqrt(3 / (4π)) * z
+        mr == 2 && return sqrt(3 / (4π)) * x
+        mr == 3 && return sqrt(3 / (4π)) * y
+    elseif l == 2
+        mr == 1 && return sqrt(5 / (16π)) * (3z^2 - 1)
+        mr == 2 && return sqrt(15 / (4π)) * x * z
+        mr == 3 && return sqrt(15 / (4π)) * y * z
+        mr == 4 && return sqrt(15 / (16π)) * (x^2 - y^2)
+        mr == 5 && return sqrt(15 / (4π)) * x * y
+    elseif l == 3
+        mr == 1 && return sqrt(7 / (16π)) * (5z^2 - 3) * z
+        mr == 2 && return sqrt(21 / (32π)) * (5z^2 - 1) * x
+        mr == 3 && return sqrt(21 / (32π)) * (5z^2 - 1) * y
+        mr == 4 && return sqrt(105 / (16π)) * (x^2 - y^2) * z
+        mr == 5 && return sqrt(105 / (4π)) * x * y * z
+        mr == 6 && return sqrt(35 / (32π)) * (x^2 - 3y^2) * x
+        mr == 7 && return sqrt(35 / (32π)) * (3x^2 - y^2) * y
+    end
+    throw(ArgumentError("unsupported real spherical harmonic (l, mr) = ($l, $mr)"))
+end
+
+"""
+Expansion of the w90 projection `(l, mr)` in real spherical harmonics, as a
+vector of `(l, mr, coefficient)` triples. `l ≥ 0` is a single harmonic;
+`l = -1..-5` are the sp, sp2, sp3, sp3d, sp3d2 hybrids of the Wannier90 user
+guide (same coefficients as `ylm_wannier`).
+"""
+function _hybrid_components(l::Integer, mr::Integer)
+    s2, s3, s6, s12 = 1 / sqrt(2), 1 / sqrt(3), 1 / sqrt(6), 1 / sqrt(12)
+    s, pz, px, py, dz2, dx2y2 = (0, 1), (1, 1), (1, 2), (1, 3), (2, 1), (2, 4)
+    term(orb, c) = (orb[1], orb[2], c)
+    if l >= 0
+        0 <= l <= 3 || throw(ArgumentError("projections with l = $l are not supported (l ≤ 3)"))
+        1 <= mr <= 2l + 1 || throw(ArgumentError("mr = $mr out of range for l = $l"))
+        return [(l, mr, 1.0)]
+    end
+    n_hybrids = (2, 3, 4, 5, 6)
+    -5 <= l <= -1 || throw(ArgumentError("projections with l = $l are not supported"))
+    1 <= mr <= n_hybrids[-l] || throw(ArgumentError("mr = $mr out of range for l = $l"))
+    if l == -1
+        return [term(s, s2), term(px, mr == 1 ? s2 : -s2)]
+    elseif l == -2 || l == -4
+        mr == 1 && return [term(s, s3), term(px, -s6), term(py, s2)]
+        mr == 2 && return [term(s, s3), term(px, -s6), term(py, -s2)]
+        mr == 3 && return [term(s, s3), term(px, 2s6)]
+        mr == 4 && return [term(pz, s2), term(dz2, s2)]
+        return [term(pz, -s2), term(dz2, s2)]
+    elseif l == -3
+        signs = ((1, 1, 1), (1, -1, -1), (-1, 1, -1), (-1, -1, 1))[mr]
+        return [
+            term(s, 0.5), term(px, 0.5 * signs[1]), term(py, 0.5 * signs[2]),
+            term(pz, 0.5 * signs[3]),
+        ]
+    else # sp3d2
+        mr == 1 && return [term(s, s6), term(px, -s2), term(dz2, -s12), term(dx2y2, 0.5)]
+        mr == 2 && return [term(s, s6), term(px, s2), term(dz2, -s12), term(dx2y2, 0.5)]
+        mr == 3 && return [term(s, s6), term(py, -s2), term(dz2, -s12), term(dx2y2, -0.5)]
+        mr == 4 && return [term(s, s6), term(py, s2), term(dz2, -s12), term(dx2y2, -0.5)]
+        mr == 5 && return [term(s, s6), term(pz, -s2), term(dz2, s3)]
+        return [term(s, s6), term(pz, s2), term(dz2, s3)]
+    end
+end
+
+"""
+Fixed, well-spread unit vectors (Fibonacci sphere) at which the harmonics are
+sampled. Any function in the span of the l ≤ 3 harmonics is recovered exactly
+(to roundoff) by a least-squares fit on these points.
+"""
+function _sphere_points(n::Integer = 32)
+    golden = π * (3 - sqrt(5))
+    return [
+        begin
+            z = 1 - 2(i - 0.5) / n
+            ρ = sqrt(1 - z^2)
+            Vec3{Float64}(ρ * cos(golden * i), ρ * sin(golden * i), z)
+        end for i in 1:n
+    ]
+end
+
+const _SPHERE_POINTS = _sphere_points()
+
+"""Design matrix of the `l` block at the sample points: `B[k, m] = Y_lm(x_k)`."""
+_harmonic_design(l::Integer) =
+    [_real_harmonic(l, m, x) for x in _SPHERE_POINTS, m in 1:(2l + 1)]
+
+"""
+Block rotation `Δ^l(R)` of the real harmonics: `Y_lm(R⁻¹ x) = Σ_m' Δ_{m'm} Y_lm'(x)`.
+"""
+function _block_rotation(l::Integer, R::AbstractMatrix)
+    Rinv = transpose(R)
+    rotated = [_real_harmonic(l, m, Rinv * x) for x in _SPHERE_POINTS, m in 1:(2l + 1)]
+    return _harmonic_design(l) \ rotated
+end
+
+"""
+Orthonormal orbital frame as the rows (x̂, ŷ, ẑ) of a 3×3 matrix, following
+pw2wannier90's `set_u_matrix` but re-orthonormalizing `xaxis` against `zaxis`
+so that the few digits of the `.nnkp` axes do not leak into `D`.
+"""
+function _orbital_frame(zaxis, xaxis)
+    ẑ = normalize(Vec3{Float64}(zaxis))
+    x̂ = Vec3{Float64}(xaxis)
+    x̂ = normalize(x̂ - dot(x̂, ẑ) * ẑ)
+    ŷ = cross(ẑ, x̂)
+    return Mat3{Float64}(vcat(x̂', ŷ', ẑ'))
+end
+
+"""
+Coefficients of the projection `(l, mr)` with frame `V` in the global-frame
+real harmonics, one vector per l block (`Dict(l => coefficients)`).
+"""
+function _orbital_coefficients(l::Integer, mr::Integer, V::AbstractMatrix)
+    coefficients = Dict{Int, Vector{Float64}}()
+    for (lb, mb, c) in _hybrid_components(l, mr)
+        values = [c * _real_harmonic(lb, mb, V * x) for x in _SPHERE_POINTS]
+        block = get!(coefficients, lb) do
+            zeros(2lb + 1)
+        end
+        block .+= _harmonic_design(lb) \ values
+    end
+    return coefficients
+end
+
+"""
+Spin-1/2 state polarized along `qaxis`, up (`spin > 0`) or down, with the
+phase convention of pw2wannier90's `spinor` function.
+"""
+function _spinor(qaxis, spin::Integer)
+    q = Vec3{Float64}(qaxis)
+    θ = acos(q[3] / norm(q))
+    φ = atan(q[2], q[1])
+    if spin > 0
+        return SVector{2, ComplexF64}(cos(θ / 2), cis(φ) * sin(θ / 2))
+    else
+        return SVector{2, ComplexF64}(-cis(-φ) * sin(θ / 2), cos(θ / 2))
+    end
+end
+
+"""
+Rotation axis (QE `versor` orientation: tip in z > 0, else x > 0, else
+y > 0) and angle in degrees (QE `angle_rot`) of a proper rotation `s`.
+"""
+function _rotation_axis_angle(s::AbstractMatrix)
+    eps = 1.0e-7
+    if abs(tr(s) + 1) < 1.0e-6
+        # 180° rotation: the antisymmetric part vanishes
+        axis = [abs(s[i, i] - 1) < eps ? 1.0 : 0.0 for i in 1:3]
+        if norm(axis) <= eps
+            axis = [sqrt(abs(s[i, i] + 1) / 2) for i in 1:3]
+            for i in 1:3, j in (i + 1):3
+                if abs(axis[i] * axis[j]) > eps
+                    axis[i] = 0.5 * s[i, j] / axis[j]
+                end
+            end
+        end
+        angle = 180.0
+    else
+        axis = [s[3, 2] - s[2, 3], s[1, 3] - s[3, 1], s[2, 1] - s[1, 2]]
+        sinθ = clamp(0.5 * norm(axis), -1.0, 1.0)
+        oriented = copy(axis)
+        if oriented[3] < -eps ||
+                (abs(oriented[3]) < eps && oriented[2] < -eps) ||
+                (abs(oriented[3]) < eps && abs(oriented[2]) < eps && oriented[1] < -eps)
+            oriented = -oriented
+        end
+        for i in 1:3
+            if abs(axis[i]) > eps
+                sinθ = copysign(sinθ, axis[i] / oriented[i])
+                break
+            end
+        end
+        unit = axis / (2sinθ)
+        i = findfirst(k -> abs(unit[k]^2 - 1) > eps, 1:3)
+        cosθ = (s[i, i] - unit[i]^2) / (1 - unit[i]^2)
+        angle = asind(sinθ)
+        if angle < 0
+            angle = cosθ < 0 ? 180 - angle : 360 + angle
+        elseif cosθ < 0
+            angle = 180 - angle
+        end
+    end
+    if axis[3] < -eps ||
+            (abs(axis[3]) < eps && axis[1] < -eps) ||
+            (abs(axis[3]) < eps && abs(axis[1]) < eps && axis[2] < -eps)
+        axis = -axis
+    end
+    return axis / norm(axis), angle
+end
+
+"""
+SU(2) matrix representing the Cartesian rotation `R` in spin space, exactly
+as QE's `find_u` (`divide_class_so.f90`): improper operations use the proper
+rotation `−R`, and of the two SU(2) matrices the one with `cos(θ/2) ≥ 0` is
+returned.
+"""
+function _spin_rotation(R::AbstractMatrix)
+    proper = det(R) < 0 ? -R : R
+    isapprox(proper, I; atol = 1.0e-8) && return SMatrix{2, 2, ComplexF64}(I)
+    axis, angle = _rotation_axis_angle(proper)
+    half = deg2rad(angle) / 2
+    c, s = cos(half), sin(half)
+    u11 = complex(c, -axis[3] * s)
+    u12 = complex(-axis[2] * s, -axis[1] * s)
+    u = SMatrix{2, 2, ComplexF64}(u11, -conj(u12), u12, conj(u11))
+    return c < -1.0e-8 ? -u : u
+end
+
+"""Cartesian rotation `A W A⁻¹` of a fractional operation, projected onto O(3)."""
+function _cartesian_rotation(W::AbstractMatrix, lattice::AbstractMatrix)
+    A = Matrix{Float64}(lattice)
+    F = svd(A * W * inv(A))
+    return Mat3{Float64}(F.U * F.Vt)
+end
+
+# −iσ_y, QE's `t_rev_spin`
+const _TIME_REVERSAL_SPIN = SMatrix{2, 2, ComplexF64}(0, 1, -1, 0)
+
+"""
+    orbital_reps(projections, symops, lattice; atol = 1e-4, atol_zero = 1e-10)
+    orbital_reps(nnkp, symops; kwargs...)
+
+Exact orbital representation matrices ``D(ĝ)`` of the trial orbitals for every
+symmetry operation, a drop-in replacement for the numerically integrated
+`orbital_reps` of a `.isym` file (`WannierIO.Isym`).
+
+`projections` are the `HydrogenOrbital`s (or `SpinorHydrogenOrbital`s) of the
+`.nnkp` file, `symops` the operations of `read_isym` (standard Seitz
+convention), and `lattice` has the lattice vectors as columns. The
+second form takes the parsed `.nnkp` dictionary (`read_nnkp`) and uses its
+`spinor_projections` block when present, `projections` otherwise.
+
+The returned `Vector{WannierIO.OrbitalRep{N}}` follows the convention of
+`Isym.orbital_reps`: entry `isym` is ``D(ĝ_{isym})`` with
+``ĝ w_n = Σ_{n'} D_{n'n} w_{n'}(r − R_{n'})`` (column = original orbital), the
+same matrix pw2wannier90's `get_rotation_matrix` writes for the inverse
+operation and `WannierIO.standardize` re-indexes. The entry `(i, j)` is
+``∫ Y_i(x) Y_j(R⁻¹x) dΩ`` over the unit sphere, with `R` the Cartesian
+rotation of ĝ and `Y` the real spherical harmonics (l = 0..3) or w90 hybrids
+(sp, sp2, sp3, sp3d, sp3d2) in each orbital's `zaxis`/`xaxis` frame; for
+spinors it is multiplied by ``χ_i^† U(R^{-1})^† 𝒦_ĝ[χ_j]`` with `U` QE's SU(2)
+matrix of the rotation (`find_u`), ``χ`` the spinor of `spin_qaxis`/`spin`,
+and ``𝒦_ĝ`` the identity for unitary ĝ, ``(−iσ_y)^{-1} \\,\\mathrm{conj}`` for
+antiunitary (time-reversal) ĝ, exactly as pw2wannier90. Unlike the file, the
+angular integrals are computed exactly: the harmonics are expanded per l
+block and rotated with exact (2l+1)×(2l+1) block rotation matrices, so the
+result is unitary and satisfies the group multiplication law to roundoff for
+every crystal system (the file's 32-point quadrature is exact only for
+operations that preserve its grid, and is off by ``10^{-7}``–``10^{-6}`` for
+3-fold axes).
+
+An entry is nonzero only when ĝ maps the center of orbital `j` onto the
+center of orbital `i` modulo a lattice vector (matched with `atol`, as
+[`WannierSymmetry`](@ref) does); entries below `atol_zero` in modulus are set
+to exact zeros so the sparsity pattern is clean. Throws an `ArgumentError`
+when some center has no image among the centers (the projections are not a
+symmetric set), when the orbitals on a site are not closed under an
+operation (a non-unitary `D`), or for unsupported `l`.
+"""
+function orbital_reps(
+        projections::AbstractVector{<:Union{HydrogenOrbital, SpinorHydrogenOrbital}},
+        symops::AbstractVector{SymOp},
+        lattice::AbstractMatrix;
+        atol::Real = 1.0e-4,
+        atol_zero::Real = 1.0e-10,
+    )
+    n = length(projections)
+    n > 0 || throw(ArgumentError("need at least one projection"))
+    spinors = eltype(projections) <: SpinorHydrogenOrbital
+    centers = [Vec3{Float64}(p.center) for p in projections]
+    coefficients = [
+        _orbital_coefficients(p.l, p.m, _orbital_frame(p.zaxis, p.xaxis))
+            for p in projections
+    ]
+    ls = sort!(unique(l for c in coefficients for l in keys(c)))
+    χ = spinors ? [_spinor(p.spin_qaxis, p.spin) for p in projections] : nothing
+
+    return map(symops) do op
+        R = _cartesian_rotation(op.W, lattice)
+        Δ = Dict(l => _block_rotation(l, R) for l in ls)
+        spin_rotation = spinors ? _spin_rotation(transpose(R))' : nothing
+        D = zeros(ComplexF64, n, n)
+        for j in 1:n
+            image = op.W * centers[j] + op.v
+            partners = findall(c -> isapprox(image - c, round.(image - c); atol), centers)
+            isempty(partners) && throw(
+                ArgumentError(
+                    "symmetry operation $(op.isym) maps the center $(centers[j]) of " *
+                        "projection $j to $image, which is not a projection center " *
+                        "(modulo lattice vectors, atol = $atol)",
+                ),
+            )
+            χj = if spinors
+                op.time_reversal ? _TIME_REVERSAL_SPIN' * conj(χ[j]) : χ[j]
+            else
+                nothing
+            end
+            for i in partners
+                value = zero(ComplexF64)
+                for (l, aj) in coefficients[j]
+                    ai = get(coefficients[i], l, nothing)
+                    isnothing(ai) && continue
+                    value += dot(ai, Δ[l], aj)
+                end
+                spinors && (value *= dot(χ[i], spin_rotation, χj))
+                D[i, j] = abs(value) < atol_zero ? zero(value) : value
+            end
+        end
+        deficit = opnorm(D' * D - I)
+        deficit < 1.0e-6 || throw(
+            ArgumentError(
+                "symmetry operation $(op.isym) does not map the projections onto " *
+                    "themselves (‖D†D − I‖ = $deficit): the orbitals on each site must " *
+                    "span a representation of the site symmetry",
+            ),
+        )
+        OrbitalRep{n}(op.isym, SMatrix{n, n, ComplexF64}(D))
+    end
+end
+
+function orbital_reps(nnkp::AbstractDict, symops::AbstractVector{SymOp}; kwargs...)
+    key = if haskey(nnkp, "spinor_projections")
+        "spinor_projections"
+    elseif haskey(nnkp, "projections")
+        "projections"
+    else
+        throw(ArgumentError("the nnkp has neither `projections` nor `spinor_projections`"))
+    end
+    return orbital_reps(nnkp[key], symops, nnkp["lattice"]; kwargs...)
+end
+
+"""
+    orbital_reps_mismatch(reps_a, reps_b) -> Float64
+
+Largest entrywise deviation `max |D_a(ĝ) − D_b(ĝ)|` between two sets of
+orbital representation matrices stored in `isym` order (e.g. the analytic
+[`orbital_reps`](@ref) and the `orbital_reps` read from a `.isym` file).
+Deviations at the 1e-7–1e-6 level are the quadrature error of pw2wannier90;
+O(1) deviations signal a convention mismatch (different `mr` ordering, frame,
+or spinor phase).
+"""
+function orbital_reps_mismatch(
+        reps_a::AbstractVector{<:OrbitalRep}, reps_b::AbstractVector{<:OrbitalRep}
+    )
+    length(reps_a) == length(reps_b) || throw(
+        DimensionMismatch("$(length(reps_a)) vs $(length(reps_b)) representation matrices")
+    )
+    return maximum(zip(reps_a, reps_b); init = 0.0) do (a, b)
+        a.isym == b.isym || throw(ArgumentError("representations are not in the same isym order"))
+        size(a.D) == size(b.D) || throw(
+            DimensionMismatch("representation sizes $(size(a.D)) vs $(size(b.D)) differ")
+        )
+        maximum(abs, a.D - b.D)
+    end
+end
+
+"""
+    snap_centers(centers, atoms_frac; atol = 1e-4, atol_rational = 1e-5,
+                 denominators = (1, 2, 3, 4, 6, 8))
+
+Restore the full precision of Wannier-function centers printed with five
+decimals in a `.nnkp` file. Each fractional center is replaced by the atom
+position in `atoms_frac` (positions, or `label => position` pairs as in
+`read_win`) that coincides with it modulo a lattice vector within `atol`,
+keeping the center's own cell image. Otherwise every coordinate within
+`atol_rational` of a fraction `p/q` with `q` in `denominators` (Wyckoff
+coordinates such as 1/3, 1/8, or the `f=` bond centers of w90) is snapped to
+that fraction, the smallest denominator first. Coordinates matching neither
+are kept. `read_w90_ibz` applies this to the `.nnkp` centers by default.
+"""
+function snap_centers(
+        centers::AbstractVector,
+        atoms_frac::AbstractVector;
+        atol::Real = 1.0e-4,
+        atol_rational::Real = 1.0e-5,
+        denominators = (1, 2, 3, 4, 6, 8),
+    )
+    positions = [Vec3{Float64}(a isa Pair ? last(a) : a) for a in atoms_frac]
+    return map(centers) do center
+        c = Vec3{Float64}(center)
+        for p in positions
+            shift = round.(c - p)
+            isapprox(c - p, shift; atol) && return p + shift
+        end
+        return map(x -> _snap_rational(x, denominators, atol_rational), c)
+    end
+end
+
+function _snap_rational(x::Real, denominators, atol::Real)
+    for q in denominators
+        p = round(x * q)
+        abs(x - p / q) <= atol && return p / q
+    end
+    return Float64(x)
+end
