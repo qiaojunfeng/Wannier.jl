@@ -42,8 +42,9 @@ as the starting guess (computed by QE).
 # Load the packages
 using WannierIO
 using Wannier
+using Wannier.Datasets
 using QuantumEspressoIO
-using WannierPlots
+using WGLMakie
 
 #=
 ## Plot QE band structure
@@ -52,28 +53,36 @@ It's always good to check band-structure-interpolation qualities
 of WFs against DFT bands.
 To do this, let's first load QE band structure
 =#
-qe = QuantumEspressoIO.read_pw_xml("qe_bands.xml")
+qe = QuantumEspressoIO.read_pw_xml(dataset"CrI3/outputs/qe_bands.xml")
 
 #=
 Note that I used Wannier90 generated kpath for QE bands calculation, to be
 comparable with Wannier-interpolated bands.
-To generate a kpath equivalent to Wannier90, here we use the [`get_kpath`](@ref)
-function, with `unit_cell` and `kpoint_path` parsed from `win` file
-by [`read_win`](@ref) function.
+To generate a kpath equivalent to Wannier90, we build a [`KPath`](@ref) from
+the `unit_cell_cart` and `kpoint_path` entries parsed from the `win` file
+by the [`read_win`](@ref) function.
 =#
-win = read_win("up/cri3_up.win")
-kpath = Wannier.get_kpath(win.unit_cell, win.kpoint_path)
+win = read_win(dataset"CrI3/CrI3_up.win")
+kpath = KPath(
+    reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"];
+    n_points_first_segment = 100,
+)
 
 #=
-then we construct an [`KPathInterpolant`](@ref) object which stores the exact
-kpoint coordinates to be interpolated, using 100 points in the 1st kpath segment
-(equivalent to Wannier90 input `bands_num_points`).
+The [`KPath`](@ref) already carries the interpolated kpoint coordinates, using
+100 points in the 1st segment (equivalent to Wannier90 input
+`bands_num_points`). The interpolation functions want them as a plain vector,
 =#
-kpi = Wannier.generate_w90_kpoint_path(kpath, 100)
+kpoints = Wannier.kpoints(kpath)
 
 # Now we can plot the QE bands for two spin channels
-P = plot_band_diff(kpi, qe.eigenvalues_up, qe.eigenvalues_dn; fermi_energy = qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe.eigenvalues_up, qe.eigenvalues_dn;
+    kwargs1 = (label = "QE spin-up",),
+    kwargs2 = (label = "QE spin-down", linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+fig
 
 #=
 ## Model construction
@@ -86,8 +95,8 @@ according to the `dis_froz_max` inside the two `win` files, respectively;
 in our case, they are both `dis_froz_max = -2 eV` since there are gaps
 in both spin channels.
 =#
-model_up = read_w90("up/cri3_up")
-model_dn = read_w90("dn/cri3_dn")
+model_up = read_w90(dataset"CrI3/CrI3_up")
+model_dn = read_w90(dataset"CrI3/CrI3_dn")
 
 #=
 ## Projection-only WFs
@@ -117,20 +126,26 @@ tb_up_projection = TightBindingModel(model_up)
 tb_dn_projection = TightBindingModel(model_dn)
 
 # then interpolate eigenvalues
-E_up_projonly = interpolate(
-    tb_up_projection, kpi, BandEnergy()
-).band_energy
-E_dn_projonly = interpolate(
-    tb_dn_projection, kpi, BandEnergy()
-).band_energy
+E_up_projonly = collect.(eachcol(interpolate(tb_up_projection, kpoints, BandEnergy()).band_energy))
+E_dn_projonly = collect.(eachcol(interpolate(tb_dn_projection, kpoints, BandEnergy()).band_energy))
 
 # and plot the spin-up bands compared with QE
-P = plot_band_diff(kpi, qe.eigenvalues_up, E_up_projonly; fermi_energy = qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe.eigenvalues_up, E_up_projonly;
+    kwargs1 = (label = "QE",),
+    kwargs2 = (label = "projection-only", linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+fig
 
 # and the spin-down bands
-P = plot_band_diff(kpi, qe.eigenvalues_dn, E_dn_projonly; fermi_energy = qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe.eigenvalues_dn, E_dn_projonly;
+    kwargs1 = (label = "QE",),
+    kwargs2 = (label = "projection-only", linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+fig
 
 #=
 As can be seen from the above two figures, the projection-only WFs do not
@@ -141,8 +156,13 @@ calculations.
 As a side node, we can also plot the Wannier-interpolated spin-up and down bands
 in one figure,
 =#
-P = plot_band_diff(kpi, E_up_projonly, E_dn_projonly; fermi_energy = qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, E_up_projonly, E_dn_projonly;
+    kwargs1 = (label = "spin-up",),
+    kwargs2 = (label = "spin-down", linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+fig
 
 #=
 Save the MLWF gauge into `chk` files, to allow other codes, e.g., Wannier90,
@@ -160,8 +180,8 @@ with `win` file.
     to be able to restart from the written binary `chk` file for other codes.
 =#
 exclude_bands = collect(1:8)
-Wannier.write_chk("up/wjl_up_projonly.chk", model_up; exclude_bands)
-Wannier.write_chk("dn/wjl_dn_projonly.chk", model_dn; exclude_bands)
+Wannier.write_chk("wjl_up_projonly.chk", model_up; exclude_bands)
+Wannier.write_chk("wjl_dn_projonly.chk", model_dn; exclude_bands)
 
 #=
 ## Independent Wannierizations of two spin channels
@@ -183,13 +203,16 @@ spread(model_up, U_up_mlwf)
 model_up_mlwf = deepcopy(model_up)
 model_up_mlwf.gauges .= U_up_mlwf
 tb_up_mlwf = TightBindingModel(model_up_mlwf)
-E_up_mlwf = interpolate(
-    tb_up_mlwf, kpi, BandEnergy()
-).band_energy
+E_up_mlwf = collect.(eachcol(interpolate(tb_up_mlwf, kpoints, BandEnergy()).band_energy))
 
 # Now the MLWF bands are very accurate, much better than projection-only
-P = plot_band_diff(kpi, qe.eigenvalues_up, E_up_mlwf; fermi_energy = qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe.eigenvalues_up, E_up_mlwf;
+    kwargs1 = (label = "QE",),
+    kwargs2 = (label = "MLWF", linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+fig
 
 # similarly, for spin-down channel
 U_dn_mlwf = localize(model_dn);
@@ -199,15 +222,18 @@ spread(model_dn, U_dn_mlwf)
 model_dn_mlwf = deepcopy(model_dn)
 model_dn_mlwf.gauges .= U_dn_mlwf
 tb_dn_mlwf = TightBindingModel(model_dn_mlwf)
-E_dn_mlwf = interpolate(
-    tb_dn_mlwf, kpi, BandEnergy()
-).band_energy
-P = plot_band_diff(kpi, qe.eigenvalues_dn, E_dn_mlwf; fermi_energy = qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+E_dn_mlwf = collect.(eachcol(interpolate(tb_dn_mlwf, kpoints, BandEnergy()).band_energy))
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe.eigenvalues_dn, E_dn_mlwf;
+    kwargs1 = (label = "QE",),
+    kwargs2 = (label = "MLWF", linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+fig
 
 # Save the gauge into `chk` files
-Wannier.write_chk("up/wjl_up_mlwf.chk", model_up, U_up_mlwf; exclude_bands)
-Wannier.write_chk("dn/wjl_dn_mlwf.chk", model_dn, U_dn_mlwf; exclude_bands)
+Wannier.write_chk("wjl_up_mlwf.chk", model_up, U_up_mlwf; exclude_bands)
+Wannier.write_chk("wjl_dn_mlwf.chk", model_dn, U_dn_mlwf; exclude_bands)
 
 #=
 Although the two sets of MLWFs accurately reproduce the band structures,
@@ -230,7 +256,7 @@ using the previous two `Model`s and an additional overlap matrix.
 
 The spin-up and down overlap matrices is written in the same format as `amn`
 =#
-Mud = read_amn("updn/cri3_updn.mud");
+Mud = read_amn(dataset"CrI3/CrI3_updn.mud").A;
 
 # then assemble into a [`SpinModel`](@ref)
 sm = SpinModel(model_up, model_dn, Mud)
@@ -252,8 +278,8 @@ spread(sm, U_up, U_dn, λ_spin)
 spread(sm, U_up_mlwf, U_dn_mlwf, λ_spin)
 
 # Save the gauge into `chk` files
-Wannier.write_chk("up/wjl_up_cowf.chk", model_up, U_up; exclude_bands)
-Wannier.write_chk("dn/wjl_dn_cowf.chk", model_dn, U_dn; exclude_bands)
+Wannier.write_chk("wjl_up_cowf.chk", model_up, U_up; exclude_bands)
+Wannier.write_chk("wjl_dn_cowf.chk", model_dn, U_dn; exclude_bands)
 
 #=
 As can be seen from the above spin-up-down overlaps `<↑|↓>`,
@@ -330,20 +356,30 @@ model_dn_cooptimized = deepcopy(model_dn)
 model_dn_cooptimized.gauges .= U_dn
 tb_up = TightBindingModel(model_up_cooptimized)
 tb_dn = TightBindingModel(model_dn_cooptimized)
-E_up = interpolate(tb_up, kpi, BandEnergy()).band_energy;
-E_dn = interpolate(tb_dn, kpi, BandEnergy()).band_energy;
+E_up = collect.(eachcol(interpolate(tb_up, kpoints, BandEnergy()).band_energy));
+E_dn = collect.(eachcol(interpolate(tb_dn, kpoints, BandEnergy()).band_energy));
 
 # and compare the up bands against QE
-P = plot_band_diff(kpi, qe.eigenvalues_up, E_up; fermi_energy = qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe.eigenvalues_up, E_up;
+    kwargs1 = (label = "QE",),
+    kwargs2 = (label = "co-optimized", linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+fig
 
 # and the down bands
-P = plot_band_diff(kpi, qe.eigenvalues_dn, E_dn; fermi_energy = qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe.eigenvalues_dn, E_dn;
+    kwargs1 = (label = "QE",),
+    kwargs2 = (label = "co-optimized", linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+fig
 
 # Save the gauge into `chk` files
-Wannier.write_chk("up/wjl_up_cowf_c.chk", model_up, U_up; exclude_bands)
-Wannier.write_chk("dn/wjl_dn_cowf_c.chk", model_dn, U_dn; exclude_bands)
+Wannier.write_chk("wjl_up_cowf_c.chk", model_up, U_up; exclude_bands)
+Wannier.write_chk("wjl_dn_cowf_c.chk", model_dn, U_dn; exclude_bands)
 
 #=
 From the above two figures, we know that our WFs accurately reproduce the
