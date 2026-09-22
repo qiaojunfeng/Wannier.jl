@@ -121,3 +121,35 @@ end
         end
     end
 end
+
+@testitem "parallel_transport: flux-adapted tree removes tears of the comb" setup = [BHZ3D] begin
+    using LinearAlgebra, Logging
+    # bonds whose rotation has an eigenphase above 2 rad
+    function torn(model, U)
+        n = Wannier.kgrid(model); _, xyz_k = Wannier.get_kpoint_mappings(Wannier.kpoints(model), n)
+        c = 0
+        for idx in CartesianIndices((n[1], n[2], n[3])), d in 1:3
+            n[d] > 1 || continue
+            i = collect(Tuple(idx)); j = copy(i); j[d] = mod1(i[d] + 1, n[d])
+            dk = [e == d ? 1 / n[d] : 0.0 for e in 1:3]
+            O = Wannier.overlap_obstruction(U, model.overlaps, model.kstencil, xyz_k[i...], xyz_k[j...], dk)
+            c += maximum(abs, angle.(eigvals(O))) > 2
+        end
+        return c
+    end
+    quiet(f) = with_logger(NullLogger()) do
+        redirect_stdout(f, devnull)
+    end
+    ti = bhz3d(; m = -2.0)   # 8^3 strong TI, plaquette flux 0.32 rad
+    U_comb = quiet(() -> localize(ParallelTransport(; use_U = true), ti))
+    U_tree = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted), ti))
+    @test Wannier.isunitary(U_tree)
+    @test torn(ti, U_tree) < torn(ti, U_comb) / 2        # 10 against 36 bonds of 1536
+    ml(U) = spread(ti, localize(Wannier.Model(ti, ti.kstencil, ti.overlaps, U); max_iter = 3000, g_tol = 1.0e-8, f_tol = 0.0)).Ω
+    @test ml(U_tree) < 0.44                               # the TR-broken minimum, as from the comb
+    # the tree reduces to a 2D construction on a single-plane mesh and stays unitary
+    km, = kane_mele_symmetric_model(4; λ_v = 0.1, target = :A, group = :p1)
+    U_km = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted), km))
+    @test Wannier.isunitary(U_km)
+    @test_throws ArgumentError parallel_transport(km; tree = :spiral)
+end

@@ -108,73 +108,15 @@ function plaquette_flux(model::Model{T}, U::AbstractArray{Complex{T}, 3} = model
 end
 
 """
-    parallel_transport(model::Model{T}; use_U=false, log_interp=false)
-
-Construct a continuous Bloch frame by parallel transport from the first
-kpoint along `k1`, then `k2`, then `k3`, followed by the obstruction
-pullbacks of GLS2019 (Gontier, Levitt, Siraj-dine, J. Math. Phys. 60,
-031901 (2019)): corner obstructions by the matrix logarithm, edge
-obstructions (loops in U(N)) by the column-interpolation 1-homotopy
-([`matrix_transport`](@ref)), and the `k3 = 1` face obstruction (a map
-`T² → U(N)`) by the torus 2-homotopy of Sec. 4.2.1 (`matrix_transport` with
-`grid`). The determinant winding is factored out of every edge and of the
-face first ([`factor_det_winding`](@ref)); nonzero windings are the Chern
-numbers and are reported with `@warn`, as is a phase jump above π between
-neighbouring points (a mesh too coarse to resolve the obstruction).
-
-Assumptions:
-- the kpoints are contained in a `N1 * N2 * N3` cartesian grid
-- the neighbor list must contain the six cartesian neighbors along x, y, z directions
-
-Only `U(Γ)` of the seed survives the transport, and only through the basis
-in which the contractions are performed; the result is a continuous gauge,
-not a smooth one, and is meant as the start of a maximal localization.
-
-# Keyword arguments
-- `use_U`: seed the transport with `model.gauges` instead of the identity
-- `log_interp`: contract the edge and face obstructions by a pointwise
-  matrix logarithm instead of the homotopies. It is not a homotopy when an
-  eigenvalue of the obstruction crosses −1 between neighbouring points,
-  which is generic for Kramers pairs and for many bands; kept for
-  comparison with the algorithm of Cancès et al. (2017).
+GLS2019 comb on the `k3 = 0` face: transport along `k1`, corner pullback,
+transport along `k2` from every point of the `k1` line, corner pullback, and
+the 1-homotopy of the `k2 = 1` seam loop. Overwrites the face of `U`.
 """
-function parallel_transport(
-        model::Model{T}; use_U::Bool = false, log_interp::Bool = false
-    ) where {T <: Real}
-    if log_interp
-        println("log interpolation")
-    else
-        println("parallel transport")
-    end
-
-    n_kx, n_ky, n_kz = kgrid(model)
-    n_kpts = n_kpoints(model)
-    n_wann = n_wannier(model)
-    kpts = kpoints(model)
-
-    # start from 0
-    tx = collect(0:(n_kx - 1)) / n_kx
-    ty = collect(0:(n_ky - 1)) / n_ky
-    tz = collect(0:(n_kz - 1)) / n_kz
-
-    k_xyz, xyz_k = get_kpoint_mappings(kpts, kgrid(model))
-
-    # for overlap matrices
+function _transport_face_comb!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bool) where {T <: Real}
+    n_kx, n_ky, _ = kgrid(model)
+    n_wann = size(U, 2)
     M = model.overlaps
     bvectors = model.kstencil
-
-    # the new gauge
-    if use_U
-        U = deepcopy(model.gauges)
-    else
-        U = identity_gauge(Complex{T}, n_kpts, n_wann)
-    end
-
-    Φ = maximum(plaquette_flux(model, U))
-    Φ > 1 && @warn "parallel_transport: a plaquette carries a Berry flux of $(round(Φ; digits = 2)) rad; the \
-        transported gauge will not be resolved by this k-mesh (see `plaquette_flux`). Use a denser mesh, or \
-        start the localization from a projection gauge instead."
-
     # 1. propagate along kx
     @info "Filling (kx,0,0)"
     dk = [1 / n_kx, 0.0, 0.0]
@@ -216,6 +158,211 @@ function parallel_transport(
         base = log_interp ? powm(Oxy[:, :, i], ty[j]) : Uxy[:, :, i, j]
         ik = xyz_k[i, j, 1]
         view(U, :, :, ik) .= view(U, :, :, ik) * (det_winding_phase(logDxy[i], ty[j], n_wann) * base)
+    end
+    return U
+end
+
+"""
+Flux-adapted spanning tree on the `k3 = 0` face (Algorithm A of the
+coarse-mesh notes). The torus face is cut open into a rectangle whose seams
+are placed so that the plaquette of largest [`plaquette_flux`](@ref) sits at
+the centre. On the planar rectangle every spanning tree of the vertices has
+a complementary spanning tree of the faces (interior plaquettes plus the
+outer face), and a closing bond carries exactly the flux of the dual subtree
+hanging from it. The dual tree is grown from the hottest plaquette by Prim's
+rule "attach the adjacent face of largest flux", so hot plaquettes end up
+near the dual root and every subtree is cold; the primal tree is its
+complement, and the gauge is transported along it from the hot corner. The
+seams then carry the non-contractible holonomies and are treated exactly as
+in the comb: corner pullbacks and the 1-homotopy of the `k2` seam loop,
+which is resolved because neighbouring seam bonds differ only by the flux
+of the plaquette between them.
+"""
+function _transport_face_flux!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bool) where {T <: Real}
+    n_kx, n_ky, _ = kgrid(model)
+    (n_kx >= 2 && n_ky >= 2) || return _transport_face_comb!(U, model, xyz_k, tx, ty, log_interp)
+    n_wann = size(U, 2)
+    M = model.overlaps
+    bvectors = model.kstencil
+    kpts = kpoints(model)
+
+    # 1. flux map of the k1k2 plane, indexed by the lower corner of each plaquette
+    Φ = plaquette_flux(model, U)[:, :, 1, 3]
+    ih, jh = Tuple(argmax(Φ))
+    # rectangle coordinates (a, b) ↦ mesh indices, with the hottest plaquette at the centre
+    ah, bh = n_kx ÷ 2, n_ky ÷ 2
+    mi(a) = mod1(a + ih - ah, n_kx)
+    mj(b) = mod1(b + jh - bh, n_ky)
+    at(a, b) = xyz_k[mi(a), mj(b), 1]
+
+    # 2. faces of the open rectangle: interior plaquettes (a, b) and the outer face
+    nfa, nfb = n_kx - 1, n_ky - 1
+    face(a, b) = (1 <= a <= nfa && 1 <= b <= nfb) ? a + (b - 1) * nfa : nfa * nfb + 1
+    outer = nfa * nfb + 1
+    flux(f) = f == outer ? -Inf : Φ[mi((f - 1) % nfa + 1), mj((f - 1) ÷ nfa + 1)]
+    # interior bonds: (:h, a, b) joins (a, b)–(a+1, b) and separates faces (a, b-1) | (a, b);
+    #                 (:v, a, b) joins (a, b)–(a, b+1) and separates faces (a-1, b) | (a, b)
+    bonds = Tuple{Symbol, Int, Int, Int, Int}[]
+    for a in 1:(n_kx - 1), b in 1:n_ky
+        push!(bonds, (:h, a, b, face(a, b - 1), face(a, b)))
+    end
+    for a in 1:n_kx, b in 1:(n_ky - 1)
+        push!(bonds, (:v, a, b, face(a - 1, b), face(a, b)))
+    end
+    # dual spanning tree by Prim's rule on the faces
+    intree = falses(outer)
+    intree[face(ah, bh)] = true
+    dual = falses(length(bonds))
+    for _ in 1:(outer - 1)
+        best, bestflux = 0, -Inf
+        for (ib, bond) in enumerate(bonds)
+            f1, f2 = bond[4], bond[5]
+            xor(intree[f1], intree[f2]) || continue
+            f = intree[f1] ? f2 : f1
+            if flux(f) > bestflux || best == 0
+                best, bestflux = ib, flux(f)
+            end
+        end
+        dual[best] = true
+        intree[bonds[best][4]] = intree[bonds[best][5]] = true
+    end
+
+    # 3. primal tree = complement; breadth-first transport from the hot corner
+    neighbours = [Tuple{Int, Int, Vector{Float64}}[] for _ in 1:n_kx, _ in 1:n_ky]
+    dkx, dky = [1 / n_kx, 0.0, 0.0], [0.0, 1 / n_ky, 0.0]
+    for (ib, (kind, a, b, _, _)) in enumerate(bonds)
+        dual[ib] && continue
+        if kind === :h
+            push!(neighbours[a, b], (a + 1, b, dkx)); push!(neighbours[a + 1, b], (a, b, -dkx))
+        else
+            push!(neighbours[a, b], (a, b + 1, dky)); push!(neighbours[a, b + 1], (a, b, -dky))
+        end
+    end
+    visited = falses(n_kx, n_ky)
+    queue = [(ah, bh)]
+    visited[ah, bh] = true
+    while !isempty(queue)
+        a, b = popfirst!(queue)
+        for (a2, b2, dk) in neighbours[a, b]
+            visited[a2, b2] && continue
+            propagate!(U, [at(a, b), at(a2, b2)], dk, M, bvectors)
+            visited[a2, b2] = true
+            push!(queue, (a2, b2))
+        end
+    end
+    all(visited) || error("flux-adapted tree does not span the face")
+
+    # 4. seams: corner pullbacks (k1 seam at row 1, k2 seam at column 1) and the
+    #    1-homotopy of the k2 seam loop, as in the comb, in rectangle coordinates
+    O1 = overlap_obstruction(U, M, bvectors, at(n_kx, 1), at(1, 1), dkx)
+    V, logd = eig_log(O1)
+    for a in 1:n_kx, b in 1:n_ky
+        pullback!(U, at(a, b), V, logd, tx[a])
+    end
+    O2 = overlap_obstruction(U, M, bvectors, at(1, n_ky), at(1, 1), dky)
+    V, logd = eig_log(O2)
+    for a in 1:n_kx, b in 1:n_ky
+        pullback!(U, at(a, b), V, logd, ty[b])
+    end
+    Oxy = zeros(Complex{T}, n_wann, n_wann, n_kx)
+    for a in 1:n_kx
+        Oxy[:, :, a] = overlap_obstruction(U, M, bvectors, at(a, n_ky), at(a, 1), dky)
+    end
+    Oxy, logDxy = factor_det_winding(Oxy)
+    Uxy = log_interp ? nothing : matrix_transport(Oxy, ty)
+    for a in 1:n_kx, b in 1:n_ky
+        base = log_interp ? powm(Oxy[:, :, a], ty[b]) : Uxy[:, :, a, b]
+        ik = at(a, b)
+        view(U, :, :, ik) .= view(U, :, :, ik) * (det_winding_phase(logDxy[a], ty[b], n_wann) * base)
+    end
+    return U
+end
+
+"""
+    parallel_transport(model::Model{T}; use_U=false, log_interp=false, tree=:comb)
+
+Construct a continuous Bloch frame by parallel transport from the first
+kpoint along `k1`, then `k2`, then `k3` (`tree = :comb`), or along a
+flux-adapted spanning tree of the `k3 = 0` face and then along `k3`
+(`tree = :flux_adapted`, the flux-adapted tree of `_transport_face_flux!`), followed by
+the obstruction pullbacks of GLS2019 (Gontier, Levitt, Siraj-dine, J. Math. Phys. 60,
+031901 (2019)): corner obstructions by the matrix logarithm, edge
+obstructions (loops in U(N)) by the column-interpolation 1-homotopy
+([`matrix_transport`](@ref)), and the `k3 = 1` face obstruction (a map
+`T² → U(N)`) by the torus 2-homotopy of Sec. 4.2.1 (`matrix_transport` with
+`grid`). The determinant winding is factored out of every edge and of the
+face first ([`factor_det_winding`](@ref)); nonzero windings are the Chern
+numbers and are reported with `@warn`, as is a phase jump above π between
+neighbouring points (a mesh too coarse to resolve the obstruction).
+
+Assumptions:
+- the kpoints are contained in a `N1 * N2 * N3` cartesian grid
+- the neighbor list must contain the six cartesian neighbors along x, y, z directions
+
+Only `U(Γ)` of the seed survives the transport, and only through the basis
+in which the contractions are performed; the result is a continuous gauge,
+not a smooth one, and is meant as the start of a maximal localization.
+
+# Keyword arguments
+- `use_U`: seed the transport with `model.gauges` instead of the identity
+- `tree`: `:comb` transports along straight lines (GLS2019); every
+  transverse bond then carries the Berry flux of a whole strip, which is
+  aliased when it exceeds π (see [`plaquette_flux`](@ref)). `:flux_adapted`
+  transports the `k3 = 0` face along a spanning tree whose fundamental cycles
+  enclose little flux, built from the plaquette-flux map, so the bond
+  rotations are set by the local curvature; the non-contractible holonomies
+  are spread by the same homotopies as for the comb.
+- `log_interp`: contract the edge and face obstructions by a pointwise
+  matrix logarithm instead of the homotopies. It is not a homotopy when an
+  eigenvalue of the obstruction crosses −1 between neighbouring points,
+  which is generic for Kramers pairs and for many bands; kept for
+  comparison with the algorithm of Cancès et al. (2017).
+"""
+function parallel_transport(
+        model::Model{T}; use_U::Bool = false, log_interp::Bool = false, tree::Symbol = :comb,
+    ) where {T <: Real}
+    if log_interp
+        println("log interpolation")
+    else
+        println("parallel transport")
+    end
+
+    n_kx, n_ky, n_kz = kgrid(model)
+    n_kpts = n_kpoints(model)
+    n_wann = n_wannier(model)
+    kpts = kpoints(model)
+
+    # start from 0
+    tx = collect(0:(n_kx - 1)) / n_kx
+    ty = collect(0:(n_ky - 1)) / n_ky
+    tz = collect(0:(n_kz - 1)) / n_kz
+
+    k_xyz, xyz_k = get_kpoint_mappings(kpts, kgrid(model))
+
+    # for overlap matrices
+    M = model.overlaps
+    bvectors = model.kstencil
+
+    # the new gauge
+    if use_U
+        U = deepcopy(model.gauges)
+    else
+        U = identity_gauge(Complex{T}, n_kpts, n_wann)
+    end
+
+    Φ = maximum(plaquette_flux(model, U))
+    Φ > 1 && tree === :comb && @warn "parallel_transport: a plaquette carries a Berry flux of \
+        $(round(Φ; digits = 2)) rad; the straight-line transport will not be resolved by this k-mesh (see \
+        `plaquette_flux`). Use `tree = :flux_adapted`, a denser mesh, or start the localization from a \
+        projection gauge instead."
+
+    # 1.–2. the k3 = 0 face: comb (GLS) or flux-adapted tree, then the face seams
+    if tree === :comb
+        _transport_face_comb!(U, model, xyz_k, tx, ty, log_interp)
+    elseif tree === :flux_adapted
+        _transport_face_flux!(U, model, xyz_k, tx, ty, log_interp)
+    else
+        throw(ArgumentError("tree must be :comb or :flux_adapted, got $tree"))
     end
 
     # 3. Propagate along the third dimension
