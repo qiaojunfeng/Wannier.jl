@@ -60,11 +60,11 @@ end
 @testitem "parallel_transport: 3D Z2 insulator needs the face 2-homotopy" setup = [BHZ3D] begin
     using Logging
     ml(model, U) = spread(model, localize(Wannier.Model(model, model.kstencil, model.overlaps, U); max_iter = 3000, g_tol = 1.0e-8, f_tol = 0.0)).Ω
-    # strong TI: the symmetric s-orbital projection is a stationary point on the
-    # time-reversal-symmetric manifold, the localization cannot leave it
+    # strong TI: the s-orbital projection gauge has vanishing diagonal overlaps
+    # (nodes of the inverted bands), so the spread is not differentiable there
+    # and the localization refuses it; a transport gauge is needed
     ti = bhz3d(; m = -2.0)
-    Ω_proj = ml(ti, ti.gauges)
-    @test isapprox(Ω_proj, spread(ti).Ω; atol = 1.0e-3)
+    @test_throws DomainError ml(ti, ti.gauges)
     # parallel transport breaks time reversal and reaches the lower TR-broken minimum
     U = with_logger(NullLogger()) do
         redirect_stdout(devnull) do
@@ -73,7 +73,7 @@ end
     end
     @test Wannier.isunitary(U)
     Ω_pt = ml(ti, U)
-    @test Ω_pt < 0.44 < Ω_proj
+    @test Ω_pt < 0.44
     # the pointwise-logarithm face contraction is not a homotopy here and strands the localization
     U_log = with_logger(NullLogger()) do
         redirect_stdout(devnull) do
@@ -254,4 +254,17 @@ end
     @test_logs (:warn, r"not resolved") match_mode = :any redirect_stdout(devnull) do
         coulomb_gauge(ti, U_comb)
     end
+end
+
+@testitem "spread gradient refuses gauges with vanishing diagonal overlaps" setup = [BHZ3D] begin
+    using LinearAlgebra
+    # the s-orbital projection gauge of the band-inverted BHZ model has exactly
+    # vanishing diagonal overlaps at some kpoints: the spread is not differentiable
+    # there, and the gradient refuses instead of producing NaN
+    ti = bhz3d(; m = -2.0, N = 4)
+    @test_throws DomainError Wannier.omega_grad(ti.kstencil, ti.overlaps, ti.gauges)
+    @test_throws DomainError localize(ti; max_iter = 5)
+    # a parallel-transport gauge of the same model has no nodes
+    U = redirect_stdout(() -> localize(ParallelTransport(; use_U = true), ti), devnull)
+    @test all(isfinite, Wannier.omega_grad(ti.kstencil, ti.overlaps, U))
 end

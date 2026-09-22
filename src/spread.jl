@@ -389,6 +389,21 @@ function omega_grad!(
                 nn = Nkb[n, n]
                 q = imaglog_guided(nn, b ⋅ rg[n]) + penalty(r[n], n) ⋅ b
                 t = -im * q / nn
+                # the phase term −i q / N_nn is undefined where the diagonal overlap
+                # vanishes exactly (a gauge with a node between k and k + b, e.g. an
+                # s-orbital projection of a band-inverted manifold): the spread is
+                # not differentiable there, so refuse instead of propagating NaN.
+                # Small but nonzero overlaps (Kramers-paired symmetric gauges sit at
+                # 1e-11 by roundoff) give a finite, if large, gradient and pass.
+                isfinite(t) || throw(
+                    DomainError(
+                        abs(nn),
+                        "spread gradient: the diagonal overlap ⟨u_$n(k)|u_$n(k+b)⟩ vanishes at kpoint $ik, \
+                        b-vector $ib; the spread is not differentiable in this gauge. Start the localization \
+                        from a gauge without nodes between neighbouring kpoints (a projection onto orbitals that \
+                        overlap every band, a perturbed projection, or parallel transport)."
+                    )
+                )
                 cnn = conj(nn)
                 for m in 1:n_bands
                     scratch[m, n] = MUkb[m, n] * (t - cnn)
