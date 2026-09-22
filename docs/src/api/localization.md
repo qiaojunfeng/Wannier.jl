@@ -207,6 +207,7 @@ Pages   = [
     "localization/parallel_transport/flux_tree.jl",
     "localization/parallel_transport/contraction.jl",
     "localization/parallel_transport/coulomb_gauge.jl",
+    "localization/parallel_transport/constant_rotation.jl",
 ]
 ```
 
