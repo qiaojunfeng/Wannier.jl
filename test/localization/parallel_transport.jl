@@ -59,7 +59,7 @@ end
 
 @testitem "parallel_transport: 3D Z2 insulator needs the face 2-homotopy" setup = [BHZ3D] begin
     using Logging
-    ml(model, U) = spread(model, localize(Wannier.Model(model, model.kstencil, model.overlaps, U); max_iter = 3000, g_tol = 1.0e-8, f_tol = 0.0)).Ω
+    ml(model, U) = spread(model, localize(Wannier.Model(model, model.kstencil, model.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
     # strong TI: the s-orbital projection gauge has vanishing diagonal overlaps
     # (nodes of the inverted bands), so the spread is not differentiable there
     # and the localization refuses it; a transport gauge is needed
@@ -145,7 +145,7 @@ end
     U_tree = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted), ti))
     @test Wannier.isunitary(U_tree)
     @test torn(ti, U_tree) < torn(ti, U_comb) / 2        # 10 against 36 bonds of 1536
-    ml(U) = spread(ti, localize(Wannier.Model(ti, ti.kstencil, ti.overlaps, U); max_iter = 3000, g_tol = 1.0e-8, f_tol = 0.0)).Ω
+    ml(U) = spread(ti, localize(Wannier.Model(ti, ti.kstencil, ti.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
     @test ml(U_tree) < 0.44                               # the TR-broken minimum, as from the comb
     # the tree reduces to a 2D construction on a single-plane mesh and stays unitary
     km, = kane_mele_symmetric_model(4; λ_v = 0.1, target = :A, group = :p1)
@@ -175,7 +175,7 @@ end
     quiet(f) = with_logger(NullLogger()) do
         redirect_stdout(f, devnull)
     end
-    ml(model, U) = spread(model, localize(Wannier.Model(model, model.kstencil, model.overlaps, U); max_iter = 3000, g_tol = 1.0e-8, f_tol = 0.0)).Ω
+    ml(model, U) = spread(model, localize(Wannier.Model(model, model.kstencil, model.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
     ti = bhz3d(; m = -2.0)   # 8^3 strong TI
     U_layered = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted), ti))
     U_3d = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), ti))
@@ -247,7 +247,7 @@ end
     @test issorted([Wannier.connection_norm(ti, U) for U in Uc]; rev = true)
     @test issorted([spread(ti, U).Ω for U in Uc]; rev = true)
     @test Wannier.bond_eigenphases(ti, Uc[end])[2] == 0
-    ml(U) = spread(ti, localize(Wannier.Model(ti, ti.kstencil, ti.overlaps, U); max_iter = 3000, g_tol = 1.0e-8, f_tol = 0.0)).Ω
+    ml(U) = spread(ti, localize(Wannier.Model(ti, ti.kstencil, ti.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
     @test ml(Uc[2]) < 0.44
     # an unresolved input (the torn comb gauge) is reported
     U_comb = quiet(() -> localize(ParallelTransport(; use_U = true), ti))
@@ -267,4 +267,70 @@ end
     # a parallel-transport gauge of the same model has no nodes
     U = redirect_stdout(() -> localize(ParallelTransport(; use_U = true), ti), devnull)
     @test all(isfinite, Wannier.omega_grad(ti.kstencil, ti.overlaps, U))
+end
+
+@testitem "foster_boys_rotation: closed-form constant rotation of a transport gauge" setup = [BHZ3D] begin
+    using LinearAlgebra, Logging
+    quiet(f) = with_logger(NullLogger()) do
+        redirect_stdout(f, devnull)
+    end
+    rot(U, G) = (
+        U2 = similar(U); for ik in axes(U, 3)
+            U2[:, :, ik] = U[:, :, ik] * G
+        end; U2
+    )
+    # exact joint diagonalization of commuting matrices
+    Q = Matrix(qr(ComplexF64[1 2 3; 4 5 6im; 7im 8 9]).Q)
+    As = [Hermitian(Q * Diagonal(d) * Q') for d in ([1.0, 2.0, 3.0], [-1.0, 0.5, 2.0])]
+    G = Wannier.joint_diagonalize(As)
+    @test all(norm(G' * a * G - Diagonal(diag(G' * a * G))) < 1.0e-10 for a in As)
+    # Kane-Mele 12x12: the tree gauge is smooth but mixed; the rotation lowers the
+    # spread to within 5 % of the iterative WLayout optimum
+    km, = kane_mele_symmetric_model(12; λ_v = 0.1, target = :A, group = :p1)
+    U = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), km))
+    U = quiet(() -> coulomb_gauge(km, U))
+    Gfb = foster_boys_rotation(km, U)
+    @test Gfb' * Gfb ≈ I atol = 1.0e-12
+    Ω0, Ωfb = spread(km, U).Ω, spread(km, rot(U, Gfb)).Ω
+    Gw = localize(Variance(), Wannier.Model(km, km.kstencil, km.overlaps, U), WLayout())
+    Ωw = spread(km, rot(U, Gw)).Ω
+    @test Ωfb <= Ω0 && Ωfb <= 1.05 * Ωw
+    # BHZ 8^3 likewise
+    ti = bhz3d(; m = -2.0)
+    Ut = quiet(() -> coulomb_gauge(ti, localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), ti)))
+    Gt = foster_boys_rotation(ti, Ut)
+    @test spread(ti, rot(Ut, Gt)).Ω <= spread(ti, Ut).Ω + 1.0e-8
+end
+
+@testitem "Laplacian preconditioner: same minimum, warns on a nodal converged gauge" setup = [BHZ3D] begin
+    using LinearAlgebra, Logging
+    using Wannier.Datasets
+    quiet(f) = with_logger(NullLogger()) do
+        redirect_stdout(f, devnull)
+    end
+    # the preconditioner is a screened inverse Laplacian: symmetric, positive, and
+    # the identity on a constant (R = 0) gradient field
+    si = read_w90(dataset"Si2_valence_coarse/Si2")
+    P = Wannier.LaplacianPreconditioner(si, 10 * spread(si).Ω / Wannier.n_wannier(si))
+    g = randn(ComplexF64, size(si.gauges))
+    h = randn(ComplexF64, size(si.gauges))
+    @test isapprox(dot(g, P, h), conj(dot(h, P, g)); atol = 1.0e-10)
+    @test dot(g, P, g) > 0
+    c = repeat(randn(ComplexF64, size(si.gauges, 1), size(si.gauges, 2)), 1, 1, size(si.gauges, 3))
+    pc = similar(c)
+    @test ldiv!(pc, P, c) ≈ c
+    # same minimum with and without preconditioning
+    Ω = [
+        spread(si, solve(Problem(Variance(), si), OptimLBFGS(; max_iter = 500, g_tol = 1.0e-8, f_tol = 0.0, precondition)).solution).Ω
+            for precondition in (:none, :laplacian)
+    ]
+    @test isapprox(Ω[1], Ω[2]; atol = 1.0e-6)
+    @test_throws ArgumentError OptimLBFGS(; precondition = :fourier)
+    # the BHZ Z2 minimum on 8^3 is nodal: the converged gauge has vanishing diagonal
+    # overlaps, which solve reports
+    ti = bhz3d(; m = -2.0)
+    U = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), ti))
+    @test_logs (:warn, r"diagonal overlaps below") match_mode = :any solve(
+        Problem(Variance(), Wannier.Model(ti, ti.kstencil, ti.overlaps, U)), OptimLBFGS(; max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)
+    )
 end

@@ -59,9 +59,18 @@ abstract type AbstractLocalizationSolver end
 
 """
     OptimLBFGS(; f_tol=1e-7, g_tol=1e-5, max_iter=200, history_size=3,
-                linesearch=Optim.HagerZhang(), store_trace=false, show_every=0)
+                linesearch=Optim.HagerZhang(), store_trace=false, show_every=0,
+                precondition=:none, precondition_alpha=NaN)
 
 Optim.jl LBFGS driver.
+
+`f_tol` is Optim's relative objective-change criterion; it stops far from the
+minimum on slowly converging problems (Bi₂Se₃: 91.4 instead of 88.2 Å²), so
+pass `f_tol = 0` to stop on the gradient alone. `precondition = :laplacian`
+applies the [`LaplacianPreconditioner`](@ref) (Wannier90's `precond`) to the
+gradient at every iteration, for [`ULayout`](@ref) gauges; `precondition_alpha`
+overrides its screening parameter `α`, whose default is `10 Ω₀ / n_wann` with
+`Ω₀` the spread of the starting gauge.
 """
 struct OptimLBFGS{LS} <: AbstractLocalizationSolver
     f_tol::Float64
@@ -71,6 +80,8 @@ struct OptimLBFGS{LS} <: AbstractLocalizationSolver
     linesearch::LS
     store_trace::Bool
     show_every::Int
+    precondition::Symbol
+    precondition_alpha::Float64   # NaN: Wannier90's 10 Ω₀ / n_wann
 end
 
 function OptimLBFGS(;
@@ -81,8 +92,12 @@ function OptimLBFGS(;
         linesearch = Optim.HagerZhang(),
         store_trace::Bool = false,
         show_every::Integer = 0,
+        precondition::Symbol = :none,
+        precondition_alpha::Real = NaN,
     )
     show_every >= 0 || throw(ArgumentError("show_every must be nonnegative"))
+    precondition in (:none, :laplacian) ||
+        throw(ArgumentError("precondition must be :none or :laplacian, got $precondition"))
     return OptimLBFGS(
         Float64(f_tol),
         Float64(g_tol),
@@ -91,7 +106,68 @@ function OptimLBFGS(;
         linesearch,
         store_trace,
         Int(show_every),
+        precondition,
+        Float64(precondition_alpha),
     )
+end
+
+"""
+    LaplacianPreconditioner(model, alpha)
+
+Preconditioner for the spread minimization on a [`ULayout`](@ref) gauge, the
+one Wannier90 applies with `precond = true` (A. Levitt): the gradient
+`G(k)` is Fourier transformed over the k-mesh to the conjugate lattice
+vectors `R`, divided by `1 + |R|²/α` and transformed back. Since `|R|²` is
+the Fourier symbol of `−∇_k²` and the Hessian of the gauge-dependent spread
+is, to leading order, the mesh Laplacian in k (Sec. 5 of the coarse-mesh
+notes), this is a screened inverse Laplacian; `α` sets the screening length
+and Wannier90 uses `α = 10 Ω/n_wann`. Implements the `ldiv!` and `dot`
+methods that `Optim.LBFGS(; P)` expects, with `P` playing the Hessian.
+"""
+struct LaplacianPreconditioner{T <: Real}
+    filter::Array{T, 3}       # 1 + |R|²/α on the R mesh, conjugate to the k-mesh
+    kperm::Vector{Int}        # linear grid index → kpoint index
+end
+
+function LaplacianPreconditioner(model::Model{T}, alpha::Real) where {T <: Real}
+    grid = kgrid(model)
+    lattice = real_lattice(model)
+    filter = zeros(T, grid...)
+    for idx in CartesianIndices(filter)
+        m = [
+            let n = grid[d], i = idx[d] - 1
+                i > n ÷ 2 ? i - n : i
+            end for d in 1:3
+        ]
+        filter[idx] = 1 + sum(abs2, lattice * m) / alpha
+    end
+    _, xyz_k = get_kpoint_mappings(kpoints(model), grid)
+    return LaplacianPreconditioner{T}(filter, vec(xyz_k))
+end
+
+function _to_mesh(P::LaplacianPreconditioner, g::AbstractArray{<:Complex, 3})
+    X = similar(g, size(g, 1), size(g, 2), size(P.filter)...)
+    Xf = reshape(X, size(g, 1), size(g, 2), :)
+    for (l, ik) in enumerate(P.kperm)
+        Xf[:, :, l] = view(g, :, :, ik)
+    end
+    return _mesh_dft(X, false)
+end
+
+function LinearAlgebra.ldiv!(pg::AbstractArray{<:Complex, 3}, P::LaplacianPreconditioner, g::AbstractArray{<:Complex, 3})
+    Ĝ = _to_mesh(P, g)
+    Ĝ ./= reshape(P.filter, 1, 1, size(P.filter)...)
+    Y = reshape(_mesh_dft(Ĝ, true), size(g, 1), size(g, 2), :)
+    for (l, ik) in enumerate(P.kperm)
+        pg[:, :, ik] = view(Y, :, :, l)
+    end
+    return pg
+end
+
+function LinearAlgebra.dot(x::AbstractArray{<:Complex, 3}, P::LaplacianPreconditioner, y::AbstractArray{<:Complex, 3})
+    X̂, Ŷ = _to_mesh(P, x), _to_mesh(P, y)
+    f = reshape(P.filter, 1, 1, size(P.filter)...)
+    return real(sum(conj.(X̂) .* f .* Ŷ)) / length(P.filter)
 end
 
 """
@@ -193,11 +269,14 @@ end
 # solve bindings
 # -------------------------------------------------------------------------
 
-function _run_optim(fg!, x0, man, solver::OptimLBFGS)
+function _run_optim(fg!, x0, man, solver::OptimLBFGS; P = nothing)
+    method = isnothing(P) ?
+        Optim.LBFGS(; manifold = man, linesearch = solver.linesearch, m = solver.history_size) :
+        Optim.LBFGS(; manifold = man, linesearch = solver.linesearch, m = solver.history_size, P, precondprep = (P, x) -> nothing)
     return Optim.optimize(
         Optim.only_fg!(fg!),
         x0,
-        Optim.LBFGS(; manifold = man, linesearch = solver.linesearch, m = solver.history_size),
+        method,
         Optim.Options(;
             f_reltol = solver.f_tol,
             g_tol = solver.g_tol,
@@ -209,6 +288,37 @@ function _run_optim(fg!, x0, man, solver::OptimLBFGS)
         ),
     )
 end
+
+"""
+Warn when the converged gauge has diagonal overlaps `⟨u_n(k)|u_n(k+b)⟩` below
+`DIAGONAL_OVERLAP_TOL`: the discretized spread is not differentiable there
+(its phase term is undefined), the optimizer cannot reach a small gradient,
+and the spread of those Wannier functions is at its finite-difference maximum
+on those bonds. Trial points of the line search may pass through such
+configurations harmlessly; a *converged* gauge sitting on them means the
+k-mesh is too coarse for this manifold (e.g. a two-band Z₂ model on a small
+mesh).
+"""
+function _warn_nodal_gauge(model::Model, U::AbstractArray{<:Complex, 3})
+    kpb_k = model.kstencil.kpb_k
+    M = model.overlaps
+    nodes = 0
+    smallest = Inf
+    for ik in axes(U, 3), ib in axes(kpb_k, 1)
+        N = view(U, :, :, ik)' * view(M, :, :, ib, ik) * view(U, :, :, kpb_k[ib, ik])
+        for n in axes(N, 1)
+            a = abs(N[n, n])
+            smallest = min(smallest, a)
+            a < DIAGONAL_OVERLAP_TOL && (nodes += 1)
+        end
+    end
+    nodes > 0 && @warn "the converged gauge has $nodes diagonal overlaps below $DIAGONAL_OVERLAP_TOL (smallest \
+        $(round(smallest; sigdigits = 2))): the discretized spread is not differentiable there and the gradient \
+        cannot converge. The k-mesh is too coarse to resolve these Wannier functions; refine it or check the \
+        manifold."
+    return nothing
+end
+_warn_nodal_gauge(model, solution) = nothing   # SpinModel / tuple solutions: per-channel check not implemented
 
 function _optim_termination_reason(opt)
     Optim.g_converged(opt) && return :gradient_tolerance
@@ -236,10 +346,17 @@ function solve(prob::Problem, solver::OptimLBFGS; warmup::Bool = false)
     if warmup
         callback(true, similar(initial), initial)
     end
+    P = nothing
+    if solver.precondition === :laplacian
+        layout isa ULayout || throw(ArgumentError("precondition = :laplacian is implemented for ULayout gauges only"))
+        alpha = isnan(solver.precondition_alpha) ? 10 * callback(true, similar(initial), initial) / n_wannier(model) : solver.precondition_alpha
+        P = LaplacianPreconditioner(model, alpha)
+    end
     start_time = time_ns()
-    opt = _run_optim(callback, initial, manifold(layout, model), solver)
+    opt = _run_optim(callback, initial, manifold(layout, model), solver; P)
     elapsed_seconds = (time_ns() - start_time) / 1.0e9
     solution = finalize_result(layout, Optim.minimizer(opt), model)
+    _warn_nodal_gauge(model, solution)
     return LocalizationResult(
         solution,
         Float64(Optim.minimum(opt)),

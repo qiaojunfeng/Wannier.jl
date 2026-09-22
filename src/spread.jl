@@ -29,6 +29,9 @@ the principal branch.
 """
 imaglog_guided(z::Complex, θ::Real) = imaglog(z * cis(θ)) - θ
 
+"""Diagonal overlaps below this modulus carry no phase information; `omega_grad!` drops their phase term."""
+const DIAGONAL_OVERLAP_TOL = 1.0e-8
+
 abstract type AbstractSpread end
 
 @doc raw"""
@@ -376,6 +379,7 @@ function omega_grad!(
     recip_lattice = bvectors.recip_lattice
     kpoints = bvectors.kpoints
 
+    dropped = 0
     @inbounds for ik in 1:n_kpts
         for ib in 1:n_bvecs
             ikpb = kpb_k[ib, ik]
@@ -393,8 +397,6 @@ function omega_grad!(
                 # vanishes exactly (a gauge with a node between k and k + b, e.g. an
                 # s-orbital projection of a band-inverted manifold): the spread is
                 # not differentiable there, so refuse instead of propagating NaN.
-                # Small but nonzero overlaps (Kramers-paired symmetric gauges sit at
-                # 1e-11 by roundoff) give a finite, if large, gradient and pass.
                 isfinite(t) || throw(
                     DomainError(
                         abs(nn),
@@ -404,6 +406,13 @@ function omega_grad!(
                         overlap every band, a perturbed projection, or parallel transport)."
                     )
                 )
+                # a tiny but nonzero overlap (Kramers-paired symmetric gauges sit at
+                # 1e-11 by roundoff) gives a spike ∝ 1/|N_nn| that wrecks the line
+                # search; the phase of such an overlap carries no information, drop it
+                if abs(nn) < DIAGONAL_OVERLAP_TOL
+                    t = zero(t)
+                    dropped += 1
+                end
                 cnn = conj(nn)
                 for m in 1:n_bands
                     scratch[m, n] = MUkb[m, n] * (t - cnn)
@@ -413,6 +422,8 @@ function omega_grad!(
             view(G, :, :, ik) .+= 4 .* wᵇ .* scratch
         end
     end
+
+    dropped > 0 && @debug "spread gradient: dropped the phase term of $dropped diagonal overlaps below $DIAGONAL_OVERLAP_TOL"
 
     G ./= n_kpts
 
