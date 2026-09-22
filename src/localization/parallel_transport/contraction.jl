@@ -139,6 +139,49 @@ function choose_pole(
 end
 
 """
+Unwrap a phase field `ϕ` (radians) into a continuous function by adding
+multiples of 2π: along the closed loop `1:n_k` when `grid === nothing`, or
+on the torus `T²` when `grid = (n1, n2)` flattens `(i, j)` to `i + (j-1) n1`
+(first along `i` at `j = 1`, then along `j` for every `i`). The windings
+around the loop(s) are integers by construction; a nonzero one means the
+pointwise phase removal that follows is not a homotopy to the identity, so
+it is reported with `@warn` (`what` names the caller). Returns the windings.
+"""
+function unwrap_phase!(ϕ::AbstractVector{<:Real}, grid::Nothing = nothing; what::AbstractString = "unwrap_phase!")
+    n_k = length(ϕ)
+    for ik in 2:n_k
+        ϕ[ik] = ϕ[ik - 1] + rem2pi(ϕ[ik] - ϕ[ik - 1], RoundNearest)
+    end
+    m = round(Int, (ϕ[end] + rem2pi(ϕ[1] - ϕ[end], RoundNearest) - ϕ[1]) / 2π)
+    @debug "$what winding" m
+    iszero(m) || @warn "$what winds $m times around the loop; the contraction is not a homotopy \
+        to the identity (the k-mesh is likely too coarse)"
+    return (m,)
+end
+
+function unwrap_phase!(ϕ::AbstractVector{<:Real}, grid::NTuple{2, Int}; what::AbstractString = "unwrap_phase!")
+    n1, n2 = grid
+    Φ = reshape(ϕ, n1, n2)
+    for i in 2:n1
+        Φ[i, 1] = Φ[i - 1, 1] + rem2pi(Φ[i, 1] - Φ[i - 1, 1], RoundNearest)
+    end
+    for i in 1:n1, j in 2:n2
+        Φ[i, j] = Φ[i, j - 1] + rem2pi(Φ[i, j] - Φ[i, j - 1], RoundNearest)
+    end
+    winding(a, b) = round(Int, (b + rem2pi(a - b, RoundNearest) - a) / 2π)
+    m1 = winding(Φ[1, 1], Φ[end, 1])
+    m2 = winding(Φ[1, 1], Φ[1, end])
+    # continuity across the rows reached by the second sweep
+    jump = maximum(abs(Φ[i, j] - Φ[i - 1, j]) for i in 2:n1, j in 2:n2; init = 0.0)
+    @debug "$what windings" m1 m2 jump
+    (iszero(m1) && iszero(m2)) || @warn "$what winds ($m1, $m2) times around the torus; the \
+        contraction is not a homotopy to the identity (the k-mesh is likely too coarse)"
+    jump > π && @warn "$what phase jumps by $(round(jump; digits = 2)) rad between neighbouring \
+        points of the torus; the k-mesh is too coarse to resolve the surface obstruction"
+    return (m1, m2)
+end
+
+"""
 Compute the parallel transport of the matrix path (matrix_path)
 along the homotopy of the frame (frame_path) that starts with
 the columns (columns[]) of matrix_path.
@@ -268,10 +311,20 @@ i.e., contract Obs(k) matrices to constant vectors.
 
 size(matrix_path) = n_wann x n_wann x n_k
 t: vector of kpoint indexes along a different k direction
+
+`grid = (n1, n2)` declares that the `n_k = n1 * n2` path points are a
+column-major flattening of a torus `T²` (GLS2019 Sec. 4.2.1, 2-homotopies):
+the column contraction is pointwise and needs no change, only the phase of
+the last column is unwrapped on the torus instead of along a loop. With
+`grid = nothing` (default) the points form one closed loop (1-homotopy).
 """
-function matrix_transport(matrix_path::AbstractArray{Complex{T}, 3}, t::AbstractVector{T}) where {T <: Real}
+function matrix_transport(
+        matrix_path::AbstractArray{Complex{T}, 3}, t::AbstractVector{T};
+        grid::Union{Nothing, NTuple{2, Int}} = nothing,
+    ) where {T <: Real}
     n_row, n_col, n_k = size(matrix_path)
     @assert n_row == n_col
+    isnothing(grid) || prod(grid) == n_k || throw(DimensionMismatch("grid $grid does not cover $n_k path points"))
 
     # interpolate matrix along t direction
     n_t = length(t)
@@ -338,27 +391,8 @@ function matrix_transport(matrix_path::AbstractArray{Complex{T}, 3}, t::Abstract
             end
         else
             # Contract the last column by finding a continuous phase.
-            ϕ = zeros(T, n_k)
-
-            for ik in 1:n_k
-                ϕ[ik] = imag(log(pole' * U[:, col, ik, 1]))
-
-                if ik > 1
-                    kmin = argmin([abs(ϕ[ik] + 2π * k - ϕ[ik - 1]) for k in -1:1])
-                    ϕ[ik] += (kmin - 2) * 2π
-                end
-            end
-
-            # Winding of the last column around the closed loop: the unwrapped
-            # increments above plus the closing segment from ϕ[end] back to
-            # ϕ[1]. It is an integer by construction; the pointwise phase
-            # removal below is a valid homotopy only when it vanishes (the
-            # determinant winding was factored out before this contraction).
-            closing = rem2pi(ϕ[1] - ϕ[end], RoundNearest)
-            m = round(Int, (ϕ[end] + closing - ϕ[1]) / 2π)
-            @debug "last-column winding" m
-            iszero(m) || @warn "matrix_transport: the last column winds $m times around the loop; the \
-                contraction is not a homotopy to the identity (the k-mesh is likely too coarse)"
+            ϕ = [imag(log(pole' * U[:, col, ik, 1])) for ik in 1:n_k]
+            unwrap_phase!(ϕ, grid; what = "matrix_transport: the last column")
 
             for i in 1:n_k, j in 1:n_t
                 U[:, col, i, j] *= exp(-im * (1 - t[j]) * ϕ[i])

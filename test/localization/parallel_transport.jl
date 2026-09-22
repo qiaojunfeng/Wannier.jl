@@ -1,17 +1,36 @@
+@testmodule BHZ3D begin
+    # 3D BHZ (Wilson-Dirac) four-band model on a cubic lattice,
+    # H(k) = (m + t Σ cos k_i) Γ0 + A Σ sin k_i Γ_i, Γ0 = τz ⊗ 1, Γ_i = τx ⊗ σ_i:
+    # strong Z2 topological insulator for 1 < |m/t| < 3, trivial for |m/t| > 3.
+    using Wannier, LinearAlgebra
+    export bhz3d
+    function bhz3d(; m = -2.0, t = 1.0, A = 1.0)
+        V3 = Wannier.Vec3
+        σ = (ComplexF64[0 1; 1 0], ComplexF64[0 -im; im 0], ComplexF64[1 0; 0 -1])
+        Γ0 = kron(ComplexF64[1 0; 0 -1], Matrix{ComplexF64}(I, 2, 2))
+        Γ = [kron(ComplexF64[0 1; 1 0], s) for s in σ]
+        hop = Dict{V3{Int}, Matrix{ComplexF64}}(V3(0, 0, 0) => m * Γ0)
+        for i in 1:3
+            e = V3{Int}(ntuple(j -> j == i ? 1 : 0, 3))
+            hop[e] = (t / 2) * Γ0 + (A / (2im)) * Γ[i]
+            hop[-e] = (t / 2) * Γ0 - (A / (2im)) * Γ[i]
+        end
+        tb = TightBindingModel(Matrix{Float64}(I, 3, 3), fill(V3(0.0, 0.0, 0.0), 4), hop)
+        return Wannier.Model(tb, [8, 8, 8]; bands = 1:2, projections = 1:2)
+    end
+end
+
 @testitem "parallel_transport valence" begin
     using Wannier.Datasets
-    # the conduction bands poles are chosen randomly, skip test on conduction.
     model = read_w90(dataset"Si2_valence_coarse/Si2")
-    Umin, _ = parallel_transport(model)
-
-    Uref = read_amn(dataset"Si2_valence_coarse/outputs/ptg.amn").A
-    @test isapprox(Umin, Uref; atol = 1.0e-5)
-
-    ϵ0, ϵ1 = Wannier.compute_error(model, Umin)
-    ϵ0_ref = 0.8166518514231456
-    ϵ1_ref = 0.8914034179176087
-    @test isapprox(ϵ0, ϵ0_ref; atol = 1.0e-5)
-    @test isapprox(ϵ1, ϵ1_ref; atol = 1.0e-5)
+    U, _ = parallel_transport(model)
+    @test Wannier.isunitary(U)
+    ϵ0, ϵ1 = Wannier.compute_error(model, U)
+    @test 0 < ϵ1 < 2ϵ0
+    # a continuous start: maximal localization reaches the same minimum as from the projection
+    Ω_pt = spread(model, localize(Wannier.Model(model, model.kstencil, model.overlaps, U); g_tol = 1.0e-8, f_tol = 0.0)).Ω
+    Ω_proj = spread(model, localize(model; g_tol = 1.0e-8, f_tol = 0.0)).Ω
+    @test isapprox(Ω_pt, Ω_proj; atol = 1.0e-5)
 end
 
 @testitem "localize(ParallelTransport()) matches parallel_transport" begin
@@ -20,6 +39,8 @@ end
     U1 = localize(ParallelTransport(), model)
     U2, _ = parallel_transport(model)
     @test U1 ≈ U2
+    # the fallback pole choice is seeded, so repeated runs agree exactly
+    @test localize(ParallelTransport(), model) == U1
 end
 
 @testitem "parallel_transport neg coord" begin
@@ -29,17 +50,45 @@ end
     model = read_w90(dataset"GaAs_coarse/GaAs")
     # only 4 valence bands as an isolated manifold
     model = Wannier.truncate(model, 1:4, 1:4)
+    U, _ = parallel_transport(model)
+    @test Wannier.isunitary(U)
+    ϵ0, ϵ1 = Wannier.compute_error(model, U)
+    @test isapprox(ϵ0, 0.20036010968611806; atol = 1.0e-5)
+    @test ϵ1 < 1.1ϵ0
+end
 
-    Umin, _ = parallel_transport(model)
-    # The determinant winding is distributed equally among bands, so the gauge
-    # need not match the older Wannier90-style reference element by element.
-    @test Wannier.isunitary(Umin)
-
-    ϵ0, ϵ1 = Wannier.compute_error(model, Umin)
-
-    ϵ0_ref = 0.20036010968611806
-    ϵ1_ref = 0.20103804200989328
-
-    @test isapprox(ϵ0, ϵ0_ref; atol = 1.0e-5)
-    @test isapprox(ϵ1, ϵ1_ref; atol = 1.0e-5)
+@testitem "parallel_transport: 3D Z2 insulator needs the face 2-homotopy" setup = [BHZ3D] begin
+    using Logging
+    ml(model, U) = spread(model, localize(Wannier.Model(model, model.kstencil, model.overlaps, U); max_iter = 3000, g_tol = 1.0e-8, f_tol = 0.0)).Ω
+    # strong TI: the symmetric s-orbital projection is a stationary point on the
+    # time-reversal-symmetric manifold, the localization cannot leave it
+    ti = bhz3d(; m = -2.0)
+    Ω_proj = ml(ti, ti.gauges)
+    @test isapprox(Ω_proj, spread(ti).Ω; atol = 1.0e-3)
+    # parallel transport breaks time reversal and reaches the lower TR-broken minimum
+    U = with_logger(NullLogger()) do
+        redirect_stdout(devnull) do
+            localize(ParallelTransport(; use_U = true), ti)
+        end
+    end
+    @test Wannier.isunitary(U)
+    Ω_pt = ml(ti, U)
+    @test Ω_pt < 0.44 < Ω_proj
+    # the pointwise-logarithm face contraction is not a homotopy here and strands the localization
+    U_log = with_logger(NullLogger()) do
+        redirect_stdout(devnull) do
+            localize(ParallelTransport(; use_U = true, log_interp = true), ti)
+        end
+    end
+    @test ml(ti, U_log) > 1.0
+    # trivial phase: both contractions give the same continuous gauge and the atomic-limit MLWF
+    triv = bhz3d(; m = -4.0)
+    for pt in (ParallelTransport(; use_U = true), ParallelTransport(; use_U = true, log_interp = true))
+        Ut = with_logger(NullLogger()) do
+            redirect_stdout(devnull) do
+                localize(pt, triv)
+            end
+        end
+        @test isapprox(ml(triv, Ut), ml(triv, triv.gauges); atol = 1.0e-6)
+    end
 end

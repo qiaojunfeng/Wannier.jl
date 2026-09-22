@@ -40,14 +40,13 @@ rather than dumped onto a single band, and is reattached afterwards with
 [`det_winding_phase`](@ref). This is applied identically to every edge (xy, xz,
 yz), so no edge is treated specially.
 """
-function factor_det_winding(O_path::AbstractArray{Complex{T}, 3}) where {T <: Real}
+function factor_det_winding(
+        O_path::AbstractArray{Complex{T}, 3}; grid::Union{Nothing, NTuple{2, Int}} = nothing,
+    ) where {T <: Real}
     n_col = size(O_path, 1)
     n_k = size(O_path, 3)
     logD = [imag(log(det(view(O_path, :, :, i)))) for i in 1:n_k]
-    for i in 2:n_k
-        kmin = argmin([abs(logD[i] + 2π * k - logD[i - 1]) for k in -1:1])
-        logD[i] += (kmin - 2) * 2π
-    end
+    unwrap_phase!(logD, grid; what = "factor_det_winding: det(O)")
     O_norm = similar(O_path)
     for i in 1:n_k
         O_norm[:, :, i] = exp(-im * logD[i] / n_col) * view(O_path, :, :, i)
@@ -65,18 +64,33 @@ det_winding_phase(logD_i::Real, t::Real, n_col::Integer) = exp(im * logD_i * t /
 """
     parallel_transport(model::Model{T}; use_U=false, log_interp=false)
 
-Parallel transport the gauge from the first kpoint to all other kpoints.
+Construct a continuous Bloch frame by parallel transport from the first
+kpoint along `k1`, then `k2`, then `k3`, followed by the obstruction
+pullbacks of GLS2019 (Gontier, Levitt, Siraj-dine, J. Math. Phys. 60,
+031901 (2019)): corner obstructions by the matrix logarithm, edge
+obstructions (loops in U(N)) by the column-interpolation 1-homotopy
+([`matrix_transport`](@ref)), and the `k3 = 1` face obstruction (a map
+`T² → U(N)`) by the torus 2-homotopy of Sec. 4.2.1 (`matrix_transport` with
+`grid`). The determinant winding is factored out of every edge and of the
+face first ([`factor_det_winding`](@ref)); nonzero windings are the Chern
+numbers and are reported with `@warn`, as is a phase jump above π between
+neighbouring points (a mesh too coarse to resolve the obstruction).
 
 Assumptions:
 - the kpoints are contained in a `N1 * N2 * N3` cartesian grid
 - the neighbor list must contain the six cartesian neighbors along x, y, z directions
 
-# Arguments
-- `model`: model
+Only `U(Γ)` of the seed survives the transport, and only through the basis
+in which the contractions are performed; the result is a continuous gauge,
+not a smooth one, and is meant as the start of a maximal localization.
 
 # Keyword arguments
-- `use_U`: use the gauge `U` instead of random matrix
-- `log_interp`: use logarithmic interpolation method
+- `use_U`: seed the transport with `model.gauges` instead of the identity
+- `log_interp`: contract the edge and face obstructions by a pointwise
+  matrix logarithm instead of the homotopies. It is not a homotopy when an
+  eigenvalue of the obstruction crosses −1 between neighbouring points,
+  which is generic for Kramers pairs and for many bands; kept for
+  comparison with the algorithm of Cancès et al. (2017).
 """
 function parallel_transport(
         model::Model{T}; use_U::Bool = false, log_interp::Bool = false
@@ -199,13 +213,22 @@ function parallel_transport(
         end
     end
 
-    # Fix whole surface
+    # Fix whole surface: the face obstruction (k1, k2) ↦ Vobs(k1, k2) ∈ U(N) at kz = 1
+    # is contracted to the identity by a 2-homotopy (GLS2019 Sec. 3.2.3 and 4.2.1),
+    # the torus version of the column interpolation used for the edges. A pointwise
+    # logarithm (`log_interp`) is not a homotopy when eigenvalues of Vobs cross −1
+    # between neighbouring points, which is generic for N ≳ 10 and for Kramers pairs.
+    face = zeros(Complex{T}, n_wann, n_wann, n_kx * n_ky)
+    flat(i, j) = i + (j - 1) * n_kx
     for i in 1:n_kx, j in 1:n_ky
-        O = overlap_obstruction(U, M, bvectors, xyz_k[i, j, n_kz], xyz_k[i, j, 1], dk)
-        for k in 1:n_kz
-            ik = xyz_k[i, j, k]
-            view(U, :, :, ik) .= view(U, :, :, ik) * powm(O, tz[k])
-        end
+        face[:, :, flat(i, j)] = overlap_obstruction(U, M, bvectors, xyz_k[i, j, n_kz], xyz_k[i, j, 1], dk)
+    end
+    face, logDface = factor_det_winding(face; grid = (n_kx, n_ky))
+    Uface = log_interp ? nothing : matrix_transport(face, tz; grid = (n_kx, n_ky))
+    for i in 1:n_kx, j in 1:n_ky, k in 1:n_kz
+        base = log_interp ? powm(face[:, :, flat(i, j)], tz[k]) : Uface[:, :, flat(i, j), k]
+        ik = xyz_k[i, j, k]
+        view(U, :, :, ik) .= view(U, :, :, ik) * (det_winding_phase(logDface[flat(i, j)], tz[k], n_wann) * base)
     end
 
     compute_error(model, U)

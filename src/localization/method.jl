@@ -11,8 +11,9 @@ routes to the underlying [`parallel_transport`](@ref) algorithm.
 
 # Keyword arguments
 - `use_U`: seed from the current `model.gauges` instead of the identity.
-- `log_interp`: use logarithmic interpolation for the line/surface
-  obstruction pullbacks.
+- `log_interp`: pointwise matrix logarithm instead of the column-interpolation
+  homotopies for the edge and face obstruction pullbacks (see
+  [`parallel_transport`](@ref); not a homotopy across eigenvalue −1 crossings).
 """
 Base.@kwdef struct ParallelTransport
     use_U::Bool = false
