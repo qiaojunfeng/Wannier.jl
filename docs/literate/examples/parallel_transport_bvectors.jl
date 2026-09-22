@@ -42,6 +42,7 @@ generate a custom set of b-vectors, write them to a `nnkp` file, rerun
 # Load the package
 using Wannier
 using Wannier.Datasets
+using QuantumEspressoIO
 using WannierPlots
 
 #=
@@ -152,7 +153,7 @@ Finally, let's have a look at the band interpolation.
 
 First load the QE band structure
 =#
-kpoints_qe, E_qe = WannierIO.read_qe_band(dataset"CuBr2/outputs/qe_bands.dat");
+kpoints_qe, E_qe = QuantumEspressoIO.read_band_dat(dataset"CuBr2/outputs/qe_bands.dat");
 # the Fermi energy from scf calculation
 ef = 4.6459
 

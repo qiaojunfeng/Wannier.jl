@@ -30,6 +30,7 @@ separately.
 # Load the package
 using Wannier
 using Wannier.Datasets
+using QuantumEspressoIO
 using WannierPlots
 # For plotting band structures
 using PlotlyJS
@@ -44,7 +45,7 @@ path = "/home/jqiao/git/WannierDatasets/datasets"
 model = read_w90_with_chk("$path/TiO2/TiO2", "$path/TiO2/outputs/TiO2.chk")
 
 # Always good to check the band structure
-qe = WannierIO.read_qe_xml("$path/TiO2/outputs/qe_bands.xml");
+qe = QuantumEspressoIO.read_pw_xml("$path/TiO2/outputs/qe_bands.xml");
 kpi, w90 = read_w90_band("$path/TiO2/outputs/TiO2", model.recip_lattice);
 P = plot_band_diff(kpi, qe.eigenvalues, w90; qe.fermi_energy)
 Main.HTMLPlot(P, 500)  # hide

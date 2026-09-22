@@ -42,6 +42,7 @@ as the starting guess (computed by QE).
 # Load the packages
 using WannierIO
 using Wannier
+using QuantumEspressoIO
 using WannierPlots
 
 #=
@@ -51,7 +52,7 @@ It's always good to check band-structure-interpolation qualities
 of WFs against DFT bands.
 To do this, let's first load QE band structure
 =#
-qe = WannierIO.read_qe_xml("qe_bands.xml")
+qe = QuantumEspressoIO.read_pw_xml("qe_bands.xml")
 
 #=
 Note that I used Wannier90 generated kpath for QE bands calculation, to be
@@ -71,7 +72,7 @@ kpoint coordinates to be interpolated, using 100 points in the 1st kpath segment
 kpi = Wannier.generate_w90_kpoint_path(kpath, 100)
 
 # Now we can plot the QE bands for two spin channels
-P = plot_band_diff(kpi, qe.E_up, qe.E_dn; fermi_energy = qe.fermi_energy)
+P = plot_band_diff(kpi, qe.eigenvalues_up, qe.eigenvalues_dn; fermi_energy = qe.fermi_energy)
 Main.HTMLPlot(P, 500)  # hide
 
 #=
@@ -124,11 +125,11 @@ E_dn_projonly = interpolate(
 ).band_energy
 
 # and plot the spin-up bands compared with QE
-P = plot_band_diff(kpi, qe.E_up, E_up_projonly; fermi_energy = qe.fermi_energy)
+P = plot_band_diff(kpi, qe.eigenvalues_up, E_up_projonly; fermi_energy = qe.fermi_energy)
 Main.HTMLPlot(P, 500)  # hide
 
 # and the spin-down bands
-P = plot_band_diff(kpi, qe.E_dn, E_dn_projonly; fermi_energy = qe.fermi_energy)
+P = plot_band_diff(kpi, qe.eigenvalues_dn, E_dn_projonly; fermi_energy = qe.fermi_energy)
 Main.HTMLPlot(P, 500)  # hide
 
 #=
@@ -187,7 +188,7 @@ E_up_mlwf = interpolate(
 ).band_energy
 
 # Now the MLWF bands are very accurate, much better than projection-only
-P = plot_band_diff(kpi, qe.E_up, E_up_mlwf; fermi_energy = qe.fermi_energy)
+P = plot_band_diff(kpi, qe.eigenvalues_up, E_up_mlwf; fermi_energy = qe.fermi_energy)
 Main.HTMLPlot(P, 500)  # hide
 
 # similarly, for spin-down channel
@@ -201,7 +202,7 @@ tb_dn_mlwf = TightBindingModel(model_dn_mlwf)
 E_dn_mlwf = interpolate(
     tb_dn_mlwf, kpi, BandEnergy()
 ).band_energy
-P = plot_band_diff(kpi, qe.E_dn, E_dn_mlwf; fermi_energy = qe.fermi_energy)
+P = plot_band_diff(kpi, qe.eigenvalues_dn, E_dn_mlwf; fermi_energy = qe.fermi_energy)
 Main.HTMLPlot(P, 500)  # hide
 
 # Save the gauge into `chk` files
@@ -333,11 +334,11 @@ E_up = interpolate(tb_up, kpi, BandEnergy()).band_energy;
 E_dn = interpolate(tb_dn, kpi, BandEnergy()).band_energy;
 
 # and compare the up bands against QE
-P = plot_band_diff(kpi, qe.E_up, E_up; fermi_energy = qe.fermi_energy)
+P = plot_band_diff(kpi, qe.eigenvalues_up, E_up; fermi_energy = qe.fermi_energy)
 Main.HTMLPlot(P, 500)  # hide
 
 # and the down bands
-P = plot_band_diff(kpi, qe.E_dn, E_dn; fermi_energy = qe.fermi_energy)
+P = plot_band_diff(kpi, qe.eigenvalues_dn, E_dn; fermi_energy = qe.fermi_energy)
 Main.HTMLPlot(P, 500)  # hide
 
 # Save the gauge into `chk` files
