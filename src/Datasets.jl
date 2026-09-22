@@ -14,9 +14,6 @@ using LazyArtifacts
 
 using Artifacts
 
-# for pretty printing directory tree
-using PrintFileTree: printfiletree
-
 export list_datasets, show_dataset, @dataset_str
 
 """
@@ -31,12 +28,68 @@ function list_datasets()
 end
 
 """
-    show_dataset(name)
+    show_dataset(name; maxfiles = 30)
 
 Print the directory tree of the dataset `name`, to see which files it contains.
+
+At most `maxfiles` entries of each directory are listed; the rest are
+summarized on one line. The default is large enough to list every dataset in
+full except the `UNK` folders of wavefunction datasets, which hold hundreds of
+files. The trailing count always reports the whole tree, listed or not.
 """
-function show_dataset(name)
-    return printfiletree(Artifacts.@artifact_str(name))
+function show_dataset(name; maxfiles = 30)
+    root = Artifacts.@artifact_str(name)
+    println(name)
+    _print_tree(root, ""; maxfiles)
+    n_dirs, n_files = _count_tree(root)
+    dirs = n_dirs == 1 ? "directory" : "directories"
+    files = n_files == 1 ? "file" : "files"
+    println("\n$n_dirs $dirs, $n_files $files")
+    return nothing
+end
+
+"""Entries of `dir` in listing order, excluding hidden ones."""
+_entries(dir) = filter(!startswith("."), readdir(dir))
+
+"""Recursively count the directories and files under `dir`."""
+function _count_tree(dir)
+    n_dirs = n_files = 0
+    for entry in _entries(dir)
+        path = joinpath(dir, entry)
+        if isdir(path)
+            sub_dirs, sub_files = _count_tree(path)
+            n_dirs += 1 + sub_dirs
+            n_files += sub_files
+        else
+            n_files += 1
+        end
+    end
+    return n_dirs, n_files
+end
+
+"""
+Print the contents of `dir` as a tree, each line indented by `prefix`, listing
+at most `maxfiles` entries per directory.
+"""
+function _print_tree(dir, prefix; maxfiles)
+    entries = _entries(dir)
+    n_shown = min(length(entries), maxfiles)
+    truncated = length(entries) > n_shown
+
+    for (i, entry) in enumerate(entries[1:n_shown])
+        # the last printed line of this directory carries the closing corner
+        is_last = i == n_shown && !truncated
+        path = joinpath(dir, entry)
+        println(prefix, is_last ? "└── " : "├── ", entry, isdir(path) ? "/" : "")
+        if isdir(path)
+            _print_tree(path, prefix * (is_last ? "    " : "│   "); maxfiles)
+        end
+    end
+
+    if truncated
+        println(prefix, "└── … ", length(entries) - n_shown, " more entries")
+    end
+    return nothing
 end
 
 """

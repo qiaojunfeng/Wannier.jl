@@ -45,24 +45,19 @@ We can simply load the datasets by
 model = read_w90(dataset"Si2_valence/Si2_valence")
 
 #=
-Internally, it uses the [`read_w90`](@ref) function to read the
-`win`/`amn`/`mmn`/`eig` files, and return a [`Model`](@ref) that stores the
-matrices and parameters.
+The [`read_w90`](@ref) function read the `win`/`amn`/`mmn`/`eig` files,
+and return a [`Model`](@ref) that stores the matrices and parameters.
 
 Usually a dataset contains the following files:
 =#
-show_dataset("Si2")
+show_dataset("Si2_valence"; maxfiles = 6)
 
 #=
 !!! note
 
-    Here we are peeking at the `Si2` dataset instead of the loaded `Si_valence`
-    dataset, since the latter contains wavefunction `UNK` files, which will print
-    a large amount of distracting text.
-    Of course you can still inspect the loaded dataset files by running
-    ```julia
-    show_dataset("Si2_valence")
-    ```
+    `maxfiles` caps how many entries of each folder are listed. This dataset
+    ships 216 `UNK` wavefunction files, which would otherwise bury everything
+    else; the default of 30 is enough to list most datasets in full.
 =#
 
 # Using Julia's [artifact system](https://pkgdocs.julialang.org/v1/artifacts/),
