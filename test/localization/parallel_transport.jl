@@ -154,23 +154,17 @@ end
     @test_throws ArgumentError parallel_transport(km; tree = :spiral)
 end
 
-@testitem "parallel_transport: transport start beats random and symmetric starts on a Z2 mesh" begin
-    using LinearAlgebra, Logging, Random
+@testitem "parallel_transport: transport start leaves the symmetric saddle on a Z2 mesh" begin
+    using LinearAlgebra, Logging
     # Kane-Mele Z2 phase, time reversal the only constraint: the projection start is
-    # Θ-symmetric and localization stays on the symmetric saddle; random gauges land
-    # far above; the transport gauge reaches the Θ-broken minimum.
+    # Θ-symmetric and localization stays on the symmetric saddle; the transport gauge
+    # reaches the Θ-broken minimum. (Random starts land far above, 1.3-1.5 for two
+    # seeds, but that comparison depends on the RNG stream and the basin reached and
+    # is documented in the coarse-mesh notes rather than asserted here.)
     km, = kane_mele_symmetric_model(6; λ_v = 0.1, target = :A, group = :p1)
     ml(U) = spread(km, localize(Wannier.Model(km, km.kstencil, km.overlaps, U); max_iter = 2000, g_tol = 1.0e-6, f_tol = 0.0)).Ω
     U_pt = with_logger(NullLogger()) do
         redirect_stdout(() -> localize(ParallelTransport(; use_U = true), km), devnull)
     end
-    Ω_pt = ml(U_pt)
-    Ω_proj = ml(km.gauges)
-    rng = MersenneTwister(1)
-    U_rand = similar(km.gauges)
-    for ik in axes(U_rand, 3)
-        U_rand[:, :, ik] = Matrix(qr(randn(rng, ComplexF64, size(U_rand, 1), size(U_rand, 2))).Q)
-    end
-    Ω_rand = ml(U_rand)
-    @test Ω_pt < 0.76 < Ω_proj < 0.9 < Ω_rand        # 0.745, 0.830, 1.31
+    @test ml(U_pt) < 0.76 < ml(km.gauges) < 0.9        # 0.745 against the saddle at 0.830
 end
