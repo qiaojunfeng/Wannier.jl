@@ -1,0 +1,204 @@
+# # Constructive band-representation tests: the Kane–Mele model
+
+#=
+```@meta
+CurrentModule = Wannier
+```
+=#
+
+#=
+This tutorial reproduces the Kane–Mele rows of the constructive
+band-representation table of the paper on symmetry-adapted Wannier functions
+(SAWF) optimized on the irreducible Brillouin zone. Every number printed below
+is compared with the value shipped in the `reference/` folder of the dataset.
+No DFT data is involved: [`kane_mele_symmetric_model`](@ref) generates the
+overlaps, projections and little-group representations analytically from the
+Bloch coefficients, so this page also serves as a DFT-free regression test of
+the whole constrained pipeline.
+
+The Kane–Mele Hamiltonian with a staggered sublattice potential,
+``H = t\sum_{\langle ij\rangle} c_i^\dagger c_j + i\lambda_{SO}\sum_{\langle\langle ij\rangle\rangle}\nu_{ij} c_i^\dagger s_z c_j + \lambda_v \sum_i \xi_i c_i^\dagger c_i``
+(``t = 1``, ``\lambda_{SO} = 0.06``), is a ``\mathbb Z_2`` topological
+insulator for ``|\lambda_v| < 3\sqrt3\,\lambda_{SO} \simeq 0.31`` and a
+trivial atomic insulator beyond. Its two occupied bands are Wannierized
+against a Kramers pair of ``p_z`` orbitals on sublattice A or B, or at the
+hexagon center, under a constraint group that can be chosen as any subgroup
+of ``C_{6v} \times \Theta``. The model exposes both failure modes of a
+constructive test: an eigenvalue-detectable rejection at K, and an
+eigenvalue-invisible one when only time reversal is imposed.
+=#
+
+# ## Preparation
+using Wannier
+using Wannier.Datasets
+using LinearAlgebra
+using Printf
+using Random
+using DelimitedFiles
+
+println("Wannier.jl ", pkgversion(Wannier), ", Julia ", VERSION)
+reference = readdlm(joinpath(dataset"KaneMele_model", "reference", "tqc_table.csv"), ','; skipstart = 1)
+size(reference)
+
+#=
+## An in-memory symmetric dataset
+
+One call builds the reconstructed full-mesh [`Model`](@ref), the
+[`SymmetricModel`](@ref) with its [`SymmetryConstraint`](@ref) and the
+`isym`-style symmetry data for an ``N \times N`` mesh. Spreads are in units of
+the lattice constant squared.
+=#
+model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
+(n_kpoints(model), Wannier.n_kpoints_ibz(sm), length(isym.symops), isym.header)
+
+#=
+The reconstruction identities hold to floating-point precision; see the
+package tests for the full set. Here, the full-mesh eigenvalues rebuilt from
+the irreducible ones agree with a direct diagonalization.
+=#
+direct = Wannier.Model(TightBindingModel(KaneMeleModel(; λ_v = 0.5)), [6, 6, 1]; bands = 1:2, projections = 3:4)
+eigenvalue_mismatch(model, direct)
+
+#=
+## The table
+
+For every row of the paper's table: the pointwise feasibility verdict with
+the offending k-points, the converged SAWF spread where feasible, and the
+unconstrained MLWF spread started from a parallel-transport gauge (the
+symmetric projection is a stationary point on the symmetric manifold, so an
+optimizer started there would never break time reversal).
+
+The shipped table is used unless `WANNIER_TUTORIAL_OPTIMIZE=1` is set, in
+which case every entry is recomputed (about ten minutes).
+=#
+function klabel(k)
+    k2 = mod.(k[1:2], 1)
+    near(a, b) = all(isapprox.(a, b; atol = 1.0e-6))
+    near(k2, [0, 0]) && return "Γ"
+    (near(k2, [1 / 3, 1 / 3]) || near(k2, [2 / 3, 2 / 3])) && return "K"
+    (near(k2, [0.5, 0]) || near(k2, [0, 0.5]) || near(k2, [0.5, 0.5])) && return "M"
+    return string(round.(k2; digits = 4))
+end
+
+function mlwf_spread(model)
+    Random.seed!(20260916)
+    U0 = localize(ParallelTransport(), model)
+    U = localize(Wannier.Model(model, model.kstencil, model.overlaps, U0); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
+    return spread(model, U).Ω
+end
+
+optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
+function row(λ_v, target, group, N)
+    i = findfirst(j -> reference[j, 1] == λ_v && reference[j, 2] == string(target) && reference[j, 3] == string(group) && reference[j, 5] == N, axes(reference, 1))
+    model, sm, sc, isym = kane_mele_symmetric_model(N; λ_v, target, group)
+    report = feasibility_report(sm)
+    bad = join(unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)])), ",")
+    Ω_sawf = if !isfeasible(report)
+        NaN
+    elseif optimize
+        spread(model, localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)[1]).Ω
+    else
+        reference[i, 10]
+    end
+    Ω_mlwf = optimize ? mlwf_spread(model) : reference[i, 14]
+    return (; feasible = isfeasible(report), bad, Ω_sawf, Ω_mlwf, ref_feasible = reference[i, 8], ref_bad = reference[i, 9], ref_sawf = reference[i, 10], ref_mlwf = reference[i, 14])
+end
+
+@printf("%-4s %-6s %-5s %3s  %-14s %10s %10s   %s\n", "λ_v", "target", "group", "N", "feasible", "Ω SAWF", "Ω MLWF", "reference")
+for (λ_v, target, group, meshes) in (
+            (0.5, :B, :p3m1, (6, 12, 18, 24, 36)),
+            (0.5, :A, :p3m1, (6, 12)),
+            (0.1, :A, :p3m1, (6, 12)),
+            (0.1, :B, :p3m1, (6, 12)),
+            (0.0, :center, :p6mm, (6, 12)),
+        ), N in meshes
+    r = row(λ_v, target, group, N)
+    @printf(
+        "%-4.1f %-6s %-5s %3d  %-14s %10.4f %10.4f   %s %s / %.4f\n", λ_v, target, group, N,
+        r.feasible ? "yes" : "no @ " * r.bad, r.Ω_sawf, r.Ω_mlwf, r.ref_feasible, r.ref_bad, r.ref_sawf
+    )
+end
+
+#=
+Read the rows:
+
+- ``\lambda_v = 0.5`` (trivial), target on B: feasible everywhere, the SAWF
+  spread converges to the MLWF value (0.2816, 0.3447, 0.3660, 0.3752, 0.3824
+  for N = 6 to 36). Target on A: rejected exactly at K, where the
+  one-dimensional ``C_3`` irreps of the occupied pair belong to B.
+- ``\lambda_v = 0.1`` (``\mathbb Z_2``): both sublattice targets are rejected
+  at K, because the transition exchanged the double-group irreps of the
+  occupied pair. Eigenvalue-detectable.
+- ``\lambda_v = 0`` with the full ``C_{6v} \times \Theta``: the hexagon-center
+  pair is rejected at Γ by the parity count and accepted at M.
+
+## The false pass on K-free meshes
+
+Meshes with ``3 \nmid N`` do not sample K. The A target at
+``\lambda_v = 0.1`` then passes the pointwise test everywhere, and only the
+growth of the constrained spread with N reveals the obstruction, the analogue
+of the odd-mesh silicon test.
+=#
+for N in (4, 8, 16)
+    r = row(0.1, :A, :p3m1, N)
+    @printf("N = %2d: feasible = %-5s  Ω SAWF = %.4f  (reference %.4f)\n", N, r.feasible, r.Ω_sawf, r.ref_sawf)
+end
+
+#=
+## Time reversal alone: the eigenvalue-invisible obstruction
+
+With only ``\Theta`` imposed (`group = :p1`), the only little-group structure
+is Kramers degeneracy, and every target passes the pointwise test at every
+k-point. The constrained spread nevertheless grows without bound with the
+mesh, 0.8301, 1.0495, 1.1710, 1.2546, 1.3696 for N = 6 to 36, while the
+time-reversal-breaking MLWF started from a parallel-transport gauge converges
+to about 0.68. This is the obstruction of Soluyanov and Vanderbilt: invisible
+to the eigenvalues, exposed only by mesh refinement. The same target in the
+trivial phase converges to the MLWF value with ``\Theta`` alone, so the
+divergence is attributable to time reversal.
+=#
+@printf("%-4s %-6s %-5s %3s %10s %10s   %s\n", "λ_v", "target", "group", "N", "Ω SAWF", "Ω MLWF", "reference SAWF / MLWF")
+for (λ_v, target, group, meshes) in (
+            (0.1, :A, :p1, (6, 12, 18, 24, 36)),
+            (0.1, :A, :pm, (6, 12, 18, 24)),
+            (0.5, :B, :p1, (6, 12, 18, 24, 36)),
+        ), N in meshes
+    r = row(λ_v, target, group, N)
+    @printf("%-4.1f %-6s %-5s %3d %10.4f %10.4f   %.4f / %.4f\n", λ_v, target, group, N, r.Ω_sawf, r.Ω_mlwf, r.ref_sawf, r.ref_mlwf)
+end
+
+#=
+## Figure
+
+Constrained spread against mesh size for the three ``\Theta``-only rows and
+the trivial ``C_{3v} \times \Theta`` row, with the MLWF value of the
+topological phase as a reference line.
+=#
+using WGLMakie
+
+fig = Figure(; size = (700, 420))
+ax = Axis(fig[1, 1]; xlabel = "mesh N (N × N k-points)", ylabel = "Ω (a²)")
+for (λ_v, target, group, label, color) in (
+        (0.1, "A", "p1", "λ_v = 0.1, A, Θ only", :firebrick),
+        (0.1, "B", "p1", "λ_v = 0.1, B, Θ only", :darkorange),
+        (0.1, "A", "pm", "λ_v = 0.1, A, mirror × Θ", :purple),
+        (0.5, "B", "p1", "λ_v = 0.5, B, Θ only", :seagreen),
+        (0.5, "B", "p3m1", "λ_v = 0.5, B, C₃ᵥ × Θ", :steelblue),
+    )
+    rows = [i for i in axes(reference, 1) if reference[i, 1] == λ_v && reference[i, 2] == target && reference[i, 3] == group]
+    scatterlines!(ax, Int.(reference[rows, 5]), Float64.(reference[rows, 10]); label, color, markersize = 10)
+end
+mlwf_rows = [i for i in axes(reference, 1) if reference[i, 1] == 0.1 && reference[i, 2] == "A" && reference[i, 3] == "p1"]
+hlines!(ax, [Float64(reference[last(mlwf_rows), 14])]; color = :black, linestyle = :dash, label = "TR-broken MLWF, λ_v = 0.1")
+axislegend(ax; position = :lt)
+fig
+
+#=
+## What to take away
+
+- A target whose induced representation differs from the bands at K is
+  rejected there; a mesh that misses K passes it and the spread then grows.
+- With time reversal as the only constraint, no k-point can reject the
+  target, and only the mesh-refinement test exposes the ``\mathbb Z_2``
+  obstruction, while the trivial phase converges.
+=#

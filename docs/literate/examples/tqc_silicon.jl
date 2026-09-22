@@ -1,0 +1,201 @@
+# # Constructive band-representation tests: silicon
+
+#=
+```@meta
+CurrentModule = Wannier
+```
+=#
+
+#=
+This tutorial reproduces the silicon rows of the constructive
+band-representation table of the paper on symmetry-adapted Wannier functions
+(SAWF) optimized on the irreducible Brillouin zone. Every number printed below
+is compared with the value shipped in the `reference/` folder of the dataset.
+
+Topological quantum chemistry classifies a set of bands by whether its
+little-group irreps at the maximal k-points are those induced from
+localized orbitals at some Wyckoff position. The SAWF machinery turns that
+classification into a *constructive* test: choose a target (Wyckoff position,
+site irrep), and either the constrained localization produces the Wannier
+functions or it fails, in one of two ways. The pointwise feasibility
+condition ``m_f \le m_w \le m_b`` can be violated at a sampled k-point, which
+is eigenvalue-detectable; or it can hold everywhere on the mesh while the
+constrained spread refuses to converge with mesh refinement, which is
+eigenvalue-invisible.
+
+The four valence bands of silicon are an obstructed atomic insulator: their
+charge centers sit at the bond midpoints (Wyckoff `16c`), not on the atoms
+(`8a`). Three four-dimensional targets on meshes from ``4^3`` to ``10^3``:
+
+| target | orbital | expectation |
+|---|---|---|
+| `16c` | ``A_{1g}`` at the four bond midpoints | feasible everywhere, spread converges |
+| `8a` | ``E`` on the two atoms | infeasible at Γ |
+| `16d` | ``A_{1g}`` at the four empty ``\bar 3m`` sites | infeasible at L; passes on odd meshes, which miss L |
+=#
+
+# ## Preparation
+using Wannier
+using Wannier.Datasets
+using WannierIO: WannierIO
+using LinearAlgebra
+using Printf
+using DelimitedFiles
+
+println("Wannier.jl ", pkgversion(Wannier), ", WannierIO.jl ", pkgversion(WannierIO), ", Julia ", VERSION)
+
+root = dataset"Si2_wyckoff"
+reference_dir = joinpath(root, "reference")
+readdir(root)
+
+#=
+## Layout of the dataset
+
+The eigenvalues and overlaps on the irreducible mesh (`kN/Si2.ieig`,
+`kN/Si2.immn`) do not depend on the target; only the projections and the
+representation data do (`kN/<target>/Si2.{iamn,isym,nnkp,win}`).
+[`read_w90_ibz`](@ref) takes the two prefixes separately.
+=#
+build(mesh, target) = read_w90_ibz(
+    joinpath(root, "k$mesh", target, "Si2"); bloch_prefix = joinpath(root, "k$mesh", "Si2")
+)
+sm = build(6, "16c")
+
+#=
+## Feasibility at every irreducible k-point
+
+[`feasibility_report`](@ref) lists, per irreducible k-point and irrep, the
+multiplicities in the frozen space, the target representation and the band
+space. The `16c` target passes everywhere. The `8a` target fails at Γ: the
+band irreps ``\Gamma_1^+ \oplus \Gamma_5^+`` contain a three-dimensional
+irrep that no four-dimensional representation induced from `8a` provides.
+=#
+feasibility_report(build(6, "8a"))
+
+#=
+The `16c`- and `16d`-induced band representations differ only at L
+(``L_3^-`` against ``L_3^+``). Even meshes contain L and reject `16d` there;
+odd meshes sample Γ but neither X nor L, and `16d` passes the pointwise test
+on them.
+=#
+function klabel(k, sm)
+    # Cartesian position in units of 2π/a, modulo the reciprocal lattice (fcc)
+    c = abs.(reciprocal_lattice(sm.model) * k) .* (norm(real_lattice(sm.model)[:, 1]) * sqrt(2)) ./ (2π)
+    near(a, b) = all(isapprox.(a, b; atol = 1.0e-6))
+    s = sort(c)
+    near(s, [0, 0, 0]) && return "Γ"
+    near(s, [0.5, 0.5, 0.5]) && return "L"
+    near(s, [0, 0, 1]) && return "X"
+    near(s, [0, 0.5, 1]) && return "W"
+    return string(round.(mod.(k, 1); digits = 3))
+end
+feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)
+@printf("%-5s %-6s %-9s %-12s %s\n", "mesh", "target", "feasible", "infeasible at", "reference")
+for mesh in 4:10, target in ("16c", "8a", "16d")
+    local s = build(mesh, target)
+    report = feasibility_report(s)
+    labels = unique([klabel(k, s) for k in report.kpoints_ibz[infeasible_kpoints(report)]])
+    # print the maximal kpoints among the offenders; the 8a target also fails at generic points
+    maximal = filter(l -> !startswith(l, "["), labels)
+    row = findfirst(i -> feasibility[i, 1] == mesh && feasibility[i, 2] == target, axes(feasibility, 1))
+    @printf(
+        "%-5d %-6s %-9s %-12s %s\n", mesh, target, isfeasible(report),
+        join(maximal, ",") * (length(labels) > length(maximal) ? " +$(length(labels) - length(maximal)) generic" : ""),
+        feasibility[row, 4]
+    )
+end
+
+#=
+## Converged spreads
+
+For the feasible cases the constrained localization (Schur layout, gradient
+tolerance ``10^{-8}``) is run on every mesh. The shipped gauges make this
+page fast; set `WANNIER_TUTORIAL_OPTIMIZE=1` to re-optimize (a few minutes
+in total).
+
+The `16c` spread converges from below, 6.43 to 8.49 Å², with increments that
+shrink from 0.69 to 0.13 Å², all four spreads equal and the centers at the
+bond midpoints. The `16d` spread on the odd meshes is six times larger and
+grows with the mesh instead of saturating: the false pass of the pointwise
+test is exposed by refinement.
+=#
+spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
+optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
+function sawf_gauge(mesh, target, sm)
+    optimize && return localize(sm; max_iter = 2000, g_tol = 1.0e-8)
+    U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
+    return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
+end
+results = Dict{Tuple{Int, String}, Any}()
+@printf("%-5s %-6s %12s %12s %12s %12s\n", "mesh", "target", "Ω (Å²)", "reference", "min ω_n", "max ω_n")
+for i in axes(spreads, 1)
+    mesh, target = Int(spreads[i, 1]), String(spreads[i, 2])
+    local s = build(mesh, target)
+    U_fbz, U_ibz = sawf_gauge(mesh, target, s)
+    sp = spread(s.model, U_fbz)
+    results[(mesh, target)] = (; sm = s, U_fbz, U_ibz, sp)
+    @printf("%-5d %-6s %12.6f %12.6f %12.6f %12.6f\n", mesh, target, sp.Ω, spreads[i, 5], minimum(sp.ω), maximum(sp.ω))
+end
+
+# The `16c` centers sit at the bond midpoints, ``\tfrac18(1,1,1)`` and its
+# partners in fractional coordinates, on every mesh:
+sm10 = results[(10, "16c")].sm
+inv_lattice = inv(real_lattice(sm10.model))
+[round.(inv_lattice * r; digits = 8) for r in results[(10, "16c")].sp.r]
+
+#=
+## Real-space hopping decay
+
+The symmetrized real-space Hamiltonian on the ``9^3`` mesh makes the
+difference between a converged and an obstructed target explicit. The
+largest hopping per distance shell decays two orders of magnitude faster for
+`16c` than for `16d`.
+=#
+decay = readdlm(joinpath(reference_dir, "hopping_decay_k9.csv"), ','; skipstart = 1)
+@printf("%-6s %-10s %14s %14s\n", "target", "shell (Å)", "max |H| (meV)", "reference")
+for target in ("16c", "16d")
+    r = results[(9, target)]
+    tb = TightBindingModel(r.sm, r.U_ibz; centers = :target)
+    H = tb.operators.hamiltonian.coefficients
+    R = norm.(tb.real_space.cartesian_vectors)
+    for (lo, hi) in ((0, 5), (5, 10), (10, 15), (15, 20), (20, 25))
+        idx = findall(x -> lo <= x < hi, R)
+        isempty(idx) && continue
+        value = 1000 * maximum(maximum(abs, view(H, :, :, i)) for i in idx)
+        row = findfirst(i -> decay[i, 1] == target && decay[i, 2] == lo, axes(decay, 1))
+        @printf("%-6s %2d–%-7d %14.4f %14.4f\n", target, lo, hi, value, 1000 * decay[row, 4])
+    end
+end
+
+#=
+## Figure
+
+Spread against mesh size for the two feasible targets, and the hopping decay
+on the ``9^3`` mesh.
+=#
+using WGLMakie
+
+fig = Figure(; size = (900, 380))
+ax = Axis(fig[1, 1]; xlabel = "mesh N (N³ k-points)", ylabel = "Ω (Å²)", title = "constrained spread")
+for (target, color, marker) in (("16c", :seagreen, :circle), ("16d", :firebrick, :utriangle))
+    rows = [i for i in axes(spreads, 1) if spreads[i, 2] == target]
+    scatterlines!(ax, Int.(spreads[rows, 1]), Float64.(spreads[rows, 5]); color, marker, markersize = 12, label = "$target target")
+end
+axislegend(ax; position = :lt)
+bx = Axis(fig[1, 2]; xlabel = "|R| shell (Å)", ylabel = "max |H(R)| (meV)", yscale = log10, title = "hopping decay, 9³ mesh")
+for (target, color) in (("16c", :seagreen), ("16d", :firebrick))
+    rows = [i for i in axes(decay, 1) if decay[i, 1] == target]
+    scatterlines!(bx, (Float64.(decay[rows, 2]) .+ Float64.(decay[rows, 3])) ./ 2, 1000 .* Float64.(decay[rows, 4]); color, label = target)
+end
+axislegend(bx; position = :rt)
+fig
+
+#=
+## What to take away
+
+- A target whose induced band representation differs from the bands at a
+  maximal k-point is rejected there, provided the mesh samples that point.
+- On meshes that miss the decisive point the pointwise test passes, but the
+  constrained spread grows with refinement and the real-space Hamiltonian
+  decays slowly: the mesh-refinement test catches what the eigenvalues cannot.
+=#
