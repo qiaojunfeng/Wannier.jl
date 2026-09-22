@@ -1,4 +1,4 @@
-export parallel_transport
+export parallel_transport, plaquette_flux
 
 include("contraction.jl")
 
@@ -62,6 +62,52 @@ unwrapped determinant phase `logD_i` and interpolation parameter `t`.
 det_winding_phase(logD_i::Real, t::Real, n_col::Integer) = exp(im * logD_i * t / n_col)
 
 """
+    plaquette_flux(model, U = model.gauges) -> Array{T, 4}
+
+Non-Abelian Berry flux through every plaquette of the k-mesh, as the largest
+absolute eigenphase of the plaquette Wilson loop `O₁₂ O₂₃ O₃₄ O₄₁`, where the
+`O` are the polar factors of the bond overlaps `U(k)† M(k, b) U(k + b)` around
+the four corners. The eigenphases are gauge invariant, so `U` only needs to
+be unitary; `model.gauges` is used by default. The result is indexed
+`[i, j, k, plane]` by the plaquette's lower corner and the plane `1:3`
+(`k₂k₃`, `k₃k₁`, `k₁k₂`); a plane with a single mesh point along one of its
+directions is left at zero.
+
+Parallel transport puts the whole flux of a strip onto the bond that closes
+it (the along-line bonds are made exactly trivial), so a plaquette flux
+approaching π means the mesh cannot resolve the transported gauge: the
+frames of neighbouring lines differ by a rotation the discrete contractions
+cannot interpret. [`parallel_transport`](@ref) warns above 1 rad (Kane–Mele
+on a 6 × 6 mesh, 0.92 rad, still localizes; Bi₂Se₃ on 6³ with 1.9 rad does not).
+"""
+function plaquette_flux(model::Model{T}, U::AbstractArray{Complex{T}, 3} = model.gauges) where {T <: Real}
+    n = kgrid(model)
+    _, xyz_k = get_kpoint_mappings(kpoints(model), n)
+    M = model.overlaps
+    bvectors = model.kstencil
+    flux = zeros(T, n[1], n[2], n[3], 3)
+    for plane in 1:3
+        a, b = mod1(plane + 1, 3), mod1(plane + 2, 3)
+        (n[a] > 1 && n[b] > 1) || continue
+        da = [c == a ? 1 / n[a] : 0.0 for c in 1:3]
+        db = [c == b ? 1 / n[b] : 0.0 for c in 1:3]
+        for idx in CartesianIndices((n[1], n[2], n[3]))
+            i = collect(Tuple(idx))
+            i2 = copy(i); i2[a] = mod1(i[a] + 1, n[a])
+            i3 = copy(i2); i3[b] = mod1(i[b] + 1, n[b])
+            i4 = copy(i); i4[b] = i3[b]
+            k1, k2, k3, k4 = (xyz_k[c...] for c in (i, i2, i3, i4))
+            P = overlap_obstruction(U, M, bvectors, k1, k2, da) *
+                overlap_obstruction(U, M, bvectors, k2, k3, db) *
+                overlap_obstruction(U, M, bvectors, k3, k4, -da) *
+                overlap_obstruction(U, M, bvectors, k4, k1, -db)
+            flux[idx, plane] = maximum(abs, angle.(eigvals(P)))
+        end
+    end
+    return flux
+end
+
+"""
     parallel_transport(model::Model{T}; use_U=false, log_interp=false)
 
 Construct a continuous Bloch frame by parallel transport from the first
@@ -123,6 +169,11 @@ function parallel_transport(
     else
         U = identity_gauge(Complex{T}, n_kpts, n_wann)
     end
+
+    Φ = maximum(plaquette_flux(model, U))
+    Φ > 1 && @warn "parallel_transport: a plaquette carries a Berry flux of $(round(Φ; digits = 2)) rad; the \
+        transported gauge will not be resolved by this k-mesh (see `plaquette_flux`). Use a denser mesh, or \
+        start the localization from a projection gauge instead."
 
     # 1. propagate along kx
     @info "Filling (kx,0,0)"

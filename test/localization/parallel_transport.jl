@@ -92,3 +92,32 @@ end
         @test isapprox(ml(triv, Ut), ml(triv, triv.gauges); atol = 1.0e-6)
     end
 end
+
+@testitem "plaquette_flux: gauge invariant, small for Si, large for the 3D BHZ insulator" setup = [BHZ3D] begin
+    using Wannier.Datasets, LinearAlgebra, Logging, Random
+    model = read_w90(dataset"Si2_valence_coarse/Si2")
+    Φ = plaquette_flux(model)
+    @test size(Φ) == (Wannier.kgrid(model)..., 3)
+    @test 0 < maximum(Φ) < 1          # coarse 4-band Si mesh: 0.52 rad, still resolved
+    # gauge invariance: a random unitary per kpoint leaves the eigenphases unchanged
+    rng = MersenneTwister(1)
+    U = similar(model.gauges)
+    for ik in axes(U, 3)
+        U[:, :, ik] = model.gauges[:, :, ik] * Matrix(qr(randn(rng, ComplexF64, size(U, 2), size(U, 2))).Q)
+    end
+    @test plaquette_flux(model, U) ≈ Φ atol = 1.0e-8
+    # a 2D mesh has flux only in the k₁k₂ plane
+    # the band inversion of the Z2 phase concentrates curvature: more flux than the trivial phase
+    Φti = plaquette_flux(bhz3d(; m = -2.0))
+    @test 0.2 < maximum(Φti) < 1 && maximum(Φti) > 3 * maximum(plaquette_flux(bhz3d(; m = -4.0)))
+    km, = kane_mele_symmetric_model(6; λ_v = 0.1, target = :A, group = :p1)
+    Φkm = plaquette_flux(km)
+    @test all(iszero, Φkm[:, :, :, 1:2]) && 0.5 < maximum(Φkm[:, :, :, 3]) < 1
+    # the warning fires when a plaquette exceeds 1 rad
+    coarse = Wannier.Model(TightBindingModel(KaneMeleModel(; λ_v = 0.1)), [3, 3, 1]; bands = 1:2, projections = 3:4)
+    if maximum(plaquette_flux(coarse)) > 1
+        @test_logs (:warn, r"Berry flux") match_mode = :any redirect_stdout(devnull) do
+            parallel_transport(coarse)
+        end
+    end
+end
