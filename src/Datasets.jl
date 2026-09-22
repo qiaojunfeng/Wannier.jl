@@ -55,11 +55,11 @@ dataset"Si2/Si2.win"
 ```
 """
 macro dataset_str(s)
-    # `Artifacts.@artifact_str` locates `Artifacts.toml` relative to the file it
-    # is expanded in, so it cannot simply be re-exported: expanded at a call
-    # site it would look for the caller's `Artifacts.toml`. Evaluating it here,
-    # inside `Datasets`, pins the lookup to `Wannier.jl/Artifacts.toml`; the
-    # resulting path is spliced into the caller as a literal string.
+    # `Artifacts.@artifact_str` finds its `Artifacts.toml` from `__source__.file`,
+    # so neither re-exporting it nor forwarding it with `esc` works: both expand
+    # at the call site, and would look for the caller's `Artifacts.toml`.
+    # `@eval` resolves it against this file instead, and splices the resulting
+    # path into the caller as a literal string.
     return @eval Artifacts.@artifact_str $s
 
     # For testing purpose, use local files
