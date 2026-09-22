@@ -331,6 +331,7 @@ end
     ti = bhz3d(; m = -2.0)
     U = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), ti))
     @test_logs (:warn, r"diagonal overlaps below") match_mode = :any solve(
-        Problem(Variance(), Wannier.Model(ti, ti.kstencil, ti.overlaps, U)), OptimLBFGS(; max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)
+        Problem(Variance(), Wannier.Model(ti, ti.kstencil, ti.overlaps, U)),
+        OptimLBFGS(; max_iter = 300, g_tol = 1.0e-6, spread_tol = 0.0)   # run the full 300 iterations
     )
 end

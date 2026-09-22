@@ -58,23 +58,35 @@ iteration limits, linesearch, and history size.
 abstract type AbstractLocalizationSolver end
 
 """
-    OptimLBFGS(; f_tol=1e-7, g_tol=1e-5, max_iter=200, history_size=3,
-                linesearch=Optim.HagerZhang(), store_trace=false, show_every=0,
+    OptimLBFGS(; spread_tol=1e-6, spread_window=5, g_tol=1e-5, f_tol=0,
+                max_iter=1000, history_size=3, linesearch=Optim.HagerZhang(),
+                store_trace=false, show_every=0,
                 precondition=:none, precondition_alpha=NaN)
 
-Optim.jl LBFGS driver.
+Optim.jl LBFGS driver. The run stops when any of these holds:
 
-`f_tol` is Optim's relative objective-change criterion; it stops far from the
-minimum on slowly converging problems (Bi₂Se₃: 91.4 instead of 88.2 Å²), so
-pass `f_tol = 0` to stop on the gradient alone. `precondition = :laplacian`
-applies the [`LaplacianPreconditioner`](@ref) (Wannier90's `precond`) to the
-gradient at every iteration, for [`ULayout`](@ref) gauges; `precondition_alpha`
-overrides its screening parameter `α`, whose default is `10 Ω₀ / n_wann` with
-`Ω₀` the spread of the starting gauge.
+- the spread changed by less than `spread_tol` (Å², or the model's units) on
+  each of the last `spread_window` iterations (Wannier90's `conv_tol` /
+  `conv_window`; the window defeats a single stalled step);
+- the gradient norm is below `g_tol`;
+- Optim's relative objective-change criterion `f_tol` fires (off by default:
+  with `1e-7` it halted the Bi₂Se₃ localization at 91.4 instead of 88.2 Å²
+  after one short step, at a gradient norm of 12);
+- `max_iter` iterations were taken, or the line search failed.
+
+The stopping reason is returned in the result (`termination_reason`); a
+run that hit the iteration cap or a failed line search is not converged.
+`precondition = :laplacian` applies the [`LaplacianPreconditioner`](@ref)
+(Wannier90's `precond`) to the gradient at every iteration, for
+[`ULayout`](@ref) gauges; `precondition_alpha` overrides its screening
+parameter `α`, whose default is `10 Ω₀ / n_wann` with `Ω₀` the spread of the
+starting gauge.
 """
 struct OptimLBFGS{LS} <: AbstractLocalizationSolver
     f_tol::Float64
     g_tol::Float64
+    spread_tol::Float64
+    spread_window::Int
     max_iter::Int
     history_size::Int
     linesearch::LS
@@ -85,9 +97,11 @@ struct OptimLBFGS{LS} <: AbstractLocalizationSolver
 end
 
 function OptimLBFGS(;
-        f_tol::Real = 1.0e-7,
+        spread_tol::Real = 1.0e-6,
+        spread_window::Integer = 5,
         g_tol::Real = 1.0e-5,
-        max_iter::Integer = 200,
+        f_tol::Real = 0.0,
+        max_iter::Integer = 1000,
         history_size::Integer = 3,
         linesearch = Optim.HagerZhang(),
         store_trace::Bool = false,
@@ -96,11 +110,14 @@ function OptimLBFGS(;
         precondition_alpha::Real = NaN,
     )
     show_every >= 0 || throw(ArgumentError("show_every must be nonnegative"))
+    spread_window >= 1 || throw(ArgumentError("spread_window must be at least 1"))
     precondition in (:none, :laplacian) ||
         throw(ArgumentError("precondition must be :none or :laplacian, got $precondition"))
     return OptimLBFGS(
         Float64(f_tol),
         Float64(g_tol),
+        Float64(spread_tol),
+        Int(spread_window),
         Int(max_iter),
         Int(history_size),
         linesearch,
@@ -109,6 +126,24 @@ function OptimLBFGS(;
         precondition,
         Float64(precondition_alpha),
     )
+end
+
+"""
+Optim callback implementing the windowed spread criterion: stop (return
+`true`) once the objective changed by less than `tol` on `window` consecutive
+iterations. A `tol` of zero disables it.
+"""
+function _spread_window_callback(tol::Real, window::Integer)
+    tol > 0 || return nothing
+    previous = Ref(NaN)
+    streak = Ref(0)
+    return function (state)
+        # Optim hands the whole trace when `store_trace` is on, else the current state
+        value = (state isa AbstractVector ? last(state) : state).value
+        streak[] = abs(value - previous[]) < tol ? streak[] + 1 : 0
+        previous[] = value
+        return streak[] >= window
+    end
 end
 
 """
@@ -285,6 +320,7 @@ function _run_optim(fg!, x0, man, solver::OptimLBFGS; P = nothing)
             store_trace = solver.store_trace,
             show_trace = solver.show_every > 0,
             show_every = max(1, solver.show_every),
+            callback = _spread_window_callback(solver.spread_tol, solver.spread_window),
         ),
     )
 end
@@ -321,12 +357,17 @@ end
 _warn_nodal_gauge(model, solution) = nothing   # SpinModel / tuple solutions: per-channel check not implemented
 
 function _optim_termination_reason(opt)
+    code = Optim.termination_code(opt)
+    code == Optim.TerminationCode.Callback && return :spread_tolerance
+    code == Optim.TerminationCode.GradientNorm && return :gradient_tolerance
+    code in (Optim.TerminationCode.SmallObjectiveChange, Optim.TerminationCode.NoObjectiveChange) &&
+        return :objective_tolerance
+    code in (Optim.TerminationCode.SmallXChange, Optim.TerminationCode.NoXChange) &&
+        return :parameter_tolerance
+    code == Optim.TerminationCode.Iterations && return :iteration_limit
+    code == Optim.TerminationCode.FailedLinesearch && return :line_search_failure
     Optim.g_converged(opt) && return :gradient_tolerance
-    Optim.f_converged(opt) && return :objective_tolerance
-    Optim.x_converged(opt) && return :parameter_tolerance
     Optim.iteration_limit_reached(opt) && return :iteration_limit
-    Optim.termination_code(opt) == Optim.TerminationCode.FailedLinesearch &&
-        return :line_search_failure
     return :unknown
 end
 
@@ -357,13 +398,14 @@ function solve(prob::Problem, solver::OptimLBFGS; warmup::Bool = false)
     elapsed_seconds = (time_ns() - start_time) / 1.0e9
     solution = finalize_result(layout, Optim.minimizer(opt), model)
     _warn_nodal_gauge(model, solution)
+    reason = _optim_termination_reason(opt)
     return LocalizationResult(
         solution,
         Float64(Optim.minimum(opt)),
         Float64(Optim.g_residual(opt)),
         Optim.iterations(opt),
-        Optim.converged(opt),
-        _optim_termination_reason(opt),
+        reason in (:spread_tolerance, :gradient_tolerance),
+        reason,
         elapsed_seconds,
         _optim_trace(opt, solver.store_trace),
     )

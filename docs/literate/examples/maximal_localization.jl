@@ -120,11 +120,15 @@ Since we have very good initial guess, the spreads only decrease a little bit.
 
 !!! note
 
-    The convergence thresholds is determined by the
-    keyword arguments of [`localize`](@ref), e.g., `f_tol` for
-    the tolerance on spread, and `g_tol` for the tolerance on the
-    norm of spread gradient, etc. You can use stricter thresholds
-    to further minimize a bit the spread.
+    The convergence thresholds are the keyword arguments of
+    [`localize`](@ref) (see [`OptimLBFGS`](@ref)): by default the run stops
+    when the spread changes by less than `spread_tol = 1e-6` Å² on
+    `spread_window = 5` consecutive iterations, or when the gradient norm
+    drops below `g_tol = 1e-5`, within `max_iter = 1000` iterations. The
+    result reports which criterion fired in `termination_reason`; a run
+    that hit the iteration cap or a failed line search is not converged.
+    Stricter thresholds lower the spread a little further at a
+    disproportionate cost in iterations.
 =#
 
 #=
