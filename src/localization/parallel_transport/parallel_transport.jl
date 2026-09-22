@@ -2,6 +2,7 @@ export parallel_transport, plaquette_flux
 
 include("contraction.jl")
 include("flux_tree.jl")
+include("coulomb_gauge.jl")
 
 """
 Löwdin-orthonormalized obstruction matrix between kpoints `k1` and `k2` that are

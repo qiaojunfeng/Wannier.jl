@@ -38,8 +38,9 @@ U_fbz, U_ibz = localize(
 # Closed-form parallel-transport construction (no solver, no scalar functional)
 U = localize(ParallelTransport(), model)
 U = localize(ParallelTransport(; use_U = true, log_interp = true), model)
-# flux-adapted transport tree of the whole mesh
+# flux-adapted transport tree of the whole mesh, then one linearized Coulomb-gauge step
 U = localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), model)
+U = coulomb_gauge(model, U)
 ```
 
 Objective calls expand to
@@ -205,6 +206,7 @@ Pages   = [
     "localization/parallel_transport/parallel_transport.jl",
     "localization/parallel_transport/flux_tree.jl",
     "localization/parallel_transport/contraction.jl",
+    "localization/parallel_transport/coulomb_gauge.jl",
 ]
 ```
 

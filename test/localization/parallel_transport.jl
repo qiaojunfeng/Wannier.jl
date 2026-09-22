@@ -201,3 +201,57 @@ end
     @test torn(km, U_km) <= torn(km, U_km_layered)
     @test ml(km, U_km) < 0.76                          # leaves the Θ-saddle at 0.83
 end
+
+@testitem "coulomb_gauge: exact for one band, covariant, smooths the tree gauge" setup = [BHZ3D] begin
+    using Wannier.Datasets, LinearAlgebra, Logging, Random
+    quiet(f) = with_logger(NullLogger()) do
+        redirect_stdout(f, devnull)
+    end
+    # (a) one band: the linearization is exact and one step gives div A = 0
+    si = read_w90(dataset"Si2_valence_coarse/Si2")
+    si1 = Wannier.truncate(si, 1:1, 1:1)
+    n = Tuple(Wannier.kgrid(si1))
+    function divergence(model, U)
+        A, _ = Wannier.bond_generators(model, U)
+        D = zeros(ComplexF64, size(A, 1), size(A, 2), n...)
+        for d in 1:3, idx in CartesianIndices(n)
+            jdx = CartesianIndex(ntuple(c -> c == d ? mod1(idx[d] - 1, n[d]) : idx[c], 3))
+            D[:, :, idx] .+= A[:, :, idx, d] .- A[:, :, jdx, d]
+        end
+        return maximum(abs, D)
+    end
+    @test divergence(si1, si1.gauges) > 1
+    U1 = quiet(() -> coulomb_gauge(si1, si1.gauges))
+    @test Wannier.isunitary(U1)
+    @test divergence(si1, U1) < 1.0e-10
+    @test Wannier.connection_norm(si1, U1) < Wannier.connection_norm(si1, si1.gauges)
+    # (c) covariance under a constant unitary rotation of the gauge
+    U = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), si))
+    G = Matrix(qr(randn(MersenneTwister(3), ComplexF64, 4, 4)).Q)
+    UG = similar(U)
+    for ik in axes(U, 3)
+        UG[:, :, ik] = U[:, :, ik] * G
+    end
+    CU = quiet(() -> coulomb_gauge(si, U))
+    CUG = quiet(() -> coulomb_gauge(si, UG))
+    @test all(CUG[:, :, ik] ≈ CU[:, :, ik] * G for ik in axes(U, 3))
+    # several bands: Σ‖A‖² still decreases monotonically over the iterations
+    norms = [Wannier.connection_norm(si, quiet(() -> coulomb_gauge(si, U; iterations = it))) for it in 0:2]
+    @test issorted(norms; rev = true) && norms[1] > norms[end]
+    # (b) 3D BHZ 8^3 from the tree gauge: Σ‖A‖² and Ω decrease, no bond is left above 2 rad,
+    #     and the localization reaches the same TR-broken minimum
+    ti = bhz3d(; m = -2.0)
+    Ut = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), ti))
+    Uc = [Ut, quiet(() -> coulomb_gauge(ti, Ut)), quiet(() -> coulomb_gauge(ti, Ut; iterations = 2))]
+    @test all(Wannier.isunitary, Uc)
+    @test issorted([Wannier.connection_norm(ti, U) for U in Uc]; rev = true)
+    @test issorted([spread(ti, U).Ω for U in Uc]; rev = true)
+    @test Wannier.bond_eigenphases(ti, Uc[end])[2] == 0
+    ml(U) = spread(ti, localize(Wannier.Model(ti, ti.kstencil, ti.overlaps, U); max_iter = 3000, g_tol = 1.0e-8, f_tol = 0.0)).Ω
+    @test ml(Uc[2]) < 0.44
+    # an unresolved input (the torn comb gauge) is reported
+    U_comb = quiet(() -> localize(ParallelTransport(; use_U = true), ti))
+    @test_logs (:warn, r"not resolved") match_mode = :any redirect_stdout(devnull) do
+        coulomb_gauge(ti, U_comb)
+    end
+end
