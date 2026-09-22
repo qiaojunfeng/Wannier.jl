@@ -79,7 +79,7 @@ odd meshes sample Γ but neither X nor L, and `16d` passes the pointwise test
 on them.
 =#
 function klabel(k, sm)
-    # Cartesian position in units of 2π/a, modulo the reciprocal lattice (fcc)
+    ## Cartesian position in units of 2π/a, modulo the reciprocal lattice (fcc)
     c = abs.(reciprocal_lattice(sm.model) * k) .* (norm(real_lattice(sm.model)[:, 1]) * sqrt(2)) ./ (2π)
     near(a, b) = all(isapprox.(a, b; atol = 1.0e-6))
     s = sort(c)
@@ -95,7 +95,7 @@ for mesh in 4:10, target in ("16c", "8a", "16d")
     local s = build(mesh, target)
     report = feasibility_report(s)
     labels = unique([klabel(k, s) for k in report.kpoints_ibz[infeasible_kpoints(report)]])
-    # print the maximal kpoints among the offenders; the 8a target also fails at generic points
+    ## print the maximal kpoints among the offenders; the 8a target also fails at generic points
     maximal = filter(l -> !startswith(l, "["), labels)
     row = findfirst(i -> feasibility[i, 1] == mesh && feasibility[i, 2] == target, axes(feasibility, 1))
     @printf(
