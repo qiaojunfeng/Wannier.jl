@@ -31,9 +31,8 @@ separately.
 using Wannier
 using Wannier.Datasets
 using QuantumEspressoIO
-using WannierPlots
 # For plotting band structures
-using PlotlyJS
+using WGLMakie
 
 #=
 ## Model construction
@@ -41,14 +40,18 @@ using PlotlyJS
 We will use the [`read_w90`](@ref) function to read the
 `win`, `amn`, `mmn`, and `eig` files, and construct a [`Model`](@ref) that abstracts the calculation
 =#
-path = "/home/jqiao/git/WannierDatasets/datasets"
-model = read_w90_with_chk("$path/TiO2/TiO2", "$path/TiO2/outputs/TiO2.chk")
+model = read_w90_with_chk(dataset"TiO2/TiO2", dataset"TiO2/outputs/TiO2.chk")
 
 # Always good to check the band structure
-qe = QuantumEspressoIO.read_pw_xml("$path/TiO2/outputs/qe_bands.xml");
-kpi, w90 = read_w90_band("$path/TiO2/outputs/TiO2", model.recip_lattice);
-P = plot_band_diff(kpi, qe.eigenvalues, w90; qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+qe = QuantumEspressoIO.read_pw_xml(dataset"TiO2/outputs/qe_bands.xml");
+kpath, w90 = read_w90_band(dataset"TiO2/outputs/TiO2", reciprocal_lattice(model));
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe.eigenvalues, w90;
+    kwargs1 = (label = "QE",),
+    kwargs2 = (label = "Wannier90", linestyle = :dash),
+    qe.fermi_energy,
+)
+fig
 
 #=
 TiO$_2$ is a special case, where the default set of ``b``-vectors does not
@@ -57,7 +60,7 @@ contain 6 cubic nearest neighbors. This can be checked by
 Wannier.has_cubic_neighbors(model.kstencil)
 
 # Alternatively, one can also pass a filename of a `nnkp` file to the function
-Wannier.has_cubic_neighbors("$path/TiO2/outputs/TiO2.nnkp")
+Wannier.has_cubic_neighbors(dataset"TiO2/outputs/TiO2.nnkp")
 
 #=
 Therefore, we need to generate a special `nnkp` file containing those 6 neighbors,
@@ -67,16 +70,16 @@ parallel transport algorithm.
 The following function reads a `win` file and write a `nnkp` file containing 6
 cubic neighbors.
 =#
-Wannier.write_nnkp_cubic("TiO2_cubic.nnkp", "$path/TiO2/TiO2.win")
+Wannier.write_nnkp_cubic("TiO2_cubic.nnkp", dataset"TiO2/TiO2.win")
 
 #=
 Since the 6 neighbors are not complete bvectors, we won't be able to compute a
 proper weights for them. Therefore, we explicitly pass a `nothing` to the
 2nd argument of `read_nnkp`, to construct a `KSpaceStencil` object with zero weights.
 =#
-kstencil_cubic = read_nnkp("$path/TiO2/inputs/TiO2_cubic.nnkp", nothing)
+kstencil_cubic = read_nnkp("TiO2_cubic.nnkp", nothing)
 # And we read the overlap matrices for the cubic neighbors
-overlaps_cubic = read_mmn("$path/TiO2/TiO2_cubic.mmn")[1];
+overlaps_cubic = read_mmn(dataset"TiO2/TiO2_cubic.mmn").M;
 #=
 Finally, we can construct a special `Model` that can be used for parallel transport.
 This model will reuse the lattice, atomic positions, and gauge matrices from the
@@ -165,14 +168,14 @@ spread(model_c_test)
     valence or conduction in the `val` or `cond` folder, respectively.
 =#
 outdirs = ["val", "cond"]
-Wannier.Tools.mrwf("$path/TiO2/TiO2", indices, outdirs, "$path/TiO2/TiO2_cubic.mmn")
+Wannier.Tools.mrwf(dataset"TiO2/TiO2", indices, outdirs, dataset"TiO2/TiO2_cubic.mmn")
 
 #=
 Specifically, the returned gauge matrices `U_v` and `U_c` are written to the
 `val/TiO2_split.amn` and `cond/TiO2_split.amn` files, respectively.
 =#
-U_v = read_amn("$path/TiO2/val/TiO2_split.amn");
-U_c = read_amn("$path/TiO2/cond/TiO2_split.amn");
+U_v = read_amn(dataset"TiO2/val/TiO2_split.amn");
+U_c = read_amn(dataset"TiO2/cond/TiO2_split.amn");
 
 #=
 Now, we can call [`localize`](@ref) on the `model_v` and `model_c`, respectively.
@@ -180,8 +183,8 @@ But here as an demonstration, we run Wannier90 inside the `val` directory and
 the `cond` directory. The `chk` file contains the final Wannierized
 valence and conduction.
 =#
-U_v2 = Wannier.get_U(read_chk("$path/TiO2/outputs/val/TiO2.chk"));
-U_c2 = Wannier.get_U(read_chk("$path/TiO2/outputs/cond/TiO2.chk"));
+U_v2 = WannierIO.gauge_matrices(read_chk(dataset"TiO2/outputs/val/TiO2.chk"));
+U_c2 = WannierIO.gauge_matrices(read_chk(dataset"TiO2/outputs/cond/TiO2.chk"));
 
 #=
 Note that since each run of [`mrwf`](@ref) might give different gauge matrices,
@@ -191,7 +194,7 @@ model_v = transform_gauge(model, U_v);
 spread(model_v, U_v2)
 
 # here is the Wannier90 `wout`
-open("$path/TiO2/outputs/val/TiO2.wout") do io
+open(dataset"TiO2/outputs/val/TiO2.wout") do io
     print(join(readlines(io)[(end - 52):(end - 30)], "\n"))
 end
 
@@ -200,7 +203,7 @@ model_c = transform_gauge(model, U_c);
 spread(model_c, U_c2)
 
 # here is the Wannier90 `wout`
-open("$path/TiO2/outputs/cond/TiO2.wout") do io
+open(dataset"TiO2/outputs/cond/TiO2.wout") do io
     print(join(readlines(io)[(end - 48):(end - 30)], "\n"))
 end
 
@@ -227,10 +230,10 @@ i.e., from 26 Bloch states to 10 conduction MLWFs.
 If you prefer to work with the W90's `u.mat` files, you can read them through
 [`read_u_mat`](@ref) function, and they should be identical to that from `chk` files
 =#
-U_v2_test = WannierIO.read_u_mat("$path/TiO2/outputs/val/TiO2_u.mat")[1];
+U_v2_test = WannierIO.read_u_mat(dataset"TiO2/outputs/val/TiO2_u.mat")[1];
 U_v2_test ≈ U_v2
 # similarly for conduction
-U_c2_test = WannierIO.read_u_mat("$path/TiO2/outputs/cond/TiO2_u.mat")[1];
+U_c2_test = WannierIO.read_u_mat(dataset"TiO2/outputs/cond/TiO2_u.mat")[1];
 U_c2_test ≈ U_c2
 
 #=
@@ -252,7 +255,7 @@ spread(model, U_tot)
     into one block-diagonal matrix `TiO2_mrwf.amn`, that maps from the
     valence+conduction `mmn/eig` files directly to the final MRWFs.
 =#
-outdirs = ["$path/TiO2/val", "$path/TiO2/cond"];
+outdirs = ["val", "cond"];
 Utot_test = Wannier.Tools.merge_gauge("TiO2", outdirs);
 Utot_test ≈ U_tot
 # and the file header contains a hint for this
@@ -274,11 +277,25 @@ should be combined together.
 
 Finally, let's compare band structures as sanity check.
 =#
-w90_v = read_w90_band("$path/TiO2/outputs/val/TiO2", model_v.recip_lattice)[2];
-P = plot_band_diff(kpi, w90, w90_v; qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+w90_v = read_w90_band(
+    dataset"TiO2/outputs/val/TiO2", reciprocal_lattice(model_v)
+)[2];
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, w90, w90_v;
+    kwargs1 = (label = "val+cond",),
+    kwargs2 = (label = "valence", linestyle = :dash),
+    qe.fermi_energy,
+)
+fig
 
 # and conduction,
-w90_c = read_w90_band("$path/TiO2/outputs/cond/TiO2", model_c.recip_lattice)[2];
-P = plot_band_diff(kpi, w90, w90_c; qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+w90_c = read_w90_band(
+    dataset"TiO2/outputs/cond/TiO2", reciprocal_lattice(model_c)
+)[2];
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, w90, w90_c;
+    kwargs1 = (label = "val+cond",),
+    kwargs2 = (label = "conduction", linestyle = :dash),
+    qe.fermi_energy,
+)
+fig
