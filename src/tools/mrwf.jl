@@ -131,9 +131,10 @@ function mrwf(
         M_cubic = mmn.M
         kpb_k_cubic = mmn.kpb_k
         kpb_G_cubic = mmn.kpb_G
-        nbvecs = length(kpb_k_cubic[1])
+        # `kpb_k` is a dense `n_bvectors × n_kpoints` matrix, see `WannierIO.Mmn`
+        nbvecs = size(kpb_k_cubic, 1)
         (nbvecs == 6) || error("number of b-vectors in mmn_cubic must be 6")
-        (length(kpb_k_cubic) == n_kpoints(model)) || error(
+        (size(kpb_k_cubic, 2) == n_kpoints(model)) || error(
             "number of kpoints in mmn_cubic must match the number of kpoints in model"
         )
         bvectors = Wannier.get_bvectors(
@@ -287,11 +288,9 @@ function merge_gauge(Usplits::AbstractVector, Umaxlocs::AbstractVector)
         =#
         Wannier.merge_gauge(Usplit, Umaxloc)
     end
-    Utot = map(zip(Us...)) do Uks
-        # Concatenate along the n_wannier indices, at each kpoint
-        reduce(hcat, Uks)
-    end
-    return Utot
+    # Concatenate along the n_wannier index, i.e. dimension 2 of the dense
+    # `n_bands × n_wannier × n_kpoints` gauge arrays
+    return cat(Us...; dims = 2)
 end
 
 """
