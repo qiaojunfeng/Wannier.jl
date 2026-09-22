@@ -38,6 +38,8 @@ U_fbz, U_ibz = localize(
 # Closed-form parallel-transport construction (no solver, no scalar functional)
 U = localize(ParallelTransport(), model)
 U = localize(ParallelTransport(; use_U = true, log_interp = true), model)
+# flux-adapted transport tree of the whole mesh
+U = localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), model)
 ```
 
 Objective calls expand to
@@ -201,6 +203,7 @@ Wannier.center_covariance_residual
 Modules = [Wannier]
 Pages   = [
     "localization/parallel_transport/parallel_transport.jl",
+    "localization/parallel_transport/flux_tree.jl",
     "localization/parallel_transport/contraction.jl",
 ]
 ```

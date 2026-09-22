@@ -1,6 +1,7 @@
 export parallel_transport, plaquette_flux
 
 include("contraction.jl")
+include("flux_tree.jl")
 
 """
 Löwdin-orthonormalized obstruction matrix between kpoints `k1` and `k2` that are
@@ -163,6 +164,47 @@ function _transport_face_comb!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
 end
 
 """
+Spanning tree of the open `n_a × n_b` rectangle whose faces are the interior
+plaquettes `Φbox[a, b]` (`(n_a - 1) × (n_b - 1)`, indexed by the lower corner)
+plus the outer face, as the planar complement of the dual spanning tree grown
+from the plaquette `root` by Prim's rule "attach the adjacent face of largest
+flux" (the outer face last). Returns the primal tree bonds `(:h, a, b)` joining
+`(a, b)–(a+1, b)` and `(:v, a, b)` joining `(a, b)–(a, b+1)`.
+"""
+function _face_dual_tree(Φbox::AbstractMatrix, root::NTuple{2, Int})
+    nfa, nfb = size(Φbox)
+    n_a, n_b = nfa + 1, nfb + 1
+    face(a, b) = (1 <= a <= nfa && 1 <= b <= nfb) ? a + (b - 1) * nfa : nfa * nfb + 1
+    outer = nfa * nfb + 1
+    flux(f) = f == outer ? -Inf : Φbox[(f - 1) % nfa + 1, (f - 1) ÷ nfa + 1]
+    # interior bonds: (:h, a, b) separates faces (a, b-1) | (a, b); (:v, a, b) separates (a-1, b) | (a, b)
+    bonds = Tuple{Symbol, Int, Int, Int, Int}[]
+    for a in 1:(n_a - 1), b in 1:n_b
+        push!(bonds, (:h, a, b, face(a, b - 1), face(a, b)))
+    end
+    for a in 1:n_a, b in 1:(n_b - 1)
+        push!(bonds, (:v, a, b, face(a - 1, b), face(a, b)))
+    end
+    intree = falses(outer)
+    intree[face(root...)] = true
+    dual = falses(length(bonds))
+    for _ in 1:(outer - 1)
+        best, bestflux = 0, -Inf
+        for (ib, bond) in enumerate(bonds)
+            f1, f2 = bond[4], bond[5]
+            xor(intree[f1], intree[f2]) || continue
+            f = intree[f1] ? f2 : f1
+            if flux(f) > bestflux || best == 0
+                best, bestflux = ib, flux(f)
+            end
+        end
+        dual[best] = true
+        intree[bonds[best][4]] = intree[bonds[best][5]] = true
+    end
+    return [(kind, a, b) for (ib, (kind, a, b, _, _)) in enumerate(bonds) if !dual[ib]]
+end
+
+"""
 Flux-adapted spanning tree on the `k3 = 0` face (Algorithm A of the
 coarse-mesh notes). The torus face is cut open into a rectangle whose seams
 are placed so that the plaquette of largest [`plaquette_flux`](@ref) sits at
@@ -195,43 +237,13 @@ function _transport_face_flux!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
     mj(b) = mod1(b + jh - bh, n_ky)
     at(a, b) = xyz_k[mi(a), mj(b), 1]
 
-    # 2. faces of the open rectangle: interior plaquettes (a, b) and the outer face
-    nfa, nfb = n_kx - 1, n_ky - 1
-    face(a, b) = (1 <= a <= nfa && 1 <= b <= nfb) ? a + (b - 1) * nfa : nfa * nfb + 1
-    outer = nfa * nfb + 1
-    flux(f) = f == outer ? -Inf : Φ[mi((f - 1) % nfa + 1), mj((f - 1) ÷ nfa + 1)]
-    # interior bonds: (:h, a, b) joins (a, b)–(a+1, b) and separates faces (a, b-1) | (a, b);
-    #                 (:v, a, b) joins (a, b)–(a, b+1) and separates faces (a-1, b) | (a, b)
-    bonds = Tuple{Symbol, Int, Int, Int, Int}[]
-    for a in 1:(n_kx - 1), b in 1:n_ky
-        push!(bonds, (:h, a, b, face(a, b - 1), face(a, b)))
-    end
-    for a in 1:n_kx, b in 1:(n_ky - 1)
-        push!(bonds, (:v, a, b, face(a - 1, b), face(a, b)))
-    end
-    # dual spanning tree by Prim's rule on the faces
-    intree = falses(outer)
-    intree[face(ah, bh)] = true
-    dual = falses(length(bonds))
-    for _ in 1:(outer - 1)
-        best, bestflux = 0, -Inf
-        for (ib, bond) in enumerate(bonds)
-            f1, f2 = bond[4], bond[5]
-            xor(intree[f1], intree[f2]) || continue
-            f = intree[f1] ? f2 : f1
-            if flux(f) > bestflux || best == 0
-                best, bestflux = ib, flux(f)
-            end
-        end
-        dual[best] = true
-        intree[bonds[best][4]] = intree[bonds[best][5]] = true
-    end
-
-    # 3. primal tree = complement; breadth-first transport from the hot corner
+    # 2.–3. dual spanning tree of the faces, primal tree = complement, breadth-first
+    #       transport from the hot corner
+    Φbox = [Φ[mi(a), mj(b)] for a in 1:(n_kx - 1), b in 1:(n_ky - 1)]
+    tree_bonds = _face_dual_tree(Φbox, (ah, bh))
     neighbours = [Tuple{Int, Int, Vector{Float64}}[] for _ in 1:n_kx, _ in 1:n_ky]
     dkx, dky = [1 / n_kx, 0.0, 0.0], [0.0, 1 / n_ky, 0.0]
-    for (ib, (kind, a, b, _, _)) in enumerate(bonds)
-        dual[ib] && continue
+    for (kind, a, b) in tree_bonds
         if kind === :h
             push!(neighbours[a, b], (a + 1, b, dkx)); push!(neighbours[a + 1, b], (a, b, -dkx))
         else
@@ -279,7 +291,7 @@ function _transport_face_flux!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
 end
 
 """
-    parallel_transport(model::Model{T}; use_U=false, log_interp=false, tree=:comb)
+    parallel_transport(model::Model{T}; use_U=false, log_interp=false, tree=:comb, flux_weight=3.0)
 
 Construct a continuous Bloch frame by parallel transport from the first
 kpoint along `k1`, then `k2`, then `k3` (`tree = :comb`), or along a
@@ -294,6 +306,11 @@ obstructions (loops in U(N)) by the column-interpolation 1-homotopy
 face first ([`factor_det_winding`](@ref)); nonzero windings are the Chern
 numbers and are reported with `@warn`, as is a phase jump above π between
 neighbouring points (a mesh too coarse to resolve the obstruction).
+
+With `tree = :flux_adapted_3d` (recommended) the whole mesh is transported
+along one flux-adapted spanning tree of the open cube and the three torus
+seams are each contracted by one face 2-homotopy (`_transport_cube_flux!`),
+which replaces the corner/edge/face sequence.
 
 Assumptions:
 - the kpoints are contained in a `N1 * N2 * N3` cartesian grid
@@ -311,7 +328,20 @@ not a smooth one, and is meant as the start of a maximal localization.
   transports the `k3 = 0` face along a spanning tree whose fundamental cycles
   enclose little flux, built from the plaquette-flux map, so the bond
   rotations are set by the local curvature; the non-contractible holonomies
-  are spread by the same homotopies as for the comb.
+  are spread by the same homotopies as for the comb. `:flux_adapted_3d` does
+  the same on the whole cube (the layered `:flux_adapted` still transports
+  the third direction as a comb): a Dijkstra shortest-path tree with bond cost
+  `1 + flux_weight · Φ` avoids the hot plaquettes in all three planes, and
+  the seam faces `k_d = 1`, `d = 1, 2, 3`, are contracted one after another by
+  the torus 2-homotopy with the coordinate along `d` as parameter. On the
+  3D BHZ model this leaves no torn bond where the layered tree leaves 10 of
+  1536 (8³) and the comb 36; see the coarse-mesh notes.
+- `flux_weight`: the weight α of the bond cost `1 + α·Φ_bond` of
+  `:flux_adapted_3d`, where `Φ_bond` is the largest [`plaquette_flux`](@ref)
+  of the plaquettes containing the bond. `α = 0` is a breadth-first tree
+  from the hot corner; `α ≈ 3` makes a bond next to a plaquette of 1 rad as
+  expensive as four cold bonds, which is enough to route the tree around the
+  hot region without lengthening every path.
 - `log_interp`: contract the edge and face obstructions by a pointwise
   matrix logarithm instead of the homotopies. It is not a homotopy when an
   eigenvalue of the obstruction crosses −1 between neighbouring points,
@@ -320,6 +350,7 @@ not a smooth one, and is meant as the start of a maximal localization.
 """
 function parallel_transport(
         model::Model{T}; use_U::Bool = false, log_interp::Bool = false, tree::Symbol = :comb,
+        flux_weight::Real = 3.0,
     ) where {T <: Real}
     if log_interp
         println("log interpolation")
@@ -356,13 +387,20 @@ function parallel_transport(
         `plaquette_flux`). Use `tree = :flux_adapted`, a denser mesh, or start the localization from a \
         projection gauge instead."
 
+    # the full 3D tree handles the cube and its three seams by itself
+    if tree === :flux_adapted_3d
+        _transport_cube_flux!(U, model, xyz_k, (tx, ty, tz), log_interp, flux_weight)
+        compute_error(model, U)
+        return U, nothing
+    end
+
     # 1.–2. the k3 = 0 face: comb (GLS) or flux-adapted tree, then the face seams
     if tree === :comb
         _transport_face_comb!(U, model, xyz_k, tx, ty, log_interp)
     elseif tree === :flux_adapted
         _transport_face_flux!(U, model, xyz_k, tx, ty, log_interp)
     else
-        throw(ArgumentError("tree must be :comb or :flux_adapted, got $tree"))
+        throw(ArgumentError("tree must be :comb, :flux_adapted or :flux_adapted_3d, got $tree"))
     end
 
     # 3. Propagate along the third dimension

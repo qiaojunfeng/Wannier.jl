@@ -43,6 +43,6 @@ function localize(
 end
 
 function localize(pt::ParallelTransport, model::Model; kwargs...)
-    U, _ = parallel_transport(model; use_U = pt.use_U, log_interp = pt.log_interp, tree = pt.tree)
+    U, _ = parallel_transport(model; use_U = pt.use_U, log_interp = pt.log_interp, tree = pt.tree, flux_weight = pt.flux_weight)
     return U
 end

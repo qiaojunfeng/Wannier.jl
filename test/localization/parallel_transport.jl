@@ -4,7 +4,7 @@
     # strong Z2 topological insulator for 1 < |m/t| < 3, trivial for |m/t| > 3.
     using Wannier, LinearAlgebra
     export bhz3d
-    function bhz3d(; m = -2.0, t = 1.0, A = 1.0)
+    function bhz3d(; m = -2.0, t = 1.0, A = 1.0, N = 8)
         V3 = Wannier.Vec3
         σ = (ComplexF64[0 1; 1 0], ComplexF64[0 -im; im 0], ComplexF64[1 0; 0 -1])
         Γ0 = kron(ComplexF64[1 0; 0 -1], Matrix{ComplexF64}(I, 2, 2))
@@ -16,7 +16,7 @@
             hop[-e] = (t / 2) * Γ0 - (A / (2im)) * Γ[i]
         end
         tb = TightBindingModel(Matrix{Float64}(I, 3, 3), fill(V3(0.0, 0.0, 0.0), 4), hop)
-        return Wannier.Model(tb, [8, 8, 8]; bands = 1:2, projections = 1:2)
+        return Wannier.Model(tb, [N, N, N]; bands = 1:2, projections = 1:2)
     end
 end
 
@@ -167,4 +167,37 @@ end
         redirect_stdout(() -> localize(ParallelTransport(; use_U = true), km), devnull)
     end
     @test ml(U_pt) < 0.76 < ml(km.gauges) < 0.9        # 0.745 against the saddle at 0.830
+end
+
+@testitem "parallel_transport: 3D flux-adapted tree with three seam 2-homotopies" setup = [BHZ3D] begin
+    using LinearAlgebra, Logging
+    torn(model, U) = Wannier.bond_eigenphases(model, U)[2]
+    quiet(f) = with_logger(NullLogger()) do
+        redirect_stdout(f, devnull)
+    end
+    ml(model, U) = spread(model, localize(Wannier.Model(model, model.kstencil, model.overlaps, U); max_iter = 3000, g_tol = 1.0e-8, f_tol = 0.0)).Ω
+    ti = bhz3d(; m = -2.0)   # 8^3 strong TI
+    U_layered = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted), ti))
+    U_3d = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), ti))
+    @test Wannier.isunitary(U_3d)
+    @test torn(ti, U_3d) <= torn(ti, U_layered)       # 0 against 10 bonds of 1536
+    @test ml(ti, U_3d) < 0.44                          # the TR-broken minimum
+    # the cube tree is a different gauge from the layered one, not a relabelling
+    @test !(U_3d ≈ U_layered)
+    # a coarse mesh: the comb start strands the localization at 1.08, the cube tree does not
+    ti4 = bhz3d(; m = -2.0, N = 4)
+    U4 = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), ti4))
+    @test Wannier.isunitary(U4)
+    @test ml(ti4, U4) < 0.44
+    # trivial phase: same atomic-limit MLWF as from the comb and the projection
+    triv = bhz3d(; m = -4.0)
+    Ut = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), triv))
+    @test isapprox(ml(triv, Ut), ml(triv, triv.gauges); atol = 1.0e-6)
+    # a single-plane mesh: seam k3 is skipped and the construction is the 2D one
+    km, = kane_mele_symmetric_model(6; λ_v = 0.1, target = :A, group = :p1)
+    U_km = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), km))
+    @test Wannier.isunitary(U_km)
+    U_km_layered = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted), km))
+    @test torn(km, U_km) <= torn(km, U_km_layered)
+    @test ml(km, U_km) < 0.76                          # leaves the Θ-saddle at 0.83
 end
