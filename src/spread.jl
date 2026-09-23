@@ -323,22 +323,22 @@ function Base.show(io::IO, ::MIME"text/plain", Ω::Spread)
                 i, Ω.r[i]..., Ω.ω[i], Ω.ωc[i], Ω.ωt[i],
             )
         end
-        @printf(io, "Sum spread: Ωt = Ω + Ωc, Ω = ΩI + Ωtilde, Ωtilde = ΩOD + ΩD\n")
+        @printf(io, "Sum spread: Ωt = Ω + Ωc, Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD\n")
         @printf(io, "   Ωt  = %11.5f\n", Ω.Ωt)
         @printf(io, "   Ωc  = %11.5f\n", Ω.Ωc)
         @printf(io, "   Ω   = %11.5f\n", Ω.Ω)
         @printf(io, "   ΩI  = %11.5f\n", Ω.ΩI)
         @printf(io, "   ΩOD = %11.5f\n", Ω.ΩOD)
         @printf(io, "   ΩD  = %11.5f\n", Ω.ΩD)
-        return @printf(io, "   Ωtilde   = %11.5f", Ω.Ωtilde)
+        return @printf(io, "   Ω̃  = %11.5f", Ω.Ωtilde)
     else
         println(io, "  WF     center [rx, ry, rz]/Å              spread/Å²")
         for i in 1:n_wann
             @printf(io, "%4d %11.5f %11.5f %11.5f %11.5f\n", i, Ω.r[i]..., Ω.ω[i])
         end
-        @printf(io, "Sum spread: Ω = ΩI + Ωtilde, Ωtilde = ΩOD + ΩD\n")
+        @printf(io, "Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD\n")
         @printf(io, "   ΩI  = %11.5f\n", Ω.ΩI)
-        @printf(io, "   Ωtilde   = %11.5f\n", Ω.Ωtilde)
+        @printf(io, "   Ω̃   = %11.5f\n", Ω.Ωtilde)
         @printf(io, "   ΩOD = %11.5f\n", Ω.ΩOD)
         @printf(io, "   ΩD  = %11.5f\n", Ω.ΩD)
         return @printf(io, "   Ω   = %11.5f\n", Ω.Ω)
