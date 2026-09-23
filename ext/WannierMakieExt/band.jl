@@ -46,6 +46,12 @@ end
 @recipe BandPlot (kpath, eigenvals) begin
     shared_bandplot_attributes()...
 
+    "Irrep labels to draw next to the bands at the special kpoints, a `PathIrreps` of `path_irreps` on the same path"
+    irreps = nothing
+
+    "Font size of the irrep labels"
+    fontsize_irreps = 9
+
     Makie.mixin_generic_plot_attributes()...
 end
 
@@ -123,6 +129,27 @@ function Makie.plot!(
         lines!(p, p.x[], bs; kwargs...)
     end
 
+    isnothing(p.irreps[]) || draw_irreps!(p, p.irreps[])
+    return p
+end
+
+# one label per multiplet at the special kpoints, right of the kpoint (left at
+# the end of the path), at the multiplet energy
+function draw_irreps!(p, irreps::Wannier.PathIrreps)
+    length(irreps.kpoints) == p.nkpts[] ||
+        error("irreps has $(length(irreps.kpoints)) kpoints, the path $(p.nkpts[])")
+    shift = p.shift_fermi[] && !isnothing(p.fermi_energy[]) ? p.fermi_energy[] : 0.0
+    positions, labels, aligns = Point2f[], String[], Tuple{Symbol, Symbol}[]
+    for (ik, multiplets) in enumerate(irreps.multiplets)
+        irreps.free_parameters[ik] == 0 || continue
+        for m in multiplets
+            isempty(m.irreps) && continue
+            push!(positions, Point2f(p.x[][ik], m.energy - shift))
+            push!(labels, Wannier._irrep_string(m.irreps))
+            push!(aligns, (ik == p.nkpts[] ? :right : :left, :bottom))
+        end
+    end
+    isempty(labels) || text!(p, positions; text = labels, align = aligns, fontsize = p.fontsize_irreps[])
     return p
 end
 
