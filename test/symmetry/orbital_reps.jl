@@ -193,3 +193,28 @@ end
     @test snap_centers([[0.20001, 0.0, 0.0]], [Vec3(0.0, 0.0, 0.0)]; denominators = (5,)) == [Vec3(0.2, 0.0, 0.0)]
     @test snap_centers([[0.20001, 0.0, 0.0]], [Vec3(0.0, 0.0, 0.0)]) == [Vec3(0.20001, 0.0, 0.0)]
 end
+
+@testitem "orbital representations share the SU(2) sign choice of the little-group matrices" begin
+    using WannierIO, Wannier.Datasets, LinearAlgebra
+    # ZrSiS (P4/nmm) is a group where the sign choice u(R) of the .isym and
+    # U(R⁻¹)† of the stored-inverse element differ by a pattern that is not a
+    # one-dimensional character, so the two give different factor systems:
+    # d, the standardized D and the analytic D must all follow the one of u
+    prefix = joinpath(dataset"ZrSiS_soc", "ZrSiS")
+    isym = read_isym(prefix * ".isym")
+    nnkp = read_nnkp(prefix * ".nnkp")
+    ops = isym.symops
+    unitary = [i for (i, o) in enumerate(ops) if !o.time_reversal]
+    product(a, b) = findfirst(c -> ops[c].W == ops[a].W * ops[b].W, unitary)
+    # σ(a, b) with u(a) u(b) = σ u(ab): the factor system of the sign choice u
+    σ(a, b) = round(Int, real(tr(ops[a].u * ops[b].u * ops[unitary[product(a, b)]].u')) / 2)
+    other = Dict(i => Wannier._spin_rotation(transpose(Wannier._cartesian_rotation(ops[i].W, nnkp["lattice"])))' for i in unitary)
+    σ_other(a, b) = round(Int, real(tr(other[a] * other[b] * other[unitary[product(a, b)]]')) / 2)
+    @test any(σ(a, b) != σ_other(a, b) for a in unitary, b in unitary)
+    mapping = WannierIO.build_mapping_ik_isym(isym.littlegroup_reps; nkpts_ibz = isym.nkpts_ibz, n_symops = isym.n_symops)
+    d(a) = Matrix(isym.littlegroup_reps[mapping[1][a]].d)      # Γ: no translation phases
+    analytic = Wannier.orbital_reps(nnkp, ops)
+    for M in (d, a -> Matrix(isym.orbital_reps[a].D), a -> Matrix(analytic[a].D))
+        @test all(norm(M(a) * M(b) - σ(a, b) * M(unitary[product(a, b)])) < 1.0e-4 * size(M(a), 1) for a in unitary, b in unitary)
+    end
+end
