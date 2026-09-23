@@ -36,5 +36,6 @@ include("setting.jl")
 include("irreps.jl")
 include("decomposition.jl")
 include("projections.jl")
+include("path_irreps.jl")
 
 end

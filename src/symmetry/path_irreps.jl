@@ -1,0 +1,168 @@
+export PathIrreps, CompatibilityViolation, path_irreps
+
+# -----------------------------------------------------------------------------
+# Irrep labels of interpolated bands along a k path, in BCS labels.
+#
+# Result types and the documented entry point; the method lives in the
+# `WannierCrystallineExt` package extension (ext/WannierCrystallineExt/
+# path_irreps.jl, whose header derives the Bloch-sum phase convention). The
+# setting convention is that of src/symmetry/band_representations.jl:
+# x_std = P x + p, k_user = Pᵀ k_std. Multiplets reuse [`IrrepMultiplet`](@ref).
+# -----------------------------------------------------------------------------
+
+"""
+    CompatibilityViolation
+
+A pair of neighboring kpoints of a [`PathIrreps`](@ref) whose labels break a
+compatibility relation: the irreps `expected` by subducing the labels of the
+higher-symmetry kpoint `kpoint_indices[1]` onto the little group of its path
+neighbor `kpoint_indices[2]` differ from the labels `found` there, summed over
+the band window `bands` (the smallest window that is a union of multiplets at
+both kpoints). Both are `label => multiplicity` pairs in the labels of the
+neighbor.
+"""
+struct CompatibilityViolation
+    kpoint_indices::Tuple{Int, Int}
+    bands::UnitRange{Int}
+    expected::Vector{Pair{String, Int}}
+    found::Vector{Pair{String, Int}}
+end
+
+"""
+    PathIrreps
+
+Irrep labels of the bands of a tight-binding model along a k path, in the
+BCS labels of the standard setting `setting`, returned by
+[`path_irreps`](@ref).
+
+# Fields
+- `setting`: the [`StandardSetting`](@ref) that fixes the labels.
+- `time_reversal`: whether the labels are time-reversal coreps.
+- `bands`: the band window that was labeled.
+- `kpoints`: the kpoints of the path, fractional in the user's reciprocal basis.
+- `klabels`: the BCS label of the k manifold of every kpoint: a special
+  point (`"Γ"`, `"X"`), a line (`"Δ"`, `"Λ"`), a plane, or the general
+  position (`"Ω"`, whose only irrep is the trivial `Ω₁`).
+- `free_parameters`: the number of free parameters of that manifold, 0 for a
+  special point, 1 for a line, 2 for a plane, 3 for the general position.
+- `multiplets`: per kpoint, the degenerate multiplets overlapping `bands`
+  with their energies and irreps as `label => multiplicity` pairs. A
+  multiplet whose multiplicities are not integers within `atol_multiplicity`
+  keeps empty `irreps` (unlabeled); its characters are those of a model that
+  breaks the symmetry.
+- `residuals`: per kpoint, the Hamiltonian covariance residual
+  ``\\max_ĥ \\lVert D̃(ĥ,k) H(k) - H(k) D̃(ĥ,k) \\rVert_F`` (eV) over the
+  unitary little group: zero to rounding for a model closed under its
+  symmetry.
+- `violations`: the [`CompatibilityViolation`](@ref)s found along the path.
+"""
+struct PathIrreps
+    setting::StandardSetting
+    time_reversal::Bool
+    bands::UnitRange{Int}
+    kpoints::Vector{Vec3{Float64}}
+    klabels::Vector{String}
+    free_parameters::Vector{Int}
+    multiplets::Vector{Vector{IrrepMultiplet}}
+    residuals::Vector{Float64}
+    violations::Vector{CompatibilityViolation}
+end
+
+_multiplet_string(m::IrrepMultiplet) = isempty(m.irreps) ? "?" : _irrep_string(m.irreps)
+
+function Base.show(io::IO, r::PathIrreps)
+    special = unique(r.klabels[i] for i in eachindex(r.klabels) if r.free_parameters[i] == 0)
+    return print(
+        io, "PathIrreps(", length(r.kpoints), " kpoints, ", length(r.bands), " bands, special: ",
+        join(special, ", "), ", ", length(r.violations), " compatibility violations)"
+    )
+end
+
+function Base.show(io::IO, ::MIME"text/plain", r::PathIrreps)
+    println(
+        io, "PathIrreps: bands ", r.bands, " on ", length(r.kpoints), " kpoints, space group ",
+        r.setting.space_group_number, " (", r.setting.international_symbol, ")",
+        r.time_reversal ? ", time-reversal coreps" : ""
+    )
+    # runs of consecutive kpoints with the same manifold and label sequence
+    i = 1
+    while i <= length(r.kpoints)
+        row = join(_multiplet_string.(r.multiplets[i]), " ")
+        j = i
+        while j < length(r.kpoints) && r.free_parameters[i] > 0 && r.klabels[j + 1] == r.klabels[i] &&
+                join(_multiplet_string.(r.multiplets[j + 1]), " ") == row
+            j += 1
+        end
+        span = i == j ? string(i) : "$(i)–$(j)"
+        @printf(io, "  %-3s k %-9s (%7.4f %7.4f %7.4f) : %s\n", r.klabels[i], span, r.kpoints[i]..., row)
+        i = j + 1
+    end
+    @printf(io, "  max Hamiltonian covariance residual %.1e eV\n", maximum(r.residuals; init = 0.0))
+    if isempty(r.violations)
+        print(io, "  compatibility relations: satisfied")
+    else
+        print(io, "  compatibility violations: ", length(r.violations))
+        for v in first(r.violations, 10)
+            a, b = v.kpoint_indices
+            print(
+                io, "\n    ", r.klabels[a], " k", a, " → ", r.klabels[b], " k", b, ", bands ", v.bands,
+                ": expected ", _irrep_string(v.expected), ", found ", _irrep_string(v.found)
+            )
+        end
+        length(r.violations) > 10 && print(io, "\n    ⋮")
+    end
+    return nothing
+end
+
+"""
+    path_irreps(tb, kpath::KPath, setting; symmetry = tb.symmetry, bands = 1:n_wannier(tb),
+                atol_degeneracy = 1e-4, atol_multiplicity = 1e-3) -> PathIrreps
+    path_irreps(tb, kpoints, setting; kwargs...)
+
+Irrep labels, in the BCS labels of the standard setting `setting`
+([`standard_setting`](@ref)), of the bands of the tight-binding model `tb`
+along a k path: a `KPath`, or a vector of fractional kpoints (user's
+reciprocal basis) whose consecutive entries are path neighbors.
+
+At every kpoint the Bloch Hamiltonian is diagonalized, the bands are grouped
+into multiplets degenerate within `atol_degeneracy` (eV), and each multiplet
+is labeled from the characters of its band representation
+``d(ĥ,k) = V(k)^† D̃(ĥ,k) V(k)`` over the unitary little group; time reversal
+enters through the corep labels. Maximal kpoints, lines (Δ, Λ, Σ, … with
+their free parameters), planes and the general position (`Ω₁`) are all
+labeled, with the little-group irreps of Crystalline (`lgirreps`).
+Multiplets overlapping `bands` are labeled in full, also when they reach
+outside it.
+
+The orbital representation comes from `symmetry`, a
+[`WannierSymmetry`](@ref); `tb` carries it when built from a symmetric model,
+`TightBindingModel(sm::SymmetricModel, U)`. The labels are exact for such a
+symmetry-adapted (SAWF) model, whose real-space operators are closed under
+the group, so that ``D̃ H D̃^† = H`` at every k (see `residuals`). For another
+model, e.g. of maximally localized Wannier functions, pass
+`symmetry = sm.constraint.wannier_symmetry` explicitly: the characters are
+then only approximate. They are not rounded: a multiplet whose
+multiplicities miss integers by more than `atol_multiplicity` is left
+unlabeled, a warning reports how many, and the Hamiltonian covariance
+residual of every kpoint is kept in the result.
+
+# Compatibility relations
+Between every kpoint and a path neighbor of lower symmetry on the same line
+or plane (a subgroup of its little group), the labels are checked against the
+compatibility relations: subducing the labels of the higher-symmetry kpoint
+onto the neighbor's little group, band window by band window, must give the
+neighbor's labels. A [`CompatibilityViolation`](@ref) means that
+- the interpolation broke the symmetry (large `residuals`; not for a SAWF
+  model), or
+- `atol_degeneracy` merged or split multiplets inconsistently (raise it for
+  a noisy model, lower it for nearly degenerate bands), or
+- bands cross between the two kpoints, which a coarse path cannot resolve
+  (sample the path more densely).
+Neighbors across a discontinuity of a `KPath` are not compared.
+
+Throws when `tb` has no symmetry, for spinful models, or when the unitary
+operations of `symmetry` are not the space group of `setting`.
+
+Requires `using Crystalline, Spglib` (package extension).
+"""
+function path_irreps end

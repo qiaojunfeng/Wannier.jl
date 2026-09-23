@@ -9,5 +9,5 @@ extension, activated by `import Crystalline, Spglib`; the result types and
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["symmetry/band_representations.jl"]
+Pages   = ["symmetry/band_representations.jl", "symmetry/path_irreps.jl"]
 ```

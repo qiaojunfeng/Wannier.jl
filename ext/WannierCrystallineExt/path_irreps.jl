@@ -1,0 +1,309 @@
+# Irrep labels of tight-binding bands along a k path (`path_irreps`).
+#
+# Bloch-sum phase convention. `TightBindingModel` evaluates
+#     H(k) = Σ_R e^{ik·R} H(R),   H(R)_mn = ⟨w_m0|Ĥ|w_nR⟩
+# (src/interpolation/fourier_kernel.jl; minimum-distance replicas only move
+# R), i.e. the Wannier90 Bloch sums without orbital-position phases,
+#     |χ_nk⟩ = Σ_R e^{ik·R} |w_nR⟩,   χ_{n,k+G} = χ_nk.
+# The Wannier functions of a `WannierSymmetry` transform as
+#     ĝ w_n0 = Σ_n′ D_n′n(ĝ) w_n′(r − R_n′),   ĝ τ_n = τ_n′ + R_n′(ĝ),
+# (D = `orbital_reps[i].D`, R = `translations[i]`, indexed by the column n).
+# With ĝ t_R = t_{WR} ĝ and k·R = (ĝk)·(WR),
+#     ĝ |χ_nk⟩ = Σ_n′ D_n′n(ĝ) e^{-i(ĝk)·R_n′} |χ_n′,ĝk⟩.
+# For ĥ in the little group ĥk = k + G; χ is periodic and R_n′ integer, so ĥ
+# acts on the Bloch sums at k by the phase-dressed orbital representation
+#     D̃(ĥ,k) = diag(e^{-ik·R_n′(ĥ)}) D(ĥ)            (SM Eq. Dtdef, `Dt`),
+# and on the eigenvectors H(k) V = V E by the band representation
+#     d(ĥ,k) = V(k)† D̃(ĥ,k) V(k).
+# This is the physical action ĝψ(r) = ψ(ĝ⁻¹r) ({E|t} acts as e^{-ik·t}), so
+# the characters are compared with conj(χ_BCS), as in irreps.jl. A model
+# closed under the group commutes with D̃ at every k; ‖D̃H − HD̃‖ is the
+# Hamiltonian covariance residual of `PathIrreps`. In the convention with
+# orbital phases, H̄(k) = diag(e^{-ik·τ}) H(k) diag(e^{ik·τ}), the operator
+# would be diag(e^{-ik·τ}) D̃ diag(e^{ik·τ}) plus the factor e^{iG·τ} of the
+# non-periodic sums at ĥk = k + G: dropping that factor is the classic source
+# of wrong characters at the zone boundary, and the reason H(k) is used here.
+#
+# Labels. Every kpoint k (user basis) is matched to a k manifold of
+# Crystalline (`lgirreps`, lines and planes with free parameters αβγ, the
+# general position Ω): k ≡ ±Pᵀ Wk(g) kv(αβγ) with kv(αβγ) = c + F αβγ in the
+# conventional reciprocal basis, the negative only through time reversal,
+# and the little-group order equal to that of the manifold. The irreps are
+# evaluated at that αβγ (`lgir(αβγ)`) and realified with time reversal.
+#
+# Names (tier 2): `manifold` a `_KManifold`; `hs` the unitary little-group
+# operations of a kpoint as indices into `symmetry.symops`; `ref[α, c]` the
+# physical characters of irrep α on `hs[c]`; `M` the map ±Pᵀ Wk(g) from the
+# conventional reciprocal basis of the manifold to the user basis.
+
+"""
+A k manifold of Crystalline's little-group tables: `kv(αβγ) = c + F αβγ`
+(conventional reciprocal basis), its irreps (realified with time reversal),
+the order of its little group and its number of free parameters.
+"""
+struct _KManifold
+    klabel::String
+    lgirs::Vector{LGIrrep{3}}
+    c::V3
+    F::M3
+    order::Int
+    nfree::Int
+end
+
+function _kmanifolds(sgnum, time_reversal)
+    manifolds = _KManifold[]
+    for (klab, lgirs) in Crystalline.lgirreps(sgnum, Val(3))
+        irs = Vector{LGIrrep{3}}(collect(time_reversal ? realify(lgirs) : lgirs))
+        lg = group(first(lgirs))
+        kv = Crystalline.position(lg)
+        F = M3(kv.free)
+        push!(manifolds, _KManifold(klab, irs, V3(kv.cnst), F, length(operations(lg)), rank(Matrix(F))))
+    end
+    # special points first: a point on a line at a special αβγ is that point
+    return sort!(manifolds; by = m -> (m.nfree, m.klabel))
+end
+
+"""
+Per-kpoint data of the labeling that the compatibility check needs again:
+the unitary little group `hs`, the matched manifold, the standard-setting
+operation `g` of the star member, the free parameters `αβγ`, whether the
+kpoint was reached through time reversal, the map `M`, and the physical
+characters `ref` of the manifold's irreps on `hs`.
+"""
+struct _PathPoint
+    hs::Vector{Int}
+    manifold::_KManifold
+    g::Tuple{M3, V3}
+    αβγ::V3
+    via_tr::Bool
+    M::M3
+    ref::Matrix{ComplexF64}
+end
+
+# reciprocal lattice vectors (user basis) tried when matching a kpoint to a manifold
+const _RECIPROCAL_SHIFTS = vec([V3(n) for n in Iterators.product(-2:2, -2:2, -2:2)])
+
+"""
+The manifold, operation `g`, free parameters and TR flag of the kpoint `k`
+(user basis) with a unitary little group of order `order`; `nothing` if no
+manifold of that order contains the star of `k`.
+"""
+function _match_kmanifold(manifolds, rotations, P, k, order, time_reversal; atol = 1.0e-6)
+    for m in manifolds
+        m.order == order || continue
+        for via_tr in (time_reversal ? (false, true) : (false,)), (g, Wk) in rotations
+            M = (via_tr ? -1 : 1) * transpose(P) * Wk
+            d = k - M * m.c
+            if m.nfree == 0
+                _isint(d; atol) && return m, g, zero(V3), via_tr, M
+                continue
+            end
+            B = M * m.F
+            Bp = M3(pinv(Matrix(B)))
+            for n in _RECIPROCAL_SHIFTS
+                r = d - n
+                a = Bp * r
+                norm(B * a - r) < atol && return m, g, a, via_tr, M
+            end
+        end
+    end
+    return nothing
+end
+
+"""The orbital representation `D̃(ĥ,k)` of operation `ih` in the Bloch sums at `k` (header)."""
+function _phase_dressed_rep(symmetry, ih, k)
+    D = symmetry.orbital_reps[ih].D
+    phases = [cispi(-2 * dot(k, R)) for R in symmetry.translations[ih]]
+    # `translations` are indexed by the column; D's blocks make the row and
+    # column scaling equal (see `unfold_gauge`)
+    return Matrix{ComplexF64}(D .* transpose(phases))
+end
+
+"""
+Multiplicities of the irreps with physical characters `ref[α, :]` in the
+characters `χ`, and the largest deviation from a non-negative integer.
+"""
+function _path_multiplicities(ref, χ, lgirs)
+    out = Pair{String, Int}[]
+    deviation = 0.0
+    for a in axes(ref, 1)
+        m = dot(view(ref, a, :), χ) / sum(abs2, view(ref, a, :))
+        n = max(round(Int, real(m)), 0)
+        deviation = max(deviation, abs(m - n))
+        n > 0 && push!(out, Crystalline.label(lgirs[a]) => n)
+    end
+    return out, deviation
+end
+
+function Wannier.path_irreps(
+        tb::TightBindingModel, kpath::Wannier.KPath, setting::StandardSetting; kwargs...
+    )
+    starts = cumsum([Wannier.n_kpoints(sp) for sp in kpath.subpaths])[1:(end - 1)] .+ 1
+    return _path_irreps(tb, Wannier.kpoints(kpath), setting, Set(starts); kwargs...)
+end
+
+function Wannier.path_irreps(
+        tb::TightBindingModel, kpoints::AbstractVector{<:AbstractVector{<:Real}},
+        setting::StandardSetting; kwargs...
+    )
+    return _path_irreps(tb, kpoints, setting, Set{Int}(); kwargs...)
+end
+
+function _path_irreps(tb, kpoints, setting, breaks; atol_multiplicity::Real = 1.0e-3, kwargs...)
+    kpts = [Wannier.Vec3{Float64}(k) for k in kpoints]
+    labeled = _label_kpoints(tb, kpts, setting; atol_multiplicity, kwargs...)
+    violations = _compatibility_violations(labeled, kpts, breaks; atol_multiplicity)
+    return PathIrreps(
+        setting, labeled.time_reversal, labeled.bands, kpts, [pt.manifold.klabel for pt in labeled.points],
+        [pt.manifold.nfree for pt in labeled.points], labeled.multiplets, labeled.residuals, violations,
+    )
+end
+
+"""
+Match every kpoint of `kpts` to its k manifold and label its multiplets;
+the named tuple also carries what `_compatibility_violations` needs.
+"""
+function _label_kpoints(
+        tb, kpts, setting;
+        symmetry = tb.symmetry, bands::AbstractUnitRange = 1:Wannier.n_wannier(tb),
+        atol_degeneracy::Real = 1.0e-4, atol_multiplicity::Real = 1.0e-3,
+    )
+    isnothing(symmetry) && throw(
+        ArgumentError(
+            "the tight-binding model carries no WannierSymmetry: build it from a SymmetricModel, " *
+                "TightBindingModel(sm, U), or pass `symmetry` (labels are then approximate)"
+        )
+    )
+    symmetry isa WannierSymmetry || throw(ArgumentError("symmetry must be a WannierSymmetry"))
+    n = Wannier.n_wannier(tb)
+    Wannier.n_wannier(symmetry) == n ||
+        throw(DimensionMismatch("the model has $n Wannier functions, the symmetry $(Wannier.n_wannier(symmetry))"))
+    1 <= first(bands) <= last(bands) <= n || throw(ArgumentError("bands = $bands outside 1:$n"))
+    isempty(kpts) && throw(ArgumentError("no kpoints"))
+    symops = symmetry.symops
+    # spinless operations carry u = 1; spinor ones the SU(2) lift, ±1 only for E and I
+    any(op -> !op.time_reversal && !isapprox(op.u, I) && !isapprox(op.u, -I), symops) && throw(
+        ArgumentError("spinful models are not supported: Crystalline has no double-group little-group irreps")
+    )
+    P, p = M3(setting.transformation), V3(setting.origin_shift)
+    sg = _space_group(setting.space_group_number)
+    time_reversal = _time_reversal(symops)
+    _check_symops(sg, P, p, symops)
+    manifolds = _kmanifolds(setting.space_group_number, time_reversal)
+    rotations = Tuple{Tuple{M3, V3}, M3}[]
+    for op in sg
+        g = _seitz(op)
+        any(r -> r[1][1] == g[1], rotations) || push!(rotations, (g, M3(transpose(inv(g[1])))))
+    end
+    unitary = [i for (i, op) in enumerate(symops) if !op.time_reversal]
+
+    Hk = Wannier.bloch_hamiltonians(tb, kpts)
+    points = _PathPoint[]
+    multiplets = Vector{IrrepMultiplet}[]
+    residuals = Float64[]
+    unlabeled = 0
+    for (ik, k) in enumerate(kpts)
+        hs = [i for i in unitary if _isint(symops[i].Wk * k - k)]
+        found = _match_kmanifold(manifolds, rotations, P, V3(k), length(hs), time_reversal)
+        isnothing(found) && error(
+            "kpoint $ik ($k) with a little group of order $(length(hs)) is on no k manifold of " *
+                "space group $(setting.space_group_number) in Crystalline's tables"
+        )
+        manifold, g, αβγ, via_tr, M = found
+        ops = [(M3(symops[i].W), V3(symops[i].v)) for i in hs]
+        bcs = _bcs_characters(manifold.lgirs, g, P, p, ops, αβγ)
+        ref = via_tr ? bcs : conj.(bcs)
+        push!(points, _PathPoint(hs, manifold, g, αβγ, via_tr, M, ref))
+
+        H = Hk[:, :, ik]
+        Dts = [_phase_dressed_rep(symmetry, i, k) for i in hs]
+        push!(residuals, maximum(Dt -> norm(Dt * H - H * Dt), Dts))
+        F = eigen(Hermitian(H))
+        groups = filter(r -> !isempty(intersect(r, bands)), _degenerate_groups(F.values, 1:n, atol_degeneracy))
+        push!(
+            multiplets, map(groups) do r
+                V = F.vectors[:, r]
+                χ = [tr(V' * Dt * V) for Dt in Dts]
+                irreps, deviation = _path_multiplicities(ref, χ, manifold.lgirs)
+                deviation > atol_multiplicity && (unlabeled += 1; irreps = Pair{String, Int}[])
+                IrrepMultiplet(r, F.values[first(r)], irreps)
+            end
+        )
+    end
+    unlabeled > 0 && @warn(
+        "$unlabeled multiplets have no integer irrep content within atol_multiplicity = $atol_multiplicity " *
+            "and are left unlabeled: the model breaks the symmetry (max Hamiltonian covariance residual " *
+            "$(maximum(residuals)) eV) or atol_degeneracy = $atol_degeneracy splits a degenerate multiplet"
+    )
+    if symmetry !== tb.symmetry && maximum(residuals) > atol_degeneracy
+        @warn "the tight-binding model is not closed under `symmetry` (max Hamiltonian covariance residual $(maximum(residuals)) eV): the labels are approximate"
+    end
+    return (; points, multiplets, residuals, time_reversal, bands = UnitRange{Int}(bands), P, p, symops)
+end
+
+"""
+Band windows that are unions of multiplets both in `ma` and in `mb`: the
+cuts between bands common to the two multiplet partitions.
+"""
+function _common_windows(ma, mb)
+    cuts(ms) = Set(Iterators.flatten((first(m.bands) - 1, last(m.bands)) for m in ms))
+    common = sort!(collect(intersect(cuts(ma), cuts(mb))))
+    windows = UnitRange{Int}[]
+    for (lo, hi) in zip(common[1:(end - 1)], common[2:end])
+        w = (lo + 1):hi
+        covered(ms) = sum(m -> issubset(m.bands, w) ? length(m.bands) : 0, ms) == length(w)
+        covered(ma) && covered(mb) && push!(windows, w)
+    end
+    return windows
+end
+
+function _content(ms, lgirs)
+    counts = Dict{String, Int}()
+    for m in ms, (label, k) in m.irreps
+        counts[label] = get(counts, label, 0) + k
+    end
+    return [Crystalline.label(ir) => counts[Crystalline.label(ir)] for ir in lgirs if haskey(counts, Crystalline.label(ir))]
+end
+
+"""
+Compatibility relations between path neighbors `a`, `b` where the little
+group of `b` is a proper subgroup of that of `a` and `a` lies on the manifold
+of `b`: the labels of `a`, subduced onto the irreps of `b` evaluated at the
+free parameters that reach `a`, must equal the labels of `b`, window by
+window.
+"""
+function _compatibility_violations(labeled, kpts, breaks; atol_multiplicity)
+    (; points, multiplets, P, p, symops) = labeled
+    violations = CompatibilityViolation[]
+    for i in 1:(length(kpts) - 1)
+        (i + 1) in breaks && continue
+        for (a, b) in ((i, i + 1), (i + 1, i))
+            pa, pb = points[a], points[b]
+            length(pb.hs) < length(pa.hs) && issubset(pb.hs, pa.hs) || continue
+            B = pb.M * pb.manifold.F
+            δ = V3(kpts[a] - kpts[b])
+            Δ = M3(pinv(Matrix(B))) * δ
+            norm(B * Δ - δ) < 1.0e-6 || continue
+            ops = [(M3(symops[j].W), V3(symops[j].v)) for j in pb.hs]
+            bcs = _bcs_characters(pb.manifold.lgirs, pb.g, P, p, ops, pb.αβγ + Δ)
+            ref_b = pb.via_tr ? bcs : conj.(bcs)
+            columns = [findfirst(==(j), pa.hs) for j in pb.hs]
+            rows = Dict(Crystalline.label(ir) => r for (r, ir) in enumerate(pa.manifold.lgirs))
+            for w in _common_windows(multiplets[a], multiplets[b])
+                ma = [m for m in multiplets[a] if issubset(m.bands, w)]
+                mb = [m for m in multiplets[b] if issubset(m.bands, w)]
+                any(m -> isempty(m.irreps), [ma; mb]) && continue
+                χ = zeros(ComplexF64, length(columns))
+                for m in ma, (label, k) in m.irreps
+                    χ .+= k .* view(pa.ref, rows[label], columns)
+                end
+                expected, deviation = _path_multiplicities(ref_b, χ, pb.manifold.lgirs)
+                found = _content(mb, pb.manifold.lgirs)
+                if deviation > atol_multiplicity || Dict(expected) != Dict(found)
+                    push!(violations, CompatibilityViolation((a, b), w, expected, found))
+                end
+            end
+        end
+    end
+    return violations
+end

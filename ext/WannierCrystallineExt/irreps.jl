@@ -11,13 +11,14 @@
 """
 BCS characters `χ[α, c]` of `lgirs` on the operations `ops[c]` of the input
 setting in the little group of the star member reached by the
-standard-setting operation `g`.
+standard-setting operation `g`. `αβγ` are the free parameters of a kpoint on
+a line or plane (`nothing` for a special kpoint).
 """
-function _bcs_characters(lgirs, g, P, p, ops)
+function _bcs_characters(lgirs, g, P, p, ops, αβγ = nothing)
     lg = group(first(lgirs))
-    kv = V3(Crystalline.position(lg)())
+    kv = V3(Crystalline.position(lg)(αβγ))
     lgops = [_seitz(o) for o in operations(lg)]
-    mats = [lgir() for lgir in lgirs]
+    mats = [lgir(αβγ) for lgir in lgirs]
     χ = zeros(ComplexF64, length(lgirs), length(ops))
     for (c, op) in enumerate(ops)
         Wc, wc = _compose(_compose(_inverse(g), _to_std(P, p, op)), g)

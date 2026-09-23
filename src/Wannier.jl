@@ -88,6 +88,7 @@ include("symmetry/localization.jl")
 include("symmetry/model.jl")
 include("symmetry/spin.jl")
 include("symmetry/band_representations.jl")
+include("symmetry/path_irreps.jl")
 include("io/w90/symmetry.jl")
 
 # Some convenience functions for users
@@ -106,7 +107,7 @@ function __init__()
                 print(io, "\n$(exc.f) has no methods, yet. Makie has to be loaded for the plotting extension to be activated. Run `using Makie`, `using CairoMakie`, `using GLMakie` or any other package that also loads Makie.")
             end
         end
-        if exc.f in [standard_setting, maximal_kpoint_irreps, decompose_band_representation, suggest_projections]
+        if exc.f in [standard_setting, maximal_kpoint_irreps, decompose_band_representation, suggest_projections, path_irreps]
             if isempty(methods(exc.f))
                 print(io, "\n$(exc.f) has no methods, yet. Run `using Crystalline, Spglib` to activate the band-representation extension.")
             end
