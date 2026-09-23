@@ -34,8 +34,9 @@ Threshold of the vanishing-overlap stop of [`OptimLBFGS`](@ref) for the
 diagonal overlaps `⟨u_n(k)|u_n(k+b)⟩`. The phase term `Im ln M_nn` of the
 discretized spread is undefined where `M_nn = 0` and jumps across it, so the
 spread is discontinuous there and its gradient grows like `1/|M_nn|`. A smooth
-gauge keeps these overlaps of order one; a Gaussian-like Wannier function
-reaches `10⁻³` only at spreads of order `14/b²` (≈ 100 Å² on typical meshes).
+gauge keeps these overlaps of order one; a Gaussian Wannier function of
+spread `ω` has `|M_nn| = exp(−b²ω/6)`, which reaches `10⁻³` only at
+`ω ≈ 41/b²` (hundreds of Å² on typical meshes).
 An optimization that drives an overlap below it approaches a vanishing
 overlap: the mesh is too coarse for these Wannier functions, or the
 (constrained) target cannot be realized by a smooth gauge.
