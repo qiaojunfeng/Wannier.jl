@@ -1,0 +1,224 @@
+# Irreps at the maximal kpoints, of Bloch bands (`.isym`) and trial orbitals.
+#
+# Characters are physical, ĝ ψ(r) = ψ(ĝ⁻¹ r), so a lattice translation acts
+# as e^{-ik·t}; Crystalline's (BCS/ISOTROPY) irreps use e^{+ik·t}, and the
+# physical irreps are their complex conjugates. At the star member
+# k = Wk(g) kv of the BCS representative kv the irreps are
+# D_k(h) = D_kv(g⁻¹ h g), with g⁻¹ h g reduced onto the listed little-group
+# operation by a lattice translation t, D_kv({W|w + t}) = e^{2πi kv·t} D_kv({W|w}).
+# A kpoint reached only as −k (time reversal) carries the conjugate irreps.
+
+"""
+BCS characters `χ[α, c]` of `lgirs` on the operations `ops[c]` of the input
+setting in the little group of the star member reached by the
+standard-setting operation `g`.
+"""
+function _bcs_characters(lgirs, g, P, p, ops)
+    lg = group(first(lgirs))
+    kv = V3(Crystalline.position(lg)())
+    lgops = [_seitz(o) for o in operations(lg)]
+    mats = [lgir() for lgir in lgirs]
+    χ = zeros(ComplexF64, length(lgirs), length(ops))
+    for (c, op) in enumerate(ops)
+        Wc, wc = _compose(_compose(_inverse(g), _to_std(P, p, op)), g)
+        io = findfirst(o -> isapprox(o[1], Wc; atol = 1.0e-8), lgops)
+        isnothing(io) && error("operation W = $(op[1]) is not in the little group of $(klabel(lg))")
+        t = wc - lgops[io][2]
+        _isint(P \ t) || error("little-group operations at $(klabel(lg)) differ by a non-lattice translation $t")
+        for a in eachindex(lgirs)
+            χ[a, c] = tr(mats[a][io]) * cispi(2 * dot(kv, t))
+        end
+    end
+    return χ
+end
+
+"""
+Multiplicities of the irreps with physical characters `ref[α, :]` in the
+representation with characters `χ`; the norm ⟨χ_α, χ_α⟩ counts the paired
+irreps of a time-reversal corep.
+"""
+function _multiplicities(ref, χ, lgirs, context)
+    out = Pair{String, Int}[]
+    for a in axes(ref, 1)
+        m = dot(view(ref, a, :), χ) / sum(abs2, view(ref, a, :))
+        if abs(m - round(real(m))) > 1.0e-3 || real(m) < -1.0e-3
+            throw(
+                ArgumentError(
+                    "$context: the multiplicity of $(Crystalline.label(lgirs[a])) is $(round(m; digits = 4)), " *
+                        "not a non-negative integer (a band window cutting a degenerate multiplet, " *
+                        "noisy representation matrices, or a standard setting of another crystal)",
+                ),
+            )
+        end
+        n = round(Int, real(m))
+        n > 0 && push!(out, Crystalline.label(lgirs[a]) => n)
+    end
+    return out
+end
+
+function _time_reversal(symops)
+    unitary = [op for op in symops if !op.time_reversal]
+    antiunitary = [op for op in symops if op.time_reversal]
+    isempty(antiunitary) && return false
+    grey = length(antiunitary) == length(unitary) &&
+        all(a -> any(u -> u.W == a.W && _isint(u.v - a.v), unitary), antiunitary)
+    grey || throw(ArgumentError("magnetic space groups are not supported: the antiunitary operations of the .isym are not the unitary ones times time reversal"))
+    return true
+end
+
+function _check_symops(sg, P, p, symops)
+    ops = _user_operations(sg, P, p)
+    unitary = [op for op in symops if !op.time_reversal]
+    length(unitary) == length(ops) || throw(
+        ArgumentError(
+            "the .isym has $(length(unitary)) unitary operations, the space group " *
+                "$(Crystalline.num(sg)) of the standard setting has $(length(ops)) per primitive cell",
+        ),
+    )
+    for op in unitary
+        any(o -> o[1] == op.W && _isint(o[2] - op.v), ops) || throw(
+            ArgumentError("operation $(op.isym) of the .isym is not an operation of space group $(Crystalline.num(sg)) in this standard setting")
+        )
+    end
+    return nothing
+end
+
+"""
+The standard-setting operation `g` and IBZ index of the star member
+`Wk(g) kv` (or, with time reversal, its negative) in `kpoints_ibz`, and
+whether only the negative matched; `nothing` when the mesh misses the star.
+"""
+function _star_member(sg, P, kv, kpoints_ibz, time_reversal)
+    for via_tr in (time_reversal ? (false, true) : (false,)), g in sg
+        kp = transpose(inv(M3(rotation(g)))) * kv
+        k = (via_tr ? -1 : 1) * transpose(P) * kp
+        iki = findfirst(ki -> _isint(k - ki), kpoints_ibz)
+        isnothing(iki) || return _seitz(g), iki, via_tr
+    end
+    return nothing
+end
+
+function _degenerate_groups(E, bands, atol)
+    groups = UnitRange{Int}[]
+    lo = first(bands)
+    for n in bands
+        if n == last(bands) || E[n + 1] - E[n] > atol
+            push!(groups, lo:n)
+            lo = n + 1
+        end
+    end
+    return groups
+end
+
+_bands_at(E::AbstractMatrix, iki) = view(E, :, iki)
+_bands_at(E::AbstractVector, iki) = E[iki]
+
+function Wannier.maximal_kpoint_irreps(
+        isym::WannierIO.Isym, eigenvalues_ibz, setting::StandardSetting;
+        bands::AbstractUnitRange = 1:isym.n_bands, atol_degeneracy::Real = 1.0e-4,
+    )
+    isym.spinors && throw(ArgumentError("spinful .isym data are not supported: Crystalline has no double-group little-group irreps"))
+    1 <= first(bands) <= last(bands) <= isym.n_bands || throw(ArgumentError("bands = $bands outside 1:$(isym.n_bands)"))
+    P, p = M3(setting.transformation), V3(setting.origin_shift)
+    sg = _space_group(setting.space_group_number)
+    time_reversal = _time_reversal(isym.symops)
+    _check_symops(sg, P, p, isym.symops)
+    mapping = WannierIO.build_mapping_ik_isym(
+        isym.littlegroup_reps; nkpts_ibz = isym.nkpts_ibz, n_symops = isym.n_symops
+    )
+    brs = calc_bandreps(setting.space_group_number, Val(3); timereversal = time_reversal)
+
+    klabels, kpoints, indices = String[], Wannier.Vec3{Float64}[], Int[]
+    irreps, multiplets, missing = Vector{Pair{String, Int}}[], Vector{IrrepMultiplet}[], String[]
+    for lgirs in Crystalline.irreps(first(brs).n)
+        lg = group(first(lgirs))
+        found = _star_member(sg, P, V3(Crystalline.position(lg)()), isym.kpoints_ibz, time_reversal)
+        if isnothing(found)
+            push!(missing, klabel(lg))
+            continue
+        end
+        g, iki, via_tr = found
+        hs = [ih for ih in eachindex(isym.symops) if !isym.symops[ih].time_reversal && !isnothing(mapping[iki][ih])]
+        length(hs) == length(operations(lg)) || error(
+            "the .isym little group of IBZ kpoint $iki has $(length(hs)) unitary operations, $(klabel(lg)) has $(length(operations(lg)))"
+        )
+        ops = [(M3(isym.symops[ih].W), V3(isym.symops[ih].v)) for ih in hs]
+        bcs = _bcs_characters(lgirs, g, P, p, ops)
+        ref = via_tr ? bcs : conj.(bcs)
+        E = _bands_at(eigenvalues_ibz, iki)
+        for (edge, inside) in ((first(bands) - 1, first(bands)), (last(bands) + 1, last(bands)))
+            1 <= edge <= length(E) && abs(E[edge] - E[inside]) <= atol_degeneracy && throw(
+                ArgumentError("bands = $bands cuts a degenerate multiplet at $(klabel(lg)) (IBZ kpoint $iki)")
+            )
+        end
+        χ(bs) = [tr(Matrix(isym.littlegroup_reps[mapping[iki][ih]].d)[bs, bs]) for ih in hs]
+        context = "bands at $(klabel(lg)) (IBZ kpoint $iki)"
+        push!(klabels, klabel(lg))
+        push!(kpoints, isym.kpoints_ibz[iki])
+        push!(indices, iki)
+        push!(irreps, _multiplicities(ref, χ(bands), lgirs, context))
+        push!(
+            multiplets, [
+                IrrepMultiplet(bs, E[first(bs)], _multiplicities(ref, χ(bs), lgirs, context))
+                    for bs in _degenerate_groups(E, bands, atol_degeneracy)
+            ]
+        )
+    end
+    return MaximalKpointIrreps(
+        setting, time_reversal, length(bands), klabels, kpoints, indices, irreps, multiplets, missing
+    )
+end
+
+"""The operations of `sg` in the input setting as `WannierIO.SymOp`s."""
+function _symops(sg, P, p)
+    ops = _user_operations(sg, P, p)
+    return map(enumerate(ops)) do (i, (W, v))
+        Winv = inv(W)
+        iinv = findfirst(o -> o[1] == Winv && _isint(o[2] + Winv * v), ops)
+        SymOp(
+            "", W, v, SMatrix{3, 3, Int, 9}(transpose(Winv)), false,
+            SMatrix{2, 2, ComplexF64}(I), i, iinv,
+        )
+    end
+end
+
+# physical character of the orbital representation at k:
+# χ(h) = Σ_{j: h τ_j = τ_j + R_j} D_jj(h) e^{-2πi (Wk k)·R_j}
+function _orbital_character(D, op, centers, k)
+    χ = zero(ComplexF64)
+    for (j, τ) in enumerate(centers)
+        R = op.W * τ + op.v - τ
+        _isint(R; atol = 1.0e-5) || continue
+        χ += D[j, j] * cispi(-2 * dot(op.Wk * k, round.(R)))
+    end
+    return χ
+end
+
+function Wannier.maximal_kpoint_irreps(
+        projections::AbstractVector{HydrogenOrbital}, setting::StandardSetting;
+        time_reversal::Bool = true,
+    )
+    P, p = M3(setting.transformation), V3(setting.origin_shift)
+    sg = _space_group(setting.space_group_number)
+    symops = _symops(sg, P, p)
+    reps = Wannier.orbital_reps(projections, symops, setting.lattice)
+    centers = [V3(o.center) for o in projections]
+    brs = calc_bandreps(setting.space_group_number, Val(3); timereversal = time_reversal)
+    klabels, kpoints, irreps = String[], Wannier.Vec3{Float64}[], Vector{Pair{String, Int}}[]
+    for lgirs in Crystalline.irreps(first(brs).n)
+        lg = group(first(lgirs))
+        k = transpose(P) * V3(Crystalline.position(lg)())
+        hs = [i for (i, op) in enumerate(symops) if _isint(op.Wk * k - k)]
+        length(hs) == length(operations(lg)) || error("little group of $(klabel(lg)) has $(length(hs)) operations in the input setting, expected $(length(operations(lg)))")
+        ops = [(M3(symops[i].W), V3(symops[i].v)) for i in hs]
+        bcs = _bcs_characters(lgirs, (M3(I), zero(V3)), P, p, ops)
+        χ = [_orbital_character(reps[i].D, symops[i], centers, k) for i in hs]
+        push!(klabels, klabel(lg))
+        push!(kpoints, k)
+        push!(irreps, _multiplicities(conj.(bcs), χ, lgirs, "orbitals at $(klabel(lg))"))
+    end
+    return MaximalKpointIrreps(
+        setting, time_reversal, length(projections), klabels, kpoints, Int[], irreps,
+        Vector{IrrepMultiplet}[], String[],
+    )
+end

@@ -1,0 +1,161 @@
+# Standard setting of a crystal: spglib standardization in the BCS setting
+# (origin choice 2), checked against the Crystalline operations, then made
+# unique up to the Euclidean normalizer by putting the atoms on the lowest
+# Wyckoff letters.
+
+_isint(x; atol = 1.0e-6) = all(abs.(x .- round.(x)) .< atol)
+
+_compose((W1, w1), (W2, w2)) = (W1 * W2, W1 * w2 + w1)
+_inverse((W, w)) = (inv(W), -(inv(W) * w))
+_seitz(g::SymOperation) = (M3(rotation(g)), V3(translation(g)))
+
+# {W|v} of the input setting -> standard setting, and back (exact)
+_to_std(P, p, (W, v)) = _compose(_compose((P, p), (W, v)), _inverse((P, p)))
+_to_user(P, p, (W, w)) = _compose(_compose(_inverse((P, p)), (W, w)), (P, p))
+
+_space_group(sgnum) = Crystalline.spacegroup(sgnum, Val(3))
+
+"""
+The operations of `sg` in the input setting, one per coset of the user's
+(primitive) lattice, as integer rotations and translations in [0, 1).
+Throws when an operation is not integral in the user basis (the setting does
+not describe the user's lattice).
+"""
+function _user_operations(sg, P, p)
+    ops = Tuple{SMatrix{3, 3, Int, 9}, V3}[]
+    for g in sg
+        W, v = _to_user(P, p, _seitz(g))
+        _isint(W; atol = 1.0e-8) || error("operation $(Crystalline.seitz(g)) is not integral in the user's lattice basis")
+        Wi = SMatrix{3, 3, Int, 9}(round.(Int, W))
+        vr = V3(mod.(v .+ 1.0e-10, 1) .- 1.0e-10)
+        any(o -> o[1] == Wi && _isint(o[2] - vr), ops) || push!(ops, (Wi, vr))
+    end
+    return ops
+end
+
+function _check_atoms(ops, positions, species; atol)
+    for (W, v) in ops, (i, x) in enumerate(positions)
+        image = W * x + v
+        any(j -> species[j] == species[i] && _isint(image - positions[j]; atol), eachindex(positions)) ||
+            error("symmetry operation (W = $W, v = $v) maps atom $i onto no atom of the same species: the standard setting does not describe the crystal")
+    end
+    return nothing
+end
+
+# Wyckoff position of the standard-setting point `x`: the lowest letter whose
+# orbit contains it (a point on a special position also lies on the more
+# general ones with free parameters).
+function _wyckoff_position(sg, wps, orbits, x)
+    stabilizer = count(g -> _isint(M3(rotation(g)) * x + V3(translation(g)) - x), sg)
+    mult = length(sg) ÷ stabilizer
+    for (wp, orb) in zip(Iterators.reverse(wps), Iterators.reverse(orbits))
+        multiplicity(wp) == mult || continue
+        any(r -> _on_orbit_member(r, x), orb) && return wp
+    end
+    return error("no Wyckoff position of space group $(Crystalline.num(sg)) contains $x")
+end
+
+function _on_orbit_member(r, x)
+    c, F = V3(parent(r).cnst), M3(parent(r).free)
+    δ = x - c
+    iszero(F) && return _isint(δ)
+    # x = c + F α + n for some real α and integer n: the part of x − c − n
+    # outside the span of the free directions must vanish
+    Π = M3(I - F * pinv(Matrix(F)))
+    return any(n -> norm(Π * (δ - V3(n))) < 1.0e-5, Iterators.product(-2:2, -2:2, -2:2))
+end
+
+_wyckoff_label(wp) = string(multiplicity(wp), wp.letter)
+
+"""
+Euclidean normalizer of `sg` in the standard setting, as `(Q, q)` pairs with
+`{Q|q} sg {Q|q}⁻¹ = sg`, one `Q` per coset of the point group of `sg` and `q`
+on a 1/24 grid modulo the centering translations (continuous normalizers of
+polar groups are sampled on that grid). `metric` is the metric tensor of the
+conventional lattice; only isometries count.
+"""
+function _normalizer(sg, metric)
+    rots = unique(M3(rotation(g)) for g in sg)
+    translations = Dict(W => [V3(translation(g)) for g in sg if M3(rotation(g)) == W] for W in rots)
+    centering = translations[M3(I)]
+    Qs = M3[]
+    candidates = vec([M3(reshape(collect(entries), 3, 3)) for entries in Iterators.product(ntuple(_ -> (-1, 0, 1), 9)...)])
+    sort!(candidates; by = Q -> (Q != I, det(Q) < 0))
+    for Q in candidates
+        abs(det(Q)) == 1 || continue
+        isapprox(Q' * metric * Q, metric; rtol = 1.0e-3) || continue
+        all(W -> any(W′ -> isapprox(Q * W * inv(Q), W′; atol = 1.0e-8), rots), rots) || continue
+        # one representative per coset W·Q of the point group
+        any(Q′ -> any(W -> isapprox(W * Q′, Q; atol = 1.0e-8), rots), Qs) || push!(Qs, Q)
+    end
+    # the identity, then proper rotations, first: ties keep the simplest setting
+    sort!(Qs; by = Q -> (Q != I, det(Q) < 0))
+    ops = [_seitz(g) for g in sg]
+    grid = (0:23) ./ 24
+    elements = Tuple{M3, V3}[]
+    for Q in Qs, qs in Iterators.product(grid, grid, grid)
+        q = V3(qs)
+        any(e -> e[1] == Q && any(c -> _isint(e[2] - q - c), centering), elements) && continue
+        ok = all(ops) do (W, w)
+            W′ = Q * W * inv(Q)
+            key = findfirst(R -> isapprox(R, W′; atol = 1.0e-8), rots)
+            t = Q * w + q - W′ * q
+            any(w′ -> _isint(t - w′), translations[rots[key]])
+        end
+        ok && push!(elements, (Q, q))
+    end
+    return elements
+end
+
+function Wannier.standard_setting(
+        lattice::AbstractMatrix, positions::AbstractVector, species::AbstractVector;
+        symprec::Real = 1.0e-5,
+    )
+    A = M3(lattice)
+    xs = [V3(x) for x in positions]
+    names = string.(species)
+    cell = Spglib.Cell(Matrix(A), [Vector(x) for x in xs], names)
+    dataset = get_dataset(cell, symprec)
+    sgnum = dataset.spacegroup_number
+    # BCS/Crystalline use ITA origin choice 2; spglib defaults to choice 1
+    halls = [h for h in 1:530 if get_spacegroup_type(h).number == sgnum]
+    ichoice2 = findfirst(h -> get_spacegroup_type(h).choice == "2", halls)
+    isnothing(ichoice2) || (dataset = get_dataset_with_hall_number(cell, halls[ichoice2], symprec))
+    P = M3(dataset.transformation_matrix)
+    p = V3(dataset.origin_shift)
+
+    sg = _space_group(sgnum)
+    atol = max(1.0e-4, 10 * symprec)
+    _check_atoms(_user_operations(sg, P, p), xs, names; atol)
+
+    # canonical setting: atoms on the lowest Wyckoff letters
+    wps = wyckoffs(sgnum, Val(3))
+    orbits = [orbit(sg, wp) for wp in wps]
+    letters(P, p) = [_wyckoff_position(sg, wps, orbits, P * x + p).letter for x in xs]
+    # Letters can only change between Wyckoff positions of equal multiplicity
+    if length(unique(multiplicity.(wps))) < length(wps)
+        Aconv = A * inv(P)
+        best = (P, p)
+        best_key = (sort(letters(P, p)), letters(P, p))
+        for (Q, q) in _normalizer(sg, Aconv' * Aconv)
+            P′, p′ = Q * P, Q * p + q
+            l = letters(P′, p′)
+            key = (sort(l), l)
+            if key < best_key
+                best, best_key = (P′, p′), key
+            end
+        end
+        P, p = best
+    end
+    p = V3(mod.(p .+ 1.0e-10, 1) .- 1.0e-10)
+    _check_atoms(_user_operations(sg, P, p), xs, names; atol)
+    wyckoff = [_wyckoff_label(_wyckoff_position(sg, wps, orbits, P * x + p)) for x in xs]
+    return StandardSetting(
+        sgnum, dataset.international_symbol, P, p, A, [Wannier.Vec3{Float64}(x) for x in xs],
+        names, wyckoff, Float64(symprec),
+    )
+end
+
+Wannier.standard_setting(win::AbstractDict; kwargs...) = Wannier.standard_setting(
+    win["unit_cell_cart"], last.(win["atoms_frac"]), first.(win["atoms_frac"]); kwargs...
+)

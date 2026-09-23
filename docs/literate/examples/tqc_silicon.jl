@@ -106,6 +106,46 @@ for mesh in 4:10, target in ("16c", "8a", "16d")
 end
 
 #=
+## Irrep labels and the band representation from the DFT data
+
+The pointwise test above compares representation matrices without naming
+them. Loading `Crystalline` and `Spglib` activates the band-representation
+extension, which names them in the labels of the Bilbao Crystallographic
+Server and runs the inverse problem: from the irreps of the DFT bands to
+the band representations that can host them, and to trial orbitals that
+realize one.
+
+Labels are defined in the standard setting of the space group.
+[`standard_setting`](@ref) finds it; among the settings related by the
+Euclidean normalizer of Fd-3m (which swaps 8a ↔ 8b and 16c ↔ 16d) it picks
+the one with the atoms on the lowest Wyckoff letters, so the Si atoms are on
+8a and the bond centers on 16c, as in the tables above.
+=#
+import Crystalline, Spglib
+setting = standard_setting(read_win(joinpath(root, "k8", "16c", "Si2.win")))
+
+# The four valence bands on the ``8^3`` mesh, which contains every maximal
+# kpoint, multiplet by multiplet:
+bands = maximal_kpoint_irreps(
+    read_isym(joinpath(root, "k8", "16c", "Si2.isym")), read_eig(joinpath(root, "k8", "Si2.ieig")), setting
+)
+
+# The three targets induce, without any mesh, ``L_3^-`` for `16c` and
+# ``L_3^+`` for `16d`; `8a` differs already at Γ:
+for target in ("16c", "16d", "8a")
+    projections = read_nnkp(joinpath(root, "k8", target, "Si2.nnkp"))["projections"]
+    println(target, ": ", maximal_kpoint_irreps(projections, setting))
+end
+
+# The bands are exactly one band representation, `A₁g` induced from the bond
+# centers:
+combinations = decompose_band_representation(bands)
+
+# and [`suggest_projections`](@ref) turns it into the `16c` projections of
+# this dataset, the s orbitals on the bond centers:
+print(format_projections(suggest_projections(only(combinations), setting)))
+
+#=
 ## Converged spreads
 
 For the feasible cases the constrained localization (Schur layout, gradient
