@@ -1,0 +1,149 @@
+@testmodule SrVO3Data begin
+    # Band representations of cubic SrVO3 (Pm-3m): the isolated t2g group and
+    # the disentangled V d + O p target on 4^3 and 6^3 meshes. The tutorial
+    # docs/literate/examples/tqc_srvo3.jl shows the same with prose.
+    using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
+    import Crystalline, Spglib
+    export root, prefix, build, setting, irrep_string, reference_irreps, reference_combinations
+    export feasibility, spreads, sawf_gauge
+
+    root = dataset"SrVO3"
+    reference_dir = joinpath(root, "reference")
+    prefix(mesh, target) = joinpath(root, "k$mesh", target, "SrVO3")
+    build(mesh, target) = read_w90_ibz(prefix(mesh, target))
+    setting = standard_setting(read_win(prefix(4, "t2g") * ".win"))
+    irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
+
+    irreps_table = readdlm(joinpath(reference_dir, "irreps.csv"), ','; skipstart = 1)
+    function reference_irreps(mesh, source, klabel)
+        row = findfirst(i -> irreps_table[i, 1] == mesh && irreps_table[i, 2] == source && irreps_table[i, 3] == klabel, axes(irreps_table, 1))
+        return String(irreps_table[row, 7])
+    end
+    decomposition = readdlm(joinpath(reference_dir, "decomposition.csv"), ','; skipstart = 1)
+    reference_combinations(mesh, group) = [String(decomposition[i, 4]) for i in axes(decomposition, 1) if decomposition[i, 1] == mesh && decomposition[i, 2] == group]
+    feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)
+    spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
+    function sawf_gauge(mesh, target, sm)
+        U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
+        return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
+    end
+end
+
+@testitem "SrVO3: standard setting and crystal-field splitting" setup = [SrVO3Data] begin
+    @test setting.space_group_number == 221
+    # the normalizer choice with the atoms on the lowest letters: Sr 1a, V 1b
+    @test setting.atom_species == ["V", "Sr", "O", "O", "O"]
+    @test setting.atom_wyckoff == ["1b", "1a", "3c", "3c", "3c"]
+    @test setting.origin_shift ≈ [0.5, 0.5, 0.5]
+
+    V_d = decompose_site_orbitals(setting, 1, 2)
+    @test (V_d.wyckoff, V_d.site_symmetry) == ("1b", "m-3m")
+    @test [(t.site_irrep, t.dimension, t.multiplicity) for t in V_d.terms] == [("Eg", 2, 1), ("T₂g", 3, 1)]
+    @test Set((o.l, o.m) for o in only(V_d.terms[2].orbitals)) == Set([(2, 2), (2, 3), (2, 5)])
+    O_p = decompose_site_orbitals(setting, 3, 1)
+    @test (O_p.wyckoff, O_p.site_symmetry) == ("3c", "4/mmm")
+    @test [(t.site_irrep, t.dimension) for t in O_p.terms] == [("A₂ᵤ", 1), ("Eᵤ", 2)]
+    @test length(decompose_site_orbitals(setting, 3, 2).terms) == 4
+end
+
+@testitem "SrVO3: irreps, decompositions and projections" setup = [SrVO3Data] begin
+    for mesh in (4, 6)
+        t2g = maximal_kpoint_irreps(read_isym(prefix(mesh, "t2g") * ".isym"), read_eig(prefix(mesh, "t2g") * ".ieig"), setting)
+        @test isempty(t2g.missing_klabels) && Set(t2g.klabels) == Set(["Γ", "X", "M", "R"])
+        for (k, irreps) in zip(t2g.klabels, t2g.irreps)
+            @test irrep_string(irreps) == reference_irreps(mesh, "bands_t2g", k)
+        end
+        combinations = decompose_band_representation(t2g)
+        @test string.(only(combinations).terms) == ["(1b|T₂g)"]
+        @test join(string.(only(combinations).terms), " + ") == only(reference_combinations(mesh, "bands_t2g"))
+
+        # suggest_projections reproduces the dataset's t2g projections
+        projections = suggest_projections(only(combinations), setting)
+        nnkp = read_nnkp(prefix(mesh, "t2g") * ".nnkp")["projections"]
+        @test [(p.center, p.l, p.m) for p in projections] == [(p.center, p.l, p.m) for p in nnkp]
+
+        # O 2p (9 bands) and O 2p + t2g (12 bands) of the dp window; 14 cut a triplet at R
+        dp_isym, dp_eig = read_isym(prefix(mesh, "dp") * ".isym"), read_eig(prefix(mesh, "dp") * ".ieig")
+        for (group, n) in (("bands_O2p", 9), ("bands_O2p+t2g", 12))
+            r = maximal_kpoint_irreps(dp_isym, dp_eig, setting; bands = 1:n)
+            for (k, irreps) in zip(r.klabels, r.irreps)
+                @test irrep_string(irreps) == reference_irreps(mesh, group, k)
+            end
+            @test [join(string.(c.terms), " + ") for c in decompose_band_representation(r)] == reference_combinations(mesh, group)
+        end
+        @test_throws ArgumentError maximal_kpoint_irreps(dp_isym, dp_eig, setting; bands = 1:14)
+
+        # the targets induce exactly the reference irreps, without a mesh
+        for target in ("t2g", "dp")
+            r = maximal_kpoint_irreps(read_nnkp(prefix(mesh, target) * ".nnkp")["projections"], setting)
+            for (k, irreps) in zip(r.klabels, r.irreps)
+                @test irrep_string(irreps) == reference_irreps(mesh, "target_$target", k)
+            end
+        end
+    end
+
+    # the other normalizer setting (origin on V) relabels the same bands (1a|T₂g)
+    v_origin = StandardSetting(
+        setting.space_group_number, setting.international_symbol, setting.transformation,
+        zero(setting.origin_shift), setting.lattice, setting.atom_positions, setting.atom_species,
+        ["1a", "1b", "3d", "3d", "3d"], setting.symprec,
+    )
+    r = maximal_kpoint_irreps(read_isym(prefix(4, "t2g") * ".isym"), read_eig(prefix(4, "t2g") * ".ieig"), v_origin)
+    @test string.(only(decompose_band_representation(r)).terms) == ["(1a|T₂g)"]
+    @test irrep_string(r.irreps[findfirst(==("Γ"), r.klabels)]) == "Γ₅⁺"
+    @test irrep_string(r.irreps[findfirst(==("R"), r.klabels)]) == "R₅⁺"
+end
+
+@testitem "SrVO3: feasibility and spreads of the shipped gauges" setup = [SrVO3Data] begin
+    using LinearAlgebra
+    for i in axes(feasibility, 1)
+        mesh, target = Int(feasibility[i, 1]), String(feasibility[i, 2])
+        s = build(mesh, target)
+        @test isfeasible(feasibility_report(s)) == (string(feasibility[i, 8]) == "true")
+        @test (n_bands(s), n_wannier(s)) == (Int(feasibility[i, 4]), Int(feasibility[i, 5]))
+    end
+    # candidate feasibility from the .isym alone, before any .amn
+    sm = build(6, "t2g")
+    projections = read_nnkp(prefix(6, "t2g") * ".nnkp")["projections"]
+    @test isfeasible(feasibility_report(sm.model.kstencil, read_isym(prefix(6, "t2g") * ".isym"), projections, real_lattice(sm.model)))
+
+    for i in axes(spreads, 1)
+        mesh, target = Int(spreads[i, 1]), String(spreads[i, 2])
+        local sm = build(mesh, target)
+        U_fbz, U_ibz = sawf_gauge(mesh, target, sm)
+        sp = spread(sm.model, U_fbz)
+        @test isapprox(spread(sm.model).Ω, spreads[i, 4]; atol = 1.0e-8)
+        @test isapprox(sp.Ω, spreads[i, 6]; atol = 1.0e-8)
+        @test isapprox(minimum(sp.ω), spreads[i, 9]; atol = 1.0e-8)
+        @test isapprox(maximum(sp.ω), spreads[i, 10]; atol = 1.0e-8)
+        @test isapprox(sp.ΩI, spreads[i, 11]; atol = 1.0e-8)
+        @test sp.ΩD < 1.0e-8
+        @test covariance_residual(U_ibz, sm) < 1.0e-5
+        # all centers on their sites: V at the origin, O at the face centers
+        frac = [inv(real_lattice(sm.model)) * r for r in sp.r]
+        @test all(f -> all(x -> isapprox(x, round(2x) / 2; atol = 1.0e-6), f), frac)
+        target == "t2g" && @test maximum(sp.ω) - minimum(sp.ω) < 1.0e-5
+    end
+end
+
+@testitem "SrVO3: irrep labels of the t2g model along a path" setup = [SrVO3Data] begin
+    sm = build(6, "t2g")
+    _, U_ibz = sawf_gauge(6, "t2g", sm)
+    tb = TightBindingModel(sm, U_ibz; centers = :target)
+    kpath = resample(
+        KPath(
+            reciprocal_lattice(real_lattice(sm.model)),
+            [Subpath([[0, 0, 0], [0, 1 / 2, 0], [1 / 2, 1 / 2, 0], [0, 0, 0], [1 / 2, 1 / 2, 1 / 2]], ["Γ", "X", "M", "Γ", "R"])],
+        );
+        n_points_first_segment = 10,
+    )
+    labels = path_irreps(tb, kpath, setting)
+    @test isempty(labels.violations)
+    @test maximum(labels.residuals) < 1.0e-10
+    bands = maximal_kpoint_irreps(read_isym(prefix(6, "t2g") * ".isym"), read_eig(prefix(6, "t2g") * ".ieig"), setting)
+    for (k, multiplets) in zip(bands.klabels, bands.multiplets)
+        ik = findfirst(==(k), labels.klabels)
+        @test [m.irreps for m in labels.multiplets[ik]] == [m.irreps for m in multiplets]
+    end
+    @test all(i -> labels.klabels[i] != "Ω", eachindex(labels.klabels))   # lines and points only
+end

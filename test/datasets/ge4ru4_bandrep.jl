@@ -1,0 +1,126 @@
+@testmodule Ge4Ru4Bandrep begin
+    # One 24-band group of Ge4Ru4 (P2_13), one band representation, four
+    # equivalent targets ranked by their constrained spread. The tutorial
+    # docs/literate/examples/tqc_ge4ru4_ranking.jl shows the same with prose.
+    using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
+    import Crystalline, Spglib
+    using LinearAlgebra: norm, diag
+    export root, targets, build, setting, isym, band_irreps, irrep_string, describe, species_of
+    export irreps_table, decomposition, feasibility, spreads, mlwf, sawf_gauge, smallest_diagonal_overlap
+
+    root = dataset"Ge4Ru4_bandrep"
+    reference_dir = joinpath(root, "reference")
+    targets = ("sp_dx2y2dxy", "s_dd", "sp_dxzdyz", "s_pperp")
+    build(mesh, target) = read_w90_ibz(
+        joinpath(root, "k$mesh", target, "Ge4Ru4"); bloch_prefix = joinpath(root, "k$mesh", "Ge4Ru4")
+    )
+    setting = standard_setting(read_win(joinpath(root, "k4", "s_pperp", "Ge4Ru4.win")))
+    isym(mesh) = read_isym(joinpath(root, "k$mesh", "s_pperp", "Ge4Ru4.isym"))
+    band_irreps(mesh) = maximal_kpoint_irreps(isym(mesh), read_eig(joinpath(root, "k$mesh", "Ge4Ru4.ieig")), setting)
+    irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
+    # an orbital set by species, e.g. "Ge s,pz,px,py + Ru dx2-y2,dxy"
+    const HARMONICS = (("s",), ("pz", "px", "py"), ("dz2", "dxz", "dyz", "dx2-y2", "dxy"))
+    species_of(center) = setting.atom_species[argmin([norm((center - x) .- round.(center - x)) for x in setting.atom_positions])]
+    function describe(projections)
+        orbitals = Dict{String, Vector{String}}()
+        for p in projections
+            push!(get!(orbitals, species_of(p.center), String[]), HARMONICS[p.l + 1][p.m])
+        end
+        return join(["$s " * join(unique(orbitals[s]), ",") for s in sort(collect(keys(orbitals)))], " + ")
+    end
+    function smallest_diagonal_overlap(model, U)
+        kpb_k = model.kstencil.kpb_k
+        smallest = Inf
+        for ik in axes(U, 3), ib in axes(kpb_k, 1)
+            N = view(U, :, :, ik)' * view(model.overlaps, :, :, ib, ik) * view(U, :, :, kpb_k[ib, ik])
+            smallest = min(smallest, minimum(abs, diag(N)))
+        end
+        return smallest
+    end
+    function sawf_gauge(mesh, target, sm)
+        U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
+        return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
+    end
+    irreps_table = readdlm(joinpath(reference_dir, "irreps.csv"), ','; skipstart = 1)
+    decomposition = readdlm(joinpath(reference_dir, "decomposition.csv"), ','; skipstart = 1)
+    feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)
+    spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
+    mlwf = readdlm(joinpath(reference_dir, "mlwf.csv"), ','; skipstart = 1)
+end
+
+@testitem "Ge4Ru4_bandrep: one band representation, many orbital sets" setup = [Ge4Ru4Bandrep] begin
+    @test setting.space_group_number == 198 && all(==("4a"), setting.atom_wyckoff)
+    reference(mesh, source, k) = String(irreps_table[findfirst(i -> irreps_table[i, 1] == mesh && irreps_table[i, 2] == source && irreps_table[i, 3] == k, axes(irreps_table, 1)), 7])
+    for mesh in (4, 6)
+        bands = band_irreps(mesh)
+        for (k, irreps) in zip(bands.klabels, bands.irreps)
+            @test irrep_string(irreps) == reference(mesh, "bands", k)
+        end
+        combination = only(decompose_band_representation(bands))
+        @test join(string.(combination.terms), " + ") == only(decomposition[decomposition[:, 1] .== mesh, 3])
+        for target in targets
+            r = maximal_kpoint_irreps(read_nnkp(joinpath(root, "k$mesh", target, "Ge4Ru4.nnkp"))["projections"], setting)
+            @test r.irreps == bands.irreps
+        end
+    end
+
+    combination = only(decompose_band_representation(band_irreps(4)))
+    options = projection_options(combination, setting; max_options = 1000)
+    @test length(options) == 225
+    @test options[1] == suggest_projections(combination, setting)
+    @test issorted([sum(p.l for p in o) for o in options])
+    chemical = projection_options(combination, setting; orbitals = Dict("Ru" => [2], "Ge" => [0, 1]))
+    @test length(chemical) == 9
+    @test all(o -> all(p -> (species_of(p.center) == "Ru") == (p.l == 2), o), chemical)
+    # the four shipped targets among the options; the tool default is s_pperp
+    position(list, target) = findfirst(o -> describe(o) == describe(read_nnkp(joinpath(root, "k4", target, "Ge4Ru4.nnkp"))["projections"]), list)
+    @test position(options, "s_pperp") == 1
+    @test all(t -> !isnothing(position(options, t)), targets)
+    @test !isnothing(position(chemical, "sp_dx2y2dxy")) && !isnothing(position(chemical, "sp_dxzdyz"))
+    @test isnothing(position(chemical, "s_dd")) && isnothing(position(chemical, "s_pperp"))
+
+    # every chemical candidate is pointwise feasible before any .amn
+    sm = build(4, "s_pperp")
+    @test all(o -> isfeasible(feasibility_report(sm.model.kstencil, isym(4), o, real_lattice(sm.model))), chemical)
+    for i in axes(feasibility, 1)
+        @test isfeasible(feasibility_report(build(Int(feasibility[i, 1]), String(feasibility[i, 2])))) == (string(feasibility[i, 4]) == "true")
+    end
+end
+
+@testitem "Ge4Ru4_bandrep: ranking by the constrained spread" setup = [Ge4Ru4Bandrep] begin
+    for i in axes(spreads, 1)
+        mesh, target = Int(spreads[i, 1]), String(spreads[i, 2])
+        local sm = build(mesh, target)
+        U_fbz, U_ibz = sawf_gauge(mesh, target, sm)
+        sp = spread(sm.model, U_fbz)
+        @test isapprox(spread(sm.model).Ω, spreads[i, 4]; atol = 1.0e-7)
+        @test isapprox(sp.Ω, spreads[i, 6]; atol = 1.0e-7)
+        @test isapprox(minimum(sp.ω), spreads[i, 9]; atol = 1.0e-7)
+        @test isapprox(maximum(sp.ω), spreads[i, 10]; atol = 1.0e-7)
+        smallest = smallest_diagonal_overlap(sm.model, U_fbz)
+        @test isapprox(smallest, spreads[i, 18]; rtol = 1.0e-3)
+        # the stopped runs are those with a vanishing diagonal overlap
+        @test (spreads[i, 17] == "vanishing_overlap") == (smallest < Wannier.DIAGONAL_OVERLAP_TOL)
+        @test covariance_residual(U_ibz, sm) < 1.0e-8
+    end
+    row(mesh, target) = findfirst(i -> spreads[i, 1] == mesh && spreads[i, 2] == target, axes(spreads, 1))
+    Ω(mesh, target) = spreads[row(mesh, target), 6]
+    stopped(mesh, target) = spreads[row(mesh, target), 17] == "vanishing_overlap"
+    @test Ω(4, "sp_dx2y2dxy") < Ω(4, "s_dd") < Ω(4, "sp_dxzdyz")
+    @test Ω(6, "sp_dx2y2dxy") < Ω(6, "sp_dxzdyz")
+    @test stopped(4, "s_pperp") && stopped(6, "s_pperp") && stopped(6, "s_dd")
+    @test count(t -> stopped(4, t) || stopped(6, t), targets) == 2
+    @test isapprox(Ω(4, "sp_dx2y2dxy"), 71.2098; atol = 1.0e-4) && isapprox(Ω(6, "sp_dx2y2dxy"), 76.0621; atol = 1.0e-4)
+    # the MLWF minimum lies below, and the constraint costs about 13.5 %
+    Ω_mlwf(mesh) = mlwf[findfirst(i -> mlwf[i, 1] == mesh && mlwf[i, 2] == "sawf_sp_dx2y2dxy", axes(mlwf, 1)), 4]
+    for mesh in (4, 6)
+        @test 0.13 < Ω(mesh, "sp_dx2y2dxy") / Ω_mlwf(mesh) - 1 < 0.14
+    end
+
+    # the tool default on 4^3 stops on a vanishing overlap after 37 iterations
+    sm = build(4, "s_pperp")
+    result = solve(Problem(Variance(), sm), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
+    @test result.termination_reason == :vanishing_overlap && !result.converged
+    @test result.iterations == 37
+    @test isapprox(spread(sm.model, first(result.solution)).Ω, Ω(4, "s_pperp"); rtol = 1.0e-6)
+end
