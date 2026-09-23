@@ -107,7 +107,11 @@ function __init__()
                 print(io, "\n$(exc.f) has no methods, yet. Makie has to be loaded for the plotting extension to be activated. Run `using Makie`, `using CairoMakie`, `using GLMakie` or any other package that also loads Makie.")
             end
         end
-        if exc.f in [standard_setting, maximal_kpoint_irreps, decompose_band_representation, suggest_projections, path_irreps]
+        band_representation_functions = [
+            standard_setting, maximal_kpoint_irreps, decompose_band_representation,
+            decompose_site_orbitals, suggest_projections, projection_options, path_irreps,
+        ]
+        if exc.f in band_representation_functions
             if isempty(methods(exc.f))
                 print(io, "\n$(exc.f) has no methods, yet. Run `using Crystalline, Spglib` to activate the band-representation extension.")
             end

@@ -177,3 +177,168 @@ end
     @test setting.space_group_number == 129
     @test_throws ArgumentError maximal_kpoint_irreps(read_isym(prefix * ".isym"), read_eig(prefix * ".ieig"), setting)
 end
+
+@testitem "decompose_site_orbitals: cubic perovskite (SrVO₃-like)" begin
+    using Wannier, WannierIO, Crystalline, Spglib, LinearAlgebra
+    positions = [[0, 0, 0], [0.5, 0.5, 0.5], [0.5, 0, 0], [0, 0.5, 0], [0, 0, 0.5]]
+    setting = standard_setting(3.84 * Matrix(I, 3, 3), positions, ["V", "Sr", "O", "O", "O"])
+    @test setting.space_group_number == 221
+    mrs(t) = [[o.m for o in c] for c in t.orbitals]
+    content(d) = [(t.site_irrep, t.dimension, t.multiplicity) for t in d.terms]
+
+    d = decompose_site_orbitals(setting, 1, 2)
+    @test d isa SiteOrbitalDecomposition
+    @test (d.site_symmetry, d.l, d.wyckoff) == ("m-3m", 2, setting.atom_wyckoff[1])
+    @test d.center ≈ [0, 0, 0]
+    # the crystal-field splitting of the V d shell: eg (dz2, dx2-y2) + t2g (dxz, dyz, dxy)
+    @test content(d) == [("Eg", 2, 1), ("T₂g", 3, 1)]
+    @test mrs.(d.terms) == [[[1, 4]], [[2, 3, 5]]]
+    for t in d.terms, o in only(t.orbitals)
+        @test (o.l, o.center) == (2, d.center)
+        @test o.zaxis ≈ [0, 0, 1] && o.xaxis ≈ [1, 0, 0]
+    end
+    @test sprint(show, d) == "SiteOrbitalDecomposition(d at $(d.wyckoff) (m-3m): Eg + T₂g)"
+    shown = sprint(show, MIME"text/plain"(), d)
+    @test occursin("d = Eg + T₂g", shown) && occursin("dz2, dx2-y2", shown) && occursin("dxz, dyz, dxy", shown)
+
+    @test content(decompose_site_orbitals(setting, 1, 0)) == [("A₁g", 1, 1)]
+    @test content(decompose_site_orbitals(setting, 1, 1)) == [("T₁ᵤ", 3, 1)]
+    # f: only A₂ᵤ = fxyz is a single harmonic, T₁ᵤ and T₂ᵤ mix harmonics in every local axes
+    f = decompose_site_orbitals(setting, 1, 3)
+    @test content(f) == [("A₂ᵤ", 1, 1), ("T₁ᵤ", 3, 1), ("T₂ᵤ", 3, 1)]
+    @test mrs.(f.terms) == [[[5]], [], []]
+    @test occursin("no set of real harmonics", sprint(show, MIME"text/plain"(), f))
+
+    # O at 4/mmm, fourfold axis along its bond: local z follows it
+    o = decompose_site_orbitals(setting, 3, 2)
+    @test o.site_symmetry == "4/mmm"
+    @test content(o) == [("A₁g", 1, 1), ("B₁g", 1, 1), ("B₂g", 1, 1), ("Eg", 2, 1)]
+    @test all(t -> abs(first(first(t.orbitals)).zaxis[1]) ≈ 1, o.terms)
+    # a Wyckoff label selects its first atom; empty positions are allowed
+    @test content(decompose_site_orbitals(setting, setting.atom_wyckoff[1], 2)) == content(d)
+    empty = only(setdiff(["3c", "3d"], setting.atom_wyckoff))
+    @test decompose_site_orbitals(setting, empty, 2).wyckoff == empty
+    # a non-maximal position (mm2) with a doubled irrep
+    h = decompose_site_orbitals(setting, "12h", 2)
+    @test h.site_symmetry == "mm2"
+    @test only(t.multiplicity for t in h.terms if t.site_irrep == "A₁") == 2
+    @test sum(length, [t.orbitals for t in h.terms]) == 5
+
+    @test_throws ArgumentError decompose_site_orbitals(setting, 6, 2)
+    @test_throws ArgumentError decompose_site_orbitals(setting, "9z", 2)
+    @test_throws ArgumentError decompose_site_orbitals(setting, 1, 4)
+end
+
+@testitem "decompose_site_orbitals: diamond Si 8a and the 16c bond centers" setup = [BandRepresentationSi] begin
+    using LinearAlgebra
+    mrs(t) = [[o.m for o in c] for c in t.orbitals]
+    content(d) = [(t.site_irrep, t.multiplicity) for t in d.terms]
+    p = decompose_site_orbitals(setting, 1, 1)
+    @test (p.wyckoff, p.site_symmetry) == ("8a", "-43m")
+    @test content(p) == [("T₂", 1)] && mrs.(p.terms) == [[[1, 2, 3]]]
+    d = decompose_site_orbitals(setting, 2, 2)
+    @test content(d) == [("E", 1), ("T₂", 1)]
+    @test mrs.(d.terms) == [[[1, 4]], [[2, 3, 5]]]
+    f = decompose_site_orbitals(setting, "8a", 3)
+    @test Set(content(f)) == Set([("A₁", 1), ("T₁", 1), ("T₂", 1)])
+    @test only(only(t.orbitals) for t in f.terms if t.site_irrep == "A₁")[1].m == 5   # fxyz
+
+    # the bond center, -3m: d = A₁g + 2Eg with the local z along the threefold axis
+    c = decompose_site_orbitals(setting, "16c", 2)
+    @test c.site_symmetry == "-3m1"
+    @test content(c) == [("A₁g", 1), ("Eg", 2)]
+    @test mrs.(c.terms) == [[[1]], [[2, 3], [4, 5]]]
+    for t in c.terms, orbitals in t.orbitals, o in orbitals
+        @test abs(dot(o.zaxis, [1, 1, 1]) / sqrt(3)) ≈ 1
+        @test abs(dot(o.zaxis, o.xaxis)) < 1.0e-8
+    end
+    @test sprint(show, c) == "SiteOrbitalDecomposition(d at 16c (-3m1): A₁g + 2Eg)"
+    @test occursin("dxz, dyz | dx2-y2, dxy", sprint(show, MIME"text/plain"(), c))
+    # an atom site is centered on the atom
+    @test decompose_site_orbitals(setting, 1, 2).center == setting.atom_positions[1]
+end
+
+@testitem "projection_options: Ge4Ru4 valence bands 1:24" begin
+    using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
+    prefix = dataset"Ge4Ru4/Ge4Ru4"
+    win = read_win(prefix * ".win")
+    setting = standard_setting(win)
+    isym = read_isym(prefix * ".isym")
+    eigenvalues = read_eig(prefix * ".ieig")
+    bands = maximal_kpoint_irreps(isym, eigenvalues, setting; bands = 1:24)
+    c = only(decompose_band_representation(bands))
+    @test sprint(show, c) == "2×(4a|A₁) + 2×(4a|¹E²E) [24 bands]"
+
+    # every orbital as (species, l, mr); the local z of 4a is its threefold axis
+    atoms = win["atoms_frac"]
+    species(x) = first(atoms[findfirst(a -> all(abs.(x - a[2] - round.(x - a[2])) .< 1.0e-6), atoms)])
+    describe(set) = Set((species(o.center), o.l, o.m) for o in set)
+    s(atom) = (atom, 0, 1)
+    p(atom, mrs...) = [(atom, 1, m) for m in mrs]
+    d(atom, mrs...) = [(atom, 2, m) for m in mrs]
+    tool = Set([s("Ge"); s("Ru"); p("Ge", 2, 3); p("Ru", 2, 3)])
+    chemical = [
+        Set([s("Ge"); p("Ge", 1, 2, 3); d("Ru", 2, 3)]),         # Ru d E pair (dxz, dyz)
+        Set([s("Ge"); p("Ge", 1, 2, 3); d("Ru", 4, 5)]),         # Ru d E pair (dx2-y2, dxy)
+        Set([s("Ge"); s("Ru"); d("Ru", 2, 3, 4, 5)]),            # both Ru d E pairs
+    ]
+
+    options = projection_options(c, setting; max_options = 1000)
+    @test length(options) == 225                     # 15 choices for each term
+    @test all(length(o) == 24 for o in options)
+    described = describe.(options)
+    @test allunique(described)
+    @test first(described) == tool == describe(suggest_projections(c, setting))
+    @test all(in(described), chemical)
+    # sorted by the total angular momentum
+    ltotal = [sum(o.l for o in set) for set in options]
+    @test issorted(ltotal)
+    truncated = @test_logs (:warn,) projection_options(c, setting; max_options = 5)
+    @test truncated == options[1:5]
+
+    # chemical preferences: Ru d, Ge s and p
+    preferred = projection_options(c, setting; orbitals = Dict("Ru" => [2], "Ge" => [0, 1]))
+    @test length(preferred) == 9
+    @test all(set -> all(o -> (species(o.center) == "Ru") == (o.l == 2), set), preferred)
+    @test describe(first(preferred)) == chemical[1]
+    @test describe(suggest_projections(c, setting; orbitals = Dict("Ru" => [2], "Ge" => [0, 1]))) == chemical[1]
+    @test chemical[2] in describe.(preferred)
+    @test Set([s("Ge"); d("Ru", 1, 2, 3, 4, 5)]) in describe.(preferred)
+    # an unrestricted species keeps s, p, d; f orbitals must be asked for
+    @test any(o -> o.l == 3, suggest_projections(c, setting; orbitals = Dict("Ru" => [3], "Ge" => [3])))
+
+    # feasible on the full mesh, for the 24 isolated bands
+    nnkp = read_nnkp(prefix * ".nnkp")
+    stencil = Wannier.KSpaceStencil(nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"])
+    Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues)
+    isym24 = WannierIO.Isym(
+        isym.header, isym.n_symops, isym.spinors, isym.symops, isym.nkpts_ibz, isym.kpoints_ibz, 24,
+        [WannierIO.LittleGroupRep{24}(r.ik_ibz, r.isym, r.d[1:24, 1:24]) for r in isym.littlegroup_reps],
+        isym.n_wann, isym.orbital_reps,
+    )
+    @test isfeasible(feasibility_report(stencil, isym24, first(preferred), win["unit_cell_cart"]))
+end
+
+@testitem "projection_options: orbital preferences that cannot work" begin
+    using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
+    prefix = dataset"Ge4Ru4/Ge4Ru4"
+    setting = standard_setting(read_win(prefix * ".win"))
+    bands = maximal_kpoint_irreps(read_isym(prefix * ".isym"), read_eig(prefix * ".ieig"), setting; bands = 1:24)
+    c = only(decompose_band_representation(bands))
+    message(orbitals) =
+    try
+        suggest_projections(c, setting; orbitals)
+        ""
+    catch err
+        err isa ArgumentError ? sprint(showerror, err) : rethrow()
+    end
+    # s orbitals carry no ¹E²E
+    m = message(Dict("Ru" => [0], "Ge" => [0]))
+    @test occursin("¹E²E", m) && occursin("cannot be expressed 2 times", m) && occursin("Ru: l ∈ [0]", m)
+    # one orbit left for two A₁ copies with a single A₁ option each
+    @test occursin("A₁", message(Dict("Ru" => [2], "Ge" => Int[])))
+    @test_throws ArgumentError projection_options(c, setting; orbitals = Dict("Ge" => [0, 1]), max_options = 0)
+    @test occursin("neither an atom species", message(Dict("Si" => [0])))
+    @test occursin("key its orbitals by species", message(Dict("4a" => [0])))
+    @test occursin("0:3", message(Dict("Ru" => [4])))
+end

@@ -1,7 +1,8 @@
 export StandardSetting, IrrepMultiplet, MaximalKpointIrreps
 export BandRepresentationTerm, BandRepresentationCombination
+export SiteIrrepTerm, SiteOrbitalDecomposition
 export standard_setting, maximal_kpoint_irreps, decompose_band_representation
-export suggest_projections, format_projections
+export decompose_site_orbitals, suggest_projections, projection_options, format_projections
 
 # -----------------------------------------------------------------------------
 # Topological-quantum-chemistry (TQC) band representations of Bloch bands and
@@ -193,6 +194,101 @@ function Base.show(io::IO, ::MIME"text/plain", c::BandRepresentationCombination)
 end
 
 """
+    SiteIrrepTerm
+
+One site irrep in the harmonics of a [`SiteOrbitalDecomposition`](@ref):
+its label, `dimension`, and `multiplicity` in the shell, and `orbitals`, the
+copies that are a set of w90 real harmonics in one choice of local axes, as
+one vector of `dimension` `HydrogenOrbital`s per copy (all copies in the
+same local axes).
+
+`orbitals` lists exactly the copies that can be isolated this way, so
+`length(orbitals) == multiplicity` when all of them can, and fewer, down to
+none, when the remaining copies mix harmonics in every candidate local axes
+(a linear combination of `(l, mr)` would be needed, e.g. the T₁ᵤ f orbitals
+at a cubic site). The content (`site_irrep`, `dimension`, `multiplicity`) is
+always complete.
+"""
+struct SiteIrrepTerm
+    site_irrep::String
+    dimension::Int
+    multiplicity::Int
+    orbitals::Vector{Vector{WannierIO.HydrogenOrbital}}
+end
+
+"""
+    SiteOrbitalDecomposition
+
+The site irreps carried by the `2l + 1` real harmonics of angular momentum
+`l` at one site (the crystal-field splitting), returned by
+[`decompose_site_orbitals`](@ref).
+
+# Fields
+- `space_group_number`: the space group.
+- `wyckoff`: the Wyckoff position of the site in the standard setting, e.g. `"1a"`.
+- `site_symmetry`: its site-symmetry point group, e.g. `"m-3m"`.
+- `center`: the site in the user's fractional coordinates.
+- `l`: the angular momentum.
+- `terms`: one [`SiteIrrepTerm`](@ref) per site irrep present.
+"""
+struct SiteOrbitalDecomposition
+    space_group_number::Int
+    wyckoff::String
+    site_symmetry::String
+    center::Vec3{Float64}
+    l::Int
+    terms::Vector{SiteIrrepTerm}
+end
+
+# w90 names of the real harmonics (l, mr), Table 3.1 of the Wannier90 user guide
+const _REAL_HARMONIC_NAMES = (
+    ("s",), ("pz", "px", "py"), ("dz2", "dxz", "dyz", "dx2-y2", "dxy"),
+    ("fz3", "fxz2", "fyz2", "fz(x2-y2)", "fxyz", "fx(x2-3y2)", "fy(3x2-y2)"),
+)
+
+_harmonic_name(o::WannierIO.HydrogenOrbital) = _REAL_HARMONIC_NAMES[o.l + 1][o.m]
+
+const _SHELL_NAMES = ("s", "p", "d", "f")
+
+function Base.show(io::IO, t::SiteIrrepTerm)
+    return print(io, t.multiplicity == 1 ? "" : string(t.multiplicity), t.site_irrep)
+end
+
+function Base.show(io::IO, d::SiteOrbitalDecomposition)
+    return print(
+        io, "SiteOrbitalDecomposition(", _SHELL_NAMES[d.l + 1], " at ", d.wyckoff, " (", d.site_symmetry, "): ",
+        join(sprint.(show, d.terms), " + "), ")"
+    )
+end
+
+function Base.show(io::IO, ::MIME"text/plain", d::SiteOrbitalDecomposition)
+    @printf(
+        io, "SiteOrbitalDecomposition: l = %d at %s (%s), space group %d, center (%.5f %.5f %.5f)\n",
+        d.l, d.wyckoff, d.site_symmetry, d.space_group_number, d.center...
+    )
+    print(io, "  ", _SHELL_NAMES[d.l + 1], " = ", join(sprint.(show, d.terms), " + "))
+    names = map(d.terms) do t
+        isempty(t.orbitals) && return "no set of real harmonics in any candidate local axes"
+        s = join([join(_harmonic_name.(orbitals), ", ") for orbitals in t.orbitals], " | ")
+        missing_copies = t.multiplicity - length(t.orbitals)
+        return missing_copies == 0 ? s : "$s (+$missing_copies mixing harmonics)"
+    end
+    width = maximum(t -> length(sprint(show, t)), d.terms)
+    name_width = maximum(length, names)
+    for (t, name) in zip(d.terms, names)
+        print(io, "\n  ", rpad(sprint(show, t), width), "  ")
+        if isempty(t.orbitals) || d.l == 0
+            print(io, name)
+            continue
+        end
+        o = first(first(t.orbitals))
+        print(io, rpad(name, name_width))
+        @printf(io, "  z = (%7.4f %7.4f %7.4f), x = (%7.4f %7.4f %7.4f)", o.zaxis..., o.xaxis...)
+    end
+    return nothing
+end
+
+"""
     standard_setting(lattice, positions, species; symprec = 1e-5) -> StandardSetting
     standard_setting(win; symprec = 1e-5)
 
@@ -264,24 +360,95 @@ Requires `using Crystalline, Spglib` (package extension).
 function decompose_band_representation end
 
 """
-    suggest_projections(combination, setting) -> Vector{HydrogenOrbital}
+    decompose_site_orbitals(setting, site, l) -> SiteOrbitalDecomposition
+
+The site irreps carried by the `2l + 1` real harmonics of angular momentum
+`l` (`0 ≤ l ≤ 3`) at a site of the crystal of `setting`
+([`standard_setting`](@ref)), i.e. the crystal-field splitting of the
+shell, e.g. V d at the m-3m site of cubic SrVO₃ (`1b` when Sr is on `1a`)
+→ Eg + T₂g, d at a -3m site → A₁g + 2Eg. The irreps are the time-reversal coreps (physically
+real irreps) of the site-symmetry group, as appropriate for real orbitals.
+
+`site` is an atom index into `setting.atom_positions`, or a Wyckoff label of
+the standard setting such as `"16c"`: the first atom on that position, or,
+when no atom occupies it, its representative with free parameters set to
+zero (the site symmetry is the same along the whole position).
+
+For every site irrep, the copies that are a set of w90 real harmonics
+`(l, mr)` in one choice of local axes are returned as `HydrogenOrbital`s at
+the site, with `zaxis`, `xaxis` Cartesian in the input setting. The local
+axes are adapted to the site (the Cartesian axes first, then the rotation
+axes and mirror normals of the site operations); one choice serves all
+irreps when it isolates every copy. A copy that mixes harmonics in every
+candidate local axes is left out of `orbitals` (see
+[`SiteIrrepTerm`](@ref)), while its content is still reported.
+
+Labels: at the maximal Wyckoff positions, the BCS names of the site irreps,
+as in [`decompose_band_representation`](@ref); at the other positions,
+Crystalline's Mulliken labels (`siteirreps(...; mulliken = true)`, realified),
+which may differ from the BCS tables for some orientations of the site
+symmetry (e.g. `E` for the `¹E²E` pair of a threefold axis).
+
+Requires `using Crystalline, Spglib` (package extension).
+"""
+function decompose_site_orbitals end
+
+"""
+    suggest_projections(combination, setting; orbitals = Dict()) -> Vector{HydrogenOrbital}
 
 Trial orbitals (w90 projections) that induce the band representation
 `combination` ([`decompose_band_representation`](@ref)) in the user's cell
 of `setting`: centers on the Wyckoff orbits, and for every site irrep the
-s, p or d real harmonics (lowest `l` first) that carry it in a
-symmetry-adapted local axes (`zaxis`, `xaxis`, Cartesian), rotated to every
-site of the orbit. The induced irreps are checked against `combination` at
-every maximal kpoint.
+real harmonics that carry it in a symmetry-adapted local axes (`zaxis`,
+`xaxis`, Cartesian), rotated to every site of the orbit. Among the orbital
+sets of [`projection_options`](@ref) this is the first: the lowest angular
+momenta, with the copies of a term spread over the atom orbits of its
+Wyckoff position before `l` is raised. The induced irreps are checked
+against `combination` at every maximal kpoint.
 
-Throws an `ArgumentError` when a site irrep cannot be expressed by s, p or d
-orbitals (hybrids or f orbitals would be needed). Free Wyckoff parameters
-are set to zero with a warning. [`format_projections`](@ref) writes the
-result as a `.win` projection block.
+`orbitals` restricts the angular momenta per species or empty Wyckoff
+position, e.g. `Dict("Ru" => [2], "Ge" => [0, 1])`; see
+[`projection_options`](@ref).
+
+Throws an `ArgumentError` when a site irrep cannot be expressed by the
+allowed orbitals, by default s, p or d (hybrids or f orbitals would be
+needed). Free Wyckoff parameters are set to zero with a warning when no atom
+occupies the position. [`format_projections`](@ref) writes the result as a
+`.win` projection block.
 
 Requires `using Crystalline, Spglib` (package extension).
 """
 function suggest_projections end
+
+"""
+    projection_options(combination, setting; orbitals = Dict(), max_options = 100)
+        -> Vector{Vector{HydrogenOrbital}}
+
+The distinct sets of trial orbitals that induce the band representation
+`combination` in the user's cell of `setting`, to be ranked by the user (by
+chemistry, or on the full mesh with [`feasibility_report`](@ref)).
+
+Every copy of a term `(wyckoff|site irrep)` of `combination` is carried by
+one orbital option on one orbit of its Wyckoff position (the atom orbits of
+a position with free parameters, else its single orbit). The options of a
+site irrep are its linearly independent real-harmonic blocks, e.g. at the
+site symmetry 3 of P2₁3: A → s, pz or dz2 along the threefold axis,
+¹E²E → (px, py), (dxz, dyz) or (dx2-y2, dxy). The copies of a term use
+distinct (option, orbit) pairs. The sets are sorted by the sum of `l` over
+their orbitals, then by the choices of the earlier terms; the first is
+[`suggest_projections`](@ref). Each is checked by induction at the maximal
+kpoints.
+
+`orbitals` maps an atom species, or the Wyckoff label of a position that no
+atom occupies, to its allowed angular momenta (`0 ≤ l ≤ 3`, so f orbitals
+must be asked for), e.g. `Dict("Ru" => [2], "Ge" => [0, 1])`; sites without
+an entry allow s, p and d. Throws an `ArgumentError` for an unknown key, or
+when the allowed orbitals cannot realize a term. At most `max_options` sets
+are returned, with a warning when more exist.
+
+Requires `using Crystalline, Spglib` (package extension).
+"""
+function projection_options end
 
 """
     format_projections(projections) -> String

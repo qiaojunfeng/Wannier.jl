@@ -10,6 +10,8 @@ module WannierCrystallineExt
 #            centering copies), `lg` a little group, `lgirs` its irreps
 #            (time-reversal coreps when requested)
 # - `brs`    `calc_bandreps` of the space group (maximal Wyckoff positions)
+# - `siteg`  the site group of a Wyckoff position, `siteirs` its site irreps
+#            (realified: time-reversal coreps)
 # - `seitz`  a `(W, w)` pair of `SMatrix`/`SVector`, composed exactly
 #            (translations never reduced), `_to_std`/`_to_user` move it
 #            between the input and the standard setting

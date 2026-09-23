@@ -145,6 +145,12 @@ combinations = decompose_band_representation(bands)
 # this dataset, the s orbitals on the bond centers:
 print(format_projections(suggest_projections(only(combinations), setting)))
 
+# [`decompose_site_orbitals`](@ref) asks the question per site: which site
+# irreps the orbitals of one shell carry, and which real harmonics span them.
+# At the bond centers (site symmetry -3m) the d shell splits into A₁g + 2Eg,
+# each a set of harmonics with the local z along the bond:
+decompose_site_orbitals(setting, "16c", 2)
+
 #=
 ## Converged spreads
 

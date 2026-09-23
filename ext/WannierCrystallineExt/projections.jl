@@ -1,10 +1,19 @@
-# Trial orbitals inducing a band representation: s, p or d real harmonics
-# carrying the site irrep in symmetry-adapted local axes, rotated to every
-# site of the Wyckoff orbit (ĝ w(r) = w(ĝ⁻¹ r) has its local axes rotated by
-# the Cartesian R of ĝ; for improper ĝ the right-handed w90 local axes differ
-# by the sign of the y-odd harmonics, which spans the same space).
+# Trial orbitals carrying site irreps: real harmonics (w90 `(l, mr)`) that
+# span one copy of a site irrep in symmetry-adapted local axes, the
+# crystal-field splitting of an l shell at a site (`decompose_site_orbitals`),
+# and the orbital sets inducing a band representation (`projection_options`,
+# `suggest_projections`), rotated to every site of the Wyckoff orbit
+# (ĝ w(r) = w(ĝ⁻¹ r) has its local axes rotated by the Cartesian R of ĝ; for
+# improper ĝ the right-handed w90 local axes differ by the sign of the y-odd
+# harmonics, which spans the same space).
+#
+# Site-irrep characters are those of Crystalline's (realified) site irreps,
+# compared directly with the physical action of the harmonics; the induced
+# band representation of every suggested set is checked at the maximal
+# kpoints, which fixes the convention.
 
-const _MAX_L = 2
+const _MAX_L = 2            # default angular momenta of suggested projections: s, p, d
+const _MAX_L_HARMONICS = 3  # real harmonics of `orbital_reps`: up to f
 
 # candidate local axes (zaxis, xaxis): the Cartesian axes first, then the
 # rotation axes of the site operations (mirror normals included)
@@ -55,135 +64,396 @@ function _invariant_blocks(Ds, S)
 end
 
 """
-Orbital options `(l, mrs, zaxis, xaxis)` carrying the site irrep with
-characters `χ` on the Cartesian site operations `Rs`, lowest `l` first; the
-options are linearly independent (different `l`, or disjoint `mrs` of one
-choice of local axes).
+One site irrep: its characters `χ` on the site operations, dimension, and
+the norm `ν = ⟨χ, χ⟩` (1, or 2 (4) for a paired (doubled) corep).
 """
-function _site_orbitals(Rs, χ)
-    nG = length(Rs)
-    ν = sum(abs2, χ) / nG          # 1, or 2 (4) for a paired (doubled) corep
+function _site_irrep(χ, Rs)
     identity = findfirst(R -> isapprox(R, I; atol = 1.0e-8), Rs)
-    dα = round(Int, real(χ[identity]))
-    axes_candidates = _candidate_local_axes(Rs)
-    options = Tuple{Int, Vector{Int}, V3, V3}[]
-    for l in 0:_MAX_L
-        Δs = [Wannier._block_rotation(l, R) for R in Rs]
-        m = sum(conj.(χ) .* tr.(Δs)) / (nG * ν)
-        round(Int, real(m)) == 0 && continue
-        for (z, x) in axes_candidates
-            V = Wannier._local_axes(z, x)
-            C = reduce(hcat, [Wannier._orbital_coefficients(l, mr, V)[l] for mr in 1:(2l + 1)])
-            Ds = [C' * Δ * C for Δ in Δs]
-            projector = (dα / (nG * ν)) * sum(conj(χ[g]) * Ds[g] for g in 1:nG)
-            weights = real(diag(projector))
-            norm(projector - Diagonal(weights)) < 1.0e-6 || continue
-            all(w -> abs(w) < 1.0e-6 || abs(w - 1) < 1.0e-6, weights) || continue
-            blocks = filter(b -> length(b) == dα, _invariant_blocks(Ds, findall(w -> abs(w - 1) < 1.0e-6, weights)))
-            isempty(blocks) && continue
-            append!(options, [(l, b, z, x) for b in blocks])
-            break   # one choice of local axes per l
+    return (; χ, dimension = round(Int, real(χ[identity])), ν = sum(abs2, χ) / length(Rs))
+end
+
+"""Number of copies of the site irrep `irrep` in the `l` shell, from the block rotations `Δs`."""
+function _shell_multiplicity(Δs, irrep)
+    m = sum(conj.(irrep.χ) .* tr.(Δs)) / (length(Δs) * irrep.ν)
+    abs(m - round(real(m))) < 1.0e-6 || error("non-integer multiplicity $m of a site irrep in a harmonic shell")
+    return round(Int, real(m))
+end
+
+"""The site operations `Δs` of the `l` shell in the real harmonics `(l, mr)` of the local axes `(z, x)`."""
+function _shell_matrices(Δs, l, (z, x))
+    V = Wannier._local_axes(z, x)
+    C = reduce(hcat, [Wannier._orbital_coefficients(l, mr, V)[l] for mr in 1:(2l + 1)])
+    return [C' * Δ * C for Δ in Δs]
+end
+
+"""
+The mr sets of the copies of `irrep` that are pure mr subsets of the shell
+with operations `Ds` (one choice of local axes): the invariant blocks of the
+dimension of the irrep inside its isotypic component, when that component is
+itself spanned by harmonics; otherwise none.
+"""
+function _isolated_copies(Ds, irrep)
+    (; χ, dimension, ν) = irrep
+    projector = (dimension / (length(Ds) * ν)) * sum(conj(χ[g]) * Ds[g] for g in eachindex(Ds))
+    weights = real(diag(projector))
+    norm(projector - Diagonal(weights)) < 1.0e-6 || return Vector{Int}[]
+    all(w -> abs(w) < 1.0e-6 || abs(w - 1) < 1.0e-6, weights) || return Vector{Int}[]
+    blocks = _invariant_blocks(Ds, findall(w -> abs(w - 1) < 1.0e-6, weights))
+    return filter(b -> length(b) == dimension, blocks)
+end
+
+"""
+For each of `irreps` (with `multiplicities` in the `l` shell), the local
+axes and the mr sets of its copies isolated in them. One choice of local
+axes for all irreps when it isolates every copy; otherwise, per irrep, the
+first candidate isolating all its copies, else the first isolating the most
+(possibly none).
+"""
+function _shell_copies(Rs, l, irreps, multiplicities; candidates = _candidate_local_axes(Rs))
+    Δs = [Wannier._block_rotation(l, R) for R in Rs]
+    wanted = findall(>(0), multiplicities)
+    best = [(0, Vector{Int}[], first(candidates)) for _ in irreps]
+    for axes in candidates
+        Ds = _shell_matrices(Δs, l, axes)
+        copies = Dict(a => _isolated_copies(Ds, irreps[a]) for a in wanted)
+        all(a -> length(copies[a]) == multiplicities[a], wanted) &&
+            return [(a in wanted ? copies[a] : Vector{Int}[], axes) for a in eachindex(irreps)]
+        for a in wanted
+            n = length(copies[a])
+            best[a][1] < multiplicities[a] && n > best[a][1] && (best[a] = (n, copies[a], axes))
         end
+    end
+    return [(blocks, axes) for (_, blocks, axes) in best]
+end
+
+"""
+Orbital options `(l, mrs, zaxis, xaxis)` carrying the site irrep with
+characters `χ` on the Cartesian site operations `Rs`, for the angular
+momenta `ls` in increasing order; the options are linearly independent
+(different `l`, or disjoint `mrs` of one choice of local axes).
+"""
+function _site_orbitals(Rs, χ; ls = 0:_MAX_L)
+    irrep = _site_irrep(χ, Rs)
+    candidates = _candidate_local_axes(Rs)
+    options = Tuple{Int, Vector{Int}, V3, V3}[]
+    for l in sort!(collect(ls))
+        m = _shell_multiplicity([Wannier._block_rotation(l, R) for R in Rs], irrep)
+        m == 0 && continue
+        blocks, (z, x) = only(_shell_copies(Rs, l, [irrep], [m]; candidates))
+        append!(options, [(l, b, z, x) for b in blocks])
     end
     return options
 end
 
 """
+An operation `g` of `sg` and the point `r0 = c + F α` of the parametrized
+representative `r` of a Wyckoff position with `g x ≡ r0` (mod lattice), for
+a point `x` (standard setting) of that position; `nothing` if there is none.
+"""
+function _onto_representative(sg, r, x)
+    c, F = V3(parent(r).cnst), M3(parent(r).free)
+    pinvF = M3(pinv(Matrix(F)))
+    for g in sg, n in Iterators.product(-2:2, -2:2, -2:2)
+        δ = M3(rotation(g)) * x + V3(translation(g)) - c - V3(n)
+        α = pinvF * δ
+        norm(δ - F * α) < 1.0e-5 && return c + F * α, g
+    end
+    return nothing
+end
+
+"""
 Representatives, on the parametrized representative `r` of a Wyckoff
 position with free parameters, of the distinct orbits of the atoms that
-occupy it (standard setting), in atom order.
+occupy it (standard setting), with the index of the first atom of each
+orbit, in atom order.
 """
 function _atom_orbit_representatives(sg, r, setting::StandardSetting, wyckoff)
     P, p = M3(setting.transformation), V3(setting.origin_shift)
-    c, F = V3(parent(r).cnst), M3(parent(r).free)
-    pinvF = M3(pinv(Matrix(F)))
-    representatives = V3[]
-    for (x, w) in zip(setting.atom_positions, setting.atom_wyckoff)
+    representatives = Tuple{V3, Int}[]
+    for (i, (x, w)) in enumerate(zip(setting.atom_positions, setting.atom_wyckoff))
         w == wyckoff || continue
         xs = P * V3(x) + p
-        any(y -> any(g -> _isint(M3(rotation(g)) * y + V3(translation(g)) - xs), sg), representatives) && continue
-        # an image of the atom on the representative: g x = c + F α + n
-        for g in sg, n in Iterators.product(-2:2, -2:2, -2:2)
-            δ = M3(rotation(g)) * xs + V3(translation(g)) - c - V3(n)
-            α = pinvF * δ
-            if norm(δ - F * α) < 1.0e-5
-                push!(representatives, c + F * α)
-                break
-            end
-        end
+        any(y -> any(g -> _isint(M3(rotation(g)) * y[1] + V3(translation(g)) - xs), sg), representatives) && continue
+        found = _onto_representative(sg, r, xs)
+        isnothing(found) || push!(representatives, (found[1], i))
     end
     return representatives
 end
 
-function _term_projections(b::NewBandRep, term::BandRepresentationTerm, setting::StandardSetting)
+# -----------------------------------------------------------------------------
+# decompose_site_orbitals
+
+"""
+The site of `setting` named by an atom index or a Wyckoff label: its
+Wyckoff position, the standard-setting point and the user's fractional
+center.
+"""
+function _find_site(setting::StandardSetting, site, wps)
     P, p = M3(setting.transformation), V3(setting.origin_shift)
-    A = M3(setting.lattice)
-    siteg = group(b.siteir)
-    wp = Crystalline.position(siteg)
-    # sites of the representative: the point itself, or, with free
-    # parameters, the orbits of the atoms on this Wyckoff position (copies
-    # of the term are distributed over them round-robin)
-    representatives = if iszero(parent(wp).free)
-        [V3(parent(wp).cnst)]
+    atom = if site isa Integer
+        checkbounds(Bool, setting.atom_positions, site) ||
+            throw(ArgumentError("atom index $site outside 1:$(length(setting.atom_positions))"))
+        site
     else
-        atoms = _atom_orbit_representatives(_space_group(setting.space_group_number), wp, setting, term.wyckoff)
-        if isempty(atoms)
-            @warn "Wyckoff position $(term.wyckoff) has free parameters and no atoms; they are set to zero, move the centers to the physical sites"
-            [V3(parent(wp).cnst)]
-        else
-            atoms
-        end
+        labels = _wyckoff_label.(wps)
+        site in labels || throw(
+            ArgumentError("space group $(setting.space_group_number) has no Wyckoff position $site; it has $(join(reverse(labels), ", "))")
+        )
+        findfirst(==(site), setting.atom_wyckoff)
     end
-    Rs = [Wannier._cartesian_rotation(_to_user(P, p, _seitz(g))[1], A) for g in operations(siteg)]
-    χ = [tr(m) for m in b.siteir.matrices]
-    options = _site_orbitals(Rs, χ)
-    n_rounds = cld(term.multiplicity, length(representatives))
-    length(options) >= n_rounds || throw(
-        ArgumentError(
-            "the site irrep $(term.site_irrep) of site symmetry $(term.site_symmetry) at " *
-                "$(term.wyckoff) cannot be expressed" * (n_rounds > 1 ? " $n_rounds times on one site" : "") *
-                " by s, p or d orbitals in symmetry-adapted local axes (hybrids or f orbitals would be needed)",
-        ),
-    )
-    orbitals = HydrogenOrbital[]
-    for copy in 1:term.multiplicity
-        x0 = representatives[mod1(copy, length(representatives))]
-        l, mrs, z, x = options[cld(copy, length(representatives))]
-        x_user = P \ (x0 - p)
-        sites = Tuple{V3, M3}[]
-        for g in cosets(siteg)
-            W, w = _to_user(P, p, _seitz(g))
-            center = V3(mod.(W * x_user + w .+ 1.0e-10, 1) .- 1.0e-10)
-            any(s -> _isint(s[1] - center), sites) || push!(sites, (center, Wannier._cartesian_rotation(W, A)))
-        end
-        n_sites = round(Int, multiplicity(wp) * abs(det(P)))
-        length(sites) == n_sites || error("found $(length(sites)) sites of $(term.wyckoff), expected $n_sites")
-        for (center, R) in sites, mr in mrs
-            push!(orbitals, HydrogenOrbital(; center, n = 1, l, m = mr, α = 1.0, zaxis = R * z, xaxis = R * x))
-        end
+    if isnothing(atom)
+        wp = wps[findfirst(w -> _wyckoff_label(w) == site, wps)]
+        x = V3(parent(wp).cnst)
+        return wp, x, V3(mod.(P \ (x - p) .+ 1.0e-10, 1) .- 1.0e-10)
     end
-    return orbitals
+    wp = wps[findfirst(w -> _wyckoff_label(w) == setting.atom_wyckoff[atom], wps)]
+    x_user = V3(setting.atom_positions[atom])
+    return wp, P * x_user + p, x_user
 end
 
-function Wannier.suggest_projections(combination::BandRepresentationCombination, setting::StandardSetting)
+"""
+The realified site irreps of the Wyckoff position `wp` of `sg` and their
+labels: those of `calc_bandreps` with BCS names at a maximal position,
+Crystalline's Mulliken labels otherwise.
+"""
+function _site_irreps(sg, wp)
+    sgnum, wyckoff = Crystalline.num(sg), _wyckoff_label(wp)
+    brs = calc_bandreps(sgnum, Val(3); timereversal = true)
+    at = [j for (j, b) in enumerate(brs) if _wyckoff_label(Crystalline.position(group(b.siteir))) == wyckoff]
+    isempty(at) || return [brs[j].siteir for j in at], _site_irrep_labels(sgnum, brs, true)[at]
+    siteirs = realify(Crystalline.siteirreps(Crystalline.sitegroup(sg, wp); mulliken = true))
+    return collect(siteirs), Crystalline.label.(siteirs)
+end
+
+function Wannier.decompose_site_orbitals(setting::StandardSetting, site::Union{Integer, AbstractString}, l::Integer)
+    0 <= l <= _MAX_L_HARMONICS || throw(ArgumentError("l = $l: real harmonics are supported for 0 ≤ l ≤ $_MAX_L_HARMONICS"))
+    sgnum = setting.space_group_number
+    P, p, A = M3(setting.transformation), V3(setting.origin_shift), M3(setting.lattice)
+    sg = _space_group(sgnum)
+    wps = wyckoffs(sgnum, Val(3))
+    wp, x, center = _find_site(setting, site, wps)
+    wyckoff = _wyckoff_label(wp)
+    siteirs, labels = _site_irreps(sg, wp)
+    ops = operations(group(first(siteirs)))
+    # the site operations at x: g⁻¹ h g for the site operations h at g x
+    _, g = _onto_representative(sg, wp, x)
+    Rg = Wannier._cartesian_rotation(_to_user(P, p, _seitz(g))[1], A)
+    Rs = [Rg' * Wannier._cartesian_rotation(_to_user(P, p, _seitz(h))[1], A) * Rg for h in ops]
+    irreps = map(siteirs) do ir
+        operations(group(ir)) == ops || error("site irreps of $wyckoff on different operations")
+        _site_irrep([tr(m) for m in ir.matrices], Rs)
+    end
+    Δs = [Wannier._block_rotation(l, R) for R in Rs]
+    multiplicities = [_shell_multiplicity(Δs, ir) for ir in irreps]
+    sum(multiplicities .* getfield.(irreps, :dimension)) == 2l + 1 ||
+        error("the site irreps of $wyckoff do not add up to the $(2l + 1) harmonics of l = $l")
+    terms = Wannier.SiteIrrepTerm[]
+    for (a, (blocks, (zaxis, xaxis))) in enumerate(_shell_copies(Rs, l, irreps, multiplicities))
+        multiplicities[a] > 0 || continue
+        orbitals = [[HydrogenOrbital(; center, n = 1, l, m = mr, α = 1.0, zaxis, xaxis) for mr in mrs] for mrs in blocks]
+        push!(terms, Wannier.SiteIrrepTerm(labels[a], irreps[a].dimension, multiplicities[a], orbitals))
+    end
+    return Wannier.SiteOrbitalDecomposition(sgnum, wyckoff, first(siteirs).pglabel, center, l, terms)
+end
+
+# -----------------------------------------------------------------------------
+# projection_options, suggest_projections
+
+"""
+The keys of the `orbitals` preferences are atom species or Wyckoff labels of
+positions no atom occupies; the values are angular momenta `0 ≤ l ≤ 3`.
+"""
+function _orbital_preferences(orbitals::AbstractDict, setting::StandardSetting)
+    wyckoffs_sg = _wyckoff_label.(wyckoffs(setting.space_group_number, Val(3)))
+    preferences = Dict{String, Vector{Int}}()
+    for (key, ls) in orbitals
+        key = string(key)
+        if !(key in setting.atom_species)
+            key in wyckoffs_sg || throw(
+                ArgumentError("orbitals: $key is neither an atom species ($(join(unique(setting.atom_species), ", "))) nor a Wyckoff position of space group $(setting.space_group_number)")
+            )
+            occupants = unique(setting.atom_species[setting.atom_wyckoff .== key])
+            isempty(occupants) || throw(
+                ArgumentError("orbitals: Wyckoff position $key is occupied by $(join(occupants, ", ")); key its orbitals by species")
+            )
+        end
+        ls = Int[l for l in ls]
+        all(l -> 0 <= l <= _MAX_L_HARMONICS, ls) ||
+            throw(ArgumentError("orbitals: $key => $ls, angular momenta must be in 0:$_MAX_L_HARMONICS"))
+        preferences[key] = sort!(unique(ls))
+    end
+    return preferences
+end
+
+"""
+The sites of a term, one per orbit of its Wyckoff position: the orbit
+representative (standard setting) and the key of the orbital preferences
+that applies to it (the species of the atoms on it, else the Wyckoff label).
+"""
+function _term_sites(sg, wp, setting::StandardSetting, wyckoff)
+    if iszero(parent(wp).free)
+        i = findfirst(==(wyckoff), setting.atom_wyckoff)
+        return [(V3(parent(wp).cnst), isnothing(i) ? wyckoff : setting.atom_species[i])]
+    end
+    # with free parameters, the orbits of the atoms on this Wyckoff position
+    atoms = _atom_orbit_representatives(sg, wp, setting, wyckoff)
+    isempty(atoms) || return [(r, setting.atom_species[i]) for (r, i) in atoms]
+    @warn "Wyckoff position $wyckoff has free parameters and no atoms; they are set to zero, move the centers to the physical sites"
+    return [(V3(parent(wp).cnst), wyckoff)]
+end
+
+"""The orbitals `mrs` of angular momentum `l` in local axes `(z, x)` at the representative `x0`, rotated to every site of its orbit."""
+function _orbit_orbitals(siteg, wp, x0, (l, mrs, z, x), setting::StandardSetting, wyckoff)
+    P, p, A = M3(setting.transformation), V3(setting.origin_shift), M3(setting.lattice)
+    x_user = P \ (x0 - p)
+    sites = Tuple{V3, M3}[]
+    for g in cosets(siteg)
+        W, w = _to_user(P, p, _seitz(g))
+        center = V3(mod.(W * x_user + w .+ 1.0e-10, 1) .- 1.0e-10)
+        any(s -> _isint(s[1] - center), sites) || push!(sites, (center, Wannier._cartesian_rotation(W, A)))
+    end
+    n_sites = round(Int, multiplicity(wp) * abs(det(P)))
+    length(sites) == n_sites || error("found $(length(sites)) sites of $wyckoff, expected $n_sites")
+    return [HydrogenOrbital(; center, n = 1, l, m = mr, α = 1.0, zaxis = R * z, xaxis = R * x) for (center, R) in sites for mr in mrs]
+end
+
+# all k-element subsets of 1:n, in lexicographic order
+function _subsets(n, k)
+    out = Vector{Int}[]
+    chosen = Int[]
+    function extend(start)
+        length(chosen) == k && return push!(out, copy(chosen))
+        for i in start:(n - (k - length(chosen)) + 1)
+            push!(chosen, i)
+            extend(i + 1)
+            pop!(chosen)
+        end
+        return
+    end
+    extend(1)
+    return out
+end
+
+"""
+The ways to realize the `multiplicity` copies of a term: `pieces`, the
+orbitals of one site-irrep option on one orbit, and `choices`, the subsets
+of `multiplicity` distinct pieces sorted by their total angular momentum
+(then by `(l, option, orbit)`, lowest first, which spreads copies over the
+orbits before raising l).
+"""
+function _term_choices(b::NewBandRep, term::BandRepresentationTerm, setting::StandardSetting, sg, preferences)
+    P, p, A = M3(setting.transformation), V3(setting.origin_shift), M3(setting.lattice)
+    siteg = group(b.siteir)
+    wp = Crystalline.position(siteg)
+    sites = _term_sites(sg, wp, setting, term.wyckoff)
+    allowed(key) = get(preferences, key, collect(0:_MAX_L))
+    Rs = [Wannier._cartesian_rotation(_to_user(P, p, _seitz(g))[1], A) for g in operations(siteg)]
+    options = _site_orbitals(Rs, [tr(m) for m in b.siteir.matrices]; ls = union((allowed(key) for (_, key) in sites)...))
+    pieces = [
+        (; l = option[1], rank = (option[1], io, is), orbitals = _orbit_orbitals(siteg, wp, x0, option, setting, term.wyckoff))
+            for (io, option) in enumerate(options) for (is, (x0, key)) in enumerate(sites) if option[1] in allowed(key)
+    ]
+    if length(pieces) < term.multiplicity
+        restricted = [key for (_, key) in sites if haskey(preferences, key)]
+        reason = isempty(restricted) ? " by s, p or d orbitals in symmetry-adapted local axes (hybrids or f orbitals would be needed)" :
+            " by the orbitals allowed on its sites (" *
+            join(["$key: l ∈ $(allowed(key))" for key in unique(last.(sites))], "; ") *
+            ") in symmetry-adapted local axes, which give $(length(pieces)) independent option(s)"
+        throw(
+            ArgumentError(
+                "the site irrep $(term.site_irrep) of site symmetry $(term.site_symmetry) at $(term.wyckoff) " *
+                    "cannot be expressed" * (term.multiplicity > 1 ? " $(term.multiplicity) times" : "") * reason,
+            ),
+        )
+    end
+    choices = map(_subsets(length(pieces), term.multiplicity)) do s
+        (; l_total = sum(pieces[i].l * length(pieces[i].orbitals) for i in s), pieces = s)
+    end
+    sort!(choices; by = c -> (c.l_total, sort([pieces[i].rank for i in c.pieces])))
+    return (; pieces, choices)
+end
+
+"""The irrep content `label => multiplicity` of `combination` per maximal kpoint label."""
+function _combination_irreps(combination, brs)
+    expected = Dict{String, Dict{String, Int}}()
+    for lgirs in Crystalline.irreps(first(brs).n)
+        expected[klabel(first(lgirs))] = Dict{String, Int}()
+    end
+    for (ik, lgirs) in enumerate(Crystalline.irreps(first(brs).n)), t in combination.terms, (a, lgir) in enumerate(lgirs)
+        m = t.multiplicity * multiplicities(brs[t.index].n)[ik][a]
+        content = expected[klabel(first(lgirs))]
+        m > 0 && (content[Crystalline.label(lgir)] = get(content, Crystalline.label(lgir), 0) + m)
+    end
+    return expected
+end
+
+# the orbitals must induce exactly the combination at every maximal kpoint
+function _check_induced(projections, setting, combination, expected)
+    induced = Wannier.maximal_kpoint_irreps(projections, setting; time_reversal = combination.time_reversal)
+    for (klabel, irreps) in zip(induced.klabels, induced.irreps)
+        Dict(irreps) == expected[klabel] || error(
+            "the suggested orbitals induce $(Wannier._irrep_string(irreps)) at $klabel, the combination " *
+                "$combination has $(expected[klabel])",
+        )
+    end
+    return nothing
+end
+
+"""
+The first `max_options` orbital sets inducing `combination`, in increasing
+total angular momentum (ties: the better choices of the earlier terms
+first), by best-first search over the choices of the terms; and whether more
+exist.
+"""
+function _projection_options(combination::BandRepresentationCombination, setting::StandardSetting, orbitals, max_options)
     sgnum = setting.space_group_number
     combination.space_group_number == sgnum ||
         throw(ArgumentError("the combination is for space group $(combination.space_group_number), the setting for $sgnum"))
+    max_options >= 1 || throw(ArgumentError("max_options = $max_options must be positive"))
+    preferences = _orbital_preferences(orbitals, setting)
+    sg = _space_group(sgnum)
     brs = calc_bandreps(sgnum, Val(3); timereversal = combination.time_reversal)
-    projections = reduce(vcat, [_term_projections(brs[t.index], t, setting) for t in combination.terms])
-    # the orbitals must induce exactly the combination at every maximal kpoint
-    induced = Wannier.maximal_kpoint_irreps(projections, setting; time_reversal = combination.time_reversal)
-    for (ik, lgirs) in enumerate(Crystalline.irreps(first(brs).n))
-        expected = Dict{String, Int}()
-        for t in combination.terms, (a, lgir) in enumerate(lgirs)
-            m = t.multiplicity * multiplicities(brs[t.index].n)[ik][a]
-            m > 0 && (expected[Crystalline.label(lgir)] = get(expected, Crystalline.label(lgir), 0) + m)
-        end
-        i = findfirst(==(klabel(first(lgirs))), induced.klabels)
-        Dict(induced.irreps[i]) == expected || error(
-            "the suggested orbitals induce $(Wannier._irrep_string(induced.irreps[i])) at " *
-                "$(induced.klabels[i]), the combination $combination has $expected",
+    terms = [_term_choices(brs[t.index], t, setting, sg, preferences) for t in combination.terms]
+    expected = _combination_irreps(combination, brs)
+    # the key only grows along each index, so the frontier pops in key order
+    key(index) = (sum(terms[t].choices[index[t]].l_total for t in eachindex(terms)), index)
+    start = ones(Int, length(terms))
+    frontier, seen = [key(start)], Set([start])
+    options = Vector{HydrogenOrbital}[]
+    while !isempty(frontier) && length(options) < max_options
+        _, index = popfirst!(frontier)
+        projections = reduce(
+            vcat, [
+                terms[t].pieces[i].orbitals for t in eachindex(terms) for i in terms[t].choices[index[t]].pieces
+            ]
         )
+        _check_induced(projections, setting, combination, expected)
+        push!(options, projections)
+        for t in eachindex(terms)
+            index[t] < length(terms[t].choices) || continue
+            next = copy(index)
+            next[t] += 1
+            next in seen && continue
+            push!(seen, next)
+            k = key(next)
+            insert!(frontier, searchsortedfirst(frontier, k), k)
+        end
     end
-    return projections
+    return options, !isempty(frontier)
+end
+
+function Wannier.projection_options(
+        combination::BandRepresentationCombination, setting::StandardSetting;
+        orbitals::AbstractDict = Dict{String, Vector{Int}}(), max_options::Integer = 100,
+    )
+    options, more = _projection_options(combination, setting, orbitals, max_options)
+    more && @warn "stopped at max_options = $max_options orbital sets"
+    return options
+end
+
+function Wannier.suggest_projections(
+        combination::BandRepresentationCombination, setting::StandardSetting;
+        orbitals::AbstractDict = Dict{String, Vector{Int}}(),
+    )
+    return first(first(_projection_options(combination, setting, orbitals, 1)))
 end
