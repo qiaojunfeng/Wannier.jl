@@ -35,7 +35,10 @@ The transformation from the user's cell (the input setting) to the
 standard (BCS/ITA conventional) setting of its space group, returned by
 [`standard_setting`](@ref). Fractional coordinates transform as
 `x_std = transformation * x + origin_shift`, kpoints as
-`k_user = transpose(transformation) * k_std`.
+`k_user = transpose(transformation) * k_std`. This is spglib's convention
+(`transformation_matrix`, `origin_shift`); the International Tables
+(Vol. A, Chap. 1.5) describe the same change of setting by the inverse pair,
+`transformation = inv(P_ITA)` and `origin_shift = -inv(P_ITA) * p_ITA`.
 
 # Fields
 - `space_group_number`, `international_symbol`: the space group.
