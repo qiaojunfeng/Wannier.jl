@@ -313,36 +313,25 @@ function spread(bvectors::KSpaceStencil, M::AbstractArray{<:Complex, 4}, U::Abst
 end
 
 function Base.show(io::IO, ::MIME"text/plain", Ω::Spread)
-    n_wann = length(Ω.ω)
+    fmt = CrystalBase._fmt_aligned
+    header = ["center [rx, ry, rz] (Å)", "spread (Å²)"]
+    columns = [fmt_vec3_column(Ω.r), fmt(Ω.ω)]
     if has_center_penalty(Ω)
-        println(io, "  WF     center [rx, ry, rz]/Å              spread/Å²  ω  ωc  ωt")
-        for i in 1:n_wann
-            @printf(
-                io,
-                "%4d %11.5f %11.5f %11.5f %11.5f %11.5f %11.5f\n",
-                i, Ω.r[i]..., Ω.ω[i], Ω.ωc[i], Ω.ωt[i],
-            )
-        end
-        @printf(io, "Sum spread: Ωt = Ω + Ωc, Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD\n")
-        @printf(io, "   Ωt  = %11.5f\n", Ω.Ωt)
-        @printf(io, "   Ωc  = %11.5f\n", Ω.Ωc)
-        @printf(io, "   Ω   = %11.5f\n", Ω.Ω)
-        @printf(io, "   ΩI  = %11.5f\n", Ω.ΩI)
-        @printf(io, "   ΩOD = %11.5f\n", Ω.ΩOD)
-        @printf(io, "   ΩD  = %11.5f\n", Ω.ΩD)
-        return @printf(io, "   Ω̃  = %11.5f", Ω.Ωtilde)
-    else
-        println(io, "  WF     center [rx, ry, rz]/Å              spread/Å²")
-        for i in 1:n_wann
-            @printf(io, "%4d %11.5f %11.5f %11.5f %11.5f\n", i, Ω.r[i]..., Ω.ω[i])
-        end
-        @printf(io, "Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD\n")
-        @printf(io, "   ΩI  = %11.5f\n", Ω.ΩI)
-        @printf(io, "   Ω̃   = %11.5f\n", Ω.Ωtilde)
-        @printf(io, "   ΩOD = %11.5f\n", Ω.ΩOD)
-        @printf(io, "   ΩD  = %11.5f\n", Ω.ΩD)
-        return @printf(io, "   Ω   = %11.5f\n", Ω.Ω)
+        push!(header, "ωc (Å²)", "ωt (Å²)")
+        push!(columns, fmt(Ω.ωc), fmt(Ω.ωt))
     end
+    show_indexed_table(io, header, columns; index_header = "WF")
+
+    if has_center_penalty(Ω)
+        println(io, "Sum spread: Ωt = Ω + Ωc, Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD")
+        labels = ["Ωt", "Ωc", "Ω", "ΩI", "ΩOD", "ΩD", "Ω̃"]
+        values = [Ω.Ωt, Ω.Ωc, Ω.Ω, Ω.ΩI, Ω.ΩOD, Ω.ΩD, Ω.Ωtilde]
+    else
+        println(io, "Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD")
+        labels = ["ΩI", "Ω̃", "ΩOD", "ΩD", "Ω"]
+        values = [Ω.ΩI, Ω.Ωtilde, Ω.ΩOD, Ω.ΩD, Ω.Ω]
+    end
+    return show_labelled_values(io, labels, values)
 end
 
 omega_grad!(cache::Workspace, bvectors, M) = omega_grad!((r, _) -> r, cache, bvectors, M)

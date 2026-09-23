@@ -1,0 +1,59 @@
+"""
+    $(SIGNATURES)
+
+Print a table with one numbered row per entry of the `columns`.
+
+Each element of `columns` holds the already formatted fields of one column, one
+string per row; `header` holds one label per column. A column is as wide as its
+widest field, or its label when that is wider, and the label is centered over
+it. Rows are numbered in a leading column labelled `index_header`.
+"""
+function show_indexed_table(
+        io::IO, header::AbstractVector, columns::AbstractVector;
+        indent = "  ", index_header = ""
+    )
+    n = maximum(length, columns; init = 0)
+    widths = map((h, c) -> max(maximum(textwidth, c; init = 0), textwidth(h)), header, columns)
+    width_index = max(3, ndigits(n), textwidth(index_header))
+    centered = map(header, widths) do h, w
+        rpad(lpad(h, textwidth(h) + (w - textwidth(h)) ÷ 2), w)
+    end
+    println(io, rstrip(string(indent, lpad(index_header, width_index), "  ", join(centered, "  "))))
+    for i in 1:n
+        fields = map((c, w) -> lpad(c[i], w), columns, widths)
+        println(io, rstrip(string(indent, lpad(i, width_index), "  ", join(fields, "  "))))
+    end
+    return
+end
+
+"""
+    $(SIGNATURES)
+
+Format a vector of 3-vectors as one field per vector, its three components
+joined by two spaces.
+
+All components are formatted in one pass by `CrystalBase._fmt_aligned`, so
+decimal points line up both within a field and down the column.
+"""
+function fmt_vec3_column(vectors::AbstractVector)
+    T = eltype(eltype(vectors))
+    flat = CrystalBase._fmt_aligned(reduce(vcat, vectors; init = T[]))
+    fields = reshape(flat, 3, length(vectors))
+    return [join(view(fields, :, i), "  ") for i in axes(fields, 2)]
+end
+
+"""
+    $(SIGNATURES)
+
+Print `label = value` lines with the labels padded to a common width and the
+values formatted by `CrystalBase._fmt_aligned`, so their decimal points line up.
+
+No newline follows the last line, as `show` methods end without one.
+"""
+function show_labelled_values(io::IO, labels::AbstractVector, values::AbstractVector; indent = "   ")
+    width = maximum(textwidth, labels; init = 0)
+    fields = CrystalBase._fmt_aligned(values)
+    lines = map((l, v) -> string(indent, rpad(l, width), " = ", v), labels, fields)
+    print(io, join(lines, "\n"))
+    return
+end

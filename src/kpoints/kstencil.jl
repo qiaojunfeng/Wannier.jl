@@ -135,13 +135,9 @@ narrower than the label.
 function show_bvector_table(
         io::IO, bvectors::AbstractVector; norms = nothing, weights = nothing, indent = "  "
     )
-    n = length(bvectors)
     fmt = CrystalBase._fmt_aligned
-    T = eltype(eltype(bvectors))
-    cart = reshape(fmt(reduce(vcat, bvectors; init = T[])), 3, n)
-
     header = [HEADER_BVEC]
-    columns = [[join(view(cart, :, i), "  ") for i in 1:n]]
+    columns = [fmt_vec3_column(bvectors)]
     if !isnothing(norms)
         push!(header, HEADER_NORM)
         push!(columns, fmt(norms))
@@ -150,16 +146,7 @@ function show_bvector_table(
         push!(header, HEADER_WEIGHT)
         push!(columns, fmt(weights))
     end
-    widths = map((h, c) -> max(maximum(length, c; init = 0), length(h)), header, columns)
-
-    width_index = max(3, ndigits(n))
-    centered = map((h, w) -> rpad(lpad(h, length(h) + (w - length(h)) ÷ 2), w), header, widths)
-    println(io, rstrip(string(indent, " "^width_index, "  ", join(centered, "  "))))
-    for i in 1:n
-        fields = map((c, w) -> lpad(c[i], w), columns, widths)
-        println(io, rstrip(string(indent, lpad(i, width_index), "  ", join(fields, "  "))))
-    end
-    return
+    return show_indexed_table(io, header, columns; indent)
 end
 
 function Base.show(io::IO, ::MIME"text/plain", kstencil::KSpaceStencil)

@@ -13,6 +13,12 @@
 
     @test isapprox(Ω.ω, wout["spreads"]; atol = 1.0e-8)
     @test all(isapprox.(Ω.r, wout["centers"]; atol = 1.0e-6))
+
+    # printed with the lattice display's 8 decimals, not truncated to 5
+    rendered = sprint(show, MIME"text/plain"(), Ω)
+    @test occursin("Ω   = " * CrystalBase._fmt(Ω.Ω), rendered)
+    @test occursin(CrystalBase._fmt(Ω.ω[1]), rendered)
+    @test !endswith(rendered, "\n")
 end
 
 @testitem "spread gradient" begin

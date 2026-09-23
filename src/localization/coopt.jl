@@ -44,19 +44,13 @@ function Base.show(io::IO, M::MIME"text/plain", Ω::SpreadMag)
     show(io, M, Ω.dn)
     println(io, "\n")
 
-    n_wann = size(Ω.M, 1)
     @info "overlap between up and down WFs:"
-    @printf(io, "  WF     <↑|↓>/Å²\n")
-    for i in 1:n_wann
-        @printf(io, "%4d %11.5f\n", i, Ω.M[i, i])
-    end
+    show_indexed_table(io, ["<↑|↓> (Å²)"], [CrystalBase._fmt_aligned(diag(Ω.M))]; index_header = "WF")
     println(io, "")
 
     @info "Sum spread: Ωt = Ω↑ + Ω↓ + λ * Ω↑↓"
-    @printf(io, "   Ω↑  = %11.5f\n", Ω.up.Ω)
-    @printf(io, "   Ω↓  = %11.5f\n", Ω.dn.Ω)
-    @printf(io, "   Ω↑↓ = %11.5f\n", Ω.Ωupdn)
-    return @printf(io, "   Ωt  = %11.5f\n", Ω.Ωt)
+    labels = ["Ω↑", "Ω↓", "Ω↑↓", "Ωt"]
+    return show_labelled_values(io, labels, [Ω.up.Ω, Ω.dn.Ω, Ω.Ωupdn, Ω.Ωt])
 end
 
 """
