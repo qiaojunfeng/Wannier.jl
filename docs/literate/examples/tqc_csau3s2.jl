@@ -97,6 +97,34 @@ iΓ = findfirst(k -> all(isapprox.(k, 0; atol = 1.0e-8)), report.kpoints_ibz)
 report[iΓ]
 
 #=
+## Irreps and band representations of the quartet
+
+Loading `Crystalline` and `Spglib` activates the band-representation
+extension. Spinful irreps are identified numerically (Crystalline has no
+double-group tables), with provisional labels that are consistent among
+bands, trial orbitals and decompositions; `Γ[1a]Γ[1b]` is a Kramers pair of
+complex-conjugate irreps. The ``6^3`` mesh contains every maximal kpoint.
+=#
+import Crystalline, Spglib
+path(target) = joinpath(root, "k6", target, "CsAu3S2")
+setting = standard_setting(read_win(path("frag_S_pz") * ".win"))
+irreps(target) = maximal_kpoint_irreps(read_isym(path(target) * ".isym"), read_eig(path(target) * ".ieig"), setting)
+quartet = irreps("frag_S_pz")
+
+# The quartet is fragile: no non-negative combination of elementary band
+# representations has its irreps.
+decompose_band_representation(quartet)
+
+# The two four-dimensional targets differ from it at the maximal kpoints
+# where the feasibility test rejects them (Γ, A, M, L; the Cs pairs also at K
+# and H):
+function differing(bands, target)
+    induced = maximal_kpoint_irreps(read_nnkp(path(target) * ".nnkp")["spinor_projections"], setting)
+    return [k for (k, a) in zip(bands.klabels, bands.irreps) if Dict(a) != Dict(induced.irreps[findfirst(==(k), induced.klabels)])]
+end
+[target => differing(quartet, target) for target in ("frag_S_pz", "frag_Cs_spz")]
+
+#=
 ## An irrep-feasible composite that does not localize
 
 The six-function Au ``s`` composite passes the pointwise test at every
@@ -152,6 +180,21 @@ for mesh in (4, 6, 8)
     i = findfirst(j -> spreads[j, 1] == mesh && spreads[j, 2] == "comp_AuS_dp", axes(spreads, 1))
     @printf("%-5d %10.4f %10.4f %10.4f %10.4f   %.4f / %.4f\n", mesh, sp.Ω, maximum(sp.ω), spreads[i, 6], sp.Ω - spreads[i, 6], spreads[i, 11], spreads[i, 6])
 end
+
+# In band-representation terms: the Au ``d`` + S ``p`` target induces exactly
+# the irreps of the 42 bands at every maximal kpoint, and the block
+# decomposes into elementary band representations.
+block = irreps("comp_AuS_dp")
+differing(block, "comp_AuS_dp")
+
+#
+decompose_band_representation(block)
+
+# The `:projections` basis keeps the combinations of (site irrep) ⊗ spin ½
+# that w90 spinor projections can express; [`suggest_projections`](@ref)
+# turns the first into spinor projection lines.
+combinations = decompose_band_representation(block; basis = :projections, max_solutions = 5)
+println(join(first(split(format_projections(suggest_projections(first(combinations), setting)), "\n"), 4), "\n"))
 
 #=
 ## What to take away

@@ -21,13 +21,14 @@ module WannierCrystallineExt
 using Wannier
 using Wannier: StandardSetting, IrrepMultiplet, MaximalKpointIrreps
 using Wannier: BandRepresentationTerm, BandRepresentationCombination
-using WannierIO: WannierIO, SymOp, HydrogenOrbital
+using WannierIO: WannierIO, SymOp, HydrogenOrbital, SpinorHydrogenOrbital
 using Crystalline: Crystalline, SymOperation, LGIrrep, NewBandRep, SiteGroup,
     WyckoffPosition, calc_bandreps, wyckoffs, orbit, operations, rotation,
     translation, multiplicity, group, klabel, realify, cosets, multiplicities,
     occupation
 using Spglib: Spglib, get_dataset, get_dataset_with_hall_number, get_spacegroup_type
 using LinearAlgebra
+using Random: Random
 using StaticArrays: SMatrix, SVector
 using Printf: @sprintf
 
@@ -36,6 +37,7 @@ const V3 = SVector{3, Float64}
 
 include("setting.jl")
 include("irreps.jl")
+include("induction.jl")
 include("decomposition.jl")
 include("projections.jl")
 include("path_irreps.jl")

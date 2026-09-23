@@ -118,7 +118,6 @@ function Wannier.maximal_kpoint_irreps(
         isym::WannierIO.Isym, eigenvalues_ibz, setting::StandardSetting;
         bands::AbstractUnitRange = 1:isym.n_bands, atol_degeneracy::Real = 1.0e-4,
     )
-    isym.spinors && throw(ArgumentError("spinful .isym data are not supported: Crystalline has no double-group little-group irreps"))
     1 <= first(bands) <= last(bands) <= isym.n_bands || throw(ArgumentError("bands = $bands outside 1:$(isym.n_bands)"))
     P, p = M3(setting.transformation), V3(setting.origin_shift)
     sg = _space_group(setting.space_group_number)
@@ -128,6 +127,25 @@ function Wannier.maximal_kpoint_irreps(
         isym.littlegroup_reps; nkpts_ibz = isym.nkpts_ibz, n_symops = isym.n_symops
     )
     brs = calc_bandreps(setting.space_group_number, Val(3); timereversal = time_reversal)
+    # spinful: no tabulated double-group irreps; label by the irreducible
+    # characters of the numerically induced elementary band representations
+    unitary = [ih for ih in eachindex(isym.symops) if !isym.symops[ih].time_reversal]
+    symops = isym.symops[unitary]
+    if isym.spinors
+        # one canonical operation list per setting (find_u(R), translations in
+        # [0, 1)) for bands, trial orbitals and decompositions alike; the
+        # .isym operations map onto it as ĝ_isym = σ t_R ĝ_set
+        symops = _setting_symops(setting)
+        ops = _operations(symops, setting.lattice)
+        ebrs = _elementary_representations(setting, ops, true, time_reversal)
+        to_isym = map(ops) do o
+            ih = findfirst(i -> isym.symops[i].W == o.W && _isint(isym.symops[i].v - o.v), unitary)
+            u = SMatrix{2, 2, ComplexF64, 4}(isym.symops[unitary[ih]].u)
+            σ = real(tr(u * o.S')) / 2
+            isapprox(abs(σ), 1; atol = 1.0e-6) || error("the .isym SU(2) matrix is not ± find_u(R)")
+            (unitary[ih], round(Int, σ), round.(isym.symops[unitary[ih]].v - o.v))
+        end
+    end
 
     klabels, kpoints, indices = String[], Wannier.Vec3{Float64}[], Int[]
     irreps, multiplets, missing = Vector{Pair{String, Int}}[], Vector{IrrepMultiplet}[], String[]
@@ -143,30 +161,55 @@ function Wannier.maximal_kpoint_irreps(
         length(hs) == length(operations(lg)) || error(
             "the .isym little group of IBZ kpoint $iki has $(length(hs)) unitary operations, $(klabel(lg)) has $(length(operations(lg)))"
         )
-        ops = [(M3(isym.symops[ih].W), V3(isym.symops[ih].v)) for ih in hs]
-        bcs = _bcs_characters(lgirs, g, P, p, ops)
-        ref = via_tr ? bcs : conj.(bcs)
+        context = "bands at $(klabel(lg)) (IBZ kpoint $iki)"
+        trace(ih, bs) = tr(Matrix(isym.littlegroup_reps[mapping[iki][ih]].d)[bs, bs])
+        label = if isym.spinors
+            # labels are defined at the canonical star member k0 = Pᵀ kv, the
+            # same for bands, trial orbitals and decompositions; the band
+            # characters at the IBZ member ki are carried there
+            k0 = transpose(P) * V3(Crystalline.position(lg)())
+            hs0 = _littlegroup(ops, k0)
+            basis, labels = _irreducible_basis(ebrs, ops, hs0, true, k0, klabel(lg); time_reversal)
+            ki = isym.kpoints_ibz[iki]
+            transport = _star_transport(ops, k0, ki, hs0, time_reversal)
+            # d_set(ĥ) = σ e^{2πi k·R} d_isym(ĥ) for ĝ_isym = σ t_R ĝ_set
+            χset(c, bs) = (x = to_isym[c]; x[2] * cispi(2 * dot(ki, x[3])) * trace(x[1], bs))
+            bs -> _basis_multiplicities(basis, labels, transport(c -> χset(c, bs)), context)
+        else
+            bcs = _bcs_characters(lgirs, g, P, p, [(M3(isym.symops[ih].W), V3(isym.symops[ih].v)) for ih in hs])
+            ref = via_tr ? bcs : conj.(bcs)
+            bs -> _multiplicities(ref, [trace(ih, bs) for ih in hs], lgirs, context)
+        end
         E = _bands_at(eigenvalues_ibz, iki)
         for (edge, inside) in ((first(bands) - 1, first(bands)), (last(bands) + 1, last(bands)))
             1 <= edge <= length(E) && abs(E[edge] - E[inside]) <= atol_degeneracy && throw(
                 ArgumentError("bands = $bands cuts a degenerate multiplet at $(klabel(lg)) (IBZ kpoint $iki)")
             )
         end
-        χ(bs) = [tr(Matrix(isym.littlegroup_reps[mapping[iki][ih]].d)[bs, bs]) for ih in hs]
-        context = "bands at $(klabel(lg)) (IBZ kpoint $iki)"
+        # a multiplet cut by the band window of the .isym file itself (its
+        # partner above the last band) leaves a non-unitary block of d
+        deficit = maximum(opnorm(d' * d - I) for d in (Matrix(isym.littlegroup_reps[mapping[iki][ih]].d)[bands, bands] for ih in hs))
+        deficit < 1.0e-3 || throw(
+            ArgumentError(
+                "the little-group matrices are not unitary on bands = $bands at $(klabel(lg)) (IBZ kpoint $iki, " *
+                    "‖d†d − I‖ = $(round(deficit; sigdigits = 2))): a degenerate multiplet is cut by the band " *
+                    "window of the .isym file; choose fewer bands, or mask it with `clean_littlegroup_reps!`",
+            ),
+        )
         push!(klabels, klabel(lg))
         push!(kpoints, isym.kpoints_ibz[iki])
         push!(indices, iki)
-        push!(irreps, _multiplicities(ref, χ(bands), lgirs, context))
+        push!(irreps, label(bands))
         push!(
             multiplets, [
-                IrrepMultiplet(bs, E[first(bs)], _multiplicities(ref, χ(bs), lgirs, context))
+                IrrepMultiplet(bs, E[first(bs)], label(bs))
                     for bs in _degenerate_groups(E, bands, atol_degeneracy)
             ]
         )
     end
     return MaximalKpointIrreps(
-        setting, time_reversal, length(bands), klabels, kpoints, indices, irreps, multiplets, missing
+        setting, time_reversal, isym.spinors, length(bands), klabels, kpoints, indices, irreps,
+        multiplets, missing, symops,
     )
 end
 
@@ -219,7 +262,35 @@ function Wannier.maximal_kpoint_irreps(
         push!(irreps, _multiplicities(conj.(bcs), χ, lgirs, "orbitals at $(klabel(lg))"))
     end
     return MaximalKpointIrreps(
-        setting, time_reversal, length(projections), klabels, kpoints, Int[], irreps,
-        Vector{IrrepMultiplet}[], String[],
+        setting, time_reversal, false, length(projections), klabels, kpoints, Int[], irreps,
+        Vector{IrrepMultiplet}[], String[], symops,
+    )
+end
+
+# spinor trial orbitals: induced characters against the numerically induced
+# elementary band representations, with the SU(2) sign choice pw2wannier90 makes
+function Wannier.maximal_kpoint_irreps(
+        projections::AbstractVector{SpinorHydrogenOrbital}, setting::StandardSetting;
+        time_reversal::Bool = true,
+    )
+    P = M3(setting.transformation)
+    symops = _setting_symops(setting)
+    ops = _operations(symops, setting.lattice)
+    ebrs = _elementary_representations(setting, ops, true, time_reversal)
+    brs = calc_bandreps(setting.space_group_number, Val(3); timereversal = time_reversal)
+    klabels, kpoints, irreps = String[], Wannier.Vec3{Float64}[], Vector{Pair{String, Int}}[]
+    for lgirs in Crystalline.irreps(first(brs).n)
+        lg = group(first(lgirs))
+        k = transpose(P) * V3(Crystalline.position(lg)())
+        hs = _littlegroup(ops, k)
+        basis, labels = _irreducible_basis(ebrs, ops, hs, true, k, klabel(lg); time_reversal)
+        χ = [_orbital_list_character(projections, ops[h], k) for h in hs]
+        push!(klabels, klabel(lg))
+        push!(kpoints, k)
+        push!(irreps, _basis_multiplicities(basis, labels, χ, "orbitals at $(klabel(lg))"))
+    end
+    return MaximalKpointIrreps(
+        setting, time_reversal, true, length(projections), klabels, kpoints, Int[], irreps,
+        Vector{IrrepMultiplet}[], String[], symops,
     )
 end

@@ -106,7 +106,7 @@ end
         wp = Crystalline.position(group(b.siteir))
         wyckoff = string(Crystalline.multiplicity(wp), wp.letter)
         term = BandRepresentationTerm(wyckoff, b.siteir.pglabel, Crystalline.label(b.siteir), 1, Crystalline.occupation(b.n), j)
-        c = BandRepresentationCombination(227, true, term.dimension, [term])
+        c = BandRepresentationCombination(227, true, false, :elementary, term.dimension, [term])
         try
             orbitals = suggest_projections(c, setting)
             @test length(orbitals) == term.dimension
@@ -171,11 +171,123 @@ end
     @test at("3f", "B₃g") == "B₂g" && at("3f", "B₂g") == "B₃g"
     @test at("1a", "A₁g") == "A₁g"
 
-    # spinful (double-group) data are refused
+    # spinful data are labeled numerically; this mesh misses most maximal
+    # kpoints, so the decomposition is refused unless explicitly allowed
     prefix = joinpath(dataset"ZrSiS_soc", "ZrSiS")
     setting = standard_setting(read_win(prefix * ".win"))
     @test setting.space_group_number == 129
-    @test_throws ArgumentError maximal_kpoint_irreps(read_isym(prefix * ".isym"), read_eig(prefix * ".ieig"), setting)
+    isym, eig = read_isym(prefix * ".isym"), read_eig(prefix * ".ieig")
+    # band 80, the last of the file, is half of a multiplet at Γ
+    @test_throws ArgumentError maximal_kpoint_irreps(isym, eig, setting)
+    irreps = maximal_kpoint_irreps(isym, eig, setting; bands = 1:56)
+    @test irreps.spinful && irreps.klabels == ["Γ"]
+    @test_throws ArgumentError decompose_band_representation(irreps)
+end
+
+@testitem "spinful band representations: complete site coreps (BCS double-group table)" begin
+    using Wannier, Crystalline, Spglib, LinearAlgebra
+    ext = Base.get_extension(Wannier, :WannierCrystallineExt)
+    # a crystal of the group: the orbit of a generic point in the primitive cell
+    function setting_for(sgnum)
+        sg = Crystalline.spacegroup(sgnum, Val(3))
+        A = hcat(Crystalline.directbasis(sgnum, Val(3))...) * Crystalline.primitivebasismatrix(Crystalline.centering(sg))
+        x0 = [0.1123, 0.2711, 0.3917]
+        points = unique(p -> round.(p; digits = 6), [mod.(rotation(g) * x0 + translation(g), 1) for g in Crystalline.primitivize(sg)])
+        return standard_setting(A, points, fill("X", length(points)))
+    end
+    # the numerically induced elementary band representations (site coreps of
+    # the s–f spinor shells, time-reversal paired by the Herring test) match the
+    # BCS spinful table in number and dimension at every maximal position
+    for sgnum in (2, 47, 129, 139, 164, 166, 191, 194, 216, 227)
+        setting = setting_for(sgnum)
+        @test setting.space_group_number == sgnum
+        ops = ext._operations(ext._setting_symops(setting), setting.lattice)
+        mine = Dict{String, Vector{Int}}()
+        for e in ext._elementary_representations(setting, ops, true, true)
+            push!(get!(mine, e.wyckoff, Int[]), size(e))      # number of bands
+        end
+        bcs = Dict{String, Vector{Int}}()
+        for b in bandreps(sgnum, 3; spinful = true, timereversal = true)
+            push!(get!(bcs, b.wyckpos, Int[]), b.dim)
+        end
+        @test Dict(w => sort(d) for (w, d) in mine) == Dict(w => sort(d) for (w, d) in bcs)
+    end
+end
+
+@testitem "spinful band representations: Bi2Se3 (strong Z2)" begin
+    using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
+    prefix = joinpath(dataset"Bi2Se3_soc", "k6", "Bi2Se3")
+    setting = standard_setting(read_win(prefix * ".win"))
+    @test setting.space_group_number == 166
+    bands = maximal_kpoint_irreps(read_isym(prefix * ".isym"), read_eig(prefix * ".ieig"), setting)
+    @test bands.spinful && bands.time_reversal && isempty(bands.missing_klabels)
+    @test sort(bands.klabels) == sort(["Γ", "T", "L", "F"])
+    # the Se p ⊗ ½ target differs from the bands at Γ only (the Fu–Kane parity pair)
+    target = maximal_kpoint_irreps(read_nnkp(prefix * ".nnkp")["spinor_projections"], setting)
+    @test [k for (k, a) in zip(bands.klabels, bands.irreps) if Dict(a) != Dict(target.irreps[findfirst(==(k), target.klabels)])] == ["Γ"]
+    # no band representation at all: a strong topological insulator
+    @test isempty(decompose_band_representation(bands))
+    @test isempty(decompose_band_representation(bands; basis = :projections))
+end
+
+@testitem "spinful band representations: CsAu3S2 (fragile quartet, composite block)" begin
+    using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
+    root = joinpath(dataset"CsAu3S2_soc", "k6")
+    load(target) = joinpath(root, target, "CsAu3S2")
+    setting = standard_setting(read_win(load("frag_S_pz") * ".win"))
+    @test setting.space_group_number == 164
+    irreps(target) = maximal_kpoint_irreps(read_isym(load(target) * ".isym"), read_eig(load(target) * ".ieig"), setting)
+    differs(bands, target) = [
+        k for (k, a) in zip(bands.klabels, bands.irreps)
+            if Dict(a) != Dict(target.irreps[findfirst(==(k), target.klabels)])
+    ]
+    # the quartet: fragile, no non-negative decomposition; the S p_z pairs miss
+    # it at Γ, A, M, L
+    quartet = irreps("frag_S_pz")
+    @test isempty(quartet.missing_klabels)
+    @test isempty(decompose_band_representation(quartet))
+    S_pz = maximal_kpoint_irreps(read_nnkp(load("frag_S_pz") * ".nnkp")["spinor_projections"], setting)
+    @test sort(differs(quartet, S_pz)) == sort(["Γ", "A", "M", "L"])
+    # the 42-band block of Au d and S p: the atomic target matches everywhere
+    block = irreps("comp_AuS_dp")
+    AuS = maximal_kpoint_irreps(read_nnkp(load("comp_AuS_dp") * ".nnkp")["spinor_projections"], setting)
+    @test isempty(differs(block, AuS))
+    elementary = decompose_band_representation(block)
+    @test !isempty(elementary)
+    # every :projections combination is expressible; its orbitals induce it
+    # (checked inside) and are w90 spinor projections
+    combinations = decompose_band_representation(block; basis = :projections, max_solutions = 5)
+    @test !isempty(combinations) && all(c -> c.spinful && c.basis === :projections, combinations)
+    orbitals = suggest_projections(first(combinations), setting)
+    @test orbitals isa Vector{WannierIO.SpinorHydrogenOrbital} && length(orbitals) == 42
+    block_text = format_projections(orbitals)
+    @test count("(u,d)[", block_text) == 21
+    # an :elementary combination need not be spinor projections
+    @test_throws ArgumentError suggest_projections(first(elementary), setting)
+end
+
+@testitem "spinful band representations: Kane-Mele (subgroup constraints)" begin
+    using Wannier, Crystalline, Spglib
+    function decompositions(λ_v, target, group)
+        model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v, target, group)
+        c = model.crystal
+        species = iszero(λ_v) ? fill("X", 2) : c.atom_labels
+        # the constraint group, not the crystal's, fixes the setting
+        setting = standard_setting(c.lattice, c.atom_positions, species; symops = isym.symops)
+        eig = reduce(hcat, [model.eigenvalues[:, sc.ibz2fbz[i]] for i in 1:sc.nk_ibz])
+        irreps = maximal_kpoint_irreps(isym, eig, setting)
+        # a 2D model: the kz = π maximal kpoints are not on the N×N×1 mesh
+        combinations = @test_logs (:warn,) decompose_band_representation(irreps; allow_missing_kpoints = true)
+        return setting.space_group_number, [string(c) for c in combinations]
+    end
+    # C3v × Θ: trivial phase, a Kramers pair on the B sublattice
+    @test decompositions(0.5, :B, :p3m1) == (156, ["(1b|2a(s½)) [2 bands]"])
+    # Z2 phase: not on either sublattice (rejected there at K), but the irreps
+    # are those of a pair at the empty hexagon center
+    @test decompositions(0.1, :B, :p3m1) == (156, ["(1c|2a(s½)) [2 bands]"])
+    # Θ only: a Kramers pair at 1a of P1 in both phases (eigenvalue-invisible)
+    @test decompositions(0.5, :B, :p1) == (1, ["(1a|2a(s½)) [2 bands]"])
+    @test decompositions(0.1, :B, :p1) == (1, ["(1a|2a(s½)) [2 bands]"])
 end
 
 @testitem "decompose_site_orbitals: cubic perovskite (SrVO₃-like)" begin

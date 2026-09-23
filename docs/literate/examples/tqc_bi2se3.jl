@@ -78,6 +78,37 @@ Since the parity count belongs to inversion, no subgroup containing inversion
 can restore feasibility; a ``C_{3v}``-only constraint would probe the mirror
 Chern number instead and is not part of this dataset.
 
+## Irreps and band representations
+
+The feasibility test compares representation matrices without naming them.
+Loading `Crystalline` and `Spglib` activates the band-representation
+extension, which labels the irreps at the maximal kpoints and decomposes
+them into band representations. Crystalline has no double-group irreps, so
+spinful irreps are identified numerically, from the elementary band
+representations induced by the spinor shells at the maximal Wyckoff
+positions; the labels (`Γ[2a]`, and `Γ[1a]Γ[1b]` for a Kramers pair of
+complex-conjugate irreps) are provisional, not BCS names, but consistent
+among bands, trial orbitals and decompositions.
+=#
+import Crystalline, Spglib
+prefix6 = joinpath(root, "k6", "Bi2Se3")
+setting = standard_setting(read_win(prefix6 * ".win"))
+bands = maximal_kpoint_irreps(read_isym(prefix6 * ".isym"), read_eig(prefix6 * ".ieig"), setting)
+
+# The Se-``p`` target, Kramers pairs from the `.nnkp` spinor projections,
+# induces the same irreps as the bands at T, L and F, and differs at Γ only:
+target = maximal_kpoint_irreps(read_nnkp(prefix6 * ".nnkp")["spinor_projections"], setting)
+for (k, content) in zip(bands.klabels, bands.irreps)
+    other = target.irreps[findfirst(==(k), target.klabels)]
+    @printf("%-2s bands %-44s Se p %-44s %s\n", k, Wannier._irrep_string(content), Wannier._irrep_string(other), Dict(content) == Dict(other) ? "" : "differ")
+end
+
+# No combination of elementary band representations reproduces the band
+# irreps: the 18 bands are not a band representation, the strong
+# ``\mathbb Z_2`` phase seen by topological quantum chemistry.
+decompose_band_representation(bands)
+
+#=
 ## The unconstrained positive control
 
 The same 18 bands, reconstructed from the identical irreducible data, do

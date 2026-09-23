@@ -413,13 +413,19 @@ function _projection_options(combination::BandRepresentationCombination, setting
     preferences = _orbital_preferences(orbitals, setting)
     sg = _space_group(sgnum)
     brs = calc_bandreps(sgnum, Val(3); timereversal = combination.time_reversal)
-    terms = [_term_choices(brs[t.index], t, setting, sg, preferences) for t in combination.terms]
-    expected = _combination_irreps(combination, brs)
+    # a spinful term (site irrep ⊗ ½) is realized by the orbitals of the
+    # spinless site irrep, each as a Kramers pair of spinors
+    spinless = combination.spinful ? _spinless_terms(combination) : combination.terms
+    terms = [_term_choices(brs[t.index], t, setting, sg, preferences) for t in spinless]
+    check = combination.spinful ? _spinor_induction_check(combination, setting) :
+        let expected = _combination_irreps(combination, brs)
+            projections -> _check_induced(projections, setting, combination, expected)
+    end
     # the key only grows along each index, so the frontier pops in key order
     key(index) = (sum(terms[t].choices[index[t]].l_total for t in eachindex(terms)), index)
     start = ones(Int, length(terms))
     frontier, seen = [key(start)], Set([start])
-    options = Vector{HydrogenOrbital}[]
+    options = Vector{combination.spinful ? SpinorHydrogenOrbital : HydrogenOrbital}[]
     while !isempty(frontier) && length(options) < max_options
         _, index = popfirst!(frontier)
         projections = reduce(
@@ -427,7 +433,8 @@ function _projection_options(combination::BandRepresentationCombination, setting
                 terms[t].pieces[i].orbitals for t in eachindex(terms) for i in terms[t].choices[index[t]].pieces
             ]
         )
-        _check_induced(projections, setting, combination, expected)
+        combination.spinful && (projections = [_with_spin(o, spin) for o in projections for spin in (1, -1)])
+        check(projections)
         push!(options, projections)
         for t in eachindex(terms)
             index[t] < length(terms[t].choices) || continue
@@ -456,4 +463,54 @@ function Wannier.suggest_projections(
         orbitals::AbstractDict = Dict{String, Vector{Int}}(),
     )
     return first(first(_projection_options(combination, setting, orbitals, 1)))
+end
+
+# -----------------------------------------------------------------------------
+# spinful combinations (basis :projections): site irrep ⊗ spin ½
+
+"""A spinless orbital as the spin-up or spin-down spinor quantized along z."""
+_with_spin(o::HydrogenOrbital, spin) = SpinorHydrogenOrbital(;
+    o.center, o.n, o.l, o.m, o.α, o.zaxis, o.xaxis, spin, spin_qaxis = Wannier.Vec3{Float64}(0, 0, 1),
+)
+
+"""The spinless terms (site irrep, half the dimension) of a spinful `:projections` combination."""
+function _spinless_terms(combination::BandRepresentationCombination)
+    combination.basis === :projections || throw(
+        ArgumentError(
+            "the spinful combination $combination is drawn from the :elementary basis, whose site " *
+                "representations need not be (site irrep) ⊗ spin ½ and cannot in general be written as " *
+                "w90 spinor projections; decompose with `basis = :projections`",
+        ),
+    )
+    return [
+        BandRepresentationTerm(t.wyckoff, t.site_symmetry, replace(t.site_irrep, "⊗½" => ""), t.multiplicity, t.dimension ÷ 2, t.index)
+            for t in combination.terms
+    ]
+end
+
+"""
+A check that spinor orbitals induce `combination` at every maximal kpoint:
+their characters against those of its terms, induced numerically with the
+SU(2) sign choice pw2wannier90 makes (the setting's operations).
+"""
+function _spinor_induction_check(combination::BandRepresentationCombination, setting::StandardSetting)
+    ops = _operations(_setting_symops(setting), setting.lattice)
+    candidates = Dict(j => e for (e, j, _, _, _) in _projection_representations(setting, ops, combination.time_reversal))
+    P = M3(setting.transformation)
+    brs = calc_bandreps(setting.space_group_number, Val(3); timereversal = combination.time_reversal)
+    kpoints = map(Crystalline.irreps(first(brs).n)) do lgirs
+        lg = group(first(lgirs))
+        k = transpose(P) * V3(Crystalline.position(lg)())
+        hs = _littlegroup(ops, k)
+        expected = sum(t.multiplicity .* _induced_characters(candidates[t.index], ops, hs, true, k) for t in combination.terms)
+        (; klabel = klabel(lg), k, hs, expected)
+    end
+    return function (projections)
+        for (; klabel, k, hs, expected) in kpoints
+            induced = [_orbital_list_character(projections, ops[h], k) for h in hs]
+            norm(induced - expected) < 1.0e-6 * max(1, norm(expected)) ||
+                error("the spinor orbitals do not induce the combination $combination at $klabel")
+        end
+        return nothing
+    end
 end

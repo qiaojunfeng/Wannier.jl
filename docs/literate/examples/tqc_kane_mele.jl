@@ -168,6 +168,44 @@ for (λ_v, target, group, meshes) in (
 end
 
 #=
+## Irreps and band representations
+
+Loading `Crystalline` and `Spglib` activates the band-representation
+extension. The standard setting is that of the constraint group (`symops`),
+which can be smaller than the crystal's; the two sublattices are equivalent
+only without the staggered potential. Spinful irreps are identified
+numerically, with provisional labels (Crystalline has no double-group
+tables), and this 2D model has no kz = π kpoints on its N × N × 1 mesh, so
+the decomposition is asked for with `allow_missing_kpoints = true`.
+
+The rejections of the table are reproduced: in the ``\mathbb Z_2`` phase no
+sublattice pair induces the band irreps. But in both ``\mathbb Z_2`` rows the
+irreps at the maximal kpoints are those of an elementary band representation
+at the empty hexagon center, an s-like Kramers pair for ``C_{3v} \times
+\Theta`` and a d-like one (the ``j = 5/2``-type corep) for ``C_{6v} \times
+\Theta``: without inversion these groups have no symmetry indicator, so the
+``\mathbb Z_2`` phase itself is eigenvalue-invisible, and only particular
+targets are eigenvalue-detectable.
+=#
+import Crystalline, Spglib
+function band_representations(λ_v, target, group)
+    model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v, target, group)
+    c = model.crystal
+    species = iszero(λ_v) ? fill("X", 2) : c.atom_labels
+    setting = standard_setting(c.lattice, c.atom_positions, species; symops = isym.symops)
+    eigenvalues_ibz = reduce(hcat, [model.eigenvalues[:, sc.ibz2fbz[i]] for i in 1:sc.nk_ibz])
+    irreps = maximal_kpoint_irreps(isym, eigenvalues_ibz, setting)
+    return setting, irreps, decompose_band_representation(irreps; allow_missing_kpoints = true)
+end
+for (λ_v, target, group) in ((0.5, :B, :p3m1), (0.1, :B, :p3m1), (0.0, :center, :p6mm), (0.1, :A, :p1))
+    setting, irreps, combinations = band_representations(λ_v, target, group)
+    @printf(
+        "λ_v = %.1f  %-5s (sg %3d, atoms on %s): %s\n      decompositions: %s\n", λ_v, group, setting.space_group_number,
+        join(setting.atom_wyckoff, ","), irreps, join(string.(combinations), " | ")
+    )
+end
+
+#=
 ## Figure
 
 Constrained spread against mesh size for the three ``\Theta``-only rows and

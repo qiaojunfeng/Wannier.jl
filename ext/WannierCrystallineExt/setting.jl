@@ -107,14 +107,31 @@ function _normalizer(sg, metric)
     return elements
 end
 
+# a point away from every special position, whose orbit under a group has
+# exactly that group as its symmetry
+const _MARKER_POINT = V3(0.1123, 0.2711, 0.3917)
+
 function Wannier.standard_setting(
         lattice::AbstractMatrix, positions::AbstractVector, species::AbstractVector;
-        symprec::Real = 1.0e-5,
+        symprec::Real = 1.0e-5, symops = nothing,
     )
     A = M3(lattice)
     xs = [V3(x) for x in positions]
     names = string.(species)
-    cell = Spglib.Cell(Matrix(A), [Vector(x) for x in xs], names)
+    # a constraint group smaller than the crystal's (e.g. the operations of a
+    # `.isym` built for a subgroup): the orbit of a generic point under it
+    # breaks every other operation, so spglib standardizes that group
+    marker = V3[]
+    if !isnothing(symops)
+        for op in symops
+            op.time_reversal && continue
+            x = V3(mod.(op.W * _MARKER_POINT + op.v .+ 1.0e-9, 1) .- 1.0e-9)
+            any(y -> _isint(x - y), marker) || push!(marker, x)
+        end
+    end
+    cell = Spglib.Cell(
+        Matrix(A), [Vector(x) for x in vcat(xs, marker)], vcat(names, fill("constraint group marker", length(marker))),
+    )
     dataset = get_dataset(cell, symprec)
     sgnum = dataset.spacegroup_number
     # BCS/Crystalline use ITA origin choice 2; spglib defaults to choice 1

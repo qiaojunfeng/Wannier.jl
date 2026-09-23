@@ -90,13 +90,17 @@ end
     MaximalKpointIrreps
 
 Irrep content of a set of Bloch bands or of trial orbitals at the maximal
-kpoints of the space group, in the BCS labels of the standard setting `setting`.
-Returned by [`maximal_kpoint_irreps`](@ref) and decomposed by
+kpoints of the space group, in the BCS labels of the standard setting
+`setting` (spinless), or in provisional labels `"Γ[2a]"` (spinful: kpoint,
+irrep dimension, and a letter in order of first appearance in the
+elementary band representations; not BCS labels). Returned by
+[`maximal_kpoint_irreps`](@ref) and decomposed by
 [`decompose_band_representation`](@ref).
 
 # Fields
 - `setting`: the [`StandardSetting`](@ref) that fixes the labels.
 - `time_reversal`: whether the labels are time-reversal coreps.
+- `spinful`: whether the irreps are double-valued (spinor bands or orbitals).
 - `dimension`: number of bands or orbitals.
 - `klabels`: the maximal kpoints found, e.g. `["Γ", "X", "W", "L"]`.
 - `kpoints`: those kpoints in the user's fractional coordinates.
@@ -106,10 +110,14 @@ Returned by [`maximal_kpoint_irreps`](@ref) and decomposed by
 - `multiplets`: per kpoint, the band multiplets with their energies and
   irreps; empty for trial orbitals.
 - `missing_klabels`: maximal kpoints of the space group absent from the mesh.
+- `symops`: the unitary operations of the constraint group in the input
+  setting, with the SU(2) sign choice of the characters in their `u` field; the
+  spinful labels are defined relative to them.
 """
 struct MaximalKpointIrreps
     setting::StandardSetting
     time_reversal::Bool
+    spinful::Bool
     dimension::Int
     klabels::Vector{String}
     kpoints::Vector{Vec3{Float64}}
@@ -117,6 +125,7 @@ struct MaximalKpointIrreps
     irreps::Vector{Vector{Pair{String, Int}}}
     multiplets::Vector{Vector{IrrepMultiplet}}
     missing_klabels::Vector{String}
+    symops::Vector{WannierIO.SymOp}
 end
 
 _irrep_string(irreps) = isempty(irreps) ? "0" :
@@ -134,6 +143,7 @@ function Base.show(io::IO, ::MIME"text/plain", r::MaximalKpointIrreps)
     println(
         io, "MaximalKpointIrreps: ", r.dimension, " ", kind, ", space group ",
         r.setting.space_group_number, " (", r.setting.international_symbol, ")",
+        r.spinful ? ", double-valued (provisional labels)" : "",
         r.time_reversal ? ", time-reversal coreps" : ""
     )
     for (i, klabel) in enumerate(r.klabels)
@@ -156,8 +166,11 @@ end
 
 One band representation induced from a site irrep at a Wyckoff position,
 with its multiplicity in a [`BandRepresentationCombination`](@ref).
-`dimension` is the number of bands of one copy; `index` is its position in
-Crystalline's `calc_bandreps` list for the space group.
+`dimension` is the number of bands of one copy. `index` is its position in
+Crystalline's `calc_bandreps` list for the space group (spinless site
+irreps, also for the spinful `:projections` basis, whose site
+representation is that irrep ⊗ spin ½), or in the list of numerically
+induced elementary band representations (spinful `:elementary` basis).
 """
 struct BandRepresentationTerm
     wyckoff::String
@@ -173,11 +186,14 @@ end
 
 A non-negative integer combination of band representations whose irrep
 content at the maximal kpoints equals that of a set of bands; one solution
-of [`decompose_band_representation`](@ref).
+of [`decompose_band_representation`](@ref). `basis` is the set of band
+representations it was drawn from (`:elementary` or `:projections`).
 """
 struct BandRepresentationCombination
     space_group_number::Int
     time_reversal::Bool
+    spinful::Bool
+    basis::Symbol
     dimension::Int
     terms::Vector{BandRepresentationTerm}
 end
@@ -292,14 +308,18 @@ function Base.show(io::IO, ::MIME"text/plain", d::SiteOrbitalDecomposition)
 end
 
 """
-    standard_setting(lattice, positions, species; symprec = 1e-5) -> StandardSetting
-    standard_setting(win; symprec = 1e-5)
+    standard_setting(lattice, positions, species; symprec = 1e-5, symops = nothing) -> StandardSetting
+    standard_setting(win; symprec = 1e-5, symops = nothing)
 
 Find the space group of the crystal and the transformation of the user's
 cell to the standard setting of the Bilbao Crystallographic Server (the ITA
 conventional setting, origin choice 2), in which Wyckoff letters and irrep
 labels are defined. `lattice` has the lattice vectors as columns, `positions`
 are fractional; `win` is the dictionary of `read_win`.
+
+`symops` restricts the group to a subgroup of the crystal's, e.g. the
+operations of a `.isym` file built for a constraint group smaller than the
+crystal's: the standard setting is then that of the group of `symops`.
 
 Two settings related by an element of the Euclidean normalizer of the space
 group are equally standard but label Wyckoff positions and irreps
@@ -316,8 +336,9 @@ function standard_setting end
                           atol_degeneracy = 1e-4) -> MaximalKpointIrreps
     maximal_kpoint_irreps(projections, setting; time_reversal = true) -> MaximalKpointIrreps
 
-Irrep content, in BCS labels, at the maximal kpoints of the space group of
-`setting` ([`standard_setting`](@ref)).
+Irrep content at the maximal kpoints of the space group of `setting`
+([`standard_setting`](@ref)): BCS labels for spinless data, provisional
+labels for spinful data (see below).
 
 The first form labels the Bloch bands `bands` from the little-group
 representation matrices of a `.isym` file (`read_isym`) and the IBZ
@@ -327,33 +348,60 @@ maximal kpoints to label them; those it misses are listed in
 `missing_klabels`.
 
 The second form gives the band representation induced by the trial orbitals
-`projections` (`HydrogenOrbital`s, e.g. the `.nnkp` projections), which
-needs no mesh.
+`projections`, which needs no mesh: `HydrogenOrbital`s (spinless, e.g. the
+`.nnkp` `projections`) or `SpinorHydrogenOrbital`s (spinful, e.g. the
+`spinor_projections`).
 
-Characters are compared in the convention of the `.isym` file (the physical
-action ``ĝ ψ(r) = ψ(ĝ^{-1} r)``); BCS irreps use
-``D(\\{E|t\\}) = e^{+ik·t}`` and are complex conjugated for the comparison.
+Spinless characters are compared in the convention of the `.isym` file (the
+physical action ``ĝ ψ(r) = ψ(ĝ^{-1} r)``) with the BCS irreps of
+Crystalline, which use ``D(\\{E|t\\}) = e^{+ik·t}`` and are complex
+conjugated for the comparison.
+
+Spinful (double-valued) irreps are not tabulated by Crystalline. They are
+identified numerically instead, as the irreducible characters of the
+elementary band representations induced from the site coreps of the s to f
+spinor shells at the maximal Wyckoff positions, with the SU(2) sign choice
+of the `u` field of the `.isym` operations (that of the little-group
+matrices; pw2wannier90 writes find_u(R)). Labels such as `"Γ[2a]"` give the
+kpoint, the dimension and a letter in order of first appearance; a pair of
+complex-conjugate irreps at a time-reversal-invariant kpoint is one corep,
+labeled `"Γ[1a]Γ[1b]"`. The labels are provisional (not BCS names) but
+consistent among bands, trial orbitals and
+[`decompose_band_representation`](@ref) of one `setting`: all are evaluated
+at one canonical member of each star, with the operations of the setting.
+
 Throws when a multiplicity is not a non-negative integer, e.g. when `bands`
-cuts a degenerate multiplet. Spinful (double-group) data and magnetic groups
-are not supported.
+cuts a degenerate multiplet, including one cut by the band window of the
+`.isym` file (a non-unitary block of the little-group matrices). Magnetic
+groups are not supported.
 
 Requires `using Crystalline, Spglib` (package extension).
 """
 function maximal_kpoint_irreps end
 
 """
-    decompose_band_representation(irreps::MaximalKpointIrreps; max_solutions = 1000,
-                                  allow_missing_kpoints = false)
+    decompose_band_representation(irreps::MaximalKpointIrreps; basis = :elementary,
+                                  max_solutions = 1000, allow_missing_kpoints = false)
         -> Vector{BandRepresentationCombination}
 
 All non-negative integer combinations of the band representations induced
 from the maximal Wyckoff positions whose irrep content at the maximal
-kpoints equals `irreps` (Crystalline's `calc_bandreps`), sorted by the number
-of terms. An empty result means the bands are not a band representation at
-the level of maximal-kpoint irreps (stable or fragile topology, or a
-connected group that does not close). A non-empty result is necessary, not
-sufficient, for Wannier functions of that symmetry: check candidates on the
-full mesh with [`feasibility_report`](@ref) and with mesh refinement.
+kpoints equals `irreps`, sorted by the number of terms. An empty result
+means the bands are not a band representation at the level of maximal-kpoint
+irreps (stable or fragile topology, or a connected group that does not
+close). A non-empty result is necessary, not sufficient, for Wannier
+functions of that symmetry: check candidates on the full mesh with
+[`feasibility_report`](@ref) and with mesh refinement.
+
+Spinless: the band representations of Crystalline's `calc_bandreps`.
+Spinful, two bases:
+- `basis = :elementary`: every elementary band representation (the site
+  coreps of the s to f spinor shells). This is the statement of topological
+  quantum chemistry: an empty result is evidence of topology.
+- `basis = :projections`: spinless site irrep ⊗ spin ½, the targets w90
+  spinor projections can express (see [`suggest_projections`](@ref)), with
+  each multiplicity bounded by the independent s, p, d orbitals available.
+  An empty result only says that no such projections exist.
 
 When the mesh misses maximal kpoints the decomposition is under-determined;
 this throws unless `allow_missing_kpoints = true`.
@@ -419,9 +467,19 @@ needed). Free Wyckoff parameters are set to zero with a warning when no atom
 occupies the position. [`format_projections`](@ref) writes the result as a
 `.win` projection block.
 
+For a spinful combination of the `:projections` basis (site irrep ⊗ spin ½)
+the result is a `Vector{SpinorHydrogenOrbital}`: the orbitals of the spinless
+site irreps, each as a spin-up and a spin-down spinor quantized along z,
+checked by numerical induction at every maximal kpoint. A spinful
+combination of the `:elementary` basis throws: its site coreps need not be
+(site irrep) ⊗ spin ½ and cannot in general be written as w90 projections.
+
 Requires `using Crystalline, Spglib` (package extension).
 """
 function suggest_projections end
+
+_format_vector(v) = join([@sprintf("%.10f", abs(x) < 1.0e-12 ? 0.0 : x) for x in v], ",")
+_format_orbital(o) = "f=$(_format_vector(o.center)):l=$(o.l),mr=$(o.m):z=$(_format_vector(o.zaxis)):x=$(_format_vector(o.xaxis))"
 
 """
     projection_options(combination, setting; orbitals = Dict(), max_options = 100)
@@ -447,7 +505,9 @@ atom occupies, to its allowed angular momenta (`0 ≤ l ≤ 3`, so f orbitals
 must be asked for), e.g. `Dict("Ru" => [2], "Ge" => [0, 1])`; sites without
 an entry allow s, p and d. Throws an `ArgumentError` for an unknown key, or
 when the allowed orbitals cannot realize a term. At most `max_options` sets
-are returned, with a warning when more exist.
+are returned, with a warning when more exist. Spinful `:projections`
+combinations give sets of `SpinorHydrogenOrbital`s, as in
+[`suggest_projections`](@ref).
 
 Requires `using Crystalline, Spglib` (package extension).
 """
@@ -458,14 +518,33 @@ function projection_options end
 
 The `begin projections ... end projections` block of a `.win` file for the
 `HydrogenOrbital`s `projections`, one `f=…:l=…,mr=…:z=…:x=…` line per
-orbital (fractional centers, Cartesian axes).
+orbital (fractional centers, Cartesian axes). For `SpinorHydrogenOrbital`s
+(which need `spinors = .true.`), consecutive spin-up and spin-down copies of
+one orbital with a common quantization axis are written as one line with
+`(u,d)[…]`, single ones with `(u)[…]` or `(d)[…]`.
 """
 function format_projections(projections::AbstractVector{WannierIO.HydrogenOrbital})
-    fmt(v) = join([@sprintf("%.10f", abs(x) < 1.0e-12 ? 0.0 : x) for x in v], ",")
-    lines = [
-        "f=$(fmt(o.center)):l=$(o.l),mr=$(o.m):z=$(fmt(o.zaxis)):x=$(fmt(o.xaxis))"
-            for o in projections
-    ]
+    lines = [_format_orbital(o) for o in projections]
+    return join(["begin projections"; lines; "end projections"], "\n") * "\n"
+end
+
+function format_projections(projections::AbstractVector{WannierIO.SpinorHydrogenOrbital})
+    lines = String[]
+    i = 1
+    while i <= length(projections)
+        o = projections[i]
+        spins = o.spin > 0 ? "u" : "d"
+        if i < length(projections)
+            n = projections[i + 1]
+            same = (n.center, n.l, n.m, n.zaxis, n.xaxis, n.spin_qaxis) == (o.center, o.l, o.m, o.zaxis, o.xaxis, o.spin_qaxis)
+            if same && o.spin > 0 && n.spin < 0
+                spins = "u,d"
+                i += 1
+            end
+        end
+        push!(lines, "$(_format_orbital(o))($spins)[$(_format_vector(o.spin_qaxis))]")
+        i += 1
+    end
     return join(["begin projections"; lines; "end projections"], "\n") * "\n"
 end
 
@@ -483,8 +562,8 @@ candidates of [`decompose_band_representation`](@ref).
 """
 function feasibility_report(
         stencil::KSpaceStencil, isym::WannierIO.Isym,
-        projections::AbstractVector{WannierIO.HydrogenOrbital}, lattice::AbstractMatrix;
-        frozen_ibz = nothing, kwargs...,
+        projections::AbstractVector{<:Union{WannierIO.HydrogenOrbital, WannierIO.SpinorHydrogenOrbital}},
+        lattice::AbstractMatrix; frozen_ibz = nothing, kwargs...,
     )
     reps = orbital_reps(projections, isym.symops, lattice)
     candidate = WannierIO.Isym(

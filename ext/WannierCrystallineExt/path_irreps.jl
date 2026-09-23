@@ -181,7 +181,7 @@ function _label_kpoints(
     1 <= first(bands) <= last(bands) <= n || throw(ArgumentError("bands = $bands outside 1:$n"))
     isempty(kpts) && throw(ArgumentError("no kpoints"))
     symops = symmetry.symops
-    # spinless operations carry u = 1; spinor ones the SU(2) lift, ±1 only for E and I
+    # spinless operations carry u = 1; spinor ones an SU(2) matrix, ±1 only for E and I
     any(op -> !op.time_reversal && !isapprox(op.u, I) && !isapprox(op.u, -I), symops) && throw(
         ArgumentError("spinful models are not supported: Crystalline has no double-group little-group irreps")
     )
