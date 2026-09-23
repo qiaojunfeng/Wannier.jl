@@ -231,6 +231,54 @@ axislegend(bx; position = :rt)
 fig
 
 #=
+## Irrep labels along a band path
+
+The labels of the DFT bands above exist only at the maximal kpoints of the
+mesh. The symmetry-adapted tight-binding model carries its orbital
+representation, so [`path_irreps`](@ref) labels its bands at every kpoint
+of a path: maximal kpoints, lines (Δ, Λ, …) and planes, each with the irreps
+of its little group. The `16c` model is closed under the space group, so the
+labels are exact, and at the maximal kpoints they are those of the DFT bands
+on the ``8^3`` mesh.
+
+The path goes through the BCS corners of the fcc zone, given in the
+conventional reciprocal basis of the standard setting and mapped to the
+input basis by ``k = P^T k_\mathrm{std}``.
+=#
+r8 = results[(8, "16c")]
+tb8 = TightBindingModel(r8.sm, r8.U_ibz; centers = :target)
+corner(k_std) = transpose(setting.transformation) * k_std
+kpath = resample(
+    KPath(
+        reciprocal_lattice(real_lattice(r8.sm.model)),
+        [Subpath(corner.([[0, 0, 0], [0, 1, 0], [1 / 2, 1, 0], [1 / 2, 1 / 2, 1 / 2], [0, 0, 0]]), ["Γ", "X", "W", "L", "Γ"])],
+    );
+    n_points_first_segment = 40,
+)
+path_labels = path_irreps(tb8, kpath, setting)
+
+# At the maximal kpoints the multiplets and their labels agree with the DFT
+# `.isym` data:
+multiplet_labels(multiplets) = [join(first.(m.irreps), "+") for m in multiplets]
+for (name, dft_multiplets) in zip(bands.klabels, bands.multiplets)
+    ik = findfirst(==(name), path_labels.klabels)
+    println(rpad(name, 3), multiplet_labels(path_labels.multiplets[ik]), "  DFT: ", multiplet_labels(dft_multiplets))
+end
+
+# Along the lines, the labels obey the compatibility relations with their
+# endpoints, e.g. ``\Gamma_5^+ \to \Delta_3 + \Delta_5`` and
+# ``L_3^- \to \Lambda_3``; a [`CompatibilityViolation`](@ref) would flag a
+# broken symmetry, a degeneracy tolerance that splits multiplets, or bands
+# crossing between two sparse path points.
+path_labels.violations
+
+# The labels at the special kpoints can be drawn on the band structure with
+# the `irreps` option of the band plot:
+energies = collect(eachcol(band_structure(tb8, kpath).band_energy))
+fig, ax, plt = Wannier.get_bandplot(kpath, energies; irreps = path_labels)
+fig
+
+#=
 ## What to take away
 
 - A target whose induced band representation differs from the bands at a
