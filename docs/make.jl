@@ -30,6 +30,7 @@ EXAMPLES = [
     "Band-representation tests: Bi2Se3" => "examples/tqc_bi2se3.md",
     "Band-representation tests: Kane-Mele" => "examples/tqc_kane_mele.md",
     "Band-representation tests: CsAu3S2" => "examples/tqc_csau3s2.md",
+    "Band representations: SrVO3 crystal field and band labels" => "examples/tqc_srvo3.md",
     # "Spin texture" => "examples/spin_texture.md",
     # "Cooptimize spin-polarized WFs" => "examples/10-coopt.md",
     "Tips & code snippets" => "snippets/nearest_neighbors.md",
