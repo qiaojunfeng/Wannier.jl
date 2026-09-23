@@ -175,45 +175,12 @@ Modules = [Wannier]
 Pages   = ["localization/gauge.jl"]
 ```
 
-## Symmetry-adapted (SAWF) localization
+## Symmetry-adapted localization and parallel transport
 
-Symmetry-constrained localization on the irreducible Brillouin zone composes
-with the framework through [`SymmetricModel`](@ref Wannier.SymmetricModel)
-and the [`SymmetricXYLayout`](@ref Wannier.SymmetricXYLayout) /
-[`SchurLayout`](@ref Wannier.SchurLayout) layouts. The independent
-[`FullMeshEvaluation`](@ref Wannier.FullMeshEvaluation) and
-[`IBZFactorizedEvaluation`](@ref Wannier.IBZFactorizedEvaluation) strategies
-select how the objective is evaluated; see
-[Architecture](@ref) for the design. A [`SpinModel`](@ref Wannier.SpinModel)
-of two `SymmetricModel`s runs the spin co-optimization objectives on the
-IBZ gauges of both channels.
-
-```@autodocs
-Modules = [Wannier]
-Pages   = ["symmetry/model.jl", "symmetry/localization.jl"]
-```
-
-```@docs
-Wannier.clean_littlegroup_reps!
-Wannier.orbital_reps
-Wannier.orbital_reps_mismatch
-Wannier.snap_centers
-Wannier.wannier_orbits
-Wannier.center_covariance_residual
-```
-
-## Parallel transport
-
-```@autodocs
-Modules = [Wannier]
-Pages   = [
-    "localization/parallel_transport/parallel_transport.jl",
-    "localization/parallel_transport/flux_tree.jl",
-    "localization/parallel_transport/contraction.jl",
-    "localization/parallel_transport/coulomb_gauge.jl",
-    "localization/parallel_transport/constant_rotation.jl",
-]
-```
+The symmetry-constrained (SAWF) machinery — `SymmetricModel`, its layouts and
+evaluations, `feasibility_report`, the orbital representations — is documented
+on [Symmetry-adapted localization](symmetry.md), and the closed-form
+transport gauges on [Parallel transport](parallel_transport.md).
 
 ## Splitting the Model
 

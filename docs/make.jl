@@ -83,6 +83,8 @@ makedocs(;
             "Model" => "api/model.md",
             "``b``-vector" => "api/bvector.md",
             "Localization" => "api/localization.md",
+            "Parallel transport" => "api/parallel_transport.md",
+            "Symmetry-adapted localization" => "api/symmetry.md",
             "Band representations" => "api/band_representations.md",
             "Real space" => "api/realspace.md",
             "Interpolation" => "api/interpolation.md",
