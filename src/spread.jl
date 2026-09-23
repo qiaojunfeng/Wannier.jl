@@ -29,8 +29,18 @@ the principal branch.
 """
 imaglog_guided(z::Complex, θ::Real) = imaglog(z * cis(θ)) - θ
 
-"""Diagonal overlaps below this modulus carry no phase information; `omega_grad!` drops their phase term."""
-const DIAGONAL_OVERLAP_TOL = 1.0e-8
+"""
+Threshold of the vanishing-overlap stop of [`OptimLBFGS`](@ref) for the
+diagonal overlaps `⟨u_n(k)|u_n(k+b)⟩`. The phase term `Im ln M_nn` of the
+discretized spread is undefined where `M_nn = 0` and jumps across it, so the
+spread is discontinuous there and its gradient grows like `1/|M_nn|`. A smooth
+gauge keeps these overlaps of order one; a Gaussian-like Wannier function
+reaches `10⁻³` only at spreads of order `14/b²` (≈ 100 Å² on typical meshes).
+An optimization that drives an overlap below it approaches a vanishing
+overlap: the mesh is too coarse for these Wannier functions, or the
+(constrained) target cannot be realized by a smooth gauge.
+"""
+const DIAGONAL_OVERLAP_TOL = 1.0e-3
 
 abstract type AbstractSpread end
 
@@ -130,6 +140,22 @@ struct Workspace{T}
     guiding_centers::Vector{Vec3{T}}
     UtMU::Array{Complex{T}, 4}
     MU::Array{Complex{T}, 4}
+end
+
+"""
+Smallest modulus of the diagonal overlaps `⟨u_n(k)|u_n(k+b)⟩` of the gauge last
+evaluated in the workspace, read from the kernels' own bookkeeping; used by the
+vanishing-overlap stop of [`OptimLBFGS`](@ref). Workspaces without that
+bookkeeping report `Inf` (no vanishing overlap known).
+"""
+_smallest_diagonal_overlap(ws) = Inf
+function _smallest_diagonal_overlap(ws::Workspace)
+    UtMU = ws.UtMU
+    smallest = Inf
+    @inbounds for ik in axes(UtMU, 4), ib in axes(UtMU, 3), n in 1:min(size(UtMU, 1), size(UtMU, 2))
+        smallest = min(smallest, abs(UtMU[n, n, ib, ik]))
+    end
+    return smallest
 end
 
 function Workspace(
@@ -368,7 +394,6 @@ function omega_grad!(
     recip_lattice = bvectors.recip_lattice
     kpoints = bvectors.kpoints
 
-    dropped = 0
     @inbounds for ik in 1:n_kpts
         for ib in 1:n_bvecs
             ikpb = kpb_k[ib, ik]
@@ -383,25 +408,20 @@ function omega_grad!(
                 q = imaglog_guided(nn, b ⋅ rg[n]) + penalty(r[n], n) ⋅ b
                 t = -im * q / nn
                 # the phase term −i q / N_nn is undefined where the diagonal overlap
-                # vanishes exactly (a gauge with a node between k and k + b, e.g. an
-                # s-orbital projection of a band-inverted manifold): the spread is
-                # not differentiable there, so refuse instead of propagating NaN.
+                # vanishes exactly (e.g. an s-orbital projection of a band-inverted
+                # manifold): the spread is not differentiable there, so refuse
+                # instead of propagating NaN. Small but nonzero overlaps are kept:
+                # the gradient then matches the value, and `OptimLBFGS` stops or
+                # backtracks before they vanish (see `DIAGONAL_OVERLAP_TOL`).
                 isfinite(t) || throw(
                     DomainError(
                         abs(nn),
                         "spread gradient: the diagonal overlap ⟨u_$n(k)|u_$n(k+b)⟩ vanishes at kpoint $ik, \
                         b-vector $ib; the spread is not differentiable in this gauge. Start the localization \
-                        from a gauge without nodes between neighbouring kpoints (a projection onto orbitals that \
+                        from a gauge whose diagonal overlaps do not vanish (a projection onto orbitals that \
                         overlap every band, a perturbed projection, or parallel transport)."
                     )
                 )
-                # a tiny but nonzero overlap (Kramers-paired symmetric gauges sit at
-                # 1e-11 by roundoff) gives a spike ∝ 1/|N_nn| that wrecks the line
-                # search; the phase of such an overlap carries no information, drop it
-                if abs(nn) < DIAGONAL_OVERLAP_TOL
-                    t = zero(t)
-                    dropped += 1
-                end
                 cnn = conj(nn)
                 for m in 1:n_bands
                     scratch[m, n] = MUkb[m, n] * (t - cnn)
@@ -411,8 +431,6 @@ function omega_grad!(
             view(G, :, :, ik) .+= 4 .* wᵇ .* scratch
         end
     end
-
-    dropped > 0 && @debug "spread gradient: dropped the phase term of $dropped diagonal overlaps below $DIAGONAL_OVERLAP_TOL"
 
     G ./= n_kpts
 

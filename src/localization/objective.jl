@@ -182,6 +182,8 @@ struct SpinWorkspace{T, WU, WD, C}
     coupling::C
 end
 
+_smallest_diagonal_overlap(ws::SpinWorkspace) = min(_smallest_diagonal_overlap(ws.up), _smallest_diagonal_overlap(ws.dn))
+
 # One channel workspace per factor of the `ProductLayout`, allocated by the
 # per-channel `Variance` objective so any (channel model, channel layout) pair
 # that `Variance` supports works here too.

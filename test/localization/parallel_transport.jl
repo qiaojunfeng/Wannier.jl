@@ -61,7 +61,8 @@ end
     using Logging
     ml(model, U) = spread(model, localize(Wannier.Model(model, model.kstencil, model.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
     # strong TI: the s-orbital projection gauge has vanishing diagonal overlaps
-    # (nodes of the inverted bands), so the spread is not differentiable there
+    # (the inverted bands are orthogonal to s at some kpoints), so the spread
+    # is not differentiable there
     # and the localization refuses it; a transport gauge is needed
     ti = bhz3d(; m = -2.0)
     @test_throws DomainError ml(ti, ti.gauges)
@@ -264,7 +265,7 @@ end
     ti = bhz3d(; m = -2.0, N = 4)
     @test_throws DomainError Wannier.omega_grad(ti.kstencil, ti.overlaps, ti.gauges)
     @test_throws DomainError localize(ti; max_iter = 5)
-    # a parallel-transport gauge of the same model has no nodes
+    # a parallel-transport gauge of the same model has no vanishing overlaps
     U = redirect_stdout(() -> localize(ParallelTransport(; use_U = true), ti), devnull)
     @test all(isfinite, Wannier.omega_grad(ti.kstencil, ti.overlaps, U))
 end
@@ -302,7 +303,7 @@ end
     @test spread(ti, rot(Ut, Gt)).Ω <= spread(ti, Ut).Ω + 1.0e-8
 end
 
-@testitem "Laplacian preconditioner: same minimum, warns on a nodal converged gauge" setup = [BHZ3D] begin
+@testitem "Laplacian preconditioner: same minimum; vanishing overlaps stop the BHZ descent" setup = [BHZ3D] begin
     using LinearAlgebra, Logging
     using Wannier.Datasets
     quiet(f) = with_logger(NullLogger()) do
@@ -326,12 +327,15 @@ end
     ]
     @test isapprox(Ω[1], Ω[2]; atol = 1.0e-6)
     @test_throws ArgumentError OptimLBFGS(; precondition = :fourier)
-    # the BHZ Z2 minimum on 8^3 is nodal: the converged gauge has vanishing diagonal
-    # overlaps, which solve reports
+    # the BHZ Z2 minimum on 8^3 sits on vanishing diagonal overlaps (the mesh is
+    # too coarse for these Wannier functions): solve stops there and says so
     ti = bhz3d(; m = -2.0)
     U = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), ti))
-    @test_logs (:warn, r"diagonal overlaps below") match_mode = :any solve(
+    result = @test_logs (:warn, r"diagonal overlap .* fell to") match_mode = :any solve(
         Problem(Variance(), Wannier.Model(ti, ti.kstencil, ti.overlaps, U)),
-        OptimLBFGS(; max_iter = 300, g_tol = 1.0e-6, spread_tol = 0.0)   # run the full 300 iterations
+        OptimLBFGS(; max_iter = 300, g_tol = 1.0e-6, spread_tol = 0.0)
     )
+    @test result.termination_reason === :vanishing_overlap
+    @test !result.converged
+    @test result.iterations < 300
 end

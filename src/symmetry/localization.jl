@@ -640,6 +640,8 @@ struct SymmetricFullMeshWorkspace{T}
     xy::_XYStructure
 end
 
+_smallest_diagonal_overlap(ws::SymmetricFullMeshWorkspace) = _smallest_diagonal_overlap(ws.full)
+
 # NOTE: the full-mesh path (this workspace + `_fg_fullmesh_core!`) is the only place in
 # this file that takes a `Model`, and it reads nothing beyond the size
 # accessors, `model.kstencil`, `model.overlaps`, and `model.frozen_bands`
@@ -727,6 +729,9 @@ struct SymmetricTransportWorkspace{T}
     tmp1::Matrix{Complex{T}}
     tmp2::Matrix{Complex{T}}
 end
+
+# the transported full-mesh diagonals of the last evaluation
+_smallest_diagonal_overlap(ws::SymmetricTransportWorkspace) = minimum(abs, ws.tdiag)
 
 function SymmetricTransportWorkspace(
         eig::AbstractMatrix, frozen_bands::AbstractMatrix{Bool}, sc::SymmetryConstraint{T}

@@ -298,6 +298,8 @@ struct SchurWorkspace{T, W}
     x::Vector{T}
 end
 
+_smallest_diagonal_overlap(ws::SchurWorkspace) = _smallest_diagonal_overlap(ws.inner)
+
 initial_parameters(layout::SchurLayout, sm::SymmetricModel) =
     initial_parameters(_initial_U_ibz(sm), layout.basis)
 

@@ -21,8 +21,9 @@ Result returned by [`solve`](@ref). `solution` has the same form that
 [`localize`](@ref) returns: a gauge, a gauge tuple for a spin model, or the
 `(U_fbz, U_ibz)` pair for a symmetry-constrained model.
 
-`termination_reason` is one of `:gradient_tolerance`, `:objective_tolerance`,
-`:parameter_tolerance`, `:iteration_limit`, `:line_search_failure`, or
+`termination_reason` is one of `:spread_tolerance`, `:gradient_tolerance`,
+`:objective_tolerance`, `:parameter_tolerance`, `:iteration_limit`,
+`:line_search_failure`, `:vanishing_overlap` (see [`OptimLBFGS`](@ref)), or
 `:unknown`. The optional `trace` contains only scalar, backend-independent
 diagnostics; backend-specific optimizer state is deliberately not retained.
 """
@@ -72,10 +73,19 @@ Optim.jl LBFGS driver. The run stops when any of these holds:
 - Optim's relative objective-change criterion `f_tol` fires (off by default:
   with `1e-7` it halted the Bi₂Se₃ localization at 91.4 instead of 88.2 Å²
   after one short step, at a gradient norm of 12);
-- `max_iter` iterations were taken, or the line search failed.
+- `max_iter` iterations were taken, or the line search failed;
+- a diagonal overlap `⟨u_n(k)|u_n(k+b)⟩` of an accepted iterate fell below
+  `DIAGONAL_OVERLAP_TOL` (`10⁻³`) and below its value at the start
+  (`:vanishing_overlap`). The discretized spread is discontinuous where such
+  an overlap vanishes, so the optimizer cannot converge there: the mesh is too
+  coarse for these Wannier functions, or the (constrained) target cannot be
+  realized by a smooth gauge. Such runs approach the vanishing overlap
+  gradually (the gradient grows like `1/|M_nn|`), so the stop fires well before
+  a line search reaches the discontinuity.
 
 The stopping reason is returned in the result (`termination_reason`); a
-run that hit the iteration cap or a failed line search is not converged.
+run that hit the iteration cap, a failed line search, or a vanishing overlap
+is not converged.
 `precondition = :laplacian` applies the [`LaplacianPreconditioner`](@ref)
 (Wannier90's `precond`) to the gradient at every iteration, for
 [`ULayout`](@ref) gauges; `precondition_alpha` overrides its screening
@@ -239,13 +249,49 @@ function _progress_summary(prob::Problem, result)
 end
 
 """The Optim `callback`: the spread-window stopping rule, plus the progress report when `show_every > 0`."""
-function _optim_callback(prob::Problem, solver)
-    stop = _spread_window_callback(solver.spread_tol, solver.spread_window)
-    solver.show_every > 0 || return stop
-    report = _progress_callback(prob, solver.show_every)
-    isnothing(stop) && return report
-    # report first: it drops the iterate copy the stopping rule does not need
-    return states -> (report(states); stop(states))
+function _optim_callback(prob::Problem, solver, vanishing)
+    window = _spread_window_callback(solver.spread_tol, solver.spread_window)
+    report = solver.show_every > 0 ? _progress_callback(prob, solver.show_every) : nothing
+    # report first: it drops the iterate copy the stopping rules do not need;
+    # every rule runs on every iteration (the window keeps a running state)
+    return function (states)
+        isnothing(report) || report(states)
+        stop_vanishing = vanishing.stop(states)
+        stop_window = isnothing(window) ? false : window(states)
+        return stop_vanishing || stop_window
+    end
+end
+
+"""
+Vanishing-overlap stop of an `fg!(F, G, x)` closure evaluating in the workspace
+`ws`. `fg!` is wrapped to record, per evaluated objective value, the smallest
+diagonal overlap of that gauge (value and gradient are untouched); `stop(states)`
+is an Optim callback that matches the accepted iterate to its evaluation by the
+objective value and stops once its smallest overlap is below `threshold` (the
+smaller of `DIAGONAL_OVERLAP_TOL` and the smallest overlap of the starting
+gauge). `tripped[]` records that it fired, `smallest[]` the smallest overlap of
+the last accepted iterate.
+"""
+function _vanishing_overlap_guard(fg!, ws, threshold::Real)
+    evaluated = Dict{Float64, Float64}()   # objective => smallest overlap, since the last iterate
+    tripped = Ref(false)
+    smallest = Ref(Inf)
+    recorded = function (F, G, x)
+        Ω = fg!(F, G, x)
+        F === nothing || (evaluated[Float64(Ω)] = _smallest_diagonal_overlap(ws))
+        return Ω
+    end
+    stop = function (states)
+        state = states isa AbstractVector ? last(states) : states
+        m = get(evaluated, Float64(state.value), nothing)
+        empty!(evaluated)
+        isnothing(m) && return false
+        smallest[] = m
+        state.iteration > 0 && m < threshold || return false
+        tripped[] = true
+        return true
+    end
+    return (; fg! = recorded, stop, tripped, smallest)
 end
 
 """
@@ -365,7 +411,8 @@ end
 Run `solver` against `prob` and return a [`LocalizationResult`](@ref). This
 does not mutate `prob.model`. With `warmup=true`, perform one value-and-gradient
 evaluation before starting the solver timer; this is useful when reporting
-timings from a freshly started Julia process.
+timings from a freshly started Julia process. [`OptimLBFGS`](@ref) always does
+this evaluation, since the starting gauge fixes its vanishing-overlap threshold.
 """
 function solve end
 
@@ -428,38 +475,8 @@ function _run_optim(fg!, x0, man, solver::OptimLBFGS; P = nothing, callback = no
     )
 end
 
-"""
-Warn when the converged gauge has diagonal overlaps `⟨u_n(k)|u_n(k+b)⟩` below
-`DIAGONAL_OVERLAP_TOL`: the discretized spread is not differentiable there
-(its phase term is undefined), the optimizer cannot reach a small gradient,
-and the spread of those Wannier functions is at its finite-difference maximum
-on those bonds. Trial points of the line search may pass through such
-configurations harmlessly; a *converged* gauge sitting on them means the
-k-mesh is too coarse for this manifold (e.g. a two-band Z₂ model on a small
-mesh).
-"""
-function _warn_nodal_gauge(model::Model, U::AbstractArray{<:Complex, 3})
-    kpb_k = model.kstencil.kpb_k
-    M = model.overlaps
-    nodes = 0
-    smallest = Inf
-    for ik in axes(U, 3), ib in axes(kpb_k, 1)
-        N = view(U, :, :, ik)' * view(M, :, :, ib, ik) * view(U, :, :, kpb_k[ib, ik])
-        for n in axes(N, 1)
-            a = abs(N[n, n])
-            smallest = min(smallest, a)
-            a < DIAGONAL_OVERLAP_TOL && (nodes += 1)
-        end
-    end
-    nodes > 0 && @warn "the converged gauge has $nodes diagonal overlaps below $DIAGONAL_OVERLAP_TOL (smallest \
-        $(round(smallest; sigdigits = 2))): the discretized spread is not differentiable there and the gradient \
-        cannot converge. The k-mesh is too coarse to resolve these Wannier functions; refine it or check the \
-        manifold."
-    return nothing
-end
-_warn_nodal_gauge(model, solution) = nothing   # SpinModel / tuple solutions: per-channel check not implemented
-
-function _optim_termination_reason(opt)
+function _optim_termination_reason(opt, vanishing)
+    vanishing.tripped[] && return :vanishing_overlap
     code = Optim.termination_code(opt)
     code == Optim.TerminationCode.Callback && return :spread_tolerance
     code == Optim.TerminationCode.GradientNorm && return :gradient_tolerance
@@ -485,11 +502,13 @@ end
 
 function solve(prob::Problem, solver::OptimLBFGS; warmup::Bool = false)
     model, layout = prob.model, prob.layout
-    callback = _optimizer_callback(prob)
+    unguarded = _optimizer_callback(prob)
     initial = initial_parameters(layout, model)
-    if warmup
-        callback(true, similar(initial), initial)
-    end
+    # the starting gauge fixes the vanishing-overlap threshold (and warms up)
+    unguarded(true, similar(initial), initial)
+    threshold = min(DIAGONAL_OVERLAP_TOL, _smallest_diagonal_overlap(prob.workspace))
+    vanishing = _vanishing_overlap_guard(unguarded, prob.workspace, threshold)
+    callback = vanishing.fg!
     P = nothing
     if solver.precondition === :laplacian
         layout isa ULayout || throw(ArgumentError("precondition = :laplacian is implemented for ULayout gauges only"))
@@ -497,11 +516,15 @@ function solve(prob::Problem, solver::OptimLBFGS; warmup::Bool = false)
         P = LaplacianPreconditioner(model, alpha)
     end
     start_time = time_ns()
-    opt = _run_optim(callback, initial, manifold(layout, model), solver; P, callback = _optim_callback(prob, solver))
+    opt = _run_optim(callback, initial, manifold(layout, model), solver; P, callback = _optim_callback(prob, solver, vanishing))
     elapsed_seconds = (time_ns() - start_time) / 1.0e9
     solution = finalize_result(layout, Optim.minimizer(opt), model)
-    _warn_nodal_gauge(model, solution)
-    reason = _optim_termination_reason(opt)
+    reason = _optim_termination_reason(opt, vanishing)
+    reason === :vanishing_overlap && @warn "localization stopped at iteration $(Optim.iterations(opt)): the smallest \
+        diagonal overlap ⟨u_n(k)|u_n(k+b)⟩ fell to $(round(vanishing.smallest[]; sigdigits = 2)), below \
+        $(round(threshold; sigdigits = 2)). The discretized spread is discontinuous where an overlap vanishes, \
+        so this is not a converged minimum: the k-mesh is too coarse for these Wannier functions, or the \
+        (constrained) target cannot be realized by a smooth gauge. Refine the mesh or change the target."
     result = LocalizationResult(
         solution,
         Float64(Optim.minimum(opt)),
