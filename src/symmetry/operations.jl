@@ -466,13 +466,24 @@ function _expansion_matrix(
     )
     operation_inverse = symmetry.symops[isym].isym_inv
     mismatch = inverse_translation_mismatch(symmetry.symops, isym)
-    representation = symmetry.orbital_reps[operation_inverse].D
+    # matrix part of the exact inverse ĝ⁻¹; its translations are those of the
+    # stored inverse element corrected by the lattice mismatch
+    representation = _inverse_matrix(symmetry.orbital_reps[isym].D, symmetry.symops[isym].time_reversal)
     phases = [
         exp(-im * 2π * dot(k, translation - mismatch))
             for translation in symmetry.translations[operation_inverse]
     ]
     return Matrix{ComplexF64}(representation .* transpose(phases))
 end
+
+"""
+Matrix part of the inverse of an operation whose orbital matrix is `D`: `D†`
+for a unitary operation (acting as `D·c`); an antiunitary one acts as
+`D·conj(c)`, so its inverse acts as `conj(D⁻¹)·conj(c) = transpose(D)·conj(c)`.
+Being the exact inverse, it keeps the SU(2) sign choice of `D`, unlike the
+matrix of the stored inverse element, whose SU(2) factor can differ by a sign.
+"""
+_inverse_matrix(D::AbstractMatrix, time_reversal::Bool) = time_reversal ? transpose(D) : D'
 
 """
     $(SIGNATURES)
@@ -574,7 +585,7 @@ function unfold_gauges(
         ik_ibz, is = fbz2ibz[ik]
         ki = kpoints_ibz[ik_ibz]
         isinv = symops[is].isym_inv
-        D = orbital_reps[isinv].D
+        D = _inverse_matrix(orbital_reps[is].D, symops[is].time_reversal)
         L = inverse_translation_mismatch(symops, is)
         R = [Ri - L for Ri in Rs[isinv]]
         t_rev = symops[isinv].time_reversal
@@ -636,7 +647,7 @@ function symmetrize_gauges(
             Uf = unfold_gauge(
                 view(U_ibz, :, :, ik),
                 kpoints_ibz[ik],
-                orbital_reps[isinv].D,
+                _inverse_matrix(orbital_reps[is].D, symops[is].time_reversal),
                 [Ri - L for Ri in Rs[isinv]],
                 symops[isinv].time_reversal,
             )

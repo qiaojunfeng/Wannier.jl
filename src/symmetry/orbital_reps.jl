@@ -21,14 +21,17 @@ export orbital_reps, orbital_reps_mismatch, snap_centers
 #   `D_{ij} = ∫ Y_i(x) Y_j(R⁻¹ x) dΩ` (column = original orbital), nonzero only
 #   when ĝ τ_j = τ_i + R_i with R_i a lattice vector.
 # - for spinor orbitals w_j = Y_j χ_j the entry is multiplied by the spin
-#   factor of pw2wannier90: `χ_i† U(R⁻¹)† 𝒦_g[χ_j]` where `U` is QE's `find_u`
-#   (the SU(2) matrix with positive cos(θ/2), improper R replaced by −R),
-#   `𝒦_g[χ] = χ` for unitary ĝ and `𝒦_g[χ] = (−iσ_y)⁻¹ conj(χ)` for
-#   antiunitary ĝ (`t_rev_spin^T · conjg(spin2)` in the Fortran). `U(R⁻¹)†`
-#   rather than `U(R)` because pw2wannier90 evaluates `<Y(iw)|S⁻¹ Y(jw)>` for
-#   the inverse operation and `standardize` re-indexes it; the two differ by
-#   the double-group sign, which must agree with the little-group matrices of
-#   the same file.
+#   factor `χ_i† U(R) χ_j` for unitary ĝ and `χ_i† (−iσ_y) conj(U(R)) conj(χ_j)`
+#   for antiunitary ĝ (which acts as `D K`), where `U` is QE's `find_u` (the
+#   SU(2) matrix with positive cos(θ/2), improper R replaced by −R). This is
+#   the SU(2) sign choice of the little-group matrices (u(R) or −u(R) for
+#   each operation): pw2wannier90's `rotate_evc` rotates the wave functions
+#   with `U(R)` (`t_rev_spin · conjg(u_spin)` after conjugation for
+#   antiunitary ĝ), it writes the same `U(R)` as the `u` field of the `.isym`
+#   operations, and `WannierIO.standardize` inverts its raw orbital matrix of
+#   ĝ⁻¹ into D(ĝ) without changing the sign choice. Another sign choice
+#   (e.g. `U(R⁻¹)†`, which differs from `U(R)` by a sign for the twofold
+#   rotations and mirrors) relabels double-valued irreps.
 # The orbital integral is evaluated exactly: every Y_j is expanded in the
 # real harmonics of the Cartesian axes per l block (the local-axes rotation and
 # the operation rotation are both least-squares fits of exactly representable
@@ -278,16 +281,19 @@ second form takes the parsed `.nnkp` dictionary (`read_nnkp`) and uses its
 
 The returned `Vector{WannierIO.OrbitalRep{N}}` follows the convention of
 `Isym.orbital_reps`: entry `isym` is ``D(ĝ_{isym})`` with
-``ĝ w_n = Σ_{n'} D_{n'n} w_{n'}(r − R_{n'})`` (column = original orbital), the
-same matrix pw2wannier90's `get_rotation_matrix` writes for the inverse
-operation and `WannierIO.standardize` re-indexes. The entry `(i, j)` is
+``ĝ w_n = Σ_{n'} D_{n'n} w_{n'}(r − R_{n'})`` (column = original orbital; an
+antiunitary ĝ acts as `D K`), the inverse of the matrix pw2wannier90's
+`get_rotation_matrix` writes for the inverse operation, as
+`WannierIO.standardize` returns it. The entry `(i, j)` is
 ``∫ Y_i(x) Y_j(R⁻¹x) dΩ`` over the unit sphere, with `R` the Cartesian
 rotation of ĝ and `Y` the real spherical harmonics (l = 0..3) or w90 hybrids
 (sp, sp2, sp3, sp3d, sp3d2) in each orbital's `zaxis`/`xaxis` local axes; for
-spinors it is multiplied by ``χ_i^† U(R^{-1})^† 𝒦_ĝ[χ_j]`` with `U` QE's SU(2)
-matrix of the rotation (`find_u`), ``χ`` the spinor of `spin_qaxis`/`spin`,
-and ``𝒦_ĝ`` the identity for unitary ĝ, ``(−iσ_y)^{-1} \\,\\mathrm{conj}`` for
-antiunitary (time-reversal) ĝ, exactly as pw2wannier90. Unlike the file, the
+spinors it is multiplied by ``χ_i^† U(R) χ_j`` for unitary ĝ and
+``χ_i^† (−iσ_y) \\overline{U(R)}\\, \\overline{χ_j}`` for antiunitary
+(time-reversal) ĝ, with `U` QE's SU(2) matrix of the rotation (`find_u`) and
+``χ`` the spinor of `spin_qaxis`/`spin`. `U(R)` is the `u` field of the
+`.isym` operations and the SU(2) sign choice of its little-group matrices, so `d`
+and `D` share one double-group factor system. Unlike the file, the
 angular integrals are computed exactly: the harmonics are expanded per l
 block and rotated with exact (2l+1)×(2l+1) block rotation matrices, so the
 result is unitary and satisfies the group multiplication law to roundoff for
@@ -324,7 +330,16 @@ function orbital_reps(
     return map(symops) do op
         R = _cartesian_rotation(op.W, lattice)
         Δ = Dict(l => _block_rotation(l, R) for l in ls)
-        spin_rotation = spinors ? _spin_rotation(transpose(R))' : nothing
+        # spin action with the SU(2) sign choice of the `.isym` operations (`u` = find_u(R)),
+        # T·conj(u) after conjugation for antiunitary ones (pw2wannier90's
+        # `rotate_evc`)
+        spin_rotation = if !spinors
+            nothing
+        elseif op.time_reversal
+            _TIME_REVERSAL_SPIN * conj.(_spin_rotation(R))
+        else
+            _spin_rotation(R)
+        end
         D = zeros(ComplexF64, n, n)
         for j in 1:n
             image = op.W * centers[j] + op.v
@@ -337,7 +352,7 @@ function orbital_reps(
                 ),
             )
             χj = if spinors
-                op.time_reversal ? _TIME_REVERSAL_SPIN' * conj(χ[j]) : χ[j]
+                op.time_reversal ? conj(χ[j]) : χ[j]
             else
                 nothing
             end

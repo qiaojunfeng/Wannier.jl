@@ -14,12 +14,11 @@
 # the choice of representative irrelevant).
 #
 # `Isym` conventions: `littlegroup_reps` store d(ĥ,k) = ⟨ψ_mk|ĥ ψ_nk⟩ of the
-# stored operation; `orbital_reps[j].D` stores the matrix part of the exact
-# inverse of `symops[symops[j].isym_inv]` = g_j: for a unitary operation with
-# matrix part D acting as D·c this is D⁻¹ = D†; for an antiunitary one acting
-# as D·conj(c) the inverse acts as conj(D⁻¹)·conj(c), so the stored matrix is
-# conj(D⁻¹) = transpose(D). This is what the unfolding formula of
-# `SymmetryConstraint` requires (see `find_wf_symmetry_translations`).
+# stored operation; `orbital_reps[j].D` stores the matrix part D(g_j) of the
+# action on the target Wannier functions (acting as D·c, or D·conj(c) for an
+# antiunitary operation), with the same SU(2) sign choice as d: the `u` field of the
+# operation, which is also what `WannierIO.standardize` gives for `.isym`
+# files. Consumers that need the inverse operation use `_inverse_matrix`.
 # -----------------------------------------------------------------------------
 
 using WannierIO: SymOp, OrbitalRep, LittleGroupRep, Isym
@@ -70,7 +69,7 @@ Build the [`OrbitalAction`](@ref) of every operation in `symops` for a basis
 whose orbitals are grouped by site (`centers`, fractional, one entry per
 orbital; orbitals on one site are consecutive). `local_matrix(op, site)`
 returns the unitary matrix by which the operation transforms the orbitals of
-that site (for spinor `p_z`-like orbitals the SU(2) lift, including the
+that site (for spinor `p_z`-like orbitals the SU(2) matrix, including the
 `i σ_y`-type factor for antiunitary operations), mapped onto the image site.
 Sites are matched by `ĝ τ = W τ + v ≡ τ′ (mod lattice)`.
 """
@@ -207,12 +206,7 @@ function tight_binding_symmetry_data(
     # orbital representations of the target Wannier functions (see header)
     target_matrix(j) = target isa AbstractVector ? actions[j].D[target, target] : target.matrix(symops[j])
     nw = target isa AbstractVector ? length(target) : length(target.centers)
-    orbital_reps = map(eachindex(symops)) do j
-        jinv = symops[j].isym_inv
-        D = target_matrix(jinv)
-        Dinv = symops[jinv].time_reversal ? Matrix(transpose(D)) : Matrix(D')
-        OrbitalRep{nw}(j, SMatrix{nw, nw, ComplexF64}(Dinv))
-    end
+    orbital_reps = [OrbitalRep{nw}(j, SMatrix{nw, nw, ComplexF64}(target_matrix(j))) for j in eachindex(symops)]
 
     isym = Isym(
         String(header), length(symops), true, collect(symops),
