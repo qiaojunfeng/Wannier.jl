@@ -31,6 +31,7 @@ EXAMPLES = [
     "Band-representation tests: Kane-Mele" => "examples/tqc_kane_mele.md",
     "Band-representation tests: CsAu3S2" => "examples/tqc_csau3s2.md",
     "Band representations: SrVO3 crystal field and band labels" => "examples/tqc_srvo3.md",
+    "Band representations: GaAs versus Si" => "examples/tqc_gaas.md",
     # "Spin texture" => "examples/spin_texture.md",
     # "Cooptimize spin-polarized WFs" => "examples/10-coopt.md",
     "Tips & code snippets" => "snippets/nearest_neighbors.md",
