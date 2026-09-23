@@ -35,35 +35,28 @@ model = read_w90(dataset"Si2/Si2")
 #=
 ## Disentanglement and maximal localization
 
-The [`localize`](@ref) function disentangles and maximally localizes the spread
-functional, and returns the final gauge matrices `U`. Here we call
-[`solve`](@ref), which `localize` wraps, to also keep the spread history in
-`result.trace`,
+The spreads of the initial gauge, i.e. the projections in the `amn` file, are
 =#
-result = solve(Problem(Variance(), model); store_trace = true)
-U = result.solution;
-
-# The initial spreads are
 spread(model)
 
-# The final spreads are
-spread(model, U)
-
 #=
-It seems contradictory that the final spread is larger than the initial spread.
-However, the optimization does not start from the initial gauge itself: the
-frozen window first forces the states inside it into the Wannier subspace,
-which raises the spread. That starting spread is the first trace entry,
+The [`localize`](@ref) function disentangles and maximally localizes the spread
+functional, and returns the final gauge matrices `U`. With `show_every = 10` it
+prints the spread every 10 iterations,
 =#
-result.trace[1].objective_value
+U = localize(model; show_every = 10);
 
 #=
-Compared with it, the minimization decreases the spread to a large extent.
+It seems contradictory that the final spread is larger than the initial spread
+above. However, the optimization does not start from the initial gauge itself:
+the frozen window first forces the states inside it into the Wannier subspace,
+which raises the spread. That is the `Starting spread` printed by
+[`localize`](@ref); compared with it, the minimization decreases the spread to
+a large extent.
 
 !!! note
 
     See keyword arguments of [`localize`](@ref) for convergence thresholds.
-    Pass `show_every = n` to print every `n`th iteration while it runs.
 =#
 
 #=

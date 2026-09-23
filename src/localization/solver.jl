@@ -81,6 +81,16 @@ run that hit the iteration cap or a failed line search is not converged.
 [`ULayout`](@ref) gauges; `precondition_alpha` overrides its screening
 parameter `α`, whose default is `10 Ω₀ / n_wann` with `Ω₀` the spread of the
 starting gauge.
+
+`show_every = n > 0` prints the progress to `stdout`: the full spread (centers,
+per-WF spreads and the Ω decomposition) of the starting point, then one line
+every `n` iterations with the spread components, the change `Δ` of the objective
+over the last iteration and the gradient norm `|g|` (largest absolute
+component), and finally the stopping reason and the full spread at the
+solution. The starting point is where the optimizer begins, i.e. after the
+frozen states have been forced into the Wannier subspace. Each report costs one
+spread evaluation, a fraction of one iteration; `show_every = 0` prints nothing
+and costs nothing.
 """
 struct OptimLBFGS{LS} <: AbstractLocalizationSolver
     f_tol::Float64
@@ -144,6 +154,98 @@ function _spread_window_callback(tol::Real, window::Integer)
         previous[] = value
         return streak[] >= window
     end
+end
+
+# -------------------------------------------------------------------------
+# `show_every` progress report
+# -------------------------------------------------------------------------
+
+"""
+Spread of `solution`, the user-facing result [`finalize_result`](@ref) builds
+for `prob`, as reported by `show_every`; `nothing` when no spread breakdown is
+defined for the problem (e.g. a `WLayout` rotation, or a centered spin
+objective), in which case only the objective value is reported.
+"""
+_progress_spread(prob::Problem, solution) = _progress_spread(prob.objective, prob.model, solution)
+_progress_spread(objective, model, solution) = nothing
+_progress_spread(::Variance, model::Model, U::AbstractArray{<:Complex, 3}) = spread(model, U)
+_progress_spread(obj::CenteredVariance, model::Model, U::AbstractArray{<:Complex, 3}) =
+    omega_center(spread(model, U); obj.r0, obj.λ)
+_progress_spread(obj::SpinCoupledVariance, model::SpinModel, U::Tuple) =
+    spread(model, U..., obj.λ_spin)
+
+"""The `label => value` columns of one progress line; the first is the objective."""
+function _progress_columns(Ω::Spread, value)
+    has_center_penalty(Ω) &&
+        return ("Ωt" => Ω.Ωt, "Ωc" => Ω.Ωc, "Ω" => Ω.Ω, "ΩI" => Ω.ΩI, "ΩOD" => Ω.ΩOD, "ΩD" => Ω.ΩD)
+    return ("Ω" => Ω.Ω, "ΩI" => Ω.ΩI, "ΩOD" => Ω.ΩOD, "ΩD" => Ω.ΩD)
+end
+_progress_columns(Ω::SpreadMag, value) = ("Ωt" => Ω.Ωt, "Ω↑" => Ω.up.Ω, "Ω↓" => Ω.dn.Ω, "Ω↑↓" => Ω.Ωupdn)
+_progress_columns(::Nothing, value) = ("objective" => value,)
+
+const PROGRESS_WIDTH = 14   # fits a four-digit spread at 8 decimals
+
+_progress_field(x::Real) = lpad(@sprintf("%.8f", x), PROGRESS_WIDTH)
+
+"""
+Optim callback printing the `show_every` report of `prob` every `every`
+iterations; it never stops the run. It reads the accepted iterate from
+Optim's extended trace, since the workspace may hold a rejected line-search
+trial point, and removes that copy again so a stored trace keeps only scalars.
+"""
+function _progress_callback(prob::Problem, every::Integer)
+    previous = Ref(NaN)
+    return function (states)
+        state = states isa AbstractVector ? last(states) : states
+        x = pop!(state.metadata, "x", nothing)
+        pop!(state.metadata, "g(x)", nothing)
+        delta = state.value - previous[]
+        previous[] = state.value
+        state.iteration % every == 0 || return false
+
+        Ω = _progress_spread(prob, finalize_result(prob.layout, x, prob.model))
+        columns = _progress_columns(Ω, state.value)
+        io = stdout
+        if state.iteration == 0
+            if !isnothing(Ω)
+                println(io, "Starting spread:")
+                show(io, MIME"text/plain"(), Ω)
+                println(io, "\n")
+            end
+            labels = (first.(columns)..., "Δ")
+            println(io, " iter", join(lpad.(labels, PROGRESS_WIDTH)), "       |g|")
+        end
+        fields = join(_progress_field.(last.(columns)))
+        Δ = isnan(delta) ? " "^PROGRESS_WIDTH : _progress_field(delta)
+        println(io, lpad(state.iteration, 5), fields, Δ, @sprintf("  %.3e", state.g_norm))
+        return false
+    end
+end
+
+"""Print the stopping reason and the spread at the solution, closing the `show_every` report."""
+function _progress_summary(prob::Problem, result)
+    io = stdout
+    println(io)
+    @printf(
+        io, "Stopped after %d iterations: %s, |g| = %.3e\n",
+        result.iterations, result.termination_reason, result.gradient_norm
+    )
+    Ω = _progress_spread(prob, result.solution)
+    isnothing(Ω) && return nothing
+    println(io, "Final spread:")
+    show(io, MIME"text/plain"(), Ω)
+    println(io)
+    return nothing
+end
+
+"""The Optim `callback`: the spread-window stopping rule, plus the progress report when `show_every > 0`."""
+function _optim_callback(prob::Problem, solver)
+    stop = _spread_window_callback(solver.spread_tol, solver.spread_window)
+    solver.show_every > 0 || return stop
+    report = _progress_callback(prob, solver.show_every)
+    isnothing(stop) && return report
+    # report first: it drops the iterate copy the stopping rule does not need
+    return states -> (report(states); stop(states))
 end
 
 """
@@ -304,7 +406,7 @@ end
 # solve bindings
 # -------------------------------------------------------------------------
 
-function _run_optim(fg!, x0, man, solver::OptimLBFGS; P = nothing)
+function _run_optim(fg!, x0, man, solver::OptimLBFGS; P = nothing, callback = nothing)
     method = isnothing(P) ?
         Optim.LBFGS(; manifold = man, linesearch = solver.linesearch, m = solver.history_size) :
         Optim.LBFGS(; manifold = man, linesearch = solver.linesearch, m = solver.history_size, P, precondprep = (P, x) -> nothing)
@@ -318,9 +420,10 @@ function _run_optim(fg!, x0, man, solver::OptimLBFGS; P = nothing)
             iterations = solver.max_iter,
             allow_f_increases = true,
             store_trace = solver.store_trace,
-            show_trace = solver.show_every > 0,
-            show_every = max(1, solver.show_every),
-            callback = _spread_window_callback(solver.spread_tol, solver.spread_window),
+            # `show_every` is printed by `_progress_callback`, which reads the
+            # accepted iterate from the extended trace
+            extended_trace = solver.show_every > 0,
+            callback,
         ),
     )
 end
@@ -394,12 +497,12 @@ function solve(prob::Problem, solver::OptimLBFGS; warmup::Bool = false)
         P = LaplacianPreconditioner(model, alpha)
     end
     start_time = time_ns()
-    opt = _run_optim(callback, initial, manifold(layout, model), solver; P)
+    opt = _run_optim(callback, initial, manifold(layout, model), solver; P, callback = _optim_callback(prob, solver))
     elapsed_seconds = (time_ns() - start_time) / 1.0e9
     solution = finalize_result(layout, Optim.minimizer(opt), model)
     _warn_nodal_gauge(model, solution)
     reason = _optim_termination_reason(opt)
-    return LocalizationResult(
+    result = LocalizationResult(
         solution,
         Float64(Optim.minimum(opt)),
         Float64(Optim.g_residual(opt)),
@@ -409,6 +512,8 @@ function solve(prob::Problem, solver::OptimLBFGS; warmup::Bool = false)
         elapsed_seconds,
         _optim_trace(opt, solver.store_trace),
     )
+    solver.show_every > 0 && _progress_summary(prob, result)
+    return result
 end
 
 function solve(prob::Problem; warmup::Bool = false, kwargs...)

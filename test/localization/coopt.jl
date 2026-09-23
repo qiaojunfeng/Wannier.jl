@@ -142,3 +142,15 @@ end
     xr = Optim.retract!(M, copy(y))
     @test Optim.project_tangent!(M, copy(g), xr) ≈ Optim.project_tangent!(Mxy, copy(g), xr)
 end
+
+@testitem "coopt show_every progress report" setup = [CooptEnv] begin
+    out = mktemp() do path, io
+        redirect_stdout(io) do
+            localize(model; λ_spin = λ, max_iter = 1, show_every = 1)
+        end
+        close(io)
+        read(path, String)
+    end
+    @test occursin(r" iter\s+Ωt\s+Ω↑\s+Ω↓\s+Ω↑↓\s+Δ", out)
+    @test occursin("Stopped after", out)
+end

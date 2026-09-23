@@ -77,3 +77,39 @@ end
     rendered = sprint(show, MIME"text/plain"(), result)
     @test occursin("termination_reason", rendered)
 end
+
+@testitem "show_every progress report" setup = [MaxlocEnv] begin
+    using Wannier.Datasets
+    function captured(f)
+        return mktemp() do path, io
+            redirect_stdout(f, io)
+            close(io)
+            read(path, String)
+        end
+    end
+
+    @test isempty(captured(() -> localize(model; max_iter = 2)))
+
+    # no stopping rule but the iteration cap, so every report line is known
+    unconverged = read_w90(dataset"Si2_valence_coarse/Si2")
+    result = Ref{Any}()
+    out = captured() do
+        result[] = solve(Wannier.Problem(Wannier.Variance(), unconverged); max_iter = 5, g_tol = 0, spread_tol = 0, show_every = 2, store_trace = true)
+    end
+    @test result[].iterations == 5
+    lines = split(out, '\n')
+    @test startswith(out, "Starting spread:")
+    @test occursin("Stopped after 5 iterations: iteration_limit", out)
+    @test occursin("Final spread:", out)
+    header = findfirst(l -> startswith(l, " iter"), lines)
+    @test split(lines[header]) == ["iter", "Ω", "ΩI", "ΩOD", "ΩD", "Δ", "|g|"]
+    block = lines[(header + 1):(findnext(isempty, lines, header) - 1)]
+    @test [parse(Int, first(split(l))) for l in block] == [0, 2, 4]
+    # the iteration-0 line is the starting spread, the trace's first entry
+    @test parse(Float64, split(lines[header + 1])[2]) ≈ result[].trace[1].objective_value atol = 1.0e-8
+    @test length(result[].trace) == result[].iterations + 1
+
+    r0 = [zero(r) for r in spread(model).r]
+    out = captured(() -> localize(Wannier.CenteredVariance(r0, 1.0), model; max_iter = 1, show_every = 1))
+    @test occursin(r" iter\s+Ωt\s+Ωc\s+Ω\s", out)
+end

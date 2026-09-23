@@ -325,6 +325,10 @@ manifold(layout::SchurLayout, sm::SymmetricModel) = SchurManifold(layout.basis)
 # Variance objective on a SymmetricModel
 # -----------------------------------------------------------------------------
 
+# `show_every` reports the full-mesh spread of the reconstructed gauge
+_progress_spread(obj::Union{Variance, CenteredVariance}, sm::SymmetricModel, (U_fbz, _)::Tuple) =
+    _progress_spread(obj, sm.model, U_fbz)
+
 # the canonical gradient of the constrained problem lives at the IBZ kpoints
 _canonical_gradient(ws::SymmetricFullMeshWorkspace) = ws.G_ibz
 _canonical_gradient(ws::SymmetricTransportWorkspace) = ws.G_ibz

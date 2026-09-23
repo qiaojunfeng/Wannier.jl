@@ -27,6 +27,10 @@ The no-method forms default to [`Variance`](@ref) on a `Model` and
 to `Variance` with the symmetry-constrained [`SchurLayout`](@ref) and returns
 the `(U_fbz, U_ibz)` gauge pair. Its `evaluation` keyword independently
 selects [`IBZFactorizedEvaluation`](@ref) or [`FullMeshEvaluation`](@ref).
+
+Pass `show_every = n` to print the spread every `n` iterations, bracketed by
+the full spread of the starting point and of the solution; see
+[`OptimLBFGS`](@ref) for this and the other solver keywords.
 """
 localize(model::Model; kwargs...) = localize(Variance(), model; kwargs...)
 localize(sm::SpinModel; λ_spin::Real = 1.0, kwargs...) =

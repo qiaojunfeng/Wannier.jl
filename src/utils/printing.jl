@@ -53,7 +53,7 @@ No newline follows the last line, as `show` methods end without one.
 function show_labelled_values(io::IO, labels::AbstractVector, values::AbstractVector; indent = "   ")
     width = maximum(textwidth, labels; init = 0)
     fields = CrystalBase._fmt_aligned(values)
-    lines = map((l, v) -> string(indent, rpad(l, width), " = ", v), labels, fields)
+    lines = map((l, v) -> rstrip(string(indent, rpad(l, width), " = ", v)), labels, fields)
     print(io, join(lines, "\n"))
     return
 end
