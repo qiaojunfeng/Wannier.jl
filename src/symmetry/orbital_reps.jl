@@ -14,8 +14,8 @@ export orbital_reps, orbital_reps_mismatch, snap_centers
 #   R = A W A⁻¹ (A: lattice vectors as columns), re-orthogonalized because the
 #   `.nnkp` lattice carries few digits.
 # - a scalar trial orbital j on site τ_j is w_j(r) = f(|r−τ_j|) Y_j(r−τ_j),
-#   with Y_j the real spherical harmonic (or w90 hybrid) in the orbital's own
-#   frame `vaxis` (rows x̂, ŷ, ẑ built from `xaxis`, `zaxis` as in
+#   with Y_j the real spherical harmonic (or w90 hybrid) in the orbital's local
+#   axes `vaxis` (rows x̂, ŷ, ẑ built from `xaxis`, `zaxis` as in
 #   pw2wannier90's `set_u_matrix`).
 # - (ĝ w_j)(r) = w_j(ĝ⁻¹ r) = Σ_i D_{ij}(ĝ) w_i(r − R_i) with the entry
 #   `D_{ij} = ∫ Y_i(x) Y_j(R⁻¹ x) dΩ` (column = original orbital), nonzero only
@@ -30,8 +30,8 @@ export orbital_reps, orbital_reps_mismatch, snap_centers
 #   the double-group sign, which must agree with the little-group matrices of
 #   the same file.
 # The orbital integral is evaluated exactly: every Y_j is expanded in the
-# real harmonics of the global frame per l block (the frame rotation and the
-# operation rotation are both least-squares fits of exactly representable
+# real harmonics of the Cartesian axes per l block (the local-axes rotation and
+# the operation rotation are both least-squares fits of exactly representable
 # functions on a fixed point set), so `D_{ij} = Σ_l a_iᵀ Δ^l(R) a_j` with
 # `Δ^l(R)` the (2l+1)×(2l+1) block rotation `Y_lm(R⁻¹x) = Σ_m' Δ^l_{m'm} Y_lm'(x)`.
 
@@ -140,11 +140,11 @@ function _block_rotation(l::Integer, R::AbstractMatrix)
 end
 
 """
-Orthonormal orbital frame as the rows (x̂, ŷ, ẑ) of a 3×3 matrix, following
+Orthonormal local axes of an orbital as the rows (x̂, ŷ, ẑ) of a 3×3 matrix, following
 pw2wannier90's `set_u_matrix` but re-orthonormalizing `xaxis` against `zaxis`
 so that the few digits of the `.nnkp` axes do not leak into `D`.
 """
-function _orbital_frame(zaxis, xaxis)
+function _local_axes(zaxis, xaxis)
     ẑ = normalize(Vec3{Float64}(zaxis))
     x̂ = Vec3{Float64}(xaxis)
     x̂ = normalize(x̂ - dot(x̂, ẑ) * ẑ)
@@ -153,8 +153,8 @@ function _orbital_frame(zaxis, xaxis)
 end
 
 """
-Coefficients of the projection `(l, mr)` with frame `V` in the global-frame
-real harmonics, one vector per l block (`Dict(l => coefficients)`).
+Coefficients of the projection `(l, mr)` with local axes `V` in the real
+harmonics of the Cartesian axes, one vector per l block (`Dict(l => coefficients)`).
 """
 function _orbital_coefficients(l::Integer, mr::Integer, V::AbstractMatrix)
     coefficients = Dict{Int, Vector{Float64}}()
@@ -283,7 +283,7 @@ same matrix pw2wannier90's `get_rotation_matrix` writes for the inverse
 operation and `WannierIO.standardize` re-indexes. The entry `(i, j)` is
 ``∫ Y_i(x) Y_j(R⁻¹x) dΩ`` over the unit sphere, with `R` the Cartesian
 rotation of ĝ and `Y` the real spherical harmonics (l = 0..3) or w90 hybrids
-(sp, sp2, sp3, sp3d, sp3d2) in each orbital's `zaxis`/`xaxis` frame; for
+(sp, sp2, sp3, sp3d, sp3d2) in each orbital's `zaxis`/`xaxis` local axes; for
 spinors it is multiplied by ``χ_i^† U(R^{-1})^† 𝒦_ĝ[χ_j]`` with `U` QE's SU(2)
 matrix of the rotation (`find_u`), ``χ`` the spinor of `spin_qaxis`/`spin`,
 and ``𝒦_ĝ`` the identity for unitary ĝ, ``(−iσ_y)^{-1} \\,\\mathrm{conj}`` for
@@ -315,7 +315,7 @@ function orbital_reps(
     spinors = eltype(projections) <: SpinorHydrogenOrbital
     centers = [Vec3{Float64}(p.center) for p in projections]
     coefficients = [
-        _orbital_coefficients(p.l, p.m, _orbital_frame(p.zaxis, p.xaxis))
+        _orbital_coefficients(p.l, p.m, _local_axes(p.zaxis, p.xaxis))
             for p in projections
     ]
     ls = sort!(unique(l for c in coefficients for l in keys(c)))
@@ -382,8 +382,8 @@ Largest entrywise deviation `max |D_a(ĝ) − D_b(ĝ)|` between two sets of
 orbital representation matrices stored in `isym` order (e.g. the analytic
 [`orbital_reps`](@ref) and the `orbital_reps` read from a `.isym` file).
 Deviations at the 1e-7–1e-6 level are the quadrature error of pw2wannier90;
-O(1) deviations signal a convention mismatch (different `mr` ordering, frame,
-or spinor phase).
+O(1) deviations signal a convention mismatch (different `mr` ordering, local
+axes, or spinor phase).
 """
 function orbital_reps_mismatch(
         reps_a::AbstractVector{<:OrbitalRep}, reps_b::AbstractVector{<:OrbitalRep}

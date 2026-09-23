@@ -65,7 +65,7 @@ end
     end
 end
 
-@testitem "orbital_reps: hybrids, f orbitals, rotated frames and invalid input" setup = [OrbitalRepsData] begin
+@testitem "orbital_reps: hybrids, f orbitals, rotated local axes and invalid input" setup = [OrbitalRepsData] begin
     using LinearAlgebra
     using WannierIO: WannierIO
     nnkp = WannierIO.read_nnkp(prefixes["Ge4Ru4"] * ".nnkp")
@@ -96,17 +96,17 @@ end
         @test isapprox(Matrix(r.D)[1:16, 1:16], Cfull' * Matrix(rsp.D) * Cfull; atol = 1.0e-12)
     end
 
-    # p orbitals in a frame given to 7 digits: Y_m(V x) = Σ_n V[k(m), k(n)] Y_n(x)
+    # p orbitals in local axes given to 7 digits: Y_m(V x) = Σ_n V[k(m), k(n)] Y_n(x)
     zaxis, xaxis = round.([1, 1, 0] / sqrt(2); digits = 7), [0.0, 0.0, 1.0]
-    p_frame = [orbital(c, 1, m; zaxis, xaxis) for c in ge for m in 1:3]
+    p_rotated = [orbital(c, 1, m; zaxis, xaxis) for c in ge for m in 1:3]
     p_default = [orbital(c, 1, m) for c in ge for m in 1:3]
-    V = Wannier._orbital_frame(zaxis, xaxis)
+    V = Wannier._local_axes(zaxis, xaxis)
     k = (3, 1, 2)                              # mr = 1, 2, 3 ↔ z, x, y
     P = kron(I(4), [V[k[m], k[n]] for n in 1:3, m in 1:3])
-    for (rf, rd) in zip(orbital_reps(p_frame, isym.symops, lattice), orbital_reps(p_default, isym.symops, lattice))
+    for (rf, rd) in zip(orbital_reps(p_rotated, isym.symops, lattice), orbital_reps(p_default, isym.symops, lattice))
         @test isapprox(Matrix(rf.D), P' * Matrix(rd.D) * P; atol = 1.0e-10)
     end
-    @test unitarity_error(orbital_reps(p_frame, isym.symops, lattice)) < 1.0e-12
+    @test unitarity_error(orbital_reps(p_rotated, isym.symops, lattice)) < 1.0e-12
 
     # the convenience form picks the projection block of the nnkp
     @test orbital_reps(nnkp, isym.symops) == orbital_reps(nnkp["projections"], isym.symops, lattice)
