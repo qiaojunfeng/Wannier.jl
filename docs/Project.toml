@@ -14,7 +14,6 @@ WannierIO = "cb1bc77f-5443-4951-af9f-05b616a3e422"
 
 [sources]
 Wannier = {path = ".."}
-QuantumEspressoIO = {path = "../../QuantumEspressoIO.jl"}
 WannierIO = {path = "../../WannierIO.jl"}
 
 [compat]
