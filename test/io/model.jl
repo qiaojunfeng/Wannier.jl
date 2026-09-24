@@ -86,3 +86,66 @@ end
     @test chk.kpoints ≈ kpoints(model)
     @test chk.M ≈ model.overlaps
 end
+
+@testitem "disentanglement_states" begin
+    # 4 bands × 2 kpoints; the outer window drops the top band at k2
+    E = [-5.0 -4.0; 0.0 1.0; 3.0 2.0; 6.0 9.0]
+    p = [0.95 0.9; 0.1 0.5; 0.6 0.02; 0.3 0.7]
+
+    win = Dict{String, Any}("dis_win_max" => 8.0, "dis_froz_max" => 0.5)
+    frozen, included = Wannier.disentanglement_states(win, E, nothing)
+    @test frozen == [true true; true false; false false; false false]
+    @test included == [true true; true true; true true; true false]
+
+    # projectability: frozen above dis_proj_max or in the inner window, included
+    # above dis_proj_min, all inside the outer window; the projectability is
+    # ignored without dis_froz_proj
+    win_proj = merge(win, Dict("dis_froz_proj" => true, "dis_proj_min" => 0.25, "dis_proj_max" => 0.85))
+    frozen, included = Wannier.disentanglement_states(win_proj, E, p)
+    @test frozen == [true true; true false; false false; false false]
+    @test included == [true true; true true; true false; true false]
+    @test Wannier.disentanglement_states(win, E, p) == Wannier.disentanglement_states(win, E, nothing)
+
+    # a given frozen mask replaces the selection, and stays included
+    given = falses(4, 2)
+    given[3, 2] = true
+    frozen, included = Wannier.disentanglement_states(win_proj, E, p; frozen_states = given)
+    @test frozen == given
+    @test included[3, 2]
+
+    @test_throws ArgumentError Wannier.disentanglement_states(
+        Dict("dis_froz_proj" => true), E, p
+    )
+    @test_throws ArgumentError Wannier.disentanglement_states(
+        Dict("dis_froz_proj" => true, "dis_proj_min" => 0.2), E, p
+    )
+    @test_throws ArgumentError Wannier.disentanglement_states(
+        Dict("dis_froz_proj" => true, "dis_proj_min" => 0.9, "dis_proj_max" => 0.1), E, p
+    )
+    @test_throws ArgumentError Wannier.disentanglement_states(win_proj, E, 2 .* p)
+    @test_throws ArgumentError Wannier.disentanglement_states(win_proj, E, nothing)
+end
+
+@testitem "read_w90 with dis_froz_proj" begin
+    using Wannier.Datasets
+
+    mktempdir() do directory
+        prefix = joinpath(directory, "graphene")
+        for extension in ("amn", "mmn", "eig")
+            symlink(dataset"graphene_coarse/graphene" * ".$extension", "$prefix.$extension")
+        end
+        win = read(dataset"graphene_coarse/graphene.win", String)
+        write(
+            "$prefix.win",
+            win * "\ndis_froz_proj = .true.\ndis_proj_min = 0.1\ndis_proj_max = 0.9\n",
+        )
+        # the DFTK projections are not normalized, which Wannier90 refuses as well
+        @test_throws ArgumentError read_w90(prefix)
+    end
+end
+
+@testitem "multiplet average" begin
+    E = [1.0 1.0; 2.0 2.0; 2.0 3.0; 4.0 3.00001]
+    v = [1.0 2.0; 2.0 4.0; 4.0 6.0; 8.0 8.0]
+    @test Wannier._multiplet_average(v, E) == [1.0 2.0; 3.0 4.0; 3.0 7.0; 8.0 7.0]
+end

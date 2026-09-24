@@ -34,7 +34,9 @@ By default, WF centers come from the projections in `.nnkp` (the
 to full precision by [`snap_centers`](@ref) with the `atoms_frac` of `.win`
 (the `.nnkp` prints five decimals, which does not preserve special Wyckoff
 coordinates), frozen bands come from `dis_froz_min`/`dis_froz_max` in
-`.win`, and the included states from its outer window `dis_win_min`/`dis_win_max`. Pass exact fractional `centers` to bypass the snapping. A fixed band
+`.win`, and the included states from its outer window `dis_win_min`/`dis_win_max`;
+with `dis_froz_proj` both come from the projectability of `.iamn` averaged over
+each degenerate multiplet, as in [`disentanglement_states`](@ref). Pass exact fractional `centers` to bypass the snapping. A fixed band
 selection can be supplied through `frozen_state_indices`; alternatively,
 `frozen_states` accepts a complete `n_bands × n_kpoints_fbz` Boolean mask.
 
@@ -98,6 +100,12 @@ function read_w90_ibz(
     )
 
     projections_ibz = read_amn("$prefix.iamn").A
+    projectability_fbz = if get(win, "dis_froz_proj", false)
+        # raw projections, averaged over each multiplet: the projectability of
+        # one state of a degenerate multiplet is not symmetry invariant
+        p_ibz = _multiplet_average(total_projectability(projections_ibz), eigenvalues_ibz)
+        p_ibz[:, [pair[1] for pair in constraint.fbz2ibz]]
+    end
     projections_ibz = project_covariant(projections_ibz, constraint)
     projections_fbz = reconstruct_gauges(projections_ibz, constraint)
     if orthonormalize_projections
@@ -105,7 +113,7 @@ function read_w90_ibz(
     end
 
     nbands, nkpoints_fbz = size(eigenvalues_fbz)
-    frozen = if !isnothing(frozen_states)
+    frozen_override = if !isnothing(frozen_states)
         isnothing(frozen_state_indices) || throw(
             ArgumentError("pass either frozen_states or frozen_state_indices, not both")
         )
@@ -119,16 +127,10 @@ function read_w90_ibz(
         frozen_mask = falses(nbands, nkpoints_fbz)
         frozen_mask[frozen_state_indices, :] .= true
         frozen_mask
-    else
-        frozen_max = get(win, "dis_froz_max", nothing)
-        if isnothing(frozen_max)
-            falses(nbands, nkpoints_fbz)
-        else
-            get_frozen_states(
-                eigenvalues_fbz, frozen_max, get(win, "dis_froz_min", -Inf)
-            )
-        end
     end
+    frozen, included = disentanglement_states(
+        win, eigenvalues_fbz, projectability_fbz; frozen_states = frozen_override
+    )
 
     model = Model(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),
@@ -137,11 +139,27 @@ function read_w90_ibz(
         projections_fbz,
         eigenvalues_fbz,
         frozen,
-        get_included_states(
-            eigenvalues_fbz, get(win, "dis_win_max", Inf), get(win, "dis_win_min", -Inf)
-        ),
+        included,
     )
     return SymmetricModel(model, constraint)
+end
+
+# Average each column of `values` over the degenerate multiplets of the sorted
+# eigenvalues `E`, grouped as in `clean_littlegroup_reps!`.
+function _multiplet_average(values::AbstractMatrix, E::AbstractMatrix; atol_degeneracy::Real = 1.0e-4)
+    size(values) == size(E) || throw(DimensionMismatch("values and E have different sizes"))
+    out = similar(values, float(eltype(values)))
+    for ik in axes(E, 2)
+        first_band = 1
+        for n in axes(E, 1)
+            if n == size(E, 1) || E[n + 1, ik] - E[n, ik] > atol_degeneracy
+                multiplet = first_band:n
+                out[multiplet, ik] .= sum(view(values, multiplet, ik)) / length(multiplet)
+                first_band = n + 1
+            end
+        end
+    end
+    return out
 end
 
 """
