@@ -38,7 +38,7 @@ no solver options — those live on the solver object passed separately.
 
 ## Data layer
 
-### Model
+### Model storage layout
 
 All per-``k``-point quantities are stored as contiguous dense arrays, not
 nested vectors of matrices:

@@ -55,8 +55,8 @@ Pages = ["io.md"]
 Modules = [Wannier]
 Pages   = [
     "io/w90/amn.jl",
-    "io/w90/band.jl",
     "io/w90/chk.jl",
+    "io/w90/mmn.jl",
     "io/w90/model.jl",
     "io/w90/nnkp.jl",
     "io/w90/symmetry.jl",

@@ -1,4 +1,4 @@
-# Model
+# Models
 
 The `Model` is a Julia `struct` that abstracts a single Wannierization,
 it contains all the necessary information for maximally localization of
@@ -21,7 +21,7 @@ Depth = 2
 Pages = ["model.md"]
 ```
 
-## Model
+## Data structure
 
 ```@autodocs
 Modules = [Wannier]
@@ -50,7 +50,7 @@ OrbitalAction
 orbital_actions
 TargetRepresentation
 tight_binding_symmetry_data
-SymmetricModel(::TightBindingModel, ::AbstractVector{<:Integer}, ::AbstractVector, ::AbstractVector)
+SymmetricModel(::TightBindingModel, ::AbstractVector{<:Integer}, ::AbstractVector{SymOp}, ::AbstractVector{OrbitalAction})
 KaneMeleModel
 kane_mele_symmetric_model
 ```

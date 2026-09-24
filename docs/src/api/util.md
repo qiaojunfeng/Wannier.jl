@@ -21,23 +21,21 @@ Pages = ["util.md"]
 
 ## Structure
 
-```@autodocs
-Modules = [Wannier]
-Pages   = ["util/structure.jl"]
-```
+The crystal structure [`Crystal`](@extref CrystalBase.Crystal) is defined in
+[`CrystalBase.jl`](https://atomology.github.io/CrystalBase.jl/stable/).
 
 ## Matrices
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["util/linalg.jl"]
+Pages   = ["utils/linalg.jl"]
 ```
 
 ## Kpoint
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["util/kpoint.jl"]
+Pages   = ["kpoints/kpoint.jl"]
 ```
 
 ## Kpath
@@ -45,16 +43,22 @@ Pages   = ["util/kpoint.jl"]
 `KPath` is defined in
 [`CrystalBase.jl`](https://atomology.github.io/CrystalBase.jl/stable/) and
 stores the high-symmetry k-point route; `KPath(model)` generates the standard
-path of the crystal structure of a `Model` (requires `Spglib` and `Brillouin`).
-
-```@autodocs
-Modules = [Wannier]
-Pages   = ["util/kpath.jl"]
-```
+path of the crystal structure of a `Model` (requires `Spglib` and `Brillouin`),
+see [`KPath(::Model)`](@ref).
 
 ## Centers
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["util/center.jl"]
+Pages   = ["utils/center.jl"]
+```
+
+## Plotting
+
+The plotting functions are defined when a Makie backend is loaded, e.g.,
+`using CairoMakie`.
+
+```@autodocs
+Modules = [Wannier]
+Pages   = ["src/plot.jl"]
 ```

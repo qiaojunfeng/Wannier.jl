@@ -1,5 +1,21 @@
 using Documenter
+using DocumenterInterLinks
 using Wannier
+
+# Resolve references to the docstrings of the packages Wannier.jl builds on;
+# `automatic = true` falls back to them for any `@ref` without a local target.
+links = InterLinks(
+    "WannierIO" => (
+        "https://io.wannierjl.org/dev/", "https://io.wannierjl.org/dev/objects.inv",
+    ),
+    "CrystalBase" => "https://atomology.github.io/CrystalBase.jl/stable/",
+)
+fallbacks = ExternalFallbacks(
+    # names that more than one inventory entry matches
+    "Crystal" => "@extref CrystalBase :jl:type:`CrystalBase.Crystal`",
+    "read_w90_band" => "@extref WannierIO :jl:method:`WannierIO.read_w90_band-Tuple{AbstractString, AbstractMatrix}`";
+    automatic = true,
+)
 
 # The processing of examples take quite some time. To speed up development,
 # set this flag to true to skip them.
@@ -86,8 +102,10 @@ makedocs(;
             "Band representations" => "api/band_representations.md",
             "Real space" => "api/realspace.md",
             "Interpolation" => "api/interpolation.md",
+            "Tools" => "api/tools.md",
         ],
     ],
+    plugins = [links, fallbacks],
     warnonly = true,
 )
 
