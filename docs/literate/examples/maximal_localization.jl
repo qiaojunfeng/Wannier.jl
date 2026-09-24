@@ -101,12 +101,14 @@ stores the matrices and parameters of the Wannierization.
 
 Maximal localization can be easily achieved by calling the
 [`localize`](@ref) function, which returns the maximally-localized gauge
-matrices `U`,
+matrices `U`. The optimizer is quiet by default; `show_every = 10` prints the
+spread every 10 iterations, bracketed by the full spread of the starting point
+and of the solution,
 =#
-U = localize(model);
+U = localize(model; show_every = 10);
 #=
 Here we append a semicolon `;` to suppress the printing of the content of `U`,
-which are many complex numbers.
+which are many complex numbers; the progress report is still printed.
 
 We can compute the initial spread by
 =#

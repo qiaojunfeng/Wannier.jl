@@ -28,22 +28,40 @@ to `Variance` with the symmetry-constrained [`SchurLayout`](@ref) and returns
 the `(U_fbz, U_ibz)` gauge pair. Its `evaluation` keyword independently
 selects [`IBZFactorizedEvaluation`](@ref) or [`FullMeshEvaluation`](@ref).
 
-Pass `show_every = n` to print the spread every `n` iterations, bracketed by
-the full spread of the starting point and of the solution; see
-[`OptimLBFGS`](@ref) for this and the other solver keywords.
+The optimizer is quiet by default. Pass `show_every = n` to print the spread
+every `n` iterations, bracketed by the full spread of the starting point and of
+the solution; see [`OptimLBFGS`](@ref) for this and the other solver keywords.
+A run that stops without converging (e.g. at `max_iter`) is reported with
+`@warn`, since `localize` returns only the gauge; use [`solve`](@ref) to get
+the full [`LocalizationResult`](@ref).
 """
 localize(model::Model; kwargs...) = localize(Variance(), model; kwargs...)
 localize(sm::SpinModel; λ_spin::Real = 1.0, kwargs...) =
     localize(SpinCoupledVariance(float(λ_spin)), sm; kwargs...)
 
 function localize(obj::Objective, model; warmup::Bool = false, kwargs...)
-    return solve(Problem(obj, model), OptimLBFGS(; kwargs...); warmup).solution
+    return _checked_solution(solve(Problem(obj, model), OptimLBFGS(; kwargs...); warmup))
 end
 
 function localize(
         obj::Objective, model, layout::Layout; warmup::Bool = false, kwargs...
     )
-    return solve(Problem(obj, model, layout), OptimLBFGS(; kwargs...); warmup).solution
+    return _checked_solution(solve(Problem(obj, model, layout), OptimLBFGS(; kwargs...); warmup))
+end
+
+"""
+The solution of `result`, with a warning if the run did not converge: `localize`
+drops the [`LocalizationResult`](@ref), so its caller cannot check `converged`.
+`solve` has already warned about a vanishing overlap.
+"""
+function _checked_solution(result::LocalizationResult)
+    if !result.converged && result.termination_reason !== :vanishing_overlap
+        @warn "localize did not converge: stopped after $(result.iterations) iterations \
+            ($(result.termination_reason)) at objective $(round(result.objective_value; sigdigits = 8)), \
+            |g| = $(round(result.gradient_norm; sigdigits = 3)). Raise `max_iter`, or call `solve` \
+            for the full `LocalizationResult`."
+    end
+    return result.solution
 end
 
 function localize(pt::ParallelTransport, model::Model; kwargs...)

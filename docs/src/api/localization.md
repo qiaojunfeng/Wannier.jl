@@ -71,7 +71,10 @@ prints the spread of the starting point, one line of spread components every
 `n` iterations, and the spread of the solution; since `localize` forwards its
 keywords to the solver, `localize(model; show_every = 10)` is the usual way to
 watch a run. `ManoptLBFGS` prints Manopt's own cost and gradient-norm line
-instead. `store_trace` controls whether scalar trace entries are retained,
+instead. Since `localize` returns only the solution, it reports a run that
+stopped without converging (e.g. at `max_iter`) with `@warn`; `solve` stays
+silent and returns `converged` and `termination_reason` in the result.
+`store_trace` controls whether scalar trace entries are retained,
 independently of printing. `warmup=true` performs one untimed value-and-gradient
 evaluation before the solver timer starts.
 

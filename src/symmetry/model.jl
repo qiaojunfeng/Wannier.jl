@@ -469,5 +469,5 @@ function localize(
         kwargs...,
     )
     problem = Problem(objective, sm, layout; evaluation)
-    return solve(problem, OptimLBFGS(; kwargs...); warmup).solution
+    return _checked_solution(solve(problem, OptimLBFGS(; kwargs...); warmup))
 end

@@ -88,10 +88,17 @@ end
         end
     end
 
-    @test isempty(captured(() -> localize(model; max_iter = 2)))
+    # quiet by default: a converged run logs nothing, an unconverged one only warns
+    @test isempty(captured(() -> @test_logs localize(model; max_iter = 2)))
 
     # no stopping rule but the iteration cap, so every report line is known
     unconverged = read_w90(dataset"Si2_valence_coarse/Si2")
+    @test isempty(
+        captured() do
+            @test_logs (:warn, r"did not converge.*\(iteration_limit\)") localize(unconverged; max_iter = 2, g_tol = 0, spread_tol = 0)
+        end
+    )
+    @test_logs solve(Wannier.Problem(Wannier.Variance(), unconverged); max_iter = 2, g_tol = 0, spread_tol = 0)
     result = Ref{Any}()
     out = captured() do
         result[] = solve(Wannier.Problem(Wannier.Variance(), unconverged); max_iter = 5, g_tol = 0, spread_tol = 0, show_every = 2, store_trace = true)

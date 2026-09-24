@@ -56,7 +56,7 @@ the valence + conduction manifolds of MoS2.
 Since we are focusing on the isolated manifolds of MoS2,
 we only need to run [`localize`](@ref) function,
 =#
-U = localize(model);
+U = localize(model; show_every = 10);
 
 # The initial spread is
 spread(model)
@@ -150,7 +150,7 @@ Often it is helpful to run a final maximal localization that could further
 smoothen the gauge,
 =#
 model_val.gauges .= U3;
-U4 = localize(model_val);
+U4 = localize(model_val; show_every = 10);
 # and inspect the final gauge
 spread(model_val, U4)
 
