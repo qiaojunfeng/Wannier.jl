@@ -74,6 +74,14 @@ end
             for operator in values(tb.operators)
     )
 
+    shown = sprint(show, MIME"text/plain"(), tb)
+    @test occursin("hamiltonian  scalar, T-even, hermitian", shown)
+    @test occursin("test_vector  polar vector, T-even, hermitian", shown)
+    @test occursin("n_Rvectors  =  $(n_Rvectors(tb))", shown)
+    @test occursin("symmetry    =  none", shown)
+    @test sprint(show, tb) ==
+        "TightBindingModel(4 WFs, $(n_Rvectors(tb)) R-vectors, hamiltonian, test_vector)"
+
     evaluated_vector = Wannier._evaluate_real_space_operator(
         tb.operators.test_vector,
         tb.real_space,

@@ -331,3 +331,51 @@ n_wannier(tb::TightBindingModel) = n_wannier(first(values(tb.operators)))
 n_Rvectors(tb::TightBindingModel) = length(tb.real_space)
 CrystalBase.real_lattice(tb::TightBindingModel) = tb.crystal.lattice
 CrystalBase.reciprocal_lattice(tb::TightBindingModel) = reciprocal_lattice(real_lattice(tb))
+
+_parity_label(::Even) = "T-even"
+_parity_label(::Odd) = "T-odd"
+
+_law_label(law::Scalar) = "scalar, " * _parity_label(law.time_reversal)
+_law_label(law::PolarVector) = "polar vector, " * _parity_label(law.time_reversal)
+_law_label(law::AxialVector) = "axial vector, " * _parity_label(law.time_reversal)
+_law_label(law::CartesianTensor) = string(
+    "rank-", law.rank, law.axial ? " axial" : "", " tensor, ",
+    _parity_label(law.time_reversal),
+)
+
+function Base.show(io::IO, ::MIME"text/plain", tb::TightBindingModel)
+    show(io, MIME"text/plain"(), tb.crystal)
+    println(io)
+    println(io, repeat("-", 80))
+
+    if tb.basis isa WannierBasis
+        show_indexed_table(
+            io, ["fractional center"], [fmt_vec3_column(tb.basis.fractional_centers)];
+            index_header = "WF",
+        )
+        println(io, repeat("-", 80))
+    end
+
+    println(io, "Operators:")
+    width = maximum(name -> textwidth(string(name)), keys(tb.operators))
+    for (name, operator) in pairs(tb.operators)
+        hermitian = operator.hermitian ? ", hermitian" : ""
+        println(io, "  ", rpad(name, width), "  ", _law_label(operator.law), hermitian)
+    end
+    println(io, repeat("-", 80))
+
+    println(io, "Summary:")
+    @printf(io, "  n_wannier   =  %d\n", n_wannier(tb))
+    @printf(io, "  n_Rvectors  =  %d\n", n_Rvectors(tb))
+    symmetry = isnothing(tb.symmetry) ? "none" : "$(length(tb.symmetry.symops)) operations"
+    print(io, "  symmetry    =  ", symmetry)
+    return nothing
+end
+
+function Base.show(io::IO, tb::TightBindingModel)
+    print(
+        io, "TightBindingModel(", n_wannier(tb), " WFs, ", n_Rvectors(tb), " R-vectors, ",
+        join(keys(tb.operators), ", "), ")",
+    )
+    return nothing
+end
