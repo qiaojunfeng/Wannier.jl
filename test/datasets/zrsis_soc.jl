@@ -4,7 +4,7 @@
     # same quantities with prose. Both must agree with reference/ in the artifact.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles, TOML
     export sm, model, U_recon, U_sawf, U_sawf_ibz, reference_dir, paper, metrics, points, kpath, E_dft,
-        E_direct, reference_bands, ticks, ordered_assignment
+        E_direct, reference_bands, tick_index, ordered_assignment
 
     dataset_dir = dataset"ZrSiS_soc"
     prefix = joinpath(dataset_dir, "ZrSiS")
@@ -29,8 +29,8 @@
     win = read_win("$prefix.win")
     generated = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"]; n_points_first_segment = 40)
     points = [Wannier.Vec3(round.(k; digits = 14)) for k in kpoints(generated)]
-    kpath = KPath(reciprocal_lattice(generated), points, tick_indices(generated), tick_labels(generated))
-    ticks = Dict(zip(tick_labels(kpath), tick_indices(kpath)))
+    kpath = KPath(reciprocal_lattice(generated), points, ticks(generated)...)
+    tick_index = Dict(zip(ticks(kpath).labels, ticks(kpath).indices))
 
     gnu = read(joinpath(reference_dir, "ZrSiS_bands.dat.gnu"), String)
     E_dft = permutedims(reduce(hcat, [readdlm(IOBuffer(b))[:, 2] for b in split(strip(gnu), "\n\n")]))
@@ -139,7 +139,7 @@ end
     width(E, ik, idx) = 1000 * (maximum(E[idx, ik]) - minimum(E[idx, ik]))
     columns = Dict("direct" => 6, "reconstructed" => 8, "sawf" => 10, "raw_sawf" => 12)
     for point in ("X", "M", "R", "A"), quartet in (37:40, 41:44, 45:48)
-        ik = ticks[point]
+        ik = tick_index[point]
         @test width(E_dft, ik, quartet) < 1.0e-9                      # exactly degenerate in DFT
         row = findfirst(i -> degeneracies[i, 1] == point && degeneracies[i, 2] == "$(first(quartet))-$(last(quartet))", axes(degeneracies, 1))
         for (key, E) in (("direct", E_direct), ("reconstructed", bands["reconstructed"]), ("sawf", bands["sawf"]), ("raw_sawf", bands["raw_sawf"]))
@@ -152,7 +152,7 @@ end
     end
 
     # Kramers doublets at Z: split by the MLWF interpolants, exact after closure
-    iz = ticks["Z"]
+    iz = tick_index["Z"]
     doublets = readdlm(joinpath(reference_dir, "table_Z_doublets.csv"), ','; skipstart = 1)
     for (key, E) in (("reconstructed", bands["reconstructed"]), ("sawf", bands["sawf"]), ("raw_sawf", bands["raw_sawf"]))
         matched = ordered_assignment(E[:, iz], E_dft[selected, iz])

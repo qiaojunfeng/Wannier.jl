@@ -150,9 +150,9 @@ points.
 win = read_win("$prefix.win")
 generated = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"]; n_points_first_segment = 40)
 points = [Wannier.Vec3(round.(k; digits = 14)) for k in kpoints(generated)]
-kpath = KPath(reciprocal_lattice(generated), points, tick_indices(generated), tick_labels(generated))
-x = axis(kpath)
-ticks = Dict(zip(tick_labels(kpath), tick_indices(kpath)))
+kpath = KPath(reciprocal_lattice(generated), points, ticks(generated)...)
+x = cumulative_distances(kpath)
+tick_index = Dict(zip(ticks(kpath).labels, ticks(kpath).indices))
 
 # The DFT bands, 96 per k-point, from the gnuplot output of `bands.x`.
 gnu = read(joinpath(reference_dir, "ZrSiS_bands.dat.gnu"), String)
@@ -244,7 +244,7 @@ degeneracies = readdlm(joinpath(reference_dir, "table_degeneracies.csv"), ','; s
 width(E, ik, idx) = 1000 * (maximum(E[idx, ik]) - minimum(E[idx, ik]))
 @printf("%-3s %-6s %12s %12s %12s %12s %14s\n", "k", "bands", "DFT", "direct", "recon.", "SAWF raw", "SAWF closed")
 for point in ("X", "M", "R", "A"), quartet in quartets
-    ik = ticks[point]
+    ik = tick_index[point]
     row = findfirst(i -> degeneracies[i, 1] == point && degeneracies[i, 2] == "$(first(quartet))-$(last(quartet))", axes(degeneracies, 1))
     local widths = map((E_direct, bands.reconstructed, bands.raw_sawf, bands.sawf)) do E
         matched = ordered_assignment(E[:, ik], E_dft[selected, ik])
@@ -275,7 +275,7 @@ fig = Figure(; size = (1000, 420))
 ax = Axis(fig[1, 1]; ylabel = "E − E_F (eV)", title = "ZrSiS with SOC, $(join(kgrid(model), "×")) mesh")
 Wannier.bandplot!(ax, kpath, to_vectors(E_dft); linecolor = :black, label = "DFT")
 Wannier.bandplot!(ax, kpath, to_vectors(bands.sawf); linecolor = :red, linestyle = :dash, label = "SAWF, closed")
-ax.xticks = (x[tick_indices(kpath)], unicode_kpoint_labels(tick_labels(kpath)))
+ax.xticks = (x[ticks(kpath).indices], unicode_kpoint_labels(ticks(kpath).labels))
 xlims!(ax, extrema(x)...)
 ylims!(ax, -0.5, 1.5)
 axislegend(ax; position = :rt)
@@ -288,7 +288,7 @@ for (E, label, color, marker) in (
     )
     values = [
         begin
-            ik = ticks[point]
+            ik = tick_index[point]
             matched = ordered_assignment(E[:, ik], E_dft[selected, ik])
             max(width(E, ik, matched[indexin(quartet, selected)]), 1.0e-12)
         end for point in ("X", "M", "R", "A") for quartet in quartets

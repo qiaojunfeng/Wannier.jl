@@ -85,8 +85,8 @@ end
     table, header = readdlm(joinpath(reference_dir, "bands.csv"), ','; header = true)
     column(name) = findfirst(==(name), vec(header))
     points = [Wannier.Vec3(table[i, column("kx")], table[i, column("ky")], table[i, column("kz")]) for i in axes(table, 1)]
-    ticks = readdlm(joinpath(reference_dir, "path_ticks.csv"), ','; skipstart = 1)
-    iK = Int(ticks[findfirst(==("K"), String.(ticks[:, 1])), 2])
+    tick_table = readdlm(joinpath(reference_dir, "path_ticks.csv"), ','; skipstart = 1)
+    iK = Int(tick_table[findfirst(==("K"), String.(tick_table[:, 1])), 2])
 
     tb_direct = TightBindingModel(model, gauges.mlwf)
     tb_recon = TightBindingModel(sm.model, gauges.reconstructed_mlwf)

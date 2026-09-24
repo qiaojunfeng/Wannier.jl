@@ -18,7 +18,7 @@
     # one text per labeled multiplet at the five special kpoints
     texts = [c for c in p.plots if c isa Makie.Text]
     @test length(texts) == 1
-    @test length(texts[1].text[]) == sum(length(irreps.multiplets[ik]) for ik in Wannier.tick_indices(kpath))
+    @test length(texts[1].text[]) == sum(length(irreps.multiplets[ik]) for ik in Wannier.ticks(kpath).indices)
     # labels of another path are refused
     @test_throws "irreps has 5 kpoints" Wannier.get_bandplot(kpath, eigenvals; irreps = path_irreps(tb, corners, setting))
 end

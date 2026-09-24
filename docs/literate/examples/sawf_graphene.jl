@@ -180,10 +180,10 @@ rounded to 14 digits to make that pairing exact.
 =#
 win = read_win("$prefix.win")
 base = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"]; n_points_first_segment = 100)
-base_x = axis(base)
+base_x = cumulative_distances(base)
 base_k = kpoints(base)
-base_ticks = tick_indices(base)
-base_labels = tick_labels(base)
+base_ticks = ticks(base).indices
+base_labels = ticks(base).labels
 
 k_tick = findfirst(==("K"), base_labels)
 x_K = base_x[base_ticks[k_tick]]
@@ -194,10 +194,10 @@ points = map(x) do xi
     t = (xi - base_x[left]) / (base_x[left + 1] - base_x[left])
     Wannier.Vec3(round.((1 - t) * base_k[left] + t * base_k[left + 1]; digits = 14))
 end
-ticks = [searchsortedfirst(x, base_x[i]) for i in base_ticks]
+tick_iks = [searchsortedfirst(x, base_x[i]) for i in base_ticks]
 on_base_path = [xi in base_x for xi in x]
-kpath = KPath(reciprocal_lattice(base), points, ticks, base_labels)
-length(points), tick_labels(kpath)
+kpath = KPath(reciprocal_lattice(base), points, tick_iks, base_labels)
+length(points), ticks(kpath).labels
 
 #=
 Four tight-binding models. The first two are ordinary Fourier interpolants
@@ -228,7 +228,7 @@ The Dirac gap is the splitting of bands 4 and 5 at K. The closed SAWF
 interpolant reproduces the degeneracy to floating-point precision; the raw
 Fourier interpolant of the very same gauge does not, and neither MLWF does.
 =#
-iK = ticks[k_tick]
+iK = tick_iks[k_tick]
 reference_summary = TOML.parsefile(joinpath(reference_dir, "summary.toml"))
 gap(E) = E[5, iK] - E[4, iK]
 @printf("%-20s %14s %14s\n", "method", "gap (eV)", "reference")
@@ -280,8 +280,8 @@ fig = Figure(; size = (900, 400))
 ax = Axis(fig[1, 1]; ylabel = "E − E_Dirac (eV)")
 Wannier.bandplot!(ax, kpath, to_vectors(E_dft[1:5, :]); linecolor = :black, label = "DFT")
 Wannier.bandplot!(ax, kpath, to_vectors(bands.sawf); linecolor = :red, linestyle = :dash, label = "SAWF, closed")
-ax.xticks = (axis(kpath)[tick_indices(kpath)], unicode_kpoint_labels(tick_labels(kpath)))
-xlims!(ax, extrema(axis(kpath))...)
+ax.xticks = (cumulative_distances(kpath)[ticks(kpath).indices], unicode_kpoint_labels(ticks(kpath).labels))
+xlims!(ax, extrema(cumulative_distances(kpath))...)
 axislegend(ax; position = :lt)
 
 zoom = Axis(fig[1, 2]; xlabel = "k − K (Å⁻¹)", ylabel = "E − E_Dirac (meV)", title = "Dirac point")

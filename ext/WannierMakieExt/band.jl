@@ -57,7 +57,8 @@ end
 
 function get_xtick_indices_labels(kpath::Wannier.KPath)
     # Ticks straddling a discontinuity are already merged into "A|B"
-    return CrystalBase.tick_indices(kpath), CrystalBase.unicode_kpoint_labels(CrystalBase.tick_labels(kpath))
+    (; indices, labels) = CrystalBase.ticks(kpath)
+    return indices, CrystalBase.unicode_kpoint_labels(labels)
 end
 
 function Makie.plot!(
@@ -72,7 +73,7 @@ function Makie.plot!(
     end
     # Cumulative distance along kpath
     map!(p.attributes, [:kpath], :x) do kpath
-        return CrystalBase.axis(kpath)
+        return CrystalBase.cumulative_distances(kpath)
     end
     # Positions of vertical lines at high-symmetry kpoints
     map!(p.attributes, [:kpath, :x], :x_ksym) do kpath, x
@@ -171,7 +172,7 @@ function fig_ax_bandplot(kpath::Wannier.KPath; kwargs...)
     ax.ylabel = ylabel
     ax.ygridvisible = false
 
-    x = CrystalBase.axis(kpath)
+    x = CrystalBase.cumulative_distances(kpath)
     xlims!(ax, [minimum(x), maximum(x)])
 
     xt_idxs, xt_labs = get_xtick_indices_labels(kpath)

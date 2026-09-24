@@ -29,20 +29,20 @@ end
     @test r.time_reversal && r.bands == 1:4
     @test length(r.kpoints) == Wannier.n_kpoints(kpath)
     @test maximum(r.residuals) < 1.0e-10          # closed under the group
-    ticks = Wannier.tick_indices(kpath)
-    @test r.klabels[ticks] == ["Γ", "X", "W", "L", "Γ", "Σ"]   # K lies on Σ
-    @test r.free_parameters[ticks] == [0, 0, 0, 0, 0, 1]
+    tick_iks = Wannier.ticks(kpath).indices
+    @test r.klabels[tick_iks] == ["Γ", "X", "W", "L", "Γ", "Σ"]   # K lies on Σ
+    @test r.free_parameters[tick_iks] == [0, 0, 0, 0, 0, 1]
     for (label, dft_multiplets) in zip(dft.klabels, dft.multiplets)
-        ik = ticks[findfirst(==(label), r.klabels[ticks])]
+        ik = tick_iks[findfirst(==(label), r.klabels[tick_iks])]
         # same multiplets, labels and energies as the DFT bands on the mesh
         @test [(m.bands, m.irreps) for m in r.multiplets[ik]] == [(m.bands, m.irreps) for m in dft_multiplets]
         @test all(isapprox(m.energy, n.energy; atol = 1.0e-6) for (m, n) in zip(r.multiplets[ik], dft_multiplets))
     end
-    L = ticks[4]
+    L = tick_iks[4]
     @test [m.irreps for m in r.multiplets[L]] == [["L₂⁻" => 1], ["L₁⁺" => 1], ["L₃⁻" => 1]]
 
     # lines: Δ (Γ–X), V (X–W), Q (W–L), Λ (L–Γ), Σ (Γ–K)
-    line(i, j) = (ticks[i] + 1):(ticks[j] - 1)
+    line(i, j) = (tick_iks[i] + 1):(tick_iks[j] - 1)
     @test all(==("Δ"), r.klabels[line(1, 2)]) && all(==("Λ"), r.klabels[line(4, 5)])
     @test all(==("V"), r.klabels[line(2, 3)]) && all(==("Q"), r.klabels[line(3, 4)])
     @test all(==("Σ"), r.klabels[line(5, 6)])
@@ -126,7 +126,7 @@ end
     corners = user.([[0, 0, 0], [0, 0.5, 0], [0.5, 0.5, 0], [0.5, 0.5, 0.5], [0, 0, 0]])
     kpath = KPath(reciprocal_lattice(real_lattice(sm.model)), [Subpath(corners, ["Γ", "X", "M", "R", "Γ"]; divisions = 8)])
     coarse = path_irreps(tb, kpath, setting)
-    @test coarse.klabels[Wannier.tick_indices(kpath)] == ["Γ", "X", "M", "R", "Γ"]
+    @test coarse.klabels[Wannier.ticks(kpath).indices] == ["Γ", "X", "M", "R", "Γ"]
     @test Set(coarse.klabels) == Set(["Γ", "Δ", "X", "Z", "M", "T", "R", "Λ"])
     @test !isempty(coarse.violations)
     v = first(coarse.violations)
