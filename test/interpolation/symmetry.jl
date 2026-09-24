@@ -146,7 +146,7 @@
     end
     number_wannier = length(centers)
     subgroup_representations = map(enumerate(source_indices)) do (new_index, source_index)
-        WannierIO.OrbitalRep{number_wannier}(
+        WannierIO.OrbitalRep(
             new_index, isym.orbital_reps[source_index].D
         )
     end

@@ -2,7 +2,7 @@
     using WannierIO: LittleGroupRep
 
     d = [1.0 0.0; 0.0 1 - 1.0e-4]
-    rep = LittleGroupRep{2}(1, 1, d)
+    rep = LittleGroupRep(1, 1, d)
     reps = [rep]
     Wannier.normalize_diagonal_littlegroup_reps!(reps)
     ref = [1.0 0.0; 0.0 1.0]

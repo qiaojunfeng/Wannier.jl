@@ -279,7 +279,7 @@ convention), and `lattice` has the lattice vectors as columns. The
 second form takes the parsed `.nnkp` dictionary (`read_nnkp`) and uses its
 `spinor_projections` block when present, `projections` otherwise.
 
-The returned `Vector{WannierIO.OrbitalRep{N}}` follows the convention of
+The returned `Vector{WannierIO.OrbitalRep}` follows the convention of
 `Isym.orbital_reps`: entry `isym` is ``D(ĝ_{isym})`` with
 ``ĝ w_n = Σ_{n'} D_{n'n} w_{n'}(r − R_{n'})`` (column = original orbital; an
 antiunitary ĝ acts as `D K`), the inverse of the matrix pw2wannier90's
@@ -375,7 +375,7 @@ function orbital_reps(
                     "span a representation of the site symmetry",
             ),
         )
-        OrbitalRep{n}(op.isym, SMatrix{n, n, ComplexF64}(D))
+        OrbitalRep(op.isym, D)
     end
 end
 

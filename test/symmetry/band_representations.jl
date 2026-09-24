@@ -425,7 +425,7 @@ end
     Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues)
     isym24 = WannierIO.Isym(
         isym.header, isym.n_symops, isym.spinors, isym.symops, isym.nkpts_ibz, isym.kpoints_ibz, 24,
-        [WannierIO.LittleGroupRep{24}(r.ik_ibz, r.isym, r.d[1:24, 1:24]) for r in isym.littlegroup_reps],
+        [WannierIO.LittleGroupRep(r.ik_ibz, r.isym, r.d[1:24, 1:24]) for r in isym.littlegroup_reps],
         isym.n_wann, isym.orbital_reps,
     )
     @test isfeasible(feasibility_report(stencil, isym24, first(preferred), win["unit_cell_cart"]))

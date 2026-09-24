@@ -193,20 +193,20 @@ function tight_binding_symmetry_data(
     end
 
     # little-group representations d(ĥ,k) = ⟨ψ_mk|ĥψ_nk⟩
-    lg = LittleGroupRep{nbands}[]
+    lg = LittleGroupRep[]
     for (iki, k) in enumerate(kpts_ibz), (isym, op) in enumerate(symops)
         isequivalent(rotate_kpoint(k, op), k) || continue
         Ck = C[ibz2fbz[iki]]
         d = Ck' * _tb_symmetry_operator(actions[isym], k) * _kconj(Ck, op.time_reversal)
         isapprox(d' * d, I; atol = 1.0e-8) ||
             error("little-group matrix not unitary at IBZ kpoint $iki, $(op.comment): the bands are not closed under the group")
-        push!(lg, LittleGroupRep{nbands}(iki, isym, SMatrix{nbands, nbands, ComplexF64}(d)))
+        push!(lg, LittleGroupRep(iki, isym, Matrix{ComplexF64}(d)))
     end
 
     # orbital representations of the target Wannier functions (see header)
     target_matrix(j) = target isa AbstractVector ? actions[j].D[target, target] : target.matrix(symops[j])
     nw = target isa AbstractVector ? length(target) : length(target.centers)
-    orbital_reps = [OrbitalRep{nw}(j, SMatrix{nw, nw, ComplexF64}(target_matrix(j))) for j in eachindex(symops)]
+    orbital_reps = [OrbitalRep(j, Matrix{ComplexF64}(target_matrix(j))) for j in eachindex(symops)]
 
     isym = Isym(
         String(header), length(symops), true, collect(symops),

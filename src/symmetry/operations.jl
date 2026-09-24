@@ -33,7 +33,7 @@ function _normalize_diagonal_littlegroup_rep(rep::LittleGroupRep)
             d[n, n] = rep.d[n, n] * round(a) / a
         end
     end
-    return LittleGroupRep{nbnd}(rep.ik_ibz, rep.isym, d)
+    return LittleGroupRep(rep.ik_ibz, rep.isym, d)
 end
 
 function normalize_diagonal_littlegroup_reps!(reps::AbstractVector{<:LittleGroupRep})
@@ -106,7 +106,7 @@ function clean_littlegroup_reps!(
                 lo = n + 1
             end
         end
-        LittleGroupRep{nbnd}(rep.ik_ibz, rep.isym, d)
+        LittleGroupRep(rep.ik_ibz, rep.isym, d)
     end
 end
 
@@ -324,23 +324,24 @@ Unlike [`SymmetryConstraint`](@ref), this object contains no k-mesh,
 little-group, overlap, or localization-parameterization tables, so it can be
 shared by localization and interpolation.
 """
-struct WannierSymmetry{T <: Real, N}
+struct WannierSymmetry{T <: Real}
     symops::Vector{SymOp}
     centers::Vector{Vec3{T}}
-    orbital_reps::Vector{OrbitalRep{N}}
+    orbital_reps::Vector{OrbitalRep}
     translations::Vector{Vector{Vec3{Int}}}
 end
 
 function WannierSymmetry(
         symops::AbstractVector{SymOp},
-        orbital_reps::AbstractVector{<:OrbitalRep{N}},
+        orbital_reps::AbstractVector{<:OrbitalRep},
         centers::AbstractVector;
         atol::Real = 1.0e-4,
-    ) where {N}
+    )
     isempty(symops) && throw(ArgumentError("Wannier symmetry needs at least one operation"))
     length(symops) == length(orbital_reps) || throw(
         DimensionMismatch("symmetry-operation and orbital-representation counts differ"),
     )
+    N = size(first(orbital_reps).D, 1)
     length(centers) == N || throw(
         DimensionMismatch("expected $N Wannier centers, got $(length(centers))"),
     )
@@ -354,11 +355,11 @@ function WannierSymmetry(
     T = float(promote_type(map(eltype, centers)...))
     stored_centers = Vector{Vec3{T}}(centers)
     stored_symops = Vector{SymOp}(symops)
-    stored_representations = Vector{OrbitalRep{N}}(orbital_reps)
+    stored_representations = Vector{OrbitalRep}(orbital_reps)
     translations = find_wf_symmetry_translations(
         stored_centers, stored_symops, stored_representations; atol
     )
-    return WannierSymmetry{T, N}(
+    return WannierSymmetry{T}(
         stored_symops, stored_centers, stored_representations, translations
     )
 end
@@ -366,7 +367,7 @@ end
 WannierSymmetry(isym, centers::AbstractVector; atol::Real = 1.0e-4) =
     WannierSymmetry(isym.symops, isym.orbital_reps, centers; atol)
 
-n_wannier(::WannierSymmetry{<:Any, N}) where {N} = N
+n_wannier(symmetry::WannierSymmetry) = length(symmetry.centers)
 
 """
     wannier_orbits(symmetry::WannierSymmetry; atol = 1e-6) -> Vector{Vector{Int}}

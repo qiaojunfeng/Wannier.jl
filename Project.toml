@@ -38,6 +38,10 @@ Manifolds = "1cead3c2-87b3-11e9-0ccd-23c62b72b94e"
 Manopt = "0fc0a36d-df90-57f3-8f93-d78a9fc72bb5"
 Spglib = "f761d5c5-86db-4880-b97f-9680a7cccfb5"
 
+[sources]
+CrystalBase = {path = "../CrystalBase.jl"}
+WannierIO = {path = "../WannierIO.jl"}
+
 [extensions]
 WannierCrystallineExt = ["Crystalline", "Spglib"]
 WannierMakieExt = "Makie"
@@ -68,5 +72,5 @@ SpecialFunctions = "2"
 Spglib = "1.2"
 StaticArrays = "1"
 TOML = "1.0.3"
-WannierIO = "0.3"
+WannierIO = "0.4"
 julia = "1.8.4"
