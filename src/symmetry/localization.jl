@@ -453,6 +453,14 @@ function _group_average_entries!(U_ibz, projector, nk_ibz)
     return U_ibz
 end
 
+"""
+    $(SIGNATURES)
+
+One little-group average of an IBZ gauge,
+`U(ki) ← (1/|G_ki|) Σ_g d(g) 𝒦_g[U(ki) A(g)]` over the entries of
+`sc.projector`. Overwrites `U_ibz`; [`project_covariant!`](@ref) applies it a
+fixed number of times.
+"""
 group_average!(U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint) =
     _group_average_entries!(U_ibz, sc.projector, sc.nk_ibz)
 
@@ -555,6 +563,12 @@ function reconstruct_gauges!(
     return U_fbz
 end
 
+"""
+    $(SIGNATURES)
+
+Allocating version of [`reconstruct_gauges!`](@ref): the full-mesh gauge
+`U(kf) = 𝒦_f[U(ki) Lmat(kf)]` reconstructed from the IBZ gauge `U_ibz`.
+"""
 reconstruct_gauges(U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint) =
     reconstruct_gauges!(
     similar(U_ibz, size(U_ibz, 1), size(U_ibz, 2), sc.nk_fbz), U_ibz, sc

@@ -97,35 +97,25 @@ end
 """
     $(SIGNATURES)
 
-Rotate the gauge of a `Model`.
+Transform a `Model` to the gauge `U`, returning a new `Model` with `n_wannier`
+bands.
 
 # Arguments
 - `model`: a [`Model`](@ref)
-- `U`: unitary gauge rotation matrix, `n_bands × n_wannier × n_kpoints` array
+- `U`: semi-unitary gauge matrices, `n_bands × n_wannier × n_kpoints` array
 
 # Keyword Arguments
-- `ensure_bloch_gauge`:
+- `ensure_bloch_gauge`: if the rotated Hamiltonian is not diagonal at a
+    kpoint, diagonalize it, keep its eigenvalues, and store the inverse of the
+    eigenvectors in the gauges of the returned model; otherwise raise an error.
 
 !!! note
 
-    This is a inplace function, meaning the dimensions of the input `model`
-    should not change, thus the `n_bands` must be equal to the `n_wannier`.
-    See also [`rotate_gauge`](@ref) for a non-inplace version.
-
-    The original `model.gauges` will not be used and will be discarded;
-    the `model.overlaps`, and `model.eigenvalues` will be rotated by the input `U`.
-    However, since `model.eigenvalues` is not the Hamiltonian matrices but only
-    their diagonal elements, the input ,
-    if `diag_H = false`, this function only support rotations that keep the Hamiltonian
-    in diagonal form.
-
-    if after rotation, the Hamiltonian is not diagonal,
-    then diagonalize it and save the eigenvalues to `model.eigenvalues`, and
-    the inverse of the eigenvectors to `model.gauges`; otherwise, if the rotated
-    Hamiltonian is not diagonal, raise error.
+    The original `model.gauges` is not used; the `model.overlaps` and
+    `model.eigenvalues` are rotated by `U`. Since `model.eigenvalues` holds
+    only the diagonal of the Hamiltonian, without `ensure_bloch_gauge` only
+    rotations that keep the Hamiltonian diagonal are supported.
 """
-function rotate_gauge!(model::Model, U::AbstractArray{<:Complex, 3}; ensure_bloch_gauge::Bool = true) end
-
 function transform_gauge(
         model::Model, U::AbstractArray{<:Complex, 3}; ensure_bloch_gauge::Bool = false
     )

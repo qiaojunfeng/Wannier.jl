@@ -91,10 +91,10 @@ function compute_imre_ratio(W::AbstractArray)
     return r
 end
 
+# TODO cleanup this, seems not used anymore
 """
 Power of a unitary (or at least, normal) matrix `U`.
 """
-# TODO cleanup this, seems not used anymore
 function powm(U::AbstractMatrix{T}, p::F) where {T <: Union{Complex, Real}, F <: Real}
     # Workaround, eigen incompatible with lazy adjoint.
     d, V = eigen(Matrix(U))
