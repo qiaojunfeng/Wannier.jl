@@ -107,6 +107,10 @@ end
         @test acc(model) == acc(model.up)
     end
     @test_throws ErrorException Wannier.SpinModel(model.up, model.dn, model.overlaps_updn[:, :, 1:2])
+
+    shown = sprint(show, MIME"text/plain"(), model)
+    @test shown == "spin up:\n" * sprint(show, MIME"text/plain"(), model.up) *
+        "\n\nspin down:\n" * sprint(show, MIME"text/plain"(), model.dn)
 end
 
 @testitem "ProductLayout is the generic product of its factors" setup = [CooptEnv] begin

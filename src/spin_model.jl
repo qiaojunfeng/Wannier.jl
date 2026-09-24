@@ -79,9 +79,9 @@ end
 
 function Base.show(io::IO, ::MIME"text/plain", model::SpinModel)
     println(io, "spin up:")
-    show(io, model.up)
+    show(io, MIME"text/plain"(), model.up)
     println(io, "\n")
 
     println(io, "spin down:")
-    return show(io, model.dn)
+    return show(io, MIME"text/plain"(), model.dn)
 end
