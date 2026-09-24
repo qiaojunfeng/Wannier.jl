@@ -270,11 +270,10 @@ scale.
 =#
 using CairoMakie
 
-to_vectors(E) = [E[:, ik] .- E_F for ik in axes(E, 2)]
 fig = Figure(; size = (1000, 420))
 ax = Axis(fig[1, 1]; ylabel = "E − E_F (eV)", title = "ZrSiS with SOC, $(join(kgrid(model), "×")) mesh")
-Wannier.bandplot!(ax, kpath, to_vectors(E_dft); linecolor = :black, label = "DFT")
-Wannier.bandplot!(ax, kpath, to_vectors(bands.sawf); linecolor = :red, linestyle = :dash, label = "SAWF, closed")
+Wannier.bandplot!(ax, kpath, E_dft .- E_F; linecolor = :black, label = "DFT")
+Wannier.bandplot!(ax, kpath, bands.sawf .- E_F; linecolor = :red, linestyle = :dash, label = "SAWF, closed")
 ax.xticks = (x[ticks(kpath).indices], unicode_kpoint_labels(ticks(kpath).labels))
 xlims!(ax, extrema(x)...)
 ylims!(ax, -0.5, 1.5)

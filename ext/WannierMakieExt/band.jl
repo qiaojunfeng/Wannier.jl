@@ -63,13 +63,14 @@ end
 
 function Makie.plot!(
         p::BandPlot{Tuple{K, E}}
-    ) where {K <: Wannier.KPath, E <: AbstractVector{<:AbstractVector{<:Real}}}
+    ) where {K <: Wannier.KPath, E <: AbstractMatrix{<:Real}}
     map!(p.attributes, [:kpath], :nkpts) do kpath
         return CrystalBase.n_kpoints(kpath)
     end
     map!(p.attributes, [:eigenvals], :nbands) do eigenvals
-        p.nkpts[] == length(eigenvals) || error("Length of eigenvals does not match length of kpoints")
-        return length(eigenvals[1])
+        p.nkpts[] == size(eigenvals, 2) ||
+            error("eigenvals has $(size(eigenvals, 2)) kpoints, the path $(p.nkpts[])")
+        return size(eigenvals, 1)
     end
     # Cumulative distance along kpath
     map!(p.attributes, [:kpath], :x) do kpath
@@ -110,12 +111,8 @@ function Makie.plot!(
     end
 
     map!(p.attributes, [:fermi_energy, :shift_fermi], :bands) do fermi_energy, shift_fermi
-        # The input eigenvals is a vector of vectors, where the outer vector is
-        # over k-points and the inner vector is over bands. We need to reshape
-        # it such that it is accessed by bands[ib][ik].
-        bands = map(1:p.nbands[]) do ib
-            [p.eigenvals[][ik][ib] for ik in 1:p.nkpts[]]
-        end
+        # One line per band, `bands[ib][ik]`, from the `n_bands × n_kpoints` input
+        bands = [Vector(row) for row in eachrow(p.eigenvals[])]
         if shift_fermi && !isnothing(fermi_energy)
             return map(x -> x .- fermi_energy, bands)
         else
@@ -188,8 +185,8 @@ This is a bit hacky: the recipe only works with the Plot, but we want to
 set the ylabel of the Axis, etc. Therefore, we need this wrapper function.
 =#
 function Wannier.get_bandplot(
-        kpath::Wannier.KPath, eigenvals::E; kwargs...
-    ) where {E <: AbstractVector{<:AbstractVector{<:Real}}}
+        kpath::Wannier.KPath, eigenvals::AbstractMatrix{<:Real}; kwargs...
+    )
     fig, ax = fig_ax_bandplot(kpath; kwargs...)
     p = bandplot!(ax, kpath, eigenvals; kwargs...)
     return Makie.FigureAxisPlot(fig, ax, p)
@@ -197,15 +194,12 @@ end
 
 function Wannier.get_bandplot(
         kpath::Wannier.KPath,
-        eigenvals1::E1,
-        eigenvals2::E2;
+        eigenvals1::AbstractMatrix{<:Real},
+        eigenvals2::AbstractMatrix{<:Real};
         kwargs1 = (;),
         kwargs2 = (;),
         kwargs...,
-    ) where {
-        E1 <: AbstractVector{<:AbstractVector{<:Real}},
-        E2 <: AbstractVector{<:AbstractVector{<:Real}},
-    }
+    )
     kwargs1 = (; kwargs..., kwargs1...)
     kwargs2 = (; kwargs..., kwargs2...)
     fig, ax = fig_ax_bandplot(kpath; kwargs1...)

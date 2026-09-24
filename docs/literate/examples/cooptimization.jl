@@ -54,6 +54,9 @@ of WFs against DFT bands.
 To do this, let's first load QE band structure
 =#
 qe = QuantumEspressoIO.read_pw_xml(dataset"CrI3/outputs/qe_bands.xml")
+# QE stores one eigenvalue vector per kpoint; stack them into `n_bands × n_kpoints`
+E_qe_up = reduce(hcat, qe.eigenvalues_up)
+E_qe_dn = reduce(hcat, qe.eigenvalues_dn)
 
 #=
 Note that I used Wannier90 generated kpath for QE bands calculation, to be
@@ -77,7 +80,7 @@ kpoints = Wannier.kpoints(kpath)
 
 # Now we can plot the QE bands for two spin channels
 fig, ax, plt = Wannier.get_bandplot(
-    kpath, qe.eigenvalues_up, qe.eigenvalues_dn;
+    kpath, E_qe_up, E_qe_dn;
     kwargs1 = (label = "QE spin-up",),
     kwargs2 = (label = "QE spin-down", linestyle = :dash),
     fermi_energy = qe.fermi_energy,
@@ -126,12 +129,12 @@ tb_up_projection = TightBindingModel(model_up)
 tb_dn_projection = TightBindingModel(model_dn)
 
 # then interpolate eigenvalues
-E_up_projonly = collect.(eachcol(interpolate(tb_up_projection, kpoints, BandEnergy()).band_energy))
-E_dn_projonly = collect.(eachcol(interpolate(tb_dn_projection, kpoints, BandEnergy()).band_energy))
+E_up_projonly = interpolate(tb_up_projection, kpoints, BandEnergy()).band_energy
+E_dn_projonly = interpolate(tb_dn_projection, kpoints, BandEnergy()).band_energy
 
 # and plot the spin-up bands compared with QE
 fig, ax, plt = Wannier.get_bandplot(
-    kpath, qe.eigenvalues_up, E_up_projonly;
+    kpath, E_qe_up, E_up_projonly;
     kwargs1 = (label = "QE",),
     kwargs2 = (label = "projection-only", linestyle = :dash),
     fermi_energy = qe.fermi_energy,
@@ -140,7 +143,7 @@ fig
 
 # and the spin-down bands
 fig, ax, plt = Wannier.get_bandplot(
-    kpath, qe.eigenvalues_dn, E_dn_projonly;
+    kpath, E_qe_dn, E_dn_projonly;
     kwargs1 = (label = "QE",),
     kwargs2 = (label = "projection-only", linestyle = :dash),
     fermi_energy = qe.fermi_energy,
@@ -203,11 +206,11 @@ spread(model_up, U_up_mlwf)
 model_up_mlwf = deepcopy(model_up)
 model_up_mlwf.gauges .= U_up_mlwf
 tb_up_mlwf = TightBindingModel(model_up_mlwf)
-E_up_mlwf = collect.(eachcol(interpolate(tb_up_mlwf, kpoints, BandEnergy()).band_energy))
+E_up_mlwf = interpolate(tb_up_mlwf, kpoints, BandEnergy()).band_energy
 
 # Now the MLWF bands are very accurate, much better than projection-only
 fig, ax, plt = Wannier.get_bandplot(
-    kpath, qe.eigenvalues_up, E_up_mlwf;
+    kpath, E_qe_up, E_up_mlwf;
     kwargs1 = (label = "QE",),
     kwargs2 = (label = "MLWF", linestyle = :dash),
     fermi_energy = qe.fermi_energy,
@@ -222,9 +225,9 @@ spread(model_dn, U_dn_mlwf)
 model_dn_mlwf = deepcopy(model_dn)
 model_dn_mlwf.gauges .= U_dn_mlwf
 tb_dn_mlwf = TightBindingModel(model_dn_mlwf)
-E_dn_mlwf = collect.(eachcol(interpolate(tb_dn_mlwf, kpoints, BandEnergy()).band_energy))
+E_dn_mlwf = interpolate(tb_dn_mlwf, kpoints, BandEnergy()).band_energy
 fig, ax, plt = Wannier.get_bandplot(
-    kpath, qe.eigenvalues_dn, E_dn_mlwf;
+    kpath, E_qe_dn, E_dn_mlwf;
     kwargs1 = (label = "QE",),
     kwargs2 = (label = "MLWF", linestyle = :dash),
     fermi_energy = qe.fermi_energy,
@@ -356,12 +359,12 @@ model_dn_cooptimized = deepcopy(model_dn)
 model_dn_cooptimized.gauges .= U_dn
 tb_up = TightBindingModel(model_up_cooptimized)
 tb_dn = TightBindingModel(model_dn_cooptimized)
-E_up = collect.(eachcol(interpolate(tb_up, kpoints, BandEnergy()).band_energy));
-E_dn = collect.(eachcol(interpolate(tb_dn, kpoints, BandEnergy()).band_energy));
+E_up = interpolate(tb_up, kpoints, BandEnergy()).band_energy;
+E_dn = interpolate(tb_dn, kpoints, BandEnergy()).band_energy;
 
 # and compare the up bands against QE
 fig, ax, plt = Wannier.get_bandplot(
-    kpath, qe.eigenvalues_up, E_up;
+    kpath, E_qe_up, E_up;
     kwargs1 = (label = "QE",),
     kwargs2 = (label = "co-optimized", linestyle = :dash),
     fermi_energy = qe.fermi_energy,
@@ -370,7 +373,7 @@ fig
 
 # and the down bands
 fig, ax, plt = Wannier.get_bandplot(
-    kpath, qe.eigenvalues_dn, E_dn;
+    kpath, E_qe_dn, E_dn;
     kwargs1 = (label = "QE",),
     kwargs2 = (label = "co-optimized", linestyle = :dash),
     fermi_energy = qe.fermi_energy,

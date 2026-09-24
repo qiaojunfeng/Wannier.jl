@@ -19,16 +19,16 @@ end
 function Makie.plot!(
         p::ProjBandPlot{Tuple{K, E, P, L}}
     ) where {
-            K <: Wannier.KPath,
-        E <: AbstractVector{<:AbstractVector{<:Real}},
+        K <: Wannier.KPath,
+        E <: AbstractMatrix{<:Real},
         P <: AbstractVector{<:AbstractMatrix{<:Real}},
         L <: AbstractVector{<:AbstractString},
     }
     map!(p.attributes, [:eigenvals], :nkpts) do eigenvals
-        return length(eigenvals)
+        return size(eigenvals, 2)
     end
     map!(p.attributes, [:eigenvals], :nbands) do eigenvals
-        return length(eigenvals[1])
+        return size(eigenvals, 1)
     end
     map!(p.attributes, [:projs], :nprojs) do projs
         p.nkpts[] == length(projs) ||
@@ -87,10 +87,10 @@ function Makie.plot!(
 end
 
 function Wannier.get_projbandplot(
-    kpath::Wannier.KPath, eigenvals::E, projs::P, labels::L;
+        kpath::Wannier.KPath, eigenvals::E, projs::P, labels::L;
         show_legend::Bool = true, kwargs...,
     ) where {
-        E <: AbstractVector{<:AbstractVector{<:Real}},
+        E <: AbstractMatrix{<:Real},
         P <: AbstractVector{<:AbstractMatrix{<:Real}},
         L <: AbstractVector{<:AbstractString},
     }

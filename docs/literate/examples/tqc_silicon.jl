@@ -280,7 +280,7 @@ path_labels.violations
 
 # The labels at the special kpoints can be drawn on the band structure with
 # the `irreps` option of the band plot:
-energies = collect(eachcol(band_structure(tb8, kpath).band_energy))
+energies = band_structure(tb8, kpath).band_energy
 fig, ax, plt = Wannier.get_bandplot(kpath, energies; irreps = path_labels)
 fig
 

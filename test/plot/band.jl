@@ -9,7 +9,7 @@
     # fig, ax, p = bandplot(kpath, eigenvals; label="Wan")
 
     δ = 0.2
-    eigenvals2 = collect(eachcol(reduce(hcat, eigenvals) .+ δ))
+    eigenvals2 = eigenvals .+ δ
     kwargs1 = (; label = "Wan1")
     kwargs2 = (; label = "Wan2")
     fig, ax, p = Wannier.get_bandplot(
@@ -35,7 +35,7 @@ end
     kpath, eigenvals = read_w90_band(dataset"Si2_valence/outputs/MDRS/Si2_valence", recip_lattice)
     # Fake projections
     nprojs = 2
-    U = rand_gauge(ComplexF64, n_kpoints(kpath), length(eigenvals[1]), nprojs)
+    U = rand_gauge(ComplexF64, n_kpoints(kpath), size(eigenvals, 1), nprojs)
     projs = Wannier.projectability(U)
     labels = ["WF $i" for i in 1:nprojs]
 

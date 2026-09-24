@@ -32,7 +32,7 @@
     result = interpolate(tb, kpoints(path), BandEnergy())
     @test keys(result) == (:band_energy,)
     @test all(
-        isapprox(view(result.band_energy, :, index), reference.eigenvalues[index]; atol = 2.0e-6)
+        isapprox(view(result.band_energy, :, index), view(reference.eigenvalues, :, index); atol = 2.0e-6)
             for index in axes(result.band_energy, 2)
     )
 
@@ -101,7 +101,7 @@ end
     path = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
     result = interpolate(tb, kpoints(path), (BandEnergy(),))
     @test all(
-        isapprox(view(result.band_energy, :, index), reference.eigenvalues[index]; atol = 1.0e-7)
+        isapprox(view(result.band_energy, :, index), view(reference.eigenvalues, :, index); atol = 1.0e-7)
             for index in axes(result.band_energy, 2)
     )
 end
@@ -225,7 +225,7 @@ end
         @test all(
             isapprox(
                 view(result_tb.band_energy, :, index),
-                reference.eigenvalues[index];
+                view(reference.eigenvalues, :, index);
                 atol = tolerance,
             )
                 for index in axes(result_tb.band_energy, 2)
@@ -234,7 +234,7 @@ end
         @test all(
             isapprox(
                 view(result_hr.band_energy, :, index),
-                reference.eigenvalues[index];
+                view(reference.eigenvalues, :, index);
                 atol = 5.0e-5,
             )
                 for index in axes(result_hr.band_energy, 2)

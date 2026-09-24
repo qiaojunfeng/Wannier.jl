@@ -38,10 +38,10 @@
     @test plan.primitive_operators == (:hamiltonian, :spin)
     @test keys(workspace.primitive_values) == (:spin,)
     @test all(
-        norm(view(combined.band_energy, :, index) - ref_dat.eigenvalues[index]) < 2.0e-6
+        norm(view(combined.band_energy, :, index) - view(ref_dat.eigenvalues, :, index)) < 2.0e-6
             for index in axes(combined.band_energy, 2)
     )
-    @test all(isapprox.(eachcol(combined.spin_expectation), ref_dat.extras; atol = 5.0e-5))
+    @test all(isapprox.(combined.spin_expectation, ref_dat.extras; atol = 5.0e-5))
 
     components = interpolate(tb, kpoints, SpinExpectation())
     projected = interpolate(

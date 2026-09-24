@@ -274,12 +274,11 @@ point of the closed SAWF bands.
 using CairoMakie
 
 E_dirac = (bands.sawf[4, iK] + bands.sawf[5, iK]) / 2
-to_vectors(E) = [E[:, ik] .- E_dirac for ik in axes(E, 2)]
 
 fig = Figure(; size = (900, 400))
 ax = Axis(fig[1, 1]; ylabel = "E − E_Dirac (eV)")
-Wannier.bandplot!(ax, kpath, to_vectors(E_dft[1:5, :]); linecolor = :black, label = "DFT")
-Wannier.bandplot!(ax, kpath, to_vectors(bands.sawf); linecolor = :red, linestyle = :dash, label = "SAWF, closed")
+Wannier.bandplot!(ax, kpath, E_dft[1:5, :] .- E_dirac; linecolor = :black, label = "DFT")
+Wannier.bandplot!(ax, kpath, bands.sawf .- E_dirac; linecolor = :red, linestyle = :dash, label = "SAWF, closed")
 ax.xticks = (cumulative_distances(kpath)[ticks(kpath).indices], unicode_kpoint_labels(ticks(kpath).labels))
 xlims!(ax, extrema(cumulative_distances(kpath))...)
 axislegend(ax; position = :lt)

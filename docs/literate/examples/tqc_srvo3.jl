@@ -296,7 +296,7 @@ kpath_plot = KPath(
     [1, 41, 81, 137, 206, 262], ["Γ", "X", "M", "Γ", "R", "X"],
 )
 fig, ax, plt = Wannier.get_bandplot(
-    kpath_plot, [e[12:28] for e in qe.eigenvalues[continuous]], collect(eachcol(E_tb[:, continuous]));
+    kpath_plot, E_dft[12:28, continuous], E_tb[:, continuous];
     kwargs1 = (label = "QE DFT", linecolor = :grey),
     kwargs2 = (
         label = "SAWF t₂g, 6³", linecolor = :firebrick, linestyle = :dash,

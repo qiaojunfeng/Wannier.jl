@@ -168,12 +168,12 @@ kpi = kpoints(kpath)
 
 model.gauges .= U;
 tb = TightBindingModel(model)
-E = collect.(eachcol(interpolate(tb, kpi, BandEnergy()).band_energy))
+E = interpolate(tb, kpi, BandEnergy()).band_energy
 
 # and top valence band,
 model_val.gauges .= U4;
 tb_val = TightBindingModel(model_val)
-E_val = collect.(eachcol(interpolate(tb_val, kpi, BandEnergy()).band_energy))
+E_val = interpolate(tb_val, kpi, BandEnergy()).band_energy
 # and plot the band structure
 fig, ax, plt = Wannier.get_bandplot(
     kpath, E, E_val;
@@ -213,7 +213,7 @@ U_top2 = localize(model_top)
 spread(model_top, U_top2)
 # and band interpolation
 tb_top = TightBindingModel(model_top)
-E_top = collect.(eachcol(interpolate(tb_top, kpi, BandEnergy()).band_energy))
+E_top = interpolate(tb_top, kpi, BandEnergy()).band_energy
 # and compare
 fig, ax, plt = Wannier.get_bandplot(
     kpath, E, E_top;

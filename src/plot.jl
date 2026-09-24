@@ -1,11 +1,9 @@
 """
     bandplot(kpath, eigenvals; kwargs...)
 
-Plot the band structure given a path of k-points and the corresponding eigenvalues.
-The kpath can be specified in three ways:
-1. As a `KPath` object
-2. As a vector of cumulative distances along the kpath (in units of 1/L, where L is unit of length),
-    together with the indices and labels of high-symmetry kpoints
+Plot the band structure given a `KPath` and the corresponding eigenvalues, an
+`n_bands × n_kpoints` matrix such as the `band_energy` of
+[`band_structure`](@ref) or the eigenvalues of [`read_w90_band`](@ref).
 """
 function bandplot end
 
@@ -22,6 +20,7 @@ function get_bandplot end
 """
     projbandplot(kpath, eigenvals, projs, labels; kwargs...)
 
+The `eigenvals` is an `n_bands × n_kpoints` matrix, as in [`bandplot`](@ref).
 The `projs` is the projectability onto each orbital, i.e., a real-valued vector
 of matrices, can be obtained from the gauge matrices by
 ```julia

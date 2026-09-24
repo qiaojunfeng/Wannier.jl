@@ -79,11 +79,10 @@ Request the band energy at all points on the path:
 result = interpolate(tb, kpoints(kpath), BandEnergy())
 
 #=
-The named result keeps k point as its final axis. Here `result.band_energy` has
-shape `n_bands × n_kpoints`; `eachcol` converts it to the
-`Vector{Vector{Float64}}` format expected by plotting and IO functions.
+The named result keeps k point as its final axis: `result.band_energy` is an
+`n_bands × n_kpoints` matrix, the layout the plotting and IO functions take.
 =#
-E = collect.(eachcol(result.band_energy))
+E = result.band_energy
 
 #=
 ## Plotting band structure
@@ -126,7 +125,7 @@ kpath_w90, E_w90 = read_w90_band(dataset"Si2/outputs/MDRS/Si2", reciprocal_latti
 !!! tip
 
     Passing `recip_lattice` to [`read_w90_band`](@ref) returns a
-    `(KPath, Vector{Vector{Float64}})` pair ready for plotting.
+    `(KPath, Matrix{Float64})` pair ready for plotting.
     Without it, the function returns verbose raw data.
 
 The two-argument form of [`Wannier.get_bandplot`](@ref) overlays both band structures:
@@ -138,11 +137,12 @@ fig, ax, plt = Wannier.get_bandplot(
 )
 fig
 
-# Finally, compare with DFT bands from the QE XML output
+# Finally, compare with DFT bands from the QE XML output, which stores one
+# eigenvalue vector per kpoint; `reduce(hcat, ...)` stacks them into a matrix
 using QuantumEspressoIO
 qe = QuantumEspressoIO.read_pw_xml(dataset"Si2/outputs/qe_bands.xml")
 fig, ax, plt = Wannier.get_bandplot(
-    kpath_w90, qe.eigenvalues, E;
+    kpath_w90, reduce(hcat, qe.eigenvalues), E;
     kwargs1 = (label = "QE DFT",),
     kwargs2 = (label = "Wannier.jl", linestyle = :dash),
 )

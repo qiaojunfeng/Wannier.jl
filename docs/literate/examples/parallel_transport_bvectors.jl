@@ -168,11 +168,11 @@ kpath = KPath(
 tb = TightBindingModel(model)
 
 # interpolate band structure
-E = collect.(eachcol(interpolate(tb, Wannier.kpoints(kpath), BandEnergy()).band_energy))
+E = interpolate(tb, Wannier.kpoints(kpath), BandEnergy()).band_energy
 
 # plot band difference
 fig, ax, plt = Wannier.get_bandplot(
-    kpath, E_qe, E;
+    kpath, reduce(hcat, E_qe), E;
     kwargs1 = (label = "QE",),
     kwargs2 = (label = "Wannier.jl", linestyle = :dash),
     fermi_energy = ef,

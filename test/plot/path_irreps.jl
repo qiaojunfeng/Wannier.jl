@@ -10,7 +10,7 @@
     kpath = KPath(reciprocal_lattice(real_lattice(sm.model)), [Subpath(corners, ["Γ", "X", "W", "L", "Γ"]; divisions = 10)])
     irreps = path_irreps(tb, kpath, setting)
     bands = band_structure(tb, kpath)
-    eigenvals = collect(eachcol(bands.band_energy))
+    eigenvals = bands.band_energy
 
     fig, ax, p = Wannier.get_bandplot(kpath, eigenvals; irreps, fermi_energy = 6.0, shift_fermi = true)
     @test p isa Plot{Wannier.bandplot}
