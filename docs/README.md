@@ -15,7 +15,7 @@ The documentation is written in Markdown, then processed by `Documenter.jl`.
 
 The quickest starting point is looking at existing examples,
 e.g. [`maximal_localization.jl`](src/examples/maximal_localization.jl),
-or [`band_structure.jl`](src/examples/band_structure.jl) for integration with `PlotlyJS`.
+or [`band_structure.jl`](src/examples/band_structure.jl) for plotting with `CairoMakie`.
 
 ## Build
 

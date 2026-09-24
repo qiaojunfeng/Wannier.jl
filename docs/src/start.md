@@ -118,10 +118,10 @@ functionality are implemented inside standalone packages:
     [`WannierIO.jl`](https://github.com/qiaojunfeng/WannierIO.jl) repo,
     and its documentation at
     [io.wannierjl.org](https://io.wannierjl.org/)
-- The plotting related code is inside
-    [`WannierPlots.jl`](https://github.com/qiaojunfeng/WannierPlots.jl) repo,
-    and its documentation at
-    [plots.wannierjl.org](https://plots.wannierjl.org/)
+- The band-structure plotting functions (`Wannier.get_bandplot`,
+    `Wannier.get_projbandplot`, and the `bandplot`/`projbandplot` Makie
+    recipes) are a package extension, loaded together with any Makie
+    backend, e.g., `using CairoMakie`
 
 ### Pre-commit
 

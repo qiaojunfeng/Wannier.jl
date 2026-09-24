@@ -1,6 +1,5 @@
 using Documenter
 using Wannier
-# using WannierPlots
 
 # The processing of examples take quite some time. To speed up development,
 # set this flag to true to skip them.
