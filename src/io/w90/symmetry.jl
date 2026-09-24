@@ -33,8 +33,8 @@ By default, WF centers come from the projections in `.nnkp` (the
 `spinor_projections` block when present, `projections` otherwise), restored
 to full precision by [`snap_centers`](@ref) with the `atoms_frac` of `.win`
 (the `.nnkp` prints five decimals, which does not preserve special Wyckoff
-coordinates), and frozen bands come from `dis_froz_min`/`dis_froz_max` in
-`.win`. Pass exact fractional `centers` to bypass the snapping. A fixed band
+coordinates), frozen bands come from `dis_froz_min`/`dis_froz_max` in
+`.win`, and the included states from its outer window `dis_win_min`/`dis_win_max`. Pass exact fractional `centers` to bypass the snapping. A fixed band
 selection can be supplied through `frozen_state_indices`; alternatively,
 `frozen_states` accepts a complete `n_bands × n_kpoints_fbz` Boolean mask.
 
@@ -137,6 +137,9 @@ function read_w90_ibz(
         projections_fbz,
         eigenvalues_fbz,
         frozen,
+        get_included_states(
+            eigenvalues_fbz, get(win, "dis_win_max", Inf), get(win, "dis_win_min", -Inf)
+        ),
     )
     return SymmetricModel(model, constraint)
 end

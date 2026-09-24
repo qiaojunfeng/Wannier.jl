@@ -108,6 +108,7 @@ function set_frozen_win!(
     end
 
     check_frozen_states(frozen_states, n_wannier(model))
+    check_included_states(model.included_states, frozen_states, n_wannier(model))
 
     model.frozen_states .= frozen_states
 
@@ -174,9 +175,122 @@ function set_frozen_proj!(
     end
 
     check_frozen_states(frozen_states, n_wannier(model))
+    check_included_states(model.included_states, frozen_states, n_wannier(model))
 
     model.frozen_states .= frozen_states
 
+    return nothing
+end
+
+"""
+    get_included_states(E, dis_win_max, dis_win_min = -Inf)
+
+Generate a `BitMatrix` of the states inside the outer (disentanglement)
+energy window, i.e., the states that may enter the disentangled subspace.
+
+# Arguments
+- `E`: the energy eigenvalues, `n_bands × n_kpoints` matrix
+- `dis_win_max`: the upper bound of the outer window
+- `dis_win_min`: the lower bound of the outer window
+
+!!! note
+
+    The `dis_win_max` and `dis_win_min` work similarly as `Wannier90`.
+"""
+function get_included_states(E::AbstractMatrix, dis_win_max, dis_win_min = -Inf)
+    return BitMatrix((E .>= dis_win_min) .& (E .<= dis_win_max))
+end
+
+"""
+    get_included_proj(E, U, dis_proj_min)
+
+Generate a `BitMatrix` of the states whose projectability is at least
+`dis_proj_min`, i.e., the states that may enter the disentangled subspace.
+Unlike an energy window, this can exclude states in the middle of a band
+manifold, as the `dis_proj_min` of `Wannier90` does.
+
+# Arguments
+- `E`: the energy eigenvalues, `n_bands × n_kpoints` matrix
+- `U`: the gauge rotation matrices, `n_bands × n_wann × n_kpoints` array
+- `dis_proj_min`: the lower bound of the projectability of included states
+
+See [`get_frozen_proj`](@ref) for the definition of the projectability.
+"""
+function get_included_proj(
+        E::AbstractMatrix{T}, U::AbstractArray{Complex{T}, 3}, dis_proj_min::T
+    ) where {T <: Real}
+    size(E) == (size(U, 1), size(U, 3)) ||
+        throw(DimensionMismatch("E and U have different n_bands or n_kpoints"))
+    return BitMatrix(total_projectability(U) .>= dis_proj_min)
+end
+
+"""
+    check_included_states(included_states, frozen_states, n_wann)
+
+Sanity check that the included states contain every frozen state, and that at
+least `n_wann` states are included at each kpoint.
+
+# Arguments
+- `included_states`: the `BitMatrix` of included states, `n_bands × n_kpoints`
+- `frozen_states`: the `BitMatrix` of frozen states, `n_bands × n_kpoints`
+- `n_wann`: the number of wannier functions
+"""
+function check_included_states(
+        included_states::AbstractMatrix{Bool}, frozen_states::AbstractMatrix{Bool},
+        n_wann::Integer,
+    )
+    size(included_states) == size(frozen_states) || throw(
+        DimensionMismatch(
+            "included_states has size $(size(included_states)), " *
+                "frozen_states $(size(frozen_states))",
+        ),
+    )
+    for ik in axes(included_states, 2)
+        included = view(included_states, :, ik)
+        frozen = view(frozen_states, :, ik)
+        all(included .| .!frozen) || throw(
+            ArgumentError("kpoint $ik has frozen states that are not included")
+        )
+        count(included) >= n_wann || throw(
+            ArgumentError(
+                "kpoint $ik includes $(count(included)) states, fewer than the " *
+                    "$n_wann Wannier functions",
+            ),
+        )
+    end
+    return
+end
+
+"""
+    set_included_win!(model, dis_win_max, dis_win_min=-Inf)
+
+Set the included states of the `Model` according to an outer energy window.
+
+# Arguments
+- `model`: the `Model` to be set
+- `dis_win_max`: the upper bound of the outer window
+- `dis_win_min`: the lower bound of the outer window
+"""
+function set_included_win!(model::Model{T}, dis_win_max::T, dis_win_min::T = -Inf) where {T <: Real}
+    included_states = get_included_states(model.eigenvalues, dis_win_max, dis_win_min)
+    check_included_states(included_states, model.frozen_states, n_wannier(model))
+    model.included_states .= included_states
+    return nothing
+end
+
+"""
+    set_included_proj!(model, dis_proj_min)
+
+Set the included states of the `Model` according to projectability.
+
+# Arguments
+- `model`: the `Model` to be set
+- `dis_proj_min`: the lower bound of the projectability of included states
+"""
+function set_included_proj!(model::Model{T}, dis_proj_min::T) where {T <: Real}
+    included_states = get_included_proj(model.eigenvalues, model.gauges, dis_proj_min)
+    check_included_states(included_states, model.frozen_states, n_wannier(model))
+    model.included_states .= included_states
     return nothing
 end
 

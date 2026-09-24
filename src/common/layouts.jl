@@ -99,6 +99,11 @@ pullback_gradient!(g::AbstractArray{<:Complex, 3}, ::ULayout, model, ws) =
 
 # ---- XYLayout -------------------------------------------------------------
 
+# Row maps of one kpoint: `frozen` are the frozen states, `nonfrozen` the
+# included but not frozen ones (the active rows of Y); excluded states belong
+# to neither and keep zero rows in U. `frozen_first` marks the common layout
+# `frozen == 1:nfrozen`, `nonfrozen == nfrozen+1:nbands` (nothing excluded),
+# which takes the contiguous fast paths below.
 struct _XYBlock
     frozen::Vector{Int}
     nonfrozen::Vector{Int}
@@ -115,13 +120,19 @@ struct _XYStructure
     nparameters::Int
 end
 
-function _xy_structure(frozen::AbstractMatrix{Bool}, nwann::Int)
+function _xy_structure(
+        frozen::AbstractMatrix{Bool}, nwann::Int,
+        included::AbstractMatrix{Bool} = trues(size(frozen)),
+    )
     nbands, nkpts = size(frozen)
+    size(included) == size(frozen) || throw(
+        DimensionMismatch("included mask has size $(size(included)); expected $(size(frozen))")
+    )
     blocks = _XYBlock[]
     offset = 0
     for ik in 1:nkpts
         frozen_rows = findall(view(frozen, :, ik))
-        nonfrozen_rows = findall(!, view(frozen, :, ik))
+        nonfrozen_rows = findall(view(included, :, ik) .& .!view(frozen, :, ik))
         nfrozen = length(frozen_rows)
         nfrozen <= nwann || error(
             "kpoint $ik has $nfrozen frozen bands but only $nwann Wannier functions"
@@ -131,7 +142,7 @@ function _xy_structure(frozen::AbstractMatrix{Bool}, nwann::Int)
         ny = length(nonfrozen_rows) * (nwann - nfrozen)
         y_range = (offset + 1):(offset + ny)
         offset += ny
-        frozen_first = frozen_rows == 1:nfrozen
+        frozen_first = frozen_rows == 1:nfrozen && nonfrozen_rows == (nfrozen + 1):nbands
         push!(blocks, _XYBlock(frozen_rows, nonfrozen_rows, x_range, y_range, frozen_first))
     end
     return _XYStructure(nbands, nwann, blocks, offset)
@@ -150,6 +161,9 @@ end
 # Factor a canonical gauge directly into the compact optimizer coordinates.
 # Frozen rows supply the fixed columns of Y; only the complementary Stiefel
 # block is stored, so no full Y array is materialized during initialization.
+# Excluded states are projected out first (their rows zeroed), as the
+# `dis_project` of Wannier90 restricts the initial projections to the states
+# inside the outer window.
 function _initial_xy_parameters(
         U::AbstractArray{T, 3}, frozen::AbstractMatrix{Bool}, xy::_XYStructure
     ) where {T <: Complex}
@@ -167,10 +181,15 @@ function _initial_xy_parameters(
 
     x = zeros(T, xy.nparameters)
     nwann = xy.nwann
+    Uk = zeros(T, xy.nbands, nwann)
     @inbounds for (ik, block) in enumerate(xy.blocks)
         nfrozen = length(block.frozen)
         nactive = nwann - nfrozen
-        Af = orthonormalize_frozen(view(U, :, :, ik), view(frozen, :, ik))
+        fill!(Uk, zero(T))
+        for rows in (block.frozen, block.nonfrozen), row in rows
+            Uk[row, :] .= view(U, row, :, ik)
+        end
+        Af = orthonormalize_frozen(Uk, view(frozen, :, ik))
         X = reshape(view(x, block.x_range), nwann, nwann)
 
         nfrozen > 0 && copyto!(view(X, 1:nfrozen, :), view(Af, block.frozen, :))
@@ -237,6 +256,8 @@ function _form_u_compact!(U::AbstractArray, X::AbstractArray, Y::AbstractArray, 
             continue
         end
 
+        # excluded states keep zero rows
+        fill!(view(U, :, :, ik), zero(eltype(U)))
         for (column, row) in enumerate(block.frozen), n in 1:nwann
             U[row, n, ik] = X[column, n, ik]
         end
@@ -311,7 +332,7 @@ function pullback_gradient!(
 end
 
 function initial_parameters(::XYLayout, model)
-    xy = _xy_structure(model.frozen_states, n_wannier(model))
+    xy = _xy_structure(model.frozen_states, n_wannier(model), model.included_states)
     return _initial_xy_parameters(model.gauges, model.frozen_states, xy)
 end
 
@@ -385,7 +406,7 @@ finalize_result(::ULayout, x, model) = x
 finalize_result(::WLayout, x, model) = x
 
 function finalize_result(::XYLayout, x, model)
-    xy = _xy_structure(model.frozen_states, n_wannier(model))
+    xy = _xy_structure(model.frozen_states, n_wannier(model), model.included_states)
     T = eltype(x)
     X = zeros(T, xy.nwann, xy.nwann, length(xy.blocks))
     Y = zeros(T, xy.nbands, xy.nwann, length(xy.blocks))
@@ -482,7 +503,7 @@ function Optim.project_tangent!(M::XYManifold, g, x)
 end
 
 function manifold(::XYLayout, model)
-    return XYManifold(_xy_structure(model.frozen_states, n_wannier(model)))
+    return XYManifold(_xy_structure(model.frozen_states, n_wannier(model), model.included_states))
 end
 
 manifold(::WLayout, _model) = Optim.Stiefel_SVD()

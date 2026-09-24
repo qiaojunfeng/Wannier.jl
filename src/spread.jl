@@ -163,6 +163,7 @@ function Workspace(
         bvectors::KSpaceStencil{FT}, M::AbstractArray{<:Complex, 4},
         U::AbstractArray{<:Complex, 3},
         frozen::AbstractMatrix{Bool} = falses(size(U, 1), size(U, 3)),
+        included::AbstractMatrix{Bool} = trues(size(frozen)),
     ) where {FT}
     n_kpts = size(M, 4)
     n_bands = size(M, 1)
@@ -171,7 +172,7 @@ function Workspace(
 
     X = zeros(Complex{FT}, n_wann, n_wann, n_kpts)
     Y = zeros(Complex{FT}, n_bands, n_wann, n_kpts)
-    xy = _xy_structure(frozen, n_wann)
+    xy = _xy_structure(frozen, n_wann, included)
     _initialize_compact_y!(Y, xy)
     Ucopy = zeros(Complex{FT}, n_bands, n_wann, n_kpts)
     GU = zeros(Complex{FT}, n_bands, n_wann, n_kpts)
@@ -183,8 +184,9 @@ function Workspace(
     return Workspace(X, Y, xy, Ucopy, GU, r, zeros(Vec3{FT}, n_wann), UtMU, MU)
 end
 
-Workspace(model::Model) =
-    Workspace(model.kstencil, model.overlaps, model.gauges, model.frozen_states)
+Workspace(model::Model) = Workspace(
+    model.kstencil, model.overlaps, model.gauges, model.frozen_states, model.included_states
+)
 
 n_bands(w::Workspace) = size(w.GU, 1)
 n_wannier(w::Workspace) = size(w.GU, 2)

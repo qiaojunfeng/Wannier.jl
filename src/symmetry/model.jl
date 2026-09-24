@@ -41,6 +41,11 @@ covariant gauge reconstructed on the full mesh plus its IBZ representative.
 struct SymmetricModel{M, T <: Real}
     model::M
     constraint::SymmetryConstraint{T}
+
+    # suppress the default constructor, which is more specific than the
+    # validating one below and would bypass it
+    SymmetricModel{M, T}(model::M, constraint::SymmetryConstraint{T}) where {M, T <: Real} =
+        new{M, T}(model, constraint)
 end
 
 function SymmetricModel(model, constraint::SymmetryConstraint{T}) where {T}
@@ -50,7 +55,29 @@ function SymmetricModel(model, constraint::SymmetryConstraint{T}) where {T}
         error("model must live on the full mesh of the symmetry constraint")
     n_bvectors(model) == constraint.nbvecs ||
         error("model stencil must carry the global b shell of the symmetry constraint")
+    _check_included_multiplets(model.included_states, constraint)
     return SymmetricModel{typeof(model), T}(model, constraint)
+end
+
+# The covariance projector mixes bands within each little-group multiplet, so
+# the included states must be a union of multiplets at every IBZ kpoint:
+# otherwise projecting a gauge refills the rows of the excluded states.
+function _check_included_multiplets(included::AbstractMatrix{Bool}, sc::SymmetryConstraint)
+    all(included) && return nothing
+    for iki in 1:sc.nk_ibz
+        inc = included[:, sc.ibz2fbz[iki]]
+        exc = .!inc
+        any(exc) || continue
+        for (d, _, _) in sc.projector[iki]
+            norm(d[inc, exc]) < 1.0e-5 * max(1, norm(d)) || throw(
+                ArgumentError(
+                    "included states cut a degenerate multiplet at IBZ kpoint $iki; " *
+                        "move the window or projectability boundary off the degeneracy",
+                ),
+            )
+        end
+    end
+    return nothing
 end
 
 # accessors forward to the inner full-mesh model; generic in the wrapped
@@ -75,6 +102,8 @@ overlaps_ibz(sm::SymmetricModel) = view(sm.model.overlaps, :, :, :, sm.constrain
 
 """Frozen-band mask restricted to the IBZ kpoints."""
 frozen_states_ibz(sm::SymmetricModel) = sm.model.frozen_states[:, sm.constraint.ibz2fbz]
+"""Included-state mask restricted to the IBZ kpoints."""
+included_states_ibz(sm::SymmetricModel) = sm.model.included_states[:, sm.constraint.ibz2fbz]
 
 """
     feasibility_report(sm::SymmetricModel; rtol = 1e-3)
@@ -222,7 +251,7 @@ end
 
 function initial_parameters(::SymmetricXYLayout, sm::SymmetricModel)
     frozen = frozen_states_ibz(sm)
-    xy = _xy_structure(frozen, n_wannier(sm))
+    xy = _xy_structure(frozen, n_wannier(sm), included_states_ibz(sm))
     return _initial_xy_parameters(_initial_U_ibz(sm), frozen, xy)
 end
 
@@ -242,7 +271,7 @@ end
 
 function finalize_result(::SymmetricXYLayout, x, sm::SymmetricModel)
     sc = sm.constraint
-    xy = _xy_structure(frozen_states_ibz(sm), sc.nwann)
+    xy = _xy_structure(frozen_states_ibz(sm), sc.nwann, included_states_ibz(sm))
     T = eltype(x)
     X = zeros(T, sc.nwann, sc.nwann, sc.nk_ibz)
     Y = zeros(T, sc.nbands, sc.nwann, sc.nk_ibz)
@@ -254,7 +283,7 @@ function finalize_result(::SymmetricXYLayout, x, sm::SymmetricModel)
 end
 
 function manifold(::SymmetricXYLayout, sm::SymmetricModel)
-    return XYManifold(_xy_structure(frozen_states_ibz(sm), n_wannier(sm)))
+    return XYManifold(_xy_structure(frozen_states_ibz(sm), n_wannier(sm), included_states_ibz(sm)))
 end
 
 # -----------------------------------------------------------------------------
@@ -282,7 +311,11 @@ struct SchurLayout{T <: Real} <: Layout
 end
 
 SchurLayout(sm::SymmetricModel; rtol::Real = 1.0e-3) =
-    SchurLayout(schur_basis(sm.constraint, frozen_states_ibz(sm); rtol))
+    SchurLayout(
+    schur_basis(
+        sm.constraint, frozen_states_ibz(sm); rtol, included_ibz = included_states_ibz(sm)
+    )
+)
 
 Base.show(io::IO, layout::SchurLayout) =
     print(io, "SchurLayout(", layout.basis.nx, " parameters)")
@@ -354,7 +387,9 @@ function allocate_workspace(
         ::Union{Variance, CenteredVariance}, sm::SymmetricModel,
         ::SymmetricXYLayout, ::IBZFactorizedEvaluation; backend = CPU(),
     )
-    return SymmetricTransportWorkspace(sm.model.eigenvalues, sm.model.frozen_states, sm.constraint)
+    return SymmetricTransportWorkspace(
+        sm.model.eigenvalues, sm.model.frozen_states, sm.constraint, sm.model.included_states
+    )
 end
 
 function allocate_workspace(

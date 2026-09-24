@@ -19,8 +19,8 @@ Wannier.jl separates *physics data* from *optimization machinery*.
 │  overlaps              │        │   evaluation                     │
 │  gauges                │        │   workspace :: Workspace         │
 │  eigenvalues           │        └────────────────┬─────────────────┘
-│  frozen_states          │        ┌────────────────▼─────────────────┐
-│  entangled_bands       │        │ solve(problem, solver)           │
+│  frozen_states         │        ┌────────────────▼─────────────────┐
+│  included_states       │        │ solve(problem, solver)           │
 └────────────────────────┘        │   initial parameters → optimize  │
                                   │   assemble → fg! → pullback      │
                                   │   solver :: AbstractLocalization…│
@@ -51,7 +51,7 @@ nested vectors of matrices:
 | `gauges` | `Array{Complex{T},3}` | `n_bands × n_wannier × n_kpoints` |
 | `eigenvalues` | `Matrix{T}` | `n_bands × n_kpoints` (eV) |
 | `frozen_states` | `BitMatrix` | `n_bands × n_kpoints` |
-| `entangled_bands` | `BitMatrix` | `n_bands × n_kpoints` |
+| `included_states` | `BitMatrix` | `n_bands × n_kpoints`, ⊇ `frozen_states` |
 
 Dense storage keeps hot kernels cache-friendly, lets them take slices with
 `@view overlaps[:, :, ib, ik]`, and leaves the door open for batched and
@@ -75,7 +75,7 @@ real_lattice(model)     reciprocal_lattice(model)
 ```
 
 Genuine fields (`model.overlaps`, `model.gauges`, `model.eigenvalues`,
-`model.frozen_states`, `model.entangled_bands`) are still reached with dot
+`model.frozen_states`, `model.included_states`) are still reached with dot
 syntax. The list of accessors is the constant `Wannier.MODEL_ACCESSORS`; the
 wrappers `SpinModel` and `SymmetricModel` forward the whole list to their inner
 `Model` in one loop, so code written against the accessors works unchanged for

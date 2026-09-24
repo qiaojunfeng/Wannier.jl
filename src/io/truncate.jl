@@ -153,7 +153,7 @@ function truncate(
         U = lowdin_orthonormalize(U)
     end
     frozen_states = model.frozen_states[keep_bands, :]
-    entanged_bands = model.entangled_bands[keep_bands, :]
+    included_states = model.included_states[keep_bands, :]
 
     model2 = Model(
         model.crystal,
@@ -162,7 +162,7 @@ function truncate(
         U,
         E,
         frozen_states,
-        entanged_bands,
+        included_states,
     )
     return model2
 end

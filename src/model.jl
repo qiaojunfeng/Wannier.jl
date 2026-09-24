@@ -53,10 +53,25 @@ struct Model{T <: Real}
     during the disentanglement procedure."""
     frozen_states::BitMatrix
 
-    """mask for bands taking part in disentanglement. `n_bands × n_kpoints` BitMatrix.
-    If `true` the state at that band index and kpoint participates in the
-    disentanglement procedure."""
-    entangled_bands::BitMatrix
+    """mask of the states that may enter the disentangled subspace,
+    `n_bands × n_kpoints` BitMatrix, a superset of `frozen_states`. States
+    outside it are excluded from disentanglement, as the Wannier90 outer
+    window (`dis_win_min`/`dis_win_max`) or its projectability criterion
+    (`dis_proj_min`) do. See [`get_included_states`](@ref)."""
+    included_states::BitMatrix
+
+    # An inner constructor suppresses the default positional one, which would
+    # otherwise bypass the validating outer constructor below whenever the
+    # argument types match the field types exactly.
+    function Model{T}(
+            crystal::Crystal{T}, kstencil::KSpaceStencil{T},
+            overlaps::Array{Complex{T}, 4}, gauges::Array{Complex{T}, 3},
+            eigenvalues::Matrix{T}, frozen_states::BitMatrix, included_states::BitMatrix,
+        ) where {T <: Real}
+        return new{T}(
+            crystal, kstencil, overlaps, gauges, eigenvalues, frozen_states, included_states
+        )
+    end
 end
 
 function Model(
@@ -66,7 +81,7 @@ function Model(
         gauges::AbstractArray{<:Complex, 3},
         eigenvalues::AbstractMatrix{<:Real},
         frozen_states::AbstractMatrix{Bool},
-        entangled_bands::AbstractMatrix{Bool} = default_entangled_bands(gauges),
+        included_states::AbstractMatrix{Bool} = trues(size(frozen_states)),
     )
     nkpts = n_kpoints(kstencil)
     nbvecs = n_bvectors(kstencil)
@@ -76,7 +91,6 @@ function Model(
     @assert size(gauges, 3) == nkpts "gauges has wrong number of kpoints"
     @assert size(eigenvalues, 2) == nkpts "eigenvalues has wrong number of kpoints"
     @assert size(frozen_states, 2) == nkpts "frozen_states has wrong number of kpoints"
-    @assert size(entangled_bands, 2) == nkpts "entangled_bands has wrong number of kpoints"
 
     nbands = size(overlaps, 1)
     nwann = size(gauges, 2)
@@ -85,7 +99,6 @@ function Model(
     @assert size(gauges, 1) == nbands "gauges has wrong number of bands"
     @assert size(eigenvalues, 1) == nbands "eigenvalues has wrong number of bands"
     @assert size(frozen_states, 1) == nbands "frozen_states has wrong number of bands"
-    @assert size(entangled_bands, 1) == nbands "entangled_bands has wrong number of bands"
     for ik in 1:nkpts
         nfrozen = count(view(frozen_states, :, ik))
         nfrozen <= nwann || throw(
@@ -94,6 +107,7 @@ function Model(
             )
         )
     end
+    check_included_states(included_states, frozen_states, nwann)
 
     T = promote_type(eltype(crystal.lattice), real(eltype(overlaps)), real(eltype(gauges)))
     CT = Complex{T}
@@ -105,7 +119,7 @@ function Model(
         Array{CT, 3}(gauges),
         Matrix{T}(eigenvalues),
         BitMatrix(frozen_states),
-        BitMatrix(entangled_bands),
+        BitMatrix(included_states),
     )
 end
 
@@ -125,6 +139,7 @@ function Model(
         gauges::AbstractArray{<:Complex, 3} = model.gauges,
         eigenvalues::AbstractMatrix{<:Real} = model.eigenvalues,
         frozen_states::AbstractMatrix{Bool} = model.frozen_states,
+        included_states::AbstractMatrix{Bool} = model.included_states,
     )
     return Model(
         model.crystal,
@@ -133,6 +148,7 @@ function Model(
         gauges,
         eigenvalues,
         frozen_states,
+        included_states,
     )
 end
 

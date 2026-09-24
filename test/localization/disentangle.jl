@@ -172,3 +172,139 @@ end
         atol = 1.0e-7,
     )
 end
+
+@testitem "compact XY with excluded states" begin
+    using LinearAlgebra
+    using Random
+
+    rng = MersenneTwister(4321)
+    nbands, nwann, nkpts = 7, 3, 3
+    frozen = falses(nbands, nkpts)
+    included = trues(nbands, nkpts)
+    frozen[1, 1] = true
+    included[[4, 7], 1] .= false           # excluded in the middle and at the top
+    frozen[[2, 5], 2] .= true
+    included[[1, 6], 2] .= false
+    frozen[1:2, 3] .= true                   # nothing excluded: contiguous fast path
+    xy = Wannier._xy_structure(frozen, nwann, included)
+
+    @test [b.frozen_first for b in xy.blocks] == [false, false, true]
+    for (ik, block) in enumerate(xy.blocks)
+        @test block.nonfrozen == findall(included[:, ik] .& .!frozen[:, ik])
+    end
+    @test xy.nparameters == sum(
+        nwann^2 + count(included[:, ik] .& .!frozen[:, ik]) * (nwann - count(frozen[:, ik]))
+            for ik in 1:nkpts
+    )
+
+    x = zeros(ComplexF64, xy.nparameters)
+    for block in xy.blocks
+        X = reshape(view(x, block.x_range), nwann, nwann)
+        X .= Matrix(qr(randn(rng, ComplexF64, nwann, nwann)).Q)
+        nactive = nwann - length(block.frozen)
+        Y = reshape(view(x, block.y_range), length(block.nonfrozen), nactive)
+        Y .= Matrix(qr(randn(rng, ComplexF64, length(block.nonfrozen), nactive)).Q)[:, 1:nactive]
+    end
+
+    X = zeros(ComplexF64, nwann, nwann, nkpts)
+    Y = zeros(ComplexF64, nbands, nwann, nkpts)
+    U = fill(ComplexF64(NaN), nbands, nwann, nkpts)   # stale values must be overwritten
+    Wannier._initialize_compact_y!(Y, xy)
+    Wannier.assemble_gauge!(U, X, Y, x, xy)
+    for ik in 1:nkpts
+        @test all(iszero, U[.!included[:, ik], :, ik])
+        @test U[:, :, ik]' * U[:, :, ik] ≈ I
+    end
+
+    GU = randn(rng, ComplexF64, size(U))
+    g = similar(x)
+    Wannier.pullback_gradient!(g, GU, X, Y, xy)
+    dx = randn(rng, ComplexF64, length(x))
+    dx ./= norm(dx)
+    function linear_form(z)
+        Xz, Yz, Uz = similar(X), similar(Y), similar(U)
+        Wannier._initialize_compact_y!(Yz, xy)
+        Wannier.assemble_gauge!(Uz, Xz, Yz, z, xy)
+        return 2 * real(sum(conj.(GU) .* Uz))
+    end
+    ε = 1.0e-6
+    fd = (linear_form(x .+ ε .* dx) - linear_form(x .- ε .* dx)) / (2ε)
+    @test isapprox(fd, 2 * real(sum(conj.(g) .* dx)); rtol = 1.0e-8)
+
+    # the initial factorization projects the excluded states out
+    U0 = randn(rng, ComplexF64, nbands, nwann, nkpts)
+    x0 = Wannier._initial_xy_parameters(U0, frozen, xy)
+    Wannier.assemble_gauge!(U, X, Y, x0, xy)
+    for ik in 1:nkpts
+        @test all(iszero, U[.!included[:, ik], :, ik])
+        f = frozen[:, ik]
+        @test U[f, :, ik] * U[f, :, ik]' ≈ I
+    end
+end
+
+@testitem "outer window" begin
+    using LinearAlgebra
+    using NLSolversBase
+    using Wannier.Datasets
+
+    model = read_w90(dataset"graphene_coarse/graphene")
+    # dis_win_max = 19 eV of the win file includes every state
+    @test all(model.included_states)
+
+    # Wannier90 (lwindow of the chk) with dis_win_max = 8 eV on the same inputs
+    Wannier.set_included_win!(model, 8.0)
+    @test vec(count(model.included_states; dims = 1)) == [10, 8, 5, 8, 5, 8, 8, 8, 8]
+    @test all(model.included_states .| .!model.frozen_states)
+
+    layout = Wannier.XYLayout()
+    fg! = Wannier._optimizer_callback(Wannier.Problem(Wannier.Variance(), model, layout))
+    x = Wannier.initial_parameters(layout, model)
+    G = similar(x)
+    fg!(nothing, G, x)
+    d = OnceDifferentiable(z -> fg!(1.0, nothing, z), x, zero(real(eltype(x))))
+    @test isapprox(G, NLSolversBase.gradient!(d, x); atol = 1.0e-6)
+
+    U = localize(model; max_iter = 50)
+    @test isunitary(U; atol = 1.0e-8)
+    for ik in 1:n_kpoints(model)
+        @test all(iszero, U[.!model.included_states[:, ik], :, ik])
+        f = model.frozen_states[:, ik]
+        @test U[f, :, ik] * U[f, :, ik]' ≈ I
+    end
+
+    # truncation keeps the mask of the kept bands
+    truncated = Wannier.truncate(model, 1:12)
+    @test truncated.included_states == model.included_states[1:12, :]
+end
+
+@testitem "included states validation" begin
+    using Wannier.Datasets
+
+    model = read_w90(dataset"graphene_coarse/graphene")
+    nb, nk, nw = n_bands(model), n_kpoints(model), n_wannier(model)
+    frozen = model.frozen_states
+
+    # frozen states must be included
+    included = trues(nb, nk)
+    included[findfirst(frozen[:, 1]), 1] = false
+    @test_throws ArgumentError Wannier.check_included_states(included, frozen, nw)
+    @test_throws ArgumentError Wannier.Model(
+        model, model.kstencil, model.overlaps, model.gauges, model.eigenvalues, frozen, included,
+    )
+    # at least n_wann states per kpoint
+    included = trues(nb, nk)
+    included[(nw):end, 2] .= false
+    @test_throws ArgumentError Wannier.check_included_states(included, falses(nb, nk), nw)
+    @test_throws DimensionMismatch Wannier.check_included_states(trues(nb, nk - 1), frozen, nw)
+
+    # an outer window below the frozen states is rejected, and leaves the model intact
+    @test_throws ArgumentError Wannier.set_included_win!(model, -10.0)
+    @test all(model.included_states)
+    Wannier.set_included_win!(model, 8.0)
+    # frozen states between 8 and 10 eV lie outside the outer window
+    @test_throws ArgumentError Wannier.set_frozen_win!(model, 10.0, 8.01)
+
+    # projectability selection
+    included = Wannier.get_included_proj(model.eigenvalues, model.gauges, 0.1)
+    @test included == (Wannier.total_projectability(model.gauges) .>= 0.1)
+end

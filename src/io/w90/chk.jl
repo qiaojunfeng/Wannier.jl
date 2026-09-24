@@ -81,7 +81,7 @@ function write_chk(
         checkpoint,
         have_disentangled,
         Ω.ΩI,
-        model.entangled_bands,
+        model.included_states,
         Udis,
         Uml,
         overlaps,
@@ -131,7 +131,8 @@ function Model(chk::WannierIO.Chk; kmesh_tol = default_w90_kmesh_tol())
         "its default value."
     @assert n_bvectors(kstencil) == chk.n_bvecs "n_bvecs different from chk file"
 
-    frozen_states = falses(chk.n_bands, chk.n_kpts)
+    # the model lives in the Wannier gauge, with n_wann states per kpoint
+    frozen_states = falses(chk.n_wann, chk.n_kpts)
     @warn "chk file does not contain info on frozen bands, set all to false"
 
     # the M in chk is already rotated by the U matrix

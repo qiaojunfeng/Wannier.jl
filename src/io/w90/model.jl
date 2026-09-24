@@ -94,8 +94,12 @@ function read_w90(
         else
             frozen_states = get_frozen_states(eigenvalues, dis_froz_max, dis_froz_min)
         end
+        included_states = get_included_states(
+            eigenvalues, get(win, "dis_win_max", Inf), get(win, "dis_win_min", -Inf)
+        )
     else
         frozen_states = falses(nbands, nkpts)
+        included_states = trues(nbands, nkpts)
     end
 
     return Model(
@@ -105,6 +109,7 @@ function read_w90(
         gauges,
         eigenvalues,
         frozen_states,
+        included_states,
     )
 end
 

@@ -88,3 +88,46 @@ end
         model.crystal, model.kstencil, model.overlaps, model.gauges, model.eigenvalues, ok
     ) isa Wannier.Model
 end
+
+@testitem "included states on the IBZ" begin
+    using Wannier.Datasets
+
+    mktempdir() do directory
+        prefix = joinpath(directory, "Si2")
+        for (extension, source) in Dict(
+                "nnkp" => dataset"Si2_hse/outputs/Si2.nnkp", "isym" => dataset"Si2_hse/Si2.isym",
+                "ieig" => dataset"Si2_hse/Si2.ieig", "immn" => dataset"Si2_hse/Si2.immn",
+                "iamn" => dataset"Si2_hse/Si2.iamn", "win" => dataset"Si2_hse/Si2.win",
+            )
+            symlink(source, "$prefix.$extension")
+        end
+        sm = read_w90_ibz(prefix; frozen_state_indices = 1:4)
+        model, sc = sm.model, sm.constraint
+        E = model.eigenvalues
+        nb, nw = n_bands(model), n_wannier(model)
+        with_mask(included) = Wannier.Model(
+            model, model.kstencil, model.overlaps, model.gauges, E, model.frozen_states, included,
+        )
+
+        # excluding one state of a degenerate multiplet at an IBZ kpoint is rejected
+        ik = sc.ibz2fbz[1]
+        ib = findfirst(i -> i > 4 && abs(E[i, ik] - E[i + 1, ik]) < 1.0e-4, 1:(nb - 1))
+        included = trues(nb, n_kpoints(model))
+        included[ib + 1, ik] = false
+        @test_throws ArgumentError Wannier.SymmetricModel(with_mask(included), sc)
+
+        # excluding whole multiplets is accepted, and the gauge keeps them empty
+        included = trues(nb, n_kpoints(model))
+        for k in axes(E, 2)
+            # the highest gap above the Wannier count: exclude every state above it
+            top = findlast(i -> i >= nw && E[i + 1, k] - E[i, k] > 1.0e-3, 1:(nb - 1))
+            isnothing(top) || (included[(top + 1):nb, k] .= false)
+        end
+        @test !all(included)
+        sm2 = Wannier.SymmetricModel(with_mask(included), sc)
+        layout = Wannier.SymmetricXYLayout()
+        U_fbz, U_ibz = Wannier.finalize_result(layout, Wannier.initial_parameters(layout, sm2), sm2)
+        inc_ibz = Wannier.included_states_ibz(sm2)
+        @test all(k -> all(iszero, U_ibz[.!inc_ibz[:, k], :, k]), axes(U_ibz, 3))
+    end
+end

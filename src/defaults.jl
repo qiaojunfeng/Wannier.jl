@@ -36,21 +36,6 @@ See [`sort_bvectors`](@ref).
 """
 default_w90_bvectors_sort_supercell_atol() = 1.0e-8
 
-"""
-    default_entangled_bands(nkpoints, nbands)
-
-Default entangled bands, i.e., all participating in disentanglement.
-"""
-function default_entangled_bands end
-
-function default_entangled_bands(nkpoints::Integer, nbands::Integer)
-    return trues(nbands, nkpoints)
-end
-
-function default_entangled_bands(gauges::AbstractArray{<:Any, 3})
-    return trues(size(gauges, 1), size(gauges, 3))
-end
-
 """Wannier90's default number of kpoints along the 1st segment of kpath."""
 default_w90_kpath_num_points() = 100
 

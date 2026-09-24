@@ -56,7 +56,7 @@ end
     @test kgrid(model) == chk.kgrid
     @test kpoints(model) ≈ chk.kpoints
     @test true == chk.have_disentangled
-    @test model.entangled_bands == chk.dis_bands
+    @test model.included_states == chk.dis_bands
     # the Hamiltonian rotated by Udis must be diagonal, according to W90 convention
     H = transform_gauge(model.eigenvalues, WannierIO.gauge_matrices_dis(chk))
     # this is too strict, even

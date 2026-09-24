@@ -673,7 +673,7 @@ function SymmetricFullMeshWorkspace(model::Model, sc::SymmetryConstraint{T}) whe
     X_ibz = zeros(Complex{T}, nw, nw, sc.nk_ibz)
     Y_ibz = zeros(Complex{T}, nb, nw, sc.nk_ibz)
     frozen_ibz = model.frozen_states[:, sc.ibz2fbz]
-    xy = _xy_structure(frozen_ibz, nw)
+    xy = _xy_structure(frozen_ibz, nw, model.included_states[:, sc.ibz2fbz])
     _initialize_compact_y!(Y_ibz, xy)
     return SymmetricFullMeshWorkspace(full, U_ibz, G_ibz, X_ibz, Y_ibz, frozen_ibz, xy)
 end
@@ -748,13 +748,14 @@ end
 _smallest_diagonal_overlap(ws::SymmetricTransportWorkspace) = minimum(abs, ws.tdiag)
 
 function SymmetricTransportWorkspace(
-        eig::AbstractMatrix, frozen_states::AbstractMatrix{Bool}, sc::SymmetryConstraint{T}
+        eig::AbstractMatrix, frozen_states::AbstractMatrix{Bool}, sc::SymmetryConstraint{T},
+        included_states::AbstractMatrix{Bool} = trues(size(frozen_states)),
     ) where {T}
     nb, nw, nki, nkf, nbv = sc.nbands, sc.nwann, sc.nk_ibz, sc.nk_fbz, sc.nbvecs
     size(eig, 1) == nb || error("eig has wrong number of bands")
     CT = Complex{T}
     frozen_ibz = BitMatrix(frozen_states[:, sc.ibz2fbz])
-    xy = _xy_structure(frozen_ibz, nw)
+    xy = _xy_structure(frozen_ibz, nw, included_states[:, sc.ibz2fbz])
     Y_ibz = zeros(CT, nb, nw, nki)
     _initialize_compact_y!(Y_ibz, xy)
     return SymmetricTransportWorkspace(
@@ -1450,7 +1451,7 @@ end
 # representation. Frozen band copies are stored first in `Qb`.
 function _schur_classes(
         sc::SymmetryConstraint{T}, frozen_ibz::AbstractMatrix{Bool}, iki::Int, rng;
-        rtol::Real = 1.0e-3
+        rtol::Real = 1.0e-3, included_ibz::AbstractMatrix{Bool} = trues(size(frozen_ibz)),
     ) where {T}
     CT = Complex{T}
     nb = sc.nbands
@@ -1461,7 +1462,8 @@ function _schur_classes(
     Wo = [Matrix(entries[i][2])' for i in uidx]
     db = [Matrix(entries[i][1]) for i in uidx]
 
-    ok = sc.covariant_bands[iki]
+    # excluded states are dropped like the symmetry-broken ones
+    ok = sc.covariant_bands[iki] .& view(included_ibz, :, iki)
     f = frozen_ibz[:, iki] .& ok
     r = ok .& .!f
     # the frozen subspace must be invariant (energy blocks)
@@ -1628,7 +1630,8 @@ magnetic classification or omitted frozen states cause an error; no coset
 average is applied to the assembled gauge.
 """
 function schur_basis(
-        sc::SymmetryConstraint{T}, frozen_ibz::AbstractMatrix{Bool}; rtol::Real = 1.0e-3
+        sc::SymmetryConstraint{T}, frozen_ibz::AbstractMatrix{Bool}; rtol::Real = 1.0e-3,
+        included_ibz::AbstractMatrix{Bool} = trues(size(frozen_ibz)),
     ) where {T}
     CT = Complex{T}
     rng = MersenneTwister(20260819)
@@ -1637,7 +1640,7 @@ function schur_basis(
     blocks = Vector{Vector{SchurBlock{T}}}(undef, sc.nk_ibz)
 
     for iki in 1:sc.nk_ibz
-        classes, _ = _schur_classes(sc, frozen_ibz, iki, rng; rtol)
+        classes, _ = _schur_classes(sc, frozen_ibz, iki, rng; rtol, included_ibz)
         entries = sc.projector[iki]
         aidx = findall(e -> e[3], entries)
 
