@@ -68,8 +68,6 @@ visualizer, e.g., `vesta`, to have a look at the WFs!
     visualize them again.
 =#
 
-using JSServe  # hide
-Page(; exportable = true, offline = true)  # hide
 #=
 We also provide a simple plotting package
 [`WannierPlots.jl`](https://github.com/qiaojunfeng/WannierPlots.jl)

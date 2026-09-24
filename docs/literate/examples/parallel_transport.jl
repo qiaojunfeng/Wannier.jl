@@ -233,8 +233,6 @@ write_realspace_wf("wjl", model_top; n_supercells = [3, 3, 2], unkdir = "truncat
 # and visualize with your favorite tool.
 
 # As a reference, here is the real space WFs visualized with [`WannierPlots.jl`].
-using JSServe  # hide
-Page(; exportable = true, offline = true)  # hide
 # First, load the plotting packages
 using WGLMakie
 set_theme!(; resolution = (800, 800))

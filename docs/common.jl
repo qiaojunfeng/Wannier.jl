@@ -48,3 +48,22 @@ function add_badges(str)
     insert!(splitted, idx + 3, "#md #")
     return join(splitted, "\n")
 end
+
+# WGLMakie figures in the static pages: Bonito, WGLMakie's web layer, writes the
+# data and JS bundle of every figure into a folder and links them relative to
+# the page. With the default `workdir = :build` an example of
+# `src/examples/<name>.md` runs in `build/examples/`, while the page is served
+# from `build/examples/<name>/` (pretty URLs), so the folder must be set to the
+# latter before the first figure; without it the figures are blank. The line is
+# hidden and only added to the Documenter markdown, not to notebooks/scripts.
+function add_bonito_page(str, name)
+    lines = split(str, "\n")
+    out = String[]
+    for line in lines
+        push!(out, line)
+        if occursin(r"^using WGLMakie\b", line)
+            push!(out, "WGLMakie.Bonito.Page(current_page_dir = joinpath(pwd(), \"$name\"))  # hide")
+        end
+    end
+    return join(out, "\n")
+end
