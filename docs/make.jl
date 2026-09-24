@@ -35,7 +35,6 @@ EXAMPLES = [
     "Band representations: ranking equivalent targets (Ge4Ru4)" => "examples/tqc_ge4ru4_ranking.md",
     # "Spin texture" => "examples/spin_texture.md",
     # "Cooptimize spin-polarized WFs" => "examples/10-coopt.md",
-    "Tips & code snippets" => "snippets/nearest_neighbors.md",
 ]
 
 # Delete previous examples to do a clean build.

@@ -78,8 +78,9 @@ end
 !!! tip
 
     Here we are using four bond-centered ``s`` orbitals as initial projections,
-    see [Compute bond centers of silicon](@ref) section for a code snippet
-    on how to compute the bond center coordinates.
+    see [Localization with center penalty](@ref) in the
+    [Constraining Wannier function centers](@ref) tutorial for how to compute
+    the bond center coordinates.
 
 ## Model construction
 

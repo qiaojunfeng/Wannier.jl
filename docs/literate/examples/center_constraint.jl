@@ -55,20 +55,24 @@ spread(model, U)
 #=
 ## Localization with center penalty
 
-As has been done in the [1. Maximal localization of isolated manifold](@ref)
-tutorial, we can use the [`find_nearests`](@ref) function to find the bond
-centers. Here we just hard-code the eight targets (Cartesian, Å):
+The bond centers are the midpoints between the 1st Si atom and its four
+nearest neighbors, i.e. periodic images of the 2nd atom. [`find_neighbors`](@ref)
+returns the atom itself first, so we ask for 5 neighbors and drop the 1st,
 =#
-r0 = [
-    Vec3(0.67882, -0.67882, -0.67882),
-    Vec3(-0.67882, -0.67882, 0.67882),
-    Vec3(-0.67882, 0.67882, -0.67882),
-    Vec3(0.67882, 0.67882, 0.67882),
-    Vec3(0.67882, -0.67882, -0.67882),
-    Vec3(-0.67882, -0.67882, 0.67882),
-    Vec3(-0.67882, 0.67882, -0.67882),
-    Vec3(0.67882, 0.67882, 0.67882),
-]
+(; lattice, atom_positions) = model.crystal
+distances, indices, translations = find_neighbors(atom_positions[1], 5, lattice, atom_positions)
+# the four neighbors all sit at the Si--Si bond length (Å),
+distances[2:5]
+# and the bond centers are the midpoints, in Cartesian coordinates (Å),
+bond_centers = map(zip(indices[2:5], translations[2:5])) do (i, t)
+    Vec3(lattice * (atom_positions[1] + atom_positions[i] + t) / 2)
+end
+
+#=
+We target each bond center with two WFs, the bonding and the anti-bonding
+combination,
+=#
+r0 = [bond_centers; bond_centers]
 
 #=
 We use `1.0` as the Lagrange multiplier,
