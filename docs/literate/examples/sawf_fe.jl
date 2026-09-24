@@ -257,7 +257,7 @@ defect for the worst operation, logarithmic, on one shared color scale. The
 MLWF defect is of the size of the curvature; the closed SAWF defect is at
 floating-point precision.
 =#
-using WGLMakie
+using CairoMakie
 
 grid(values) = reshape(values, N, N)
 fig = Figure(; size = (1050, 640))

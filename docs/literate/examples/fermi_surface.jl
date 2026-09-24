@@ -21,7 +21,7 @@ the copper and then compute the Fermi surface.
 using WannierIO
 using Wannier
 using Wannier.Datasets
-using WGLMakie
+using CairoMakie
 
 #=
 !!! tip

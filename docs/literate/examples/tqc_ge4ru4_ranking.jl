@@ -302,7 +302,7 @@ end
 The constrained spreads of the four targets on both meshes; crosses mark the
 runs that stopped on a vanishing overlap, dashed lines the MLWF minimum.
 =#
-using WGLMakie
+using CairoMakie
 
 fig = Figure(; size = (720, 400))
 ax = Axis(

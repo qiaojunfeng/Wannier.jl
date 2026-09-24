@@ -219,7 +219,7 @@ end
 Spread against mesh size for the two feasible targets, and the hopping decay
 on the ``9^3`` mesh.
 =#
-using WGLMakie
+using CairoMakie
 
 fig = Figure(; size = (900, 380))
 ax = Axis(fig[1, 1]; xlabel = "mesh N (N³ k-points)", ylabel = "Ω (Å²)", title = "constrained spread")

@@ -44,7 +44,7 @@ using WannierIO
 using Wannier
 using Wannier.Datasets
 using QuantumEspressoIO
-using WGLMakie
+using CairoMakie
 
 #=
 ## Plot QE band structure

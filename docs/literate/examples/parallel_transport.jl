@@ -234,15 +234,14 @@ write_realspace_wf("wjl", model_top; n_supercells = [3, 3, 2], unkdir = "truncat
 
 # As a reference, here is the real space WFs visualized with [`WannierPlots.jl`].
 # First, load the plotting packages
-using WGLMakie
-set_theme!(; resolution = (800, 800))
+using CairoMakie
 using WannierPlots
 #=
 !!! tip
 
-    Here we want to show the WFs in this web page, so we first load `WGLMakie`.
-    When you use the `WannierPlots` package in REPL, you can first load `GLMakie`,
-    then the WFs will be shown in a standalone window.
+    This page shows a static image rendered by `CairoMakie`. When you use the
+    `WannierPlots` package in the REPL, load `GLMakie` instead to rotate and
+    zoom the WFs in a standalone window.
 =#
 # Read the 1st WF
 xsf = read_xsf("wjl_00001.xsf");

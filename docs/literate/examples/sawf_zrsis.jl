@@ -268,7 +268,7 @@ Bands along the path around the Fermi level, DFT against the closed SAWF
 interpolant, and the quartet widths of the three workflows on a logarithmic
 scale.
 =#
-using WGLMakie
+using CairoMakie
 
 to_vectors(E) = [E[:, ik] .- E_F for ik in axes(E, 2)]
 fig = Figure(; size = (1000, 420))

@@ -212,7 +212,7 @@ Constrained spread against mesh size for the three ``\Theta``-only rows and
 the trivial ``C_{3v} \times \Theta`` row, with the MLWF value of the
 topological phase as a reference line.
 =#
-using WGLMakie
+using CairoMakie
 
 fig = Figure(; size = (700, 420))
 ax = Axis(fig[1, 1]; xlabel = "mesh N (N × N k-points)", ylabel = "Ω (a²)")

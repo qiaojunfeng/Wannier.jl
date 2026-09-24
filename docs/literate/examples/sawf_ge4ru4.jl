@@ -244,7 +244,7 @@ logarithmic scale, the three SAWF paths follow one curve and the full-mesh
 MLWF another, slightly lower one: the constrained problem has fewer
 directions to relax along.
 =#
-using WGLMakie
+using CairoMakie
 
 Ω_converged = converged[2, 2]
 fig = Figure(; size = (700, 420))

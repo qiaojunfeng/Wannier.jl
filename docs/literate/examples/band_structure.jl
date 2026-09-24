@@ -109,7 +109,7 @@ Instead of saving, you can also plot the band structure using the
 [`Wannier.get_bandplot`](@ref) function, which is activated by loading any
 Makie backend:
 =#
-using WGLMakie
+using CairoMakie
 
 # then plot the band structure by
 fig, ax, plt = Wannier.get_bandplot(kpath, E; fermi_energy = win["fermi_energy"])

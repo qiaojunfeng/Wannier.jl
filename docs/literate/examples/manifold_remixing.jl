@@ -63,7 +63,7 @@ conduction manifolds without human intervention.
 # Load the package
 using Wannier
 using Wannier.Datasets
-using WGLMakie
+using CairoMakie
 
 #=
 ## Model construction

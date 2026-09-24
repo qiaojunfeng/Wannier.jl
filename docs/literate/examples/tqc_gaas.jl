@@ -355,7 +355,7 @@ Constrained spreads of the four ``sp^3`` targets and of the mixed target on
 both meshes, against the MLWF bond orbitals. The stopped `4d` run on
 ``4^3`` is marked with a cross.
 =#
-using WGLMakie
+using CairoMakie
 
 fig = Figure(; size = (860, 400))
 ax = Axis(

@@ -32,8 +32,7 @@ for file in src_files
     outdir = splitdir(replace(file, LITERATE_SRCDIR => LITERATE_OUTDIR))[1]
 
     # generate markdown which will be executed by Documenter.jl
-    name = splitext(basename(file))[1]
-    Literate.markdown(file, outdir; preprocess = str -> add_bonito_page(add_badges(str), name))
+    Literate.markdown(file, outdir; preprocess = add_badges)
 
     # I skip the execution of the notebook, because
     # 1. it increases the build time

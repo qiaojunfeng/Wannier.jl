@@ -288,7 +288,7 @@ The figure shows the continuous part of the path, Γ–X–M–Γ–R–X: the D
 bands from the top of the O 2p group to the ``e_g`` bands, the interpolated
 ``t_{2g}`` bands on top, and the irrep labels at the special kpoints.
 =#
-using WGLMakie
+using CairoMakie
 
 continuous = 1:262
 kpath_plot = KPath(

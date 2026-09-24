@@ -271,7 +271,7 @@ around K, where the ordinary interpolants split the Dirac point and the
 closed SAWF interpolant does not. Energies are measured from the Dirac
 point of the closed SAWF bands.
 =#
-using WGLMakie
+using CairoMakie
 
 E_dirac = (bands.sawf[4, iK] + bands.sawf[5, iK]) / 2
 to_vectors(E) = [E[:, ik] .- E_dirac for ik in axes(E, 2)]

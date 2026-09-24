@@ -26,7 +26,7 @@ using Wannier
 using Wannier.Datasets
 using QuantumEspressoIO
 # For plotting band structures
-using WGLMakie
+using CairoMakie
 
 #=
 ## Model construction
