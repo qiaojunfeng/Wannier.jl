@@ -172,7 +172,7 @@ change, while Γ, which is invariant under the origin shift, keeps
 ``\Gamma_5^+``.
 =#
 v_origin = StandardSetting(
-    setting.space_group_number, setting.international_symbol, setting.transformation,
+    setting.spacegroup_number, setting.international_symbol, setting.transformation,
     zero(setting.origin_shift), setting.lattice, setting.atom_positions, setting.atom_species,
     ["1a", "1b", "3d", "3d", "3d"], setting.symprec,
 )

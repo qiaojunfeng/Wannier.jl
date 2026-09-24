@@ -77,7 +77,7 @@ function Wannier.decompose_band_representation(
         @warn "decomposing without the maximal kpoints $(join(irreps.missing_klabels, ", "))"
     end
     irreps.spinful && return _decompose_spinful(irreps, basis, max_solutions)
-    sgnum = irreps.setting.space_group_number
+    sgnum = irreps.setting.spacegroup_number
     brs = calc_bandreps(sgnum, Val(3); timereversal = irreps.time_reversal)
     rows, target = Tuple{Int, Int}[], Int[]
     for (ik, lgirs) in enumerate(Crystalline.irreps(first(brs).n))
@@ -116,12 +116,12 @@ option are skipped.
 """
 function _projection_representations(setting, ops, time_reversal)
     P, p = M3(setting.transformation), V3(setting.origin_shift)
-    sgnum = setting.space_group_number
+    sgnum = setting.spacegroup_number
     brs = calc_bandreps(sgnum, Val(3); timereversal = time_reversal)
     names = _site_irrep_labels(sgnum, brs, time_reversal)
     positions = Dict(label => τ0 for (label, τ0, _) in _maximal_positions(setting))
     out = Tuple{_InducedRep, Int, String, String, Int}[]
-    sg = _space_group(sgnum)
+    sg = _spacegroup(sgnum)
     for (j, b) in enumerate(brs)
         siteg = group(b.siteir)
         Rs = [Wannier._cartesian_rotation(_to_user(P, p, _seitz(g))[1], setting.lattice) for g in operations(siteg)]
@@ -142,7 +142,7 @@ end
 # labels of the elementary site coreps: dimension, a letter per Wyckoff
 # position in order of appearance, and the lowest spinor shell containing it
 function _elementary_labels(setting, ebrs)
-    brs = calc_bandreps(setting.space_group_number, Val(3); timereversal = true)
+    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = true)
     pglabel = Dict(_wyckoff_label(Crystalline.position(group(b.siteir))) => b.siteir.pglabel for b in brs)
     counts = Dict{Tuple{String, Int}, Int}()
     return map(ebrs) do e
@@ -166,7 +166,7 @@ function _decompose_spinful(irreps::MaximalKpointIrreps, basis::Symbol, max_solu
     target = Int[]
     # the labels are defined at the canonical star members k0 = Pᵀ kv
     P = M3(setting.transformation)
-    brs = calc_bandreps(setting.space_group_number, Val(3); timereversal = irreps.time_reversal)
+    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = irreps.time_reversal)
     canonical = Dict(
         klabel(first(lgirs)) => transpose(P) * V3(Crystalline.position(group(first(lgirs)))())
             for lgirs in Crystalline.irreps(first(brs).n)
@@ -189,7 +189,7 @@ function _decompose_spinful(irreps::MaximalKpointIrreps, basis::Symbol, max_solu
     solutions = _nonnegative_solutions(B, target, dims, irreps.dimension, max_solutions; upper = [c[5] for c in candidates])
     length(solutions) >= max_solutions && @warn "stopped at max_solutions = $max_solutions decompositions"
     sort!(solutions; by = c -> (count(>(0), c), sum(c), findall(>(0), c)))
-    sgnum = setting.space_group_number
+    sgnum = setting.spacegroup_number
     return map(solutions) do c
         terms = [
             BandRepresentationTerm(candidates[j][1].wyckoff, candidates[j][4], candidates[j][3], c[j], dims[j], candidates[j][2])

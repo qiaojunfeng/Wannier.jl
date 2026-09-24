@@ -186,10 +186,10 @@ function _label_kpoints(
         ArgumentError("spinful models are not supported: Crystalline has no double-group little-group irreps")
     )
     P, p = M3(setting.transformation), V3(setting.origin_shift)
-    sg = _space_group(setting.space_group_number)
+    sg = _spacegroup(setting.spacegroup_number)
     time_reversal = _time_reversal(symops)
     _check_symops(sg, P, p, symops)
-    manifolds = _kmanifolds(setting.space_group_number, time_reversal)
+    manifolds = _kmanifolds(setting.spacegroup_number, time_reversal)
     rotations = Tuple{Tuple{M3, V3}, M3}[]
     for op in sg
         g = _seitz(op)
@@ -207,7 +207,7 @@ function _label_kpoints(
         found = _match_kmanifold(manifolds, rotations, P, V3(k), length(hs), time_reversal)
         isnothing(found) && error(
             "kpoint $ik ($k) with a little group of order $(length(hs)) is on no k manifold of " *
-                "space group $(setting.space_group_number) in Crystalline's tables"
+                "space group $(setting.spacegroup_number) in Crystalline's tables"
         )
         manifold, g, αβγ, via_tr, M = found
         ops = [(M3(symops[i].W), V3(symops[i].v)) for i in hs]

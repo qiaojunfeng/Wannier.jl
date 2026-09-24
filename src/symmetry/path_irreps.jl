@@ -81,7 +81,7 @@ end
 function Base.show(io::IO, ::MIME"text/plain", r::PathIrreps)
     println(
         io, "PathIrreps: bands ", r.bands, " on ", length(r.kpoints), " kpoints, space group ",
-        r.setting.space_group_number, " (", r.setting.international_symbol, ")",
+        r.setting.spacegroup_number, " (", r.setting.international_symbol, ")",
         r.time_reversal ? ", time-reversal coreps" : ""
     )
     # runs of consecutive kpoints with the same manifold and label sequence

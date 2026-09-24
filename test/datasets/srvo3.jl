@@ -30,7 +30,7 @@
 end
 
 @testitem "SrVO3: standard setting and crystal-field splitting" setup = [SrVO3Data] begin
-    @test setting.space_group_number == 221
+    @test setting.spacegroup_number == 221
     # the normalizer choice with the atoms on the lowest letters: Sr 1a, V 1b
     @test setting.atom_species == ["V", "Sr", "O", "O", "O"]
     @test setting.atom_wyckoff == ["1b", "1a", "3c", "3c", "3c"]
@@ -84,7 +84,7 @@ end
 
     # the other normalizer setting (origin on V) relabels the same bands (1a|T₂g)
     v_origin = StandardSetting(
-        setting.space_group_number, setting.international_symbol, setting.transformation,
+        setting.spacegroup_number, setting.international_symbol, setting.transformation,
         zero(setting.origin_shift), setting.lattice, setting.atom_positions, setting.atom_species,
         ["1a", "1b", "3d", "3d", "3d"], setting.symprec,
     )

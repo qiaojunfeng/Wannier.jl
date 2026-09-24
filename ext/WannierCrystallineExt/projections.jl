@@ -197,7 +197,7 @@ function _find_site(setting::StandardSetting, site, wps)
     else
         labels = _wyckoff_label.(wps)
         site in labels || throw(
-            ArgumentError("space group $(setting.space_group_number) has no Wyckoff position $site; it has $(join(reverse(labels), ", "))")
+            ArgumentError("space group $(setting.spacegroup_number) has no Wyckoff position $site; it has $(join(reverse(labels), ", "))")
         )
         findfirst(==(site), setting.atom_wyckoff)
     end
@@ -227,9 +227,9 @@ end
 
 function Wannier.decompose_site_orbitals(setting::StandardSetting, site::Union{Integer, AbstractString}, l::Integer)
     0 <= l <= _MAX_L_HARMONICS || throw(ArgumentError("l = $l: real harmonics are supported for 0 ≤ l ≤ $_MAX_L_HARMONICS"))
-    sgnum = setting.space_group_number
+    sgnum = setting.spacegroup_number
     P, p, A = M3(setting.transformation), V3(setting.origin_shift), M3(setting.lattice)
-    sg = _space_group(sgnum)
+    sg = _spacegroup(sgnum)
     wps = wyckoffs(sgnum, Val(3))
     wp, x, center = _find_site(setting, site, wps)
     wyckoff = _wyckoff_label(wp)
@@ -264,13 +264,13 @@ The keys of the `orbitals` preferences are atom species or Wyckoff labels of
 positions no atom occupies; the values are angular momenta `0 ≤ l ≤ 3`.
 """
 function _orbital_preferences(orbitals::AbstractDict, setting::StandardSetting)
-    wyckoffs_sg = _wyckoff_label.(wyckoffs(setting.space_group_number, Val(3)))
+    wyckoffs_sg = _wyckoff_label.(wyckoffs(setting.spacegroup_number, Val(3)))
     preferences = Dict{String, Vector{Int}}()
     for (key, ls) in orbitals
         key = string(key)
         if !(key in setting.atom_species)
             key in wyckoffs_sg || throw(
-                ArgumentError("orbitals: $key is neither an atom species ($(join(unique(setting.atom_species), ", "))) nor a Wyckoff position of space group $(setting.space_group_number)")
+                ArgumentError("orbitals: $key is neither an atom species ($(join(unique(setting.atom_species), ", "))) nor a Wyckoff position of space group $(setting.spacegroup_number)")
             )
             occupants = unique(setting.atom_species[setting.atom_wyckoff .== key])
             isempty(occupants) || throw(
@@ -406,12 +406,12 @@ first), by best-first search over the choices of the terms; and whether more
 exist.
 """
 function _projection_options(combination::BandRepresentationCombination, setting::StandardSetting, orbitals, max_options)
-    sgnum = setting.space_group_number
-    combination.space_group_number == sgnum ||
-        throw(ArgumentError("the combination is for space group $(combination.space_group_number), the setting for $sgnum"))
+    sgnum = setting.spacegroup_number
+    combination.spacegroup_number == sgnum ||
+        throw(ArgumentError("the combination is for space group $(combination.spacegroup_number), the setting for $sgnum"))
     max_options >= 1 || throw(ArgumentError("max_options = $max_options must be positive"))
     preferences = _orbital_preferences(orbitals, setting)
-    sg = _space_group(sgnum)
+    sg = _spacegroup(sgnum)
     brs = calc_bandreps(sgnum, Val(3); timereversal = combination.time_reversal)
     # a spinful term (site irrep ⊗ ½) is realized by the orbitals of the
     # spinless site irrep, each as a Kramers pair of spinors
@@ -497,7 +497,7 @@ function _spinor_induction_check(combination::BandRepresentationCombination, set
     ops = _operations(_setting_symops(setting), setting.lattice)
     candidates = Dict(j => e for (e, j, _, _, _) in _projection_representations(setting, ops, combination.time_reversal))
     P = M3(setting.transformation)
-    brs = calc_bandreps(setting.space_group_number, Val(3); timereversal = combination.time_reversal)
+    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = combination.time_reversal)
     kpoints = map(Crystalline.irreps(first(brs).n)) do lgirs
         lg = group(first(lgirs))
         k = transpose(P) * V3(Crystalline.position(lg)())

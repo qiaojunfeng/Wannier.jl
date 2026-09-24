@@ -18,7 +18,7 @@ end
 
 @testitem "standard_setting: BCS setting of diamond Si" setup = [BandRepresentationSi] begin
     using Crystalline
-    @test setting.space_group_number == 227
+    @test setting.spacegroup_number == 227
     @test setting.international_symbol == "Fd-3m"
     # spglib puts the atoms on 8b even in origin choice 2; the normalizer moves them to 8a
     @test setting.atom_wyckoff == ["8a", "8a"]
@@ -137,7 +137,7 @@ end
     prefix = dataset"Ge4Ru4/Ge4Ru4"
     win = read_win(prefix * ".win")
     setting = standard_setting(win)
-    @test setting.space_group_number == 198
+    @test setting.spacegroup_number == 198
     @test all(==("4a"), setting.atom_wyckoff)
     isym = read_isym(prefix * ".isym")
     eigenvalues = read_eig(prefix * ".ieig")
@@ -175,7 +175,7 @@ end
     # kpoints, so the decomposition is refused unless explicitly allowed
     prefix = joinpath(dataset"ZrSiS_soc", "ZrSiS")
     setting = standard_setting(read_win(prefix * ".win"))
-    @test setting.space_group_number == 129
+    @test setting.spacegroup_number == 129
     isym, eig = read_isym(prefix * ".isym"), read_eig(prefix * ".ieig")
     # band 80, the last of the file, is half of a multiplet at Γ
     @test_throws ArgumentError maximal_kpoint_irreps(isym, eig, setting)
@@ -200,7 +200,7 @@ end
     # BCS spinful table in number and dimension at every maximal position
     for sgnum in (2, 47, 129, 139, 164, 166, 191, 194, 216, 227)
         setting = setting_for(sgnum)
-        @test setting.space_group_number == sgnum
+        @test setting.spacegroup_number == sgnum
         ops = ext._operations(ext._setting_symops(setting), setting.lattice)
         mine = Dict{String, Vector{Int}}()
         for e in ext._elementary_representations(setting, ops, true, true)
@@ -218,7 +218,7 @@ end
     using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
     prefix = joinpath(dataset"Bi2Se3_soc", "k6", "Bi2Se3")
     setting = standard_setting(read_win(prefix * ".win"))
-    @test setting.space_group_number == 166
+    @test setting.spacegroup_number == 166
     bands = maximal_kpoint_irreps(read_isym(prefix * ".isym"), read_eig(prefix * ".ieig"), setting)
     @test bands.spinful && bands.time_reversal && isempty(bands.missing_klabels)
     @test sort(bands.klabels) == sort(["Γ", "T", "L", "F"])
@@ -235,7 +235,7 @@ end
     root = joinpath(dataset"CsAu3S2_soc", "k6")
     load(target) = joinpath(root, target, "CsAu3S2")
     setting = standard_setting(read_win(load("frag_S_pz") * ".win"))
-    @test setting.space_group_number == 164
+    @test setting.spacegroup_number == 164
     irreps(target) = maximal_kpoint_irreps(read_isym(load(target) * ".isym"), read_eig(load(target) * ".ieig"), setting)
     differs(bands, target) = [
         k for (k, a) in zip(bands.klabels, bands.irreps)
@@ -278,7 +278,7 @@ end
         irreps = maximal_kpoint_irreps(isym, eig, setting)
         # a 2D model: the kz = π maximal kpoints are not on the N×N×1 mesh
         combinations = @test_logs (:warn,) decompose_band_representation(irreps; allow_missing_kpoints = true)
-        return setting.space_group_number, [string(c) for c in combinations]
+        return setting.spacegroup_number, [string(c) for c in combinations]
     end
     # C3v × Θ: trivial phase, a Kramers pair on the B sublattice
     @test decompositions(0.5, :B, :p3m1) == (156, ["(1b|2a(s½)) [2 bands]"])
@@ -294,7 +294,7 @@ end
     using Wannier, WannierIO, Crystalline, Spglib, LinearAlgebra
     positions = [[0, 0, 0], [0.5, 0.5, 0.5], [0.5, 0, 0], [0, 0.5, 0], [0, 0, 0.5]]
     setting = standard_setting(3.84 * Matrix(I, 3, 3), positions, ["V", "Sr", "O", "O", "O"])
-    @test setting.space_group_number == 221
+    @test setting.spacegroup_number == 221
     mrs(t) = [[o.m for o in c] for c in t.orbitals]
     content(d) = [(t.site_irrep, t.dimension, t.multiplicity) for t in d.terms]
 

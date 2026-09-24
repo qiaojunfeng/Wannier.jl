@@ -44,7 +44,7 @@ find_u(R), the sign choice pw2wannier90 writes to `.isym` files and uses for d.
 """
 function _setting_symops(setting::StandardSetting)
     P, p = M3(setting.transformation), V3(setting.origin_shift)
-    return map(_symops(_space_group(setting.space_group_number), P, p)) do op
+    return map(_symops(_spacegroup(setting.spacegroup_number), P, p)) do op
         R = Wannier._cartesian_rotation(op.W, setting.lattice)
         SymOp(op.comment, op.W, op.v, op.Wk, false, SMatrix{2, 2, ComplexF64, 4}(Wannier._spin_rotation(R)), op.isym, op.isym_inv)
     end
@@ -166,7 +166,7 @@ const _GENERIC_PARAMETERS = V3(0.1234, 0.2345, 0.3456)
 """Representative point (input setting) of each maximal Wyckoff position of the setting's group."""
 function _maximal_positions(setting::StandardSetting)
     P, p = M3(setting.transformation), V3(setting.origin_shift)
-    brs = calc_bandreps(setting.space_group_number, Val(3); timereversal = true)
+    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = true)
     positions = Tuple{String, V3, Int}[]
     for b in brs
         wp = Crystalline.position(group(b.siteir))

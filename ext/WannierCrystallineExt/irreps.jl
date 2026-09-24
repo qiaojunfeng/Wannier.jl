@@ -120,13 +120,13 @@ function Wannier.maximal_kpoint_irreps(
     )
     1 <= first(bands) <= last(bands) <= isym.n_bands || throw(ArgumentError("bands = $bands outside 1:$(isym.n_bands)"))
     P, p = M3(setting.transformation), V3(setting.origin_shift)
-    sg = _space_group(setting.space_group_number)
+    sg = _spacegroup(setting.spacegroup_number)
     time_reversal = _time_reversal(isym.symops)
     _check_symops(sg, P, p, isym.symops)
     mapping = WannierIO.build_mapping_ik_isym(
         isym.littlegroup_reps; nkpts_ibz = isym.nkpts_ibz, n_symops = isym.n_symops
     )
-    brs = calc_bandreps(setting.space_group_number, Val(3); timereversal = time_reversal)
+    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
     # spinful: no tabulated double-group irreps; label by the irreducible
     # characters of the numerically induced elementary band representations
     unitary = [ih for ih in eachindex(isym.symops) if !isym.symops[ih].time_reversal]
@@ -243,11 +243,11 @@ function Wannier.maximal_kpoint_irreps(
         time_reversal::Bool = true,
     )
     P, p = M3(setting.transformation), V3(setting.origin_shift)
-    sg = _space_group(setting.space_group_number)
+    sg = _spacegroup(setting.spacegroup_number)
     symops = _symops(sg, P, p)
     reps = Wannier.orbital_reps(projections, symops, setting.lattice)
     centers = [V3(o.center) for o in projections]
-    brs = calc_bandreps(setting.space_group_number, Val(3); timereversal = time_reversal)
+    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
     klabels, kpoints, irreps = String[], Wannier.Vec3{Float64}[], Vector{Pair{String, Int}}[]
     for lgirs in Crystalline.irreps(first(brs).n)
         lg = group(first(lgirs))
@@ -277,7 +277,7 @@ function Wannier.maximal_kpoint_irreps(
     symops = _setting_symops(setting)
     ops = _operations(symops, setting.lattice)
     ebrs = _elementary_representations(setting, ops, true, time_reversal)
-    brs = calc_bandreps(setting.space_group_number, Val(3); timereversal = time_reversal)
+    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
     klabels, kpoints, irreps = String[], Wannier.Vec3{Float64}[], Vector{Pair{String, Int}}[]
     for lgirs in Crystalline.irreps(first(brs).n)
         lg = group(first(lgirs))

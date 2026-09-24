@@ -494,14 +494,14 @@ function covariance_residual(U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryCon
 end
 
 """
-    constraint_residual(U_fbz, sc) -> (; little_group, full_mesh)
+    constraint_residual(U_fbz, sc) -> (; littlegroup, full_mesh)
 
-How far a full-mesh gauge is from the symmetry constraint. `little_group` is
+How far a full-mesh gauge is from the symmetry constraint. `littlegroup` is
 [`covariance_residual`](@ref) of its IBZ slices (the representatives at
 `sc.ibz2fbz`); `full_mesh` is `max_k ‖U(kf) − 𝒦_f[𝒫U(ki) Lmat(kf)]‖`, the
 defect between the gauge on the star members and the covariant reconstruction
 of its own representatives. Both are 0 for a symmetry-adapted gauge; an
-ordinary MLWF gauge typically has a small `little_group` and an O(1)
+ordinary MLWF gauge typically has a small `littlegroup` and an O(1)
 `full_mesh` residual.
 """
 function constraint_residual(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint)
@@ -509,11 +509,11 @@ function constraint_residual(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryCon
         throw(DimensionMismatch("constraint_residual expects a full-mesh gauge with $(sc.nk_fbz) kpoints"))
     representative = extract_ibz_gauges(U_fbz, sc)
     projected = project_covariant(representative, sc)
-    little_group = maximum(
+    littlegroup = maximum(
         norm(view(representative, :, :, ik) - view(projected, :, :, ik)) for ik in 1:sc.nk_ibz
     )
     full_mesh = reconstruction_residual(U_fbz, projected, sc)
-    return (; little_group, full_mesh)
+    return (; littlegroup, full_mesh)
 end
 
 """

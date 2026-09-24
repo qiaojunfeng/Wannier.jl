@@ -61,7 +61,7 @@
 end
 
 @testitem "GaAs_wyckoff: irreps and decompositions" setup = [GaAsWyckoff] begin
-    @test setting.space_group_number == 216
+    @test setting.spacegroup_number == 216
     @test setting.atom_species == ["Ga", "As"] && setting.atom_wyckoff == ["4a", "4c"]
     reference(mesh, source, k) = String(irreps_table[findfirst(i -> irreps_table[i, 1] == mesh && irreps_table[i, 2] == source && irreps_table[i, 3] == k, axes(irreps_table, 1)), 7])
     combinations(mesh) = Set(String(decomposition[i, 4]) for i in axes(decomposition, 1) if decomposition[i, 1] == mesh)

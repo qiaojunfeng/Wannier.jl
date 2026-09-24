@@ -41,7 +41,7 @@ standard (BCS/ITA conventional) setting of its space group, returned by
 `transformation = inv(P_ITA)` and `origin_shift = -inv(P_ITA) * p_ITA`.
 
 # Fields
-- `space_group_number`, `international_symbol`: the space group.
+- `spacegroup_number`, `international_symbol`: the space group.
 - `transformation`, `origin_shift`: `P` and `p` of the map above.
 - `lattice`: the user's lattice vectors as columns (Å).
 - `atom_positions`, `atom_species`: the user's atoms (fractional).
@@ -50,7 +50,7 @@ standard (BCS/ITA conventional) setting of its space group, returned by
 - `symprec`: the spglib tolerance used.
 """
 struct StandardSetting
-    space_group_number::Int
+    spacegroup_number::Int
     international_symbol::String
     transformation::Mat3{Float64}
     origin_shift::Vec3{Float64}
@@ -62,7 +62,7 @@ struct StandardSetting
 end
 
 function Base.show(io::IO, ::MIME"text/plain", s::StandardSetting)
-    println(io, "StandardSetting: space group ", s.space_group_number, " (", s.international_symbol, ")")
+    println(io, "StandardSetting: space group ", s.spacegroup_number, " (", s.international_symbol, ")")
     println(io, "  x_std = P x + p with")
     for i in 1:3
         @printf(io, "    P[%d,:] = %8.4f %8.4f %8.4f    p[%d] = %8.4f\n", i, s.transformation[i, :]..., i, s.origin_shift[i])
@@ -142,7 +142,7 @@ function Base.show(io::IO, ::MIME"text/plain", r::MaximalKpointIrreps)
     kind = isempty(r.multiplets) ? "orbitals" : "bands"
     println(
         io, "MaximalKpointIrreps: ", r.dimension, " ", kind, ", space group ",
-        r.setting.space_group_number, " (", r.setting.international_symbol, ")",
+        r.setting.spacegroup_number, " (", r.setting.international_symbol, ")",
         r.spinful ? ", double-valued (provisional labels)" : "",
         r.time_reversal ? ", time-reversal coreps" : ""
     )
@@ -190,7 +190,7 @@ of [`decompose_band_representation`](@ref). `basis` is the set of band
 representations it was drawn from (`:elementary` or `:projections`).
 """
 struct BandRepresentationCombination
-    space_group_number::Int
+    spacegroup_number::Int
     time_reversal::Bool
     spinful::Bool
     basis::Symbol
@@ -207,7 +207,7 @@ function Base.show(io::IO, c::BandRepresentationCombination)
 end
 
 function Base.show(io::IO, ::MIME"text/plain", c::BandRepresentationCombination)
-    println(io, "BandRepresentationCombination: ", c.dimension, " bands, space group ", c.space_group_number)
+    println(io, "BandRepresentationCombination: ", c.dimension, " bands, space group ", c.spacegroup_number)
     print(io, "  ", c)
     return nothing
 end
@@ -243,7 +243,7 @@ The site irreps carried by the `2l + 1` real harmonics of angular momentum
 [`decompose_site_orbitals`](@ref).
 
 # Fields
-- `space_group_number`: the space group.
+- `spacegroup_number`: the space group.
 - `wyckoff`: the Wyckoff position of the site in the standard setting, e.g. `"1a"`.
 - `site_symmetry`: its site-symmetry point group, e.g. `"m-3m"`.
 - `center`: the site in the user's fractional coordinates.
@@ -251,7 +251,7 @@ The site irreps carried by the `2l + 1` real harmonics of angular momentum
 - `terms`: one [`SiteIrrepTerm`](@ref) per site irrep present.
 """
 struct SiteOrbitalDecomposition
-    space_group_number::Int
+    spacegroup_number::Int
     wyckoff::String
     site_symmetry::String
     center::Vec3{Float64}
@@ -283,7 +283,7 @@ end
 function Base.show(io::IO, ::MIME"text/plain", d::SiteOrbitalDecomposition)
     @printf(
         io, "SiteOrbitalDecomposition: l = %d at %s (%s), space group %d, center (%.5f %.5f %.5f)\n",
-        d.l, d.wyckoff, d.site_symmetry, d.space_group_number, d.center...
+        d.l, d.wyckoff, d.site_symmetry, d.spacegroup_number, d.center...
     )
     print(io, "  ", _SHELL_NAMES[d.l + 1], " = ", join(sprint.(show, d.terms), " + "))
     names = map(d.terms) do t

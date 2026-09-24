@@ -86,7 +86,7 @@ TightBindingModel(km::KaneMeleModel) = TightBindingModel(
 # Symmetry operations: (W, u) pairs, u the SU(2) lift (exp(−iθσ_z/2) for
 # rotations, −i n·σ for a mirror with in-plane normal n); closure by products.
 # ---------------------------------------------------------------------------
-function km_point_group(group::Symbol)
+function km_pointgroup(group::Symbol)
     W6 = Mat3{Int}([1 -1 0; 1 0 0; 0 0 1])
     u6 = SMatrix{2, 2, ComplexF64}(exp(-im * π / 6), 0, 0, exp(im * π / 6))
     Wm = Mat3{Int}([-1 1 0; 0 1 0; 0 0 1])
@@ -119,7 +119,7 @@ end
 
 """`SymOp` list of `group × {E, Θ}` (or `group` alone), in the `read_isym` convention."""
 function km_symops(group::Symbol; time_reversal::Bool = true)
-    pg = km_point_group(group)
+    pg = km_pointgroup(group)
     n = length(pg)
     ops = SymOp[]
     v0 = Vec3(0.0, 0.0, 0.0)

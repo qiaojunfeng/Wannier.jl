@@ -200,7 +200,7 @@ end
 for (λ_v, target, group) in ((0.5, :B, :p3m1), (0.1, :B, :p3m1), (0.0, :center, :p6mm), (0.1, :A, :p1))
     setting, irreps, combinations = band_representations(λ_v, target, group)
     @printf(
-        "λ_v = %.1f  %-5s (sg %3d, atoms on %s): %s\n      decompositions: %s\n", λ_v, group, setting.space_group_number,
+        "λ_v = %.1f  %-5s (sg %3d, atoms on %s): %s\n      decompositions: %s\n", λ_v, group, setting.spacegroup_number,
         join(setting.atom_wyckoff, ","), irreps, join(string.(combinations), " | ")
     )
 end

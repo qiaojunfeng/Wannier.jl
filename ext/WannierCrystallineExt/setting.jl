@@ -13,7 +13,7 @@ _seitz(g::SymOperation) = (M3(rotation(g)), V3(translation(g)))
 _to_std(P, p, (W, v)) = _compose(_compose((P, p), (W, v)), _inverse((P, p)))
 _to_user(P, p, (W, w)) = _compose(_compose(_inverse((P, p)), (W, w)), (P, p))
 
-_space_group(sgnum) = Crystalline.spacegroup(sgnum, Val(3))
+_spacegroup(sgnum) = Crystalline.spacegroup(sgnum, Val(3))
 
 """
 The operations of `sg` in the input setting, one per coset of the user's
@@ -141,7 +141,7 @@ function Wannier.standard_setting(
     P = M3(dataset.transformation_matrix)
     p = V3(dataset.origin_shift)
 
-    sg = _space_group(sgnum)
+    sg = _spacegroup(sgnum)
     atol = max(1.0e-4, 10 * symprec)
     _check_atoms(_user_operations(sg, P, p), xs, names; atol)
 

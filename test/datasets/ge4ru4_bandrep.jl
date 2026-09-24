@@ -49,7 +49,7 @@
 end
 
 @testitem "Ge4Ru4_bandrep: one band representation, many orbital sets" setup = [Ge4Ru4Bandrep] begin
-    @test setting.space_group_number == 198 && all(==("4a"), setting.atom_wyckoff)
+    @test setting.spacegroup_number == 198 && all(==("4a"), setting.atom_wyckoff)
     reference(mesh, source, k) = String(irreps_table[findfirst(i -> irreps_table[i, 1] == mesh && irreps_table[i, 2] == source && irreps_table[i, 3] == k, axes(irreps_table, 1)), 7])
     for mesh in (4, 6)
         bands = band_irreps(mesh)
