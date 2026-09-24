@@ -135,7 +135,7 @@ function transform_gauge(
         error("inconsistent size between U and model")
     nwann = size(U, 2)
 
-    U2 = identity_gauge(eltype(U), nkpts, nwann)
+    U2 = identity_gauge(eltype(U), nwann, nkpts)
 
     E = model.eigenvalues
     E2 = zeros(real(eltype(U)), nwann, nkpts)

@@ -575,7 +575,7 @@ function unfold_gauges(
     )
     nk_fbz = length(fbz2ibz)
     nband, nwann = size(U_ibz, 1), size(U_ibz, 2)
-    U_fbz = zeros_gauge(ComplexF64, nk_fbz, nband, nwann)
+    U_fbz = zeros_gauge(ComplexF64, nband, nwann, nk_fbz)
 
     for ik in 1:nk_fbz
         # `is` moves ik_ibz to ik_fbz, i.e. g₀(k_f) = symops[is]; the formula
@@ -627,7 +627,7 @@ function symmetrize_gauges(
     nk_ibz = length(kpoints_ibz)
     nsym = length(symops)
 
-    U_sym = zeros_gauge(ComplexF64, nk_ibz, nband, nwann)
+    U_sym = zeros_gauge(ComplexF64, nband, nwann, nk_ibz)
 
     idx_littlegroup = WannierIO.build_mapping_ik_isym(
         littlegroup_reps; nkpts_ibz = nk_ibz, n_symops = nsym
@@ -811,7 +811,7 @@ function reconstruct_overlaps(
     length(fbz2ibz) == nk_fbz || error("Mismatch in number of FBZ kpoints")
     nband = size(M_ibz, 1)
     nbvec = length(bvectors)
-    Mf = zeros_overlap(ComplexF64, nk_fbz, nbvec, nband)
+    Mf = zeros_overlap(ComplexF64, nband, nbvec, nk_fbz)
     kpb_k_fbz = zeros(Int, nbvec, nk_fbz)
     kpb_G_fbz = Matrix{Vec3{Int}}(undef, nbvec, nk_fbz)
 
@@ -941,7 +941,7 @@ function reorder(
     nkpts == size(kpb_k, 2) || error("Mismatch in number of kpoints")
     nbvec == size(kpb_k, 1) || error("Mismatch in number of b vectors")
 
-    M_new = zeros_overlap(eltype(M), nkpts, nbvec, size(M, 1))
+    M_new = zeros_overlap(eltype(M), size(M, 1), nbvec, nkpts)
 
     for ik in 1:nkpts
         bvecs = get_bvectors(kstencil, ik; fractional = true)

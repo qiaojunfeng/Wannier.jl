@@ -7,7 +7,7 @@
     # no disentanglement
     model = read_w90(dataset"Si2_valence_coarse/Si2")
     # reset initial gauge
-    model.gauges .= identity_gauge(eltype(model.gauges[1]), n_kpoints(model), n_wannier(model))
+    model.gauges .= identity_gauge(eltype(model.gauges), n_wannier(model), n_kpoints(model))
     fg! = Wannier._optimizer_callback(Wannier.Problem(Wannier.Variance(), model, Wannier.WLayout()))
 end
 

@@ -21,10 +21,9 @@ function get_bandplot end
     projbandplot(kpath, eigenvals, projs, labels; kwargs...)
 
 The `eigenvals` is an `n_bands × n_kpoints` matrix, as in [`bandplot`](@ref).
-The `projs` is the projectability onto each orbital, i.e., a real-valued vector
-of matrices, can be obtained from the gauge matrices by
+The `projs` is the `n_bands × n_projs × n_kpoints` projectability onto each
+orbital, which can be obtained from the gauge matrices by
 ```julia
-nprojs = size(gauges[1], 2)
 projs = Wannier.projectability(gauges)
 ```
 """

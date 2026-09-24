@@ -605,7 +605,7 @@ function reconstruct_overlaps(
         M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint
     )
     nb = size(M_ibz, 1)
-    Mf = zeros_overlap(eltype(M_ibz), sc.nk_fbz, sc.nbvecs, nb)
+    Mf = zeros_overlap(eltype(M_ibz), nb, sc.nbvecs, sc.nk_fbz)
     for ikf in 1:sc.nk_fbz
         iki = sc.fbz2ibz[ikf][1]
         for ibf in 1:sc.nbvecs

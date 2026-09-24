@@ -380,7 +380,7 @@ function parallel_transport(
     if use_U
         U = deepcopy(model.gauges)
     else
-        U = identity_gauge(Complex{T}, n_kpts, n_wann)
+        U = identity_gauge(Complex{T}, n_wann, n_kpts)
     end
 
     Φ = maximum(plaquette_flux(model, U))

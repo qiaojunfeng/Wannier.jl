@@ -101,10 +101,10 @@ However, to make the tutorial reproducible, we will use a fixed random seed.
 using Random
 Random.seed!(12345)
 R = Wannier.rand_gauge(
-    eltype(model_val.gauges[1]),
-    n_kpoints(model_val),
+    eltype(model_val.gauges),
     n_bands(model_val),
     n_wannier(model_val),
+    n_kpoints(model_val),
 )
 # and assign it to the `model_val`
 model_val.gauges .= R;

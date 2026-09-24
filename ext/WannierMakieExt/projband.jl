@@ -21,7 +21,7 @@ function Makie.plot!(
     ) where {
         K <: Wannier.KPath,
         E <: AbstractMatrix{<:Real},
-        P <: AbstractVector{<:AbstractMatrix{<:Real}},
+        P <: AbstractArray{<:Real, 3},
         L <: AbstractVector{<:AbstractString},
     }
     map!(p.attributes, [:eigenvals], :nkpts) do eigenvals
@@ -31,11 +31,11 @@ function Makie.plot!(
         return size(eigenvals, 1)
     end
     map!(p.attributes, [:projs], :nprojs) do projs
-        p.nkpts[] == length(projs) ||
-            error("Length of projs does not match length of kpoints")
-        p.nbands[] == size(projs[1], 1) ||
-            error("Length of projs does not match number of bands")
-        nprojs = size(projs[1], 2)
+        p.nkpts[] == size(projs, 3) ||
+            error("projs has $(size(projs, 3)) kpoints, eigenvals $(p.nkpts[])")
+        p.nbands[] == size(projs, 1) ||
+            error("projs has $(size(projs, 1)) bands, eigenvals $(p.nbands[])")
+        nprojs = size(projs, 2)
         nprojs == length(p.labels[]) ||
             error("Length of projs does not match length of labels")
         return nprojs
@@ -45,7 +45,7 @@ function Makie.plot!(
     map!(p.attributes, [:projs, :markersize], :band_markersizes) do projs, markersize
         pj = Wannier.sum_projectability(projs)
         return map(1:p.nbands[]) do ib
-            markersize .* [pj[ik][ib] for ik in 1:p.nkpts[]]
+            markersize .* pj[ib, :]
         end
     end
     # Get colors for the orbitals from the color scheme
@@ -58,7 +58,7 @@ function Makie.plot!(
     map!(p.attributes, [:projs], :band_colors) do projs
         return map(1:p.nbands[]) do ib
             map(1:p.nkpts[]) do ik
-                αs = projs[ik][ib, :]
+                αs = projs[ib, :, ik]
                 cs = p.orbital_colors[]
                 # Weighted average, such that the order of plotting the
                 # orbitals does not matter, and we only need one single
@@ -91,7 +91,7 @@ function Wannier.get_projbandplot(
         show_legend::Bool = true, kwargs...,
     ) where {
         E <: AbstractMatrix{<:Real},
-        P <: AbstractVector{<:AbstractMatrix{<:Real}},
+        P <: AbstractArray{<:Real, 3},
         L <: AbstractVector{<:AbstractString},
     }
     fig, ax = fig_ax_bandplot(kpath; kwargs...)

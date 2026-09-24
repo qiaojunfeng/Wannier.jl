@@ -54,7 +54,7 @@ function read_w90(
         @assert n_bvectors(kstencil) == nbvecs "different n_bvectors in mmn and win files"
         @assert kstencil.kpb_k == kpb_k "auto generated kpb_k are different from mmn file"
         @assert kstencil.kpb_G == kpb_G "auto generated kpb_G are different from mmn file"
-        # overlaps = zeros_overlap(ComplexF64, nkpts, nbvecs, nbands)
+        # overlaps = zeros_overlap(ComplexF64, nbands, nbvecs, nkpts)
         # @warn "$prefix.mmn file does not exist, set M to zeros"
     end
 
@@ -71,7 +71,7 @@ function read_w90(
         @assert size(gauges, 3) == nkpts "different n_kpoints in amn and win files"
         @assert size(gauges, 1) == nbands && size(gauges, 2) == nwann "different n_bands or n_wannier in amn and win files"
     else
-        gauges = zeros_gauge(ComplexF64, nkpts, nbands, nwann)
+        gauges = zeros_gauge(ComplexF64, nbands, nwann, nkpts)
         @warn "$prefix.amn file does not exist, set U to zeros"
     end
 

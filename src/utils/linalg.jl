@@ -141,15 +141,15 @@ end
 
 Allocate gauge matrix `U` filled with identity matrices.
 
-The `U` can be accessed by `U[ik][m, n]`, where `ik`, `m`, `n` are
-the indices of kpoints, bands, and WFs, respectively.
+The `U` is an `nwann × nwann × nkpts` array, accessed by `U[m, n, ik]`, where
+`m`, `n` are WF indices and `ik` is the kpoint index.
 
 # Arguments
 - `T`: the type of the matrix elements
-- `nkpts`: number of kpoints
 - `nwann`: number of Wannier functions
+- `nkpts`: number of kpoints
 """
-function identity_gauge(T::Type, nkpts::Integer, nwann::Integer)
+function identity_gauge(T::Type, nwann::Integer, nkpts::Integer)
     U = zeros(T, nwann, nwann, nkpts)
     for ik in 1:nkpts
         for i in 1:nwann
@@ -160,21 +160,22 @@ function identity_gauge(T::Type, nkpts::Integer, nwann::Integer)
 end
 
 """
-    zeros_gauge(T, nkpts, nbands, nwann)
-    zeros_gauge(T, nkpts, nwann)
+    zeros_gauge(T, nbands, nwann, nkpts)
+    zeros_gauge(T, nwann, nkpts)
 
-Allocate gauge matrix `U` filled with zeros.
+Allocate an `nbands × nwann × nkpts` gauge matrix `U` filled with zeros; the
+sizes are given in the order of the array axes.
 
 See also [`identity_gauge`](@ref).
 """
 function zeros_gauge end
 
-function zeros_gauge(T::Type, nkpts::Integer, nbands::Integer, nwann::Integer)
+function zeros_gauge(T::Type, nbands::Integer, nwann::Integer, nkpts::Integer)
     return zeros(T, nbands, nwann, nkpts)
 end
 
-function zeros_gauge(T::Type, nkpts::Integer, nwann::Integer)
-    return zeros_gauge(T, nkpts, nwann, nwann)
+function zeros_gauge(T::Type, nwann::Integer, nkpts::Integer)
+    return zeros_gauge(T, nwann, nwann, nkpts)
 end
 
 """
@@ -216,19 +217,20 @@ end
 """
     rand_gauge(T, nwann)
     rand_gauge(T, nbands, nwann)
-    rand_gauge(T, nkpts, nbands, nwann)
+    rand_gauge(T, nbands, nwann, nkpts)
 
 Generate random (semi-)unitary matrices using Lowdin orthonormalization.
 
-The returned `U` can be accessed by `U[ik][m, n]`, where `ik`, `m`, `n` are
-the indices of kpoints, bands, and WFs, respectively, and each `U[ik]` is
-(semi-)unitary.
+The two- and three-argument forms return one `nbands × nwann` matrix. The
+four-argument form returns an `nbands × nwann × nkpts` array accessed by
+`U[m, n, ik]`, where `m`, `n`, `ik` are the indices of bands, WFs, and
+kpoints, respectively, and each `U[:, :, ik]` is (semi-)unitary.
 
 # Arguments
 - `T`: the type of the matrix elements, e.g., `ComplexF64`, `Float64`
-- `nkpts`: number of kpoints
 - `nbands`: number of bands
 - `nwann`: number of Wannier functions
+- `nkpts`: number of kpoints
 """
 function rand_gauge end
 
@@ -238,7 +240,7 @@ end
 
 @inline rand_gauge(T::Type, nwann::Integer) = rand_gauge(T, nwann, nwann)
 
-function rand_gauge(T::Type, nkpts::Integer, nbands::Integer, nwann::Integer)
+function rand_gauge(T::Type, nbands::Integer, nwann::Integer, nkpts::Integer)
     U = zeros(T, nbands, nwann, nkpts)
     for ik in 1:nkpts
         U[:, :, ik] .= rand_gauge(T, nbands, nwann)
@@ -249,25 +251,26 @@ end
 """
     $(SIGNATURES)
 
-Allocate overlap `M` matrices filled with zeros.
+Allocate `nbands × nbands × nbvecs × nkpts` overlap matrices `M` filled with
+zeros; the sizes are given in the order of the array axes.
 
-The `M` can be accessed by `view(M,:,:,ib,ik)`, where `ik`, `ib`, `m`, `n` are
-the indices of kpoints, b-vectors, bands, and WFs, respectively.
+The `M` is accessed by `M[m, n, ib, ik]`, where `m`, `n` are band indices and
+`ib`, `ik` are the indices of b-vectors and kpoints, respectively.
 """
-function zeros_overlap(T::Type, nkpts::Integer, nbvecs::Integer, nbands::Integer)
+function zeros_overlap(T::Type, nbands::Integer, nbvecs::Integer, nkpts::Integer)
     return zeros(T, nbands, nbands, nbvecs, nkpts)
 end
 
 """
     $(SIGNATURES)
 
-Allocate eigenvalues matrix filled with zeros.
+Allocate an `nbands × nkpts` eigenvalues matrix filled with zeros.
 
 The returned `E` can be accessed by `E[n, ik]`, where `n`, `ik` are the indices
 of bands and kpoints, respectively.
 """
-function zeros_eigenvalues(T::Type, nkpts::Integer, nwann::Integer)
-    return zeros(T, nwann, nkpts)
+function zeros_eigenvalues(T::Type, nbands::Integer, nkpts::Integer)
+    return zeros(T, nbands, nkpts)
 end
 
 """
@@ -299,17 +302,16 @@ The ϕ should be properly normalized, otherwise the projectability can
 be larger than 1.
 
 # Arguments
-- `U`: gauge matrices, indexed by `U[k][m, n]` where `k`, `m`, `n` are the
-    indices of kpoints, bands, and WFs, respectively.
+- `U`: `n_bands × n_wann × n_kpts` gauge matrices, indexed by `U[m, n, k]`
+    where `m`, `n`, `k` are the indices of bands, WFs, and kpoints,
+    respectively.
 
 # Returns
-- `P`: total projectabilities ``p_{m k} = \\sum_{n} |U_{k m n}|^2``
+- `P`: `n_bands × n_kpts` total projectabilities
+    ``p_{m k} = \\sum_{n} |U_{m n k}|^2``
 """
-function total_projectability(U::AbstractVector)
-    return map(U) do u
-        p = u * u'
-        return real(diag(p))
-    end
+function total_projectability(U::AbstractArray{<:Number, 3})
+    return dropdims(sum(abs2, U; dims = 2); dims = 2)
 end
 
 """
@@ -318,50 +320,37 @@ end
 Sum the projectability for the given indices of orbitals.
 
 # Arguments
-- `U`: gauge matrices, indexed by `U[k][m, n]` where `k`, `m`, `n` are the
-    indices of kpoints, bands, and WFs, respectively.
+- `U`: `n_bands × n_wann × n_kpts` gauge matrices, indexed by `U[m, n, k]`
+    where `m`, `n`, `k` are the indices of bands, WFs, and kpoints,
+    respectively.
 - `index_map`: a series of indices of orbitals to be summed over, e.g.,
     `[[1, 2], [3, 4, 5, 6]]` for summing the first two orbitals into a new one,
     and the last four orbitals into another new one.
 
 # Returns
-- `P`: orbital-resolved projectabilities, indexed by `P[k][m, i]`
-    ``p_{m i k} = \\sum_{n \\in \\text{index\\_map}[i]} |U_{k m n}|^2``
+- `P`: `n_bands × length(index_map) × n_kpts` orbital-resolved
+    projectabilities, indexed by `P[m, i, k]`
+    ``p_{m i k} = \\sum_{n \\in \\text{index\\_map}[i]} |U_{m n k}|^2``
     where `m` is the index of band, `i` is the index of new orbital,
     `k` is the index of kpoint, and `n` is the index of Wannier function.
 """
-function projectability(U::AbstractVector, index_map::AbstractVector{<:AbstractVector{<:Integer}})
-    nprojs = size(U[1], 2)
-    1 <= minimum(minimum.(index_map)) <= maximum(maximum.(index_map)) <= nprojs || error("Indices out of bounds")
-    nkpts = length(U)
-    nbands = size(U[1], 1)
-    T = real(eltype(U[1]))
-    nprojs_new = length(index_map)
-    P = [zeros(T, nbands, nprojs_new) for _ in 1:nkpts]
-    for (ik, uk) in enumerate(U)
-        for (i, idx) in enumerate(index_map)
-            p = uk[:, idx] * uk[:, idx]'
-            P[ik][:, i] = real(diag(p))
-        end
+function projectability(
+        U::AbstractArray{<:Number, 3}, index_map::AbstractVector{<:AbstractVector{<:Integer}}
+    )
+    nbands, nprojs, nkpts = size(U)
+    1 <= minimum(minimum.(index_map)) <= maximum(maximum.(index_map)) <= nprojs ||
+        error("Indices out of bounds")
+    P = zeros(real(eltype(U)), nbands, length(index_map), nkpts)
+    for ik in 1:nkpts, (i, idx) in enumerate(index_map), n in idx, m in 1:nbands
+        P[m, i, ik] += abs2(U[m, n, ik])
     end
     return P
 end
 
 """
-Projectability for each eigenstate onto each orbital, accessed by P[ip][ib, ik].
+Projectability of each eigenstate onto each orbital, `P[m, n, k] = |U[m, n, k]|²`.
 """
-function projectability(U::AbstractVector)
-    index_map = [[i] for i in 1:size(U[1], 2)]
-    return projectability(U, index_map)
-end
-
-function projectability(U::AbstractArray{<:Any, 3})
-    return projectability([view(U, :, :, ik) for ik in axes(U, 3)])
-end
-
-function projectability(U::AbstractArray{<:Any, 3}, index_map::AbstractVector{<:AbstractVector{<:Integer}})
-    return projectability([view(U, :, :, ik) for ik in axes(U, 3)], index_map)
-end
+projectability(U::AbstractArray{<:Number, 3}) = abs2.(U)
 
 """
     $(SIGNATURES)
@@ -369,44 +358,35 @@ end
 Sum the projectability over unique labels.
 
 # Arguments
-- `P`: the projectability indexed by `P[k][m, i]` where `k`, `m`, `i` are the indices of
-    kpoints, bands, and orbitals, respectively. Note this is NOT the gauge matrices, they
-    should be real-valued matrices.
+- `P`: `n_bands × n_projs × n_kpts` projectability indexed by `P[m, i, k]`
+    where `m`, `i`, `k` are the indices of bands, orbitals, and kpoints,
+    respectively. Note this is NOT the gauge matrices, they should be
+    real-valued.
 - `labels`: the labels of the orbitals, indexed by `labels[i]` where `i` is the
     index of orbital. Orbitals with the same label will be summed together.
     e.g., `["s", "p", "p", "p"]` for keeping the first orbital as "s", and summing the last three orbitals into "p".
     One can also use `["Si1:s", "Si1:p", "Si1:p", "Si1:p", "Si2:s", "Si2:p", "Si2:p", "Si2:p"]`
     for summing the orbitals of same angular momentum on the same atom, but
     keeping the orbitals of different atoms separate.
+
+# Returns
+- `P_new`: `n_bands × length(labels_new) × n_kpts` summed projectability
+- `labels_new`: the unique labels
 """
-function sum_projectability(P::AbstractVector, labels::AbstractVector)
-    nkpts = length(P)
-    nbands, nprojs = size(P[1])
+function sum_projectability(P::AbstractArray{<:Real, 3}, labels::AbstractVector)
     labels_new = unique(labels)
-    nprojs_new = length(labels_new)
-    T = eltype(P[1])
-    P_new = [zeros(T, nbands, nprojs_new) for _ in 1:nkpts]
-    orb_idxs = map(labels_new) do lab
-        findall(==(lab), labels)
-    end
-    for (ik, pk) in enumerate(P)
-        for i in 1:nprojs_new
-            idx = orb_idxs[i]
-            P_new[ik][:, i] = sum(pk[:, idx]; dims = 2)
-        end
+    P_new = similar(P, size(P, 1), length(labels_new), size(P, 3))
+    for (i, lab) in enumerate(labels_new)
+        idx = findall(==(lab), labels)
+        P_new[:, i, :] .= dropdims(sum(view(P, :, idx, :); dims = 2); dims = 2)
     end
     return P_new, labels_new
 end
 
 """
-Sum projectability over all orbitals.
+Sum projectability over all orbitals, returning an `n_bands × n_kpts` matrix.
 """
-function sum_projectability(P::AbstractVector)
-    nprojs = size(P[1], 2)
-    labels = ["" for _ in 1:nprojs]
-    P = sum_projectability(P, labels)[1]
-    return [p[:, 1] for p in P]
-end
+sum_projectability(P::AbstractArray{<:Real, 3}) = dropdims(sum(P; dims = 2); dims = 2)
 
 """Compare two structs recursively using `isapprox`."""
 function isapprox_struct(a, b; kwargs...)

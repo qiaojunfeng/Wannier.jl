@@ -292,7 +292,7 @@ function Problem(
         error("WLayout needs n_bands == n_wannier; run disentanglement first")
     rotated = deepcopy(model)
     rotated.overlaps .= transform_gauge(rotated.overlaps, rotated.kstencil.kpb_k, rotated.gauges)
-    rotated.gauges .= identity_gauge(eltype(rotated.gauges), n_kpoints(rotated), nw)
+    rotated.gauges .= identity_gauge(eltype(rotated.gauges), nw, n_kpoints(rotated))
     ws = allocate_workspace(objective, rotated, layout, evaluation)
     return Problem(objective, rotated, layout, evaluation, ws)
 end

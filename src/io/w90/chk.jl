@@ -51,7 +51,7 @@ function write_chk(
         if all(ik -> isdiag(view(H, :, :, ik)), axes(H, 3))
             # Udis saved as disentanglement matrix, Uml saved as max loc matrix
             Udis = gauges
-            Uml = identity_gauge(eltype(gauges), n_kpoints(model), n_wannier(model))
+            Uml = identity_gauge(eltype(gauges), n_wannier(model), n_kpoints(model))
         else
             nkpts = size(H, 3)
             nwann = size(H, 1)
@@ -66,7 +66,7 @@ function write_chk(
             end
         end
     else
-        Udis = zeros_gauge(eltype(gauges), n_kpoints(model), n_wannier(model))
+        Udis = zeros_gauge(eltype(gauges), n_wannier(model), n_kpoints(model))
         Uml = gauges
     end
     overlaps = transform_gauge(model.overlaps, kpb_k(model), gauges)
@@ -138,7 +138,7 @@ function Model(chk::WannierIO.Chk; kmesh_tol = default_w90_kmesh_tol())
     overlaps = chk.M
     # set U matrix as identity
     T = eltype(overlaps)
-    gauges = identity_gauge(T, chk.n_kpts, chk.n_wann)
+    gauges = identity_gauge(T, chk.n_wann, chk.n_kpts)
     @warn "chk file only contains `overlaps` matrix rotated by the gauge " *
         "transformation, thus the `gauges` matrix is set to identity."
 

@@ -69,7 +69,7 @@ end
 @testitem "identity_gauge" setup = [SplitEnv] begin
     nw = 4
     nk = 8
-    U = identity_gauge(ComplexF64, nk, nw)
+    U = identity_gauge(ComplexF64, nw, nk)
 
     Uv = model_val.gauges
     Uc = model_cond.gauges
