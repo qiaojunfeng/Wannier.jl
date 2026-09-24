@@ -108,6 +108,12 @@ end
 # ``\mathbb Z_2`` phase seen by topological quantum chemistry.
 decompose_band_representation(bands)
 
+# Not even an integer combination exists: the symmetry indicators, in
+# ``\mathbb Z_2 \times \mathbb Z_4``, are nonzero. The values are
+# coordinates in the Smith basis of the band-representation matrix, not the
+# conventionally named indices.
+classify_band_topology(bands)
+
 #=
 ## The unconstrained positive control
 

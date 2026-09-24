@@ -1,7 +1,7 @@
 export StandardSetting, IrrepMultiplet, MaximalKpointIrreps
-export BandRepresentationTerm, BandRepresentationCombination
+export BandRepresentationTerm, BandRepresentationCombination, BandTopology
 export SiteIrrepTerm, SiteOrbitalDecomposition
-export standard_setting, maximal_kpoint_irreps, decompose_band_representation
+export standard_setting, maximal_kpoint_irreps, decompose_band_representation, classify_band_topology
 export decompose_site_orbitals, suggest_projections, projection_options, format_projections
 
 # -----------------------------------------------------------------------------
@@ -409,6 +409,87 @@ this throws unless `allow_missing_kpoints = true`.
 Requires `using Crystalline, Spglib` (package extension).
 """
 function decompose_band_representation end
+
+"""
+    BandTopology
+
+Result of [`classify_band_topology`](@ref): the topology class of a set of
+bands at the level of their irreps at the maximal kpoints, and their symmetry
+indicators.
+
+# Fields
+- `kind`: one of
+  - `:band_representation`: a non-negative integer combination of band
+    representations (the necessary condition for symmetric Wannier
+    functions, see [`decompose_band_representation`](@ref));
+  - `:fragile`: an integer combination exists, but only with some negative
+    coefficients;
+  - `:stable`: only a rational combination exists; the symmetry indicators
+    are nonzero;
+  - `:incompatible`: not even a rational combination; the irreps violate the
+    compatibility relations, i.e. the bands are not an isolated group (or the
+    band window cuts one).
+- `indicator_group`: the orders `λ_i > 1` of the indicator group
+  `ℤ_{λ_1} × ℤ_{λ_2} × …` (the nontrivial invariant factors of the Smith
+  normal form of the band-representation matrix); empty when there are no
+  symmetry indicators.
+- `indicators`: the indicators `ν_i ∈ 0:(λ_i - 1)`, all zero unless
+  `kind == :stable`; empty for `:incompatible`. They are coordinates in the
+  basis of the Smith normal form: the group is canonical, the individual
+  values are not the conventionally named indices of the literature (e.g.
+  the `z₄` of inversion-symmetric insulators), only zero versus nonzero is.
+- `missing_klabels`: maximal kpoints absent from the mesh (the classification
+  is then only as strong as the kpoints present).
+"""
+struct BandTopology
+    kind::Symbol
+    indicator_group::Vector{Int}
+    indicators::Vector{Int}
+    missing_klabels::Vector{String}
+end
+
+function Base.show(io::IO, t::BandTopology)
+    print(io, "BandTopology(", t.kind)
+    if !isempty(t.indicator_group) && !isempty(t.indicators)
+        print(io, ", indicators (", join(t.indicators, ", "), ") in ", join(["ℤ$(λ)" for λ in t.indicator_group], "×"))
+    end
+    isempty(t.missing_klabels) || print(io, ", without ", join(t.missing_klabels, ", "))
+    return print(io, ")")
+end
+
+"""
+    classify_band_topology(irreps::MaximalKpointIrreps; allow_missing_kpoints = false)
+        -> BandTopology
+
+Topology class of the bands (or orbitals) `irreps` from their irrep content
+`n` at the maximal kpoints, relative to the lattice spanned by the band
+representations `n_j` of the maximal Wyckoff positions (the elementary basis
+of [`decompose_band_representation`](@ref)):
+
+1. `n = Σ c_j n_j` has no rational solution: `:incompatible`;
+2. a rational but no integer solution: `:stable`, with nonzero symmetry
+   indicators;
+3. an integer solution, but none with all `c_j ≥ 0`: `:fragile`;
+4. a non-negative integer solution: `:band_representation`.
+
+Steps 1 and 2 use the Smith normal form `B = S Λ T` of the matrix `B` of the
+`n_j`: with `y = S⁻¹ n`, `n` is a rational combination iff `y_i = 0` beyond
+the rank of `B`, and an integer one iff `y_i ≡ 0 (mod λ_i)` for the invariant
+factors `λ_i`; the indicators are `y_i mod λ_i` (Po, Vishwanath, Watanabe,
+Nat. Commun. 8, 50 (2017)). Step 3 is the search of
+[`decompose_band_representation`](@ref), stopped at the first solution.
+
+The classification sees only the maximal kpoints: `:band_representation` is
+necessary, not sufficient, for symmetric Wannier functions (obstructions
+invisible to the irreps pass), and a stable phase without indicators
+(e.g. a Chern insulator in a group without them) is not detected.
+
+When the mesh misses maximal kpoints this throws unless
+`allow_missing_kpoints = true`.
+
+Requires `using Crystalline, Spglib` (package extension).
+"""
+function classify_band_topology end
 
 """
     decompose_site_orbitals(setting, site, l) -> SiteOrbitalDecomposition

@@ -108,7 +108,7 @@ function __init__()
             end
         end
         band_representation_functions = [
-            standard_setting, maximal_kpoint_irreps, decompose_band_representation,
+            standard_setting, maximal_kpoint_irreps, decompose_band_representation, classify_band_topology,
             decompose_site_orbitals, suggest_projections, projection_options, path_irreps,
         ]
         if exc.f in band_representation_functions

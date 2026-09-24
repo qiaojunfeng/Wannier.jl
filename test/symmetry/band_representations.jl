@@ -120,6 +120,28 @@ end
     @test sort(expressible["16c"]) == sort(["A₁g", "A₂ᵤ", "Eg", "Eᵤ"])
 end
 
+@testitem "classify_band_topology: Si valence bands and synthetic contents" setup = [BandRepresentationSi] begin
+    bands = maximal_kpoint_irreps(isym, eigenvalues, setting)
+    topology = classify_band_topology(bands)
+    @test topology.kind === :band_representation
+    @test isempty(topology.missing_klabels)
+    # Fd-3m without spin has no symmetry indicators
+    @test isempty(topology.indicator_group) && isempty(topology.indicators)
+    @test sprint(show, topology) == "BandTopology(band_representation)"
+
+    # synthetic content: replace the irreps at L and keep the rest
+    with_L(content) = MaximalKpointIrreps(
+        bands.setting, bands.time_reversal, bands.spinful, bands.dimension, bands.klabels,
+        bands.kpoints, bands.kpoint_indices,
+        [k == "L" ? content : a for (k, a) in zip(bands.klabels, bands.irreps)],
+        bands.multiplets, bands.missing_klabels, bands.symops,
+    )
+    # the 16d content at L is again a band representation (the 16d one)
+    @test classify_band_topology(with_L(["L₁⁺" => 1, "L₂⁻" => 1, "L₃⁺" => 1])).kind === :band_representation
+    # four singlets at L cannot connect to Γ₁⁺ + Γ₅⁺: not a rational combination
+    @test classify_band_topology(with_L(["L₁⁺" => 2, "L₂⁻" => 2])).kind === :incompatible
+end
+
 @testitem "decompose_band_representation: meshes missing maximal kpoints" setup = [BandRepresentationSi] begin
     odd = read_isym(joinpath(root, "k5", "16c", "Si2.isym"))
     bands = maximal_kpoint_irreps(odd, read_eig(joinpath(root, "k5", "Si2.ieig")), setting)
@@ -228,6 +250,13 @@ end
     # no band representation at all: a strong topological insulator
     @test isempty(decompose_band_representation(bands))
     @test isempty(decompose_band_representation(bands; basis = :projections))
+    # the Smith normal form tells why: no integer combination, nonzero indicators
+    topology = classify_band_topology(bands)
+    @test topology.kind === :stable
+    @test topology.indicator_group == [2, 4]
+    @test any(!iszero, topology.indicators)
+    @test all(0 .<= topology.indicators .< topology.indicator_group)
+    @test occursin("stable", sprint(show, topology)) && occursin("ℤ2×ℤ4", sprint(show, topology))
 end
 
 @testitem "spinful band representations: CsAu3S2 (fragile quartet, composite block)" begin
@@ -246,6 +275,10 @@ end
     quartet = irreps("frag_S_pz")
     @test isempty(quartet.missing_klabels)
     @test isempty(decompose_band_representation(quartet))
+    # an integer combination exists (zero indicators), a non-negative one does not
+    topology = classify_band_topology(quartet)
+    @test topology.kind === :fragile
+    @test topology.indicator_group == [2, 4] && all(iszero, topology.indicators)
     S_pz = maximal_kpoint_irreps(read_nnkp(load("frag_S_pz") * ".nnkp")["spinor_projections"], setting)
     @test sort(differs(quartet, S_pz)) == sort(["Γ", "A", "M", "L"])
     # the 42-band block of Au d and S p: the atomic target matches everywhere
@@ -254,6 +287,7 @@ end
     @test isempty(differs(block, AuS))
     elementary = decompose_band_representation(block)
     @test !isempty(elementary)
+    @test classify_band_topology(block).kind === :band_representation
     # every :projections combination is expressible; its orbitals induce it
     # (checked inside) and are w90 spinor projections
     combinations = decompose_band_representation(block; basis = :projections, max_solutions = 5)

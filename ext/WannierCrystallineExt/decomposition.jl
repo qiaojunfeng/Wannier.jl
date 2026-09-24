@@ -61,22 +61,29 @@ function _band_representation_term(b::NewBandRep, site_irrep, multiplicity, inde
     )
 end
 
-function Wannier.decompose_band_representation(
-        irreps::MaximalKpointIrreps; basis::Symbol = :elementary, max_solutions::Integer = 1000,
-        allow_missing_kpoints::Bool = false,
+function _check_missing_kpoints(irreps::MaximalKpointIrreps, allow_missing_kpoints::Bool)
+    isempty(irreps.missing_klabels) && return nothing
+    allow_missing_kpoints || throw(
+        ArgumentError(
+            "the mesh misses the maximal kpoints $(join(irreps.missing_klabels, ", ")); the " *
+                "decomposition is under-determined. Use a mesh that contains them, or pass " *
+                "`allow_missing_kpoints = true`",
+        ),
     )
-    basis in (:elementary, :projections) || throw(ArgumentError("basis must be :elementary or :projections, got $(repr(basis))"))
-    if !isempty(irreps.missing_klabels)
-        allow_missing_kpoints || throw(
-            ArgumentError(
-                "the mesh misses the maximal kpoints $(join(irreps.missing_klabels, ", ")); the " *
-                    "decomposition is under-determined. Use a mesh that contains them, or pass " *
-                    "`allow_missing_kpoints = true`",
-            ),
-        )
-        @warn "decomposing without the maximal kpoints $(join(irreps.missing_klabels, ", "))"
-    end
-    irreps.spinful && return _decompose_spinful(irreps, basis, max_solutions)
+    @warn "decomposing without the maximal kpoints $(join(irreps.missing_klabels, ", "))"
+    return nothing
+end
+
+"""
+The linear system `B c = target` of the decomposition: one row per irrep at
+the maximal kpoints on the mesh, one column per candidate band
+representation, with the candidate dimensions `dims` and the capacities
+`upper` (copies the candidate can carry; unbounded except for spinful
+`:projections`), and a `term(j, c)` builder of the `BandRepresentationTerm`
+of `c` copies of column `j`.
+"""
+function _decomposition_system(irreps::MaximalKpointIrreps, basis::Symbol)
+    irreps.spinful && return _spinful_system(irreps, basis)
     sgnum = irreps.setting.spacegroup_number
     brs = calc_bandreps(sgnum, Val(3); timereversal = irreps.time_reversal)
     rows, target = Tuple{Int, Int}[], Int[]
@@ -93,14 +100,63 @@ function Wannier.decompose_band_representation(
     end
     B = [multiplicities(b.n)[ik][a] for (ik, a) in rows, b in brs]
     dims = [occupation(b.n) for b in brs]
-    solutions = _nonnegative_solutions(B, target, dims, irreps.dimension, max_solutions)
+    site_irreps = _site_irrep_labels(sgnum, brs, irreps.time_reversal)
+    term(j, c) = _band_representation_term(brs[j], site_irreps[j], c, j)
+    return (; B, target, dims, upper = fill(typemax(Int), length(brs)), term)
+end
+
+function Wannier.decompose_band_representation(
+        irreps::MaximalKpointIrreps; basis::Symbol = :elementary, max_solutions::Integer = 1000,
+        allow_missing_kpoints::Bool = false,
+    )
+    basis in (:elementary, :projections) || throw(ArgumentError("basis must be :elementary or :projections, got $(repr(basis))"))
+    _check_missing_kpoints(irreps, allow_missing_kpoints)
+    (; B, target, dims, upper, term) = _decomposition_system(irreps, basis)
+    solutions = _nonnegative_solutions(B, target, dims, irreps.dimension, max_solutions; upper)
     length(solutions) >= max_solutions && @warn "stopped at max_solutions = $max_solutions decompositions"
     sort!(solutions; by = c -> (count(>(0), c), sum(c), findall(>(0), c)))
-    site_irreps = _site_irrep_labels(sgnum, brs, irreps.time_reversal)
+    # the spinless `:projections` basis is the elementary one: every spinless
+    # band representation of a maximal position is a candidate
+    reported = irreps.spinful ? basis : :elementary
     return map(solutions) do c
-        terms = [_band_representation_term(brs[j], site_irreps[j], c[j], j) for j in eachindex(c) if c[j] > 0]
-        BandRepresentationCombination(sgnum, irreps.time_reversal, false, :elementary, irreps.dimension, terms)
+        terms = [term(j, c[j]) for j in eachindex(c) if c[j] > 0]
+        BandRepresentationCombination(
+            irreps.setting.spacegroup_number, irreps.time_reversal, irreps.spinful, reported,
+            irreps.dimension, terms,
+        )
     end
+end
+
+"""
+Topology class of the symmetry-data vector `n` in the lattice spanned by the
+columns of `B` (Smith normal form `B = S Λ T`, `y = S⁻¹ n`): `:incompatible`
+when `n` is not even a rational combination (`y_j ≠ 0` beyond the rank),
+`:stable` when it is rational but not integral (`y_j ≢ 0 mod λ_j`), and
+otherwise `:fragile` or `:band_representation` depending on whether a
+non-negative integer solution exists. Also the nontrivial invariant factors
+`λ_j > 1` (the indicator group) and the indicators `y_j mod λ_j`.
+"""
+function _classify(B, n, dims, total, upper)
+    F = Crystalline.smith(Matrix{Int}(B))
+    y = F.Sinv * n
+    λ = abs.(F.SNF)
+    rank = count(!iszero, λ)
+    nontrivial = findall(>(1), view(λ, 1:rank))
+    group = λ[nontrivial]
+    any(!iszero, view(y, (rank + 1):length(y))) && return (:incompatible, group, Int[])
+    indicators = [mod(y[i], λ[i]) for i in nontrivial]
+    any(i -> mod(y[i], λ[i]) != 0, 1:rank) && return (:stable, group, indicators)
+    B0, n0 = B[1:(end - 1), :], n[1:(end - 1)]
+    kind = isempty(_nonnegative_solutions(B0, n0, dims, total, 1; upper)) ? :fragile : :band_representation
+    return (kind, group, indicators)
+end
+
+function Wannier.classify_band_topology(irreps::MaximalKpointIrreps; allow_missing_kpoints::Bool = false)
+    _check_missing_kpoints(irreps, allow_missing_kpoints)
+    (; B, target, dims, upper) = _decomposition_system(irreps, :elementary)
+    # the dimension row (band connectivity) closes the lattice at every kpoint set
+    kind, group, indicators = _classify(vcat(B, transpose(dims)), vcat(target, irreps.dimension), dims, irreps.dimension, upper)
+    return BandTopology(kind, group, indicators, copy(irreps.missing_klabels))
 end
 
 # ---------------------------------------------------------------- spinful
@@ -153,7 +209,7 @@ function _elementary_labels(setting, ebrs)
     end
 end
 
-function _decompose_spinful(irreps::MaximalKpointIrreps, basis::Symbol, max_solutions)
+function _spinful_system(irreps::MaximalKpointIrreps, basis::Symbol)
     setting = irreps.setting
     ops = _operations(irreps.symops, setting.lattice)
     ebrs = _elementary_representations(setting, ops, true, irreps.time_reversal)
@@ -186,15 +242,7 @@ function _decompose_spinful(irreps::MaximalKpointIrreps, basis::Symbol, max_solu
     B = reduce(hcat, columns)
     dims = [size(c[1]) for c in candidates]
     # the :projections basis keeps only what s, p, d orbitals can carry
-    solutions = _nonnegative_solutions(B, target, dims, irreps.dimension, max_solutions; upper = [c[5] for c in candidates])
-    length(solutions) >= max_solutions && @warn "stopped at max_solutions = $max_solutions decompositions"
-    sort!(solutions; by = c -> (count(>(0), c), sum(c), findall(>(0), c)))
-    sgnum = setting.spacegroup_number
-    return map(solutions) do c
-        terms = [
-            BandRepresentationTerm(candidates[j][1].wyckoff, candidates[j][4], candidates[j][3], c[j], dims[j], candidates[j][2])
-                for j in eachindex(c) if c[j] > 0
-        ]
-        BandRepresentationCombination(sgnum, irreps.time_reversal, true, basis, irreps.dimension, terms)
-    end
+    upper = [c[5] for c in candidates]
+    term(j, c) = BandRepresentationTerm(candidates[j][1].wyckoff, candidates[j][4], candidates[j][3], c, dims[j], candidates[j][2])
+    return (; B, target, dims, upper, term)
 end

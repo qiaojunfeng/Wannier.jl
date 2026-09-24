@@ -111,9 +111,13 @@ setting = standard_setting(read_win(path("frag_S_pz") * ".win"))
 irreps(target) = maximal_kpoint_irreps(read_isym(path(target) * ".isym"), read_eig(path(target) * ".ieig"), setting)
 quartet = irreps("frag_S_pz")
 
-# The quartet is fragile: no non-negative combination of elementary band
-# representations has its irreps.
+# No non-negative combination of elementary band representations has the
+# irreps of the quartet:
 decompose_band_representation(quartet)
+
+# An integer combination does exist (the symmetry indicators vanish), so the
+# quartet is fragile rather than stably topological:
+classify_band_topology(quartet)
 
 # The two four-dimensional targets differ from it at the maximal kpoints
 # where the feasibility test rejects them (Γ, A, M, L; the Cs pairs also at K
