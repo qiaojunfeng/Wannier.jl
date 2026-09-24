@@ -658,7 +658,7 @@ _smallest_diagonal_overlap(ws::SymmetricFullMeshWorkspace) = _smallest_diagonal_
 
 # NOTE: the full-mesh path (this workspace + `_fg_fullmesh_core!`) is the only place in
 # this file that takes a `Model`, and it reads nothing beyond the size
-# accessors, `model.kstencil`, `model.overlaps`, and `model.frozen_bands`
+# accessors, `model.kstencil`, `model.overlaps`, and `model.frozen_states`
 # (via `Workspace(model)` and `compute_MU_UtMU!`/`omega_grad!`). Everything
 # else in this file acts on gauge arrays + `SymmetryConstraint` only.
 function SymmetricFullMeshWorkspace(model::Model, sc::SymmetryConstraint{T}) where {T}
@@ -672,7 +672,7 @@ function SymmetricFullMeshWorkspace(model::Model, sc::SymmetryConstraint{T}) whe
     G_ibz = zeros(Complex{T}, nb, nw, sc.nk_ibz)
     X_ibz = zeros(Complex{T}, nw, nw, sc.nk_ibz)
     Y_ibz = zeros(Complex{T}, nb, nw, sc.nk_ibz)
-    frozen_ibz = model.frozen_bands[:, sc.ibz2fbz]
+    frozen_ibz = model.frozen_states[:, sc.ibz2fbz]
     xy = _xy_structure(frozen_ibz, nw)
     _initialize_compact_y!(Y_ibz, xy)
     return SymmetricFullMeshWorkspace(full, U_ibz, G_ibz, X_ibz, Y_ibz, frozen_ibz, xy)
@@ -748,12 +748,12 @@ end
 _smallest_diagonal_overlap(ws::SymmetricTransportWorkspace) = minimum(abs, ws.tdiag)
 
 function SymmetricTransportWorkspace(
-        eig::AbstractMatrix, frozen_bands::AbstractMatrix{Bool}, sc::SymmetryConstraint{T}
+        eig::AbstractMatrix, frozen_states::AbstractMatrix{Bool}, sc::SymmetryConstraint{T}
     ) where {T}
     nb, nw, nki, nkf, nbv = sc.nbands, sc.nwann, sc.nk_ibz, sc.nk_fbz, sc.nbvecs
     size(eig, 1) == nb || error("eig has wrong number of bands")
     CT = Complex{T}
-    frozen_ibz = BitMatrix(frozen_bands[:, sc.ibz2fbz])
+    frozen_ibz = BitMatrix(frozen_states[:, sc.ibz2fbz])
     xy = _xy_structure(frozen_ibz, nw)
     Y_ibz = zeros(CT, nb, nw, nki)
     _initialize_compact_y!(Y_ibz, xy)

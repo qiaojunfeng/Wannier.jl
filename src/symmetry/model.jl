@@ -74,7 +74,7 @@ what `reconstruct_overlaps` copied there verbatim.
 overlaps_ibz(sm::SymmetricModel) = view(sm.model.overlaps, :, :, :, sm.constraint.ibz2fbz)
 
 """Frozen-band mask restricted to the IBZ kpoints."""
-frozen_bands_ibz(sm::SymmetricModel) = sm.model.frozen_bands[:, sm.constraint.ibz2fbz]
+frozen_states_ibz(sm::SymmetricModel) = sm.model.frozen_states[:, sm.constraint.ibz2fbz]
 
 """
     feasibility_report(sm::SymmetricModel; rtol = 1e-3)
@@ -83,7 +83,7 @@ Pointwise feasibility counts `m_f ≤ m_w ≤ m_b` for the model's constraint an
 frozen subspace; see [`feasibility_report(::SymmetryConstraint, ::AbstractMatrix{Bool})`](@ref).
 """
 feasibility_report(sm::SymmetricModel; kwargs...) = feasibility_report(
-    sm.constraint, frozen_bands_ibz(sm);
+    sm.constraint, frozen_states_ibz(sm);
     kpoints_ibz = kpoints(sm)[sm.constraint.ibz2fbz], kwargs...,
 )
 
@@ -221,7 +221,7 @@ function SymmetricXYLayout(path::Symbol)
 end
 
 function initial_parameters(::SymmetricXYLayout, sm::SymmetricModel)
-    frozen = frozen_bands_ibz(sm)
+    frozen = frozen_states_ibz(sm)
     xy = _xy_structure(frozen, n_wannier(sm))
     return _initial_xy_parameters(_initial_U_ibz(sm), frozen, xy)
 end
@@ -242,7 +242,7 @@ end
 
 function finalize_result(::SymmetricXYLayout, x, sm::SymmetricModel)
     sc = sm.constraint
-    xy = _xy_structure(frozen_bands_ibz(sm), sc.nwann)
+    xy = _xy_structure(frozen_states_ibz(sm), sc.nwann)
     T = eltype(x)
     X = zeros(T, sc.nwann, sc.nwann, sc.nk_ibz)
     Y = zeros(T, sc.nbands, sc.nwann, sc.nk_ibz)
@@ -254,7 +254,7 @@ function finalize_result(::SymmetricXYLayout, x, sm::SymmetricModel)
 end
 
 function manifold(::SymmetricXYLayout, sm::SymmetricModel)
-    return XYManifold(_xy_structure(frozen_bands_ibz(sm), n_wannier(sm)))
+    return XYManifold(_xy_structure(frozen_states_ibz(sm), n_wannier(sm)))
 end
 
 # -----------------------------------------------------------------------------
@@ -282,7 +282,7 @@ struct SchurLayout{T <: Real} <: Layout
 end
 
 SchurLayout(sm::SymmetricModel; rtol::Real = 1.0e-3) =
-    SchurLayout(schur_basis(sm.constraint, frozen_bands_ibz(sm); rtol))
+    SchurLayout(schur_basis(sm.constraint, frozen_states_ibz(sm); rtol))
 
 Base.show(io::IO, layout::SchurLayout) =
     print(io, "SchurLayout(", layout.basis.nx, " parameters)")
@@ -354,7 +354,7 @@ function allocate_workspace(
         ::Union{Variance, CenteredVariance}, sm::SymmetricModel,
         ::SymmetricXYLayout, ::IBZFactorizedEvaluation; backend = CPU(),
     )
-    return SymmetricTransportWorkspace(sm.model.eigenvalues, sm.model.frozen_bands, sm.constraint)
+    return SymmetricTransportWorkspace(sm.model.eigenvalues, sm.model.frozen_states, sm.constraint)
 end
 
 function allocate_workspace(

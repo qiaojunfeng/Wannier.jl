@@ -90,12 +90,12 @@ function read_w90(
         dis_froz_max = get(win, "dis_froz_max", nothing)
         dis_froz_min = get(win, "dis_froz_min", -Inf)
         if isnothing(dis_froz_max)
-            frozen_bands = falses(nbands, nkpts)
+            frozen_states = falses(nbands, nkpts)
         else
-            frozen_bands = get_frozen_bands(eigenvalues, dis_froz_max, dis_froz_min)
+            frozen_states = get_frozen_states(eigenvalues, dis_froz_max, dis_froz_min)
         end
     else
-        frozen_bands = falses(nbands, nkpts)
+        frozen_states = falses(nbands, nkpts)
     end
 
     return Model(
@@ -104,7 +104,7 @@ function read_w90(
         overlaps,
         gauges,
         eigenvalues,
-        frozen_bands,
+        frozen_states,
     )
 end
 

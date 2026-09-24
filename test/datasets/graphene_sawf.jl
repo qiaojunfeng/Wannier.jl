@@ -11,13 +11,13 @@
 
     model = read_w90(prefix)
     # the full-mesh .win carries no disentanglement window; the paper freezes bands 1-4
-    model.frozen_bands[1:4, :] .= true
+    model.frozen_states[1:4, :] .= true
     centers = Wannier.vec3.(
         [
             [1 / 3, 2 / 3, 0], [2 / 3, 1 / 3, 0], [1 / 2, 1 / 2, 0], [0, 1 / 2, 0], [1 / 2, 0, 0],
         ]
     )
-    sm = read_w90_ibz(prefix; centers, frozen_band_indices = 1:4)
+    sm = read_w90_ibz(prefix; centers, frozen_state_indices = 1:4)
 
     read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
     gauges = (;
@@ -42,8 +42,8 @@ end
     @test Wannier.n_kpoints_ibz(sm) == 8 == reference_summary["nk_ibz"]
     @test n_bands(model) == 20 && n_wannier(model) == 5
     @test length(sm.constraint.wannier_symmetry.symops) == reference_summary["nsymmetry_operations"]
-    @test all(model.frozen_bands[1:4, :]) && all(sm.model.frozen_bands[1:4, :])
-    @test !any(sm.model.frozen_bands[5:end, :])
+    @test all(model.frozen_states[1:4, :]) && all(sm.model.frozen_states[1:4, :])
+    @test !any(sm.model.frozen_states[5:end, :])
     # both interfaces describe one calculation
     mismatch = eigenvalue_mismatch(sm.model, model)
     @test isapprox(mismatch, reference_summary["direct_vs_reconstructed_eigenvalue_max_error_eV"]; rtol = 1.0e-6)

@@ -77,9 +77,9 @@ end
     @test n_kpoints(model) == summary["nk_fbz"] == 75
     @test Wannier.n_kpoints_ibz(sm) == summary["nk_ibz"] == 12
     @test length(sm.constraint.wannier_symmetry.symops) == summary["nsymmetry_operations"] == 32
-    frozen_counts = vec(sum(model.frozen_bands; dims = 1))
+    frozen_counts = vec(sum(model.frozen_states; dims = 1))
     @test extrema(frozen_counts) == (summary["nfrozen_min"], summary["nfrozen_max"]) == (28, 40)
-    @test model.frozen_bands == (model.eigenvalues .<= summary["frozen_energy_max_eV"])
+    @test model.frozen_states == (model.eigenvalues .<= summary["frozen_energy_max_eV"])
     @test isfeasible(feasibility_report(sm))
 
     row(name) = metrics[findfirst(==(name), String.(metrics[:, 1])), :]

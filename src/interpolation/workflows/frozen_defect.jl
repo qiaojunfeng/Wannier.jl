@@ -43,7 +43,7 @@ function _frozen_eigenvalue_defect(model::Model, energies::AbstractMatrix{<:Real
     for ik in 1:n_kpoints(model)
         εk = view(energies, :, ik)
         for n in 1:n_bands(model)
-            model.frozen_bands[n, ik] || continue
+            model.frozen_states[n, ik] || continue
             ε = model.eigenvalues[n, ik]
             defect = max(defect, minimum(abs(e - ε) for e in εk))
         end

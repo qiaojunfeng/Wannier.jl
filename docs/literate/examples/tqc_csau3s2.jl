@@ -49,7 +49,7 @@ the even meshes without K sample Γ, M, A, L.
 =#
 frozen = Dict("comp_Au_pz" => 5:8, "comp_Au_s" => 5:8)
 build(mesh, target) = read_w90_ibz(
-    joinpath(root, "k$mesh", target, "CsAu3S2"); frozen_band_indices = get(frozen, target, nothing)
+    joinpath(root, "k$mesh", target, "CsAu3S2"); frozen_state_indices = get(frozen, target, nothing)
 )
 function klabel(k)
     kk = mod.(k, 1)

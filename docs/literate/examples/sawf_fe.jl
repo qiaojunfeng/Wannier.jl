@@ -64,14 +64,14 @@ paper; it is applied here explicitly because the `.win` file carries none.
 E_F = paper["wannier"]["fermi_energy_eV"]
 sm = read_w90_ibz(prefix; centers = fill(Wannier.vec3([0.0, 0.0, 0.0]), paper["wannier"]["num_wann"]))
 model = sm.model
-model.frozen_bands .= Wannier.get_frozen_bands(model.eigenvalues, paper["wannier"]["frozen_max_eV"])
+model.frozen_states .= Wannier.get_frozen_states(model.eigenvalues, paper["wannier"]["frozen_max_eV"])
 (
     n_kpoints(model), Wannier.n_kpoints_ibz(sm), length(sm.constraint.wannier_symmetry.symops),
     count(op -> op.time_reversal, sm.constraint.wannier_symmetry.symops),
 )
 
 #
-(extrema(vec(sum(model.frozen_bands; dims = 1))), isfeasible(feasibility_report(sm)))
+(extrema(vec(sum(model.frozen_states; dims = 1))), isfeasible(feasibility_report(sm)))
 
 #=
 ## Published gauges

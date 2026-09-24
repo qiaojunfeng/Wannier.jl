@@ -184,7 +184,7 @@ function Workspace(
 end
 
 Workspace(model::Model) =
-    Workspace(model.kstencil, model.overlaps, model.gauges, model.frozen_bands)
+    Workspace(model.kstencil, model.overlaps, model.gauges, model.frozen_states)
 
 n_bands(w::Workspace) = size(w.GU, 1)
 n_wannier(w::Workspace) = size(w.GU, 2)

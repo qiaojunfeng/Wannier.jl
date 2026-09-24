@@ -16,13 +16,13 @@
             symlink(source, "$prefix.$extension")
         end
 
-        symmetric_model = read_w90_ibz(prefix; frozen_band_indices = 1:4)
+        symmetric_model = read_w90_ibz(prefix; frozen_state_indices = 1:4)
         model = symmetric_model.model
         constraint = symmetric_model.constraint
         @test n_kpoints(model) == constraint.nk_fbz
         @test Wannier.n_kpoints_ibz(symmetric_model) == constraint.nk_ibz
-        @test all(model.frozen_bands[1:4, :])
-        @test !any(model.frozen_bands[5:end, :])
+        @test all(model.frozen_states[1:4, :])
+        @test !any(model.frozen_states[5:end, :])
         @test size(Wannier.overlaps_ibz(symmetric_model), 4) == constraint.nk_ibz
         gauge_ibz = Wannier.extract_ibz_gauges(model.gauges, constraint)
         @test maximum(
@@ -33,8 +33,8 @@
 
         @test_throws ArgumentError read_w90_ibz(
             prefix;
-            frozen_band_indices = 1:4,
-            frozen_bands = model.frozen_bands,
+            frozen_state_indices = 1:4,
+            frozen_states = model.frozen_states,
         )
 
         # Bloch-only files may live under another prefix
@@ -43,15 +43,15 @@
         for extension in ("ieig", "immn")
             mv("$prefix.$extension", "$bloch.$extension")
         end
-        @test_throws ErrorException read_w90_ibz(prefix; frozen_band_indices = 1:4)
-        split_model = read_w90_ibz(prefix; bloch_prefix = bloch, frozen_band_indices = 1:4)
+        @test_throws ErrorException read_w90_ibz(prefix; frozen_state_indices = 1:4)
+        split_model = read_w90_ibz(prefix; bloch_prefix = bloch, frozen_state_indices = 1:4)
         @test split_model.model.overlaps == model.overlaps
         @test split_model.model.eigenvalues == model.eigenvalues
         for extension in ("ieig", "immn")
             mv("$bloch.$extension", "$prefix.$extension")
         end
         @test_throws DimensionMismatch read_w90_ibz(
-            prefix; frozen_bands = falses(1, 1)
+            prefix; frozen_states = falses(1, 1)
         )
     end
 end

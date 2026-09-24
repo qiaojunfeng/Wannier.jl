@@ -152,7 +152,7 @@ function truncate(
     if orthonormalize_gauge
         U = lowdin_orthonormalize(U)
     end
-    frozen_bands = model.frozen_bands[keep_bands, :]
+    frozen_states = model.frozen_states[keep_bands, :]
     entanged_bands = model.entangled_bands[keep_bands, :]
 
     model2 = Model(
@@ -161,7 +161,7 @@ function truncate(
         M,
         U,
         E,
-        frozen_bands,
+        frozen_states,
         entanged_bands,
     )
     return model2

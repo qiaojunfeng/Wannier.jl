@@ -131,7 +131,7 @@ function Model(chk::WannierIO.Chk; kmesh_tol = default_w90_kmesh_tol())
         "its default value."
     @assert n_bvectors(kstencil) == chk.n_bvecs "n_bvecs different from chk file"
 
-    frozen_bands = falses(chk.n_bands, chk.n_kpts)
+    frozen_states = falses(chk.n_bands, chk.n_kpts)
     @warn "chk file does not contain info on frozen bands, set all to false"
 
     # the M in chk is already rotated by the U matrix
@@ -152,6 +152,6 @@ function Model(chk::WannierIO.Chk; kmesh_tol = default_w90_kmesh_tol())
         overlaps,
         gauges,
         eigenvalues,
-        frozen_bands,
+        frozen_states,
     )
 end

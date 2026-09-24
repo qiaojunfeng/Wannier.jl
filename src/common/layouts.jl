@@ -311,8 +311,8 @@ function pullback_gradient!(
 end
 
 function initial_parameters(::XYLayout, model)
-    xy = _xy_structure(model.frozen_bands, n_wannier(model))
-    return _initial_xy_parameters(model.gauges, model.frozen_bands, xy)
+    xy = _xy_structure(model.frozen_states, n_wannier(model))
+    return _initial_xy_parameters(model.gauges, model.frozen_states, xy)
 end
 
 function assemble_gauge!(::XYLayout, x::AbstractVector, model, ws)
@@ -385,7 +385,7 @@ finalize_result(::ULayout, x, model) = x
 finalize_result(::WLayout, x, model) = x
 
 function finalize_result(::XYLayout, x, model)
-    xy = _xy_structure(model.frozen_bands, n_wannier(model))
+    xy = _xy_structure(model.frozen_states, n_wannier(model))
     T = eltype(x)
     X = zeros(T, xy.nwann, xy.nwann, length(xy.blocks))
     Y = zeros(T, xy.nbands, xy.nwann, length(xy.blocks))
@@ -482,7 +482,7 @@ function Optim.project_tangent!(M::XYManifold, g, x)
 end
 
 function manifold(::XYLayout, model)
-    return XYManifold(_xy_structure(model.frozen_bands, n_wannier(model)))
+    return XYManifold(_xy_structure(model.frozen_states, n_wannier(model)))
 end
 
 manifold(::WLayout, _model) = Optim.Stiefel_SVD()

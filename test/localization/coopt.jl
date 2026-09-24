@@ -137,8 +137,8 @@ end
     # product manifold agrees with the two-structure XYManifold it replaces
     M = Wannier.manifold(layout, model)
     @test M isa Wannier.ProductManifold
-    up = Wannier._xy_structure(model.up.frozen_bands, n_wannier(model.up))
-    dn = Wannier._xy_structure(model.dn.frozen_bands, n_wannier(model.dn))
+    up = Wannier._xy_structure(model.up.frozen_states, n_wannier(model.up))
+    dn = Wannier._xy_structure(model.dn.frozen_states, n_wannier(model.dn))
     Mxy = Wannier.XYManifold(up, dn)
     y = x .+ 0.1 .* randn(ComplexF64, length(x))
     @test Optim.retract!(M, copy(y)) ≈ Optim.retract!(Mxy, copy(y))

@@ -23,7 +23,7 @@ end
     @test isapprox(U0, U1; atol = 1.0e-6)
 
     expected = sum(1:n_kpoints(model)) do ik
-        nf = count(view(model.frozen_bands, :, ik))
+        nf = count(view(model.frozen_states, :, ik))
         n_wannier(model)^2 + (n_bands(model) - nf) * (n_wannier(model) - nf)
     end
     @test length(x) == expected

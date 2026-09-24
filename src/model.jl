@@ -16,7 +16,7 @@ categorized into two classes:
 - entangled manifold: when number of bands > number of Wannier functions
 
 # Fields
-Using these accronyms,
+Using these acronyms,
     - `n_kpoints`: number of kpoints
     - `n_bvectors`: number of b-vectors
     - `n_bands`: number of bands
@@ -48,13 +48,13 @@ struct Model{T <: Real}
     `n_bands × n_kpoints` matrix, in eV unit"""
     eigenvalues::Matrix{T}
 
-    """mask for frozen bands. `n_bands × n_kpoints` BitMatrix.
-    If `true` the the state at that kpoint and band index is kept unchanged
+    """mask of frozen states, `n_bands × n_kpoints` BitMatrix.
+    If `true` the state at that band index and kpoint is kept unchanged
     during the disentanglement procedure."""
-    frozen_bands::BitMatrix
+    frozen_states::BitMatrix
 
     """mask for bands taking part in disentanglement. `n_bands × n_kpoints` BitMatrix.
-    If `true` the the state at that kpoint and band index participates the
+    If `true` the state at that band index and kpoint participates in the
     disentanglement procedure."""
     entangled_bands::BitMatrix
 end
@@ -65,7 +65,7 @@ function Model(
         overlaps::AbstractArray{<:Complex, 4},
         gauges::AbstractArray{<:Complex, 3},
         eigenvalues::AbstractMatrix{<:Real},
-        frozen_bands::AbstractMatrix{Bool},
+        frozen_states::AbstractMatrix{Bool},
         entangled_bands::AbstractMatrix{Bool} = default_entangled_bands(gauges),
     )
     nkpts = n_kpoints(kstencil)
@@ -75,7 +75,7 @@ function Model(
     @assert size(overlaps, 3) == nbvecs "overlaps has wrong number of b-vectors"
     @assert size(gauges, 3) == nkpts "gauges has wrong number of kpoints"
     @assert size(eigenvalues, 2) == nkpts "eigenvalues has wrong number of kpoints"
-    @assert size(frozen_bands, 2) == nkpts "frozen_bands has wrong number of kpoints"
+    @assert size(frozen_states, 2) == nkpts "frozen_states has wrong number of kpoints"
     @assert size(entangled_bands, 2) == nkpts "entangled_bands has wrong number of kpoints"
 
     nbands = size(overlaps, 1)
@@ -84,10 +84,10 @@ function Model(
     @assert nbands ≥ nwann "number of bands must ≥ number of Wannier functions"
     @assert size(gauges, 1) == nbands "gauges has wrong number of bands"
     @assert size(eigenvalues, 1) == nbands "eigenvalues has wrong number of bands"
-    @assert size(frozen_bands, 1) == nbands "frozen_bands has wrong number of bands"
+    @assert size(frozen_states, 1) == nbands "frozen_states has wrong number of bands"
     @assert size(entangled_bands, 1) == nbands "entangled_bands has wrong number of bands"
     for ik in 1:nkpts
-        nfrozen = count(view(frozen_bands, :, ik))
+        nfrozen = count(view(frozen_states, :, ik))
         nfrozen <= nwann || throw(
             ArgumentError(
                 "kpoint $ik freezes $nfrozen bands but there are only $nwann Wannier functions"
@@ -104,7 +104,7 @@ function Model(
         Array{CT, 4}(overlaps),
         Array{CT, 3}(gauges),
         Matrix{T}(eigenvalues),
-        BitMatrix(frozen_bands),
+        BitMatrix(frozen_states),
         BitMatrix(entangled_bands),
     )
 end
@@ -124,7 +124,7 @@ function Model(
         overlaps::AbstractArray{<:Complex, 4},
         gauges::AbstractArray{<:Complex, 3} = model.gauges,
         eigenvalues::AbstractMatrix{<:Real} = model.eigenvalues,
-        frozen_bands::AbstractMatrix{Bool} = model.frozen_bands,
+        frozen_states::AbstractMatrix{Bool} = model.frozen_states,
     )
     return Model(
         model.crystal,
@@ -132,7 +132,7 @@ function Model(
         overlaps,
         gauges,
         eigenvalues,
-        frozen_bands,
+        frozen_states,
     )
 end
 

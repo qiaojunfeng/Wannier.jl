@@ -22,7 +22,7 @@
         eigenvalues_ibz, [collect(pair) for pair in constraint.fbz2ibz]
     )
     win = read_win(dataset"Si2_hse/Si2.win")
-    frozen = Wannier.get_frozen_bands(
+    frozen = Wannier.get_frozen_states(
         eigenvalues_fbz, get(win, "dis_froz_max", -Inf)
     )
     model = Wannier.Model(

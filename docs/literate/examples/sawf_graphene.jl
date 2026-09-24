@@ -61,7 +61,7 @@ The `.win` file carries no disentanglement window, so we freeze the four
 occupied bands by hand, as the paper does.
 =#
 model = read_w90(prefix)
-model.frozen_bands[1:4, :] .= true
+model.frozen_states[1:4, :] .= true
 model
 
 #=
@@ -79,7 +79,7 @@ centers = Wannier.vec3.(
         [1 / 3, 2 / 3, 0], [2 / 3, 1 / 3, 0], [1 / 2, 1 / 2, 0], [0, 1 / 2, 0], [1 / 2, 0, 0],
     ]
 )
-sm = read_w90_ibz(prefix; centers, frozen_band_indices = 1:4)
+sm = read_w90_ibz(prefix; centers, frozen_state_indices = 1:4)
 
 # The two full-mesh models order their kpoints identically here, but
 # [`eigenvalue_mismatch`](@ref) matches kpoints modulo reciprocal lattice

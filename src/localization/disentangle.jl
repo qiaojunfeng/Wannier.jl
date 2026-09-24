@@ -2,7 +2,7 @@ using LinearAlgebra
 using Optim: Optim
 
 """
-    get_frozen_bands(E, dis_froz_max, dis_froz_min)
+    get_frozen_states(E, dis_froz_max, dis_froz_min)
 
 Generate a `BitMatrix` of frozen bands by checking the two frozen windows.
 
@@ -15,31 +15,31 @@ Generate a `BitMatrix` of frozen bands by checking the two frozen windows.
 
     The `dis_froz_max` and `dis_froz_min` work similarly as `Wannier90`.
 """
-function get_frozen_bands(E::AbstractMatrix, dis_froz_max, dis_froz_min = -Inf)
+function get_frozen_states(E::AbstractMatrix, dis_froz_max, dis_froz_min = -Inf)
     return BitMatrix((E .>= dis_froz_min) .& (E .<= dis_froz_max))
 end
 
 #TODO I don't think this works; degen not defined
 """
-    set_frozen_degen!(frozen_bands, E, atol=1e-4)
+    set_frozen_degen!(frozen_states, E, atol=1e-4)
 
-Freeze bands which are degenerate with the `frozen_bands`.
+Freeze bands which are degenerate with the `frozen_states`.
 
 In some cases, we might want to freeze the whole set of degenerated eigen vectors.
 
 # Arguments
-- `frozen_bands`: the `BitMatrix` of frozen bands, `n_bands × n_kpoints`
+- `frozen_states`: the `BitMatrix` of frozen bands, `n_bands × n_kpoints`
 - `E`: the energy eigenvalues, `n_bands × n_kpoints` matrix
 - `atol`: the tolerance of degeneracy
 """
 function set_frozen_degen!(
-        frozen_bands::AbstractMatrix{Bool}, E::AbstractMatrix, atol::T = 1.0e-4
+        frozen_states::AbstractMatrix{Bool}, E::AbstractMatrix, atol::T = 1.0e-4
     ) where {T <: Real}
     nbands, n_kpts = size(E)
     atol <= 0 && error("atol must be positive")
 
     for ik in 1:n_kpts
-        frozen_k = view(frozen_bands, :, ik)
+        frozen_k = view(frozen_states, :, ik)
 
         # if cluster of eigenvalues and count(frozen_k) > 0, take them all
         if degen && count(frozen_k) > 0
@@ -60,20 +60,20 @@ function set_frozen_degen!(
 end
 
 """
-    check_frozen_bands(frozen_bands, n_wann)
+    check_frozen_states(frozen_states, n_wann)
 
 Sanity check that the number of frozen bands at each kpoint <= `n_wann`.
 
 # Arguments
-- `frozen_bands`: the `BitMatrix` of frozen bands, `n_bands × n_kpoints`
+- `frozen_states`: the `BitMatrix` of frozen bands, `n_bands × n_kpoints`
 - `n_wann`: the number of wannier functions
 """
-function check_frozen_bands(frozen_bands::AbstractMatrix{Bool}, n_wann::Int)
-    nbands, n_kpts = size(frozen_bands)
+function check_frozen_states(frozen_states::AbstractMatrix{Bool}, n_wann::Int)
+    nbands, n_kpts = size(frozen_states)
     n_wann > nbands && error("n_wann > nbands")
 
     for ik in 1:n_kpts
-        if count(view(frozen_bands, :, ik)) > n_wann
+        if count(view(frozen_states, :, ik)) > n_wann
             error("Too many frozen bands")
         end
     end
@@ -101,15 +101,15 @@ function set_frozen_win!(
         degen::Bool = false,
         degen_atol::T = 1.0e-4,
     ) where {T <: Real}
-    frozen_bands = get_frozen_bands(model.eigenvalues, dis_froz_max, dis_froz_min)
+    frozen_states = get_frozen_states(model.eigenvalues, dis_froz_max, dis_froz_min)
 
     if degen
-        set_frozen_degen!(frozen_bands, model.eigenvalues, degen_atol)
+        set_frozen_degen!(frozen_states, model.eigenvalues, degen_atol)
     end
 
-    check_frozen_bands(frozen_bands, n_wannier(model))
+    check_frozen_states(frozen_states, n_wannier(model))
 
-    model.frozen_bands .= frozen_bands
+    model.frozen_states .= frozen_states
 
     return nothing
 end
@@ -139,15 +139,15 @@ function get_frozen_proj(
         dis_proj_max::T,
     ) where {T <: Real}
     nbands, n_kpts = size(E)
-    frozen_bands = falses(nbands, n_kpts)
+    frozen_states = falses(nbands, n_kpts)
 
     for ik in 1:n_kpts
         Uₖ = view(U, :, :, ik)
         p = dropdims(real(sum(Uₖ .* conj(Uₖ); dims = 2)); dims = 2)
-        frozen_bands[p .>= dis_proj_max, ik] .= true
+        frozen_states[p .>= dis_proj_max, ik] .= true
     end
 
-    return frozen_bands
+    return frozen_states
 end
 
 """
@@ -167,15 +167,15 @@ Set frozen bands of the `Model` according to projectability.
 function set_frozen_proj!(
         model::Model{T}, dis_proj_max::T; degen::Bool = false, degen_atol::T = 1.0e-4
     ) where {T <: Real}
-    frozen_bands = get_frozen_proj(model.eigenvalues, model.gauges, dis_proj_max)
+    frozen_states = get_frozen_proj(model.eigenvalues, model.gauges, dis_proj_max)
 
     if degen
-        set_frozen_degen!(frozen_bands, model.eigenvalues, degen_atol)
+        set_frozen_degen!(frozen_states, model.eigenvalues, degen_atol)
     end
 
-    check_frozen_bands(frozen_bands, n_wannier(model))
+    check_frozen_states(frozen_states, n_wannier(model))
 
-    model.frozen_bands .= frozen_bands
+    model.frozen_states .= frozen_states
 
     return nothing
 end

@@ -107,7 +107,7 @@ end
     @test Wannier.n_wannier(tb) == 40 && Wannier.n_bands(sm) == 80
     # 40 Wannier functions from 80 bands: only the frozen bands (1:27 or 1:28)
     # are those of DFT; bands 1:24 end on a gap at every maximal kpoint
-    @test all(k -> all(sm.model.frozen_bands[1:27, k]), axes(sm.model.frozen_bands, 2))
+    @test all(k -> all(sm.model.frozen_states[1:27, k]), axes(sm.model.frozen_states, 2))
     isym = read_isym(prefix * ".isym")
     eigenvalues = read_eig(prefix * ".ieig")
     dft = maximal_kpoint_irreps(isym, eigenvalues, setting; bands = 1:24)

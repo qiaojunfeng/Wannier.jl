@@ -13,7 +13,7 @@ end
 
 """
     read_w90_ibz(prefix; bloch_prefix=prefix, centers=nothing,
-                 frozen_band_indices=nothing, frozen_bands=nothing,
+                 frozen_state_indices=nothing, frozen_states=nothing,
                  orthonormalize_projections=true, clean_representations=true,
                  orbital_reps=:analytic, atol_orbital_reps=1e-3)
 
@@ -35,8 +35,8 @@ to full precision by [`snap_centers`](@ref) with the `atoms_frac` of `.win`
 (the `.nnkp` prints five decimals, which does not preserve special Wyckoff
 coordinates), and frozen bands come from `dis_froz_min`/`dis_froz_max` in
 `.win`. Pass exact fractional `centers` to bypass the snapping. A fixed band
-selection can be supplied through `frozen_band_indices`; alternatively,
-`frozen_bands` accepts a complete `n_bands × n_kpoints_fbz` Boolean mask.
+selection can be supplied through `frozen_state_indices`; alternatively,
+`frozen_states` accepts a complete `n_bands × n_kpoints_fbz` Boolean mask.
 
 `orbital_reps` selects the orbital representation matrices ``D(ĝ)`` of the
 symmetry constraint. `:analytic` (default) computes them exactly from the
@@ -53,8 +53,8 @@ function read_w90_ibz(
         prefix::AbstractString;
         bloch_prefix::AbstractString = prefix,
         centers = nothing,
-        frozen_band_indices = nothing,
-        frozen_bands = nothing,
+        frozen_state_indices = nothing,
+        frozen_states = nothing,
         orthonormalize_projections::Bool = true,
         clean_representations::Bool = true,
         orbital_reps::Symbol = :analytic,
@@ -105,26 +105,26 @@ function read_w90_ibz(
     end
 
     nbands, nkpoints_fbz = size(eigenvalues_fbz)
-    frozen = if !isnothing(frozen_bands)
-        isnothing(frozen_band_indices) || throw(
-            ArgumentError("pass either frozen_bands or frozen_band_indices, not both")
+    frozen = if !isnothing(frozen_states)
+        isnothing(frozen_state_indices) || throw(
+            ArgumentError("pass either frozen_states or frozen_state_indices, not both")
         )
-        size(frozen_bands) == size(eigenvalues_fbz) || throw(
+        size(frozen_states) == size(eigenvalues_fbz) || throw(
             DimensionMismatch(
-                "frozen_bands must have size $(size(eigenvalues_fbz)), got $(size(frozen_bands))"
+                "frozen_states must have size $(size(eigenvalues_fbz)), got $(size(frozen_states))"
             )
         )
-        BitMatrix(frozen_bands)
-    elseif !isnothing(frozen_band_indices)
+        BitMatrix(frozen_states)
+    elseif !isnothing(frozen_state_indices)
         frozen_mask = falses(nbands, nkpoints_fbz)
-        frozen_mask[frozen_band_indices, :] .= true
+        frozen_mask[frozen_state_indices, :] .= true
         frozen_mask
     else
         frozen_max = get(win, "dis_froz_max", nothing)
         if isnothing(frozen_max)
             falses(nbands, nkpoints_fbz)
         else
-            get_frozen_bands(
+            get_frozen_states(
                 eigenvalues_fbz, frozen_max, get(win, "dis_froz_min", -Inf)
             )
         end

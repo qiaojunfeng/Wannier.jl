@@ -77,7 +77,7 @@ up to ``E_F + 2`` eV is frozen, 28 to 40 states per k-point. The symmetric
 problem is feasible everywhere.
 =#
 model = sm.model
-frozen_counts = vec(sum(model.frozen_bands; dims = 1))
+frozen_counts = vec(sum(model.frozen_states; dims = 1))
 (extrema(frozen_counts), isfeasible(feasibility_report(sm)))
 
 #=
