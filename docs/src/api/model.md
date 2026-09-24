@@ -54,3 +54,16 @@ SymmetricModel(::TightBindingModel, ::AbstractVector{<:Integer}, ::AbstractVecto
 KaneMeleModel
 kane_mele_symmetric_model
 ```
+
+### Tight-binding helpers
+
+```@autodocs
+Modules = [Wannier]
+Pages   = ["tightbinding/model.jl", "tightbinding/symmetry.jl", "tightbinding/kane_mele.jl"]
+Filter  = t -> !(t in (
+    Wannier.TightBindingModel, Wannier.bloch_hamiltonians, Wannier.Model,
+    Wannier.OrbitalAction, Wannier.orbital_actions, Wannier.TargetRepresentation,
+    Wannier.tight_binding_symmetry_data, Wannier.SymmetricModel,
+    Wannier.KaneMeleModel, Wannier.kane_mele_symmetric_model,
+))
+```

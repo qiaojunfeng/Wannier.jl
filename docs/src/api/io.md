@@ -95,5 +95,6 @@ Pages   = [
 Modules = [Wannier]
 Pages   = [
     "io/interface/mud.jl",
+    "io/interface/orbital_magnetization.jl",
 ]
 ```

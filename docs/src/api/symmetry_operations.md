@@ -1,0 +1,21 @@
+# Symmetry operations
+
+Space-group operations on k-points and gauges: the map between the full and
+irreducible Brillouin zones, the unfolding of IBZ quantities to the full mesh,
+and the orbital representations of the operations on the Wannier basis.
+`WannierSymmetry` is documented with the [interpolation](interpolation.md)
+API, where it closes the real-space operators.
+
+```@meta
+CurrentModule = Wannier
+```
+
+```@index
+Pages = ["symmetry_operations.md"]
+```
+
+```@autodocs
+Modules = [Wannier]
+Pages   = ["symmetry/operations.jl", "symmetry/orbital_reps.jl"]
+Filter  = t -> t !== Wannier.WannierSymmetry
+```

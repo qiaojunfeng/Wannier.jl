@@ -99,6 +99,7 @@ makedocs(;
             "Localization" => "api/localization.md",
             "Parallel transport" => "api/parallel_transport.md",
             "Symmetry-adapted localization" => "api/symmetry.md",
+            "Symmetry operations" => "api/symmetry_operations.md",
             "Band representations" => "api/band_representations.md",
             "Real space" => "api/realspace.md",
             "Interpolation" => "api/interpolation.md",

@@ -19,6 +19,26 @@ Depth = 2
 Pages = ["util.md"]
 ```
 
+## Datasets
+
+```@autodocs
+Modules = [Wannier.Datasets]
+```
+
+## Array sizes
+
+```@autodocs
+Modules = [Wannier]
+Pages   = ["common/size.jl"]
+```
+
+## Default parameters
+
+```@autodocs
+Modules = [Wannier]
+Pages   = ["src/defaults.jl"]
+```
+
 ## Structure
 
 The crystal structure [`Crystal`](@extref CrystalBase.Crystal) is defined in
@@ -51,6 +71,13 @@ see [`KPath(::Model)`](@ref).
 ```@autodocs
 Modules = [Wannier]
 Pages   = ["utils/center.jl"]
+```
+
+## Printing
+
+```@autodocs
+Modules = [Wannier]
+Pages   = ["utils/printing.jl"]
 ```
 
 ## Plotting

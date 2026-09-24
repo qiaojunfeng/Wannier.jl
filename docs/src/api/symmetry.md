@@ -20,11 +20,5 @@ Modules = [Wannier]
 Pages   = ["symmetry/model.jl", "symmetry/localization.jl"]
 ```
 
-```@docs
-Wannier.clean_littlegroup_reps!
-Wannier.orbital_reps
-Wannier.orbital_reps_mismatch
-Wannier.snap_centers
-Wannier.wannier_orbits
-Wannier.center_covariance_residual
-```
+The symmetry operations, the IBZ unfolding, and the orbital representations
+they act through are documented in [Symmetry operations](symmetry_operations.md).

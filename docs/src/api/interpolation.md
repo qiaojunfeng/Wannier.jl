@@ -358,7 +358,22 @@ Pages = [
     "interpolation/observables/berry_curvature.jl",
     "interpolation/observables/orbital_magnetization.jl",
     "interpolation/workflows/band_structure.jl",
+    "interpolation/workflows/frozen_defect.jl",
 ]
+```
+
+## Fermi energy
+
+```@autodocs
+Modules = [Wannier]
+Pages = ["interpolation/fermi_energy.jl"]
+```
+
+## Internals
+
+```@autodocs
+Modules = [Wannier]
+Pages = ["interpolation/real_space.jl", "interpolation/symmetry.jl"]
 ```
 
 ## Migration status
