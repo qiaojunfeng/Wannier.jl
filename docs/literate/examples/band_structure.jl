@@ -24,10 +24,10 @@ using Wannier.Datasets
 #=
 ## Model construction
 
-We will use the [`read_w90_with_chk`](@ref) function to read the `win`, `mmn`,
-`eig`, and `chk` files, so that the U matrix is already the optimized one.
+We will use [`read_w90`](@ref) with its `chk` keyword to read the `win`,
+`mmn`, `eig`, and `chk` files, so that the U matrix is already the optimized one.
 =#
-model = read_w90_with_chk(dataset"Si2/Si2", dataset"Si2/outputs/Si2.chk")
+model = read_w90(dataset"Si2/Si2"; chk = dataset"Si2/outputs/Si2.chk")
 
 # and check the spread to make sure our `Model` is sensible
 spread(model)

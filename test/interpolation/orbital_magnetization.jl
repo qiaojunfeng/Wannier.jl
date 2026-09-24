@@ -3,8 +3,8 @@
     using DelimitedFiles
     using Wannier.Datasets
 
-    model = read_w90_with_chk(
-        dataset"Fe_soc_coarse/Fe", dataset"Fe_soc_coarse/outputs/Fe.chk"
+    model = read_w90(
+        dataset"Fe_soc_coarse/Fe"; chk = dataset"Fe_soc_coarse/outputs/Fe.chk"
     )
     uHu = read_uHu(dataset"Fe_soc_coarse/Fe.uHu").uHu
     win = read_win(dataset"Fe_soc_coarse/Fe.win")

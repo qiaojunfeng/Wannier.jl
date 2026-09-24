@@ -3,7 +3,7 @@
     using Wannier
     using Wannier.Datasets
 
-    model = read_w90_with_chk(dataset"Si2_coarse/Si2", dataset"Si2_coarse/outputs/Si2.chk")
+    model = read_w90(dataset"Si2_coarse/Si2"; chk = dataset"Si2_coarse/outputs/Si2.chk")
     unkdir = dataset"Si2_coarse"
 end
 

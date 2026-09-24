@@ -4,8 +4,8 @@ using LinearAlgebra
 using Wannier
 using Wannier.Datasets
 
-model = read_w90_with_chk(
-    dataset"Fe_soc/Fe", dataset"Fe_soc/outputs/Fe.chk"
+model = read_w90(
+    dataset"Fe_soc/Fe"; chk = dataset"Fe_soc/outputs/Fe.chk"
 )
 tb = TightBindingModel(model)
 

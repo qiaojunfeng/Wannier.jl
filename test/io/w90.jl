@@ -150,9 +150,9 @@ end
         spn = dataset"Fe_soc_coarse/Fe.spn",
     )
 
-    source_model = read_w90_with_chk(
-        dataset"Fe_soc_coarse/Fe",
-        dataset"Fe_soc_coarse/outputs/Fe.chk",
+    source_model = read_w90(
+        dataset"Fe_soc_coarse/Fe";
+        chk = dataset"Fe_soc_coarse/outputs/Fe.chk",
     )
     reference = TightBindingModel(
         source_model;

@@ -15,8 +15,8 @@
     kpoints = Wannier.kpoints(kpath)
     deleteat!(kpoints, 22)
     @test all(norm.(kpoints - ref_kpt.kpoints) .< 1.0e-6)
-    model = read_w90_with_chk(
-        dataset"Fe_soc_coarse/Fe", dataset"Fe_soc_coarse/outputs/Fe.chk"
+    model = read_w90(
+        dataset"Fe_soc_coarse/Fe"; chk = dataset"Fe_soc_coarse/outputs/Fe.chk"
     )
     spin_operator = BlochOperator(read_spn(dataset"Fe_soc_coarse/Fe.spn"))
     tb = TightBindingModel(

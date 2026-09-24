@@ -1,19 +1,32 @@
-export read_w90, read_w90_with_chk, write_w90
+export read_w90, write_w90
 
 """
     $(SIGNATURES)
 
 Read `win` and `mmn` files, and read `amn`/`eig` files if they exist.
 
+The gauges come from `amn`, or from the `chk` file when `chk` is given, in
+which case `amn` is not read.
+
 # Keyword arguments
+- chk: path of a wannier90 `chk` (or `chk.fmt`) file to take the gauges from,
+    e.g. the result of a previous wannier90 run, `chk = "\$prefix.chk"`.
 - ortho_amn: Lowdin orthonormalization after reading `amn` matrices.
     Should be `true` for most cases, since usually the input `amn` matrices are
-    not guaranteed to be unitary or semi-unitary.
+    not guaranteed to be unitary or semi-unitary. Only applies without `chk`.
 - use_mmn_bvecs: use the b-vectors in `mmn` file instead of regenerating them.
 - kstencil_algo: algorithm to generate `KSpaceStencil` if `use_mmn_bvecs` is `false`.
     Default is `generate_kspace_stencil`.
 """
-function read_w90(prefix::AbstractString; ortho_amn::Bool = true, use_mmn_bvecs::Bool = true, kstencil_algo::KSpaceStencilAlgorithm = default_kstencil_algo())
+function read_w90(
+        prefix::AbstractString;
+        chk::Union{Nothing, AbstractString} = nothing,
+        ortho_amn::Bool = true,
+        use_mmn_bvecs::Bool = true,
+        kstencil_algo::KSpaceStencilAlgorithm = default_kstencil_algo(),
+    )
+    isnothing(chk) || ortho_amn ||
+        throw(ArgumentError("ortho_amn only applies to gauges read from amn, not with chk"))
     win = read_win(prefix * ".win")
     nbands = win["num_bands"]
     nwann = win["num_wann"]
@@ -45,7 +58,11 @@ function read_w90(prefix::AbstractString; ortho_amn::Bool = true, use_mmn_bvecs:
         # @warn "$prefix.mmn file does not exist, set M to zeros"
     end
 
-    if isfile(prefix * ".amn")
+    if !isnothing(chk)
+        gauges = WannierIO.gauge_matrices(read_chk(chk))
+        @assert size(gauges, 3) == nkpts "different n_kpoints in chk and win files"
+        @assert size(gauges, 1) == nbands && size(gauges, 2) == nwann "different n_bands or n_wannier in chk and win files"
+    elseif isfile(prefix * ".amn")
         if ortho_amn
             gauges = read_amn_ortho("$prefix.amn")
         else
@@ -89,21 +106,6 @@ function read_w90(prefix::AbstractString; ortho_amn::Bool = true, use_mmn_bvecs:
         eigenvalues,
         frozen_bands,
     )
-end
-
-"""
-    $(SIGNATURES)
-
-Return a `Model` with U matrix filled by that from a chk file.
-
-# Arguments
-- chk: path of chk file to get the unitary matrices.
-"""
-function read_w90_with_chk(prefix::AbstractString, chk::AbstractString = "$prefix.chk")
-    model = read_w90(prefix)
-    fchk = read_chk(chk)
-    model.gauges .= WannierIO.gauge_matrices(fchk)
-    return model
 end
 
 """

@@ -34,7 +34,7 @@ using CairoMakie
 We will use the [`read_w90`](@ref) function to read the
 `win`, `amn`, `mmn`, and `eig` files, and construct a [`Model`](@ref) that abstracts the calculation
 =#
-model = read_w90_with_chk(dataset"TiO2/TiO2", dataset"TiO2/outputs/TiO2.chk")
+model = read_w90(dataset"TiO2/TiO2"; chk = dataset"TiO2/outputs/TiO2.chk")
 
 # Always good to check the band structure
 qe = QuantumEspressoIO.read_pw_xml(dataset"TiO2/outputs/qe_bands.xml");

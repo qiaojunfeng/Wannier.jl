@@ -4,7 +4,7 @@ A submodule to discover and access the `WannierDatasets` artifacts.
 A dataset is just a directory of Wannier90 files, so the only primitive needed
 is a path: `dataset"name/prefix"` expands to an absolute path inside the
 artifact, which is then handed to whichever reader the calculation needs
-(`read_w90`, `read_w90_with_chk`, `read_win`, ...). A directory can hold
+(`read_w90`, `read_win`, ...). A directory can hold
 several calculations, so the prefix is always spelled out by the caller.
 """
 module Datasets

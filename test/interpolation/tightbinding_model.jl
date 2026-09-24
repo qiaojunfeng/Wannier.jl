@@ -1,8 +1,8 @@
 @testitem "TightBindingModel Wigner-Seitz bands" begin
     using Wannier.Datasets
 
-    model = read_w90_with_chk(
-        dataset"Si2_valence/Si2_valence", dataset"Si2_valence/outputs/Si2_valence.chk.fmt"
+    model = read_w90(
+        dataset"Si2_valence/Si2_valence"; chk = dataset"Si2_valence/outputs/Si2_valence.chk.fmt"
     )
     tb = TightBindingModel(model; real_space = WignerSeitz())
 
@@ -46,8 +46,8 @@ end
     using Wannier.Datasets
     using LinearAlgebra: Diagonal
 
-    model = read_w90_with_chk(
-        dataset"Si2_valence/Si2_valence", dataset"Si2_valence/outputs/Si2_valence.chk.fmt"
+    model = read_w90(
+        dataset"Si2_valence/Si2_valence"; chk = dataset"Si2_valence/outputs/Si2_valence.chk.fmt"
     )
     number_bands = n_bands(model)
     number_kpoints = n_kpoints(model)
@@ -189,9 +189,9 @@ end
 @testitem "Wannier90 file-data Hamiltonian adapters" begin
     using Wannier.Datasets
 
-    source_model = read_w90_with_chk(
-        dataset"Si2_valence/Si2_valence",
-        dataset"Si2_valence/outputs/Si2_valence.chk.fmt",
+    source_model = read_w90(
+        dataset"Si2_valence/Si2_valence";
+        chk = dataset"Si2_valence/outputs/Si2_valence.chk.fmt",
     )
     inverse_lattice = inv(real_lattice(source_model))
     fractional_centers = map(Wannier.center(source_model)) do cartesian_center

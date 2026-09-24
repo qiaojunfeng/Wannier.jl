@@ -2,7 +2,7 @@
     using LinearAlgebra
     using DelimitedFiles
     using Wannier.Datasets
-    model = read_w90_with_chk(dataset"Fe_soc_coarse/Fe", dataset"Fe_soc_coarse/outputs/Fe.chk")
+    model = read_w90(dataset"Fe_soc_coarse/Fe"; chk = dataset"Fe_soc_coarse/outputs/Fe.chk")
     win = read_win(dataset"Fe_soc_coarse/Fe.win")
 
     ref_kpt = read_w90_band_kpt(dataset"Fe_soc_coarse/outputs/postw90/Fe-path.kpt")

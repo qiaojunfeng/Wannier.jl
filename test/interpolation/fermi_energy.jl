@@ -1,7 +1,7 @@
 @testitem "compute_fermi_energy" begin
     using Wannier.Datasets
-    model = read_w90_with_chk(
-        dataset"Si2_valence/Si2_valence", dataset"Si2_valence/outputs/Si2_valence.chk.fmt"
+    model = read_w90(
+        dataset"Si2_valence/Si2_valence"; chk = dataset"Si2_valence/outputs/Si2_valence.chk.fmt"
     )
     tb = TightBindingModel(model)
     kgrid = [12, 12, 12]

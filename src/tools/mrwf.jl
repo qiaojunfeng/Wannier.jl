@@ -106,14 +106,9 @@ function mrwf(
     length(indices) == length(outdirs) ||
         error("length of indices and outdirs must be equal")
 
-    if isnothing(chk)
-        # Read initial gauges from amn file, do not use chk
-        @warn "chk file not found, using gauges from amn file instead"
-        model = read_w90(prefix)
-    else
-        # Read MLWF gauge from chk file
-        model = read_w90_with_chk(prefix, chk)
-    end
+    # MLWF gauges from the chk file, or the initial gauges from amn
+    isnothing(chk) && @warn "chk file not found, using gauges from amn file instead"
+    model = read_w90(prefix; chk)
 
     println("Model will be split into $(length(indices)) groups")
     for (i, (idxs, od)) in enumerate(zip(indices, outdirs))

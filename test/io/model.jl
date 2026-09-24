@@ -27,18 +27,22 @@ end
     @test mmn.kpb_G == kpb_G(model)
 end
 
-@testitem "read_w90_with_chk" begin
+@testitem "read_w90 with chk" begin
     using Wannier.Datasets
-    model = read_w90_with_chk(dataset"Si2/Si2", dataset"Si2/outputs/Si2.chk")
+    chk = dataset"Si2/outputs/Si2.chk"
+    model = read_w90(dataset"Si2/Si2"; chk)
 
     @test model isa Wannier.Model
     @test n_wannier(model) == 8
+    @test model.gauges == WannierIO.gauge_matrices(read_chk(chk))
+    @test !(model.gauges ≈ read_w90(dataset"Si2/Si2").gauges)
+    @test_throws ArgumentError read_w90(dataset"Si2/Si2"; chk, ortho_amn = false)
 end
 
 @testitem "write chk from Model" begin
     using LinearAlgebra
     using Wannier.Datasets
-    model = read_w90_with_chk(dataset"Si2/Si2", dataset"Si2/outputs/Si2.chk.fmt")
+    model = read_w90(dataset"Si2/Si2"; chk = dataset"Si2/outputs/Si2.chk.fmt")
     tmpfile = tempname(; cleanup = true)
     write_chk(tmpfile, model)
 

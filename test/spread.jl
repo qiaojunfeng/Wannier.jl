@@ -1,6 +1,6 @@
 @testitem "spread" begin
     using Wannier.Datasets
-    model = read_w90_with_chk(dataset"Si2_coarse/Si2", dataset"Si2_coarse/outputs/Si2.chk")
+    model = read_w90(dataset"Si2_coarse/Si2"; chk = dataset"Si2_coarse/outputs/Si2.chk")
     wout = read_wout(dataset"Si2_coarse/outputs/Si2.wout")
 
     Ω = spread(model)
@@ -24,7 +24,7 @@ end
 @testitem "spread gradient" begin
     using NLSolversBase
     using Wannier.Datasets
-    model = read_w90_with_chk(dataset"Si2_coarse/Si2", dataset"Si2_coarse/outputs/Si2.chk")
+    model = read_w90(dataset"Si2_coarse/Si2"; chk = dataset"Si2_coarse/outputs/Si2.chk")
     fg! = Wannier._optimizer_callback(Wannier.Problem(Wannier.Variance(), model, Wannier.ULayout()))
 
     U = copy(model.gauges)
@@ -43,7 +43,7 @@ end
 
 @testitem "center" begin
     using Wannier.Datasets
-    model = read_w90_with_chk(dataset"Si2_coarse/Si2", dataset"Si2_coarse/outputs/Si2.chk")
+    model = read_w90(dataset"Si2_coarse/Si2"; chk = dataset"Si2_coarse/outputs/Si2.chk")
     wout = read_wout(dataset"Si2_coarse/outputs/Si2.wout")
 
     r = center(model)
