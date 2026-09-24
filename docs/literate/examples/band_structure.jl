@@ -137,12 +137,11 @@ fig, ax, plt = Wannier.get_bandplot(
 )
 fig
 
-# Finally, compare with DFT bands from the QE XML output, which stores one
-# eigenvalue vector per kpoint; `reduce(hcat, ...)` stacks them into a matrix
+# Finally, compare with DFT bands from the QE XML output
 using QuantumEspressoIO
 qe = QuantumEspressoIO.read_pw_xml(dataset"Si2/outputs/qe_bands.xml")
 fig, ax, plt = Wannier.get_bandplot(
-    kpath_w90, reduce(hcat, qe.eigenvalues), E;
+    kpath_w90, qe.eigenvalues, E;
     kwargs1 = (label = "QE DFT",),
     kwargs2 = (label = "Wannier.jl", linestyle = :dash),
 )

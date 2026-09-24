@@ -280,7 +280,7 @@ end
 # The interpolated bands reproduce the DFT ones along the path within a few
 # meV on the ``6^3`` mesh:
 E_tb = band_structure(tb, kpath).band_energy
-E_dft = reduce(hcat, qe.eigenvalues)
+E_dft = qe.eigenvalues
 @printf("RMS %.2f meV, max %.2f meV\n", 1000 * sqrt(sum(abs2, E_tb - E_dft[21:23, :]) / length(E_tb)), 1000 * maximum(abs, E_tb - E_dft[21:23, :]))
 
 #=

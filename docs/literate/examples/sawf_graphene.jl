@@ -253,7 +253,7 @@ points of the plain path, so that the dense K zoom does not dominate it.
 =#
 using QuantumEspressoIO
 qe = QuantumEspressoIO.read_pw_xml(joinpath(reference_dir, "graphene_bands.xml"))
-E_dft = reduce(hcat, qe.eigenvalues)
+E_dft = qe.eigenvalues
 size(E_dft)
 
 #

@@ -137,7 +137,7 @@ path = readdlm(joinpath(reference_dir, "path.csv"), ','; skipstart = 1)
 points = [Wannier.Vec3(path[i, 3], path[i, 4], path[i, 5]) for i in axes(path, 1)]
 distance = path[:, 2]
 qe = QuantumEspressoIO.read_pw_xml(joinpath(reference_dir, "dft.xml"))
-E_dft = reduce(hcat, qe.eigenvalues)
+E_dft = qe.eigenvalues
 size(E_dft)
 
 #

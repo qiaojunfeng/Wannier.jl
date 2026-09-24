@@ -94,7 +94,7 @@ E = interpolate(tb, kpoints(kpath), BandEnergy()).band_energy;
 
 # plot band difference against QE reference
 fig, ax, plt = Wannier.get_bandplot(
-    kpath, reduce(hcat, qe_bands.eigenvalues), E;
+    kpath, qe_bands.eigenvalues, E;
     kwargs1 = (label = "QE",),
     kwargs2 = (label = "Wannier.jl", linestyle = :dash),
     fermi_energy = εF,

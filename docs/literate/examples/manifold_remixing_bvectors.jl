@@ -40,7 +40,7 @@ model = read_w90(dataset"TiO2/TiO2"; chk = dataset"TiO2/outputs/TiO2.chk")
 qe = QuantumEspressoIO.read_pw_xml(dataset"TiO2/outputs/qe_bands.xml");
 kpath, w90 = read_w90_band(dataset"TiO2/outputs/TiO2", reciprocal_lattice(model));
 fig, ax, plt = Wannier.get_bandplot(
-    kpath, reduce(hcat, qe.eigenvalues), w90;
+    kpath, qe.eigenvalues, w90;
     kwargs1 = (label = "QE",),
     kwargs2 = (label = "Wannier90", linestyle = :dash),
     qe.fermi_energy,
