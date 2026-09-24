@@ -43,7 +43,6 @@ generate a custom set of b-vectors, write them to a `nnkp` file, rerun
 using Wannier
 using Wannier.Datasets
 using QuantumEspressoIO
-using WannierPlots
 
 #=
 ## Model construction
@@ -81,23 +80,23 @@ spread(model)
 #=
 ## Custom b-vectors
 
-As shown here, the b-vectors are a bit strange that some nearest neighbors are not included,
+The b-vectors of the `mmn` file are a bit strange: some nearest neighbors are
+not included. The `KSpaceStencil` of the model lists them,
 =#
-using PlotlyJS
-WannierPlots.plot(model.bvectors)
-
-# thus we need to use a different set of b-vectors, which simply includes all the
-# 6 nearest neighbors.
-bvectors_nn = Wannier.generate_bvectors_nearest(model.kpoints, model.recip_lattice)
-WannierPlots.plot(bvectors_nn)
-
-# now write to a new `nnkp` file
-n_wann = model.n_wann
-exclude_bands = collect(1:16)
-Wannier.write_nnkp("CuBr2_nn.nnkp", bvectors_nn, n_wann, exclude_bands)
+model.kstencil
+# and indeed the 6 cubic nearest neighbors are not all there,
+Wannier.has_cubic_neighbors(model.kstencil)
 
 #=
-now we can run `pw2wannier90.x` to generate a new `mmn` file.
+Thus we need a different set of b-vectors, which simply includes the 6 cubic
+nearest neighbors. The following function reads the `win` file and writes a
+`nnkp` file containing them; the `exclude_bands` of the `win` file is copied
+to the `nnkp` file, so that `pw2wannier90.x` computes the same bands,
+=#
+Wannier.write_nnkp_cubic("CuBr2_nn.nnkp", dataset"CuBr2/CuBr2.win")
+
+#=
+Now we can run `pw2wannier90.x` to generate a new `mmn` file.
 A template input file for `pw2wannier90.x` is provided here
 
 ```fortran
@@ -115,19 +114,18 @@ A template input file for `pw2wannier90.x` is provided here
 #=
 ## Parallel transport
 
-Now, we load the new `mmn` file, and construct a new [`Model`](@ref)
+The 6 neighbors are not complete b-vectors, so we cannot compute a spread with
+them. Passing `nothing` as the 2nd argument of `read_nnkp` constructs a
+`KSpaceStencil` with zero weights,
 =#
-M_nn, _, _ = read_mmn("CuBr2_nn.mmn");
-model_nn = Wannier.Model(
-    model.crystal,
-    model.kgrid,
-    model.kpoints,
-    bvectors_nn,
-    model.frozen_bands,
-    M_nn,
-    model.gauges,
-    model.E,
-)
+kstencil_nn = read_nnkp("CuBr2_nn.nnkp", nothing)
+# and the dataset already contains the `mmn` file computed by `pw2wannier90.x`
+overlaps_nn = read_mmn(dataset"CuBr2/CuBr2_nn.mmn").M;
+#=
+We then build a new [`Model`](@ref) that shares everything with the original
+model, only the `KSpaceStencil` and the overlap matrices are changed,
+=#
+model_nn = Wannier.Model(model, kstencil_nn, overlaps_nn)
 
 # finally, we run parallel transport
 U, _ = parallel_transport(model_nn)
@@ -170,13 +168,16 @@ tb = TightBindingModel(model)
 # interpolate band structure
 E = interpolate(tb, Wannier.kpoints(kpath), BandEnergy()).band_energy
 
-# plot band difference
+# plot band difference, which needs a Makie backend
+using CairoMakie
 fig, ax, plt = Wannier.get_bandplot(
     kpath, E_qe, E;
     kwargs1 = (label = "QE",),
     kwargs2 = (label = "Wannier.jl", linestyle = :dash),
     fermi_energy = ef,
 )
+# zoom in to the isolated band around the Fermi energy
+ylims!(ax, ef - 2, ef + 2)
 fig
 
 #=

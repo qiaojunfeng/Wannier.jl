@@ -36,7 +36,6 @@ thus more efficient than SCDM, which requires wavefunctions in real space.
 # Load the package
 using Wannier
 using Wannier.Datasets
-using WannierPlots
 
 #=
 ## Model construction
@@ -174,7 +173,8 @@ E = interpolate(tb, kpi, BandEnergy()).band_energy
 model_val.gauges .= U4;
 tb_val = TightBindingModel(model_val)
 E_val = interpolate(tb_val, kpi, BandEnergy()).band_energy
-# and plot the band structure
+# and plot the band structure, which needs a Makie backend
+using CairoMakie
 fig, ax, plt = Wannier.get_bandplot(
     kpath, E, E_val;
     kwargs1 = (label = "val+cond",),
@@ -224,31 +224,49 @@ fig
 
 #=
 Again, rerun with a finer kgrid and see the improvements of interpolation quality.
-Also, you can try to plot the WFs, by first truncating the `unk`
-=#
-Wannier.truncate_unk(".", [7], "truncate")
-# the new `unk`s are stored in a subfolder `truncate`,
-# now write the realspace WF
-write_realspace_wf("wjl", model_top; n_supercells = [3, 3, 2], unkdir = "truncate")
-# and visualize with your favorite tool.
 
-# As a reference, here is the real space WFs visualized with [`WannierPlots.jl`].
-# First, load the plotting packages
-using CairoMakie
-using WannierPlots
+## Real space WF of the top valence band
+
+To plot the WF, first keep only the 7th band in the `UNK` files of the dataset,
+=#
+Wannier.truncate_unk(dataset"MoS2", [7], "truncate")
+# the new `UNK`s are stored in a subfolder `truncate`,
+# now write the real space WF
+write_realspace_wf("wjl", model_top; n_supercells = [3, 3, 1], unkdir = "truncate")
 #=
-!!! tip
+and visualize the `wjl_00001.xsf` with your favorite tool, e.g., `vesta`.
 
-    This page shows a static image rendered by `CairoMakie`. When you use the
-    `WannierPlots` package in the REPL, load `GLMakie` instead to rotate and
-    zoom the WFs in a standalone window.
+Here we draw a slice through the plane of the Mo atoms. Read the WF back and
+convert the fractional grid to Cartesian coordinates,
 =#
-# Read the 1st WF
 xsf = read_xsf("wjl_00001.xsf");
-# Visualize with `WannierPlots.jl`,
-pos = inv(xsf.primvec) * xsf.atom_positions  # to fractional coordinates
-atom_numbers = parse.(Int, xsf.atoms)  # to integer atomic numbers
-plot_wf(xsf.rgrid, xsf.W, xsf.primvec, pos, atom_numbers)
+X, Y, Z = Wannier.cartesianize_xyz(xsf.rgrid);
+iMo = findfirst(==("42"), xsf.atoms)  # Mo, atomic number 42
+z_Mo = xsf.atom_positions[iMo][3]
+iz = argmin(abs.(Z[1, 1, :] .- z_Mo))
+
+# then draw the WF on this slice, together with the Mo atoms of the supercell
+x, y, w = vec(X[:, :, iz]), vec(Y[:, :, iz]), vec(xsf.W[:, :, iz])
+w_max = maximum(abs, w)
+a1, a2 = xsf.primvec[:, 1], xsf.primvec[:, 2]
+atoms = [xsf.atom_positions[iMo] + i * a1 + j * a2 for i in -3:3 for j in -3:3]
+## keep the atoms inside the (parallelogram) grid, using fractional coordinates
+g = xsf.rgrid
+filter!(atoms) do pos
+    f = g.basis \ pos
+    return minimum(g.X) <= f[1] <= maximum(g.X) && minimum(g.Y) <= f[2] <= maximum(g.Y)
+end
+
+fig = Figure(; size = (600, 480))
+ax = Axis(fig[1, 1]; aspect = DataAspect(), xlabel = "x (Å)", ylabel = "y (Å)")
+plt = tricontourf!(ax, x, y, w; levels = range(-w_max, w_max; length = 21), colormap = :RdBu)
+scatter!(ax, first.(atoms), getindex.(atoms, 2); color = :black, markersize = 8)
+Colorbar(fig[1, 2], plt; label = "WF (real part)")
+fig
+#=
+The `UNK` files of this dataset use a very coarse real space grid, hence the
+jagged contours.
+=#
 
 #=
 Now we have automated Wannierization of the valence manifold,
