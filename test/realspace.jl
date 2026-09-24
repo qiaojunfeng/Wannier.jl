@@ -133,4 +133,8 @@ end
         4.170747304039493,
     ]
     @test isapprox(ω, ref_ω; atol = 1.0e-3)
+
+    # the grid-based entry points accept the WFs `read_realspace_wf` returns
+    @test center(rgrid, W) ≈ r
+    @test spread(rgrid, W) ≈ ω
 end

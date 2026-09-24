@@ -39,6 +39,12 @@ function moment(rgrid::RGrid, W::AbstractArray{T, 4}, n::U) where {T <: Complex,
     end
 end
 
+# the `WannierFunction`s returned by `read_realspace_wf` carry their Cartesian
+# grid points, so `rgrid` is only needed for the dense-array methods above
+function moment(::RGrid, W::AbstractVector{<:WannierFunction}, n::Integer)
+    return [moment(w, n) for w in W]
+end
+
 function moment(W::WannierFunction{N, T}, n) where {N, T}
     out = zero(Vec3{Complex{T}})
     for (w1, p) in zip(W, W.points)
