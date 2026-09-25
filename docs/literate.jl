@@ -24,6 +24,14 @@ else
     end
 end
 
+# Execute only the examples whose file stem is listed in the comma-separated
+# env var `DOCS_EXAMPLES`, e.g. `DOCS_EXAMPLES=sawf_fe,tqc_gaas`; the others
+# are still built, but in Documenter draft mode (code shown, not executed),
+# so the sidebar and cross-references stay intact. Unset or empty: run all.
+EXECUTED_EXAMPLES = filter(!isempty, strip.(split(get(ENV, "DOCS_EXAMPLES", ""), ',')))
+
+mark_draft(str) = "# ```@meta\n# Draft = true\n# ```\n\n" * str
+
 for file in src_files
     splitext(file)[2] == ".jl" || continue
 
@@ -31,8 +39,12 @@ for file in src_files
 
     outdir = splitdir(replace(file, LITERATE_SRCDIR => LITERATE_OUTDIR))[1]
 
+    name = splitext(basename(file))[1]
+    execute = isempty(EXECUTED_EXAMPLES) || name in EXECUTED_EXAMPLES
+    preprocess = execute ? add_badges : mark_draft ∘ add_badges
+
     # generate markdown which will be executed by Documenter.jl
-    Literate.markdown(file, outdir; preprocess = add_badges)
+    Literate.markdown(file, outdir; preprocess)
 
     # I skip the execution of the notebook, because
     # 1. it increases the build time
