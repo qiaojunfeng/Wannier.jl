@@ -125,10 +125,16 @@ Unlike the `Model`, a `Problem` is ephemeral — build it, solve it, drop it:
 (layout = prob.layout, evaluation = prob.evaluation, workspace = nameof(typeof(prob.workspace)))
 
 #=
-The `evaluation` is `nothing` here: it only matters for a
-[`SymmetricModel`](@ref Wannier.SymmetricModel), where it chooses between evaluating the same spread
-factorized over the irreducible kpoints ([`IBZFactorizedEvaluation`](@ref Wannier.IBZFactorizedEvaluation)) or on the
-reconstructed full mesh ([`FullMeshEvaluation`](@ref Wannier.FullMeshEvaluation)), independently of the layout.
+The `evaluation` is `nothing` here, because a plain `Model` leaves nothing to
+choose: its gauge lives on the full mesh, and the spread is summed over that
+mesh directly. A [`SymmetricModel`](@ref Wannier.SymmetricModel) is different. Its gauge lives only at
+the irreducible kpoints, and the rest of the mesh is reached through the
+symmetry operations, so the same spread can be computed in two ways. A
+[`SymmetricEvaluation`](@ref Wannier.SymmetricEvaluation) picks one, independently of the layout:
+[`IBZFactorizedEvaluation`](@ref Wannier.IBZFactorizedEvaluation) (the default) stays on the irreducible kpoints and
+accounts for the rest of the mesh through the reconstruction identities, while
+[`FullMeshEvaluation`](@ref Wannier.FullMeshEvaluation) reconstructs the full-mesh gauge and evaluates the
+ordinary spread there, as the reference implementation.
 
 You can override the layout when you want something other than the default:
 
