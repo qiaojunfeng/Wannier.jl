@@ -25,6 +25,7 @@ The cast:
 | [`Model`](@ref Wannier.Model) | *what system?* — lattice, overlaps, gauges, eigenvalues |
 | `Objective` | *what is minimized?* — a scalar functional and its gradient |
 | `Layout` | *over what parameters?* — how the gauge is packed for the optimizer |
+| [`SymmetricEvaluation`](@ref Wannier.SymmetricEvaluation) | *evaluated how?* — IBZ-factorized or full-mesh spread of a [`SymmetricModel`](@ref Wannier.SymmetricModel); `nothing` otherwise |
 | [`Problem`](@ref Wannier.Problem) | *this run* — objective + model + layout + evaluation + workspace |
 | `Workspace` | *with which scratch?* — buffers the kernels reuse across iterations |
 | `AbstractLocalizationSolver` | *by which optimizer?* — backend, tolerances, linesearch |
