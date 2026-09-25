@@ -103,7 +103,6 @@ This allows us to add large tutorial files (e.g. `amn`, `mmn`) without bloating 
 Furthermore, it also contains the docs for another two packages:
 
 - [WannierIO.jl](https://github.com/qiaojunfeng/WannierIO.jl) for reading and writing files
-- [WannierPlots.jl](https://github.com/qiaojunfeng/WannierPlots.jl) for plotting band structure, etc.
 
 ## Contributing
 

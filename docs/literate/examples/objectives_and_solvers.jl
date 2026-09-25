@@ -256,7 +256,7 @@ gradient code, the results agree to optimizer tolerance.
 
 ## Not everything is an optimization
 
-[`ParallelTransport`](@ref Wannier.ParallelTransport) constructs a smooth gauge in closed form — there
+[`ParallelTransport`](@ref Wannier.ParallelTransport) constructs a smooth gauge directly — there
 is no scalar functional, no `Problem`, and no solver involved. It rides the
 same `localize` entry point as a separate dispatch path:
 
