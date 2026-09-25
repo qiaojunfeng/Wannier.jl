@@ -15,6 +15,7 @@
 ## Testing
 - Run the full package test suite from the repo root with `julia --project=test test/runtests.jl`.
 - If you change docs content or public APIs, also verify the docs build with `julia --project=docs docs/make.jl`.
+  - To execute only some examples, list their file stems in `DOCS_EXAMPLES`, e.g. `DOCS_EXAMPLES=sawf_fe,tqc_gaas julia --project=docs docs/make.jl`; the rest build in draft mode (`DOCS_EXAMPLES=none` executes none).
 - In tests, call non-exported APIs with module qualification, for example `Wannier.project_covariant!(...)`.
 
 ## Naming
