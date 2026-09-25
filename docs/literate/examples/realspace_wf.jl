@@ -36,12 +36,6 @@ functional, and returns the gauge matrices `U`,
 =#
 U = localize(model; show_every = 10);
 
-# The initial spread is
-spread(model)
-
-# The final spread is
-spread(model, U)
-
 #=
 ## Write real space WFs
 

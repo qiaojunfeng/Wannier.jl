@@ -193,10 +193,7 @@ band structures.
 Note we just run 100 iterations here, this only converge to the order of
 5e-2, but is already good enough for band interpolation.
 =#
-U_up_mlwf = localize(model_up);
-
-# and WF centers and spreads
-spread(model_up, U_up_mlwf)
+U_up_mlwf = localize(model_up; show_every = 100);
 
 # For band interpolation, place the optimized gauge on a copy of the sampled
 # model and construct its real-space operators.
@@ -215,9 +212,7 @@ fig, ax, plt = Wannier.get_bandplot(
 fig
 
 # similarly, for spin-down channel
-U_dn_mlwf = localize(model_dn);
-# and WF centers and spreads
-spread(model_dn, U_dn_mlwf)
+U_dn_mlwf = localize(model_dn; show_every = 100);
 # and the interpolated bands
 model_dn_mlwf = deepcopy(model_dn)
 model_dn_mlwf.gauges .= U_dn_mlwf

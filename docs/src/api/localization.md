@@ -67,8 +67,8 @@ manopt_result = solve(prob, ManoptLBFGS(; g_tol = 1e-8, max_iter = 500))
 ```
 
 `show_every=0` keeps a solver quiet. With `OptimLBFGS`, `show_every = n`
-prints the spread of the starting point, one line of spread components every
-`n` iterations, and the spread of the solution; since `localize` forwards its
+prints the spread of the initial gauge, one line of spread components every
+`n` iterations and at the last one, and the spread of the solution; since `localize` forwards its
 keywords to the solver, `localize(model; show_every = 10)` is the usual way to
 watch a run. `ManoptLBFGS` prints Manopt's own cost and gradient-norm line
 instead. Since `localize` returns only the solution, it reports a run that

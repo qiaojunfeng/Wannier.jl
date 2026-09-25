@@ -105,16 +105,33 @@ end
     end
     @test result[].iterations == 5
     lines = split(out, '\n')
-    @test startswith(out, "Starting spread:")
+    @test startswith(out, "Initial spread:")
+    # nothing is frozen, so the input gauge is the initial one
+    @test !occursin("Input gauge", out)
     @test occursin("Stopped after 5 iterations: iteration_limit", out)
     @test occursin("Final spread:", out)
     header = findfirst(l -> startswith(l, " iter"), lines)
     @test split(lines[header]) == ["iter", "Ω", "ΩI", "ΩOD", "ΩD", "Δ", "|g|"]
     block = lines[(header + 1):(findnext(isempty, lines, header) - 1)]
-    @test [parse(Int, first(split(l))) for l in block] == [0, 2, 4]
+    # every second iteration, then the final one although 5 is not a multiple of 2
+    @test [parse(Int, first(split(l))) for l in block] == [0, 2, 4, 5]
     # the iteration-0 line is the starting spread, the trace's first entry
     @test parse(Float64, split(lines[header + 1])[2]) ≈ result[].trace[1].objective_value atol = 1.0e-8
     @test length(result[].trace) == result[].iterations + 1
+
+    # the final iteration is printed once, also when it is a multiple of `show_every`
+    out = captured(() -> solve(Wannier.Problem(Wannier.Variance(), unconverged); max_iter = 4, g_tol = 0, spread_tol = 0, show_every = 2))
+    lines = split(out, '\n')
+    header = findfirst(l -> startswith(l, " iter"), lines)
+    block = lines[(header + 1):(findnext(isempty, lines, header) - 1)]
+    @test [parse(Int, first(split(l))) for l in block] == [0, 2, 4]
+
+    # frozen states move the initial gauge away from the input one
+    entangled = read_w90(dataset"Si2_coarse/Si2")
+    out = captured(() -> solve(Wannier.Problem(Wannier.Variance(), entangled); max_iter = 1, show_every = 1))
+    input = match(r"Input gauge: Ω = (\S+), before imposing the constraints", out)
+    @test !isnothing(input)
+    @test parse(Float64, input[1]) ≈ spread(entangled).Ω atol = 1.0e-7
 
     r0 = [zero(r) for r in spread(model).r]
     out = captured(() -> localize(Wannier.CenteredVariance(r0, 1.0), model; max_iter = 1, show_every = 1))

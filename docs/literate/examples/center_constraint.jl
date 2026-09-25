@@ -49,8 +49,7 @@ First let's localize the valence + conduction manifold, without any WF
 center penalty.
 =#
 U = localize(model; show_every = 10);
-# Now we arrive at `s, p` WFs centered at atom centers,
-spread(model, U)
+# Now we arrive at `s, p` WFs centered at atom centers.
 
 #=
 ## Localization with center penalty
@@ -85,7 +84,7 @@ The fused penalty-aware spread + gradient is exposed through the
 dispatches to the same LBFGS driver used for the plain variance case, only
 with the WF-center penalty folded into every `fg!` sweep.
 =#
-U1 = localize(CenteredVariance(r0, λ), model; show_every = 10);
+U1 = localize(CenteredVariance(r0, λ), model; show_every = 50);
 
 #=
 Inspect the final base spread and centers

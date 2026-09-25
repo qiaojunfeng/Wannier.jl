@@ -35,24 +35,20 @@ model = read_w90(dataset"Si2/Si2")
 #=
 ## Disentanglement and maximal localization
 
-The spreads of the initial gauge, i.e. the projections in the `amn` file, are
-=#
-spread(model)
-
-#=
 The [`localize`](@ref) function disentangles and maximally localizes the spread
 functional, and returns the final gauge matrices `U`. With `show_every = 10` it
-prints the spread every 10 iterations,
+prints the spread every 10 iterations and at the last one,
 =#
 U = localize(model; show_every = 10);
 
 #=
-It seems contradictory that the final spread is larger than the initial spread
-above. However, the optimization does not start from the initial gauge itself:
-the frozen window first forces the states inside it into the Wannier subspace,
-which raises the spread. That is the `Starting spread` printed by
-[`localize`](@ref); compared with it, the minimization decreases the spread to
-a large extent.
+It seems contradictory that the final spread is larger than the spread of the
+input gauge, i.e. the projections in the `amn` file, printed as `Input gauge`
+(`spread(model)` computes it in full). However, the optimization does not start
+from the input gauge itself: the frozen window first forces the states inside
+it into the Wannier subspace, which raises the spread. That is the
+`Initial spread` printed by [`localize`](@ref); compared with it, the
+minimization decreases the spread to a large extent.
 
 !!! note
 

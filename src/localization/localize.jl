@@ -29,8 +29,8 @@ the `(U_fbz, U_ibz)` gauge pair. Its `evaluation` keyword independently
 selects [`IBZFactorizedEvaluation`](@ref) or [`FullMeshEvaluation`](@ref).
 
 The optimizer is quiet by default. Pass `show_every = n` to print the spread
-every `n` iterations, bracketed by the full spread of the starting point and of
-the solution; see [`OptimLBFGS`](@ref) for this and the other solver keywords.
+every `n` iterations and at the last one, bracketed by the full spread of the
+initial gauge and of the solution; see [`OptimLBFGS`](@ref) for this and the other solver keywords.
 A run that stops without converging (e.g. at `max_iter`) is reported with
 `@warn`, since `localize` returns only the gauge; use [`solve`](@ref) to get
 the full [`LocalizationResult`](@ref).
