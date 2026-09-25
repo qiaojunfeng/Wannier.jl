@@ -24,9 +24,9 @@ The cast:
 |---|---|
 | [`Model`](@ref Wannier.Model) | *what system?* — lattice, overlaps, gauges, eigenvalues |
 | `Objective` | *what is minimized?* — a scalar functional and its gradient |
+| [`Problem`](@ref Wannier.Problem) | *this run* — wraps objective + model, and derives the next three |
 | `Layout` | *over what parameters?* — how the gauge is packed for the optimizer |
 | [`SymmetricEvaluation`](@ref Wannier.SymmetricEvaluation) | *evaluated how?* — IBZ-factorized or full-mesh spread of a [`SymmetricModel`](@ref Wannier.SymmetricModel); `nothing` otherwise |
-| [`Problem`](@ref Wannier.Problem) | *this run* — objective + model + layout + evaluation + workspace |
 | `Workspace` | *with which scratch?* — buffers the kernels reuse across iterations |
 | `AbstractLocalizationSolver` | *by which optimizer?* — backend, tolerances, linesearch |
 
@@ -90,41 +90,47 @@ Other objectives add terms to it:
 Each is a distinct concrete type rather than a runtime sum of terms, so each
 can hand-order its own fused value-and-gradient sweep.
 
-## Layouts: what the optimizer actually varies
+## Problem: one run
 
-The gauge `U` is not always the thing handed to the optimizer. A `Layout`
-owns the packing. Which one an objective needs depends on the manifold, and
-[`default_layout`](@ref Wannier.default_layout) answers that:
+A [`Problem`](@ref Wannier.Problem) wraps an objective and a model into one run. Those two are
+all you pass; construction derives the other three pieces from them — the
+layout, the evaluation strategy, and the workspace — in that order, since
+each depends on the ones before it:
 =#
-default_layout(objective, model)
+prob = Problem(objective, model)
 
 #=
-For an isolated manifold the parameters are the gauge itself
-(`ULayout`). For an entangled manifold the disentanglement introduces a second
-block, and the parameters become a compact vector of full `X` and active `Y`
-blocks (`XYLayout`):
+Unlike the `Model`, a `Problem` is ephemeral — build it, solve it, drop it.
+The rest of this section goes through its derived fields:
+=#
+(layout = prob.layout, evaluation = prob.evaluation, workspace = nameof(typeof(prob.workspace)))
+
+#=
+### Layout: what the optimizer actually varies
+
+The gauge `U` is not always the thing handed to the optimizer. A `Layout`
+owns the packing, and which one an objective needs depends on the manifold.
+`Problem` asks [`default_layout`](@ref Wannier.default_layout): for an isolated manifold the
+parameters are the gauge itself (`ULayout`, above). For an entangled manifold
+the disentanglement introduces a second block, and the parameters become a
+compact vector of full `X` and active `Y` blocks (`XYLayout`):
 =#
 model_entangled = read_w90(dataset"Si2/Si2")
-(isentangled = isentangled(model_entangled), layout = default_layout(objective, model_entangled))
+(isentangled = isentangled(model_entangled), layout = Problem(objective, model_entangled).layout)
 
 #=
 Layouts also own frozen-band masking and the construction of the matrix
 manifold that the optimizer moves on — no other part of the code applies a
 frozen mask or assembles a `Stiefel` product by hand.
 
-## Problem: bundling one run
+You can override the layout when you want something other than the default:
 
-A [`Problem`](@ref Wannier.Problem) ties the pieces together. Construction resolves the
-layout and evaluation strategy, then allocates the scratch buffers:
-=#
-prob = Problem(objective, model)
+```julia
+Problem(objective, model, WLayout())   # optimize a single rotation matrix W
+```
 
-#=
-Unlike the `Model`, a `Problem` is ephemeral — build it, solve it, drop it:
-=#
-(layout = prob.layout, evaluation = prob.evaluation, workspace = nameof(typeof(prob.workspace)))
+### Evaluation: how the objective is computed
 
-#=
 The `evaluation` is `nothing` here, because a plain `Model` leaves nothing to
 choose: its gauge lives on the full mesh, and the spread is summed over that
 mesh directly. A [`SymmetricModel`](@ref Wannier.SymmetricModel) is different. Its gauge lives only at
@@ -136,19 +142,14 @@ accounts for the rest of the mesh through the reconstruction identities, while
 [`FullMeshEvaluation`](@ref Wannier.FullMeshEvaluation) reconstructs the full-mesh gauge and evaluates the
 ordinary spread there, as the reference implementation.
 
-You can override the layout when you want something other than the default:
-
-```julia
-Problem(objective, model, WLayout())   # optimize a single rotation matrix W
-```
-
-## Workspace: scratch for one run
+### Workspace: scratch for one run
 
 The `workspace` is what a `Problem` adds beyond its inputs. It holds the
 buffers every spread kernel shares: the products `MU` = ``M U`` and
 `UtMU` = ``U^\dagger M U`` at every ``(k, b)``, the gradient `GU` =
 ``\partial\Omega / \partial U^*`` in gauge coordinates, the assembled gauge
-`U`, and the WF centers. They are sized once, when the `Problem` is built:
+`U`, and the WF centers. They are sized once, when the `Problem` is built,
+for the layout and evaluation chosen above:
 =#
 ws = prob.workspace
 (MU = size(ws.MU), UtMU = size(ws.UtMU), GU = size(ws.GU), U = size(ws.U))
