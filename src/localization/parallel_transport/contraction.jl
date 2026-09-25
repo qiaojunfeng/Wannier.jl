@@ -186,6 +186,12 @@ Compute the parallel transport of the matrix path (matrix_path)
 along the homotopy of the frame (frame_path) that starts with
 the columns (columns[]) of matrix_path.
 
+The columns whose frame is already built (unit norm) are copied from
+`frame_path`; the free ones are transported one step of `t` at a time by the
+projector `I - F F'` onto the complement of the frame `F`, then Löwdin
+orthonormalized together, so every slice `U[:, :, ik, it]` is unitary.
+`backwards` transports from `t[end]` to `t[1]`.
+
 size(frame_path) = (n_col, n_col, n_k, n_t)
 size(matrix_path) = (n_col, n_col, n_k)
 """
@@ -202,75 +208,28 @@ function matrix_parallel_transport(
     @assert size(frame_path, 1) == n_col
     @assert size(matrix_path) == (n_col, n_col, n_k)
 
-    P = zeros(T, n_col, n_col, n_k, n_t)
     U = zeros(T, n_col, n_col, n_k, n_t)
+    free = Int[]
 
-    # for ik = 1:n_k, ic = 1:n_col, it = 1:n_t
-    # The final spread does not change much w.r.t. the order,
-    # however the numbers in AMN file will be a little bit different.
-    # I choose ic increases the fastest because it is more friendly for cache.
-    for it in 1:n_t, ik in 1:n_k, ic in 1:n_col
-        if !backwards
-            # Compute parallel transport starting from it = 1 to it = n_t
-            P[:, :, ik, it] = I - frame_path[:, :, ik, it] * frame_path[:, :, ik, it]'
+    for step in 1:n_t, ik in 1:n_k
+        # the slice `it` computed in this step, and the one it is transported from
+        it = backwards ? n_t - step + 1 : step
+        it_prev = backwards ? it + 1 : it - 1
+        F = view(frame_path, :, :, ik, it)
+        P = I - F * F'
 
-            # Propagate column ic of matrix_path along frame_path
-            if ic ∈ columns
-                idx = findfirst(column -> column == ic, columns)
-
-                if abs(norm(frame_path[:, idx, ik, it]) - 1) < 1.0e-2
-                    U[:, ic, ik, it] = frame_path[:, idx, ik, it]
-                else
-                    if it > 1
-                        U[:, ic, ik, it] = P[:, :, ik, it] * U[:, ic, ik, it - 1]
-                    else
-                        U[:, ic, ik, it] = P[:, :, ik, it] * matrix_path[:, ic, ik]
-                    end
-                end
+        empty!(free)
+        for ic in 1:n_col
+            idx = findfirst(==(ic), columns)
+            if !isnothing(idx) && abs(norm(view(F, :, idx)) - 1) < 1.0e-2
+                U[:, ic, ik, it] = view(F, :, idx)
             else
-                if it > 1
-                    U[:, ic, ik, it] = P[:, :, ik, it] * U[:, ic, ik, it - 1]
-                else
-                    U[:, ic, ik, it] = P[:, :, ik, it] * matrix_path[:, ic, ik]
-                end
+                source = step == 1 ? view(matrix_path, :, ic, ik) : view(U, :, ic, ik, it_prev)
+                U[:, ic, ik, it] = P * source
+                push!(free, ic)
             end
-
-            U[:, ic, ik, it] /= norm(U[:, ic, ik, it])
-        else
-            # Compute parallel transport from it = n_t to it = 1
-            iit = n_t - it + 1  # inverse of it
-            P[:, :, ik, iit] = I - frame_path[:, :, ik, iit] * frame_path[:, :, ik, iit]'
-
-            # Propagate column ic of matrix_path along frame_path
-            if ic ∈ columns
-                idx = findfirst(column -> column == ic, columns)
-
-                if abs(norm(frame_path[:, idx, ik, iit]) - 1) < 1.0e-2
-                    U[:, ic, ik, iit] = frame_path[:, idx, ik, iit]
-                else
-                    if it > 1
-                        U[:, ic, ik, iit] = P[:, :, ik, iit] * U[:, ic, ik, iit + 1]
-                    else
-                        U[:, ic, ik, iit] = P[:, :, ik, iit] * matrix_path[:, ic, ik]
-                    end
-                end
-            else
-                if it > 1
-                    U[:, ic, ik, iit] = P[:, :, ik, iit] * U[:, ic, ik, iit + 1]
-                else
-                    U[:, ic, ik, iit] = P[:, :, ik, iit] * matrix_path[:, ic, ik]
-                end
-            end
-
-            U[:, ic, ik, iit] /= norm(U[:, ic, ik, iit])
         end
-
-        not_columns = [j for j in 1:n_col if j ∉ columns]
-
-        # Normalize the remaining columns
-        if length(not_columns) > 0
-            U[:, not_columns, ik, it] = lowdin_orthonormalize(U[:, not_columns, ik, it])
-        end
+        isempty(free) || (U[:, free, ik, it] = lowdin_orthonormalize(U[:, free, ik, it]))
     end
 
     return U

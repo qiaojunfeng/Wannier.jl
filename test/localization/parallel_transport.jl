@@ -43,6 +43,24 @@ end
     @test localize(ParallelTransport(), model) == U1
 end
 
+@testitem "matrix_transport: unitary on a coarse t mesh" begin
+    using LinearAlgebra, Random
+    # a smooth SU(7) loop contracted over three t points: the free columns must
+    # be orthonormalized at every slice, not only normalized one by one
+    Random.seed!(1)
+    n, n_k = 7, 3
+    herm() = (A = randn(ComplexF64, n, n); (A + A') / 2)
+    H0, H1 = herm(), herm()
+    O = zeros(ComplexF64, n, n, n_k)
+    for i in 1:n_k
+        X = exp(im * (H0 + (i - 1) / n_k * H1))
+        O[:, :, i] = X / det(X)^(1 / n)
+    end
+    t = collect(0:2) / 3
+    U = Wannier.matrix_transport(O, t)
+    @test all(U[:, :, i, j]' * U[:, :, i, j] ≈ I for i in 1:n_k, j in eachindex(t))
+end
+
 @testitem "parallel_transport neg coord" begin
     using Wannier.Datasets
     # Test PTG with a kgrid that have negative coordinates, i.e., -0.25 instead of 0.75
