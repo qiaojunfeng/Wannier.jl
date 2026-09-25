@@ -25,7 +25,8 @@ The cast:
 | [`Model`](@ref Wannier.Model) | *what system?* — lattice, overlaps, gauges, eigenvalues |
 | `Objective` | *what is minimized?* — a scalar functional and its gradient |
 | `Layout` | *over what parameters?* — how the gauge is packed for the optimizer |
-| [`Problem`](@ref Wannier.Problem) | *this run* — objective + model + layout + scratch buffers |
+| [`Problem`](@ref Wannier.Problem) | *this run* — objective + model + layout + evaluation + workspace |
+| `Workspace` | *with which scratch?* — buffers the kernels reuse across iterations |
 | `AbstractLocalizationSolver` | *by which optimizer?* — backend, tolerances, linesearch |
 
 See the [Architecture](@ref) page for the design rationale behind this split.
@@ -118,19 +119,42 @@ layout and evaluation strategy, then allocates the scratch buffers:
 prob = Problem(objective, model)
 
 #=
-Unlike the `Model`, a `Problem` is ephemeral — build it, solve it, drop it.
-Its `workspace` holds the preallocated buffers (`MU`, `UtMU`, the gradient
-accumulator, assembled gauges) that are reused across optimizer iterations
-instead of being rebuilt each time:
+Unlike the `Model`, a `Problem` is ephemeral — build it, solve it, drop it:
 =#
 (layout = prob.layout, evaluation = prob.evaluation, workspace = nameof(typeof(prob.workspace)))
 
 #=
+The `evaluation` is `nothing` here: it only matters for a
+[`SymmetricModel`](@ref Wannier.SymmetricModel), where it chooses between evaluating the same spread
+factorized over the irreducible kpoints ([`IBZFactorizedEvaluation`](@ref Wannier.IBZFactorizedEvaluation)) or on the
+reconstructed full mesh ([`FullMeshEvaluation`](@ref Wannier.FullMeshEvaluation)), independently of the layout.
+
 You can override the layout when you want something other than the default:
 
 ```julia
 Problem(objective, model, WLayout())   # optimize a single rotation matrix W
 ```
+
+## Workspace: scratch for one run
+
+The `workspace` is what a `Problem` adds beyond its inputs. It holds the
+buffers every spread kernel shares: the products `MU` = ``M U`` and
+`UtMU` = ``U^\dagger M U`` at every ``(k, b)``, the gradient `GU` =
+``\partial\Omega / \partial U^*`` in gauge coordinates, the assembled gauge
+`U`, and the WF centers. They are sized once, when the `Problem` is built:
+=#
+ws = prob.workspace
+(MU = size(ws.MU), UtMU = size(ws.UtMU), GU = size(ws.GU), U = size(ws.U))
+
+#=
+Every optimizer iteration overwrites them in place, so the large
+per-``k``-point arrays are never reallocated. Two consequences:
+
+- After `solve`, the workspace holds whatever gauge the optimizer evaluated
+  last, which may be a rejected line-search trial point. Read the answer from
+  the result, whose `solution` never aliases the workspace.
+- A `Problem` is scratch for one run at a time: to localize in parallel, build
+  one `Problem` per task rather than sharing one.
 
 ## Solvers: which optimizer, and how hard
 
