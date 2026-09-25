@@ -1,4 +1,4 @@
-# # Constructive band-representation tests: the Kane–Mele model
+# # Band representations: constructive test, the Kane–Mele model
 
 #=
 ```@meta

@@ -1,4 +1,4 @@
-# # Constructive band-representation tests: fragile bands in CsAu₃S₂
+# # Band representations: constructive test, fragile bands in CsAu₃S₂
 
 #=
 ```@meta

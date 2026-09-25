@@ -1,4 +1,4 @@
-# # Constructive band-representation tests: Bi₂Se₃
+# # Band representations: constructive test, Bi₂Se₃
 
 #=
 ```@meta

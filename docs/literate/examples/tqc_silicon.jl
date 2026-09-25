@@ -1,4 +1,4 @@
-# # Constructive band-representation tests: silicon
+# # Band representations: constructive test, silicon
 
 #=
 ```@meta
