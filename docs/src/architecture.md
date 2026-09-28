@@ -254,7 +254,7 @@ Pass a layout explicitly only when you want something else, e.g. `WLayout()`.
 ### Workspace — preallocated scratch
 
 A `Workspace` holds the buffers reused across optimizer iterations: `MU`,
-`UtMU`, the canonical gradient `GU` (that is `dΩ/dU*`, as distinct from the
+`Mt`, the canonical gradient `GU` (that is `dΩ/dU*`, as distinct from the
 layout-native `g`), the assembled `X` / `Y` / `U`, and the WF centers `r`. Buffers are sized once at construction and never reassigned, so
 the large per-``k``-point arrays are not rebuilt on every iteration.
 `SpinWorkspace` pairs two of them plus the ``\uparrow\downarrow`` overlap used

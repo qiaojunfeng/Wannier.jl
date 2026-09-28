@@ -139,7 +139,7 @@ struct Workspace{T}
     # the run, NOT updated from the current iterate (a self-updating guide
     # would make the objective history-dependent).
     guiding_centers::Vector{Vec3{T}}
-    UtMU::Array{Complex{T}, 4}
+    Mt::Array{Complex{T}, 4}
     MU::Array{Complex{T}, 4}
 end
 
@@ -151,10 +151,10 @@ bookkeeping report `Inf` (no vanishing overlap known).
 """
 _smallest_diagonal_overlap(ws) = Inf
 function _smallest_diagonal_overlap(ws::Workspace)
-    UtMU = ws.UtMU
+    Mt = ws.Mt
     smallest = Inf
-    @inbounds for ik in axes(UtMU, 4), ib in axes(UtMU, 3), n in 1:min(size(UtMU, 1), size(UtMU, 2))
-        smallest = min(smallest, abs(UtMU[n, n, ib, ik]))
+    @inbounds for ik in axes(Mt, 4), ib in axes(Mt, 3), n in 1:min(size(Mt, 1), size(Mt, 2))
+        smallest = min(smallest, abs(Mt[n, n, ib, ik]))
     end
     return smallest
 end
@@ -179,9 +179,9 @@ function Workspace(
     r = zeros(Vec3{FT}, n_wann)
 
     MU = zeros(Complex{FT}, n_bands, n_wann, n_bvecs, n_kpts)
-    UtMU = zeros(Complex{FT}, n_wann, n_wann, n_bvecs, n_kpts)
+    Mt = zeros(Complex{FT}, n_wann, n_wann, n_bvecs, n_kpts)
 
-    return Workspace(X, Y, xy, Ucopy, GU, r, zeros(Vec3{FT}, n_wann), UtMU, MU)
+    return Workspace(X, Y, xy, Ucopy, GU, r, zeros(Vec3{FT}, n_wann), Mt, MU)
 end
 
 Workspace(model::Model) = Workspace(
@@ -192,10 +192,10 @@ n_bands(w::Workspace) = size(w.GU, 1)
 n_wannier(w::Workspace) = size(w.GU, 2)
 n_kpoints(w::Workspace) = size(w.GU, 3)
 
-function _alloc_mu_utmu_packed(::Type{FT}, n_kpts, n_bvecs, n_bands, n_wann) where {FT}
+function _alloc_mu_mt_packed(::Type{FT}, n_kpts, n_bvecs, n_bands, n_wann) where {FT}
     MU = zeros(Complex{FT}, n_bands, n_wann, n_bvecs, n_kpts)
-    UtMU = zeros(Complex{FT}, n_wann, n_wann, n_bvecs, n_kpts)
-    return MU, UtMU
+    Mt = zeros(Complex{FT}, n_wann, n_wann, n_bvecs, n_kpts)
+    return MU, Mt
 end
 
 center_penalty(r0, λ) = (r, n) -> (r - λ * (r - r0[n]))
@@ -218,7 +218,7 @@ function omega!(
         r::Vector{<:Vec3{FT}},
         bvectors::KSpaceStencil{FT},
         M,
-        UtMU::AbstractArray{<:Complex, 4},
+        Mt::AbstractArray{<:Complex, 4},
         MU::AbstractArray{<:Complex, 4};
         guide::AbstractVector{<:Vec3} = zeros(Vec3{FT}, length(r)),
     ) where {FT <: Real}
@@ -226,8 +226,8 @@ function omega!(
     fill!(r, zero(eltype(r)))
 
     nw = length(r)
-    nk = size(UtMU, 4)
-    n_bvecs = size(UtMU, 3)
+    nk = size(Mt, 4)
+    n_bvecs = size(Mt, 3)
 
     kpb_k = bvectors.kpb_k
     kpb_G = bvectors.kpb_G
@@ -244,7 +244,7 @@ function omega!(
     @inbounds for ik in 1:nk
         for ib in 1:n_bvecs
             ikpb = kpb_k[ib, ik]
-            Nkb = view(UtMU, :, :, ib, ik)
+            Nkb = view(Mt, :, :, ib, ik)
             b = recip_lattice * (kpoints[ikpb] + kpb_G[ib, ik] - kpoints[ik])
 
             wᵇ = wb[ib]
@@ -284,7 +284,7 @@ function omega!(
     @inbounds for ik in 1:nk
         for ib in 1:n_bvecs
             ikpb = kpb_k[ib, ik]
-            Nᵏᵇ = view(UtMU, :, :, ib, ik)
+            Nᵏᵇ = view(Mt, :, :, ib, ik)
             b = recip_lattice * (kpoints[ikpb] + kpb_G[ib, ik] - kpoints[ik])
             wᵇ = wb[ib]
 
@@ -303,7 +303,7 @@ function omega!(
 end
 
 function omega!(bvectors::KSpaceStencil{FT}, M, ws::Workspace) where {FT <: Real}
-    return omega!(ws.r, bvectors, M, ws.UtMU, ws.MU; guide = ws.guiding_centers)
+    return omega!(ws.r, bvectors, M, ws.Mt, ws.MU; guide = ws.guiding_centers)
 end
 
 """
@@ -323,11 +323,11 @@ function spread(bvectors::KSpaceStencil, M::AbstractArray{<:Complex, 4}, U::Abst
     n_bands = size(U, 1)
     n_wann = size(U, 2)
     FT = real(eltype(M))
-    MU, UtMU = _alloc_mu_utmu_packed(FT, n_kpts, n_bvecs, n_bands, n_wann)
+    MU, Mt = _alloc_mu_mt_packed(FT, n_kpts, n_bvecs, n_bands, n_wann)
     r = zeros(Vec3{FT}, n_wann)
 
-    compute_MU_UtMU!(MU, UtMU, bvectors, M, U)
-    return omega!(r, bvectors, M, UtMU, MU)
+    compute_MU_Mt!(MU, Mt, bvectors, M, U)
+    return omega!(r, bvectors, M, Mt, MU)
 end
 
 function Base.show(io::IO, ::MIME"text/plain", Ω::Spread)
@@ -356,10 +356,10 @@ omega_grad!(bvectors, M, ws::Workspace) = omega_grad!((r, _) -> r, bvectors, M, 
 
 """Gradient with an externally-provided buffer `G`; leaves `ws.GU` untouched."""
 omega_grad!(G::AbstractArray{<:Complex, 3}, bvectors, M, ws::Workspace) =
-    omega_grad!((r, _) -> r, G, ws.r, bvectors, M, ws.UtMU, ws.MU; rg = ws.guiding_centers)
+    omega_grad!((r, _) -> r, G, ws.r, bvectors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
 
 omega_grad!(penalty::Function, G::AbstractArray{<:Complex, 3}, bvectors, M, ws::Workspace) =
-    omega_grad!(penalty, G, ws.r, bvectors, M, ws.UtMU, ws.MU; rg = ws.guiding_centers)
+    omega_grad!(penalty, G, ws.r, bvectors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
 
 function omega_grad!(
         penalty::Function,
@@ -367,7 +367,7 @@ function omega_grad!(
         r,
         bvectors,
         M,
-        UtMU::AbstractArray{<:Complex, 4},
+        Mt::AbstractArray{<:Complex, 4},
         MU::AbstractArray{<:Complex, 4};
         rg::AbstractVector{<:Vec3} = zeros(eltype(r), length(r)),
     )
@@ -376,9 +376,9 @@ function omega_grad!(
     n_bands, n_wann, n_kpts = size(G)
     scratch = zeros(eltype(G), n_bands, n_wann)
 
-    n_bvecs = size(UtMU, 3)
+    n_bvecs = size(Mt, 3)
 
-    center!(r, bvectors, UtMU; guide = rg)
+    center!(r, bvectors, Mt; guide = rg)
 
     kpb_k = bvectors.kpb_k
     kpb_G = bvectors.kpb_G
@@ -390,7 +390,7 @@ function omega_grad!(
         for ib in 1:n_bvecs
             ikpb = kpb_k[ib, ik]
             MUkb = view(MU, :, :, ib, ik)
-            Nkb = view(UtMU, :, :, ib, ik)
+            Nkb = view(Mt, :, :, ib, ik)
             b = recip_lattice * (kpoints[ikpb] + kpb_G[ib, ik] - kpoints[ik])
 
             wᵇ = wb[ib]
@@ -430,7 +430,7 @@ function omega_grad!(
 end
 
 function omega_grad!(penalty::Function, bvectors, M, ws::Workspace{T}) where {T}
-    return omega_grad!(penalty, ws.GU, ws.r, bvectors, M, ws.UtMU, ws.MU; rg = ws.guiding_centers)
+    return omega_grad!(penalty, ws.GU, ws.r, bvectors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
 end
 
 """
@@ -452,12 +452,12 @@ function omega_grad(penalty::Function, bvectors::KSpaceStencil, M::AbstractArray
     n_bands = size(U, 1)
     n_wann = size(U, 2)
     FT = real(eltype(M))
-    MU, UtMU = _alloc_mu_utmu_packed(FT, n_kpts, n_bvecs, n_bands, n_wann)
+    MU, Mt = _alloc_mu_mt_packed(FT, n_kpts, n_bvecs, n_bands, n_wann)
     r = zeros(Vec3{FT}, n_wann)
     G = zeros(Complex{FT}, n_bands, n_wann, n_kpts)
 
-    compute_MU_UtMU!(MU, UtMU, bvectors, M, U)
-    return omega_grad!(penalty, G, r, bvectors, M, UtMU, MU)
+    compute_MU_Mt!(MU, Mt, bvectors, M, U)
+    return omega_grad!(penalty, G, r, bvectors, M, Mt, MU)
 end
 omega_grad(bvectors::KSpaceStencil, M, U) = omega_grad((r, _) -> r, bvectors, M, U)
 
@@ -477,15 +477,15 @@ function center(bvectors::KSpaceStencil, M::AbstractArray{<:Complex, 4}, U::Abst
     n_bands = size(U, 1)
     n_wann = size(U, 2)
     FT = real(eltype(M))
-    MU, UtMU = _alloc_mu_utmu_packed(FT, n_kpts, n_bvecs, n_bands, n_wann)
+    MU, Mt = _alloc_mu_mt_packed(FT, n_kpts, n_bvecs, n_bands, n_wann)
     r = zeros(Vec3{FT}, n_wann)
 
-    compute_MU_UtMU!(MU, UtMU, bvectors, M, U)
-    return center!(r, bvectors, UtMU)
+    compute_MU_Mt!(MU, Mt, bvectors, M, U)
+    return center!(r, bvectors, Mt)
 end
 
 function center!(
-        r::Vector{<:Vec3}, bvectors, UtMU::AbstractArray{<:Complex, 4};
+        r::Vector{<:Vec3}, bvectors, Mt::AbstractArray{<:Complex, 4};
         guide::AbstractVector{<:Vec3} = zeros(eltype(r), length(r)),
     )
     rg = guide
@@ -498,13 +498,13 @@ function center!(
     recip_lattice = reciprocal_lattice(bvectors)
     kpoints = bvectors.kpoints
 
-    nk = size(UtMU, 4)
-    nb = size(UtMU, 3)
+    nk = size(Mt, 4)
+    nb = size(Mt, 3)
 
     @inbounds for ik in 1:nk
         k = kpoints[ik]
         for ib in 1:nb
-            Nb = view(UtMU, :, :, ib, ik)
+            Nb = view(Mt, :, :, ib, ik)
             ikpb = kpb_k[ib, ik]
 
             b = recip_lattice * (kpoints[ikpb] + kpb_G[ib, ik] - k)

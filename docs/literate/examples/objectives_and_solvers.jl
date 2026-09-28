@@ -143,13 +143,13 @@ ordinary spread there, as the reference implementation.
 
 The `workspace` is what a `Problem` adds beyond its inputs. It holds the
 buffers every spread kernel shares: the products `MU` = ``M U`` and
-`UtMU` = ``U^\dagger M U`` at every ``(k, b)``, the gradient `GU` =
+`Mt` = ``\tilde M = U^\dagger M U`` at every ``(k, b)``, the gradient `GU` =
 ``\partial\Omega / \partial U^*`` in gauge coordinates, the assembled gauge
 `U`, and the WF centers. They are sized once, when the `Problem` is built,
 for the layout and evaluation chosen above:
 =#
 ws = prob.workspace
-(MU = size(ws.MU), UtMU = size(ws.UtMU), GU = size(ws.GU), U = size(ws.U))
+(MU = size(ws.MU), Mt = size(ws.Mt), GU = size(ws.GU), U = size(ws.U))
 
 #=
 Every optimizer iteration overwrites them in place, so the large

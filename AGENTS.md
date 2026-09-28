@@ -61,14 +61,16 @@ package's only solver hierarchy.
 - `sb`  — `SchurBasis`
 - `ibz` / `fbz` — irreducible / full Brillouin zone
 - `kpb` — k+b neighbor bookkeeping (w90 convention)
-- `Mt`, `Dt` — M̃ (Wannier-gauge overlaps), D̃ (phase-dressed orbital rep)
+- `Mt`, `Dt` — M̃ = U(k)†·M·U(k+b) (Wannier-gauge overlaps), D̃
+  (phase-dressed orbital rep). A `t` suffix always means tilde, never
+  adjoint or transpose
 - `Lmat`, `Rmat` — the 𝓛/𝓡 orbital transports of the SM
 - `trev` — time-reversal (antiunitary) flag; `trev_x` is the conjugation
   flag of table `x`, i.e. `𝒦_x[A] = conj(A)` when it is set
 - `wf` — Wannier function (`n_wann`, `mrwf`, `write_realspace_wf`)
 - `fg` — fused value+gradient in the Optim.jl `fg!(F, G, …)` convention:
   one sweep produces both, `nothing` in either slot skips it
-- `MU`, `UtMU` — the M·U and U†·M·U products every spread kernel shares
+- `MU` — the M·U product that every spread kernel shares with `Mt`
 - `bvec` — one finite-difference **b**-vector of the k-space stencil
   (`bvec_cart`, `bweights`, `n_bvectors`)
 - `cart` / `frac` — Cartesian (Å, Å⁻¹) / fractional (lattice-relative)

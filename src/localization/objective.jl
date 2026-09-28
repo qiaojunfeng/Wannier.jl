@@ -51,7 +51,7 @@ Fused value-and-gradient evaluation for `obj` in canonical coordinates.
 `nothing` for `GU` to skip the gradient, and `nothing` for `F` to skip the
 value, in which case `nothing` is returned.
 
-Value and gradient share the expensive `MU` and `UtMU` products held in `ws`,
+Value and gradient share the expensive `MU` and `Mt` products held in `ws`,
 which is why they are computed in one call rather than two.
 """
 function fg! end
@@ -127,7 +127,7 @@ function fg!(
         ws::Workspace,
     )
     kstencil, overlaps = model.kstencil, model.overlaps
-    compute_MU_UtMU!(ws, kstencil, overlaps, U)
+    compute_MU_Mt!(ws, kstencil, overlaps, U)
     GU === nothing || omega_grad!(GU, kstencil, overlaps, ws)
     F === nothing && return nothing
     return omega!(kstencil, overlaps, ws).Ω
@@ -163,7 +163,7 @@ function fg!(
         ws::Workspace,
     )
     kstencil, overlaps = model.kstencil, model.overlaps
-    compute_MU_UtMU!(ws, kstencil, overlaps, U)
+    compute_MU_Mt!(ws, kstencil, overlaps, U)
     # The center penalty rides along inside the penalty-aware `omega_grad!`
     # kernel, so it costs no extra sweep over the b-vectors.
     GU === nothing || omega_grad!(center_penalty(obj.r0, obj.λ), GU, kstencil, overlaps, ws)
@@ -334,8 +334,8 @@ end
 function fg!(F, GU, model::SpinModel, obj::SpinCoupledVariance, U::Tuple, ws::SpinWorkspace)
     Uup, Udn = U
     λ = obj.λ_spin
-    compute_MU_UtMU!(ws.up, model.up.kstencil, model.up.overlaps, Uup)
-    compute_MU_UtMU!(ws.dn, model.dn.kstencil, model.dn.overlaps, Udn)
+    compute_MU_Mt!(ws.up, model.up.kstencil, model.up.overlaps, Uup)
+    compute_MU_Mt!(ws.dn, model.dn.kstencil, model.dn.overlaps, Udn)
 
     if GU !== nothing
         GUup, GUdn = GU
@@ -359,8 +359,8 @@ function fg!(F, GU, model::SpinModel, obj::CenteredSpinCoupledVariance, U::Tuple
     Uup, Udn = U
     λ = obj.λ_spin
     pen = center_penalty(obj.r0, obj.λ)
-    compute_MU_UtMU!(ws.up, model.up.kstencil, model.up.overlaps, Uup)
-    compute_MU_UtMU!(ws.dn, model.dn.kstencil, model.dn.overlaps, Udn)
+    compute_MU_Mt!(ws.up, model.up.kstencil, model.up.overlaps, Uup)
+    compute_MU_Mt!(ws.dn, model.dn.kstencil, model.dn.overlaps, Udn)
 
     if GU !== nothing
         GUup, GUdn = GU

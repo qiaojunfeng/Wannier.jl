@@ -640,7 +640,7 @@ end
 
 """
 Scratch buffers for symmetry-constrained localization. `full` carries the
-standard full-mesh [`Workspace`](@ref) (its `U`/`GU`/`MU`/`UtMU` buffers are
+standard full-mesh [`Workspace`](@ref) (its `U`/`GU`/`MU`/`Mt` buffers are
 used by the full-mesh kernels); the `*_ibz` arrays hold the IBZ variables in
 the `(X, Y)` disentanglement layout.
 """
@@ -659,7 +659,7 @@ _smallest_diagonal_overlap(ws::SymmetricFullMeshWorkspace) = _smallest_diagonal_
 # NOTE: the full-mesh path (this workspace + `_fg_fullmesh_core!`) is the only place in
 # this file that takes a `Model`, and it reads nothing beyond the size
 # accessors, `model.kstencil`, `model.overlaps`, and `model.frozen_states`
-# (via `Workspace(model)` and `compute_MU_UtMU!`/`omega_grad!`). Everything
+# (via `Workspace(model)` and `compute_MU_Mt!`/`omega_grad!`). Everything
 # else in this file acts on gauge arrays + `SymmetryConstraint` only.
 function SymmetricFullMeshWorkspace(model::Model, sc::SymmetryConstraint{T}) where {T}
     nb, nw = n_bands(model), n_wannier(model)
@@ -694,7 +694,7 @@ function _fg_fullmesh_core!(
     reconstruct_gauges!(ws.full.U, ws.U_ibz, sc)
 
     kstencil, overlaps = model.kstencil, model.overlaps
-    compute_MU_UtMU!(ws.full, kstencil, overlaps, ws.full.U)
+    compute_MU_Mt!(ws.full, kstencil, overlaps, ws.full.U)
 
     if G_ibz !== nothing
         omega_grad!(penalty, ws.full.GU, kstencil, overlaps, ws.full)
