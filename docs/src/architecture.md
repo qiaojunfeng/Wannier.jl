@@ -98,7 +98,7 @@ co-optimization coupling term:
 
 ```julia
 struct SpinModel{M, T}
-    up::M                                # Model{T} today; SymmetricModel later
+    up::M                                # Model or SymmetricModel
     dn::M
     overlaps_updn::Array{Complex{T},3}   # ⟨u_nk^↑ | u_mk^↓⟩, (n_bands, n_bands, n_kpoints)
 end
