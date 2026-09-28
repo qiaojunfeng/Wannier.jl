@@ -175,17 +175,39 @@ end
 
 @testitem "parallel_transport: transport start leaves the symmetric saddle on a Z2 mesh" begin
     using LinearAlgebra, Logging
-    # Kane-Mele Z2 phase, time reversal the only constraint: the projection start is
-    # Θ-symmetric and localization stays on the symmetric saddle; the transport gauge
-    # reaches the Θ-broken minimum. (Random starts land far above, 1.3-1.5 for two
-    # seeds, but that comparison depends on the RNG stream and the basin reached and
-    # is documented in the coarse-mesh notes rather than asserted here.)
-    km, = kane_mele_symmetric_model(6; λ_v = 0.1, target = :A, group = :p1)
-    ml(U) = spread(km, localize(Wannier.Model(km, km.kstencil, km.overlaps, U); max_iter = 2000, g_tol = 1.0e-6, f_tol = 0.0)).Ω
-    U_pt = with_logger(NullLogger()) do
-        redirect_stdout(() -> localize(km, ParallelTransport(; use_U = true)), devnull)
+    # Kane-Mele Z2 phase, time reversal the only constraint. The projection start is
+    # Θ-symmetric, and localization converges to the symmetric saddle, the spread of
+    # the Θ-covariant SAWF (0.830 Å²). The transport gauge breaks Θ, but one of its
+    # diagonal overlaps nearly vanishes (min |t| ≈ 0.07), and a localization started
+    # from it stops there (`vanishing_overlap`) wherever it happens to be. One
+    # Coulomb-gauge step lifts that overlap (≈ 0.27); the localization then converges
+    # to a Θ-broken minimum well below the saddle. The 6×6 mesh has several Θ-broken
+    # minima (0.516, 0.565, 0.896, ... Å²) and rounding-level changes of the input
+    # select among the lowest two, so only the ordering is asserted.
+    km, sm, sc, _ = kane_mele_symmetric_model(6; λ_v = 0.1, target = :A, group = :p1)
+    quiet(f) = with_logger(NullLogger()) do
+        redirect_stdout(f, devnull)
     end
-    @test ml(U_pt) < 0.76 < ml(km.gauges) < 0.9        # 0.745 against the saddle at 0.830
+    ml(U) = quiet(
+        () -> solve(
+            Problem(Wannier.Model(km, km.kstencil, km.overlaps, U), Variance()),
+            OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-6, f_tol = 0.0),
+        )
+    )
+    Θ(U) = constraint_residual(U, sc).full_mesh
+
+    saddle = ml(km.gauges)
+    @test saddle.converged
+    @test Θ(km.gauges) < 1.0e-10 && Θ(saddle.solution) < 1.0e-10
+    Ω_saddle = spread(km, saddle.solution).Ω
+    Ω_sawf = spread(sm, quiet(() -> localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0))).Ω
+    @test isapprox(Ω_saddle, Ω_sawf; atol = 1.0e-6)
+
+    U_pt = quiet(() -> localize(km, ParallelTransport(; use_U = true)))
+    @test Θ(U_pt) > 1
+    broken = ml(quiet(() -> coulomb_gauge(km, U_pt)))
+    @test Θ(broken.solution) > 1
+    @test spread(km, broken.solution).Ω < 0.7 < Ω_saddle
 end
 
 @testitem "parallel_transport: 3D flux-adapted tree with three seam 2-homotopies" setup = [BHZ3D] begin
