@@ -312,3 +312,30 @@ end
     _, included = Wannier.disentanglement_states(model.eigenvalues, p; dis_proj_min = 0.1)
     @test included == (p .>= 0.1)
 end
+
+@testitem "compact XY with every state frozen" begin
+    using Wannier.Datasets
+    using LinearAlgebra
+
+    # an isolated manifold with every state frozen: the X blocks are the whole
+    # gauge, so XYLayout reproduces ULayout exactly
+    model = read_w90(dataset"Si2_valence/Si2_valence")
+    @test Wannier.isisolated(model)
+    frozen_model = deepcopy(model)
+    frozen_model.frozen_states .= true
+
+    U0 = model.gauges[:, :, 1]
+    @test Wannier.orthonormalize_frozen(U0, trues(size(U0, 1))) ≈ Wannier.lowdin_orthonormalize(U0)
+
+    u, xy = Wannier.ULayout(), Wannier.XYLayout()
+    xu = Wannier.initial_parameters(model, u)
+    xx = Wannier.initial_parameters(frozen_model, xy)
+    @test length(xx) == length(xu)
+    @test Wannier.finalize_result(frozen_model, xy, xx) ≈ Wannier.finalize_result(model, u, xu)
+
+    fg_u = Wannier._optimizer_callback(Wannier.Problem(model, Wannier.Variance(), u))
+    fg_xy = Wannier._optimizer_callback(Wannier.Problem(frozen_model, Wannier.Variance(), xy))
+    gu, gx = similar(xu), similar(xx)
+    @test fg_xy(1.0, gx, xx) ≈ fg_u(1.0, gu, xu)
+    @test gx ≈ vec(gu)
+end

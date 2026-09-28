@@ -219,6 +219,8 @@ function orthonormalize_frozen(U::AbstractMatrix{T}, frozen::AbstractVector{Bool
     # i.e. <ψ|g'><g'|ψ> = I -> |g'>s span the frozen |ψ>s.
     Uf = U[frozen, :]
     Uf = lowdin_orthonormalize(Uf)
+    # every state frozen (an isolated manifold): Uf is already the whole gauge
+    any(non_frozen) || return Uf
 
     # Remove Uf out of Ur, i.e. do not destroy frozen space
     # The projector of the frozen states represented on the |g> basis is
