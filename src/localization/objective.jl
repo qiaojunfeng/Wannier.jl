@@ -269,7 +269,7 @@ parameterization, the objective-evaluation strategy, and the preallocated
 Constructed per optimization run; reused across iterations but discarded once
 the run returns. No solver options live inside: solver
 choice/tolerances/linesearch belong to an
-[`AbstractLocalizationSolver`](@ref) passed separately to [`solve`](@ref).
+[`Solver`](@ref) passed separately to [`solve`](@ref).
 """
 struct Problem{M, O <: Objective, L <: Layout, E, W}
     model::M

@@ -28,7 +28,7 @@ The cast:
 | `Layout` | *over what parameters?* — how the gauge is packed for the optimizer |
 | [`SymmetricEvaluation`](@ref Wannier.SymmetricEvaluation) | *evaluated how?* — IBZ-factorized or full-mesh spread of a [`SymmetricModel`](@ref Wannier.SymmetricModel); `nothing` otherwise |
 | `Workspace` | *with which scratch?* — buffers the kernels reuse across iterations |
-| `AbstractLocalizationSolver` | *by which optimizer?* — backend, tolerances, linesearch |
+| `Solver` | *by which optimizer?* — backend, tolerances, linesearch |
 
 See the [Architecture](@ref) page for the design rationale behind this split.
 =#

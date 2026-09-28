@@ -50,13 +50,13 @@ function Base.show(io::IO, ::MIME"text/plain", result::LocalizationResult)
 end
 
 """
-    AbstractLocalizationSolver
+    Solver
 
-Solver-side contract. `solve(prob::Problem, solver::AbstractLocalizationSolver)`
+Solver-side contract. `solve(prob::Problem, solver::Solver)`
 is the single entry point; solvers own the backend choice, tolerances,
 iteration limits, linesearch, and history size.
 """
-abstract type AbstractLocalizationSolver end
+abstract type Solver end
 
 """
     OptimLBFGS(; spread_tol=1e-6, spread_window=5, g_tol=1e-5, f_tol=0,
@@ -103,7 +103,7 @@ changes the spread, the spread `Ω` of the input `model.gauges` is printed too.
 Each report costs one spread evaluation, a fraction of one iteration;
 `show_every = 0` prints nothing and costs nothing.
 """
-struct OptimLBFGS{LS} <: AbstractLocalizationSolver
+struct OptimLBFGS{LS} <: Solver
     f_tol::Float64
     g_tol::Float64
     spread_tol::Float64
@@ -413,7 +413,7 @@ packages are `using`-ed.
 
 See also [`OptimLBFGS`](@ref) for the default Optim.jl backend.
 """
-struct ManoptLBFGS <: AbstractLocalizationSolver
+struct ManoptLBFGS <: Solver
     g_tol::Float64
     max_iter::Int
     memory_size::Int

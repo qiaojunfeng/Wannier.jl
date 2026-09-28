@@ -23,7 +23,7 @@ Wannier.jl separates *physics data* from *optimization machinery*.
 │  included_states       │        │ solve(problem, solver)                 │
 └────────────────────────┘        │   initial parameters → optimize        │
                                   │   assemble → fg! → pullback            │
-                                  │   solver :: AbstractLocalizationSolver │
+                                  │   solver :: Solver                     │
                                   └────────────────────────────────────────┘
 ```
 
@@ -293,7 +293,7 @@ end
 and one `solve` drives it for every objective and layout. There is no
 per-combination method to write.
 
-Solvers are pluggable behind `AbstractLocalizationSolver`:
+Solvers are pluggable behind `Solver`:
 
 | Solver | Backend | Coverage |
 |---|---|---|
@@ -432,7 +432,7 @@ elementwise against finite differences of the same value function.
 | add a new functional (symmetry, custom penalty, …) | define a new `Objective` subtype with one `fg!` method plus `default_layout`, `default_evaluation`, and `allocate_workspace`. It then works with every compatible layout, evaluation, and solver backend |
 | add a new parameterization | define a new `Layout` with `initial_parameters` / `assemble_gauge!` / `pullback_gradient!` / `finalize_result` / `manifold`. It then works with every objective |
 | add a symmetry evaluation strategy | define a `SymmetricEvaluation` subtype and its `allocate_workspace` methods; layouts and solvers remain unchanged |
-| add a new optimizer backend | define `S <: AbstractLocalizationSolver` and `solve(::Problem, ::S)` returning `LocalizationResult` |
+| add a new optimizer backend | define `S <: Solver` and `solve(::Problem, ::S)` returning `LocalizationResult` |
 | run on a device (GPU) | dispatch `allocate_workspace(model, obj, layout, evaluation; backend)` to return device arrays |
 
 The `backend` keyword on `allocate_workspace` is the single seam where array
