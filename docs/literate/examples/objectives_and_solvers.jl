@@ -101,11 +101,8 @@ prob = Problem(model, objective)
 
 #=
 Unlike the `Model`, a `Problem` is ephemeral — build it, solve it, drop it.
-The rest of this section goes through its derived fields:
-=#
-(layout = prob.layout, evaluation = prob.evaluation, workspace = nameof(typeof(prob.workspace)))
+The rest of this section goes through its derived fields.
 
-#=
 ### Layout: what the optimizer actually varies
 
 The gauge `U` is not always the thing handed to the optimizer. A `Layout`
