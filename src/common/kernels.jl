@@ -14,9 +14,9 @@ function compute_MU_Mt!(
             ikpb = kpb_k[ib, ik]
             Ukpb = view(U, :, :, ikpb)
             MUkb = view(MU, :, :, ib, ik)
-            Nkb = view(Mt, :, :, ib, ik)
+            Mtkb = view(Mt, :, :, ib, ik)
             mul!(MUkb, view(M, :, :, ib, ik), Ukpb)
-            mul!(Nkb, Uk', MUkb)
+            mul!(Mtkb, Uk', MUkb)
         end
     end
     return MU, Mt

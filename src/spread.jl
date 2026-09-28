@@ -244,7 +244,7 @@ function omega!(
     @inbounds for ik in 1:nk
         for ib in 1:n_bvecs
             ikpb = kpb_k[ib, ik]
-            Nkb = view(Mt, :, :, ib, ik)
+            Mtkb = view(Mt, :, :, ib, ik)
             b = recip_lattice * (kpoints[ikpb] + kpb_G[ib, ik] - kpoints[ik])
 
             wᵇ = wb[ib]
@@ -252,9 +252,9 @@ function omega!(
 
             ts = zero(FT)
             ts2 = zero(FT)
-            for i in axes(Nkb, 2)
-                for j in axes(Nkb, 1)
-                    nt = Nkb[j, i]
+            for i in axes(Mtkb, 2)
+                for j in axes(Mtkb, 1)
+                    nt = Mtkb[j, i]
                     a2 = abs2(nt)
                     ts += a2
 
@@ -284,12 +284,12 @@ function omega!(
     @inbounds for ik in 1:nk
         for ib in 1:n_bvecs
             ikpb = kpb_k[ib, ik]
-            Nᵏᵇ = view(Mt, :, :, ib, ik)
+            Mtkb = view(Mt, :, :, ib, ik)
             b = recip_lattice * (kpoints[ikpb] + kpb_G[ib, ik] - kpoints[ik])
             wᵇ = wb[ib]
 
             for n in 1:nw
-                ΩD += wᵇ * (-imaglog_guided(Nᵏᵇ[n, n], b ⋅ rg[n]) - b' * r[n])^2
+                ΩD += wᵇ * (-imaglog_guided(Mtkb[n, n], b ⋅ rg[n]) - b' * r[n])^2
             end
         end
     end
@@ -390,16 +390,16 @@ function omega_grad!(
         for ib in 1:n_bvecs
             ikpb = kpb_k[ib, ik]
             MUkb = view(MU, :, :, ib, ik)
-            Nkb = view(Mt, :, :, ib, ik)
+            Mtkb = view(Mt, :, :, ib, ik)
             b = recip_lattice * (kpoints[ikpb] + kpb_G[ib, ik] - kpoints[ik])
 
             wᵇ = wb[ib]
 
             for n in 1:n_wann
-                nn = Nkb[n, n]
+                nn = Mtkb[n, n]
                 q = imaglog_guided(nn, b ⋅ rg[n]) + penalty(r[n], n) ⋅ b
                 t = -im * q / nn
-                # the phase term −i q / N_nn is undefined where the diagonal overlap
+                # the phase term −i q / M̃_nn is undefined where the diagonal overlap
                 # vanishes exactly (e.g. an s-orbital projection of a band-inverted
                 # manifold): the spread is not differentiable there, so refuse
                 # instead of propagating NaN. Small but nonzero overlaps are kept:
@@ -504,14 +504,14 @@ function center!(
     @inbounds for ik in 1:nk
         k = kpoints[ik]
         for ib in 1:nb
-            Nb = view(Mt, :, :, ib, ik)
+            Mtkb = view(Mt, :, :, ib, ik)
             ikpb = kpb_k[ib, ik]
 
             b = recip_lattice * (kpoints[ikpb] + kpb_G[ib, ik] - k)
             w = wb[ib]
 
             for n in 1:n_wann
-                fac = w * imaglog_guided(Nb[n, n], b ⋅ rg[n])
+                fac = w * imaglog_guided(Mtkb[n, n], b ⋅ rg[n])
                 r[n] -= b * fac
             end
         end
@@ -571,20 +571,20 @@ Compute WF postion operator matrix in reciprocal space.
     # along x, y, z directions
     R = zeros(Vec3{Complex{FT}}, n_wann, n_wann)
 
-    Nᵏᵇ = zeros(Complex{FT}, n_wann, n_wann)
+    Mtkb = zeros(Complex{FT}, n_wann, n_wann)
 
     for ik in 1:n_kpts
         for ib in 1:n_bvecs
             ikpb = kpb_k[ib, ik]
 
-            Nᵏᵇ .= view(U, :, :, ik)' * M[:, :, ib, ik] * view(U, :, :, ikpb)
+            Mtkb .= view(U, :, :, ik)' * M[:, :, ib, ik] * view(U, :, :, ikpb)
             b = recip_lattice * (kpoints[ikpb] + kpb_G[ib, ik] - kpoints[ik])
 
             wᵇ = wb[ib]
 
             for m in 1:n_wann
                 for n in 1:n_wann
-                    R[m, n] += wᵇ * Nᵏᵇ[m, n] * b
+                    R[m, n] += wᵇ * Mtkb[m, n] * b
 
                     if m == n
                         R[m, n] -= wᵇ * b
@@ -709,15 +709,15 @@ function omega_local(
 
     loc = zeros(FT, n_kpts)
 
-    Nᵏᵇ = zeros(Complex{FT}, n_wann, n_wann)
+    Mtkb = zeros(Complex{FT}, n_wann, n_wann)
 
     for ik in 1:n_kpts
         for ib in 1:n_bvecs
             ikpb = kpb_k[ib, ik]
-            Nᵏᵇ .= view(U, :, :, ik)' * M[:, :, ib, ik] * view(U, :, :, ikpb)
+            Mtkb .= view(U, :, :, ik)' * M[:, :, ib, ik] * view(U, :, :, ikpb)
 
             for n in 1:n_wann
-                loc[ik] += wb[ib] * (1 - abs(Nᵏᵇ[n, n])^2 + imaglog(Nᵏᵇ[n, n])^2)
+                loc[ik] += wb[ib] * (1 - abs(Mtkb[n, n])^2 + imaglog(Mtkb[n, n])^2)
             end
         end
     end

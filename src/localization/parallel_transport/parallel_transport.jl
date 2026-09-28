@@ -16,8 +16,8 @@ as produced by `qe/open_grid.x`) are handled correctly.
 function overlap_obstruction(U, M, bvectors, k1::Integer, k2::Integer, dk)
     b = round.(Int, bvectors.kpoints[k1] + dk - bvectors.kpoints[k2])
     ib = index_bvector(bvectors, k1, k2, b)
-    Nᵏᵇ = view(U, :, :, k1)' * view(M, :, :, ib, k1) * view(U, :, :, k2)
-    return lowdin_orthonormalize(Nᵏᵇ)
+    Mtkb = view(U, :, :, k1)' * view(M, :, :, ib, k1) * view(U, :, :, k2)
+    return lowdin_orthonormalize(Mtkb)
 end
 
 """
