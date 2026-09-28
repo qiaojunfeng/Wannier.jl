@@ -1,3 +1,4 @@
+import Random
 using Optim: Optim
 using LinearAlgebra: I
 
@@ -90,7 +91,8 @@ end
     OptimLBFGS(; spread_tol=1e-6, spread_window=5, g_tol=1e-5, f_tol=0,
                 max_iter=1000, history_size=3, linesearch=Optim.HagerZhang(),
                 store_trace=false, show_every=0,
-                precondition=:none, precondition_alpha=NaN)
+                precondition=:none, precondition_alpha=NaN,
+                perturbation=0, seed=1)
 
 Optim.jl LBFGS driver. The run stops when any of these holds:
 
@@ -120,6 +122,15 @@ is not converged.
 parameter `α`, whose default is `10 Ω₀ / n_wann` with `Ω₀` the spread of the
 starting gauge.
 
+`perturbation > 0` adds a random perturbation of that size to the starting
+parameters, drawn from the random-number generator `Xoshiro(seed)`, and
+retracts it back onto the parameter manifold. A starting gauge that is exactly
+symmetric, such as a covariant projection, leaves the directions that break the
+symmetry to roundoff: an unconstrained localization then leaves the symmetric
+point in a direction set by roundoff, and the minimum it reaches can change with
+the Julia or BLAS version. A perturbation far above roundoff (`1e-8`) lets
+`seed` choose the direction instead, so the run is reproducible.
+
 `show_every = n > 0` prints the progress to `stdout`: the full spread (centers,
 per-WF spreads and the Ω decomposition) of the initial gauge, then one line
 every `n` iterations and at the last one with the spread components, the change
@@ -143,6 +154,8 @@ struct OptimLBFGS{LS} <: Solver
     show_every::Int
     precondition::Symbol
     precondition_alpha::Float64   # NaN: Wannier90's 10 Ω₀ / n_wann
+    perturbation::Float64
+    seed::Int
 end
 
 function OptimLBFGS(;
@@ -157,8 +170,11 @@ function OptimLBFGS(;
         show_every::Integer = 0,
         precondition::Symbol = :none,
         precondition_alpha::Real = NaN,
+        perturbation::Real = 0.0,
+        seed::Integer = 1,
     )
     show_every >= 0 || throw(ArgumentError("show_every must be nonnegative"))
+    perturbation >= 0 || throw(ArgumentError("perturbation must be nonnegative"))
     spread_window >= 1 || throw(ArgumentError("spread_window must be at least 1"))
     precondition in (:none, :laplacian) ||
         throw(ArgumentError("precondition must be :none or :laplacian, got $precondition"))
@@ -174,6 +190,8 @@ function OptimLBFGS(;
         Int(show_every),
         precondition,
         Float64(precondition_alpha),
+        Float64(perturbation),
+        Int(seed),
     )
 end
 
@@ -570,10 +588,23 @@ function _optim_trace(opt, store_trace)
     ]
 end
 
+"""
+Seeded perturbation of the starting parameters `x` on the manifold `M`, so that
+`seed`, not roundoff, picks the direction in which an exactly symmetric start
+is left; see `perturbation` of [`OptimLBFGS`](@ref).
+"""
+function _perturb_start!(x, M, perturbation::Real, seed::Integer)
+    x .+= perturbation .* randn(Random.Xoshiro(seed), eltype(x), size(x))
+    Optim.retract!(M, x)
+    return x
+end
+
 function solve(prob::Problem, solver::OptimLBFGS; warmup::Bool = false)
     model, layout = prob.model, prob.layout
     unguarded = _optimizer_callback(prob)
     initial = initial_parameters(model, layout)
+    M = manifold(model, layout)
+    solver.perturbation > 0 && _perturb_start!(initial, M, solver.perturbation, solver.seed)
     # the starting gauge fixes the vanishing-overlap threshold (and warms up)
     unguarded(true, similar(initial), initial)
     threshold = min(DIAGONAL_OVERLAP_TOL, _smallest_diagonal_overlap(prob.workspace))
@@ -587,7 +618,7 @@ function solve(prob::Problem, solver::OptimLBFGS; warmup::Bool = false)
     end
     report = solver.show_every > 0 ? ProgressReport(prob, solver.show_every) : nothing
     start_time = time_ns()
-    opt = _run_optim(callback, initial, manifold(model, layout), solver; P, callback = _optim_callback(solver, vanishing, report))
+    opt = _run_optim(callback, initial, M, solver; P, callback = _optim_callback(solver, vanishing, report))
     elapsed_seconds = (time_ns() - start_time) / 1.0e9
     solution = finalize_result(model, layout, Optim.minimizer(opt))
     reason = _optim_termination_reason(opt, vanishing)
