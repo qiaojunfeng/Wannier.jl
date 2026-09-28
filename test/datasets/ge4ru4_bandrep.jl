@@ -111,9 +111,9 @@ end
     row(mesh, target) = findfirst(i -> spreads[i, 1] == mesh && spreads[i, 2] == target, axes(spreads, 1))
     Ω(mesh, target) = spreads[row(mesh, target), 6]
     stopped(mesh, target) = spreads[row(mesh, target), 17] == "vanishing_overlap"
-    @test Ω(4, "sp_dx2y2dxy") < Ω(4, "s_dd") < Ω(4, "sp_dxzdyz")
-    @test Ω(6, "sp_dx2y2dxy") < Ω(6, "sp_dxzdyz")
-    @test stopped(4, "s_pperp") && stopped(6, "s_pperp") && stopped(6, "s_dd")
+    @test Ω(4, "sp_dx2y2dxy") < Ω(4, "sp_dxzdyz") && Ω(6, "sp_dx2y2dxy") < Ω(6, "sp_dxzdyz")
+    # s_dd and s_pperp fail on both meshes; the other two converge
+    @test all(mesh -> stopped(mesh, "s_pperp") && stopped(mesh, "s_dd"), (4, 6))
     @test count(t -> stopped(4, t) || stopped(6, t), targets) == 2
     @test isapprox(Ω(4, "sp_dx2y2dxy"), 71.2098; atol = 1.0e-4) && isapprox(Ω(6, "sp_dx2y2dxy"), 76.0621; atol = 1.0e-4)
     # the MLWF minimum lies below, and the constraint costs about 13.5 %
@@ -124,7 +124,8 @@ end
 
     # the tool default on 4^3 stops on a vanishing overlap
     sm = build(4, "s_pperp")
-    result = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
+    # with the seeded start of the reference (reference/generate.jl)
+    result = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
     @test result.termination_reason == :vanishing_overlap && !result.converged
     @test result.iterations == spreads[row(4, "s_pperp"), 14]
     @test isapprox(

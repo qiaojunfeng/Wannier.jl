@@ -95,7 +95,7 @@ function row(λ_v, target, group, N)
     Ω_sawf = if !isfeasible(report)
         NaN
     elseif optimize
-        spread(sm, localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)).Ω
+        spread(sm, localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, perturbation = 1.0e-8, seed = 1)).Ω
     else
         reference[i, 10]
     end

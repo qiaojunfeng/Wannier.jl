@@ -202,7 +202,7 @@ end
 spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function sawf_gauge(mesh, target, sm)
-    U_ibz = optimize ? localize(sm; max_iter = 2000, g_tol = 1.0e-8) :
+    U_ibz = optimize ? localize(sm; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1) :
         read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
     return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
 end
@@ -257,7 +257,7 @@ with `termination_reason = :vanishing_overlap`. The run takes 16 iterations
 and is repeated here:
 =#
 sm_4d = build(4, "4d")
-result_4d = solve(Problem(sm_4d, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
+result_4d = solve(Problem(sm_4d, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
 
 #
 row_4d = findfirst(i -> spreads[i, 1] == 4 && spreads[i, 2] == "4d", axes(spreads, 1))
@@ -317,7 +317,7 @@ for i in axes(mlwf, 1)
     mesh, start = Int(mlwf[i, 1]), String(mlwf[i, 2])
     model = Wannier.Model(build(mesh, "4c"))
     start == "4c_sp3" && sp3_hybrids!(model)
-    result = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 4000, g_tol = 1.0e-8))
+    result = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 4000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
     sp = spread(model, result.solution)
     mlwf_results[(mesh, start)] = sp
     @printf("%-5d %-8s %11.4f %11.4f %9.4f %9.4f %s\n", mesh, start, sp.Ω, mlwf[i, 4], minimum(sp.ω), maximum(sp.ω), result.termination_reason)

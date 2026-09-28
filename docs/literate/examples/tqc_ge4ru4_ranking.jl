@@ -177,13 +177,15 @@ Feasibility cannot rank them.
 ## Ranking by the constrained spread
 
 The shipped gauges are the result of the constrained localization (Schur
-layout, L-BFGS, gradient tolerance ``10^{-8}``, at most 2000 iterations);
-set `WANNIER_TUTORIAL_OPTIMIZE=1` to re-optimize them (several minutes: the
-`s_dd` run on ``4^3`` takes 741 iterations). Three runs do not converge:
+layout, L-BFGS, gradient tolerance ``10^{-8}``, at most 2000 iterations,
+from a seeded perturbation of the starting gauge);
+set `WANNIER_TUTORIAL_OPTIMIZE=1` to re-optimize them (a few minutes). Four
+runs do not converge, `s_dd` and `s_pperp` on both meshes:
 they stop on a vanishing diagonal overlap
 ``|\langle u_n(\mathbf k)|u_n(\mathbf k+\mathbf b)\rangle| < 10^{-3}``,
 where the discretized spread is discontinuous, and their gauges are shipped
-as stopped. Their spreads are those of the stop, not of the targets.
+as stopped. Their spreads are those of the stop, not of the targets, and
+where they stop depends on the seed.
 =#
 function smallest_diagonal_overlap(model, U)
     kpb_k = model.kstencil.kpb_k
@@ -197,7 +199,7 @@ end
 spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function sawf_gauge(mesh, target, sm)
-    U_ibz = optimize ? localize(sm; max_iter = 2000, g_tol = 1.0e-8) :
+    U_ibz = optimize ? localize(sm; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1) :
         WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
     return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
 end
@@ -219,20 +221,20 @@ for mesh in (4, 6), target in targets
 end
 
 #=
-One of the stopped runs, the tool default on ``4^3``, takes 59 iterations
+One of the stopped runs, the tool default on ``4^3``, takes 57 iterations
 and is repeated here. The gradient norm at the stop is large, and the
 warning explains why the result is not a minimum:
 =#
-result = solve(Problem(sm4, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
+result = solve(Problem(sm4, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
 @printf(
     "termination %s, %d iterations, Ω = %.4f Å², |g| = %.1f\n", result.termination_reason, result.iterations,
     spread(Wannier.Model(sm4), reconstruct_gauges(result.solution, sm4.constraint)).Ω, result.gradient_norm
 )
 
 #=
-Wherever the runs converge, the order is the same on both meshes:
-`sp_dx2y2dxy` < `s_dd` < `sp_dxzdyz`, with the tool default `s_pperp`
-localizable on neither. Only `sp_dx2y2dxy` gives uniformly compact
+The two converging targets have the same order on both meshes,
+`sp_dx2y2dxy` < `sp_dxzdyz`, while `s_dd` and the tool default `s_pperp`
+are localizable on neither mesh. Only `sp_dx2y2dxy` gives uniformly compact
 functions, with a smallest diagonal overlap near one, and its spread grows
 least under refinement (71.21 → 76.06 Å², against 109.38 → 126.72 Å² for
 `sp_dxzdyz`). Its per-orbital spreads on ``6^3``:
@@ -274,7 +276,7 @@ function mlwf_from_sawf(mesh)
     r = results[(mesh, "sp_dx2y2dxy")]
     model = Wannier.Model(r.sm)
     model.gauges .= r.U_fbz
-    result = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
+    result = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
     return spread(model, result.solution), result
 end
 for mesh in (optimize ? (4, 6) : (4,))

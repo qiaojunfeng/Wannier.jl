@@ -146,7 +146,8 @@ end
 
     # 4d on 4^3: the localization stops on a vanishing diagonal overlap
     sm = build(4, "4d")
-    result = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
+    # with the seeded start of the reference (reference/generate.jl)
+    result = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
     @test result.termination_reason == :vanishing_overlap && !result.converged
     row = findfirst(i -> spreads[i, 1] == 4 && spreads[i, 2] == "4d", axes(spreads, 1))
     @test result.iterations == spreads[row, 14]
@@ -159,7 +160,7 @@ end
     using LinearAlgebra
     row = findfirst(i -> mlwf[i, 1] == 4 && mlwf[i, 2] == "4c_sp3", axes(mlwf, 1))
     model = sp3_hybrids!(Wannier.Model(build(4, "4c")))
-    result = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 4000, g_tol = 1.0e-8))
+    result = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 4000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
     sp = spread(model, result.solution)
     @test result.converged
     @test isapprox(sp.Ω, mlwf[row, 4]; atol = 1.0e-6)
