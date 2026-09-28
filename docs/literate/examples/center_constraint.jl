@@ -25,7 +25,7 @@ WFs to be centered at the bond centers, i.e., bonding and anti-bonding orbitals.
 
 1. construct a [`Model`](@ref), by reading the `win`, `amn`, `mmn`, and `eig` files
 2. localize without WF center penalty — `localize(model)`
-3. localize with WF center penalty — `localize(CenteredVariance(r0, λ), model)`
+3. localize with WF center penalty — `localize(model, CenteredVariance(r0, λ))`
 =#
 
 # ## Preparation
@@ -84,7 +84,7 @@ The fused penalty-aware spread + gradient is exposed through the
 dispatches to the same LBFGS driver used for the plain variance case, only
 with the WF-center penalty folded into every `fg!` sweep.
 =#
-U1 = localize(CenteredVariance(r0, λ), model; show_every = 50);
+U1 = localize(model, CenteredVariance(r0, λ); show_every = 50);
 
 #=
 Inspect the final base spread and centers

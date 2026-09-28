@@ -259,7 +259,7 @@ with `termination_reason = :vanishing_overlap`. The run takes 12 iterations
 and is repeated here:
 =#
 sm_4d = build(4, "4d")
-result_4d = solve(Problem(Variance(), sm_4d), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
+result_4d = solve(Problem(sm_4d, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
 
 #
 row_4d = findfirst(i -> spreads[i, 1] == 4 && spreads[i, 2] == "4d", axes(spreads, 1))
@@ -318,7 +318,7 @@ for i in axes(mlwf, 1)
     mesh, start = Int(mlwf[i, 1]), String(mlwf[i, 2])
     model = build(mesh, "4c").model
     start == "4c_sp3" && sp3_hybrids!(model)
-    result = solve(Problem(Variance(), model), OptimLBFGS(; max_iter = 4000, g_tol = 1.0e-8))
+    result = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 4000, g_tol = 1.0e-8))
     sp = spread(model, result.solution)
     mlwf_results[(mesh, start)] = sp
     @printf("%-5d %-8s %11.4f %11.4f %9.4f %9.4f %s\n", mesh, start, sp.Ω, mlwf[i, 4], minimum(sp.ω), maximum(sp.ω), result.termination_reason)

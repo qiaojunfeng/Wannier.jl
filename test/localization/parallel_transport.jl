@@ -36,11 +36,11 @@ end
 @testitem "localize(ParallelTransport()) matches parallel_transport" begin
     using Wannier.Datasets
     model = read_w90(dataset"Si2_valence_coarse/Si2")
-    U1 = localize(ParallelTransport(), model)
+    U1 = localize(model, ParallelTransport())
     U2, _ = parallel_transport(model)
     @test U1 ≈ U2
     # the fallback pole choice is seeded, so repeated runs agree exactly
-    @test localize(ParallelTransport(), model) == U1
+    @test localize(model, ParallelTransport()) == U1
 end
 
 @testitem "matrix_transport: unitary on a coarse t mesh" begin
@@ -87,7 +87,7 @@ end
     # parallel transport breaks time reversal and reaches the lower TR-broken minimum
     U = with_logger(NullLogger()) do
         redirect_stdout(devnull) do
-            localize(ParallelTransport(; use_U = true), ti)
+            localize(ti, ParallelTransport(; use_U = true))
         end
     end
     @test Wannier.isunitary(U)
@@ -96,7 +96,7 @@ end
     # the pointwise-logarithm face contraction is not a homotopy here and strands the localization
     U_log = with_logger(NullLogger()) do
         redirect_stdout(devnull) do
-            localize(ParallelTransport(; use_U = true, log_interp = true), ti)
+            localize(ti, ParallelTransport(; use_U = true, log_interp = true))
         end
     end
     @test ml(ti, U_log) > 1.0
@@ -105,7 +105,7 @@ end
     for pt in (ParallelTransport(; use_U = true), ParallelTransport(; use_U = true, log_interp = true))
         Ut = with_logger(NullLogger()) do
             redirect_stdout(devnull) do
-                localize(pt, triv)
+                localize(triv, pt)
             end
         end
         @test isapprox(ml(triv, Ut), ml(triv, triv.gauges); atol = 1.0e-6)
@@ -160,15 +160,15 @@ end
         redirect_stdout(f, devnull)
     end
     ti = bhz3d(; m = -2.0)   # 8^3 strong TI, plaquette flux 0.32 rad
-    U_comb = quiet(() -> localize(ParallelTransport(; use_U = true), ti))
-    U_tree = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted), ti))
+    U_comb = quiet(() -> localize(ti, ParallelTransport(; use_U = true)))
+    U_tree = quiet(() -> localize(ti, ParallelTransport(; use_U = true, tree = :flux_adapted)))
     @test Wannier.isunitary(U_tree)
     @test torn(ti, U_tree) < torn(ti, U_comb) / 2        # 10 against 36 bonds of 1536
     ml(U) = spread(ti, localize(Wannier.Model(ti, ti.kstencil, ti.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
     @test ml(U_tree) < 0.44                               # the TR-broken minimum, as from the comb
     # the tree reduces to a 2D construction on a single-plane mesh and stays unitary
     km, = kane_mele_symmetric_model(4; λ_v = 0.1, target = :A, group = :p1)
-    U_km = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted), km))
+    U_km = quiet(() -> localize(km, ParallelTransport(; use_U = true, tree = :flux_adapted)))
     @test Wannier.isunitary(U_km)
     @test_throws ArgumentError parallel_transport(km; tree = :spiral)
 end
@@ -183,7 +183,7 @@ end
     km, = kane_mele_symmetric_model(6; λ_v = 0.1, target = :A, group = :p1)
     ml(U) = spread(km, localize(Wannier.Model(km, km.kstencil, km.overlaps, U); max_iter = 2000, g_tol = 1.0e-6, f_tol = 0.0)).Ω
     U_pt = with_logger(NullLogger()) do
-        redirect_stdout(() -> localize(ParallelTransport(; use_U = true), km), devnull)
+        redirect_stdout(() -> localize(km, ParallelTransport(; use_U = true)), devnull)
     end
     @test ml(U_pt) < 0.76 < ml(km.gauges) < 0.9        # 0.745 against the saddle at 0.830
 end
@@ -196,8 +196,8 @@ end
     end
     ml(model, U) = spread(model, localize(Wannier.Model(model, model.kstencil, model.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
     ti = bhz3d(; m = -2.0)   # 8^3 strong TI
-    U_layered = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted), ti))
-    U_3d = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), ti))
+    U_layered = quiet(() -> localize(ti, ParallelTransport(; use_U = true, tree = :flux_adapted)))
+    U_3d = quiet(() -> localize(ti, ParallelTransport(; use_U = true, tree = :flux_adapted_3d)))
     @test Wannier.isunitary(U_3d)
     @test torn(ti, U_3d) <= torn(ti, U_layered)       # 0 against 10 bonds of 1536
     @test ml(ti, U_3d) < 0.44                          # the TR-broken minimum
@@ -205,18 +205,18 @@ end
     @test !(U_3d ≈ U_layered)
     # a coarse mesh: the comb start strands the localization at 1.08, the cube tree does not
     ti4 = bhz3d(; m = -2.0, N = 4)
-    U4 = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), ti4))
+    U4 = quiet(() -> localize(ti4, ParallelTransport(; use_U = true, tree = :flux_adapted_3d)))
     @test Wannier.isunitary(U4)
     @test ml(ti4, U4) < 0.44
     # trivial phase: same atomic-limit MLWF as from the comb and the projection
     triv = bhz3d(; m = -4.0)
-    Ut = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), triv))
+    Ut = quiet(() -> localize(triv, ParallelTransport(; use_U = true, tree = :flux_adapted_3d)))
     @test isapprox(ml(triv, Ut), ml(triv, triv.gauges); atol = 1.0e-6)
     # a single-plane mesh: seam k3 is skipped and the construction is the 2D one
     km, = kane_mele_symmetric_model(6; λ_v = 0.1, target = :A, group = :p1)
-    U_km = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), km))
+    U_km = quiet(() -> localize(km, ParallelTransport(; use_U = true, tree = :flux_adapted_3d)))
     @test Wannier.isunitary(U_km)
-    U_km_layered = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted), km))
+    U_km_layered = quiet(() -> localize(km, ParallelTransport(; use_U = true, tree = :flux_adapted)))
     @test torn(km, U_km) <= torn(km, U_km_layered)
     @test ml(km, U_km) < 0.76                          # leaves the Θ-saddle at 0.83
 end
@@ -245,7 +245,7 @@ end
     @test divergence(si1, U1) < 1.0e-10
     @test Wannier.connection_norm(si1, U1) < Wannier.connection_norm(si1, si1.gauges)
     # (c) covariance under a constant unitary rotation of the gauge
-    U = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), si))
+    U = quiet(() -> localize(si, ParallelTransport(; use_U = true, tree = :flux_adapted_3d)))
     G = Matrix(qr(randn(MersenneTwister(3), ComplexF64, 4, 4)).Q)
     UG = similar(U)
     for ik in axes(U, 3)
@@ -260,7 +260,7 @@ end
     # (b) 3D BHZ 8^3 from the tree gauge: Σ‖A‖² and Ω decrease, no bond is left above 2 rad,
     #     and the localization reaches the same TR-broken minimum
     ti = bhz3d(; m = -2.0)
-    Ut = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), ti))
+    Ut = quiet(() -> localize(ti, ParallelTransport(; use_U = true, tree = :flux_adapted_3d)))
     Uc = [Ut, quiet(() -> coulomb_gauge(ti, Ut)), quiet(() -> coulomb_gauge(ti, Ut; iterations = 2))]
     @test all(Wannier.isunitary, Uc)
     @test issorted([Wannier.connection_norm(ti, U) for U in Uc]; rev = true)
@@ -269,7 +269,7 @@ end
     ml(U) = spread(ti, localize(Wannier.Model(ti, ti.kstencil, ti.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
     @test ml(Uc[2]) < 0.44
     # an unresolved input (the torn comb gauge) is reported
-    U_comb = quiet(() -> localize(ParallelTransport(; use_U = true), ti))
+    U_comb = quiet(() -> localize(ti, ParallelTransport(; use_U = true)))
     @test_logs (:warn, r"not resolved") match_mode = :any redirect_stdout(devnull) do
         coulomb_gauge(ti, U_comb)
     end
@@ -284,7 +284,7 @@ end
     @test_throws DomainError Wannier.omega_grad(ti.kstencil, ti.overlaps, ti.gauges)
     @test_throws DomainError localize(ti; max_iter = 5)
     # a parallel-transport gauge of the same model has no vanishing overlaps
-    U = redirect_stdout(() -> localize(ParallelTransport(; use_U = true), ti), devnull)
+    U = redirect_stdout(() -> localize(ti, ParallelTransport(; use_U = true)), devnull)
     @test all(isfinite, Wannier.omega_grad(ti.kstencil, ti.overlaps, U))
 end
 
@@ -306,17 +306,17 @@ end
     # Kane-Mele 12x12: the tree gauge is smooth but mixed; the rotation lowers the
     # spread to within 5 % of the iterative WLayout optimum
     km, = kane_mele_symmetric_model(12; λ_v = 0.1, target = :A, group = :p1)
-    U = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), km))
+    U = quiet(() -> localize(km, ParallelTransport(; use_U = true, tree = :flux_adapted_3d)))
     U = quiet(() -> coulomb_gauge(km, U))
     Gfb = foster_boys_rotation(km, U)
     @test Gfb' * Gfb ≈ I atol = 1.0e-12
     Ω0, Ωfb = spread(km, U).Ω, spread(km, rot(U, Gfb)).Ω
-    Gw = localize(Variance(), Wannier.Model(km, km.kstencil, km.overlaps, U), WLayout())
+    Gw = localize(Wannier.Model(km, km.kstencil, km.overlaps, U), Variance(), WLayout())
     Ωw = spread(km, rot(U, Gw)).Ω
     @test Ωfb <= Ω0 && Ωfb <= 1.05 * Ωw
     # BHZ 8^3 likewise
     ti = bhz3d(; m = -2.0)
-    Ut = quiet(() -> coulomb_gauge(ti, localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), ti)))
+    Ut = quiet(() -> coulomb_gauge(ti, localize(ti, ParallelTransport(; use_U = true, tree = :flux_adapted_3d))))
     Gt = foster_boys_rotation(ti, Ut)
     @test spread(ti, rot(Ut, Gt)).Ω <= spread(ti, Ut).Ω + 1.0e-8
 end
@@ -340,7 +340,7 @@ end
     @test ldiv!(pc, P, c) ≈ c
     # same minimum with and without preconditioning
     Ω = [
-        spread(si, solve(Problem(Variance(), si), OptimLBFGS(; max_iter = 500, g_tol = 1.0e-8, f_tol = 0.0, precondition)).solution).Ω
+        spread(si, solve(Problem(si, Variance()), OptimLBFGS(; max_iter = 500, g_tol = 1.0e-8, f_tol = 0.0, precondition)).solution).Ω
             for precondition in (:none, :laplacian)
     ]
     @test isapprox(Ω[1], Ω[2]; atol = 1.0e-6)
@@ -348,9 +348,9 @@ end
     # the BHZ Z2 minimum on 8^3 sits on vanishing diagonal overlaps (the mesh is
     # too coarse for these Wannier functions): solve stops there and says so
     ti = bhz3d(; m = -2.0)
-    U = quiet(() -> localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), ti))
+    U = quiet(() -> localize(ti, ParallelTransport(; use_U = true, tree = :flux_adapted_3d)))
     result = @test_logs (:warn, r"diagonal overlap .* fell to") match_mode = :any solve(
-        Problem(Variance(), Wannier.Model(ti, ti.kstencil, ti.overlaps, U)),
+        Problem(Wannier.Model(ti, ti.kstencil, ti.overlaps, U), Variance()),
         OptimLBFGS(; max_iter = 300, g_tol = 1.0e-6, spread_tol = 0.0)
     )
     @test result.termination_reason === :vanishing_overlap

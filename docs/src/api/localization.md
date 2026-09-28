@@ -21,39 +21,39 @@ U = localize(model)                             # → Variance + auto-picked lay
 U = localize(model, max_iter = 500, g_tol = 1e-8)
 
 # With a WF-center penalty
-U = localize(CenteredVariance(r0, λ), model)
+U = localize(model, CenteredVariance(r0, λ))
 
 # Co-optimization of spin-polarized WFs on a SpinModel
 U_up, U_dn = localize(sm; λ_spin = 1.0)
 
 # Rotation-only refinement (single W matrix)
-W = localize(Variance(), model, WLayout())
+W = localize(model, Variance(), WLayout())
 
 # Symmetry-constrained localization: choose parameterization and evaluation independently
 U_fbz, U_ibz = localize(
-    Variance(), symmetric_model, SymmetricXYLayout();
+    symmetric_model, Variance(), SymmetricXYLayout();
     evaluation = IBZFactorizedEvaluation(),
 )
 
 # Closed-form parallel-transport construction (no solver, no scalar functional)
-U = localize(ParallelTransport(), model)
-U = localize(ParallelTransport(; use_U = true, log_interp = true), model)
+U = localize(model, ParallelTransport())
+U = localize(model, ParallelTransport(; use_U = true, log_interp = true))
 # flux-adapted transport tree of the whole mesh, then one linearized Coulomb-gauge step
-U = localize(ParallelTransport(; use_U = true, tree = :flux_adapted_3d), model)
+U = localize(model, ParallelTransport(; use_U = true, tree = :flux_adapted_3d))
 U = coulomb_gauge(model, U)
 ```
 
 Objective calls expand to
 
 ```julia
-solve(Problem(objective, model, layout), OptimLBFGS(; kwargs...)).solution
+solve(Problem(model, objective, layout), OptimLBFGS(; kwargs...)).solution
 ```
 
 Construct a `Problem` explicitly when you need convergence diagnostics, an
 iteration trace, timing, or another backend:
 
 ```julia
-prob = Problem(Variance(), model)
+prob = Problem(model, Variance())
 result = solve(
     prob,
     OptimLBFGS(; g_tol = 1e-8, max_iter = 500, store_trace = true);
@@ -89,16 +89,16 @@ evaluation before the solver timer starts.
 # before                                   # after
 max_localize(model; …)                     localize(model; …)
 disentangle(model; …)                      localize(model; …)
-disentangle(model, r0, λ; …)               localize(CenteredVariance(r0, λ), model; …)
+disentangle(model, r0, λ; …)               localize(model, CenteredVariance(r0, λ); …)
 coopt(sm; λ_spin=1.0, …)                    localize(sm; λ_spin=1.0, …)
-constrain_center_coopt(sm, r0, λ; λ_spin, …) localize(CenteredSpinCoupledVariance(r0, λ, λ_spin), sm; …)
-opt_rotate(model; …)                            localize(Variance(), model, WLayout(); …)
+constrain_center_coopt(sm, r0, λ; λ_spin, …) localize(sm, CenteredSpinCoupledVariance(r0, λ, λ_spin); …)
+opt_rotate(model; …)                            localize(model, Variance(), WLayout(); …)
 
 # Symmetric evaluation formerly selected through the layout constructor:
 SymmetricXYLayout(:fullmesh)                    SymmetricXYLayout(); evaluation=FullMeshEvaluation()
 
-get_fg!_disentangle(model)                 fg! = Wannier._optimizer_callback(Problem(Variance(), model))
-get_fg!_maxloc(model)                      fg! = Wannier._optimizer_callback(Problem(Variance(), model))
+get_fg!_disentangle(model)                 fg! = Wannier._optimizer_callback(Problem(model, Variance()))
+get_fg!_maxloc(model)                      fg! = Wannier._optimizer_callback(Problem(model, Variance()))
 ```
 
 The legacy symbol-keyed `LocalizationProblem(:disentangle, …)` / `build_fg!` / `_build_fg_*` / `AbstractLocalizationTerm` / `VarianceTerm` / `CenterConstraintTerm` / `omega(terms, …)` surface no longer exists — every gradient-based driver now routes through `Problem` + `solve`.

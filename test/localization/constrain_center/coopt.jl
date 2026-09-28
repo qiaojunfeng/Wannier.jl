@@ -11,7 +11,7 @@
     r0 = [Wannier.Vec3(zeros(3)) for i in 1:n_wannier(model.up)]
     λc = 10.0
     obj = Wannier.CenteredSpinCoupledVariance(r0, λc, λ_spin)
-    fg! = Wannier._optimizer_callback(Wannier.Problem(obj, model))
+    fg! = Wannier._optimizer_callback(Wannier.Problem(model, obj))
     f(XY) = fg!(1.0, nothing, XY)
     function g!(G, XY)
         fg!(nothing, G, XY)
@@ -78,7 +78,7 @@ end
     using NLSolversBase
 
     layout = Wannier.ProductLayout(Wannier.XYLayout(), Wannier.XYLayout())
-    XY0 = Wannier.initial_parameters(layout, model)
+    XY0 = Wannier.initial_parameters(model, layout)
 
     G = similar(XY0)
     g!(G, XY0)
@@ -88,11 +88,11 @@ end
     @test isapprox(G, G_ref; atol = 1.0e-6)
 
     # Test 2nd iteration
-    Uup, Udn = Wannier.localize(obj, model; max_iter = 1)
+    Uup, Udn = Wannier.localize(model, obj; max_iter = 1)
     model1 = deepcopy(model)
     model1.up.gauges .= Uup
     model1.dn.gauges .= Udn
-    XY0 = Wannier.initial_parameters(layout, model1)
+    XY0 = Wannier.initial_parameters(model1, layout)
 
     g!(G, XY0)
     d = OnceDifferentiable(f, XY0, zero(real(eltype(XY0))))

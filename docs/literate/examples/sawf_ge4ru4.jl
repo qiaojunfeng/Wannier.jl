@@ -91,14 +91,14 @@ the paper. The [`Problem`](@ref) objects below are exactly those; their
 [`n_real_parameters`](@ref) are the parameter counts of the paper's table.
 =#
 problems = (;
-    mlwf = Problem(Variance(), model),
+    mlwf = Problem(model, Variance()),
     sawf_reference = Problem(
-        Variance(), sm, SymmetricXYLayout(); evaluation = FullMeshEvaluation()
+        sm, Variance(), SymmetricXYLayout(); evaluation = FullMeshEvaluation()
     ),
     sawf_factorized = Problem(
-        Variance(), sm, SymmetricXYLayout(); evaluation = IBZFactorizedEvaluation()
+        sm, Variance(), SymmetricXYLayout(); evaluation = IBZFactorizedEvaluation()
     ),
-    sawf_schur = Problem(Variance(), sm, SchurLayout(sm)),
+    sawf_schur = Problem(sm, Variance(), SchurLayout(sm)),
 )
 benchmark = readdlm(joinpath(reference_dir, "table_benchmark.csv"), ','; skipstart = 1)
 reference_parameters = Dict(

@@ -11,7 +11,7 @@
     # if λ=0, equivalent to two independent Wannierizations of up and down
     # λ = 0
     λ = 1.0
-    fg! = Wannier._optimizer_callback(Wannier.Problem(Wannier.SpinCoupledVariance(λ), model))
+    fg! = Wannier._optimizer_callback(Wannier.Problem(model, Wannier.SpinCoupledVariance(λ)))
     f(XY) = fg!(1.0, nothing, XY)
     function g!(G, XY)
         fg!(nothing, G, XY)
@@ -72,7 +72,7 @@ end
     using NLSolversBase
 
     layout = Wannier.ProductLayout(Wannier.XYLayout(), Wannier.XYLayout())
-    XY0 = Wannier.initial_parameters(layout, model)
+    XY0 = Wannier.initial_parameters(model, layout)
 
     # analytical gradient
     G = similar(XY0)
@@ -89,7 +89,7 @@ end
     model1 = deepcopy(model)
     model1.up.gauges .= Uup
     model1.dn.gauges .= Udn
-    XY0 = Wannier.initial_parameters(layout, model1)
+    XY0 = Wannier.initial_parameters(model1, layout)
 
     g!(G, XY0)
     d = OnceDifferentiable(f, XY0, zero(real(eltype(XY0))))
@@ -117,25 +117,25 @@ end
     using Wannier
     const Optim = Wannier.Optim
     layout = Wannier.ProductLayout(Wannier.XYLayout(), Wannier.XYLayout())
-    x = Wannier.initial_parameters(layout, model)
-    nup = length(Wannier.initial_parameters(Wannier.XYLayout(), model.up))
-    @test length(x) == nup + length(Wannier.initial_parameters(Wannier.XYLayout(), model.dn))
+    x = Wannier.initial_parameters(model, layout)
+    nup = length(Wannier.initial_parameters(model.up, Wannier.XYLayout()))
+    @test length(x) == nup + length(Wannier.initial_parameters(model.dn, Wannier.XYLayout()))
 
-    prob = Wannier.Problem(Wannier.SpinCoupledVariance(λ), model, layout)
+    prob = Wannier.Problem(model, Wannier.SpinCoupledVariance(λ), layout)
     @test prob.workspace.nparameters_up == nup
     @test Wannier.n_real_parameters(prob) == 2 * length(x)
-    @test Wannier.n_real_parameters(Wannier.ULayout(), model.up) ==
+    @test Wannier.n_real_parameters(model.up, Wannier.ULayout()) ==
         2 * n_bands(model.up) * n_wannier(model.up) * n_kpoints(model.up)
-    Uup, Udn = Wannier.assemble_gauge!(layout, x, model, prob.workspace)
-    @test Uup ≈ Wannier.assemble_gauge!(Wannier.XYLayout(), x[1:nup], model.up, prob.workspace.up)
-    @test Udn ≈ Wannier.assemble_gauge!(Wannier.XYLayout(), x[(nup + 1):end], model.dn, prob.workspace.dn)
-    @test Wannier.finalize_result(layout, x, model) == (
-        Wannier.finalize_result(Wannier.XYLayout(), x[1:nup], model.up),
-        Wannier.finalize_result(Wannier.XYLayout(), x[(nup + 1):end], model.dn),
+    Uup, Udn = Wannier.assemble_gauge!(model, layout, x, prob.workspace)
+    @test Uup ≈ Wannier.assemble_gauge!(model.up, Wannier.XYLayout(), x[1:nup], prob.workspace.up)
+    @test Udn ≈ Wannier.assemble_gauge!(model.dn, Wannier.XYLayout(), x[(nup + 1):end], prob.workspace.dn)
+    @test Wannier.finalize_result(model, layout, x) == (
+        Wannier.finalize_result(model.up, Wannier.XYLayout(), x[1:nup]),
+        Wannier.finalize_result(model.dn, Wannier.XYLayout(), x[(nup + 1):end]),
     )
 
     # product manifold agrees with the two-structure XYManifold it replaces
-    M = Wannier.manifold(layout, model)
+    M = Wannier.manifold(model, layout)
     @test M isa Wannier.ProductManifold
     up = Wannier._xy_structure(model.up.frozen_states, n_wannier(model.up))
     dn = Wannier._xy_structure(model.dn.frozen_states, n_wannier(model.dn))

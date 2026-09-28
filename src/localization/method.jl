@@ -6,7 +6,7 @@ export ParallelTransport
 Closed-form gauge construction by parallel transport along a MP-like
 k-grid plus obstruction pullbacks (GLS2019). Produces a smooth gauge
 from an initial one *without* minimizing a scalar functional; there is
-no `Problem`, no `fg!`, no solver. `localize(ParallelTransport(), model)`
+no `Problem`, no `fg!`, no solver. `localize(model, ParallelTransport())`
 routes to the underlying [`parallel_transport`](@ref) algorithm.
 
 # Keyword arguments

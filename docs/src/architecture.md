@@ -199,10 +199,10 @@ so every one can hand-order its fused value+gradient sweep:
 Each subtype supplies one kernel and three traits:
 
 ```julia
-fg!(F, GU, obj, U, model, ws)                      # fused value + gradient
-default_layout(obj, model)                         # → Layout
-default_evaluation(obj, model, layout)             # → evaluation strategy
-allocate_workspace(obj, model, layout, evaluation) # → Workspace
+fg!(F, GU, model, obj, U, ws)                      # fused value + gradient
+default_layout(model, obj)                         # → Layout
+default_evaluation(model, obj, layout)             # → evaluation strategy
+allocate_workspace(model, obj, layout, evaluation) # → Workspace
 ```
 
 `fg!` works in **canonical coordinates**: `U` is the gauge array (or the
@@ -231,11 +231,11 @@ pullback, and the manifold on which `x` lives.
 | [`SchurLayout`](@ref Wannier.SchurLayout) | flat real per-irrep Schur block parameters | `SymmetricModel` |
 
 ```julia
-initial_parameters(layout, model)          # model.gauges → starting x
-assemble_gauge!(layout, x, model, ws)      # x → canonical U; cache intermediates
-pullback_gradient!(g, layout, model, ws)   # ws.GU → layout-native gradient
-finalize_result(layout, x, model)           # final x → caller-facing result
-manifold(layout, model)                     # → the manifold to optimize on
+initial_parameters(model, layout)          # model.gauges → starting x
+assemble_gauge!(model, layout, x, ws)      # x → canonical U; cache intermediates
+pullback_gradient!(g, model, layout, ws)   # ws.GU → layout-native gradient
+finalize_result(model, layout, x)           # final x → caller-facing result
+manifold(model, layout)                     # → the manifold to optimize on
 ```
 
 Two consequences worth knowing:
@@ -247,7 +247,7 @@ Two consequences worth knowing:
 - **The final result lives here.** Gauge layouts return canonical gauges that do
   not alias workspace buffers; `WLayout` returns the optimized shared rotation `W`.
 
-The layout is normally picked for you: `default_layout(obj, model)` returns
+The layout is normally picked for you: `default_layout(model, obj)` returns
 `ULayout()` for an isolated manifold and `XYLayout()` for an entangled one.
 Pass a layout explicitly only when you want something else, e.g. `WLayout()`.
 
@@ -263,9 +263,9 @@ by the co-optimization objectives.
 ### Problem and Solver
 
 ```julia
-Problem(objective, model)                 # layout via default_layout
-Problem(objective, model, layout)         # explicit layout
-Problem(objective, model, layout; evaluation) # independent evaluation strategy
+Problem(model, objective)                 # layout via default_layout
+Problem(model, objective, layout)         # explicit layout
+Problem(model, objective, layout; evaluation) # independent evaluation strategy
 ```
 
 Construction resolves the layout and evaluation, allocates the corresponding
@@ -280,11 +280,11 @@ serves every combination after construction has selected the workspace:
 
 ```julia
 function _optimizer_callback(prob::Problem)
-    obj, model, layout, ws = prob.objective, prob.model, prob.layout, prob.workspace
+    model, obj, layout, ws = prob.model, prob.objective, prob.layout, prob.workspace
     return function (F, G, x)
-        U = assemble_gauge!(layout, x, model, ws)               # layout
-        Ω = fg!(F, G === nothing ? nothing : ws.GU, obj, U, model, ws)   # objective
-        G === nothing || pullback_gradient!(G, layout, model, ws) # layout
+        U = assemble_gauge!(model, layout, x, ws)               # layout
+        Ω = fg!(F, G === nothing ? nothing : ws.GU, model, obj, U, ws)   # objective
+        G === nothing || pullback_gradient!(G, model, layout, ws) # layout
         return Ω
     end
 end
@@ -303,7 +303,7 @@ Solvers are pluggable behind `AbstractLocalizationSolver`:
 The solver owns tolerances, iteration limits, linesearch, and history size:
 
 ```julia
-result = solve(Problem(Variance(), model), OptimLBFGS(; g_tol = 1e-8, max_iter = 500))
+result = solve(Problem(model, Variance()), OptimLBFGS(; g_tol = 1e-8, max_iter = 500))
 U = result.solution
 ```
 
@@ -321,12 +321,12 @@ Everyday use goes through one polymorphic entry point:
 ```julia
 localize(model)                                  # Variance, layout auto-picked
 localize(sm; λ_spin = 1.0)                           # SpinCoupledVariance on a SpinModel
-localize(CenteredVariance(r0, λ), model)         # explicit objective
-localize(Variance(), model, WLayout())           # explicit layout
-localize(ParallelTransport(), model)             # closed-form, no solver
+localize(model, CenteredVariance(r0, λ))         # explicit objective
+localize(model, Variance(), WLayout())           # explicit layout
+localize(model, ParallelTransport())             # closed-form, no solver
 ```
 
-Objective calls expand to `solve(Problem(obj, model, layout), OptimLBFGS(; kwargs...)).solution`;
+Objective calls expand to `solve(Problem(model, obj, layout), OptimLBFGS(; kwargs...)).solution`;
 keyword arguments forward to the solver.
 
 ### Symmetry-adapted WFs ride the same rails
@@ -360,11 +360,11 @@ these axes are separate, either layout can use either evaluation:
 
 ```julia
 U_fbz, U_ibz = localize(sm) # SchurLayout(sm) + IBZFactorizedEvaluation
-U_fbz, U_ibz = localize(Variance(), sm, SymmetricXYLayout())
+U_fbz, U_ibz = localize(sm, Variance(), SymmetricXYLayout())
 U_fbz, U_ibz = localize(
-    Variance(), sm, SchurLayout(sm); evaluation = FullMeshEvaluation()
+    sm, Variance(), SchurLayout(sm); evaluation = FullMeshEvaluation()
 )
-U_fbz, U_ibz = solve(Problem(Variance(), sm), OptimLBFGS(; max_iter = 300)).solution
+U_fbz, U_ibz = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 300)).solution
 ```
 
 `SymmetricModel` is a decorator on one gauge; the spin product sits outside
@@ -433,7 +433,7 @@ elementwise against finite differences of the same value function.
 | add a new parameterization | define a new `Layout` with `initial_parameters` / `assemble_gauge!` / `pullback_gradient!` / `finalize_result` / `manifold`. It then works with every objective |
 | add a symmetry evaluation strategy | define a `SymmetricEvaluation` subtype and its `allocate_workspace` methods; layouts and solvers remain unchanged |
 | add a new optimizer backend | define `S <: AbstractLocalizationSolver` and `solve(::Problem, ::S)` returning `LocalizationResult` |
-| run on a device (GPU) | dispatch `allocate_workspace(obj, model, layout, evaluation; backend)` to return device arrays |
+| run on a device (GPU) | dispatch `allocate_workspace(model, obj, layout, evaluation; backend)` to return device arrays |
 
 The `backend` keyword on `allocate_workspace` is the single seam where array
 storage is chosen; `CPU()` is the only backend implemented today. Kernels are

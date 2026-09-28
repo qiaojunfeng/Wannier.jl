@@ -249,7 +249,7 @@ function SymmetricXYLayout(path::Symbol)
     )
 end
 
-function initial_parameters(::SymmetricXYLayout, sm::SymmetricModel)
+function initial_parameters(sm::SymmetricModel, ::SymmetricXYLayout)
     frozen = frozen_states_ibz(sm)
     xy = _xy_structure(frozen, n_wannier(sm), included_states_ibz(sm))
     return _initial_xy_parameters(_initial_U_ibz(sm), frozen, xy)
@@ -257,19 +257,19 @@ end
 
 # Both symmetric workspaces expose the same `U_ibz`/`G_ibz`/`X_ibz`/`Y_ibz`/
 # `frozen_ibz` fields, so one assembly/pullback pair serves both evaluation paths.
-function assemble_gauge!(::SymmetricXYLayout, x::AbstractVector, sm::SymmetricModel, ws)
-    assemble_gauge!(ws.U_ibz, ws.X_ibz, ws.Y_ibz, x, ws.xy)
+function assemble_gauge!(sm::SymmetricModel, ::SymmetricXYLayout, x::AbstractVector, ws)
+    assemble_gauge!(ws.U_ibz, ws.X_ibz, ws.Y_ibz, ws.xy, x)
     return project_covariant!(ws.U_ibz, sm.constraint)
 end
 
 function pullback_gradient!(
-        g::AbstractVector, ::SymmetricXYLayout, sm::SymmetricModel, ws
+        g::AbstractVector, sm::SymmetricModel, ::SymmetricXYLayout, ws
     )
     project_covariant!(ws.G_ibz, sm.constraint)
-    return pullback_gradient!(g, ws.G_ibz, ws.X_ibz, ws.Y_ibz, ws.xy)
+    return pullback_gradient!(g, ws.xy, ws.X_ibz, ws.Y_ibz, ws.G_ibz)
 end
 
-function finalize_result(::SymmetricXYLayout, x, sm::SymmetricModel)
+function finalize_result(sm::SymmetricModel, ::SymmetricXYLayout, x)
     sc = sm.constraint
     xy = _xy_structure(frozen_states_ibz(sm), sc.nwann, included_states_ibz(sm))
     T = eltype(x)
@@ -277,12 +277,12 @@ function finalize_result(::SymmetricXYLayout, x, sm::SymmetricModel)
     Y = zeros(T, sc.nbands, sc.nwann, sc.nk_ibz)
     U_ibz = similar(Y)
     _initialize_compact_y!(Y, xy)
-    assemble_gauge!(U_ibz, X, Y, x, xy)
+    assemble_gauge!(U_ibz, X, Y, xy, x)
     project_covariant!(U_ibz, sc)
     return reconstruct_gauges(U_ibz, sc), U_ibz
 end
 
-function manifold(::SymmetricXYLayout, sm::SymmetricModel)
+function manifold(sm::SymmetricModel, ::SymmetricXYLayout)
     return XYManifold(_xy_structure(frozen_states_ibz(sm), n_wannier(sm), included_states_ibz(sm)))
 end
 
@@ -333,60 +333,60 @@ end
 
 _smallest_diagonal_overlap(ws::SchurWorkspace) = _smallest_diagonal_overlap(ws.inner)
 
-initial_parameters(layout::SchurLayout, sm::SymmetricModel) =
-    initial_parameters(_initial_U_ibz(sm), layout.basis)
+initial_parameters(sm::SymmetricModel, layout::SchurLayout) =
+    initial_parameters(layout.basis, _initial_U_ibz(sm))
 
 function assemble_gauge!(
-        layout::SchurLayout, x::AbstractVector, sm::SymmetricModel, ws::SchurWorkspace
+        sm::SymmetricModel, layout::SchurLayout, x::AbstractVector, ws::SchurWorkspace
     )
     copyto!(ws.x, x)
-    return assemble_gauge!(ws.inner.U_ibz, x, layout.basis)
+    return assemble_gauge!(ws.inner.U_ibz, layout.basis, x)
 end
 
 pullback_gradient!(
-    g::AbstractVector, layout::SchurLayout, sm::SymmetricModel, ws::SchurWorkspace
-) = pullback_gradient!(g, ws.inner.G_ibz, ws.x, layout.basis)
+    g::AbstractVector, sm::SymmetricModel, layout::SchurLayout, ws::SchurWorkspace
+) = pullback_gradient!(g, layout.basis, ws.x, ws.inner.G_ibz)
 
-function finalize_result(layout::SchurLayout, x, sm::SymmetricModel{<:Any, T}) where {T}
+function finalize_result(sm::SymmetricModel{<:Any, T}, layout::SchurLayout, x) where {T}
     sc = sm.constraint
     U_ibz = zeros(Complex{T}, sc.nbands, sc.nwann, sc.nk_ibz)
-    assemble_gauge!(U_ibz, x, layout.basis)
+    assemble_gauge!(U_ibz, layout.basis, x)
     return reconstruct_gauges(U_ibz, sc), U_ibz
 end
 
-manifold(layout::SchurLayout, sm::SymmetricModel) = SchurManifold(layout.basis)
+manifold(sm::SymmetricModel, layout::SchurLayout) = SchurManifold(layout.basis)
 
 # -----------------------------------------------------------------------------
 # Variance objective on a SymmetricModel
 # -----------------------------------------------------------------------------
 
 # `show_every` reports the full-mesh spread of the reconstructed gauge
-_progress_spread(obj::Union{Variance, CenteredVariance}, sm::SymmetricModel, (U_fbz, _)::Tuple) =
-    _progress_spread(obj, sm.model, U_fbz)
-_input_spread(obj::Union{Variance, CenteredVariance}, sm::SymmetricModel) =
-    _input_spread(obj, sm.model)
+_progress_spread(sm::SymmetricModel, obj::Union{Variance, CenteredVariance}, (U_fbz, _)::Tuple) =
+    _progress_spread(sm.model, obj, U_fbz)
+_input_spread(sm::SymmetricModel, obj::Union{Variance, CenteredVariance}) =
+    _input_spread(sm.model, obj)
 
 # the canonical gradient of the constrained problem lives at the IBZ kpoints
 _canonical_gradient(ws::SymmetricFullMeshWorkspace) = ws.G_ibz
 _canonical_gradient(ws::SymmetricTransportWorkspace) = ws.G_ibz
 _canonical_gradient(ws::SchurWorkspace) = ws.inner.G_ibz
 
-default_layout(::Union{Variance, CenteredVariance}, sm::SymmetricModel) = SchurLayout(sm)
+default_layout(sm::SymmetricModel, ::Union{Variance, CenteredVariance}) = SchurLayout(sm)
 
 default_evaluation(
-    ::Union{Variance, CenteredVariance}, ::SymmetricModel,
+    ::SymmetricModel, ::Union{Variance, CenteredVariance},
     ::Layout,
 ) = IBZFactorizedEvaluation()
 
 function allocate_workspace(
-        ::Union{Variance, CenteredVariance}, sm::SymmetricModel,
+        sm::SymmetricModel, ::Union{Variance, CenteredVariance},
         ::SymmetricXYLayout, ::FullMeshEvaluation; backend = CPU(),
     )
     return SymmetricFullMeshWorkspace(sm.model, sm.constraint)
 end
 
 function allocate_workspace(
-        ::Union{Variance, CenteredVariance}, sm::SymmetricModel,
+        sm::SymmetricModel, ::Union{Variance, CenteredVariance},
         ::SymmetricXYLayout, ::IBZFactorizedEvaluation; backend = CPU(),
     )
     return SymmetricTransportWorkspace(
@@ -395,10 +395,10 @@ function allocate_workspace(
 end
 
 function allocate_workspace(
-        obj::Union{Variance, CenteredVariance}, sm::SymmetricModel{<:Any, T},
+        sm::SymmetricModel{<:Any, T}, obj::Union{Variance, CenteredVariance},
         layout::SchurLayout, evaluation::SymmetricEvaluation; backend = CPU(),
     ) where {T}
-    inner = allocate_workspace(obj, sm, SymmetricXYLayout(), evaluation; backend)
+    inner = allocate_workspace(sm, obj, SymmetricXYLayout(), evaluation; backend)
     return SchurWorkspace(inner, zeros(T, layout.basis.nx))
 end
 
@@ -406,8 +406,8 @@ end
 # workspace buffer the kernels read); `G_ibz` receives the *unprojected*
 # canonical gradient dΩ/dU*(ki) — projecting is the layout's job.
 function fg!(
-        F, G_ibz, ::Variance,
-        U_ibz::AbstractArray{<:Complex, 3}, sm::SymmetricModel,
+        F, G_ibz, sm::SymmetricModel,
+        ::Variance, U_ibz::AbstractArray{<:Complex, 3},
         ws::SymmetricTransportWorkspace,
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
@@ -415,13 +415,13 @@ function fg!(
 end
 
 fg!(
-    F, G_ibz, obj::Variance,
-    U_ibz::AbstractArray{<:Complex, 3}, sm::SymmetricModel, ws::SchurWorkspace,
-) = fg!(F, G_ibz, obj, U_ibz, sm, ws.inner)
+    F, G_ibz, sm::SymmetricModel,
+    obj::Variance, U_ibz::AbstractArray{<:Complex, 3}, ws::SchurWorkspace,
+) = fg!(F, G_ibz, sm, obj, U_ibz, ws.inner)
 
 function fg!(
-        F, G_ibz, ::Variance,
-        U_ibz::AbstractArray{<:Complex, 3}, sm::SymmetricModel,
+        F, G_ibz, sm::SymmetricModel,
+        ::Variance, U_ibz::AbstractArray{<:Complex, 3},
         ws::SymmetricFullMeshWorkspace,
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
@@ -439,8 +439,8 @@ end
 _omega_center_value(r, r0, λ) = λ * sum(n -> sum(abs2, r[n] - r0[n]), eachindex(r0))
 
 function fg!(
-        F, G_ibz, obj::CenteredVariance,
-        U_ibz::AbstractArray{<:Complex, 3}, sm::SymmetricModel,
+        F, G_ibz, sm::SymmetricModel,
+        obj::CenteredVariance, U_ibz::AbstractArray{<:Complex, 3},
         ws::SymmetricTransportWorkspace,
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
@@ -451,13 +451,13 @@ function fg!(
 end
 
 fg!(
-    F, G_ibz, obj::CenteredVariance,
-    U_ibz::AbstractArray{<:Complex, 3}, sm::SymmetricModel, ws::SchurWorkspace,
-) = fg!(F, G_ibz, obj, U_ibz, sm, ws.inner)
+    F, G_ibz, sm::SymmetricModel,
+    obj::CenteredVariance, U_ibz::AbstractArray{<:Complex, 3}, ws::SchurWorkspace,
+) = fg!(F, G_ibz, sm, obj, U_ibz, ws.inner)
 
 function fg!(
-        F, G_ibz, obj::CenteredVariance,
-        U_ibz::AbstractArray{<:Complex, 3}, sm::SymmetricModel,
+        F, G_ibz, sm::SymmetricModel,
+        obj::CenteredVariance, U_ibz::AbstractArray{<:Complex, 3},
         ws::SymmetricFullMeshWorkspace,
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
@@ -465,46 +465,4 @@ function fg!(
     Ω = _fg_fullmesh_core!(F, G_ibz, pen, sm.model, sm.constraint, ws)
     F === nothing && return nothing
     return Ω + _omega_center_value(ws.full.r, obj.r0, obj.λ)
-end
-
-"""
-    localize(sm::SymmetricModel; evaluation=IBZFactorizedEvaluation(), kwargs...)
-
-Symmetry-constrained (SAWF) localization: minimize the MV spread over
-covariant gauges parameterized at the IBZ kpoints only, via [`Variance`](@ref)
-+ [`SchurLayout`](@ref), evaluated with [`IBZFactorizedEvaluation`](@ref) by
-default. Returns `(U_fbz, U_ibz)`. `kwargs` forward to [`OptimLBFGS`](@ref).
-The layout and evaluation can be selected independently, for example
-`localize(Variance(), sm, SymmetricXYLayout())` (covariance projector instead
-of the exact Schur parameterization) or
-`localize(Variance(), sm, SchurLayout(sm); evaluation=FullMeshEvaluation())`.
-"""
-function localize(
-        sm::SymmetricModel;
-        evaluation::SymmetricEvaluation = IBZFactorizedEvaluation(),
-        kwargs...,
-    )
-    return localize(Variance(), sm; evaluation, kwargs...)
-end
-
-function localize(
-        objective::Union{Variance, CenteredVariance},
-        sm::SymmetricModel;
-        evaluation::SymmetricEvaluation = IBZFactorizedEvaluation(),
-        kwargs...,
-    )
-    layout = default_layout(objective, sm)
-    return localize(objective, sm, layout; evaluation, kwargs...)
-end
-
-function localize(
-        objective::Union{Variance, CenteredVariance},
-        sm::SymmetricModel,
-        layout::Layout;
-        evaluation::SymmetricEvaluation = default_evaluation(objective, sm, layout),
-        warmup::Bool = false,
-        kwargs...,
-    )
-    problem = Problem(objective, sm, layout; evaluation)
-    return _checked_solution(solve(problem, OptimLBFGS(; kwargs...); warmup))
 end

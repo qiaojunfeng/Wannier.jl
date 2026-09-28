@@ -1,12 +1,10 @@
 export localize
 
 """
-    localize(model; kwargs...)
+    localize(model, obj=default_objective(model), layout=default_layout(model, obj);
+             evaluation=default_evaluation(model, obj, layout), kwargs...)
     localize(sm::SpinModel; λ_spin=1.0, kwargs...)
-    localize(sm::SymmetricModel; evaluation=IBZFactorizedEvaluation(), kwargs...)
-    localize(obj::Objective, model; kwargs...)
-    localize(obj::Objective, model, layout::Layout; kwargs...)
-    localize(pt::ParallelTransport, model)
+    localize(model, pt::ParallelTransport)
 
 Run localization against `model` (or `SpinModel` `sm`). Two independent
 dispatch paths live here:
@@ -22,11 +20,13 @@ dispatch paths live here:
   no scalar functional, no solver. The call routes through
   [`parallel_transport`](@ref) directly.
 
-The no-method forms default to [`Variance`](@ref) on a `Model` and
-[`SpinCoupledVariance`](@ref) on a `SpinModel`. A [`SymmetricModel`](@ref) routes
-to `Variance` with the symmetry-constrained [`SchurLayout`](@ref) and returns
-the `(U_fbz, U_ibz)` gauge pair. Its `evaluation` keyword independently
-selects [`IBZFactorizedEvaluation`](@ref) or [`FullMeshEvaluation`](@ref).
+The objective defaults to [`Variance`](@ref), or to
+[`SpinCoupledVariance`](@ref) with `λ_spin` on a `SpinModel`; the layout and
+evaluation default to what [`default_layout`](@ref) and
+[`default_evaluation`](@ref) pick for it. A [`SymmetricModel`](@ref) therefore
+gets `Variance` with the symmetry-constrained [`SchurLayout`](@ref) and returns
+the `(U_fbz, U_ibz)` gauge pair; its `evaluation` keyword independently selects
+[`IBZFactorizedEvaluation`](@ref) or [`FullMeshEvaluation`](@ref).
 
 The optimizer is quiet by default. Pass `show_every = n` to print the spread
 every `n` iterations and at the last one, bracketed by the full spread of the
@@ -35,19 +35,20 @@ A run that stops without converging (e.g. at `max_iter`) is reported with
 `@warn`, since `localize` returns only the gauge; use [`solve`](@ref) to get
 the full [`LocalizationResult`](@ref).
 """
-localize(model::Model; kwargs...) = localize(Variance(), model; kwargs...)
-localize(sm::SpinModel; λ_spin::Real = 1.0, kwargs...) =
-    localize(SpinCoupledVariance(float(λ_spin)), sm; kwargs...)
-
-function localize(obj::Objective, model; warmup::Bool = false, kwargs...)
-    return _checked_solution(solve(Problem(obj, model), OptimLBFGS(; kwargs...); warmup))
-end
-
 function localize(
-        obj::Objective, model, layout::Layout; warmup::Bool = false, kwargs...
+        model,
+        obj::Objective = default_objective(model),
+        layout::Layout = default_layout(model, obj);
+        evaluation = default_evaluation(model, obj, layout),
+        warmup::Bool = false,
+        kwargs...,
     )
-    return _checked_solution(solve(Problem(obj, model, layout), OptimLBFGS(; kwargs...); warmup))
+    problem = Problem(model, obj, layout; evaluation)
+    return _checked_solution(solve(problem, OptimLBFGS(; kwargs...); warmup))
 end
+
+localize(sm::SpinModel; λ_spin::Real = 1.0, kwargs...) =
+    localize(sm, SpinCoupledVariance(float(λ_spin)); kwargs...)
 
 """
 The solution of `result`, with a warning if the run did not converge: `localize`
@@ -64,7 +65,7 @@ function _checked_solution(result::LocalizationResult)
     return result.solution
 end
 
-function localize(pt::ParallelTransport, model::Model; kwargs...)
+function localize(model::Model, pt::ParallelTransport; kwargs...)
     U, _ = parallel_transport(model; use_U = pt.use_U, log_interp = pt.log_interp, tree = pt.tree, flux_weight = pt.flux_weight)
     return U
 end

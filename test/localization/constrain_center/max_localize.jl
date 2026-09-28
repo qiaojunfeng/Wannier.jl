@@ -8,7 +8,7 @@
     r0 = [Vec3(0.0, 0.0, 0.0) for i in 1:n_wannier(model)]
     λ = 10.0
     obj = Wannier.CenteredVariance(r0, λ)
-    fg! = Wannier._optimizer_callback(Wannier.Problem(obj, model, Wannier.ULayout()))
+    fg! = Wannier._optimizer_callback(Wannier.Problem(model, obj, Wannier.ULayout()))
 end
 
 @testitem "constraint center maxloc spread gradient" setup = [MaxlocCenterEnv] begin
@@ -28,7 +28,7 @@ end
     @test isapprox(G, G_ref; atol = 1.0e-6)
 
     # Test 2nd iteration
-    U1 = Wannier.localize(obj, model; max_iter = 1)
+    U1 = Wannier.localize(model, obj; max_iter = 1)
 
     fg!(nothing, G, U1)
     d = OnceDifferentiable(x -> fg!(1.0, nothing, x), U1, zero(eltype(real(U1))))
@@ -38,7 +38,7 @@ end
 
 @testitem "constraint center maxloc valence" setup = [MaxlocCenterEnv] begin
     using LinearAlgebra
-    Umin = Wannier.localize(obj, model)
+    Umin = Wannier.localize(model, obj)
     Ω = Wannier.omega_center(
         Wannier.spread(model.kstencil, model.overlaps, Umin);
         r0 = obj.r0,

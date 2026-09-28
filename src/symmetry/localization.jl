@@ -697,14 +697,14 @@ function _fg_fullmesh_core!(
     compute_MU_UtMU!(ws.full, kstencil, overlaps, ws.full.U)
 
     if G_ibz !== nothing
-        omega_grad!(penalty, ws.full.GU, ws.full, kstencil, overlaps)
+        omega_grad!(penalty, ws.full.GU, kstencil, overlaps, ws.full)
         pullback_gauges!(G_ibz, ws.full.GU, sc)
     end
 
     F === nothing && return nothing
     # value of the *plain* spread; penalty terms are the objective's to add
     # (the WF centers are left in `ws.full.r` for it)
-    return omega!(ws.full, kstencil, overlaps).Ω
+    return omega!(kstencil, overlaps, ws.full).Ω
 end
 
 # -----------------------------------------------------------------------------
@@ -968,12 +968,13 @@ covariance projector removes, `‖G − 𝒫[G]‖ / ‖G‖`. Zero would mean t
 constrained optimum is also an unconstrained stationary point; a sizable
 value quantifies how strongly the free MLWFs want to break the imposed
 symmetry (`Ω` is not invariant under the symmetry action on arbitrary
-gauges, so this is generically nonzero even at convergence).
+gauges, so this is generically nonzero even at convergence). Overwrites the
+scratch buffers `ws.U_ibz` and `ws.G_ibz`.
 """
-function symmetry_breaking_force(
-        U_ibz::AbstractArray{<:Complex, 3},
+function symmetry_breaking_force!(
         M_ibz::AbstractArray{<:Complex, 4},
         sc::SymmetryConstraint,
+        U_ibz::AbstractArray{<:Complex, 3},
         ws::SymmetricTransportWorkspace,
     )
     ws.U_ibz .= U_ibz
@@ -1752,7 +1753,7 @@ _schur_getY(x, blk, rY) = _schur_getM(x, blk, rY, blk.mb - blk.mf, blk.mo - blk.
 Assemble the covariant IBZ gauge `U_ibz` from the real Schur parameters `x`.
 """
 function assemble_gauge!(
-        U_ibz::AbstractArray{<:Complex, 3}, x::AbstractVector{<:Real}, sb::SchurBasis
+        U_ibz::AbstractArray{<:Complex, 3}, sb::SchurBasis, x::AbstractVector{<:Real}
     )
     fill!(U_ibz, 0)
     for (iki, blk, rX, rY) in _schur_ranges(sb)
@@ -1780,8 +1781,8 @@ Pull the canonical IBZ gradient `G_ibz = dΩ/dU*` back to the Schur parameter
 gradient `g` (the layout of `x`).
 """
 function pullback_gradient!(
-        g::AbstractVector{<:Real}, G_ibz::AbstractArray{<:Complex, 3},
-        x::AbstractVector{<:Real}, sb::SchurBasis,
+        g::AbstractVector{<:Real}, sb::SchurBasis,
+        x::AbstractVector{<:Real}, G_ibz::AbstractArray{<:Complex, 3},
     )
     for (iki, blk, rX, rY) in _schur_ranges(sb)
         X = _schur_getX(x, blk, rX)
@@ -1814,7 +1815,7 @@ end
 Construct initial Schur parameters from an IBZ gauge (its covariant block content).
 """
 function initial_parameters(
-        U_ibz::AbstractArray{CT, 3}, sb::SchurBasis{T}
+        sb::SchurBasis{T}, U_ibz::AbstractArray{CT, 3}
     ) where {CT <: Complex, T}
     x = zeros(T, sb.nx)
     for (iki, blk, rX, rY) in _schur_ranges(sb)

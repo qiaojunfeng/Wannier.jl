@@ -1,10 +1,10 @@
 export Variance, CenteredVariance, SpinCoupledVariance, CenteredSpinCoupledVariance
-export Problem, default_layout, default_evaluation
+export Problem, default_objective, default_layout, default_evaluation
 
 """
     CPU()
 
-Backend sentinel. `allocate_workspace(obj, model, layout, evaluation; backend=CPU())`
+Backend sentinel. `allocate_workspace(model, obj, layout, evaluation; backend=CPU())`
 is the single abstraction point for swapping array storage; a future GPU
 backend (e.g. `CUDA()`) would dispatch `allocate_workspace` to return a
 `Workspace` parameterized on device arrays. No GPU implementation yet —
@@ -18,13 +18,14 @@ its gradient, for one localization variant.
 
 Each subtype implements one kernel,
 
-    fg!(F, GU, obj, U, model, ws) :: Real
+    fg!(F, GU, model, obj, U, ws) :: Real
 
-plus three traits consumed when a [`Problem`](@ref) is built:
+plus three traits consumed when a [`Problem`](@ref) is built, each taking the
+result of the previous one:
 
-    default_layout(obj, model)             :: Layout
-    default_evaluation(obj, model, layout)
-    allocate_workspace(obj, model, layout, evaluation) :: Workspace
+    default_layout(model, obj)             :: Layout
+    default_evaluation(model, obj, layout)
+    allocate_workspace(model, obj, layout, evaluation) :: Workspace
 
 `fg!` works in **canonical coordinates** — it never sees the layout. Pulling
 the gradient back to layout-native parameters is [`pullback_gradient!`](@ref)'s job,
@@ -41,7 +42,7 @@ Finite-difference gradient checks for each subtype live in the test suite:
 abstract type Objective end
 
 """
-    fg!(F, GU, obj, U, model, ws) -> Ω
+    fg!(F, GU, model, obj, U, ws) -> Ω
 
 Fused value-and-gradient evaluation for `obj` in canonical coordinates.
 
@@ -56,7 +57,17 @@ which is why they are computed in one call rather than two.
 function fg! end
 
 """
-    default_layout(obj, model)
+    default_objective(model)
+
+Return the [`Objective`](@ref) that [`localize`](@ref) minimizes on `model`
+when none is given: [`Variance`](@ref) on a `Model` or `SymmetricModel`,
+[`SpinCoupledVariance`](@ref) with `λ_spin = 1` on a `SpinModel`.
+"""
+default_objective(model) = Variance()
+default_objective(::SpinModel) = SpinCoupledVariance(1.0)
+
+"""
+    default_layout(model, obj)
 
 Return the [`Layout`](@ref) that `obj` expects the parameter array to use
 for this `model`. For `Variance` / `CenteredVariance` this is `ULayout()`
@@ -65,17 +76,17 @@ when the manifold is isolated and `XYLayout()` when entangled.
 function default_layout end
 
 """
-    default_evaluation(obj, model, layout)
+    default_evaluation(model, obj, layout)
 
 Return the objective-evaluation strategy for `(obj, model, layout)`. Most
 models have only one evaluation and therefore return `nothing`.
 [`SymmetricModel`](@ref) instead defaults to
 [`IBZFactorizedEvaluation`](@ref), independently of its gauge `layout`.
 """
-default_evaluation(::Objective, model, layout::Layout) = nothing
+default_evaluation(model, ::Objective, layout::Layout) = nothing
 
 """
-    allocate_workspace(obj, model, layout, evaluation; backend=CPU())
+    allocate_workspace(model, obj, layout, evaluation; backend=CPU())
 
 Construct the preallocated scratch [`Workspace`](@ref) used during
 optimization for `(obj, model, layout, evaluation)`. `backend` is the single GPU
@@ -87,8 +98,8 @@ function allocate_workspace end
 # Most objectives have a single evaluation strategy. Keeping their existing
 # three-argument workspace methods behind this forwarding method makes the
 # extra Problem axis cost-free for those callers.
-allocate_workspace(obj::Objective, model, layout::Layout, ::Nothing; backend = CPU()) =
-    allocate_workspace(obj, model, layout; backend)
+allocate_workspace(model, obj::Objective, layout::Layout, ::Nothing; backend = CPU()) =
+    allocate_workspace(model, obj, layout; backend)
 
 # -------------------------------------------------------------------------
 # Variance (commit N): Marzari-Vanderbilt spread, max_localize / disentangle
@@ -102,24 +113,24 @@ the isolated (`ULayout`) and entangled (`XYLayout`) cases.
 """
 struct Variance <: Objective end
 
-default_layout(::Variance, model::Model) = isentangled(model) ? XYLayout() : ULayout()
+default_layout(model::Model, ::Variance) = isentangled(model) ? XYLayout() : ULayout()
 
-allocate_workspace(::Variance, model::Model, ::Layout; backend = CPU()) =
+allocate_workspace(model::Model, ::Variance, ::Layout; backend = CPU()) =
     Workspace(model)
 
 function fg!(
         F,
         GU,
+        model::Model,
         ::Variance,
         U::AbstractArray{<:Complex, 3},
-        model::Model,
         ws::Workspace,
     )
     kstencil, overlaps = model.kstencil, model.overlaps
     compute_MU_UtMU!(ws, kstencil, overlaps, U)
-    GU === nothing || omega_grad!(GU, ws, kstencil, overlaps)
+    GU === nothing || omega_grad!(GU, kstencil, overlaps, ws)
     F === nothing && return nothing
-    return omega!(ws, kstencil, overlaps).Ω
+    return omega!(kstencil, overlaps, ws).Ω
 end
 
 # -------------------------------------------------------------------------
@@ -138,26 +149,26 @@ struct CenteredVariance{T <: Real} <: Objective
     λ::T
 end
 
-default_layout(::CenteredVariance, model::Model) = isentangled(model) ? XYLayout() : ULayout()
+default_layout(model::Model, ::CenteredVariance) = isentangled(model) ? XYLayout() : ULayout()
 
-allocate_workspace(::CenteredVariance, model::Model, ::Layout; backend = CPU()) =
+allocate_workspace(model::Model, ::CenteredVariance, ::Layout; backend = CPU()) =
     Workspace(model)
 
 function fg!(
         F,
         GU,
+        model::Model,
         obj::CenteredVariance,
         U::AbstractArray{<:Complex, 3},
-        model::Model,
         ws::Workspace,
     )
     kstencil, overlaps = model.kstencil, model.overlaps
     compute_MU_UtMU!(ws, kstencil, overlaps, U)
     # The center penalty rides along inside the penalty-aware `omega_grad!`
     # kernel, so it costs no extra sweep over the b-vectors.
-    GU === nothing || omega_grad!(center_penalty(obj.r0, obj.λ), GU, ws, kstencil, overlaps)
+    GU === nothing || omega_grad!(center_penalty(obj.r0, obj.λ), GU, kstencil, overlaps, ws)
     F === nothing && return nothing
-    return omega_center(omega!(ws, kstencil, overlaps); r0 = obj.r0, λ = obj.λ).Ωt
+    return omega_center(omega!(kstencil, overlaps, ws); r0 = obj.r0, λ = obj.λ).Ωt
 end
 
 # -------------------------------------------------------------------------
@@ -189,14 +200,14 @@ _smallest_diagonal_overlap(ws::SpinWorkspace) = min(_smallest_diagonal_overlap(w
 # that `Variance` supports works here too.
 function SpinWorkspace(model::SpinModel, layout::ProductLayout)
     up = allocate_workspace(
-        Variance(), model.up, layout.first,
-        default_evaluation(Variance(), model.up, layout.first),
+        model.up, Variance(), layout.first,
+        default_evaluation(model.up, Variance(), layout.first),
     )
     dn = allocate_workspace(
-        Variance(), model.dn, layout.second,
-        default_evaluation(Variance(), model.dn, layout.second),
+        model.dn, Variance(), layout.second,
+        default_evaluation(model.dn, Variance(), layout.second),
     )
-    nup = length(initial_parameters(layout.first, model.up))
+    nup = length(initial_parameters(model.up, layout.first))
     T = real(eltype(model.overlaps_updn))
     return SpinWorkspace(
         up, dn, Array{Complex{T}, 3}(model.overlaps_updn), nup, _coupling_workspace(model)
@@ -218,9 +229,9 @@ struct SpinCoupledVariance{T <: Real} <: Objective
     λ_spin::T
 end
 
-default_layout(::SpinCoupledVariance, ::SpinModel) = ProductLayout(XYLayout(), XYLayout())
+default_layout(::SpinModel, ::SpinCoupledVariance) = ProductLayout(XYLayout(), XYLayout())
 
-allocate_workspace(::SpinCoupledVariance, model::SpinModel, layout::ProductLayout; backend = CPU()) =
+allocate_workspace(model::SpinModel, ::SpinCoupledVariance, layout::ProductLayout; backend = CPU()) =
     SpinWorkspace(model, layout)
 
 """
@@ -235,9 +246,9 @@ struct CenteredSpinCoupledVariance{T <: Real} <: Objective
     λ_spin::T
 end
 
-default_layout(::CenteredSpinCoupledVariance, ::SpinModel) = ProductLayout(XYLayout(), XYLayout())
+default_layout(::SpinModel, ::CenteredSpinCoupledVariance) = ProductLayout(XYLayout(), XYLayout())
 
-allocate_workspace(::CenteredSpinCoupledVariance, model::SpinModel, layout::ProductLayout; backend = CPU()) =
+allocate_workspace(model::SpinModel, ::CenteredSpinCoupledVariance, layout::ProductLayout; backend = CPU()) =
     SpinWorkspace(model, layout)
 
 # -------------------------------------------------------------------------
@@ -245,36 +256,37 @@ allocate_workspace(::CenteredSpinCoupledVariance, model::SpinModel, layout::Prod
 # -------------------------------------------------------------------------
 
 """
-    Problem(objective, model)
-    Problem(objective, model, layout)
-    Problem(objective, model, layout; evaluation)
+    Problem(model, objective)
+    Problem(model, objective, layout)
+    Problem(model, objective, layout; evaluation)
 
-Solver-agnostic bundle carrying one `Objective`, its `Model` (or
-`SpinModel`), the `Layout` implementing the gauge parameterization, the
-objective-evaluation strategy, and the preallocated `Workspace`. For models
-with only one evaluation strategy, `evaluation === nothing`.
+Solver-agnostic bundle carrying a `Model` (or `SpinModel`, `SymmetricModel`),
+the `Objective` minimized on it, the `Layout` implementing the gauge
+parameterization, the objective-evaluation strategy, and the preallocated
+`Workspace`. For models with only one evaluation strategy,
+`evaluation === nothing`.
 
 Constructed per optimization run; reused across iterations but discarded once
 the run returns. No solver options live inside: solver
 choice/tolerances/linesearch belong to an
 [`AbstractLocalizationSolver`](@ref) passed separately to [`solve`](@ref).
 """
-struct Problem{O <: Objective, M, L <: Layout, E, W}
-    objective::O
+struct Problem{M, O <: Objective, L <: Layout, E, W}
     model::M
+    objective::O
     layout::L
     evaluation::E
     workspace::W
 end
 
 function Problem(
-        objective::Objective,
         model,
-        layout::Layout = default_layout(objective, model);
-        evaluation = default_evaluation(objective, model, layout),
+        objective::Objective,
+        layout::Layout = default_layout(model, objective);
+        evaluation = default_evaluation(model, objective, layout),
     )
-    ws = allocate_workspace(objective, model, layout, evaluation)
-    return Problem(objective, model, layout, evaluation, ws)
+    ws = allocate_workspace(model, objective, layout, evaluation)
+    return Problem(model, objective, layout, evaluation, ws)
 end
 
 # `WLayout` optimizes one rotation shared by all kpoints, which only makes sense
@@ -282,10 +294,10 @@ end
 # rather than in `solve` keeps every solver method generic, and leaves the
 # caller's model untouched.
 function Problem(
-        objective::Objective,
         model::Model,
+        objective::Objective,
         layout::WLayout;
-        evaluation = default_evaluation(objective, model, layout),
+        evaluation = default_evaluation(model, objective, layout),
     )
     nw = n_wannier(model)
     n_bands(model) == nw ||
@@ -293,12 +305,12 @@ function Problem(
     rotated = deepcopy(model)
     rotated.overlaps .= transform_gauge(rotated.overlaps, rotated.kstencil.kpb_k, rotated.gauges)
     rotated.gauges .= identity_gauge(eltype(rotated.gauges), nw, n_kpoints(rotated))
-    ws = allocate_workspace(objective, rotated, layout, evaluation)
-    return Problem(objective, rotated, layout, evaluation, ws)
+    ws = allocate_workspace(rotated, objective, layout, evaluation)
+    return Problem(rotated, objective, layout, evaluation, ws)
 end
 
 """Real optimizer coordinates of `prob.layout` on `prob.model`; see [`n_real_parameters`](@ref)."""
-n_real_parameters(prob::Problem) = n_real_parameters(prob.layout, prob.model)
+n_real_parameters(prob::Problem) = n_real_parameters(prob.model, prob.layout)
 
 function Base.show(io::IO, ::MIME"text/plain", prob::Problem)
     println(io, "Problem:")
@@ -319,7 +331,7 @@ end
 # sum once is equivalent to converting each term separately because the
 # layout's gradient encoding is linear — and it is one conversion cheaper.
 
-function fg!(F, GU, obj::SpinCoupledVariance, U::Tuple, model::SpinModel, ws::SpinWorkspace)
+function fg!(F, GU, model::SpinModel, obj::SpinCoupledVariance, U::Tuple, ws::SpinWorkspace)
     Uup, Udn = U
     λ = obj.λ_spin
     compute_MU_UtMU!(ws.up, model.up.kstencil, model.up.overlaps, Uup)
@@ -327,8 +339,8 @@ function fg!(F, GU, obj::SpinCoupledVariance, U::Tuple, model::SpinModel, ws::Sp
 
     if GU !== nothing
         GUup, GUdn = GU
-        omega_grad!(GUup, ws.up, model.up.kstencil, model.up.overlaps)
-        omega_grad!(GUdn, ws.dn, model.dn.kstencil, model.dn.overlaps)
+        omega_grad!(GUup, model.up.kstencil, model.up.overlaps, ws.up)
+        omega_grad!(GUdn, model.dn.kstencil, model.dn.overlaps, ws.dn)
         if λ != 0
             Cup, Cdn = omega_updn_grad(ws.overlaps_updn, Uup, Udn)
             GUup .+= λ .* Cup
@@ -337,13 +349,13 @@ function fg!(F, GU, obj::SpinCoupledVariance, U::Tuple, model::SpinModel, ws::Sp
     end
 
     F === nothing && return nothing
-    Ωup = omega!(ws.up, model.up.kstencil, model.up.overlaps).Ω
-    Ωdn = omega!(ws.dn, model.dn.kstencil, model.dn.overlaps).Ω
+    Ωup = omega!(model.up.kstencil, model.up.overlaps, ws.up).Ω
+    Ωdn = omega!(model.dn.kstencil, model.dn.overlaps, ws.dn).Ω
     Ωupdn = λ == 0 ? 0.0 : omega_updn(ws.overlaps_updn, Uup, Udn)
     return Ωup + Ωdn + λ * Ωupdn
 end
 
-function fg!(F, GU, obj::CenteredSpinCoupledVariance, U::Tuple, model::SpinModel, ws::SpinWorkspace)
+function fg!(F, GU, model::SpinModel, obj::CenteredSpinCoupledVariance, U::Tuple, ws::SpinWorkspace)
     Uup, Udn = U
     λ = obj.λ_spin
     pen = center_penalty(obj.r0, obj.λ)
@@ -352,8 +364,8 @@ function fg!(F, GU, obj::CenteredSpinCoupledVariance, U::Tuple, model::SpinModel
 
     if GU !== nothing
         GUup, GUdn = GU
-        omega_grad!(pen, GUup, ws.up, model.up.kstencil, model.up.overlaps)
-        omega_grad!(pen, GUdn, ws.dn, model.dn.kstencil, model.dn.overlaps)
+        omega_grad!(pen, GUup, model.up.kstencil, model.up.overlaps, ws.up)
+        omega_grad!(pen, GUdn, model.dn.kstencil, model.dn.overlaps, ws.dn)
         if λ != 0
             Cup, Cdn = omega_updn_grad(ws.overlaps_updn, Uup, Udn)
             GUup .+= λ .* Cup
@@ -363,10 +375,10 @@ function fg!(F, GU, obj::CenteredSpinCoupledVariance, U::Tuple, model::SpinModel
 
     F === nothing && return nothing
     Ωup = omega_center(
-        omega!(ws.up, model.up.kstencil, model.up.overlaps); r0 = obj.r0, λ = obj.λ
+        omega!(model.up.kstencil, model.up.overlaps, ws.up); r0 = obj.r0, λ = obj.λ
     ).Ωt
     Ωdn = omega_center(
-        omega!(ws.dn, model.dn.kstencil, model.dn.overlaps); r0 = obj.r0, λ = obj.λ
+        omega!(model.dn.kstencil, model.dn.overlaps, ws.dn); r0 = obj.r0, λ = obj.λ
     ).Ωt
     Ωupdn = λ == 0 ? 0.0 : omega_updn(ws.overlaps_updn, Uup, Udn)
     return Ωup + Ωdn + λ * Ωupdn

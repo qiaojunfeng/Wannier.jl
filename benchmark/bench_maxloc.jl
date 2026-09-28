@@ -14,7 +14,7 @@ module BenchMaxloc
     # fused fg! closure, one call
     # Note: `_optimizer_callback` is private (for internal use) but exposed here for
     # low-level micro-benchmarking the kernel. Public API routes through localize().
-    prob = Wannier.Problem(Wannier.Variance(), model)
+    prob = Wannier.Problem(model, Wannier.Variance())
     fg! = Wannier._optimizer_callback(prob)
     U = copy(model.gauges)
     G = similar(U)

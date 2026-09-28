@@ -19,7 +19,7 @@ using LinearAlgebra: norm
 # -------------------------------------------------------------------------
 
 function Wannier.solve(
-        prob::Problem{<:Variance, <:Model, <:ULayout},
+        prob::Problem{<:Model, <:Variance, <:ULayout},
         solver::ManoptLBFGS;
         warmup::Bool = false,
     )

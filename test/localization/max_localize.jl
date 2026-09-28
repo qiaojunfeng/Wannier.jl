@@ -6,7 +6,7 @@
     # no disentanglement
     model = read_w90(dataset"Si2_valence_coarse/Si2"; chk = dataset"Si2_valence_coarse/outputs/Si2.chk")
 
-    fg! = Wannier._optimizer_callback(Wannier.Problem(Wannier.Variance(), model, Wannier.ULayout()))
+    fg! = Wannier._optimizer_callback(Wannier.Problem(model, Wannier.Variance(), Wannier.ULayout()))
 end
 
 @testitem "maxloc spread gradient" setup = [MaxlocEnv] begin
@@ -48,7 +48,7 @@ end
 end
 
 @testitem "localization result" setup = [MaxlocEnv] begin
-    problem = Wannier.Problem(Wannier.Variance(), model)
+    problem = Wannier.Problem(model, Wannier.Variance())
     result = solve(
         problem,
         OptimLBFGS(; max_iter = 2, store_trace = true, show_every = 0);
@@ -71,7 +71,7 @@ end
     @test result.elapsed_seconds >= 0
     @test !isempty(result.trace)
     @test all(entry -> entry isa LocalizationTraceEntry, result.trace)
-    @test localize(Wannier.Variance(), model; max_iter = 2) ≈ result.solution
+    @test localize(model, Wannier.Variance(); max_iter = 2) ≈ result.solution
     @test_throws ArgumentError OptimLBFGS(; show_every = -1)
 
     rendered = sprint(show, MIME"text/plain"(), result)
@@ -98,10 +98,10 @@ end
             @test_logs (:warn, r"did not converge.*\(iteration_limit\)") localize(unconverged; max_iter = 2, g_tol = 0, spread_tol = 0)
         end
     )
-    @test_logs solve(Wannier.Problem(Wannier.Variance(), unconverged); max_iter = 2, g_tol = 0, spread_tol = 0)
+    @test_logs solve(Wannier.Problem(unconverged, Wannier.Variance()); max_iter = 2, g_tol = 0, spread_tol = 0)
     result = Ref{Any}()
     out = captured() do
-        result[] = solve(Wannier.Problem(Wannier.Variance(), unconverged); max_iter = 5, g_tol = 0, spread_tol = 0, show_every = 2, store_trace = true)
+        result[] = solve(Wannier.Problem(unconverged, Wannier.Variance()); max_iter = 5, g_tol = 0, spread_tol = 0, show_every = 2, store_trace = true)
     end
     @test result[].iterations == 5
     lines = split(out, '\n')
@@ -120,7 +120,7 @@ end
     @test length(result[].trace) == result[].iterations + 1
 
     # the final iteration is printed once, also when it is a multiple of `show_every`
-    out = captured(() -> solve(Wannier.Problem(Wannier.Variance(), unconverged); max_iter = 4, g_tol = 0, spread_tol = 0, show_every = 2))
+    out = captured(() -> solve(Wannier.Problem(unconverged, Wannier.Variance()); max_iter = 4, g_tol = 0, spread_tol = 0, show_every = 2))
     lines = split(out, '\n')
     header = findfirst(l -> startswith(l, " iter"), lines)
     block = lines[(header + 1):(findnext(isempty, lines, header) - 1)]
@@ -128,12 +128,12 @@ end
 
     # frozen states move the initial gauge away from the input one
     entangled = read_w90(dataset"Si2_coarse/Si2")
-    out = captured(() -> solve(Wannier.Problem(Wannier.Variance(), entangled); max_iter = 1, show_every = 1))
+    out = captured(() -> solve(Wannier.Problem(entangled, Wannier.Variance()); max_iter = 1, show_every = 1))
     input = match(r"Input gauge: Ω = (\S+), before imposing the constraints", out)
     @test !isnothing(input)
     @test parse(Float64, input[1]) ≈ spread(entangled).Ω atol = 1.0e-7
 
     r0 = [zero(r) for r in spread(model).r]
-    out = captured(() -> localize(Wannier.CenteredVariance(r0, 1.0), model; max_iter = 1, show_every = 1))
+    out = captured(() -> localize(model, Wannier.CenteredVariance(r0, 1.0); max_iter = 1, show_every = 1))
     @test occursin(r" iter\s+Ωt\s+Ωc\s+Ω\s", out)
 end

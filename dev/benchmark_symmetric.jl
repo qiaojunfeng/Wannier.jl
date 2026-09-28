@@ -50,19 +50,19 @@ model = Wannier.Model(
 # solver iterates. Timings therefore include the full per-iteration chain.
 sm = Wannier.SymmetricModel(model, sc, mmn_i.M)
 
-prob_full = Wannier.Problem(Wannier.Variance(), model)
+prob_full = Wannier.Problem(model, Wannier.Variance())
 fgfull = Wannier._optimizer_callback(prob_full)
-x0full = Wannier.initial_parameters(prob_full.layout, model)
+x0full = Wannier.initial_parameters(model, prob_full.layout)
 Gfull = zero(x0full)
 
 prob_l1 = Wannier.Problem(
-    Wannier.Variance(), sm, Wannier.SymmetricXYLayout();
+    sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
     evaluation = Wannier.FullMeshEvaluation(),
 )
-prob_l2 = Wannier.Problem(Wannier.Variance(), sm) # default: IBZFactorizedEvaluation
+prob_l2 = Wannier.Problem(sm, Wannier.Variance()) # default: IBZFactorizedEvaluation
 fg1 = Wannier._optimizer_callback(prob_l1)
 fg2 = Wannier._optimizer_callback(prob_l2)
-xy = Wannier.initial_parameters(prob_l2.layout, sm)   # both levels share the XY packing
+xy = Wannier.initial_parameters(sm, prob_l2.layout)   # both levels share the XY packing
 G1, G2 = zero(xy), zero(xy)
 
 mintime(f, n = 20) = minimum((f(); @elapsed f()) for _ in 1:n)
@@ -75,9 +75,9 @@ t_l2_fg = mintime(() -> fg2(1.0, G2, xy))
 t_l2_f = mintime(() -> fg2(1.0, nothing, xy))
 
 tsb = @elapsed sb = Wannier.schur_basis(sm)   # lazily built, cached in `sm`
-prob_s = Wannier.Problem(Wannier.Variance(), sm, Wannier.SchurLayout())
+prob_s = Wannier.Problem(sm, Wannier.Variance(), Wannier.SchurLayout())
 fg_schur! = Wannier._optimizer_callback(prob_s)
-xs = Wannier.initial_parameters(prob_s.layout, sm)
+xs = Wannier.initial_parameters(sm, prob_s.layout)
 gs = zero(xs)
 t_sch_fg = mintime(() -> fg_schur!(1.0, gs, xs))
 t_sch_f = mintime(() -> fg_schur!(1.0, nothing, xs))
@@ -127,10 +127,10 @@ nderived = count(
 
 # ---- full optimizations ------------------------------------------------------
 NITER = parse(Int, get(ENV, "NITER", "100"))
-ts = @elapsed (Us, Usi) = Wannier.localize(Wannier.Variance(), sm, Wannier.SchurLayout(); max_iter = NITER)
+ts = @elapsed (Us, Usi) = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(); max_iter = NITER)
 t2 = @elapsed (U2, U2i) = Wannier.localize(sm; max_iter = NITER)
 t1 = @elapsed (U1, _) = Wannier.localize(
-    Wannier.Variance(), sm, Wannier.SymmetricXYLayout();
+    sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
     evaluation = Wannier.FullMeshEvaluation(), max_iter = NITER,
 )
 t0 = @elapsed U0 = Wannier.localize(model; max_iter = NITER)

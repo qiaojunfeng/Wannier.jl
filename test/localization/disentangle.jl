@@ -5,21 +5,21 @@
     export model, fg!
 
     model = read_w90(dataset"Si2_coarse/Si2")
-    fg! = Wannier._optimizer_callback(Wannier.Problem(Wannier.Variance(), model, Wannier.XYLayout()))
+    fg! = Wannier._optimizer_callback(Wannier.Problem(model, Wannier.Variance(), Wannier.XYLayout()))
 end
 
 @testitem "compact XY layout" setup = [DisentangleEnv] begin
     layout = Wannier.XYLayout()
-    @test Wannier.Problem(Wannier.Variance(), model, layout).evaluation === nothing
-    x = Wannier.initial_parameters(layout, model)
-    U0 = Wannier.finalize_result(layout, x, model)
+    @test Wannier.Problem(model, Wannier.Variance(), layout).evaluation === nothing
+    x = Wannier.initial_parameters(model, layout)
+    U0 = Wannier.finalize_result(model, layout, x)
 
     # Initialization is stable at the canonical-gauge interface even though
     # the internal X/Y factorization is nonunique.
     model1 = deepcopy(model)
     model1.gauges .= U0
-    x1 = Wannier.initial_parameters(layout, model1)
-    U1 = Wannier.finalize_result(layout, x1, model1)
+    x1 = Wannier.initial_parameters(model1, layout)
+    U1 = Wannier.finalize_result(model1, layout, x1)
     @test isapprox(U0, U1; atol = 1.0e-6)
 
     expected = sum(1:n_kpoints(model)) do ik
@@ -59,8 +59,8 @@ end
     Y = zeros(ComplexF64, nbands, nwann, nkpts)
     U = similar(Y)
     Wannier._initialize_compact_y!(Y, xy)
-    Wannier.assemble_gauge!(U, X, Y, x, xy)
-    @test_throws DimensionMismatch Wannier.assemble_gauge!(U, X, Y, x[1:(end - 1)], xy)
+    Wannier.assemble_gauge!(U, X, Y, xy, x)
+    @test_throws DimensionMismatch Wannier.assemble_gauge!(U, X, Y, xy, x[1:(end - 1)])
 
     for (ik, block) in enumerate(xy.blocks)
         nfrozen = length(block.frozen)
@@ -75,7 +75,7 @@ end
 
     GU = randn(rng, ComplexF64, size(U))
     g = similar(x)
-    Wannier.pullback_gradient!(g, GU, X, Y, xy)
+    Wannier.pullback_gradient!(g, xy, X, Y, GU)
     dx = randn(rng, ComplexF64, length(x))
     dx ./= norm(dx)
     function linear_form(z)
@@ -83,7 +83,7 @@ end
         Yz = similar(Y)
         Uz = similar(U)
         Wannier._initialize_compact_y!(Yz, xy)
-        Wannier.assemble_gauge!(Uz, Xz, Yz, z, xy)
+        Wannier.assemble_gauge!(Uz, Xz, Yz, xy, z)
         return 2 * real(sum(conj.(GU) .* Uz))
     end
     ε = 1.0e-6
@@ -109,7 +109,7 @@ end
 
     # analytical gradient
     layout = Wannier.XYLayout()
-    XY = Wannier.initial_parameters(layout, model)
+    XY = Wannier.initial_parameters(model, layout)
     G = similar(XY)
     fg!(nothing, G, XY)
 
@@ -123,7 +123,7 @@ end
     U1 = Wannier.localize(model; max_iter = 1)
     model1 = deepcopy(model)
     model1.gauges .= U1
-    XY = Wannier.initial_parameters(layout, model1)
+    XY = Wannier.initial_parameters(model1, layout)
 
     fg!(nothing, G, XY)
     d = OnceDifferentiable(x -> fg!(1.0, nothing, x), XY, zero(eltype(real(XY))))
@@ -210,7 +210,7 @@ end
     Y = zeros(ComplexF64, nbands, nwann, nkpts)
     U = fill(ComplexF64(NaN), nbands, nwann, nkpts)   # stale values must be overwritten
     Wannier._initialize_compact_y!(Y, xy)
-    Wannier.assemble_gauge!(U, X, Y, x, xy)
+    Wannier.assemble_gauge!(U, X, Y, xy, x)
     for ik in 1:nkpts
         @test all(iszero, U[.!included[:, ik], :, ik])
         @test U[:, :, ik]' * U[:, :, ik] ≈ I
@@ -218,13 +218,13 @@ end
 
     GU = randn(rng, ComplexF64, size(U))
     g = similar(x)
-    Wannier.pullback_gradient!(g, GU, X, Y, xy)
+    Wannier.pullback_gradient!(g, xy, X, Y, GU)
     dx = randn(rng, ComplexF64, length(x))
     dx ./= norm(dx)
     function linear_form(z)
         Xz, Yz, Uz = similar(X), similar(Y), similar(U)
         Wannier._initialize_compact_y!(Yz, xy)
-        Wannier.assemble_gauge!(Uz, Xz, Yz, z, xy)
+        Wannier.assemble_gauge!(Uz, Xz, Yz, xy, z)
         return 2 * real(sum(conj.(GU) .* Uz))
     end
     ε = 1.0e-6
@@ -234,7 +234,7 @@ end
     # the initial factorization projects the excluded states out
     U0 = randn(rng, ComplexF64, nbands, nwann, nkpts)
     x0 = Wannier._initial_xy_parameters(U0, frozen, xy)
-    Wannier.assemble_gauge!(U, X, Y, x0, xy)
+    Wannier.assemble_gauge!(U, X, Y, xy, x0)
     for ik in 1:nkpts
         @test all(iszero, U[.!included[:, ik], :, ik])
         f = frozen[:, ik]
@@ -257,8 +257,8 @@ end
     @test all(model.included_states .| .!model.frozen_states)
 
     layout = Wannier.XYLayout()
-    fg! = Wannier._optimizer_callback(Wannier.Problem(Wannier.Variance(), model, layout))
-    x = Wannier.initial_parameters(layout, model)
+    fg! = Wannier._optimizer_callback(Wannier.Problem(model, Wannier.Variance(), layout))
+    x = Wannier.initial_parameters(model, layout)
     G = similar(x)
     fg!(nothing, G, x)
     d = OnceDifferentiable(z -> fg!(1.0, nothing, z), x, zero(real(eltype(x))))

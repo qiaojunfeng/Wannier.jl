@@ -43,10 +43,10 @@ end
     @test length.(orbits) == Int.(uniformity[:, 3])
     # real parameter counts of the four benchmarked problems
     problems = (
-        Problem(Variance(), model),
-        Problem(Variance(), sm, SymmetricXYLayout(); evaluation = FullMeshEvaluation()),
-        Problem(Variance(), sm, SymmetricXYLayout(); evaluation = IBZFactorizedEvaluation()),
-        Problem(Variance(), sm, SchurLayout(sm)),
+        Problem(model, Variance()),
+        Problem(sm, Variance(), SymmetricXYLayout(); evaluation = FullMeshEvaluation()),
+        Problem(sm, Variance(), SymmetricXYLayout(); evaluation = IBZFactorizedEvaluation()),
+        Problem(sm, Variance(), SchurLayout(sm)),
     )
     @test [n_real_parameters(p) for p in problems] == Int.(benchmark[:, 6]) == [285582, 49188, 49188, 11905]
 end

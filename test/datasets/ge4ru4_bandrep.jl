@@ -119,7 +119,7 @@ end
 
     # the tool default on 4^3 stops on a vanishing overlap after 37 iterations
     sm = build(4, "s_pperp")
-    result = solve(Problem(Variance(), sm), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
+    result = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
     @test result.termination_reason == :vanishing_overlap && !result.converged
     @test result.iterations == 37
     @test isapprox(spread(sm.model, first(result.solution)).Ω, Ω(4, "s_pperp"); rtol = 1.0e-6)

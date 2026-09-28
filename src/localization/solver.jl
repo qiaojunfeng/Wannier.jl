@@ -177,12 +177,12 @@ for `prob`, as reported by `show_every`; `nothing` when no spread breakdown is
 defined for the problem (e.g. a `WLayout` rotation, or a centered spin
 objective), in which case only the objective value is reported.
 """
-_progress_spread(prob::Problem, solution) = _progress_spread(prob.objective, prob.model, solution)
-_progress_spread(objective, model, solution) = nothing
-_progress_spread(::Variance, model::Model, U::AbstractArray{<:Complex, 3}) = spread(model, U)
-_progress_spread(obj::CenteredVariance, model::Model, U::AbstractArray{<:Complex, 3}) =
+_progress_spread(prob::Problem, solution) = _progress_spread(prob.model, prob.objective, solution)
+_progress_spread(model, objective, solution) = nothing
+_progress_spread(model::Model, ::Variance, U::AbstractArray{<:Complex, 3}) = spread(model, U)
+_progress_spread(model::Model, obj::CenteredVariance, U::AbstractArray{<:Complex, 3}) =
     omega_center(spread(model, U); obj.r0, obj.λ)
-_progress_spread(obj::SpinCoupledVariance, model::SpinModel, U::Tuple) =
+_progress_spread(model::SpinModel, obj::SpinCoupledVariance, U::Tuple) =
     spread(model, U..., obj.λ_spin)
 
 """
@@ -190,11 +190,11 @@ Spread of the gauge stored in `prob.model`, before [`initial_parameters`](@ref)
 projects it onto the constraints of the layout (frozen and included states,
 symmetry); `nothing` when [`_progress_spread`](@ref) reports none.
 """
-_input_spread(prob::Problem) = _input_spread(prob.objective, prob.model)
-_input_spread(objective, model::Model) = _progress_spread(objective, model, model.gauges)
-_input_spread(objective, model::SpinModel) =
-    _progress_spread(objective, model, (model.up.gauges, model.dn.gauges))
-_input_spread(objective, model) = nothing
+_input_spread(prob::Problem) = _input_spread(prob.model, prob.objective)
+_input_spread(model::Model, objective) = _progress_spread(model, objective, model.gauges)
+_input_spread(model::SpinModel, objective) =
+    _progress_spread(model, objective, (model.up.gauges, model.dn.gauges))
+_input_spread(model, objective) = nothing
 
 """The `label => value` columns of one progress line; the first is the objective."""
 function _progress_columns(Ω::Spread, value)
@@ -242,7 +242,7 @@ function (report::ProgressReport)(states)
     report.printed || return false
 
     prob = report.prob
-    Ω = _progress_spread(prob, finalize_result(prob.layout, x, prob.model))
+    Ω = _progress_spread(prob, finalize_result(prob.model, prob.layout, x))
     state.iteration == 0 && _progress_header(stdout, prob, Ω, state.value)
     _progress_line(stdout, Ω, report.last)
     return false
@@ -285,7 +285,7 @@ function _progress_summary(report::ProgressReport, result)
     io, prob = stdout, report.prob
     Ω = _progress_spread(prob, result.solution)
     report.printed || _progress_line(
-        io, _progress_spread(prob, finalize_result(prob.layout, last(report.last), prob.model)), report.last
+        io, _progress_spread(prob, finalize_result(prob.model, prob.layout, last(report.last))), report.last
     )
     println(io)
     @printf(
@@ -489,12 +489,12 @@ _canonical_gradient(ws::Workspace) = ws.GU
 _canonical_gradient(ws::SpinWorkspace) = (_canonical_gradient(ws.up), _canonical_gradient(ws.dn))
 
 function _optimizer_callback(prob::Problem)
-    obj, model, layout, ws = prob.objective, prob.model, prob.layout, prob.workspace
+    model, obj, layout, ws = prob.model, prob.objective, prob.layout, prob.workspace
     GU = _canonical_gradient(ws)
     return function (F, G, x)
-        U = assemble_gauge!(layout, x, model, ws)
-        Ω = fg!(F, G === nothing ? nothing : GU, obj, U, model, ws)
-        G === nothing || pullback_gradient!(G, layout, model, ws)
+        U = assemble_gauge!(model, layout, x, ws)
+        Ω = fg!(F, G === nothing ? nothing : GU, model, obj, U, ws)
+        G === nothing || pullback_gradient!(G, model, layout, ws)
         return Ω
     end
 end
@@ -553,7 +553,7 @@ end
 function solve(prob::Problem, solver::OptimLBFGS; warmup::Bool = false)
     model, layout = prob.model, prob.layout
     unguarded = _optimizer_callback(prob)
-    initial = initial_parameters(layout, model)
+    initial = initial_parameters(model, layout)
     # the starting gauge fixes the vanishing-overlap threshold (and warms up)
     unguarded(true, similar(initial), initial)
     threshold = min(DIAGONAL_OVERLAP_TOL, _smallest_diagonal_overlap(prob.workspace))
@@ -567,9 +567,9 @@ function solve(prob::Problem, solver::OptimLBFGS; warmup::Bool = false)
     end
     report = solver.show_every > 0 ? ProgressReport(prob, solver.show_every) : nothing
     start_time = time_ns()
-    opt = _run_optim(callback, initial, manifold(layout, model), solver; P, callback = _optim_callback(solver, vanishing, report))
+    opt = _run_optim(callback, initial, manifold(model, layout), solver; P, callback = _optim_callback(solver, vanishing, report))
     elapsed_seconds = (time_ns() - start_time) / 1.0e9
-    solution = finalize_result(layout, Optim.minimizer(opt), model)
+    solution = finalize_result(model, layout, Optim.minimizer(opt))
     reason = _optim_termination_reason(opt, vanishing)
     reason === :vanishing_overlap && @warn "localization stopped at iteration $(Optim.iterations(opt)): the smallest \
         diagonal overlap ⟨u_n(k)|u_n(k+b)⟩ fell to $(round(vanishing.smallest[]; sigdigits = 2)), below \

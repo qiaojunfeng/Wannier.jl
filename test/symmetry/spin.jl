@@ -15,21 +15,21 @@
 
     λ = 0.7
     obj = Wannier.SpinCoupledVariance(λ)
-    layout = Wannier.default_layout(obj, spin)
+    layout = Wannier.default_layout(spin, obj)
     @test layout isa Wannier.ProductLayout{<:Wannier.SchurLayout, <:Wannier.SchurLayout}
-    prob = Wannier.Problem(obj, spin)
+    prob = Wannier.Problem(spin, obj)
     @test prob.workspace.coupling isa Wannier.SymmetricCouplingWorkspace
     fg! = Wannier._optimizer_callback(prob)
 
     # move the two channels apart so the coupling term is nonzero
-    x0 = Wannier.initial_parameters(layout, spin)
+    x0 = Wannier.initial_parameters(spin, layout)
     x = x0 .+ 0.2 .* randn(length(x0))
-    Wannier.Optim.retract!(Wannier.manifold(layout, spin), x)
+    Wannier.Optim.retract!(Wannier.manifold(spin, layout), x)
     G = zero(x)
     Ω = fg!(1.0, G, x)
 
     # value: per-channel spreads of the reconstructed gauges plus λ Ω↑↓
-    (Uf_up, Ui_up), (Uf_dn, Ui_dn) = Wannier.finalize_result(layout, x, spin)
+    (Uf_up, Ui_up), (Uf_dn, Ui_dn) = Wannier.finalize_result(spin, layout, x)
     @test Uf_up ≈ Wannier.reconstruct_gauges(Ui_up, sc)
     @test Wannier.covariance_residual(Ui_up, sc) < 1.0e-10
     Ω_up = Wannier.spread(model_up.kstencil, model_up.overlaps, Uf_up).Ω
@@ -40,13 +40,13 @@
 
     # the same through the full-mesh SpinModel of the two channel Models
     spin_fbz = Wannier.SpinModel(model_up, model_dn, M_updn)
-    prob_fbz = Wannier.Problem(obj, spin_fbz, Wannier.ProductLayout(Wannier.ULayout(), Wannier.ULayout()))
+    prob_fbz = Wannier.Problem(spin_fbz, obj, Wannier.ProductLayout(Wannier.ULayout(), Wannier.ULayout()))
     ws_fbz = prob_fbz.workspace
-    Ω_fbz = Wannier.fg!(1.0, nothing, obj, (Uf_up, Uf_dn), spin_fbz, ws_fbz)
+    Ω_fbz = Wannier.fg!(1.0, nothing, spin_fbz, obj, (Uf_up, Uf_dn), ws_fbz)
     @test isapprox(Ω, Ω_fbz; atol = 1.0e-8)
 
     # λ_spin = 0 decouples into two symmetry-constrained problems
-    prob0 = Wannier.Problem(Wannier.SpinCoupledVariance(0.0), spin, layout)
+    prob0 = Wannier.Problem(spin, Wannier.SpinCoupledVariance(0.0), layout)
     Ω0 = Wannier._optimizer_callback(prob0)(1.0, nothing, x)
     @test isapprox(Ω0, Ω_up + Ω_dn; atol = 1.0e-8)
 
@@ -72,8 +72,8 @@
     # localize entry point with the centered objective
     r0 = Wannier.spread(model_up.kstencil, model_up.overlaps, model_up.gauges).r
     cobj = Wannier.CenteredSpinCoupledVariance(r0, 0.5, λ)
-    cprob = Wannier.Problem(cobj, spin)
-    xc = Wannier.initial_parameters(cprob.layout, spin)
+    cprob = Wannier.Problem(spin, cobj)
+    xc = Wannier.initial_parameters(spin, cprob.layout)
     Gc = zero(xc)
     Ωc = Wannier._optimizer_callback(cprob)(1.0, Gc, xc)
     @test isfinite(Ωc) && all(isfinite, Gc)

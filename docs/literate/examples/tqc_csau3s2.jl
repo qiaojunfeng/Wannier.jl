@@ -153,7 +153,7 @@ optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function sawf_spread(mesh, target, layout_name, sm)
     if optimize
         layout = layout_name == "schur" ? SchurLayout(sm) : SymmetricXYLayout()
-        result = solve(Problem(Variance(), sm, layout), OptimLBFGS(; max_iter = 3000, g_tol = 1.0e-7))
+        result = solve(Problem(sm, Variance(), layout), OptimLBFGS(; max_iter = 3000, g_tol = 1.0e-7))
         return spread(sm.model, result.solution[1]), result.iterations, result.gradient_norm
     end
     U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_sawf_$(layout_name)_u_ibz.mat")).U

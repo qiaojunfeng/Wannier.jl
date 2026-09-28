@@ -16,14 +16,14 @@
     ]
     λ = 10.0
     obj = Wannier.CenteredVariance(r0, λ)
-    fg! = Wannier._optimizer_callback(Wannier.Problem(obj, model, Wannier.XYLayout()))
+    fg! = Wannier._optimizer_callback(Wannier.Problem(model, obj, Wannier.XYLayout()))
 end
 
 @testitem "constraint center disentangle spread gradient" setup = [DisCenterEnv] begin
     using NLSolversBase
 
     # analytical gradient
-    XY = Wannier.initial_parameters(Wannier.XYLayout(), model)
+    XY = Wannier.initial_parameters(model, Wannier.XYLayout())
     G = similar(XY)
     fg!(nothing, G, XY)
 
@@ -34,10 +34,10 @@ end
     @test isapprox(G, G_ref; atol = 1.0e-6)
 
     # Test 2nd iteration
-    U1 = Wannier.localize(obj, model; max_iter = 1)
+    U1 = Wannier.localize(model, obj; max_iter = 1)
     model1 = deepcopy(model)
     model1.gauges .= U1
-    XY = Wannier.initial_parameters(Wannier.XYLayout(), model1)
+    XY = Wannier.initial_parameters(model1, Wannier.XYLayout())
 
     fg!(nothing, G, XY)
     d = OnceDifferentiable(x -> fg!(1.0, nothing, x), XY, zero(eltype(real(XY))))
@@ -48,7 +48,7 @@ end
 @testitem "constraint center disentangle" setup = [DisCenterEnv] begin
     using Wannier: Vec3
 
-    Umin = Wannier.localize(obj, model; max_iter = 4)
+    Umin = Wannier.localize(model, obj; max_iter = 4)
     Ω = Wannier.omega_center(
         Wannier.spread(model.kstencil, model.overlaps, Umin);
         r0 = obj.r0,

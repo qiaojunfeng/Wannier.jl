@@ -165,16 +165,16 @@ end
     # the IBZ overlaps are the full-mesh slice at the star representatives
     @test Wannier.overlaps_ibz(sm) ≈ mmn_i.M
     prob = Wannier.Problem(
-        Wannier.Variance(), sm, Wannier.SymmetricXYLayout();
+        sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
         evaluation = Wannier.FullMeshEvaluation(),
     )
     fg! = Wannier._optimizer_callback(prob)
-    x = Wannier.initial_parameters(prob.layout, sm)
+    x = Wannier.initial_parameters(sm, prob.layout)
     G = zero(x)
     Ω = fg!(1.0, G, x)
 
     # value consistency with the plain full-mesh spread of the reconstructed gauge
-    Ufull, _ = Wannier.finalize_result(prob.layout, x, sm)
+    Ufull, _ = Wannier.finalize_result(sm, prob.layout, x)
     @test Ω ≈ Wannier.spread(model.kstencil, model.overlaps, Ufull).Ω
 
     # Directional finite-difference gradient check. The compact XY layout does
@@ -222,16 +222,16 @@ end
     # the IBZ overlaps are the full-mesh slice at the star representatives
     @test Wannier.overlaps_ibz(sm) ≈ mmn_i.M
     prob1 = Wannier.Problem(
-        Wannier.Variance(), sm, Wannier.SymmetricXYLayout();
+        sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
         evaluation = Wannier.FullMeshEvaluation(),
     )
     prob2 = Wannier.Problem(
-        Wannier.Variance(), sm, Wannier.SymmetricXYLayout();
+        sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
         evaluation = Wannier.IBZFactorizedEvaluation(),
     )
     fg1! = Wannier._optimizer_callback(prob1)
     fg2! = Wannier._optimizer_callback(prob2)
-    x = Wannier.initial_parameters(prob2.layout, sm)
+    x = Wannier.initial_parameters(sm, prob2.layout)
     G1, G2 = zero(x), zero(x)
     Ω1 = fg1!(1.0, G1, x)
     Ω2 = fg2!(1.0, G2, x)
@@ -247,14 +247,14 @@ end
     # also works with the exact Schur parameterization.
     schur_layout = Wannier.SchurLayout(sm)
     schur1 = Wannier.Problem(
-        Wannier.Variance(), sm, schur_layout;
+        sm, Wannier.Variance(), schur_layout;
         evaluation = Wannier.FullMeshEvaluation(),
     )
     schur2 = Wannier.Problem(
-        Wannier.Variance(), sm, schur_layout;
+        sm, Wannier.Variance(), schur_layout;
         evaluation = Wannier.IBZFactorizedEvaluation(),
     )
-    xs = Wannier.initial_parameters(schur2.layout, sm)
+    xs = Wannier.initial_parameters(sm, schur2.layout)
     GS1, GS2 = zero(xs), zero(xs)
     ΩS1 = Wannier._optimizer_callback(schur1)(1.0, GS1, xs)
     ΩS2 = Wannier._optimizer_callback(schur2)(1.0, GS2, xs)
@@ -265,7 +265,7 @@ end
 
     # transport identity for the Wannier-gauge overlaps themselves:
     # M̃(kf, bf) = phase · K_f[L† M̃_i R] versus the full-mesh product
-    U_fbz, U_ibz = Wannier.finalize_result(prob2.layout, x, sm)
+    U_fbz, U_ibz = Wannier.finalize_result(sm, prob2.layout, x)
     ikf = sc.stars[2][end]   # a star member away from its IBZ representative
     iki = sc.fbz2ibz[ikf][1]
     for ibf in 1:sc.nbvecs
@@ -397,10 +397,10 @@ end
     # semi-unitary, and consistent with the transport-path value at the same gauge
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     U0 = Wannier.project_covariant(Ai, sc)
-    x0 = Wannier.initial_parameters(U0, sb)
+    x0 = Wannier.initial_parameters(sb, U0)
     @test eltype(x0) <: Real   # re/im pairs; real/quaternion components
     Ud = zeros(ComplexF64, sc.nbands, sc.nwann, sc.nk_ibz)
-    Wannier.assemble_gauge!(Ud, x0, sb)
+    Wannier.assemble_gauge!(Ud, sb, x0)
     @test Wannier.covariance_residual(Ud, sc) < 1.0e-3
     # Representation noise limits covariance, but cannot authorize a linear
     # average that leaves the semiunitary/frozen manifold.
@@ -413,9 +413,9 @@ end
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     ws2 = Wannier.SymmetricTransportWorkspace(Ef, frozen, sc)
     fg! = function (F, G, x)
-        Wannier.assemble_gauge!(ws2.U_ibz, x, sb)
+        Wannier.assemble_gauge!(ws2.U_ibz, sb, x)
         Ω = Wannier._fg_transport_core!(F, G === nothing ? nothing : ws2.G_ibz, mmn_i.M, sc, ws2)
-        G === nothing || Wannier.pullback_gradient!(G, ws2.G_ibz, x, sb)
+        G === nothing || Wannier.pullback_gradient!(G, sb, x, ws2.G_ibz)
         return Ω
     end
     g = zero(x0)
@@ -541,7 +541,7 @@ end
     ws2 = Wannier.SymmetricTransportWorkspace(Ef, frozen, sc)
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     U0 = Wannier.project_covariant(Wannier.lowdin_orthonormalize(Ai), sc)
-    fb = Wannier.symmetry_breaking_force(U0, mmn_i.M, sc, ws2)
+    fb = Wannier.symmetry_breaking_force!(mmn_i.M, sc, U0, ws2)
     @test 0 <= fb <= 1
 end
 
@@ -664,17 +664,17 @@ end
     @test Wannier.n_wannier(sm) == Wannier.n_wannier(model)
     @test Wannier.n_kpoints(sm) == sc.nk_fbz
     @test Wannier.n_kpoints_ibz(sm) == sc.nk_ibz
-    @test default_layout(Variance(), sm) isa SchurLayout
+    @test default_layout(sm, Variance()) isa SchurLayout
     @test fieldcount(SymmetricXYLayout) == 0
     @test_throws ArgumentError SymmetricXYLayout(:fullmesh)
-    @test default_evaluation(Variance(), sm, SymmetricXYLayout()) ==
+    @test default_evaluation(sm, Variance(), SymmetricXYLayout()) ==
         IBZFactorizedEvaluation()
-    @test Problem(Variance(), sm).evaluation == IBZFactorizedEvaluation()
+    @test Problem(sm, Variance()).evaluation == IBZFactorizedEvaluation()
 
     # framework path (Problem + solve under the hood), a few LBFGS iterations,
     # through the covariance projector
     niter = 5
-    U_fbz, U_ibz = localize(Variance(), sm, SymmetricXYLayout(); max_iter = niter)
+    U_fbz, U_ibz = localize(sm, Variance(), SymmetricXYLayout(); max_iter = niter)
     # the optimized gauge is covariant to the data floor and consistently reconstructed
     @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-3
     @test U_fbz ≈ Wannier.reconstruct_gauges(U_ibz, sc)
@@ -728,11 +728,11 @@ end
     @test Wannier.eigenvalue_mismatch(model, shuffled) ≈ 0.25
     # real parameter counts of the two layouts
     schur = SchurLayout(sm)
-    @test Wannier.n_real_parameters(schur, sm) == length(Wannier.initial_parameters(schur, sm))
+    @test Wannier.n_real_parameters(sm, schur) == length(Wannier.initial_parameters(sm, schur))
     xy = Wannier.SymmetricXYLayout()
-    @test Wannier.n_real_parameters(xy, sm) == 2 * length(Wannier.initial_parameters(xy, sm))
-    @test Wannier.n_real_parameters(schur, sm) < Wannier.n_real_parameters(xy, sm)
-    @test Wannier.n_real_parameters(Problem(Variance(), sm)) == Wannier.n_real_parameters(schur, sm)
+    @test Wannier.n_real_parameters(sm, xy) == 2 * length(Wannier.initial_parameters(sm, xy))
+    @test Wannier.n_real_parameters(sm, schur) < Wannier.n_real_parameters(sm, xy)
+    @test Wannier.n_real_parameters(Problem(sm, Variance())) == Wannier.n_real_parameters(sm, schur)
 
     # SAWF improves on covariance-projected input and stays a semi-unitary gauge
     @test Ω < Wannier.spread(model.kstencil, model.overlaps, model.gauges).Ω
@@ -741,7 +741,7 @@ end
     ) < 1.0e-4
 
     # Schur layout (the default) through the explicit Problem + solve route
-    prob = Problem(Variance(), sm)
+    prob = Problem(sm, Variance())
     @test prob.layout isa SchurLayout
     schur_result = solve(prob, OptimLBFGS(; max_iter = niter, store_trace = true))
     Us_fbz, Us_ibz = schur_result.solution
@@ -758,7 +758,7 @@ end
     # Full-mesh evaluation with the same layout: same variables and optimum as
     # the default IBZ-factorized evaluation.
     U1_fbz, _ = localize(
-        Variance(), sm, SymmetricXYLayout();
+        sm, Variance(), SymmetricXYLayout();
         evaluation = FullMeshEvaluation(), max_iter = niter,
     )
     Ω1 = Wannier.spread(model.kstencil, model.overlaps, U1_fbz).Ω
@@ -801,13 +801,13 @@ end
     obj = CenteredVariance(r0, λ)
 
     # same (complex XY) parameterization, the two evaluation strategies
-    prob2 = Problem(obj, sm, SymmetricXYLayout()) # default evaluation: IBZ-factorized
+    prob2 = Problem(sm, obj, SymmetricXYLayout()) # default evaluation: IBZ-factorized
     prob1 = Problem(
-        obj, sm, SymmetricXYLayout(); evaluation = FullMeshEvaluation()
+        sm, obj, SymmetricXYLayout(); evaluation = FullMeshEvaluation()
     )
     fg2 = Wannier._optimizer_callback(prob2)
     fg1 = Wannier._optimizer_callback(prob1)
-    x = Wannier.initial_parameters(prob2.layout, sm)
+    x = Wannier.initial_parameters(sm, prob2.layout)
     g1, g2 = zero(x), zero(x)
     Ω1 = fg1(1.0, g1, x)
     Ω2 = fg2(1.0, g2, x)
@@ -815,7 +815,7 @@ end
     # the full-mesh path equals the full-mesh penalized spread of the expanded covariant
     # gauge exactly; IBZ-factorized evaluation agrees to the isym data noise
     # (as for Variance)
-    Uf, _ = Wannier.finalize_result(prob2.layout, x, sm)
+    Uf, _ = Wannier.finalize_result(sm, prob2.layout, x)
     Ωt_ref = Wannier.omega_center(model.kstencil, model.overlaps, Uf; r0, λ).Ωt
     @test isapprox(Ω1, Ωt_ref; atol = 1.0e-10)
     @test isapprox(Ω2, Ω1; atol = 1.0e-6)
@@ -834,7 +834,7 @@ end
     end
 
     # a few localize iterations stay covariant and beat the starting value
-    Uc_fbz, Uc_ibz = localize(obj, sm; max_iter = 3)
+    Uc_fbz, Uc_ibz = localize(sm, obj; max_iter = 3)
     @test Wannier.covariance_residual(Uc_ibz, sc) < 1.0e-3
     Ωc = Wannier.omega_center(model.kstencil, model.overlaps, Uc_fbz; r0, λ).Ωt
     @test Ωc < Ωt_ref

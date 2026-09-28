@@ -224,7 +224,7 @@ One of the stopped runs, the tool default on ``4^3``, takes 37 iterations
 and is repeated here. The gradient norm at the stop is large, and the
 warning explains why the result is not a minimum:
 =#
-result = solve(Problem(Variance(), sm4), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
+result = solve(Problem(sm4, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
 @printf(
     "termination %s, %d iterations, Ω = %.4f Å², |g| = %.1f\n", result.termination_reason, result.iterations,
     spread(sm4.model, first(result.solution)).Ω, result.gradient_norm
@@ -275,7 +275,7 @@ function mlwf_from_sawf(mesh)
     r = results[(mesh, "sp_dx2y2dxy")]
     model = r.sm.model
     model.gauges .= r.U_fbz
-    result = solve(Problem(Variance(), model), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
+    result = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
     return spread(model, result.solution), result
 end
 for mesh in (optimize ? (4, 6) : (4,))

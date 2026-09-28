@@ -39,9 +39,9 @@ end
 
 # one method per objective (a `Union` here would be ambiguous against the
 # concrete full-mesh methods of src/localization/objective.jl)
-default_layout(::SpinCoupledVariance, model::SpinModel{<:SymmetricModel}) =
+default_layout(model::SpinModel{<:SymmetricModel}, ::SpinCoupledVariance) =
     ProductLayout(SchurLayout(model.up), SchurLayout(model.dn))
-default_layout(::CenteredSpinCoupledVariance, model::SpinModel{<:SymmetricModel}) =
+default_layout(model::SpinModel{<:SymmetricModel}, ::CenteredSpinCoupledVariance) =
     ProductLayout(SchurLayout(model.up), SchurLayout(model.dn))
 
 # Ω↑↓ and its gradient on the full mesh, pulled back onto the IBZ gradients
@@ -70,19 +70,19 @@ function _fg_symmetric_spin!(
         model::SpinModel{<:SymmetricModel}, ws::SpinWorkspace,
     )
     Gup, Gdn = GU === nothing ? (nothing, nothing) : GU
-    Ωup = fg!(F, Gup, channel_objective, U[1], model.up, ws.up)
-    Ωdn = fg!(F, Gdn, channel_objective, U[2], model.dn, ws.dn)
+    Ωup = fg!(F, Gup, model.up, channel_objective, U[1], ws.up)
+    Ωdn = fg!(F, Gdn, model.dn, channel_objective, U[2], ws.dn)
     Ωupdn = λ == 0 ? 0.0 : _fg_symmetric_coupling!(F, Gup, Gdn, λ, U, model, ws)
     F === nothing && return nothing
     return Ωup + Ωdn + Ωupdn
 end
 
 fg!(
-    F, GU, obj::SpinCoupledVariance, U::Tuple,
-    model::SpinModel{<:SymmetricModel}, ws::SpinWorkspace,
+    F, GU, model::SpinModel{<:SymmetricModel}, obj::SpinCoupledVariance,
+    U::Tuple, ws::SpinWorkspace,
 ) = _fg_symmetric_spin!(F, GU, Variance(), obj.λ_spin, U, model, ws)
 
 fg!(
-    F, GU, obj::CenteredSpinCoupledVariance, U::Tuple,
-    model::SpinModel{<:SymmetricModel}, ws::SpinWorkspace,
+    F, GU, model::SpinModel{<:SymmetricModel}, obj::CenteredSpinCoupledVariance,
+    U::Tuple, ws::SpinWorkspace,
 ) = _fg_symmetric_spin!(F, GU, CenteredVariance(obj.r0, obj.λ), obj.λ_spin, U, model, ws)

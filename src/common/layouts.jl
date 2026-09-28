@@ -46,14 +46,14 @@ end
 struct WLayout <: Layout end
 
 """
-    initial_parameters(layout, model) -> x
+    initial_parameters(model, layout) -> x
 
 Build the starting parameter container for `layout` out of `model.gauges`.
 """
 function initial_parameters end
 
 """
-    assemble_gauge!(layout, x, model, ws) -> U
+    assemble_gauge!(model, layout, x, ws) -> U
 
 Convert the layout-native parameters `x` into the canonical gauge that
 objectives consume: an `(n_bands, n_wannier, n_kpoints)` array, or the
@@ -64,7 +64,7 @@ pullback needs again---the `X`/`Y` blocks and assembled `U`---are stashed in
 function assemble_gauge! end
 
 """
-    pullback_gradient!(g, layout, model, ws) -> g
+    pullback_gradient!(g, model, layout, ws) -> g
 
 Apply the adjoint derivative of gauge assembly to the canonical gradient
 `dΩ/dU*`, which the objective left in `ws.GU`, and write the result into the
@@ -74,7 +74,7 @@ the frozen subspace, so only active derivatives are stored.
 function pullback_gradient! end
 
 """
-    n_real_parameters(layout, model) -> Int
+    n_real_parameters(model, layout) -> Int
 
 Number of real optimizer coordinates of `layout` on `model`: the length of
 the parameter container, doubled when it is complex. This counts the ambient
@@ -82,19 +82,19 @@ coordinates the optimizer moves, not the dimension of the constrained
 manifold; it is the parameter count that compares layouts (`XYLayout` versus
 `SchurLayout`, say) on equal footing.
 """
-function n_real_parameters(layout::Layout, model)
-    x = initial_parameters(layout, model)
+function n_real_parameters(model, layout::Layout)
+    x = initial_parameters(model, layout)
     return length(x) * (eltype(x) <: Complex ? 2 : 1)
 end
 
 # ---- ULayout --------------------------------------------------------------
 
-initial_parameters(::ULayout, model) = copy(model.gauges)
+initial_parameters(model, ::ULayout) = copy(model.gauges)
 
 # x ≡ U, so assembly is the identity — no copy, the objective reads `x` directly.
-assemble_gauge!(::ULayout, x::AbstractArray{<:Complex, 3}, model, ws) = x
+assemble_gauge!(model, ::ULayout, x::AbstractArray{<:Complex, 3}, ws) = x
 
-pullback_gradient!(g::AbstractArray{<:Complex, 3}, ::ULayout, model, ws) =
+pullback_gradient!(g::AbstractArray{<:Complex, 3}, model, ::ULayout, ws) =
     copyto!(g, ws.GU)
 
 # ---- XYLayout -------------------------------------------------------------
@@ -272,14 +272,14 @@ function _form_u_compact!(U::AbstractArray, X::AbstractArray, Y::AbstractArray, 
     return U
 end
 
-function assemble_gauge!(U, X, Y, x::AbstractVector, xy::_XYStructure)
+function assemble_gauge!(U, X, Y, xy::_XYStructure, x::AbstractVector)
     _unpack_xy!(X, Y, x, xy)
     return _form_u_compact!(U, X, Y, xy)
 end
 
 function pullback_gradient!(
-        g::AbstractVector, GU::AbstractArray, X::AbstractArray, Y::AbstractArray,
-        xy::_XYStructure,
+        g::AbstractVector, xy::_XYStructure, X::AbstractArray, Y::AbstractArray,
+        GU::AbstractArray,
     )
     length(g) == xy.nparameters || throw(
         DimensionMismatch(
@@ -331,53 +331,53 @@ function pullback_gradient!(
     return g
 end
 
-function initial_parameters(::XYLayout, model)
+function initial_parameters(model, ::XYLayout)
     xy = _xy_structure(model.frozen_states, n_wannier(model), model.included_states)
     return _initial_xy_parameters(model.gauges, model.frozen_states, xy)
 end
 
-function assemble_gauge!(::XYLayout, x::AbstractVector, model, ws)
-    return assemble_gauge!(ws.U, ws.X, ws.Y, x, ws.xy)
+function assemble_gauge!(model, ::XYLayout, x::AbstractVector, ws)
+    return assemble_gauge!(ws.U, ws.X, ws.Y, ws.xy, x)
 end
 
-pullback_gradient!(g::AbstractVector, ::XYLayout, model, ws) =
-    pullback_gradient!(g, ws.GU, ws.X, ws.Y, ws.xy)
+pullback_gradient!(g::AbstractVector, model, ::XYLayout, ws) =
+    pullback_gradient!(g, ws.xy, ws.X, ws.Y, ws.GU)
 
 # ---- ProductLayout -------------------------------------------------------
 
 _split_halves(x::AbstractVector, nfirst::Int) =
     (view(x, 1:nfirst), view(x, (nfirst + 1):length(x)))
 
-function initial_parameters(layout::ProductLayout, model)
+function initial_parameters(model, layout::ProductLayout)
     return vcat(
-        initial_parameters(layout.first, model.up),
-        initial_parameters(layout.second, model.dn),
+        initial_parameters(model.up, layout.first),
+        initial_parameters(model.dn, layout.second),
     )
 end
 
-function assemble_gauge!(layout::ProductLayout, x::AbstractVector, model, ws)
+function assemble_gauge!(model, layout::ProductLayout, x::AbstractVector, ws)
     xu, xd = _split_halves(x, ws.nparameters_up)
     return (
-        assemble_gauge!(layout.first, xu, model.up, ws.up),
-        assemble_gauge!(layout.second, xd, model.dn, ws.dn),
+        assemble_gauge!(model.up, layout.first, xu, ws.up),
+        assemble_gauge!(model.dn, layout.second, xd, ws.dn),
     )
 end
 
-function pullback_gradient!(g::AbstractVector, layout::ProductLayout, model, ws)
+function pullback_gradient!(g::AbstractVector, model, layout::ProductLayout, ws)
     gu, gd = _split_halves(g, ws.nparameters_up)
-    pullback_gradient!(gu, layout.first, model.up, ws.up)
-    pullback_gradient!(gd, layout.second, model.dn, ws.dn)
+    pullback_gradient!(gu, model.up, layout.first, ws.up)
+    pullback_gradient!(gd, model.dn, layout.second, ws.dn)
     return g
 end
 
 # ---- WLayout -------------------------------------------------------------
 
 # A single rotation shared by all kpoints; the starting point is the identity.
-initial_parameters(::WLayout, model) =
+initial_parameters(model, ::WLayout) =
     Matrix{eltype(model.gauges)}(I, n_wannier(model), n_wannier(model))
 
 # The canonical gauge is the same rotation applied at every kpoint: UW_k = U_k W.
-function assemble_gauge!(::WLayout, W::AbstractMatrix, model, ws)
+function assemble_gauge!(model, ::WLayout, W::AbstractMatrix, ws)
     @inbounds for ik in axes(ws.U, 3)
         mul!(view(ws.U, :, :, ik), view(model.gauges, :, :, ik), W)
     end
@@ -385,7 +385,7 @@ function assemble_gauge!(::WLayout, W::AbstractMatrix, model, ws)
 end
 
 # Chain rule for UW_k = U_k W collapses the k index: dΩ/dW* = Σ_k U_k† dΩ/dUW_k*.
-function pullback_gradient!(g::AbstractMatrix, ::WLayout, model, ws)
+function pullback_gradient!(g::AbstractMatrix, model, ::WLayout, ws)
     fill!(g, 0)
     @inbounds for ik in axes(ws.GU, 3)
         mul!(g, view(model.gauges, :, :, ik)', view(ws.GU, :, :, ik), true, true)
@@ -394,7 +394,7 @@ function pullback_gradient!(g::AbstractMatrix, ::WLayout, model, ws)
 end
 
 """
-    finalize_result(layout, x, model)
+    finalize_result(model, layout, x)
 
 Convert the final optimizer parameters `x` into the caller-facing result. Gauge
 layouts return canonical gauges with no aliasing of workspace buffers;
@@ -402,30 +402,30 @@ layouts return canonical gauges with no aliasing of workspace buffers;
 """
 function finalize_result end
 
-finalize_result(::ULayout, x, model) = x
-finalize_result(::WLayout, x, model) = x
+finalize_result(model, ::ULayout, x) = x
+finalize_result(model, ::WLayout, x) = x
 
-function finalize_result(::XYLayout, x, model)
+function finalize_result(model, ::XYLayout, x)
     xy = _xy_structure(model.frozen_states, n_wannier(model), model.included_states)
     T = eltype(x)
     X = zeros(T, xy.nwann, xy.nwann, length(xy.blocks))
     Y = zeros(T, xy.nbands, xy.nwann, length(xy.blocks))
     U = similar(Y)
     _initialize_compact_y!(Y, xy)
-    return assemble_gauge!(U, X, Y, x, xy)
+    return assemble_gauge!(U, X, Y, xy, x)
 end
 
-function finalize_result(layout::ProductLayout, x, model)
-    nup = length(initial_parameters(layout.first, model.up))
+function finalize_result(model, layout::ProductLayout, x)
+    nup = length(initial_parameters(model.up, layout.first))
     xu, xd = _split_halves(x, nup)
-    return finalize_result(layout.first, xu, model.up),
-        finalize_result(layout.second, xd, model.dn)
+    return finalize_result(model.up, layout.first, xu),
+        finalize_result(model.dn, layout.second, xd)
 end
 
 # ---- Manifold construction ----------------------------------------------
 
 """
-    manifold(layout, model)
+    manifold(model, layout)
 
 Build the Optim manifold appropriate for `(layout, model)`. Solver
 parameterization (e.g. `ManoptLBFGS`) is added later via a third argument;
@@ -433,7 +433,7 @@ until then the single-argument form returns an Optim.jl manifold.
 """
 function manifold end
 
-function manifold(::ULayout, model)
+function manifold(model, ::ULayout)
     nw = n_wannier(model)
     return Optim.PowerManifold(Optim.Stiefel_SVD(), (nw, nw), (n_kpoints(model),))
 end
@@ -502,11 +502,11 @@ function Optim.project_tangent!(M::XYManifold, g, x)
     return g
 end
 
-function manifold(::XYLayout, model)
+function manifold(model, ::XYLayout)
     return XYManifold(_xy_structure(model.frozen_states, n_wannier(model), model.included_states))
 end
 
-manifold(::WLayout, _model) = Optim.Stiefel_SVD()
+manifold(_model, ::WLayout) = Optim.Stiefel_SVD()
 
 """
 Product of two Optim manifolds acting on the two halves of one flat vector;
@@ -533,9 +533,9 @@ function Optim.project_tangent!(M::ProductManifold, g, x)
     return g
 end
 
-function manifold(layout::ProductLayout, model)
-    nup = length(initial_parameters(layout.first, model.up))
+function manifold(model, layout::ProductLayout)
+    nup = length(initial_parameters(model.up, layout.first))
     return ProductManifold(
-        manifold(layout.first, model.up), manifold(layout.second, model.dn), nup
+        manifold(model.up, layout.first), manifold(model.dn, layout.second), nup
     )
 end

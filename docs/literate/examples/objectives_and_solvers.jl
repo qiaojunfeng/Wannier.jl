@@ -97,7 +97,7 @@ all you pass; construction derives the other three pieces from them — the
 layout, the evaluation strategy, and the workspace — in that order, since
 each depends on the ones before it:
 =#
-prob = Problem(objective, model)
+prob = Problem(model, objective)
 
 #=
 Unlike the `Model`, a `Problem` is ephemeral — build it, solve it, drop it.
@@ -116,7 +116,7 @@ the disentanglement introduces a second block, and the parameters become a
 compact vector of full `X` and active `Y` blocks (`XYLayout`):
 =#
 model_entangled = read_w90(dataset"Si2/Si2")
-(isentangled = isentangled(model_entangled), layout = Problem(objective, model_entangled).layout)
+(isentangled = isentangled(model_entangled), layout = Problem(model_entangled, objective).layout)
 
 #=
 Layouts also own frozen-band masking and the construction of the matrix
@@ -126,7 +126,7 @@ frozen mask or assembles a `Stiefel` product by hand.
 You can override the layout when you want something other than the default:
 
 ```julia
-Problem(objective, model, WLayout())   # optimize a single rotation matrix W
+Problem(model, objective, WLayout())   # optimize a single rotation matrix W
 ```
 
 ### Evaluation: how the objective is computed
@@ -201,13 +201,13 @@ model.gauges .= U
 `localize` is exactly the composition of the above:
 
 ```julia
-localize(obj, model; kwargs...)  ==  solve(Problem(obj, model), OptimLBFGS(; kwargs...)).solution
+localize(model, obj; kwargs...)  ==  solve(Problem(model, obj), OptimLBFGS(; kwargs...)).solution
 ```
 
 so these two are the same computation:
 =#
 U_driver = localize(model; max_iter = 4, g_tol = 1.0e-6)
-U_manual = solve(Problem(Variance(), model), OptimLBFGS(; max_iter = 4, g_tol = 1.0e-6)).solution
+U_manual = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 4, g_tol = 1.0e-6)).solution
 U_driver ≈ U_manual
 
 #=
@@ -220,7 +220,7 @@ Passing a layout explicitly changes what is optimized without changing the
 functional. `WLayout` optimizes a single rotation matrix ``W`` shared by all
 ``k``-points, rather than an independent gauge at every ``k``-point:
 =#
-W = localize(Variance(), model, WLayout(); max_iter = 4)
+W = localize(model, Variance(), WLayout(); max_iter = 4)
 size(W)
 
 #=
@@ -247,7 +247,7 @@ extension built on Manopt.jl and Manifolds.jl:
 
 ```julia
 using Manopt, Manifolds        # activates the extension
-U = solve(Problem(Variance(), model), ManoptLBFGS(; g_tol = 1e-8, max_iter = 500)).solution
+U = solve(Problem(model, Variance()), ManoptLBFGS(; g_tol = 1e-8, max_iter = 500)).solution
 ```
 
 It currently implements the `Variance` + `ULayout` combination; the other
@@ -261,7 +261,7 @@ is no scalar functional, no `Problem`, and no solver involved. It rides the
 same `localize` entry point as a separate dispatch path:
 
 ```julia
-U = localize(ParallelTransport(), model)
+U = localize(model, ParallelTransport())
 ```
 
 See the

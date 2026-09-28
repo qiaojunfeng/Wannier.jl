@@ -15,7 +15,7 @@ module BenchSpread
 
     ws = Wannier.Workspace(model)
     Wannier.compute_MU_UtMU!(ws, kstencil, overlaps, gauges)
-    SUITE["omega!"] = @benchmarkable Wannier.omega!($ws, $kstencil, $overlaps)
+    SUITE["omega!"] = @benchmarkable Wannier.omega!($kstencil, $overlaps, $ws)
 
 end  # module
 

@@ -25,7 +25,7 @@ end
     using NLSolversBase
     using Wannier.Datasets
     model = read_w90(dataset"Si2_coarse/Si2"; chk = dataset"Si2_coarse/outputs/Si2.chk")
-    fg! = Wannier._optimizer_callback(Wannier.Problem(Wannier.Variance(), model, Wannier.ULayout()))
+    fg! = Wannier._optimizer_callback(Wannier.Problem(model, Wannier.Variance(), Wannier.ULayout()))
 
     U = copy(model.gauges)
     G = zero(U)
