@@ -19,7 +19,7 @@ coordinate and high-symmetry labels.
 """
 function band_structure(tb::TightBindingModel, kpath::KPath)
     kpts = kpoints(kpath)
-    result = interpolate(tb, kpts, BandEnergy())
+    result = interpolate(tb, BandEnergy(), kpts)
     (; indices, labels) = ticks(kpath)
     return BandStructure(kpts, cumulative_distances(kpath), indices, labels, result.band_energy)
 end

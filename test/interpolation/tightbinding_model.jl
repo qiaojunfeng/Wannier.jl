@@ -29,7 +29,7 @@
     reference = read_w90_band(dataset"Si2_valence/outputs/WS/Si2_valence")
     win = read_win(dataset"Si2_valence/Si2_valence.win")
     path = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
-    result = interpolate(tb, kpoints(path), BandEnergy())
+    result = interpolate(tb, BandEnergy(), kpoints(path))
     @test keys(result) == (:band_energy,)
     @test all(
         isapprox(view(result.band_energy, :, index), view(reference.eigenvalues, :, index); atol = 2.0e-6)
@@ -99,7 +99,7 @@ end
     reference = read_w90_band(dataset"Si2_valence/outputs/MDRS/Si2_valence")
     win = read_win(dataset"Si2_valence/Si2_valence.win")
     path = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
-    result = interpolate(tb, kpoints(path), (BandEnergy(),))
+    result = interpolate(tb, (BandEnergy(),), kpoints(path))
     @test all(
         isapprox(view(result.band_energy, :, index), view(reference.eigenvalues, :, index); atol = 1.0e-7)
             for index in axes(result.band_energy, 2)
@@ -176,7 +176,7 @@ end
 
     energy_model = TightBindingModel(model)
     dependency_error = try
-        interpolate(energy_model, [Vec3(0.1, 0.2, 0.3)], SpinExpectation())
+        interpolate(energy_model, SpinExpectation(), [Vec3(0.1, 0.2, 0.3)])
         nothing
     catch error
         error
@@ -220,8 +220,8 @@ end
         ) < 6.0e-7
 
         reference = read_w90_band(prefix)
-        result_tb = interpolate(from_tb, kpoints(path), BandEnergy())
-        result_hr = interpolate(from_hr, kpoints(path), BandEnergy())
+        result_tb = interpolate(from_tb, BandEnergy(), kpoints(path))
+        result_hr = interpolate(from_hr, BandEnergy(), kpoints(path))
         @test all(
             isapprox(
                 view(result_tb.band_energy, :, index),

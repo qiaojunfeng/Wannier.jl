@@ -97,9 +97,9 @@ end
         fractional_centers = reference.basis.fractional_centers,
     )
     kpoints = [Vec3(0.13, 0.21, -0.07), Vec3(-0.19, 0.04, 0.31)]
-    energy = interpolate(model, kpoints, BandEnergy()).band_energy
+    energy = interpolate(model, BandEnergy(), kpoints).band_energy
     reference_energy = interpolate(
-        reference, kpoints, BandEnergy()
+        reference, BandEnergy(), kpoints
     ).band_energy
     @test maximum(abs, energy - reference_energy) < 5.0e-5
 end
@@ -113,9 +113,9 @@ end
         fractional_centers = reference.basis.fractional_centers,
     )
     kpoints = [Vec3(0.13, 0.21, -0.07), Vec3(-0.19, 0.04, 0.31)]
-    energy = interpolate(model, kpoints, BandEnergy()).band_energy
+    energy = interpolate(model, BandEnergy(), kpoints).band_energy
     reference_energy = interpolate(
-        reference, kpoints, BandEnergy()
+        reference, BandEnergy(), kpoints
     ).band_energy
     @test maximum(abs, energy - reference_energy) < 5.0e-5
 end
@@ -162,9 +162,9 @@ end
         real_space = MinimumDistance(),
     )
     kpoints = [Vec3(0.13, 0.21, -0.07), Vec3(-0.19, 0.04, 0.31)]
-    spin = interpolate(model, kpoints, SpinExpectation()).spin_expectation
+    spin = interpolate(model, SpinExpectation(), kpoints).spin_expectation
     reference_spin = interpolate(
-        reference, kpoints, SpinExpectation()
+        reference, SpinExpectation(), kpoints
     ).spin_expectation
     @test maximum(abs, spin - reference_spin) < 5.0e-7
 end

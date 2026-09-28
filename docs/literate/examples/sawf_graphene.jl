@@ -216,10 +216,10 @@ tb_sawf = TightBindingModel(sm, U_sawf_ibz; atol = 1.0e-6)
 
 # Interpolated band energies, `n_wannier × n_kpoints`, in eV:
 bands = (;
-    direct = interpolate(tb_direct, points, BandEnergy()).band_energy,
-    reconstructed = interpolate(tb_recon, points, BandEnergy()).band_energy,
-    raw_sawf = interpolate(tb_raw, points, BandEnergy()).band_energy,
-    sawf = interpolate(tb_sawf, points, BandEnergy()).band_energy,
+    direct = interpolate(tb_direct, BandEnergy(), points).band_energy,
+    reconstructed = interpolate(tb_recon, BandEnergy(), points).band_energy,
+    raw_sawf = interpolate(tb_raw, BandEnergy(), points).band_energy,
+    sawf = interpolate(tb_sawf, BandEnergy(), points).band_energy,
 )
 size(bands.sawf)
 

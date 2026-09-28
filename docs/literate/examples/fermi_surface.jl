@@ -85,7 +85,7 @@ kpath = KPath(model; n_points_first_segment = 100)
 tb = TightBindingModel(model)
 
 # interpolate band structure; E is n_bands × n_kpoints
-E = interpolate(tb, kpoints(kpath), BandEnergy()).band_energy;
+E = interpolate(tb, BandEnergy(), kpoints(kpath)).band_energy;
 
 # plot band difference against QE reference
 fig, ax, plt = Wannier.get_bandplot(

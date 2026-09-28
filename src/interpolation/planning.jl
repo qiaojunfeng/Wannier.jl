@@ -6,7 +6,7 @@ function result_name end
 function requirements end
 function _allocate_observable_result end
 function _assemble_observable! end
-_allocate_observable_workspace(::Observable, ::TightBindingModel) = nothing
+_allocate_observable_workspace(::TightBindingModel, ::Observable) = nothing
 
 struct _ObservableRequirements{P <: Tuple, I <: Tuple}
     primitive_operators::P
@@ -162,7 +162,7 @@ function _allocate_interpolation_workspace(plan::_InterpolationPlan)
         nothing
     end
     observable_workspaces = NamedTuple{map(result_name, plan.observables)}(
-        map(observable -> _allocate_observable_workspace(observable, model), plan.observables)
+        map(observable -> _allocate_observable_workspace(model, observable), plan.observables)
     )
     return _InterpolationWorkspace(
         phase,
@@ -185,7 +185,7 @@ function _allocate_interpolation_result(
         number_kpoints::Integer,
     )
     arrays = map(observables) do observable
-        _allocate_observable_result(observable, tb, number_kpoints)
+        _allocate_observable_result(tb, observable, number_kpoints)
     end
     return NamedTuple{map(result_name, observables)}(arrays)
 end
@@ -274,8 +274,8 @@ function interpolate!(
 end
 
 """
-    interpolate(tb, kpoints, observable)
-    interpolate(tb, kpoints, observables)
+    interpolate(tb, observable, kpoints)
+    interpolate(tb, observables, kpoints)
 
 Interpolate one observable recipe or a tuple of recipes at fractional-coordinate
 `kpoints`. The result is always a named tuple, with the k-point index on the
@@ -284,16 +284,16 @@ Hamiltonian derivatives, and eigendecompositions.
 """
 function interpolate(
         tb::TightBindingModel,
-        kpoints::AbstractVector,
         observable::Observable,
+        kpoints::AbstractVector,
     )
-    return interpolate(tb, kpoints, (observable,))
+    return interpolate(tb, (observable,), kpoints)
 end
 
 function interpolate(
         tb::TightBindingModel,
-        kpoints::AbstractVector,
         observables::Tuple,
+        kpoints::AbstractVector,
     )
     number_kpoints = length(kpoints)
     number_kpoints > 0 || throw(ArgumentError("kpoints cannot be empty"))

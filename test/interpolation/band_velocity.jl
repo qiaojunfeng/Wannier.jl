@@ -7,10 +7,10 @@
     )
     kpoints = [Vec3(0.1, 0.2, 0.3), Vec3(0.17, -0.08, 0.23)]
 
-    energy_only = interpolate(tb, kpoints, BandEnergy())
-    velocity_only = interpolate(tb, kpoints, BandVelocity())
+    energy_only = interpolate(tb, BandEnergy(), kpoints)
+    velocity_only = interpolate(tb, BandVelocity(), kpoints)
     combined = interpolate(
-        tb, kpoints, (BandEnergy(), BandVelocity())
+        tb, (BandEnergy(), BandVelocity()), kpoints
     )
 
     @test keys(combined) == (:band_energy, :band_velocity)
@@ -25,8 +25,8 @@
         direction = Vec3(inv(reciprocal)[:, cartesian_component])
         forward_kpoints = map(kpoint -> kpoint + step * direction, kpoints)
         backward_kpoints = map(kpoint -> kpoint - step * direction, kpoints)
-        forward = interpolate(tb, forward_kpoints, BandEnergy())
-        backward = interpolate(tb, backward_kpoints, BandEnergy())
+        forward = interpolate(tb, BandEnergy(), forward_kpoints)
+        backward = interpolate(tb, BandEnergy(), backward_kpoints)
         finite_difference = (forward.band_energy - backward.band_energy) / (2step)
         @test isapprox(
             combined.band_velocity[cartesian_component, :, :],
@@ -53,9 +53,9 @@
     @test keys(workspace.primitive_derivatives) == (:hamiltonian,)
 
     @test_throws ArgumentError interpolate(
-        tb, kpoints, (BandEnergy(), BandEnergy())
+        tb, (BandEnergy(), BandEnergy()), kpoints
     )
-    @test_throws ArgumentError interpolate(tb, kpoints, ())
+    @test_throws ArgumentError interpolate(tb, (), kpoints)
 
     no_hamiltonian = TightBindingModel(
         tb.crystal,
@@ -65,7 +65,7 @@
         nothing,
     )
     missing_operator_error = try
-        interpolate(no_hamiltonian, kpoints, BandEnergy())
+        interpolate(no_hamiltonian, BandEnergy(), kpoints)
         nothing
     catch error
         error

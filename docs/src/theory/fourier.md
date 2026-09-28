@@ -70,8 +70,8 @@ example,
 ```julia
 result = interpolate(
     tb,
-    kpoints,
     (BandEnergy(), BandVelocity(), SpinExpectation()),
+    kpoints,
 )
 ```
 

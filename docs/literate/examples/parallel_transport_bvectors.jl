@@ -166,7 +166,7 @@ kpath = KPath(
 tb = TightBindingModel(model)
 
 # interpolate band structure
-E = interpolate(tb, Wannier.kpoints(kpath), BandEnergy()).band_energy
+E = interpolate(tb, BandEnergy(), Wannier.kpoints(kpath)).band_energy
 
 # plot band difference, which needs a Makie backend
 using CairoMakie

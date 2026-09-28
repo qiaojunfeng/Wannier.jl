@@ -76,7 +76,7 @@ kpath_auto = KPath(model; n_points_first_segment = 100)
 
 Request the band energy at all points on the path:
 =#
-result = interpolate(tb, kpoints(kpath), BandEnergy())
+result = interpolate(tb, BandEnergy(), kpoints(kpath))
 
 #=
 The named result keeps k point as its final axis: `result.band_energy` is an

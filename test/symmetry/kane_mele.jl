@@ -39,7 +39,7 @@
     bvecs = Wannier.get_bvectors(model.kstencil; fractional = true)
     for (ik, k) in enumerate(data.kpts), (ib, b) in enumerate(bvecs)
         ikpb = findfirst(Wannier.isequivalent(k + b), data.kpts)
-        Mdirect = data.Csym[ik]' * Wannier._tb_shift_matrix(tb, k, b, :centers) * data.Csym[ikpb]
+        Mdirect = data.Csym[ik]' * Wannier._tb_shift_matrix(tb, :centers, k, b) * data.Csym[ikpb]
         @test norm(Mdirect - model.overlaps[:, :, ib, ik]) < 1.0e-10
     end
 

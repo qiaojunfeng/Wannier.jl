@@ -105,7 +105,7 @@ Occupied-band coefficients `C(k)` (`n_orbitals × n_bands`) and eigenvalues on
 eigenvalues. Errors when the selected bands are not separated from the rest
 by at least `min_gap` at some kpoint.
 """
-function _tb_bloch_states(tb::TightBindingModel, kpoints::AbstractVector, bands::AbstractUnitRange; min_gap = 1.0e-8)
+function _tb_bloch_states(tb::TightBindingModel, bands::AbstractUnitRange, kpoints::AbstractVector; min_gap = 1.0e-8)
     Hk = bloch_hamiltonians(tb, kpoints)
     n = size(Hk, 1)
     checkbounds(Bool, 1:n, bands) || throw(ArgumentError("bands $bands outside 1:$n"))
@@ -128,7 +128,7 @@ Orbital-space matrix of `e^{-ib·r}` between Bloch sums at `k` and `k + b`
 (`b` fractional). `:centers` gives `diag(e^{-2πi b·τ})`; `:operator` uses the
 exponential of the position operator `r̂(k) = Σ_R e^{ik·R} r(R)`.
 """
-function _tb_shift_matrix(tb::TightBindingModel, k::AbstractVector, b::AbstractVector, position::Symbol)
+function _tb_shift_matrix(tb::TightBindingModel, position::Symbol, k::AbstractVector, b::AbstractVector)
     if position == :centers
         return Diagonal([exp(-2π * im * dot(b, τ)) for τ in tb.basis.fractional_centers])
     elseif position == :operator
@@ -173,7 +173,7 @@ function Model(
     lattice = tb.crystal.lattice
     kpts = get_kpoints(kgrid)
     kstencil = globalize_bvector_ordering(generate_kspace_stencil(reciprocal_lattice(lattice), kgrid, kpts))
-    C, E = _tb_bloch_states(tb, kpts, bands)
+    C, E = _tb_bloch_states(tb, bands, kpts)
     n = n_wannier(tb)
     # overlaps follow the stencil's own neighbor tables: b = k_{kpb} + G - k
     nb = size(kstencil.kpb_k, 1)
@@ -182,7 +182,7 @@ function Model(
     for (ik, k) in enumerate(kpts), ib in 1:nb
         ikpb = kstencil.kpb_k[ib, ik]
         b = kpts[ikpb] + kstencil.kpb_G[ib, ik] - k
-        M[:, :, ib, ik] .= C[ik]' * _tb_shift_matrix(tb, k, b, position) * C[ikpb]
+        M[:, :, ib, ik] .= C[ik]' * _tb_shift_matrix(tb, position, k, b) * C[ikpb]
     end
     T0 = _tb_trial_matrix(projections, n, kpts[1])
     A = zeros(ComplexF64, nbands, size(T0, 2), length(kpts))

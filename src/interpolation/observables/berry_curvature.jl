@@ -85,8 +85,8 @@ requirements(::BerryCurvature) = _ObservableRequirements(
 )
 
 function _allocate_observable_result(
-        observable::BerryCurvature,
         tb::TightBindingModel,
+        observable::BerryCurvature,
         number_kpoints::Integer,
     )
     T = typeof(real(zero(eltype(tb.operators.hamiltonian.coefficients))))
@@ -132,7 +132,7 @@ function _allocate_berry_curvature_workspace(tb::TightBindingModel)
     )
 end
 
-_allocate_observable_workspace(::BerryCurvature, tb::TightBindingModel) =
+_allocate_observable_workspace(tb::TightBindingModel, ::BerryCurvature) =
     _allocate_berry_curvature_workspace(tb)
 
 function _rotate_from_band_basis!(
@@ -220,10 +220,11 @@ end
 
 function _prepare_lvts_workspace!(
         workspace::_BerryCurvatureWorkspace,
+        observable::BerryCurvature,
         intermediates,
         kpoint_index::Integer,
-        fermi_energy::Real,
     )
+    fermi_energy = observable.fermi_energy
     eigenvalues = view(intermediates.eigenvalues, :, kpoint_index)
     eigenvectors = view(intermediates.eigenvectors, :, :, kpoint_index)
     for band_index in eachindex(eigenvalues)
@@ -397,9 +398,7 @@ function _occupied_berry_curvature!(
 
     for kpoint_index in 1:number_kpoints
         _prepare_berry_workspace!(workspace, intermediates, kpoint_index)
-        _prepare_lvts_workspace!(
-            workspace, intermediates, kpoint_index, observable.fermi_energy
-        )
+        _prepare_lvts_workspace!(workspace, observable, intermediates, kpoint_index)
         connection_wannier = view(
             intermediates.primitive_values.berry_connection, :, :, :, kpoint_index
         )

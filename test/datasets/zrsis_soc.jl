@@ -109,9 +109,9 @@ end
     @test isapprox(frozen_eigenvalue_defect(model, tb_sawf), mesh_validation[1, 4]; rtol = 1.0e-4)
 
     bands = Dict(
-        "reconstructed" => interpolate(tb_recon, points, BandEnergy()).band_energy,
-        "raw_sawf" => interpolate(tb_raw, points, BandEnergy()).band_energy,
-        "sawf" => interpolate(tb_sawf, points, BandEnergy()).band_energy,
+        "reconstructed" => interpolate(tb_recon, BandEnergy(), points).band_energy,
+        "raw_sawf" => interpolate(tb_raw, BandEnergy(), points).band_energy,
+        "sawf" => interpolate(tb_sawf, BandEnergy(), points).band_energy,
     )
     for (key, E) in bands
         @test maximum(abs, E - reference_bands[key]) < 1.0e-8

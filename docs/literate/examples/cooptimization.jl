@@ -126,8 +126,8 @@ tb_up_projection = TightBindingModel(model_up)
 tb_dn_projection = TightBindingModel(model_dn)
 
 # then interpolate eigenvalues
-E_up_projonly = interpolate(tb_up_projection, kpoints, BandEnergy()).band_energy
-E_dn_projonly = interpolate(tb_dn_projection, kpoints, BandEnergy()).band_energy
+E_up_projonly = interpolate(tb_up_projection, BandEnergy(), kpoints).band_energy
+E_dn_projonly = interpolate(tb_dn_projection, BandEnergy(), kpoints).band_energy
 
 # and plot the spin-up bands compared with QE
 fig, ax, plt = Wannier.get_bandplot(
@@ -200,7 +200,7 @@ U_up_mlwf = localize(model_up; show_every = 100);
 model_up_mlwf = deepcopy(model_up)
 model_up_mlwf.gauges .= U_up_mlwf
 tb_up_mlwf = TightBindingModel(model_up_mlwf)
-E_up_mlwf = interpolate(tb_up_mlwf, kpoints, BandEnergy()).band_energy
+E_up_mlwf = interpolate(tb_up_mlwf, BandEnergy(), kpoints).band_energy
 
 # Now the MLWF bands are very accurate, much better than projection-only
 fig, ax, plt = Wannier.get_bandplot(
@@ -217,7 +217,7 @@ U_dn_mlwf = localize(model_dn; show_every = 100);
 model_dn_mlwf = deepcopy(model_dn)
 model_dn_mlwf.gauges .= U_dn_mlwf
 tb_dn_mlwf = TightBindingModel(model_dn_mlwf)
-E_dn_mlwf = interpolate(tb_dn_mlwf, kpoints, BandEnergy()).band_energy
+E_dn_mlwf = interpolate(tb_dn_mlwf, BandEnergy(), kpoints).band_energy
 fig, ax, plt = Wannier.get_bandplot(
     kpath, qe.eigenvalues_dn, E_dn_mlwf;
     kwargs1 = (label = "QE",),
@@ -351,8 +351,8 @@ model_dn_cooptimized = deepcopy(model_dn)
 model_dn_cooptimized.gauges .= U_dn
 tb_up = TightBindingModel(model_up_cooptimized)
 tb_dn = TightBindingModel(model_dn_cooptimized)
-E_up = interpolate(tb_up, kpoints, BandEnergy()).band_energy;
-E_dn = interpolate(tb_dn, kpoints, BandEnergy()).band_energy;
+E_up = interpolate(tb_up, BandEnergy(), kpoints).band_energy;
+E_dn = interpolate(tb_dn, BandEnergy(), kpoints).band_energy;
 
 # and compare the up bands against QE
 fig, ax, plt = Wannier.get_bandplot(

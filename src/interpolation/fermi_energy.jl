@@ -258,7 +258,7 @@ function _interpolated_band_energy(
         tb::TightBindingModel,
         kpoints::AbstractVector,
     )
-    energy = interpolate(tb, kpoints, BandEnergy()).band_energy
+    energy = interpolate(tb, BandEnergy(), kpoints).band_energy
     return [collect(view(energy, :, kpoint_index)) for kpoint_index in axes(energy, 2)]
 end
 

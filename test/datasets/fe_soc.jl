@@ -69,7 +69,7 @@ end
     end
     rms = readdlm(joinpath(reference_dir, "bands", "rms.csv"), ','; skipstart = 1)
     for (name, tb) in (("reconstructed_mlwf", tb_recon), ("sawf_raw", tb_raw), ("sawf_closed", tb_sawf))
-        E = interpolate(tb, points, BandEnergy()).band_energy
+        E = interpolate(tb, BandEnergy(), points).band_energy
         reference = readdlm(joinpath(reference_dir, "bands", "$name.csv"), ','; skipstart = 1)
         @test maximum(abs, E - permutedims(reference[:, 6:end])) < 1.0e-8
         for cutoff in (paper["wannier"]["fermi_energy_eV"], paper["wannier"]["frozen_max_eV"])
@@ -90,11 +90,11 @@ end
     symops = sm.constraint.wannier_symmetry.symops
 
     function defects(tb)
-        source = interpolate(tb, kpoints, observable).berry_curvature
+        source = interpolate(tb, observable, kpoints).berry_curvature
         absolute = Float64[]
         scale = Float64[]
         for op in symops
-            target = interpolate(tb, [Wannier.rotate_kpoint(k, op) for k in kpoints], observable).berry_curvature
+            target = interpolate(tb, observable, [Wannier.rotate_kpoint(k, op) for k in kpoints]).berry_curvature
             R = real.(lattice * op.W * inv(lattice))
             parity = op.time_reversal ? -1.0 : 1.0
             for ik in eachindex(kpoints)

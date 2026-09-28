@@ -36,8 +36,8 @@ requirements(::SpinExpectation) = _ObservableRequirements(
 )
 
 function _allocate_observable_result(
-        observable::SpinExpectation,
         tb::TightBindingModel,
+        observable::SpinExpectation,
         number_kpoints::Integer,
     )
     T = typeof(real(zero(eltype(tb.operators.spin.coefficients))))

@@ -33,7 +33,7 @@ end
 function frozen_eigenvalue_defect(model::Model, tb::TightBindingModel)
     n_wannier(tb) == n_wannier(model) ||
         throw(DimensionMismatch("tight-binding model and model have different numbers of Wannier functions"))
-    energies = interpolate(tb, kpoints(model), BandEnergy()).band_energy
+    energies = interpolate(tb, BandEnergy(), kpoints(model)).band_energy
     return _frozen_eigenvalue_defect(model, energies)
 end
 

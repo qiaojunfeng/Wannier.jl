@@ -13,7 +13,7 @@ tb = TightBindingModel(
     real_space = MinimumDistance(),
 )
 
-result = interpolate(tb, kpoints, BandEnergy())
+result = interpolate(tb, BandEnergy(), kpoints)
 result.band_energy
 ```
 
@@ -30,7 +30,7 @@ evaluation:
 |:-----|:----------|
 | Construct from a Wannier model | `TightBindingModel(model; operators, real_space, symmetry)` |
 | Construct from Wannier90 real-space data | `read_w90_hr`, `read_w90_tb`, or `read_w90_tb_chk_spn` |
-| Evaluate one or several observables | `interpolate(tb, kpoints, observable_or_tuple)` |
+| Evaluate one or several observables | `interpolate(tb, observable_or_tuple, kpoints)` |
 | Retain labeled path metadata | `band_structure(tb, kpath)` |
 | Compute a Fermi energy | `compute_fermi_energy(grid_size, tb, ...)` |
 
@@ -52,8 +52,8 @@ Several observables can be requested together:
 ```julia
 result = interpolate(
     tb,
-    kpoints,
     (BandEnergy(), BandVelocity()),
+    kpoints,
 )
 result.band_energy
 result.band_velocity
@@ -247,17 +247,17 @@ returns its projection with shape `n_wannier × n_kpoints`:
 ```julia
 result = interpolate(
     tb,
-    kpoints,
     (
         BandEnergy(),
         SpinExpectation(),
     ),
+    kpoints,
 )
 
 spin_z = interpolate(
     tb,
-    kpoints,
     SpinExpectation([0, 0, 1]),
+    kpoints,
 )
 ```
 
@@ -294,14 +294,14 @@ and returns an antisymmetric Cartesian tensor of shape `3 × 3 × n_kpoints` in
 ```julia
 occupied = interpolate(
     tb,
-    kpoints,
     BerryCurvature(fermi_energy),
+    kpoints,
 )
 
 by_band = interpolate(
     tb,
-    kpoints,
     BerryCurvature(; formulation = WYSV06BandResolved()),
+    kpoints,
 )
 ```
 
@@ -328,8 +328,8 @@ tb = TightBindingModel(
 
 result = interpolate(
     tb,
-    kpoints,
     OrbitalMagnetization(fermi_energy),
+    kpoints,
 )
 ```
 

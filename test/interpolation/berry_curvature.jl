@@ -33,11 +33,11 @@
     )
     combined = interpolate(
         tb,
-        kpoints,
         (
             BandEnergy(),
             BerryCurvature(win["fermi_energy"]; formulation = WYSV06()),
         ),
+        kpoints,
     )
     @test all(
         isapprox(
@@ -49,8 +49,8 @@
 
     band_resolved = interpolate(
         tb,
-        kpoints,
         BerryCurvature(; formulation = WYSV06BandResolved()),
+        kpoints,
     )
     for index in eachindex(kpoints)
         occupation = Int.(
@@ -71,14 +71,14 @@
 
     separate = interpolate(
         tb,
-        kpoints,
         BerryCurvature(win["fermi_energy"]; formulation = WYSV06()),
+        kpoints,
     )
     @test separate.berry_curvature == combined.berry_curvature
     lvts = interpolate(
         tb,
-        kpoints,
         BerryCurvature(win["fermi_energy"]; formulation = LVTS12()),
+        kpoints,
     )
     @test all(
         isapprox(
@@ -88,7 +88,7 @@
             for index in eachindex(kpoints)
     )
     default_formulation = interpolate(
-        tb, kpoints, BerryCurvature(win["fermi_energy"])
+        tb, BerryCurvature(win["fermi_energy"]), kpoints
     )
     @test default_formulation.berry_curvature == lvts.berry_curvature
     @test_throws ArgumentError BerryCurvature(

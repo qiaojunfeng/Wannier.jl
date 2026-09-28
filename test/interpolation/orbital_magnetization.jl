@@ -36,8 +36,8 @@
     )
     result = interpolate(
         tb,
-        kpoints,
         OrbitalMagnetization(win["fermi_energy"]),
+        kpoints,
     )
     @test all(
         isapprox(
@@ -49,12 +49,12 @@
 
     combined = interpolate(
         tb,
-        kpoints,
         (
             BandEnergy(),
             BerryCurvature(win["fermi_energy"]),
             OrbitalMagnetization(win["fermi_energy"]),
         ),
+        kpoints,
     )
     @test combined.orbital_magnetization == result.orbital_magnetization
 end

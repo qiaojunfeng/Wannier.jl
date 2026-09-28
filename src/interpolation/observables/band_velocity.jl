@@ -18,8 +18,8 @@ requirements(::BandVelocity) = _ObservableRequirements(
 )
 
 function _allocate_observable_result(
-        ::BandVelocity,
         tb::TightBindingModel,
+        ::BandVelocity,
         number_kpoints::Integer,
     )
     T = typeof(real(zero(eltype(tb.operators.hamiltonian.coefficients))))

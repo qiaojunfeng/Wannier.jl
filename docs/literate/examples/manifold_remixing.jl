@@ -155,15 +155,15 @@ kpoints = Wannier.kpoints(kpath)
 
 # the valence + conduction,
 tb = TightBindingModel(model)
-E = interpolate(tb, kpoints, BandEnergy()).band_energy
+E = interpolate(tb, BandEnergy(), kpoints).band_energy
 
 # the valence,
 tb_v = TightBindingModel(model_v)
-Ev = interpolate(tb_v, kpoints, BandEnergy()).band_energy
+Ev = interpolate(tb_v, BandEnergy(), kpoints).band_energy
 
 # the conduction,
 tb_c = TightBindingModel(model_c)
-Ec = interpolate(tb_c, kpoints, BandEnergy()).band_energy
+Ec = interpolate(tb_c, BandEnergy(), kpoints).band_energy
 
 # compare valence vs total,
 fig, ax, plt = Wannier.get_bandplot(

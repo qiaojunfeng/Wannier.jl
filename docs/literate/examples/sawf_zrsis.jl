@@ -165,9 +165,9 @@ paper = TOML.parsefile(joinpath(reference_dir, "paper_config.toml"))
 E_F = paper["bands"]["fermi_energy_eV"]
 excluded = length(paper["wannier"]["excluded_bands"])
 bands = (;
-    reconstructed = interpolate(tb_recon, points, BandEnergy()).band_energy,
-    raw_sawf = interpolate(tb_raw, points, BandEnergy()).band_energy,
-    sawf = interpolate(tb_sawf, points, BandEnergy()).band_energy,
+    reconstructed = interpolate(tb_recon, BandEnergy(), points).band_energy,
+    raw_sawf = interpolate(tb_raw, BandEnergy(), points).band_energy,
+    sawf = interpolate(tb_sawf, BandEnergy(), points).band_energy,
 )
 # the direct MLWF bands, from the published table
 table, header = readdlm(joinpath(reference_dir, "bands.csv"), ','; header = true)

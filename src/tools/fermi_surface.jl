@@ -43,7 +43,7 @@ function fermisurf(
     # kpoints are in fractional coordinates
     kpoints = Wannier.get_kpoints(nks; endpoint = true)
 
-    eigenvalues = interpolate(tb, kpoints, BandEnergy()).band_energy
+    eigenvalues = interpolate(tb, BandEnergy(), kpoints).band_energy
 
     # kpoints = reshape(kpoints, 3, n_kz, n_ky, n_kx)
     # E = reshape(E, nwann, n_kz, n_ky, n_kx)

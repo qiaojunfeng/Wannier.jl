@@ -259,10 +259,10 @@ function _minimum_distance_selection(
 end
 
 function _real_space_selection(
-        scheme::WignerSeitz,
         lattice,
         grid_size,
-        fractional_centers;
+        fractional_centers,
+        scheme::WignerSeitz;
         atol = scheme.atol,
         max_cell = scheme.max_cell,
     )
@@ -270,10 +270,10 @@ function _real_space_selection(
 end
 
 function _real_space_selection(
-        scheme::MinimumDistance,
         lattice,
         grid_size,
-        fractional_centers;
+        fractional_centers,
+        scheme::MinimumDistance;
         atol = scheme.atol,
         max_cell = scheme.max_cell,
     )

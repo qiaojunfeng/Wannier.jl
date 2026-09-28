@@ -142,9 +142,9 @@ size(E_dft)
 
 #
 bands = (;
-    reconstructed_mlwf = interpolate(tb_recon, points, BandEnergy()).band_energy,
-    sawf_raw = interpolate(tb_raw, points, BandEnergy()).band_energy,
-    sawf_closed = interpolate(tb_sawf, points, BandEnergy()).band_energy,
+    reconstructed_mlwf = interpolate(tb_recon, BandEnergy(), points).band_energy,
+    sawf_raw = interpolate(tb_raw, BandEnergy(), points).band_energy,
+    sawf_closed = interpolate(tb_sawf, BandEnergy(), points).band_energy,
 )
 excluded = length(paper["bands"]["excluded_bands"])
 function rms_meV(E, cutoff)
@@ -179,11 +179,11 @@ lattice = real_lattice(model)
 cartesian_rotation(op) = real.(lattice * op.W * inv(lattice))
 
 function covariance_defects(tb, kpoints)
-    source = interpolate(tb, kpoints, observable).berry_curvature
+    source = interpolate(tb, observable, kpoints).berry_curvature
     absolute = Float64[]
     scale = Float64[]
     for op in sm.constraint.wannier_symmetry.symops
-        target = interpolate(tb, [Wannier.rotate_kpoint(k, op) for k in kpoints], observable).berry_curvature
+        target = interpolate(tb, observable, [Wannier.rotate_kpoint(k, op) for k in kpoints]).berry_curvature
         R = cartesian_rotation(op)
         parity = op.time_reversal ? -1.0 : 1.0
         for ik in eachindex(kpoints)
@@ -236,8 +236,8 @@ R_worst = cartesian_rotation(worst)
 parity_worst = worst.time_reversal ? -1.0 : 1.0
 rotated_kpoints = [Wannier.rotate_kpoint(k, worst) for k in slice_kpoints]
 slices = map((; reconstructed_mlwf = tb_recon, sawf_raw = tb_raw, sawf_closed = tb_sawf)) do tb
-    source = interpolate(tb, slice_kpoints, observable).berry_curvature
-    target = interpolate(tb, rotated_kpoints, observable).berry_curvature
+    source = interpolate(tb, observable, slice_kpoints).berry_curvature
+    target = interpolate(tb, observable, rotated_kpoints).berry_curvature
     axial = [Wannier.antisymmetrictensor_to_axialvector(source[:, :, i]) for i in eachindex(slice_kpoints)]
     defect = [norm(target[:, :, i] - parity_worst .* R_worst * source[:, :, i] * R_worst') for i in eachindex(slice_kpoints)]
     (; axial, defect)

@@ -13,10 +13,10 @@ module BenchInterpolation
     minimum_distance_model = InterpolationModel(model; real_space = MinimumDistance())
 
     # Warm up the complete public path before BenchmarkTools measures it.
-    interpolate(wigner_seitz_model, kpoints, BandEnergy())
-    interpolate(minimum_distance_model, kpoints, BandEnergy())
+    interpolate(wigner_seitz_model, BandEnergy(), kpoints)
+    interpolate(minimum_distance_model, BandEnergy(), kpoints)
     interpolate(
-        minimum_distance_model, kpoints, (BandEnergy(), BandVelocity())
+        minimum_distance_model, (BandEnergy(), BandVelocity()), kpoints
     )
 
     path_kpoints = [
@@ -25,26 +25,26 @@ module BenchInterpolation
     dense_kpoints = [
         Vec3(i / 32, j / 32, k / 32) for k in 0:31 for j in 0:31 for i in 0:31
     ]
-    interpolate(minimum_distance_model, path_kpoints, BandEnergy())
-    interpolate(minimum_distance_model, dense_kpoints, BandEnergy())
+    interpolate(minimum_distance_model, BandEnergy(), path_kpoints)
+    interpolate(minimum_distance_model, BandEnergy(), dense_kpoints)
 
     SUITE["band energy"]["Wigner-Seitz"] =
-        @benchmarkable interpolate($wigner_seitz_model, $kpoints, BandEnergy())
+        @benchmarkable interpolate($wigner_seitz_model, BandEnergy(), $kpoints)
     SUITE["band energy"]["minimum distance"] =
-        @benchmarkable interpolate($minimum_distance_model, $kpoints, BandEnergy())
+        @benchmarkable interpolate($minimum_distance_model, BandEnergy(), $kpoints)
     SUITE["band energy"]["path 256 minimum distance"] =
-        @benchmarkable interpolate($minimum_distance_model, $path_kpoints, BandEnergy())
+        @benchmarkable interpolate($minimum_distance_model, BandEnergy(), $path_kpoints)
     SUITE["band energy"]["dense 32^3 minimum distance"] =
-        @benchmarkable interpolate($minimum_distance_model, $dense_kpoints, BandEnergy())
+        @benchmarkable interpolate($minimum_distance_model, BandEnergy(), $dense_kpoints)
 
     SUITE["band energy and velocity"]["combined"] = @benchmarkable interpolate(
         $minimum_distance_model,
-        $kpoints,
         (BandEnergy(), BandVelocity()),
+        $kpoints,
     )
     SUITE["band energy and velocity"]["separate"] = @benchmarkable begin
-        interpolate($minimum_distance_model, $kpoints, BandEnergy())
-        interpolate($minimum_distance_model, $kpoints, BandVelocity())
+        interpolate($minimum_distance_model, BandEnergy(), $kpoints)
+        interpolate($minimum_distance_model, BandVelocity(), $kpoints)
     end
 
     stage_plan = Wannier._plan_interpolation(
@@ -95,14 +95,14 @@ module BenchInterpolation
         BerryCurvature(fe_fermi_energy),
         SpinExpectation(),
     )
-    interpolate(fe_model, fe_kpoints, fe_observables)
+    interpolate(fe_model, fe_observables, fe_kpoints)
 
     SUITE["energy, Berry curvature, and spin"]["combined"] =
-        @benchmarkable interpolate($fe_model, $fe_kpoints, $fe_observables)
+        @benchmarkable interpolate($fe_model, $fe_observables, $fe_kpoints)
     SUITE["energy, Berry curvature, and spin"]["separate"] = @benchmarkable begin
-        interpolate($fe_model, $fe_kpoints, BandEnergy())
-        interpolate($fe_model, $fe_kpoints, BerryCurvature($fe_fermi_energy))
-        interpolate($fe_model, $fe_kpoints, SpinExpectation())
+        interpolate($fe_model, BandEnergy(), $fe_kpoints)
+        interpolate($fe_model, BerryCurvature($fe_fermi_energy), $fe_kpoints)
+        interpolate($fe_model, SpinExpectation(), $fe_kpoints)
     end
 
 end  # module

@@ -153,7 +153,7 @@ function tight_binding_symmetry_data(
     kpts = get_kpoints(kgrid)
     kstencil = generate_kspace_stencil(reciprocal_lattice(lattice), kgrid, kpts)
     nk = length(kpts)
-    C, E = _tb_bloch_states(tb, kpts, bands)
+    C, E = _tb_bloch_states(tb, bands, kpts)
     nbands = length(bands)
     n = n_wannier(tb)
 
@@ -220,7 +220,7 @@ function tight_binding_symmetry_data(
     for (iki, k) in enumerate(kpts_ibz), (ib, b) in enumerate(bvecs)
         ikpb = findfirst(isequivalent(k + b), kpts)
         isnothing(ikpb) && error("k + b is not on the mesh")
-        M_ibz[:, :, ib, iki] .= C[ibz2fbz[iki]]' * _tb_shift_matrix(tb, k, b, position) * Csym[ikpb]
+        M_ibz[:, :, ib, iki] .= C[ibz2fbz[iki]]' * _tb_shift_matrix(tb, position, k, b) * Csym[ikpb]
     end
 
     # IBZ projections

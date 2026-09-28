@@ -39,7 +39,7 @@ tol_εF = 5.0e-3  # convergence tolerance for Fermi energy in eV
 # which is actually a uniformlly-spaced grid on input, but the [`AdaptiveKgrid`](@ref)
 # data structure allows it to be iteratively refined on selected kpoints later on.
 kpoints = get_kpoints(kgrid)
-energy = interpolate(tb, kpoints, BandEnergy()).band_energy
+energy = interpolate(tb, BandEnergy(), kpoints).band_energy
 eigenvalues = collect.(eachcol(energy))
 adpt_kgrid = Wannier.AdaptiveKgrid(kpoints, eigenvalues)
 

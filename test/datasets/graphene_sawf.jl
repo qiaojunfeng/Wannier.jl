@@ -93,7 +93,7 @@ end
     tb_raw = TightBindingModel(sm.model, gauges.sawf)
     tb_sawf = TightBindingModel(sm, gauges.sawf_ibz; atol = 1.0e-6)
     @test n_Rvectors(tb_sawf) > n_Rvectors(tb_raw)
-    bands(tb) = interpolate(tb, points, BandEnergy()).band_energy
+    bands(tb) = interpolate(tb, BandEnergy(), points).band_energy
     gap(E) = E[5, iK] - E[4, iK]
 
     E_direct, E_recon, E_raw, E_sawf = bands(tb_direct), bands(tb_recon), bands(tb_raw), bands(tb_sawf)

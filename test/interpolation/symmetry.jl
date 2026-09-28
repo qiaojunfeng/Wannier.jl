@@ -483,7 +483,7 @@
     # same scheme-assigned weight, and the closed Fourier sum still equals the
     # independent query projector.
     selection = Wannier._real_space_selection(
-        MinimumDistance(), real_lattice(model), (1, 1, 1), centers
+        real_lattice(model), (1, 1, 1), centers, MinimumDistance()
     )
     quotient_matrix = randn(ComplexF64, number_wannier, number_wannier)
     quotient_matrix = (quotient_matrix + quotient_matrix') / 2

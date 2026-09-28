@@ -137,7 +137,7 @@ The external seam stays small:
 ```julia
 tb = TightBindingModel(model; real_space = MinimumDistance())
 result = interpolate(
-    tb, kpoints, (BandEnergy(), BandVelocity())
+    tb, (BandEnergy(), BandVelocity()), kpoints
 )
 ```
 

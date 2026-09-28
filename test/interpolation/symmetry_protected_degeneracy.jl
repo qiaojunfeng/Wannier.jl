@@ -131,8 +131,8 @@
     )
     graphene_like_energies = interpolate(
         graphene_like_interpolation,
-        [k_corner, k_corner + Vec3(1.0e-3, -2.0e-3, 0.0)],
         BandEnergy(),
+        [k_corner, k_corner + Vec3(1.0e-3, -2.0e-3, 0.0)],
     ).band_energy
     @test abs(graphene_like_energies[2, 1] - graphene_like_energies[1, 1]) < 1.0e-13
     @test abs(graphene_like_energies[2, 2] - graphene_like_energies[1, 2]) > 1.0e-3
@@ -157,12 +157,12 @@
         Vec3(i / 2, j / 2, k / 2) for k in 0:1 for j in 0:1 for i in 0:1
     ]
     kramers_energies = interpolate(
-        spinful_interpolation, time_reversal_invariant_momenta, BandEnergy()
+        spinful_interpolation, BandEnergy(), time_reversal_invariant_momenta
     ).band_energy
     @test maximum(abs, diff(kramers_energies; dims = 1)) < 2.0e-13
 
     generic_energies = interpolate(
-        spinful_interpolation, [Vec3(0.13, 0.21, 0.17)], BandEnergy()
+        spinful_interpolation, BandEnergy(), [Vec3(0.13, 0.21, 0.17)]
     ).band_energy
     @test abs(generic_energies[2, 1] - generic_energies[1, 1]) > 0.05
     @test Wannier._symmetry_covariance_residual(

@@ -26,8 +26,8 @@
     )
     combined = interpolate(
         tb,
-        kpoints,
         (BandEnergy(), SpinExpectation([0.0, 0.0, 1.0]; truncate = true)),
+        kpoints,
     )
     plan = Wannier._plan_interpolation(
         tb,
@@ -43,14 +43,14 @@
     )
     @test all(isapprox.(combined.spin_expectation, ref_dat.extras; atol = 5.0e-5))
 
-    components = interpolate(tb, kpoints, SpinExpectation())
+    components = interpolate(tb, SpinExpectation(), kpoints)
     projected = interpolate(
-        tb, kpoints, SpinExpectation([0.0, 0.0, 1.0])
+        tb, SpinExpectation([0.0, 0.0, 1.0]), kpoints
     )
     @test view(components.spin_expectation, 3, :, :) ≈ projected.spin_expectation
 
     separate = interpolate(
-        tb, kpoints, SpinExpectation([0.0, 0.0, 1.0]; truncate = true)
+        tb, SpinExpectation([0.0, 0.0, 1.0]; truncate = true), kpoints
     )
     @test separate.spin_expectation == combined.spin_expectation
     @test_throws ArgumentError SpinExpectation([0.0, 0.0])
