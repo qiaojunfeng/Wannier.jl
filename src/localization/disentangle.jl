@@ -2,61 +2,109 @@ using LinearAlgebra
 using Optim: Optim
 
 """
-    get_frozen_states(E, dis_froz_max, dis_froz_min)
+    disentanglement_states(eigenvalues, projectability = nothing;
+        dis_win_min = -Inf, dis_win_max = Inf, dis_froz_min = -Inf, dis_froz_max = nothing,
+        dis_proj_min = nothing, dis_proj_max = nothing, atol_degeneracy = nothing,
+        frozen_states = nothing) -> (frozen_states, included_states)
 
-Generate a `BitMatrix` of frozen bands by checking the two frozen windows.
+Select the frozen and included states of disentanglement, as `wannier90.x`
+does; the keywords are the Wannier90 parameters of the same name.
 
-# Arguments
-- `E`: the energy eigenvalues, `n_bands × n_kpoints` matrix
-- `dis_froz_max`: the upper bound of the frozen window
-- `dis_froz_min`: the lower bound of the frozen window
+The included states lie inside the outer window `dis_win_min`/`dis_win_max`,
+the frozen states inside the inner window `dis_froz_min`/`dis_froz_max` (none
+without `dis_froz_max`). Projectability refines both, each threshold on its
+own: with `dis_proj_max`, a state of the outer window is frozen when its
+projectability is at least `dis_proj_max` or it lies in the inner window; with
+`dis_proj_min`, a state of the outer window is included only when it is frozen
+or its projectability is at least `dis_proj_min`, so states can be excluded in
+the middle of a band manifold.
 
-!!! note
+`projectability` is the `n_bands × n_kpoints` total projectability
+``\\sum_n |A_{mn\\mathbf{k}}|^2``, e.g. [`total_projectability`](@ref) of the raw
+projections; it is only read with a `dis_proj_*` threshold. A given
+`frozen_states` mask replaces the frozen selection. With `atol_degeneracy`, a
+frozen state freezes every state degenerate with it within `atol_degeneracy`,
+so the frozen set never splits a degenerate group.
 
-    The `dis_froz_max` and `dis_froz_min` work similarly as `Wannier90`.
+`eigenvalues` must be sorted at each kpoint.
 """
-function get_frozen_states(E::AbstractMatrix, dis_froz_max, dis_froz_min = -Inf)
-    return BitMatrix((E .>= dis_froz_min) .& (E .<= dis_froz_max))
-end
-
-#TODO I don't think this works; degen not defined
-"""
-    set_frozen_degen!(frozen_states, E, atol=1e-4)
-
-Freeze bands which are degenerate with the `frozen_states`.
-
-In some cases, we might want to freeze the whole set of degenerated eigen vectors.
-
-# Arguments
-- `frozen_states`: the `BitMatrix` of frozen bands, `n_bands × n_kpoints`
-- `E`: the energy eigenvalues, `n_bands × n_kpoints` matrix
-- `atol`: the tolerance of degeneracy
-"""
-function set_frozen_degen!(
-        frozen_states::AbstractMatrix{Bool}, E::AbstractMatrix, atol::T = 1.0e-4
-    ) where {T <: Real}
-    nbands, n_kpts = size(E)
-    atol <= 0 && error("atol must be positive")
-
-    for ik in 1:n_kpts
-        frozen_k = view(frozen_states, :, ik)
-
-        # if cluster of eigenvalues and count(frozen_k) > 0, take them all
-        if degen && count(frozen_k) > 0
-            ib = findlast(frozen_k)
-
-            while ib < nbands
-                if E[ib + 1, ik] < E[ib, ik] + atol
-                    ib += 1
-                    frozen_k[ib] = true
-                else
-                    break
-                end
-            end
-        end
+function disentanglement_states(
+        eigenvalues::AbstractMatrix, projectability = nothing;
+        dis_win_min::Real = -Inf, dis_win_max::Real = Inf,
+        dis_froz_min::Real = -Inf, dis_froz_max::Union{Nothing, Real} = nothing,
+        dis_proj_min::Union{Nothing, Real} = nothing,
+        dis_proj_max::Union{Nothing, Real} = nothing,
+        atol_degeneracy::Union{Nothing, Real} = nothing,
+        frozen_states::Union{Nothing, AbstractMatrix{Bool}} = nothing,
+    )
+    window = _energy_window(eigenvalues, dis_win_min, dis_win_max)
+    frozen_energy = if isnothing(dis_froz_max)
+        falses(size(eigenvalues))
+    else
+        _energy_window(eigenvalues, dis_froz_min, dis_froz_max)
+    end
+    if !isnothing(dis_proj_min) || !isnothing(dis_proj_max)
+        _check_projectability(projectability, eigenvalues, dis_proj_min, dis_proj_max)
     end
 
-    return nothing
+    frozen = if !isnothing(frozen_states)
+        size(frozen_states) == size(eigenvalues) ||
+            throw(DimensionMismatch("frozen_states and eigenvalues have different sizes"))
+        BitMatrix(frozen_states)
+    elseif isnothing(dis_proj_max)
+        frozen_energy
+    else
+        window .& ((projectability .>= dis_proj_max) .| frozen_energy)
+    end
+    isnothing(atol_degeneracy) || _freeze_degenerate!(frozen, eigenvalues, atol_degeneracy)
+
+    included = if isnothing(dis_proj_min)
+        window
+    else
+        window .& (frozen .| (projectability .>= dis_proj_min))
+    end
+    return BitMatrix(frozen), BitMatrix(included)
+end
+
+_energy_window(eigenvalues, emin, emax) = BitMatrix((eigenvalues .>= emin) .& (eigenvalues .<= emax))
+
+function _check_projectability(projectability, eigenvalues, dis_proj_min, dis_proj_max)
+    for p in (dis_proj_min, dis_proj_max)
+        isnothing(p) || 0 <= p <= 1 ||
+            throw(ArgumentError("projectability thresholds must lie in [0, 1], got $p"))
+    end
+    isnothing(dis_proj_min) || isnothing(dis_proj_max) || dis_proj_min <= dis_proj_max ||
+        throw(ArgumentError("need dis_proj_min ≤ dis_proj_max, got $dis_proj_min, $dis_proj_max"))
+    isnothing(projectability) &&
+        throw(ArgumentError("a dis_proj_* threshold needs the projectability of the states"))
+    size(projectability) == size(eigenvalues) ||
+        throw(DimensionMismatch("projectability and eigenvalues have different sizes"))
+    # as Wannier90, which needs normalized projections, e.g. pseudo-atomic ones
+    all(p -> -1.0e-6 <= p <= 1 + 1.0e-6, projectability) || throw(
+        ArgumentError(
+            "projectability outside [0, 1] (range $(extrema(projectability))): " *
+                "projectability selection needs normalized projections",
+        ),
+    )
+    return
+end
+
+# Extend `frozen` to whole degenerate groups: at each kpoint the sorted
+# eigenvalues split into groups whose consecutive gaps are below `atol`, and a
+# group with one frozen state is frozen entirely.
+function _freeze_degenerate!(frozen::AbstractMatrix{Bool}, eigenvalues::AbstractMatrix, atol::Real)
+    atol > 0 || throw(ArgumentError("atol_degeneracy must be positive, got $atol"))
+    nbands = size(eigenvalues, 1)
+    for ik in axes(eigenvalues, 2)
+        first_band = 1
+        for ib in 1:nbands
+            ib < nbands && eigenvalues[ib + 1, ik] - eigenvalues[ib, ik] < atol && continue
+            group = first_band:ib
+            any(view(frozen, group, ik)) && (frozen[group, ik] .= true)
+            first_band = ib + 1
+        end
+    end
+    return frozen
 end
 
 """
@@ -78,150 +126,6 @@ function check_frozen_states(frozen_states::AbstractMatrix{Bool}, n_wann::Int)
         end
     end
     return
-end
-
-"""
-    set_frozen_win!(model, dis_froz_max, dis_froz_min=-Inf; degen=false, degen_atol=1e-4)
-
-Set frozen bands of the `Model` according to two energy windows.
-
-# Arguments
-- `model`: the `Model` to be set
-- `dis_froz_max`: the upper bound of the frozen window
-- `dis_froz_min`: the lower bound of the frozen window
-
-# Keyword Arguments
-- `degen`: whether to freeze the whole set of degenerated eigen vectors
-- `degen_atol`: the tolerance of degeneracy
-"""
-function set_frozen_win!(
-        model::Model{T},
-        dis_froz_max::T,
-        dis_froz_min::T = -Inf;
-        degen::Bool = false,
-        degen_atol::T = 1.0e-4,
-    ) where {T <: Real}
-    frozen_states = get_frozen_states(model.eigenvalues, dis_froz_max, dis_froz_min)
-
-    if degen
-        set_frozen_degen!(frozen_states, model.eigenvalues, degen_atol)
-    end
-
-    check_frozen_states(frozen_states, n_wannier(model))
-    check_included_states(model.included_states, frozen_states, n_wannier(model))
-
-    model.frozen_states .= frozen_states
-
-    return nothing
-end
-
-"""
-    get_frozen_proj(E, U, dis_proj_max)
-
-Get frozen bands according to band projectability.
-
-# Arguments
-- `E`: the energy eigenvalues, `n_bands × n_kpoints` matrix
-- `U`: the gauge rotation matrices, `n_bands × n_wann × n_kpoints` array
-- `dis_proj_max`: the upper bound projectability.
-    Bands with projectability >= `dis_proj_max` are frozen.
-
-!!! note
-
-    The band projectability for band ``n`` at kpoint ``\\bm{k}`` is calculated by
-    ``p_{n \\bm{k}} = \\sum_{m=1}^{m=n_{wann}} | U_{nm \\bm{k}} |^2``,
-    and usually each element ``p_{n \\bm{k}} \\in [0.0, 1.0]``.
-    In such cases, the `dis_proj_max` is usually set to sth. like `0.9` to
-    freeze high-projectability bands.
-"""
-function get_frozen_proj(
-        E::AbstractMatrix{T},
-        U::AbstractArray{Complex{T}, 3},
-        dis_proj_max::T,
-    ) where {T <: Real}
-    nbands, n_kpts = size(E)
-    frozen_states = falses(nbands, n_kpts)
-
-    for ik in 1:n_kpts
-        Uₖ = view(U, :, :, ik)
-        p = dropdims(real(sum(Uₖ .* conj(Uₖ); dims = 2)); dims = 2)
-        frozen_states[p .>= dis_proj_max, ik] .= true
-    end
-
-    return frozen_states
-end
-
-"""
-    set_frozen_proj!(model, dis_proj_max; degen=false, degen_atol=1e-4)
-
-Set frozen bands of the `Model` according to projectability.
-
-# Arguments
-- `model`: the `Model` to be set
-- `dis_proj_max`: the upper bound projectability.
-    Bands with projectability >= `dis_proj_max` are frozen.
-
-# Keyword Arguments
-- `degen`: whether to freeze the whole set of degenerated eigen vectors
-- `degen_atol`: the tolerance of degeneracy
-"""
-function set_frozen_proj!(
-        model::Model{T}, dis_proj_max::T; degen::Bool = false, degen_atol::T = 1.0e-4
-    ) where {T <: Real}
-    frozen_states = get_frozen_proj(model.eigenvalues, model.gauges, dis_proj_max)
-
-    if degen
-        set_frozen_degen!(frozen_states, model.eigenvalues, degen_atol)
-    end
-
-    check_frozen_states(frozen_states, n_wannier(model))
-    check_included_states(model.included_states, frozen_states, n_wannier(model))
-
-    model.frozen_states .= frozen_states
-
-    return nothing
-end
-
-"""
-    get_included_states(E, dis_win_max, dis_win_min = -Inf)
-
-Generate a `BitMatrix` of the states inside the outer (disentanglement)
-energy window, i.e., the states that may enter the disentangled subspace.
-
-# Arguments
-- `E`: the energy eigenvalues, `n_bands × n_kpoints` matrix
-- `dis_win_max`: the upper bound of the outer window
-- `dis_win_min`: the lower bound of the outer window
-
-!!! note
-
-    The `dis_win_max` and `dis_win_min` work similarly as `Wannier90`.
-"""
-function get_included_states(E::AbstractMatrix, dis_win_max, dis_win_min = -Inf)
-    return BitMatrix((E .>= dis_win_min) .& (E .<= dis_win_max))
-end
-
-"""
-    get_included_proj(E, U, dis_proj_min)
-
-Generate a `BitMatrix` of the states whose projectability is at least
-`dis_proj_min`, i.e., the states that may enter the disentangled subspace.
-Unlike an energy window, this can exclude states in the middle of a band
-manifold, as the `dis_proj_min` of `Wannier90` does.
-
-# Arguments
-- `E`: the energy eigenvalues, `n_bands × n_kpoints` matrix
-- `U`: the gauge rotation matrices, `n_bands × n_wann × n_kpoints` array
-- `dis_proj_min`: the lower bound of the projectability of included states
-
-See [`get_frozen_proj`](@ref) for the definition of the projectability.
-"""
-function get_included_proj(
-        E::AbstractMatrix{T}, U::AbstractArray{Complex{T}, 3}, dis_proj_min::T
-    ) where {T <: Real}
-    size(E) == (size(U, 1), size(U, 3)) ||
-        throw(DimensionMismatch("E and U have different n_bands or n_kpoints"))
-    return BitMatrix(total_projectability(U) .>= dis_proj_min)
 end
 
 """
@@ -262,36 +166,25 @@ function check_included_states(
 end
 
 """
-    set_included_win!(model, dis_win_max, dis_win_min=-Inf)
+    set_disentanglement_states!(model; kwargs...)
 
-Set the included states of the `Model` according to an outer energy window.
-
-# Arguments
-- `model`: the `Model` to be set
-- `dis_win_max`: the upper bound of the outer window
-- `dis_win_min`: the lower bound of the outer window
+Select the frozen and included states of `model` with
+[`disentanglement_states`](@ref), measuring the projectability on
+`model.gauges`, check them, and store both masks. Both masks are set from the
+given parameters; to change one only, pass the other through, e.g.
+`set_disentanglement_states!(model; dis_win_max = 8.0, frozen_states = model.frozen_states)`.
+Nothing is stored when a check fails.
 """
-function set_included_win!(model::Model{T}, dis_win_max::T, dis_win_min::T = -Inf) where {T <: Real}
-    included_states = get_included_states(model.eigenvalues, dis_win_max, dis_win_min)
-    check_included_states(included_states, model.frozen_states, n_wannier(model))
-    model.included_states .= included_states
-    return nothing
-end
-
-"""
-    set_included_proj!(model, dis_proj_min)
-
-Set the included states of the `Model` according to projectability.
-
-# Arguments
-- `model`: the `Model` to be set
-- `dis_proj_min`: the lower bound of the projectability of included states
-"""
-function set_included_proj!(model::Model{T}, dis_proj_min::T) where {T <: Real}
-    included_states = get_included_proj(model.eigenvalues, model.gauges, dis_proj_min)
-    check_included_states(included_states, model.frozen_states, n_wannier(model))
-    model.included_states .= included_states
-    return nothing
+function set_disentanglement_states!(model::Model; kwargs...)
+    frozen, included = disentanglement_states(
+        model.eigenvalues, total_projectability(model.gauges); kwargs...
+    )
+    nw = n_wannier(model)
+    check_frozen_states(frozen, nw)
+    check_included_states(included, frozen, nw)
+    model.frozen_states .= frozen
+    model.included_states .= included
+    return model
 end
 
 """

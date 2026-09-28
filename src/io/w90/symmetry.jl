@@ -129,7 +129,8 @@ function read_w90_ibz(
         frozen_mask
     end
     frozen, included = disentanglement_states(
-        win, eigenvalues_fbz, projectability_fbz; frozen_states = frozen_override
+        eigenvalues_fbz, projectability_fbz;
+        _disentanglement_keywords(win)..., frozen_states = frozen_override,
     )
 
     model = Model(

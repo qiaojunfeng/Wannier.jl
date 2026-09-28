@@ -57,7 +57,7 @@ struct Model{T <: Real}
     `n_bands × n_kpoints` BitMatrix, a superset of `frozen_states`. States
     outside it are excluded from disentanglement, as the Wannier90 outer
     window (`dis_win_min`/`dis_win_max`) or its projectability criterion
-    (`dis_proj_min`) do. See [`get_included_states`](@ref)."""
+    (`dis_proj_min`) do. See [`disentanglement_states`](@ref)."""
     included_states::BitMatrix
 
     # An inner constructor suppresses the default positional one, which would

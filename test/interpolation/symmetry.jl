@@ -22,8 +22,8 @@
         eigenvalues_ibz, [collect(pair) for pair in constraint.fbz2ibz]
     )
     win = read_win(dataset"Si2_hse/Si2.win")
-    frozen = Wannier.get_frozen_states(
-        eigenvalues_fbz, get(win, "dis_froz_max", -Inf)
+    frozen, _ = Wannier.disentanglement_states(
+        eigenvalues_fbz; dis_froz_max = get(win, "dis_froz_max", -Inf)
     )
     model = Wannier.Model(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),

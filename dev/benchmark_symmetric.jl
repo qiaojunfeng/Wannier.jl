@@ -30,7 +30,7 @@ tunf = @elapsed Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)
 Ai = read_amn(joinpath(RERUN_DIR, "$prefix.iamn")).A
 win = read_win(joinpath(RERUN_DIR, "$prefix.win"))
 Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
-frozen = Wannier.get_frozen_bands(Ef, win["dis_froz_max"])
+frozen, _ = Wannier.disentanglement_states(Ef; dis_froz_max = win["dis_froz_max"])
 Af = Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc)
 atom_positions = [p.second for p in win["atoms_frac"]]
 atom_labels = map(x -> string(x.first), win["atoms_frac"])

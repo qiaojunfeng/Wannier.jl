@@ -1,81 +1,26 @@
 export read_w90, write_w90
 
 """
-    disentanglement_states(win, eigenvalues, projectability; frozen_states = nothing)
-        -> (frozen_states, included_states)
-
-Select the frozen and included states of disentanglement from the Wannier90
-parameters `win`, as `wannier90.x` does.
-
-With the default energy selection, the included states lie inside the outer
-window `dis_win_min`/`dis_win_max` and the frozen states inside the inner
-window `dis_froz_min`/`dis_froz_max`. With `dis_froz_proj = true` the
-selection is by projectability, which needs both `dis_proj_min` and
-`dis_proj_max`: inside the outer window, a state is frozen when its
-projectability is at least `dis_proj_max` or it lies in the inner window, and
-included when it is frozen or its projectability is at least `dis_proj_min`,
-so states can be excluded in the middle of a band manifold.
-
-`projectability` is the `n_bands × n_kpoints` total projectability
-``\\sum_n |A_{mn\\mathbf{k}}|^2`` of the raw projections, only read with
-`dis_froz_proj`. A given `frozen_states` mask replaces the frozen selection.
-
-!!! note
-
-    The automatic thresholds of Wannier90 (`dis_proj_auto`, used when
-    `dis_froz_proj` is set without `dis_proj_min`/`dis_proj_max`) are not
-    supported.
+The [`disentanglement_states`](@ref) keywords of the Wannier90 parameters
+`win`. The projectability thresholds only apply with `dis_froz_proj`, which
+needs both of them: the automatic thresholds of Wannier90 (`dis_proj_auto`,
+used when `dis_froz_proj` is set without `dis_proj_min`/`dis_proj_max`) are
+not supported.
 """
-function disentanglement_states(
-        win::AbstractDict, eigenvalues::AbstractMatrix, projectability;
-        frozen_states::Union{Nothing, AbstractMatrix{Bool}} = nothing,
-    )
-    window = get_included_states(
-        eigenvalues, get(win, "dis_win_max", Inf), get(win, "dis_win_min", -Inf)
-    )
-    dis_froz_max = get(win, "dis_froz_max", nothing)
-    frozen_energy = if isnothing(dis_froz_max)
-        falses(size(eigenvalues))
-    else
-        get_frozen_states(eigenvalues, dis_froz_max, get(win, "dis_froz_min", -Inf))
-    end
-    if !get(win, "dis_froz_proj", false)
-        frozen = isnothing(frozen_states) ? frozen_energy : BitMatrix(frozen_states)
-        return frozen, window
-    end
-
-    dis_proj_min = get(win, "dis_proj_min", nothing)
-    dis_proj_max = get(win, "dis_proj_max", nothing)
-    isnothing(dis_proj_min) && isnothing(dis_proj_max) && throw(
+function _disentanglement_keywords(win::AbstractDict)
+    energies = ("dis_win_min", "dis_win_max", "dis_froz_min", "dis_froz_max")
+    keywords = (; (Symbol(key) => win[key] for key in energies if haskey(win, key))...)
+    get(win, "dis_froz_proj", false) || return keywords
+    has_min, has_max = haskey(win, "dis_proj_min"), haskey(win, "dis_proj_max")
+    has_min || has_max || throw(
         ArgumentError(
             "dis_froz_proj without dis_proj_min/dis_proj_max selects the thresholds " *
                 "automatically (dis_proj_auto), which is not supported; set both",
         ),
     )
-    (isnothing(dis_proj_min) || isnothing(dis_proj_max)) &&
+    has_min && has_max ||
         throw(ArgumentError("dis_froz_proj needs both dis_proj_min and dis_proj_max"))
-    0 <= dis_proj_min <= dis_proj_max <= 1 || throw(
-        ArgumentError("need 0 ≤ dis_proj_min ≤ dis_proj_max ≤ 1, got $dis_proj_min, $dis_proj_max")
-    )
-    isnothing(projectability) &&
-        throw(ArgumentError("dis_froz_proj needs the projectability of the states"))
-    size(projectability) == size(eigenvalues) ||
-        throw(DimensionMismatch("projectability and eigenvalues have different sizes"))
-    # as Wannier90, which needs normalized projections, e.g. pseudo-atomic ones
-    all(p -> -1.0e-6 <= p <= 1 + 1.0e-6, projectability) || throw(
-        ArgumentError(
-            "projectability outside [0, 1] (range $(extrema(projectability))): " *
-                "dis_froz_proj needs normalized projections",
-        ),
-    )
-
-    frozen = if isnothing(frozen_states)
-        window .& ((projectability .>= dis_proj_max) .| frozen_energy)
-    else
-        BitMatrix(frozen_states)
-    end
-    included = window .& (frozen .| (projectability .>= dis_proj_min))
-    return BitMatrix(frozen), BitMatrix(included)
+    return (; keywords..., dis_proj_min = win["dis_proj_min"], dis_proj_max = win["dis_proj_max"])
 end
 
 """
@@ -172,7 +117,7 @@ function read_w90(
             total_projectability(read_amn(prefix * ".amn").A)
         end
         frozen_states, included_states = disentanglement_states(
-            win, eigenvalues, projectability
+            eigenvalues, projectability; _disentanglement_keywords(win)...
         )
     else
         frozen_states = falses(nbands, nkpts)

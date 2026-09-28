@@ -252,7 +252,7 @@ end
     @test all(model.included_states)
 
     # Wannier90 (lwindow of the chk) with dis_win_max = 8 eV on the same inputs
-    Wannier.set_included_win!(model, 8.0)
+    Wannier.set_disentanglement_states!(model; dis_win_max = 8.0, frozen_states = model.frozen_states)
     @test vec(count(model.included_states; dims = 1)) == [10, 8, 5, 8, 5, 8, 8, 8, 8]
     @test all(model.included_states .| .!model.frozen_states)
 
@@ -298,13 +298,17 @@ end
     @test_throws DimensionMismatch Wannier.check_included_states(trues(nb, nk - 1), frozen, nw)
 
     # an outer window below the frozen states is rejected, and leaves the model intact
-    @test_throws ArgumentError Wannier.set_included_win!(model, -10.0)
+    @test_throws ArgumentError Wannier.set_disentanglement_states!(
+        model; dis_win_max = -10.0, frozen_states = model.frozen_states
+    )
     @test all(model.included_states)
-    Wannier.set_included_win!(model, 8.0)
-    # frozen states between 8 and 10 eV lie outside the outer window
-    @test_throws ArgumentError Wannier.set_frozen_win!(model, 10.0, 8.01)
+    # frozen states between 8.01 and 10 eV lie outside the outer window
+    @test_throws ArgumentError Wannier.set_disentanglement_states!(
+        model; dis_win_max = 8.0, dis_froz_min = 8.01, dis_froz_max = 10.0
+    )
 
-    # projectability selection
-    included = Wannier.get_included_proj(model.eigenvalues, model.gauges, 0.1)
-    @test included == (Wannier.total_projectability(model.gauges) .>= 0.1)
+    # projectability selection of the included states alone
+    p = Wannier.total_projectability(model.gauges)
+    _, included = Wannier.disentanglement_states(model.eigenvalues, p; dis_proj_min = 0.1)
+    @test included == (p .>= 0.1)
 end

@@ -91,9 +91,11 @@ end
     # 4 bands × 2 kpoints; the outer window drops the top band at k2
     E = [-5.0 -4.0; 0.0 1.0; 3.0 2.0; 6.0 9.0]
     p = [0.95 0.9; 0.1 0.5; 0.6 0.02; 0.3 0.7]
+    states(win, p; kwargs...) =
+        Wannier.disentanglement_states(E, p; Wannier._disentanglement_keywords(win)..., kwargs...)
 
     win = Dict{String, Any}("dis_win_max" => 8.0, "dis_froz_max" => 0.5)
-    frozen, included = Wannier.disentanglement_states(win, E, nothing)
+    frozen, included = states(win, nothing)
     @test frozen == [true true; true false; false false; false false]
     @test included == [true true; true true; true true; true false]
 
@@ -101,29 +103,45 @@ end
     # above dis_proj_min, all inside the outer window; the projectability is
     # ignored without dis_froz_proj
     win_proj = merge(win, Dict("dis_froz_proj" => true, "dis_proj_min" => 0.25, "dis_proj_max" => 0.85))
-    frozen, included = Wannier.disentanglement_states(win_proj, E, p)
+    frozen, included = states(win_proj, p)
     @test frozen == [true true; true false; false false; false false]
     @test included == [true true; true true; true false; true false]
-    @test Wannier.disentanglement_states(win, E, p) == Wannier.disentanglement_states(win, E, nothing)
+    @test states(win, p) == states(win, nothing)
+
+    # each threshold also works on its own
+    frozen, included = Wannier.disentanglement_states(E, p; dis_win_max = 8.0, dis_proj_max = 0.85)
+    @test frozen == [true true; false false; false false; false false]
+    @test included == [true true; true true; true true; true false]
+    frozen, included = Wannier.disentanglement_states(E, p; dis_win_max = 8.0, dis_proj_min = 0.25)
+    @test !any(frozen)
+    @test included == [true true; false true; true false; true false]
 
     # a given frozen mask replaces the selection, and stays included
     given = falses(4, 2)
     given[3, 2] = true
-    frozen, included = Wannier.disentanglement_states(win_proj, E, p; frozen_states = given)
+    frozen, included = states(win_proj, p; frozen_states = given)
     @test frozen == given
     @test included[3, 2]
 
-    @test_throws ArgumentError Wannier.disentanglement_states(
-        Dict("dis_froz_proj" => true), E, p
+    # a frozen state freezes its degenerate partners, above and below
+    Ed = [0.0 0.0; 1.0 1.0; 1.00005 2.0; 3.0 2.00005]
+    frozen, _ = Wannier.disentanglement_states(Ed; dis_froz_max = 1.0, atol_degeneracy = 1.0e-4)
+    @test frozen == [true true; true true; true false; false false]
+    frozen, _ = Wannier.disentanglement_states(
+        Ed; dis_froz_min = 2.00001, dis_froz_max = 3.5, atol_degeneracy = 1.0e-4
     )
-    @test_throws ArgumentError Wannier.disentanglement_states(
-        Dict("dis_froz_proj" => true, "dis_proj_min" => 0.2), E, p
+    @test frozen == [false false; false false; false true; true true]
+    @test_throws ArgumentError Wannier.disentanglement_states(Ed; dis_froz_max = 1.0, atol_degeneracy = 0)
+
+    @test_throws ArgumentError states(Dict("dis_froz_proj" => true), p)
+    @test_throws ArgumentError states(Dict("dis_froz_proj" => true, "dis_proj_min" => 0.2), p)
+    @test_throws ArgumentError states(
+        Dict("dis_froz_proj" => true, "dis_proj_min" => 0.9, "dis_proj_max" => 0.1), p
     )
-    @test_throws ArgumentError Wannier.disentanglement_states(
-        Dict("dis_froz_proj" => true, "dis_proj_min" => 0.9, "dis_proj_max" => 0.1), E, p
-    )
-    @test_throws ArgumentError Wannier.disentanglement_states(win_proj, E, 2 .* p)
-    @test_throws ArgumentError Wannier.disentanglement_states(win_proj, E, nothing)
+    @test_throws ArgumentError states(win_proj, 2 .* p)
+    @test_throws ArgumentError states(win_proj, nothing)
+    @test_throws ArgumentError Wannier.disentanglement_states(E, p; dis_proj_max = 1.5)
+    @test_throws DimensionMismatch Wannier.disentanglement_states(E; frozen_states = falses(3, 2))
 end
 
 @testitem "read_w90 with dis_froz_proj" begin

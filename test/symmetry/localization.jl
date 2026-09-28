@@ -155,7 +155,7 @@ end
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     win = read_win(dataset"Si2_hse/Si2.win")
     Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
-    frozen = Wannier.get_frozen_states(Ef, get(win, "dis_froz_max", -Inf))
+    frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     model = Wannier.Model(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),
         ks, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
@@ -212,7 +212,7 @@ end
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     win = read_win(dataset"Si2_hse/Si2.win")
     Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
-    frozen = Wannier.get_frozen_states(Ef, get(win, "dis_froz_max", -Inf))
+    frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     model = Wannier.Model(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),
         ks, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
@@ -360,7 +360,7 @@ end
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     win = read_win(dataset"Si2_hse/Si2.win")
     Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
-    frozen = Wannier.get_frozen_states(Ef, get(win, "dis_froz_max", -Inf))
+    frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     frozen_ibz = frozen[:, sc.ibz2fbz]
 
     sb = Wannier.schur_basis(sc, frozen_ibz)
@@ -537,7 +537,7 @@ end
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     win = read_win(dataset"Si2_hse/Si2.win")
     Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
-    frozen = Wannier.get_frozen_states(Ef, get(win, "dis_froz_max", -Inf))
+    frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     ws2 = Wannier.SymmetricTransportWorkspace(Ef, frozen, sc)
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     U0 = Wannier.project_covariant(Wannier.lowdin_orthonormalize(Ai), sc)
@@ -653,7 +653,7 @@ end
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     win = read_win(dataset"Si2_hse/Si2.win")
     Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
-    frozen = Wannier.get_frozen_states(Ef, get(win, "dis_froz_max", -Inf))
+    frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     model = Wannier.Model(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),
         ks, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
@@ -786,7 +786,7 @@ end
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     win = read_win(dataset"Si2_hse/Si2.win")
     Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
-    frozen = Wannier.get_frozen_states(Ef, get(win, "dis_froz_max", -Inf))
+    frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     model = Wannier.Model(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),
         ks, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,

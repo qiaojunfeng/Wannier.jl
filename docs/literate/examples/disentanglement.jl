@@ -29,7 +29,7 @@ model = read_w90(dataset"Si2/Si2")
     [`read_w90`](@ref) parses the `win` file and sets the frozen window for the
     `Model` according to its `dis_froz_min` and `dis_froz_max` parameters.
     However, you can also change these parameters by calling the
-    [`set_frozen_win!`](@ref) function.
+    [`set_disentanglement_states!`](@ref) function.
 =#
 
 #=

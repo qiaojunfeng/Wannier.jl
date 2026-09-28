@@ -12,7 +12,7 @@
 
     sm = read_w90_ibz(prefix; centers = fill(Wannier.vec3([0.0, 0.0, 0.0]), paper["wannier"]["num_wann"]))
     model = sm.model
-    model.frozen_states .= Wannier.get_frozen_states(model.eigenvalues, paper["wannier"]["frozen_max_eV"])
+    Wannier.set_disentanglement_states!(model; dis_froz_max = paper["wannier"]["frozen_max_eV"])
 
     read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
     U_recon = read_gauge("reconstructed_mlwf_u.mat")
