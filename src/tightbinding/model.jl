@@ -174,13 +174,14 @@ function Model(
     kstencil = generate_kspace_stencil(reciprocal_lattice(lattice), kgrid, kpts)
     C, E = _tb_bloch_states(tb, bands, kpts)
     n = n_wannier(tb)
-    # overlaps follow the stencil's own neighbor tables: b = k_{kpb} + G - k
-    nb = size(kstencil.kpb_k, 1)
+    # overlaps with the stencil's b-vectors, the same at every kpoint
+    bvecs = get_bvectors(kstencil; fractional = true)
+    nb = length(bvecs)
     nbands = length(bands)
     M = zeros(ComplexF64, nbands, nbands, nb, length(kpts))
     for (ik, k) in enumerate(kpts), ib in 1:nb
         ikpb = kstencil.kpb_k[ib, ik]
-        b = kpts[ikpb] + kstencil.kpb_G[ib, ik] - k
+        b = bvecs[ib]
         M[:, :, ib, ik] .= C[ik]' * _tb_shift_matrix(tb, position, k, b) * C[ikpb]
     end
     T0 = _tb_trial_matrix(projections, n, kpts[1])

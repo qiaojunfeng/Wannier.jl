@@ -45,15 +45,11 @@ function _transform_operator_input(::HamiltonianPosition, model::Model)
     number_kpoints = n_kpoints(model)
     T = eltype(wannier_hamiltonian_overlap)
     values = zeros(T, number_wannier, number_wannier, 3, number_kpoints)
-    reciprocal = reciprocal_lattice(model)
+    # the stencil's b-vectors, the same at every kpoint (see the note on kpoint
+    # coordinate precision in the `KSpaceStencil` docstring)
     for kpoint_index in 1:number_kpoints
-        kpoint = kstencil.kpoints[kpoint_index]
         for neighbor_index in 1:n_bvectors(model)
-            neighbor_kpoint = kstencil.kpb_k[neighbor_index, kpoint_index]
-            reciprocal_shift = kstencil.kpb_G[neighbor_index, kpoint_index]
-            neighbor_vector = reciprocal * (
-                kstencil.kpoints[neighbor_kpoint] + reciprocal_shift - kpoint
-            )
+            neighbor_vector = kstencil.bvectors[neighbor_index]
             weight = kstencil.bweights[neighbor_index]
             matrix = view(
                 wannier_hamiltonian_overlap,
@@ -170,22 +166,15 @@ function _transform_operator_input(
     sample = first(first(operator.uHu))
     T = promote_type(eltype(sample), eltype(model.gauges))
     values = zeros(T, number_wannier, number_wannier, 3, 3, number_kpoints)
-    reciprocal = reciprocal_lattice(model)
     # position of each stencil b-vector in the wannier90 order of the uHu file
     file_position = mapslices(invperm, w90_bvector_order(kstencil); dims = 1)
     for kpoint_index in 1:number_kpoints
-        kpoint = kstencil.kpoints[kpoint_index]
         for second_neighbor in 1:number_neighbors, first_neighbor in 1:number_neighbors
             first_kpoint = kstencil.kpb_k[first_neighbor, kpoint_index]
             second_kpoint = kstencil.kpb_k[second_neighbor, kpoint_index]
-            first_shift = kstencil.kpb_G[first_neighbor, kpoint_index]
-            second_shift = kstencil.kpb_G[second_neighbor, kpoint_index]
-            first_vector = reciprocal * (
-                kstencil.kpoints[first_kpoint] + first_shift - kpoint
-            )
-            second_vector = reciprocal * (
-                kstencil.kpoints[second_kpoint] + second_shift - kpoint
-            )
+            # the stencil's b-vectors, the same at every kpoint
+            first_vector = kstencil.bvectors[first_neighbor]
+            second_vector = kstencil.bvectors[second_neighbor]
             first_gauge = view(model.gauges, :, :, first_kpoint)
             second_gauge = view(model.gauges, :, :, second_kpoint)
             rotated =
