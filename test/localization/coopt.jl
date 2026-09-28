@@ -114,7 +114,7 @@ end
 end
 
 @testitem "ProductLayout is the generic product of its factors" setup = [CooptEnv] begin
-    using Wannier
+    using Wannier, Random
     const Optim = Wannier.Optim
     layout = Wannier.ProductLayout(Wannier.XYLayout(), Wannier.XYLayout())
     x = Wannier.initial_parameters(model, layout)
@@ -140,9 +140,10 @@ end
     up = Wannier._xy_structure(model.up.frozen_states, n_wannier(model.up))
     dn = Wannier._xy_structure(model.dn.frozen_states, n_wannier(model.dn))
     Mxy = Wannier.XYManifold(up, dn)
-    y = x .+ 0.1 .* randn(ComplexF64, length(x))
+    rng = MersenneTwister(1234)
+    y = x .+ 0.1 .* randn(rng, ComplexF64, length(x))
     @test Optim.retract!(M, copy(y)) ≈ Optim.retract!(Mxy, copy(y))
-    g = randn(ComplexF64, length(x))
+    g = randn(rng, ComplexF64, length(x))
     xr = Optim.retract!(M, copy(y))
     @test Optim.project_tangent!(M, copy(g), xr) ≈ Optim.project_tangent!(Mxy, copy(g), xr)
 end

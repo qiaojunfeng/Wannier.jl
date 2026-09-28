@@ -346,7 +346,7 @@ end
 end
 
 @testitem "schur block parametrization" begin
-    using WannierIO, LinearAlgebra
+    using WannierIO, LinearAlgebra, Random
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
@@ -425,8 +425,9 @@ end
 
     # directional FD of the Schur objective (exact chain; tolerance set by
     # FD truncation at this dataset's Im-log conditioning)
+    rng = MersenneTwister(1234)
     for _ in 1:2
-        dx = randn(length(x0))
+        dx = randn(rng, length(x0))
         dx ./= norm(dx)
         ε = 1.0e-4
         fd = (fg!(1.0, nothing, x0 .+ ε .* dx) - fg!(1.0, nothing, x0 .- ε .* dx)) / (2ε)
@@ -768,7 +769,7 @@ end
 end
 
 @testitem "CenteredVariance on SymmetricModel" begin
-    using WannierIO, LinearAlgebra
+    using WannierIO, LinearAlgebra, Random
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
@@ -825,8 +826,9 @@ end
     # directional FD of the penalized transport-path objective (rtol limited by FD
     # truncation at this dataset's near-branch-point Im-log diagonals, which
     # the center penalty amplifies; cf. the 1e-3 of the Schur FD test)
+    rng = MersenneTwister(1234)
     for _ in 1:2
-        dx = randn(ComplexF64, size(x))
+        dx = randn(rng, ComplexF64, size(x))
         dx ./= norm(dx)
         ε = 1.0e-4
         fd = (fg2(1.0, nothing, x .+ ε .* dx) - fg2(1.0, nothing, x .- ε .* dx)) / (2ε)

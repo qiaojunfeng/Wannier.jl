@@ -1,5 +1,5 @@
 @testitem "SpinModel of two SymmetricModels" begin
-    using LinearAlgebra
+    using LinearAlgebra, Random
 
     # two identical symmetry-constrained channels; ⟨u↑|u↓⟩ = 1 at every k
     model_up, sm_up, sc, _ = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
@@ -23,7 +23,8 @@
 
     # move the two channels apart so the coupling term is nonzero
     x0 = Wannier.initial_parameters(spin, layout)
-    x = x0 .+ 0.2 .* randn(length(x0))
+    rng = MersenneTwister(1234)
+    x = x0 .+ 0.2 .* randn(rng, length(x0))
     Wannier.Optim.retract!(Wannier.manifold(spin, layout), x)
     G = zero(x)
     Ω = fg!(1.0, G, x)
@@ -53,7 +54,7 @@
     # directional finite differences of the real Schur parameters
     f = x -> fg!(1.0, nothing, x)
     for _ in 1:3
-        dx = randn(length(x))
+        dx = randn(rng, length(x))
         dx ./= norm(dx)
         ε = 1.0e-5
         fd = (f(x .+ ε .* dx) - f(x .- ε .* dx)) / (2ε)
