@@ -39,11 +39,6 @@ using Printf
 using DelimitedFiles
 using TOML
 
-println(
-    "Wannier.jl ", pkgversion(Wannier), ", WannierIO.jl ", pkgversion(WannierIO),
-    ", Julia ", VERSION
-)
-
 prefix = dataset"Ge4Ru4/Ge4Ru4"
 reference_dir = dataset"Ge4Ru4/reference"
 gauges_dir = dataset"Ge4Ru4/gauges"

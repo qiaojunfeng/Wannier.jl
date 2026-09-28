@@ -31,8 +31,6 @@ using LinearAlgebra
 using Printf
 using DelimitedFiles
 
-println("Wannier.jl ", pkgversion(Wannier), ", WannierIO.jl ", pkgversion(WannierIO), ", Julia ", VERSION)
-
 root = dataset"Bi2Se3_soc"
 reference_dir = joinpath(root, "reference")
 readdir(root)

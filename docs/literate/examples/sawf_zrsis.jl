@@ -44,11 +44,6 @@ using Printf
 using DelimitedFiles
 using TOML
 
-println(
-    "Wannier.jl ", pkgversion(Wannier), ", WannierIO.jl ", pkgversion(WannierIO),
-    ", Julia ", VERSION
-)
-
 dataset_dir = dataset"ZrSiS_soc"
 prefix = joinpath(dataset_dir, "ZrSiS")
 reference_dir = joinpath(dataset_dir, "reference")

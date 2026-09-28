@@ -41,8 +41,6 @@ using Printf
 using DelimitedFiles
 import Crystalline, Spglib   # the band-representation extension
 
-println("Wannier.jl ", pkgversion(Wannier), ", WannierIO.jl ", pkgversion(WannierIO), ", Julia ", VERSION)
-
 root = dataset"GaAs_wyckoff"
 reference_dir = joinpath(root, "reference")
 readdir(root)

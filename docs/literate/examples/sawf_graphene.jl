@@ -40,12 +40,6 @@ using Printf
 using DelimitedFiles
 using TOML
 
-# The record starts with the versions this page was built with.
-println(
-    "Wannier.jl ", pkgversion(Wannier), ", WannierIO.jl ", pkgversion(WannierIO),
-    ", Julia ", VERSION
-)
-
 # All files of the example live in one artifact.
 prefix = dataset"graphene_sawf/graphene_sawf"
 reference_dir = dataset"graphene_sawf/reference"

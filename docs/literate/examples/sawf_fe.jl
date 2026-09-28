@@ -42,11 +42,6 @@ using Statistics
 using DelimitedFiles
 using TOML
 
-println(
-    "Wannier.jl ", pkgversion(Wannier), ", WannierIO.jl ", pkgversion(WannierIO),
-    ", Julia ", VERSION
-)
-
 prefix = dataset"Fe_soc_sawf/Fe"
 reference_dir = dataset"Fe_soc_sawf/reference"
 gauges_dir = dataset"Fe_soc_sawf/gauges"

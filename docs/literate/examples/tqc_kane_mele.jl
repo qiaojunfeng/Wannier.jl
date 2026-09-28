@@ -36,7 +36,6 @@ using Printf
 using Random
 using DelimitedFiles
 
-println("Wannier.jl ", pkgversion(Wannier), ", Julia ", VERSION)
 reference = readdlm(joinpath(dataset"KaneMele_model", "reference", "tqc_table.csv"), ','; skipstart = 1)
 size(reference)
 

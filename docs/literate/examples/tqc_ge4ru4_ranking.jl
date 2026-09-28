@@ -40,8 +40,6 @@ using Printf
 using DelimitedFiles
 import Crystalline, Spglib   # the band-representation extension
 
-println("Wannier.jl ", pkgversion(Wannier), ", WannierIO.jl ", pkgversion(WannierIO), ", Julia ", VERSION)
-
 root = dataset"Ge4Ru4_bandrep"
 reference_dir = joinpath(root, "reference")
 readdir(root)
