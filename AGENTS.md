@@ -134,6 +134,18 @@ cfg)`) and the optimizer callback, which closes over everything but `x`.
   alone; that does not move `ws` to the front. The exception is a function
   whose whole job is filling it (`_prepare_*_workspace!`): there `ws` is the
   output and goes first.
+- **Numbers.** A number that parameterizes an objective or observable travels
+  inside it (`spread(sm, SpinCoupledVariance(λ), (U_up, U_dn))`, not
+  `spread(sm, U_up, U_dn, λ)`). Other required numbers count as
+  configuration and precede the point of evaluation
+  (`compute_fermi_energy(tb, n_electrons, kBT, smearing, kgrid)`); tuning
+  thresholds are keywords.
+- **Array operands.** A function that reads or transforms an array (a gauge,
+  an operator) takes that array first, and its in-place `!` form keeps the
+  same order (`sort`/`sort!`, `permutedims(A, perm)`):
+  `project_covariant(U, sc)`, `project_covariant!(U, sc)`,
+  `transform_gauge(O, U)` (transforms `O` by `U`),
+  `initial_parameters(U_ibz, sb)`.
 - **Exceptions.** Function arguments go first (do-block syntax); IO streams
   and filenames go first (`write(io, x)`, `read_mmn(filename)`); `a2b`-style
   names take arguments in name order (`map_fbz_to_ibz(kpoints_fbz,
