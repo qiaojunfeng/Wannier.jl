@@ -182,6 +182,32 @@ and the `isym`-style symmetry data.
   the hexagon center (`1a` of `p6mm`).
 - `group`: the constraint group, `:p3m1`, `:p6mm`, `:pm`, `:p1`, or `:auto`
   (`:p6mm` for `λ_v = 0`, else `:p3m1`); `time_reversal = false` drops Θ.
+
+# Spread landscape of the ``\\mathbb{Z}_2`` phase
+
+For `λ_v = 0.1`, `target = :A`, `group = :p1` (time reversal the only
+constraint), spreads in Å², minimized to a gradient norm below ``10^{-9}``:
+
+| N  | ``Ω_I`` | Θ-symmetric saddle | Θ-broken minimum      |
+|:---|:--------|:-------------------|:----------------------|
+| 6  | 0.283   | 0.830              | 0.516, 0.565, 0.896, … |
+| 12 | 0.340   | 1.050              | 0.626                 |
+| 18 | 0.359   | 1.171              | 0.658                 |
+
+- ``Ω_I``, the gauge-invariant part, bounds the spread from below, but the
+  bound is not reached: without a Rashba term ``S_z`` is conserved, each spin
+  sector is a band of Chern number ``\\pm 1``, which cannot be localized on
+  its own, and the Wannier functions must mix the two sectors (``Ω̃ > 0``).
+  No closed form of the minimum is known.
+- The Θ-symmetric spread grows without bound with `N`, the signature of the
+  obstruction (Soluyanov and Vanderbilt); the projection start is
+  Θ-symmetric and converges to it, the value of the Θ-covariant SAWF.
+- The Θ-broken minimum converges with `N`. On the 6 × 6 mesh the spread has
+  several Θ-broken minima, and rounding-level changes of the input select
+  between the lowest two from the same start; from ``12 × 12`` on, a
+  parallel-transport start followed by [`coulomb_gauge`](@ref) reaches the
+  same minimum under such perturbations. Random unitary starts mostly stop on
+  a vanishing diagonal overlap (see [`OptimLBFGS`](@ref)).
 """
 function kane_mele_symmetric_model(
         N::Integer; t = 1.0, λ_SO = 0.06, λ_v = 0.5, a = 1.0, c = 30.0,

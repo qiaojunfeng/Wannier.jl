@@ -98,7 +98,10 @@ Optim.jl LBFGS driver. The run stops when any of these holds:
 
 - the spread changed by less than `spread_tol` (Å², or the model's units) on
   each of the last `spread_window` iterations (Wannier90's `conv_tol` /
-  `conv_window`; the window defeats a single stalled step);
+  `conv_window`; the window defeats a single stalled step). Near a minimum
+  that the iterates approach slowly this can fire while the gradient is
+  still well above `g_tol`; for converged values (a comparison of minima,
+  a mesh-convergence study) pass `spread_tol = 0` and rely on `g_tol`;
 - the gradient norm is below `g_tol`;
 - Optim's relative objective-change criterion `f_tol` fires (off by default:
   with `1e-7` it halted the Bi₂Se₃ localization at 91.4 instead of 88.2 Å²

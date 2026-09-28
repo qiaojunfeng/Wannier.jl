@@ -19,6 +19,19 @@ routes to the underlying [`parallel_transport`](@ref) algorithm.
 - `log_interp`: pointwise matrix logarithm instead of the column-interpolation
   homotopies for the edge and face obstruction pullbacks (see
   [`parallel_transport`](@ref); not a homotopy across eigenvalue −1 crossings).
+
+!!! tip "Starting a maximal localization from a transport gauge"
+
+    A transport gauge is smooth along the transport paths but not a minimum
+    of the spread, and on an obstructed manifold (e.g. a ``\\mathbb{Z}_2``
+    phase with time reversal) it can carry a nearly vanishing diagonal
+    overlap ``⟨u_n(k)|u_n(k+b)⟩``, on which a localization started from it
+    stops (`:vanishing_overlap`, see [`OptimLBFGS`](@ref)) before reaching a
+    minimum. One [`coulomb_gauge`](@ref) step lifts such overlaps; localize
+    from `coulomb_gauge(model, U)`. For the Kane-Mele ``\\mathbb{Z}_2``
+    phase on a 6 × 6 mesh (see [`kane_mele_symmetric_model`](@ref)) the
+    smallest diagonal overlap rises from 0.07 to 0.27, and the localization
+    converges instead of stopping after nine iterations.
 """
 Base.@kwdef struct ParallelTransport
     use_U::Bool = false
