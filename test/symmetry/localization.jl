@@ -136,7 +136,7 @@ end
 end
 
 @testitem "fullmesh symmetric fg" begin
-    using WannierIO, LinearAlgebra
+    using WannierIO, LinearAlgebra, Random
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
@@ -182,8 +182,9 @@ end
     # by FD truncation of the Si2_hse point (near-branch-point
     # Im-log diagonals); the same check on clean data (Ge4Ru4) passes at 1e-9.
     f = x -> fg!(1.0, nothing, x)
+    rng = MersenneTwister(1234)
     for _ in 1:2
-        dx = randn(ComplexF64, size(x))
+        dx = randn(rng, ComplexF64, size(x))
         dx ./= norm(dx)
         ε = 1.0e-4
         fd = (f(x .+ ε .* dx) - f(x .- ε .* dx)) / (2ε)
