@@ -141,14 +141,21 @@ ordinary spread there, as the reference implementation.
 
 ### Workspace: scratch for one run
 
-The `workspace` is what a `Problem` adds beyond its inputs. It holds the
-buffers every spread kernel shares: the products `MU` = ``M U`` and
-`Mt` = ``\tilde M = U^\dagger M U`` at every ``(k, b)``, the gradient `GU` =
-``\partial\Omega / \partial U^*`` in gauge coordinates, the assembled gauge
-`U`, and the WF centers. They are sized once, when the `Problem` is built,
-for the layout and evaluation chosen above:
+The `workspace` is what a `Problem` adds beyond its inputs. Its concrete
+type follows from the model and the evaluation: a plain `Model` gets a
+`FullMeshWorkspace`, a `SymmetricModel` a `SymmetricFullMeshWorkspace` or an
+`IBZFactorizedWorkspace`, and a `SpinModel` a `SpinWorkspace` pairing one per
+channel. Its display gives that type and the memory it holds:
 =#
 ws = prob.workspace
+
+#=
+For a `FullMeshWorkspace` that memory is the buffers every spread kernel
+shares: the products `MU` = ``M U`` and `Mt` = ``\tilde M = U^\dagger M U`` at
+every ``(k, b)``, the gradient `GU` = ``\partial\Omega / \partial U^*`` in
+gauge coordinates, the assembled gauge `U`, and the WF centers. They are sized
+once, when the `Problem` is built, for the layout and evaluation chosen above:
+=#
 (MU = size(ws.MU), Mt = size(ws.Mt), GU = size(ws.GU), U = size(ws.U))
 
 #=
@@ -177,6 +184,9 @@ U = result.solution;
 
 # The spread went down,
 spread(model, U)
+
+# versus the initial gauge,
+spread(model)
 
 #=
 and — worth emphasizing — `solve` did **not** touch the model you passed in.

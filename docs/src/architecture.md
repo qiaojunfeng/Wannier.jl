@@ -253,12 +253,22 @@ Pass a layout explicitly only when you want something else, e.g. `WLayout()`.
 
 ### Workspace — preallocated scratch
 
-A `Workspace` holds the buffers reused across optimizer iterations: `MU`,
-`Mt`, the canonical gradient `GU` (that is `dΩ/dU*`, as distinct from the
-layout-native `g`), the assembled `X` / `Y` / `U`, and the WF centers `r`. Buffers are sized once at construction and never reassigned, so
-the large per-``k``-point arrays are not rebuilt on every iteration.
-`SpinWorkspace` pairs two of them plus the ``\uparrow\downarrow`` overlap used
-by the co-optimization objectives.
+A `Workspace` holds the buffers reused across optimizer iterations. Buffers
+are sized once at construction and never reassigned, so the large
+per-``k``-point arrays are not rebuilt on every iteration. The concrete type
+follows the model and the evaluation:
+
+- `FullMeshWorkspace`, for a plain `Model`: `MU`, `Mt`, the canonical
+  gradient `GU` (that is `dΩ/dU*`, as distinct from the layout-native `g`),
+  the assembled `X` / `Y` / `U`, and the WF centers `r`;
+- `SymmetricFullMeshWorkspace` and `IBZFactorizedWorkspace`, for the two
+  evaluations of a `SymmetricModel`;
+- `SchurWorkspace`, wrapping either of those for the `SchurLayout`;
+- `SpinWorkspace`, pairing one per channel plus the ``\uparrow\downarrow``
+  overlap used by the co-optimization objectives.
+
+A workspace displays as its type, float type, and memory, e.g.
+`FullMeshWorkspace{Float64} (3.2 MiB)`.
 
 ### Problem and Solver
 

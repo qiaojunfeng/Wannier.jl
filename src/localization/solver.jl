@@ -477,7 +477,7 @@ function _optimizer_callback end
 # canonical coordinates, the layout converts. `WLayout` keeps a bespoke method
 # below because its gradient is a contraction over kpoints rather than a repack.
 
-_canonical_gradient(ws::Workspace) = ws.GU
+_canonical_gradient(ws::FullMeshWorkspace) = ws.GU
 _canonical_gradient(ws::SpinWorkspace) = (_canonical_gradient(ws.up), _canonical_gradient(ws.dn))
 
 function _optimizer_callback(prob::Problem)

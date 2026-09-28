@@ -21,7 +21,7 @@ Scratch of the ↑↓ coupling term for symmetry-constrained channels: the
 reconstructed full-mesh gauges `Uup`/`Udn` and the IBZ-sized pullback of the
 coupling gradient `Gup`/`Gdn` of each channel.
 """
-struct SymmetricCouplingWorkspace{CT <: Complex}
+struct SymmetricCouplingWorkspace{CT <: Complex} <: Workspace
     Uup::Array{CT, 3}
     Udn::Array{CT, 3}
     Gup::Array{CT, 3}

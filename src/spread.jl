@@ -116,14 +116,34 @@ end
 has_center_penalty(Ω::Spread) = Ω.Ωc !== nothing
 
 """
-Preallocated scratch buffers for spread/gradient computation.
+    Workspace
+
+Preallocated scratch of one localization run: what `allocate_workspace`
+returns and a [`Problem`](@ref) carries. Each subtype owns the buffers of one
+`(model, objective, layout, evaluation)` combination, sized once at
+construction and reused across optimizer iterations. Its first type parameter
+is the floating-point type of those buffers.
+"""
+abstract type Workspace end
+
+# One line: the concrete type, its real float type, and the memory it holds.
+# Every workspace owns its buffers (none points back into the model), so
+# `summarysize` counts exactly the scratch of the run.
+function Base.show(io::IO, ws::Workspace)
+    T = real(typeof(ws).parameters[1])
+    return print(io, nameof(typeof(ws)), "{", T, "} (", Base.format_bytes(Base.summarysize(ws)), ")")
+end
+
+"""
+The [`Workspace`](@ref) of a plain `Model`: dense spread/gradient buffers over
+every kpoint of the mesh.
 
 `GU` holds the gradient in canonical gauge coordinates, `dΩ/dU*`. It is sized
 `(n_bands, n_wannier, n_kpoints)` at construction and never reassigned;
 sub-functions that need their own gradient accumulator allocate a separate
 buffer and pass it explicitly.
 """
-struct Workspace{T}
+struct FullMeshWorkspace{T} <: Workspace
     X::Array{Complex{T}, 3}
     # Dense gauge-assembly scratch only; `XYLayout` stores just Y's active blocks in x.
     Y::Array{Complex{T}, 3}
@@ -150,7 +170,7 @@ vanishing-overlap stop of [`OptimLBFGS`](@ref). Workspaces without that
 bookkeeping report `Inf` (no vanishing overlap known).
 """
 _smallest_diagonal_overlap(ws) = Inf
-function _smallest_diagonal_overlap(ws::Workspace)
+function _smallest_diagonal_overlap(ws::FullMeshWorkspace)
     Mt = ws.Mt
     smallest = Inf
     @inbounds for ik in axes(Mt, 4), ib in axes(Mt, 3), n in 1:min(size(Mt, 1), size(Mt, 2))
@@ -159,7 +179,7 @@ function _smallest_diagonal_overlap(ws::Workspace)
     return smallest
 end
 
-function Workspace(
+function FullMeshWorkspace(
         bvectors::KSpaceStencil{FT}, M::AbstractArray{<:Complex, 4},
         U::AbstractArray{<:Complex, 3},
         frozen::AbstractMatrix{Bool} = falses(size(U, 1), size(U, 3)),
@@ -181,16 +201,16 @@ function Workspace(
     MU = zeros(Complex{FT}, n_bands, n_wann, n_bvecs, n_kpts)
     Mt = zeros(Complex{FT}, n_wann, n_wann, n_bvecs, n_kpts)
 
-    return Workspace(X, Y, xy, Ucopy, GU, r, zeros(Vec3{FT}, n_wann), Mt, MU)
+    return FullMeshWorkspace(X, Y, xy, Ucopy, GU, r, zeros(Vec3{FT}, n_wann), Mt, MU)
 end
 
-Workspace(model::Model) = Workspace(
+FullMeshWorkspace(model::Model) = FullMeshWorkspace(
     model.kstencil, model.overlaps, model.gauges, model.frozen_states, model.included_states
 )
 
-n_bands(w::Workspace) = size(w.GU, 1)
-n_wannier(w::Workspace) = size(w.GU, 2)
-n_kpoints(w::Workspace) = size(w.GU, 3)
+n_bands(w::FullMeshWorkspace) = size(w.GU, 1)
+n_wannier(w::FullMeshWorkspace) = size(w.GU, 2)
+n_kpoints(w::FullMeshWorkspace) = size(w.GU, 3)
 
 function _alloc_mu_mt_packed(::Type{FT}, n_kpts, n_bvecs, n_bands, n_wann) where {FT}
     MU = zeros(Complex{FT}, n_bands, n_wann, n_bvecs, n_kpts)
@@ -302,7 +322,7 @@ function omega!(
     return Spread(Ω, ΩI, ΩOD, ΩD, Ωtilde, ω, r)
 end
 
-function omega!(bvectors::KSpaceStencil{FT}, M, ws::Workspace) where {FT <: Real}
+function omega!(bvectors::KSpaceStencil{FT}, M, ws::FullMeshWorkspace) where {FT <: Real}
     return omega!(ws.r, bvectors, M, ws.Mt, ws.MU; guide = ws.guiding_centers)
 end
 
@@ -352,13 +372,13 @@ function Base.show(io::IO, ::MIME"text/plain", Ω::Spread)
     return show_labelled_values(io, labels, values)
 end
 
-omega_grad!(bvectors, M, ws::Workspace) = omega_grad!((r, _) -> r, bvectors, M, ws)
+omega_grad!(bvectors, M, ws::FullMeshWorkspace) = omega_grad!((r, _) -> r, bvectors, M, ws)
 
 """Gradient with an externally-provided buffer `G`; leaves `ws.GU` untouched."""
-omega_grad!(G::AbstractArray{<:Complex, 3}, bvectors, M, ws::Workspace) =
+omega_grad!(G::AbstractArray{<:Complex, 3}, bvectors, M, ws::FullMeshWorkspace) =
     omega_grad!((r, _) -> r, G, ws.r, bvectors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
 
-omega_grad!(penalty::Function, G::AbstractArray{<:Complex, 3}, bvectors, M, ws::Workspace) =
+omega_grad!(penalty::Function, G::AbstractArray{<:Complex, 3}, bvectors, M, ws::FullMeshWorkspace) =
     omega_grad!(penalty, G, ws.r, bvectors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
 
 function omega_grad!(
@@ -431,7 +451,7 @@ function omega_grad!(
     return G
 end
 
-function omega_grad!(penalty::Function, bvectors, M, ws::Workspace{T}) where {T}
+function omega_grad!(penalty::Function, bvectors, M, ws::FullMeshWorkspace{T}) where {T}
     return omega_grad!(penalty, ws.GU, ws.r, bvectors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
 end
 

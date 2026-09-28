@@ -640,12 +640,12 @@ end
 
 """
 Scratch buffers for symmetry-constrained localization. `full` carries the
-standard full-mesh [`Workspace`](@ref) (its `U`/`GU`/`MU`/`Mt` buffers are
+standard [`FullMeshWorkspace`](@ref) (its `U`/`GU`/`MU`/`Mt` buffers are
 used by the full-mesh kernels); the `*_ibz` arrays hold the IBZ variables in
 the `(X, Y)` disentanglement layout.
 """
-struct SymmetricFullMeshWorkspace{T}
-    full::Workspace{T}
+struct SymmetricFullMeshWorkspace{T} <: Workspace
+    full::FullMeshWorkspace{T}
     U_ibz::Array{Complex{T}, 3}
     G_ibz::Array{Complex{T}, 3}
     X_ibz::Array{Complex{T}, 3}
@@ -659,7 +659,7 @@ _smallest_diagonal_overlap(ws::SymmetricFullMeshWorkspace) = _smallest_diagonal_
 # NOTE: the full-mesh path (this workspace + `_fg_fullmesh_core!`) is the only place in
 # this file that takes a `Model`, and it reads nothing beyond the size
 # accessors, `model.kstencil`, `model.overlaps`, and `model.frozen_states`
-# (via `Workspace(model)` and `compute_MU_Mt!`/`omega_grad!`). Everything
+# (via `FullMeshWorkspace(model)` and `compute_MU_Mt!`/`omega_grad!`). Everything
 # else in this file acts on gauge arrays + `SymmetryConstraint` only.
 function SymmetricFullMeshWorkspace(model::Model, sc::SymmetryConstraint{T}) where {T}
     nb, nw = n_bands(model), n_wannier(model)
@@ -667,7 +667,7 @@ function SymmetricFullMeshWorkspace(model::Model, sc::SymmetryConstraint{T}) whe
         error("model and symmetry constraint sizes do not match")
     n_kpoints(model) == sc.nk_fbz ||
         error("model must live on the full mesh of the symmetry constraint")
-    full = Workspace(model)
+    full = FullMeshWorkspace(model)
     U_ibz = zeros(Complex{T}, nb, nw, sc.nk_ibz)
     G_ibz = zeros(Complex{T}, nb, nw, sc.nk_ibz)
     X_ibz = zeros(Complex{T}, nw, nw, sc.nk_ibz)
@@ -721,7 +721,7 @@ Scratch buffers for the Transport evaluation. All arrays are IBZ-sized except
 the transported diagonals `tdiag`, which live on the full mesh but hold only
 `n_wann` numbers per (kpoint, b-vector).
 """
-struct SymmetricTransportWorkspace{T}
+struct IBZFactorizedWorkspace{T} <: Workspace
     U_ibz::Array{Complex{T}, 3}
     G_ibz::Array{Complex{T}, 3}
     X_ibz::Array{Complex{T}, 3}
@@ -745,9 +745,9 @@ struct SymmetricTransportWorkspace{T}
 end
 
 # the transported full-mesh diagonals of the last evaluation
-_smallest_diagonal_overlap(ws::SymmetricTransportWorkspace) = minimum(abs, ws.tdiag)
+_smallest_diagonal_overlap(ws::IBZFactorizedWorkspace) = minimum(abs, ws.tdiag)
 
-function SymmetricTransportWorkspace(
+function IBZFactorizedWorkspace(
         eig::AbstractMatrix, frozen_states::AbstractMatrix{Bool}, sc::SymmetryConstraint{T},
         included_states::AbstractMatrix{Bool} = trues(size(frozen_states)),
     ) where {T}
@@ -758,7 +758,7 @@ function SymmetricTransportWorkspace(
     xy = _xy_structure(frozen_ibz, nw, included_states[:, sc.ibz2fbz])
     Y_ibz = zeros(CT, nb, nw, nki)
     _initialize_compact_y!(Y_ibz, xy)
-    return SymmetricTransportWorkspace(
+    return IBZFactorizedWorkspace(
         zeros(CT, nb, nw, nki), zeros(CT, nb, nw, nki),
         zeros(CT, nw, nw, nki), Y_ibz, frozen_ibz, xy,
         zeros(CT, nb, nw, nbv, nki), zeros(CT, nb, nw, nbv, nki),
@@ -779,13 +779,13 @@ WF centers are left in `ws.r` for it). The identity default is a no-op.
 _fg_transport_core!(
     F, G_ibz,
     M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint,
-    ws::SymmetricTransportWorkspace,
+    ws::IBZFactorizedWorkspace,
 ) = _fg_transport_core!(F, G_ibz, (r, _) -> r, M_ibz, sc, ws)
 
 function _fg_transport_core!(
         F, G_ibz, penalty::Function,
         M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint{T},
-        ws::SymmetricTransportWorkspace{T},
+        ws::IBZFactorizedWorkspace{T},
     ) where {T}
     nw, nki, nkf, nbv = sc.nwann, sc.nk_ibz, sc.nk_fbz, sc.nbvecs
     wb = sc.bweights
@@ -975,7 +975,7 @@ function symmetry_breaking_force!(
         M_ibz::AbstractArray{<:Complex, 4},
         sc::SymmetryConstraint,
         U_ibz::AbstractArray{<:Complex, 3},
-        ws::SymmetricTransportWorkspace,
+        ws::IBZFactorizedWorkspace,
     )
     ws.U_ibz .= U_ibz
     _fg_transport_core!(nothing, ws.G_ibz, M_ibz, sc, ws)

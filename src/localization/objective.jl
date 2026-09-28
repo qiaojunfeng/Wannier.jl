@@ -116,7 +116,7 @@ struct Variance <: Objective end
 default_layout(model::Model, ::Variance) = isentangled(model) ? XYLayout() : ULayout()
 
 allocate_workspace(model::Model, ::Variance, ::Layout; backend = CPU()) =
-    Workspace(model)
+    FullMeshWorkspace(model)
 
 function fg!(
         F,
@@ -124,7 +124,7 @@ function fg!(
         model::Model,
         ::Variance,
         U::AbstractArray{<:Complex, 3},
-        ws::Workspace,
+        ws::FullMeshWorkspace,
     )
     kstencil, overlaps = model.kstencil, model.overlaps
     compute_MU_Mt!(ws, kstencil, overlaps, U)
@@ -152,7 +152,7 @@ end
 default_layout(model::Model, ::CenteredVariance) = isentangled(model) ? XYLayout() : ULayout()
 
 allocate_workspace(model::Model, ::CenteredVariance, ::Layout; backend = CPU()) =
-    Workspace(model)
+    FullMeshWorkspace(model)
 
 function fg!(
         F,
@@ -160,7 +160,7 @@ function fg!(
         model::Model,
         obj::CenteredVariance,
         U::AbstractArray{<:Complex, 3},
-        ws::Workspace,
+        ws::FullMeshWorkspace,
     )
     kstencil, overlaps = model.kstencil, model.overlaps
     compute_MU_Mt!(ws, kstencil, overlaps, U)
@@ -179,11 +179,11 @@ end
     SpinWorkspace{T}(up, dn, overlaps_updn)
 
 Paired workspace for `SpinModel` objectives. Up/down channels get
-independent `Workspace{T}` buffers; `overlaps_updn` holds the Bloch-basis
+independent [`Workspace`](@ref)s; `overlaps_updn` holds the Bloch-basis
 ``\\uparrow\\downarrow`` overlap that the coupling term needs, copied out of
 the `SpinModel` when the workspace is allocated.
 """
-struct SpinWorkspace{T, WU, WD, C}
+struct SpinWorkspace{T, WU, WD, C} <: Workspace
     up::WU
     dn::WD
     overlaps_updn::Array{Complex{T}, 3}
@@ -321,7 +321,8 @@ function Base.show(io::IO, ::MIME"text/plain", prob::Problem)
     )
     println(io, "  layout     =  ", prob.layout)
     isnothing(prob.evaluation) || println(io, "  evaluation =  ", prob.evaluation)
-    return print(io, "  workspace  =  ", nameof(typeof(prob.workspace)))
+    println(io, "  parameters =  ", n_real_parameters(prob), " real")
+    return print(io, "  workspace  =  ", prob.workspace)
 end
 
 # --- SpinModel objectives, in canonical coordinates -----------------------

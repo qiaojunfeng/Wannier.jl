@@ -326,7 +326,7 @@ independent [`SymmetricEvaluation`](@ref), plus a copy of the current parameter
 vector. The latter is stashed by `assemble_gauge!` because the Schur-gradient
 pullback needs the parameters again.
 """
-struct SchurWorkspace{T, W}
+struct SchurWorkspace{T, W} <: Workspace
     inner::W
     x::Vector{T}
 end
@@ -367,7 +367,7 @@ spread(sm::SymmetricModel, obj::Union{Variance, CenteredVariance}) = spread(sm.m
 
 # the canonical gradient of the constrained problem lives at the IBZ kpoints
 _canonical_gradient(ws::SymmetricFullMeshWorkspace) = ws.G_ibz
-_canonical_gradient(ws::SymmetricTransportWorkspace) = ws.G_ibz
+_canonical_gradient(ws::IBZFactorizedWorkspace) = ws.G_ibz
 _canonical_gradient(ws::SchurWorkspace) = ws.inner.G_ibz
 
 default_layout(sm::SymmetricModel, ::Union{Variance, CenteredVariance}) = SchurLayout(sm)
@@ -388,7 +388,7 @@ function allocate_workspace(
         sm::SymmetricModel, ::Union{Variance, CenteredVariance},
         ::SymmetricXYLayout, ::IBZFactorizedEvaluation; backend = CPU(),
     )
-    return SymmetricTransportWorkspace(
+    return IBZFactorizedWorkspace(
         sm.model.eigenvalues, sm.model.frozen_states, sm.constraint, sm.model.included_states
     )
 end
@@ -407,7 +407,7 @@ end
 function fg!(
         F, G_ibz, sm::SymmetricModel,
         ::Variance, U_ibz::AbstractArray{<:Complex, 3},
-        ws::SymmetricTransportWorkspace,
+        ws::IBZFactorizedWorkspace,
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
     return _fg_transport_core!(F, G_ibz, overlaps_ibz(sm), sm.constraint, ws)
@@ -440,7 +440,7 @@ _omega_center_value(r, r0, λ) = λ * sum(n -> sum(abs2, r[n] - r0[n]), eachinde
 function fg!(
         F, G_ibz, sm::SymmetricModel,
         obj::CenteredVariance, U_ibz::AbstractArray{<:Complex, 3},
-        ws::SymmetricTransportWorkspace,
+        ws::IBZFactorizedWorkspace,
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
     pen = center_penalty(obj.r0, obj.λ)

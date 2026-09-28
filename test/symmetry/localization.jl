@@ -412,7 +412,7 @@ end
     end
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
-    ws2 = Wannier.SymmetricTransportWorkspace(Ef, frozen, sc)
+    ws2 = Wannier.IBZFactorizedWorkspace(Ef, frozen, sc)
     fg! = function (F, G, x)
         Wannier.assemble_gauge!(ws2.U_ibz, sb, x)
         Ω = Wannier._fg_transport_core!(F, G === nothing ? nothing : ws2.G_ibz, mmn_i.M, sc, ws2)
@@ -540,7 +540,7 @@ end
     win = read_win(dataset"Si2_hse/Si2.win")
     Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
     frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
-    ws2 = Wannier.SymmetricTransportWorkspace(Ef, frozen, sc)
+    ws2 = Wannier.IBZFactorizedWorkspace(Ef, frozen, sc)
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     U0 = Wannier.project_covariant(Wannier.lowdin_orthonormalize(Ai), sc)
     fb = Wannier.symmetry_breaking_force!(mmn_i.M, sc, U0, ws2)
