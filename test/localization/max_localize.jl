@@ -78,6 +78,28 @@ end
     @test occursin("termination_reason", rendered)
 end
 
+@testitem "solver display" begin
+    solver = OptimLBFGS(; max_iter = 4, g_tol = 1.0e-6)
+    oneline = sprint(show, solver)
+    @test startswith(oneline, "OptimLBFGS(spread_tol = 1.0e-6, ")
+    @test occursin("max_iter = 4", oneline)
+    @test occursin("linesearch = HagerZhang,", oneline)
+    @test !occursin('\n', oneline)
+
+    lines = split(sprint(show, MIME"text/plain"(), solver), '\n')
+    @test lines[1] == "OptimLBFGS:"
+    @test length(lines) == 1 + fieldcount(typeof(solver))
+    @test "  g_tol               =  1.0e-6" in lines
+
+    @test sprint(show, MIME"text/plain"(), ManoptLBFGS()) == """
+        ManoptLBFGS:
+          g_tol        =  1.0e-5
+          max_iter     =  200
+          memory_size  =  3
+          store_trace  =  false
+          show_every   =  0"""
+end
+
 @testitem "show_every progress report" setup = [MaxlocEnv] begin
     using Wannier.Datasets
     function captured(f)

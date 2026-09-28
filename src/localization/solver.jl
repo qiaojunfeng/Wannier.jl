@@ -58,6 +58,34 @@ iteration limits, linesearch, and history size.
 """
 abstract type Solver end
 
+# Settings display shared by every solver, one setting per field: the one-line
+# form reads as the keyword constructor, the multi-line form lists them like
+# the `Problem` display. A setting that is an object (the line search) shows
+# as its type name.
+_show_setting(io::IO, v::Union{Real, Symbol}) = show(io, v)
+_show_setting(io::IO, v) = print(io, nameof(typeof(v)))
+
+function Base.show(io::IO, solver::Solver)
+    print(io, nameof(typeof(solver)), "(")
+    for (i, name) in enumerate(fieldnames(typeof(solver)))
+        i > 1 && print(io, ", ")
+        print(io, name, " = ")
+        _show_setting(io, getfield(solver, name))
+    end
+    return print(io, ")")
+end
+
+function Base.show(io::IO, ::MIME"text/plain", solver::Solver)
+    names = fieldnames(typeof(solver))
+    width = maximum(name -> length(string(name)), names)
+    print(io, nameof(typeof(solver)), ":")
+    for name in names
+        print(io, "\n  ", rpad(string(name), width), "  =  ")
+        _show_setting(io, getfield(solver, name))
+    end
+    return nothing
+end
+
 """
     OptimLBFGS(; spread_tol=1e-6, spread_window=5, g_tol=1e-5, f_tol=0,
                 max_iter=1000, history_size=3, linesearch=Optim.HagerZhang(),
@@ -104,10 +132,10 @@ Each report costs one spread evaluation, a fraction of one iteration;
 `show_every = 0` prints nothing and costs nothing.
 """
 struct OptimLBFGS{LS} <: Solver
-    f_tol::Float64
-    g_tol::Float64
     spread_tol::Float64
     spread_window::Int
+    g_tol::Float64
+    f_tol::Float64
     max_iter::Int
     history_size::Int
     linesearch::LS
@@ -135,10 +163,10 @@ function OptimLBFGS(;
     precondition in (:none, :laplacian) ||
         throw(ArgumentError("precondition must be :none or :laplacian, got $precondition"))
     return OptimLBFGS(
-        Float64(f_tol),
-        Float64(g_tol),
         Float64(spread_tol),
         Int(spread_window),
+        Float64(g_tol),
+        Float64(f_tol),
         Int(max_iter),
         Int(history_size),
         linesearch,

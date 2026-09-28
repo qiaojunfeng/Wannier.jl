@@ -228,12 +228,15 @@ functional. `WLayout` optimizes a single rotation matrix ``W`` shared by all
 ``k``-points, rather than an independent gauge at every ``k``-point:
 =#
 W = localize(model, Variance(), WLayout(); max_iter = 4)
-size(W)
 
 #=
 So the result is one small ``n_{\textrm{wann}} \times n_{\textrm{wann}}``
-matrix instead of one gauge per ``k``-point. Fold it into a gauge with
-`merge_gauge`:
+matrix instead of one gauge per ``k``-point.
+=#
+size(W)
+
+#=
+Fold it into a gauge with `merge_gauge`:
 =#
 spread(model, merge_gauge(model.gauges, W))
 
