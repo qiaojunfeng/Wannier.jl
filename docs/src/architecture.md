@@ -90,6 +90,26 @@ decorators, so the channel type of `SpinModel{M}` may be `Model` or
 `SymmetricModel`; the reverse nesting would force `SymmetricModel` to know
 about channels and hold a tuple of constraints.
 
+### SpinModel
+
+[`SpinModel`](@ref Wannier.SpinModel) (`src/spin_model.jl`) is a pair of
+channel models plus the Bloch-basis ``\uparrow\downarrow`` overlap used by the
+co-optimization coupling term:
+
+```julia
+struct SpinModel{M, T}
+    up::M                                # Model{T} today; SymmetricModel later
+    dn::M
+    overlaps_updn::Array{Complex{T},3}   # ⟨u_nk^↑ | u_mk^↓⟩, (n_bands, n_bands, n_kpoints)
+end
+```
+
+The inner constructor enforces that `up` and `dn` describe the same system —
+matching lattice, atom positions, atom labels, and ``k``-space stencil — and
+have the same band and Wannier counts.
+Duplicating the stencil across the two channels is negligible next to the
+overlap arrays.
+
 ### TightBindingModel
 
 [`TightBindingModel`](@ref Wannier.TightBindingModel) is the long-lived data model
@@ -160,26 +180,6 @@ interpolation path is unchanged and needs no per-query group average.
 `SymmetryConstraint` contains the same object but separately owns the
 IBZ/FBZ, little-group, overlap-transport, and parameterization tables needed by
 localization.
-
-### SpinModel
-
-[`SpinModel`](@ref Wannier.SpinModel) (`src/spin_model.jl`) is a pair of
-channel models plus the Bloch-basis ``\uparrow\downarrow`` overlap used by the
-co-optimization coupling term:
-
-```julia
-struct SpinModel{M, T}
-    up::M                                # Model{T} today; SymmetricModel later
-    dn::M
-    overlaps_updn::Array{Complex{T},3}   # ⟨u_nk^↑ | u_mk^↓⟩, (n_bands, n_bands, n_kpoints)
-end
-```
-
-The inner constructor enforces that `up` and `dn` describe the same system —
-matching lattice, atom positions, atom labels, and ``k``-space stencil — and
-have the same band and Wannier counts.
-Duplicating the stencil across the two channels is negligible next to the
-overlap arrays.
 
 ## Localization layer
 
