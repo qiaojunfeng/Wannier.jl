@@ -177,24 +177,16 @@ for `prob`, as reported by `show_every`; `nothing` when no spread breakdown is
 defined for the problem (e.g. a `WLayout` rotation, or a centered spin
 objective), in which case only the objective value is reported.
 """
-_progress_spread(prob::Problem, solution) = _progress_spread(prob.model, prob.objective, solution)
-_progress_spread(model, objective, solution) = nothing
-_progress_spread(model::Model, ::Variance, U::AbstractArray{<:Complex, 3}) = spread(model, U)
-_progress_spread(model::Model, obj::CenteredVariance, U::AbstractArray{<:Complex, 3}) =
-    omega_center(spread(model, U); obj.r0, obj.λ)
-_progress_spread(model::SpinModel, obj::SpinCoupledVariance, U::Tuple) =
-    spread(model, U..., obj.λ_spin)
+_progress_spread(prob::Problem, solution) = _spread_or_nothing(prob.model, prob.objective, solution)
 
 """
 Spread of the gauge stored in `prob.model`, before [`initial_parameters`](@ref)
 projects it onto the constraints of the layout (frozen and included states,
 symmetry); `nothing` when [`_progress_spread`](@ref) reports none.
 """
-_input_spread(prob::Problem) = _input_spread(prob.model, prob.objective)
-_input_spread(model::Model, objective) = _progress_spread(model, objective, model.gauges)
-_input_spread(model::SpinModel, objective) =
-    _progress_spread(model, objective, (model.up.gauges, model.dn.gauges))
-_input_spread(model, objective) = nothing
+_input_spread(prob::Problem) = _spread_or_nothing(prob.model, prob.objective)
+
+_spread_or_nothing(args...) = applicable(spread, args...) ? spread(args...) : nothing
 
 """The `label => value` columns of one progress line; the first is the objective."""
 function _progress_columns(Ω::Spread, value)

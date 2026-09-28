@@ -49,11 +49,7 @@ end
     using Wannier: Vec3
 
     Umin = Wannier.localize(model, obj; max_iter = 4)
-    Ω = Wannier.omega_center(
-        Wannier.spread(model.kstencil, model.overlaps, Umin);
-        r0 = obj.r0,
-        λ = obj.λ,
-    )
+    Ω = Wannier.spread(model, obj, Umin)
 
     @test Ω.Ω ≈ Ω.ΩI + Ω.Ωtilde
     @test Ω.Ωtilde ≈ Ω.ΩOD + Ω.ΩD

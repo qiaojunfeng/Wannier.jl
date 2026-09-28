@@ -39,11 +39,7 @@ end
 @testitem "constraint center maxloc valence" setup = [MaxlocCenterEnv] begin
     using LinearAlgebra
     Umin = Wannier.localize(model, obj)
-    Ω = Wannier.omega_center(
-        Wannier.spread(model.kstencil, model.overlaps, Umin);
-        r0 = obj.r0,
-        λ = obj.λ,
-    )
+    Ω = Wannier.spread(model, obj, Umin)
 
     # Compare the converged minimum, not a trajectory: a fixed low-iteration
     # snapshot is not reproducible across Julia versions. The 4-iteration Ωt

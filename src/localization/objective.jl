@@ -383,3 +383,35 @@ function fg!(F, GU, model::SpinModel, obj::CenteredSpinCoupledVariance, U::Tuple
     Ωupdn = λ == 0 ? 0.0 : omega_updn(ws.overlaps_updn, Uup, Udn)
     return Ωup + Ωdn + λ * Ωupdn
 end
+
+# -------------------------------------------------------------------------
+# Spread breakdown of an objective
+# -------------------------------------------------------------------------
+
+"""
+    spread(model, obj, [U])
+
+Spread breakdown of the objective `obj` at the gauge `U` (default: the gauge
+stored in `model`): a `Spread` for [`Variance`](@ref), a `Spread` carrying the
+center penalty for [`CenteredVariance`](@ref), and a `SpreadMag` for
+[`SpinCoupledVariance`](@ref), whose gauge is the `(U_up, U_dn)` pair. The
+objective carries its own parameters, e.g. `spread(sm, SpinCoupledVariance(λ),
+(U_up, U_dn))`.
+"""
+spread(model::Model, ::Variance, U::AbstractArray{<:Complex, 3}) = spread(model, U)
+spread(model::Model, obj::CenteredVariance, U::AbstractArray{<:Complex, 3}) =
+    omega_center(spread(model, U); obj.r0, obj.λ)
+
+function spread(model::SpinModel{<:Model}, obj::SpinCoupledVariance, (Uup, Udn)::Tuple)
+    up = spread(model.up, Uup)
+    dn = spread(model.dn, Udn)
+    M = overlap_updn(model, Uup, Udn)
+    Ωupdn = omega_updn(M)
+    λ = obj.λ_spin
+    return SpreadMag(up, dn, Ωupdn, up.Ω + dn.Ω + λ * Ωupdn, M, λ)
+end
+
+spread(model::Model, obj::Union{Variance, CenteredVariance}) = spread(model, obj, model.gauges)
+spread(model::SpinModel{<:Model}, obj::SpinCoupledVariance) =
+    spread(model, obj, (model.up.gauges, model.dn.gauges))
+spread(model::SpinModel{<:Model}) = spread(model, default_objective(model))

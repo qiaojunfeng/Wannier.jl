@@ -201,22 +201,11 @@ end
 center_penalty(r0, λ) = (r, n) -> (r - λ * (r - r0[n]))
 
 """
-    omega_center(bvectors, M, U, r0, λ)
+    omega_center(Ω::Spread; r0, λ)
 
-Compute WF spread with center penalty, for maximal localization.
-
-# Arguments
-- `bvectors`: bvecoters
-- `M`: `n_bands * n_bands * * n_bvecs * n_kpts` overlap array
-- `U`: `n_wann * n_wann * n_kpts` array
-- `r0`: `3 * n_wann`, WF centers in cartesian coordinates
-- `λ`: penalty strength
+Add the WF-center penalty `ωc = λ |r - r0|²` to the spread `Ω`; the public
+entry point is `spread(model, CenteredVariance(r0, λ), U)`.
 """
-function omega_center(args...; kwargs...)
-    Ω = spread(args...)
-    return omega_center(Ω; kwargs...)
-end
-
 function omega_center(Ω::Spread; r0::Vector{Vec3{T}}, λ::T) where {T <: Real}
     ωc = λ .* map(i -> (t = Ω.r[i] - r0[i]; sum(t .^ 2)), 1:length(r0))
     ωt = Ω.ω + ωc

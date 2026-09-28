@@ -267,10 +267,10 @@ The resulting spin-up and spin-down WFs have very similar centers and spreads,
 however, their centers drift from the original positions which were centered
 on atoms.
 =#
-spread(sm, U_up, U_dn, λ_spin)
+spread(sm, SpinCoupledVariance(λ_spin), (U_up, U_dn))
 
 # as a comparison, the spreads of independent Wannierizations are
-spread(sm, U_up_mlwf, U_dn_mlwf, λ_spin)
+spread(sm, SpinCoupledVariance(λ_spin), (U_up_mlwf, U_dn_mlwf))
 
 # Save the gauge into `chk` files
 Wannier.write_chk("wjl_up_cowf.chk", model_up, U_up; exclude_bands)
@@ -320,16 +320,16 @@ spin overlap constraint. We use `10.0` for both; try other values.
 U_up, U_dn = localize(sm, CenteredSpinCoupledVariance(r0, λc, λ_spin));
 
 # Inspect the base (overlap-only) spread of the co-optimized gauge
-spread(sm, U_up, U_dn, λ_spin)
+spread(sm, SpinCoupledVariance(λ_spin), (U_up, U_dn))
 
 # as a comparison, the base spread of independent Wannierizations is
-spread(sm, U_up_mlwf, U_dn_mlwf, λ_spin)
+spread(sm, SpinCoupledVariance(λ_spin), (U_up_mlwf, U_dn_mlwf))
 
 #=
-The full center-aware spread can be re-built by applying the penalty on each
-spin channel separately with `Wannier.omega_center`, e.g.
-`Wannier.omega_center(sm.up, U_up; r0 = r0, λ = λc)`; no dedicated
-centered-coopt spread helper exists in the current API.
+The full center-aware spread can be re-built by evaluating the centered
+objective on each spin channel separately, e.g.
+`spread(sm.up, CenteredVariance(r0, λc), U_up)`; there is no spread breakdown
+for `CenteredSpinCoupledVariance` itself yet.
 =#
 
 #=

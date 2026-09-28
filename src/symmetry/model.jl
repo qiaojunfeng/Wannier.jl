@@ -360,11 +360,10 @@ manifold(sm::SymmetricModel, layout::SchurLayout) = SchurManifold(layout.basis)
 # Variance objective on a SymmetricModel
 # -----------------------------------------------------------------------------
 
-# `show_every` reports the full-mesh spread of the reconstructed gauge
-_progress_spread(sm::SymmetricModel, obj::Union{Variance, CenteredVariance}, (U_fbz, _)::Tuple) =
-    _progress_spread(sm.model, obj, U_fbz)
-_input_spread(sm::SymmetricModel, obj::Union{Variance, CenteredVariance}) =
-    _input_spread(sm.model, obj)
+# the spread of a symmetric gauge pair is the full-mesh spread of its FBZ gauge
+spread(sm::SymmetricModel, obj::Union{Variance, CenteredVariance}, (U_fbz, _)::Tuple) =
+    spread(sm.model, obj, U_fbz)
+spread(sm::SymmetricModel, obj::Union{Variance, CenteredVariance}) = spread(sm.model, obj)
 
 # the canonical gradient of the constrained problem lives at the IBZ kpoints
 _canonical_gradient(ws::SymmetricFullMeshWorkspace) = ws.G_ibz

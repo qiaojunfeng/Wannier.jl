@@ -816,7 +816,7 @@ end
     # gauge exactly; IBZ-factorized evaluation agrees to the isym data noise
     # (as for Variance)
     Uf, _ = Wannier.finalize_result(sm, prob2.layout, x)
-    Ωt_ref = Wannier.omega_center(model.kstencil, model.overlaps, Uf; r0, λ).Ωt
+    Ωt_ref = spread(model, CenteredVariance(r0, λ), Uf).Ωt
     @test isapprox(Ω1, Ωt_ref; atol = 1.0e-10)
     @test isapprox(Ω2, Ω1; atol = 1.0e-6)
     @test norm(g1 - g2) / norm(g1) < 1.0e-4
@@ -836,6 +836,6 @@ end
     # a few localize iterations stay covariant and beat the starting value
     Uc_fbz, Uc_ibz = localize(sm, obj; max_iter = 3)
     @test Wannier.covariance_residual(Uc_ibz, sc) < 1.0e-3
-    Ωc = Wannier.omega_center(model.kstencil, model.overlaps, Uc_fbz; r0, λ).Ωt
+    Ωc = spread(model, CenteredVariance(r0, λ), Uc_fbz).Ωt
     @test Ωc < Ωt_ref
 end
