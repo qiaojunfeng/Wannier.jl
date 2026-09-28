@@ -9,7 +9,7 @@
     root = dataset"Si2_wyckoff"
     reference_dir = joinpath(root, "reference")
     build(mesh, target) = read_w90_ibz(
-        joinpath(root, "k$mesh", target, "Si2"); bloch_prefix = joinpath(root, "k$mesh", "Si2")
+        joinpath(root, "k$mesh", target, "Si2")
     )
     function klabel(k, sm)
         # Cartesian position in units of 2π/a, modulo the reciprocal lattice (fcc)

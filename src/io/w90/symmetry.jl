@@ -12,7 +12,7 @@ function projection_centers(nnkp::AbstractDict)
 end
 
 """
-    read_w90_ibz(prefix; bloch_prefix=prefix, centers=nothing,
+    read_w90_ibz(prefix; centers=nothing,
                  frozen_state_indices=nothing, frozen_states=nothing,
                  orthonormalize_projections=true, clean_representations=true,
                  orbital_reps=:analytic, atol_orbital_reps=1e-3)
@@ -20,11 +20,11 @@ end
 Read the irreducible-mesh Wannier90 interface files and construct a
 [`SymmetricModel`](@ref) ready for symmetry-constrained localization.
 
-The files `prefix.nnkp`, `prefix.isym`, `prefix.iamn`, `prefix.win` and
-`bloch_prefix.ieig`, `bloch_prefix.immn` must exist. The two Bloch-only files
-(`.ieig`, `.immn`) depend on the DFT bands but not on the target projections,
-so several targets on one mesh can share them through `bloch_prefix`. The
-reader normalizes the little-group matrices, constructs the symmetry
+The files `prefix.nnkp`, `prefix.isym`, `prefix.iamn`, `prefix.win`,
+`prefix.ieig` and `prefix.immn` must exist. The two Bloch-only files (`.ieig`,
+`.immn`) depend on the DFT bands but not on the target projections; several
+targets on one mesh share them by symlinking one copy into each target
+directory. The reader normalizes the little-group matrices, constructs the symmetry
 constraint, reconstructs the full-mesh overlaps, eigenvalues, and initial
 gauge, and uses the global b-vector ordering required by the symmetry
 kernels.
@@ -53,7 +53,6 @@ matrices are used with a warning. `:isym` always uses the file's matrices.
 """
 function read_w90_ibz(
         prefix::AbstractString;
-        bloch_prefix::AbstractString = prefix,
         centers = nothing,
         frozen_state_indices = nothing,
         frozen_states = nothing,
@@ -64,7 +63,7 @@ function read_w90_ibz(
     )
     for path in (
             "$prefix.nnkp", "$prefix.isym", "$prefix.iamn", "$prefix.win",
-            "$bloch_prefix.ieig", "$bloch_prefix.immn",
+            "$prefix.ieig", "$prefix.immn",
         )
         isfile(path) || error("$path file does not exist")
     end
@@ -74,7 +73,7 @@ function read_w90_ibz(
         nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
     )
     isym = read_isym("$prefix.isym")
-    eigenvalues_ibz = read_eig("$bloch_prefix.ieig")
+    eigenvalues_ibz = read_eig("$prefix.ieig")
     if clean_representations
         clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues_ibz)
     else
@@ -93,7 +92,7 @@ function read_w90_ibz(
     end
     constraint = SymmetryConstraint(stencil_ibz, isym, target_centers)
 
-    overlaps_ibz = read_mmn("$bloch_prefix.immn").M
+    overlaps_ibz = read_mmn("$prefix.immn").M
     overlaps_fbz = reconstruct_overlaps(overlaps_ibz, constraint)
     eigenvalues_fbz = unfold_eigvals(
         eigenvalues_ibz, [collect(pair) for pair in constraint.fbz2ibz]

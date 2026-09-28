@@ -6,7 +6,7 @@
     export root, sm, U_fbz, U_ibz, tb, setting, dft, corners, kpath
 
     root = dataset"Si2_wyckoff"
-    sm = read_w90_ibz(joinpath(root, "k8", "16c", "Si2"); bloch_prefix = joinpath(root, "k8", "Si2"))
+    sm = read_w90_ibz(joinpath(root, "k8", "16c", "Si2"))
     U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k8_16c_u_ibz.mat")).U
     U_fbz = reconstruct_gauges(U_ibz, sm.constraint)
     tb = TightBindingModel(sm, U_ibz; centers = :target)

@@ -12,7 +12,7 @@
     root = dataset"GaAs_wyckoff"
     reference_dir = joinpath(root, "reference")
     build(mesh, target) = read_w90_ibz(
-        joinpath(root, "k$mesh", target, "GaAs"); bloch_prefix = joinpath(root, "k$mesh", "GaAs")
+        joinpath(root, "k$mesh", target, "GaAs")
     )
     setting = standard_setting(read_win(joinpath(root, "k4", "4c", "GaAs.win")))
     valence(mesh) = maximal_kpoint_irreps(

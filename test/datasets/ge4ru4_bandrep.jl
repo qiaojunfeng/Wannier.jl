@@ -12,7 +12,7 @@
     reference_dir = joinpath(root, "reference")
     targets = ("sp_dx2y2dxy", "s_dd", "sp_dxzdyz", "s_pperp")
     build(mesh, target) = read_w90_ibz(
-        joinpath(root, "k$mesh", target, "Ge4Ru4"); bloch_prefix = joinpath(root, "k$mesh", "Ge4Ru4")
+        joinpath(root, "k$mesh", target, "Ge4Ru4")
     )
     setting = standard_setting(read_win(joinpath(root, "k4", "s_pperp", "Ge4Ru4.win")))
     isym(mesh) = read_isym(joinpath(root, "k$mesh", "s_pperp", "Ge4Ru4.isym"))

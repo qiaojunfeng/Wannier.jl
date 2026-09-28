@@ -73,7 +73,7 @@ same for all targets (`kN/GaAs.{ieig,immn}`); only the projections and the
 representation data depend on the target (`kN/<target>/`).
 =#
 build(mesh, target) = read_w90_ibz(
-    joinpath(root, "k$mesh", target, "GaAs"); bloch_prefix = joinpath(root, "k$mesh", "GaAs")
+    joinpath(root, "k$mesh", target, "GaAs")
 )
 setting = standard_setting(read_win(joinpath(root, "k4", "4c", "GaAs.win")))
 

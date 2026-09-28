@@ -57,7 +57,7 @@ representation data do (`kN/<target>/Si2.{iamn,isym,nnkp,win}`).
 [`read_w90_ibz`](@ref) takes the two prefixes separately.
 =#
 build(mesh, target) = read_w90_ibz(
-    joinpath(root, "k$mesh", target, "Si2"); bloch_prefix = joinpath(root, "k$mesh", "Si2")
+    joinpath(root, "k$mesh", target, "Si2")
 )
 sm = build(6, "16c")
 

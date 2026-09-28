@@ -2,7 +2,7 @@
     using Wannier.Datasets, WannierIO, CairoMakie
     import Crystalline, Spglib
     root = dataset"Si2_wyckoff"
-    sm = read_w90_ibz(joinpath(root, "k8", "16c", "Si2"); bloch_prefix = joinpath(root, "k8", "Si2"))
+    sm = read_w90_ibz(joinpath(root, "k8", "16c", "Si2"))
     U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k8_16c_u_ibz.mat")).U
     tb = TightBindingModel(sm, U_ibz; centers = :target)
     setting = standard_setting(read_win(joinpath(root, "k8", "16c", "Si2.win")))

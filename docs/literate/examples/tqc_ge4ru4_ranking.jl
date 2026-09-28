@@ -52,7 +52,7 @@ shared by all targets; the projections and representation data are
 per target (`kN/<target>/`).
 =#
 build(mesh, target) = read_w90_ibz(
-    joinpath(root, "k$mesh", target, "Ge4Ru4"); bloch_prefix = joinpath(root, "k$mesh", "Ge4Ru4")
+    joinpath(root, "k$mesh", target, "Ge4Ru4")
 )
 setting = standard_setting(read_win(joinpath(root, "k4", "s_pperp", "Ge4Ru4.win")))
 

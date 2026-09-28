@@ -37,19 +37,10 @@
             frozen_states = model.frozen_states,
         )
 
-        # Bloch-only files may live under another prefix
-        bloch = joinpath(directory, "shared", "Si2")
-        mkpath(dirname(bloch))
-        for extension in ("ieig", "immn")
-            mv("$prefix.$extension", "$bloch.$extension")
-        end
+        # a missing Bloch-only file is reported
+        mv("$prefix.immn", "$prefix.immn.bak")
         @test_throws ErrorException read_w90_ibz(prefix; frozen_state_indices = 1:4)
-        split_model = read_w90_ibz(prefix; bloch_prefix = bloch, frozen_state_indices = 1:4)
-        @test split_model.model.overlaps == model.overlaps
-        @test split_model.model.eigenvalues == model.eigenvalues
-        for extension in ("ieig", "immn")
-            mv("$bloch.$extension", "$prefix.$extension")
-        end
+        mv("$prefix.immn.bak", "$prefix.immn")
         @test_throws DimensionMismatch read_w90_ibz(
             prefix; frozen_states = falses(1, 1)
         )
