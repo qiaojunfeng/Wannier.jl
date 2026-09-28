@@ -99,5 +99,46 @@ abbreviations elsewhere in the exported surface.
 - Add or update tests for behavior changes, including edge cases for dimensions/units/conventions.
 - If a local variable has the same name as a keyword argument, Julia lets you omit the keyword name in the call, for example `foo(x; y)`.
 
+## Argument order
+One rule for every function, exported or not: **caller-owned outputs first,
+scratch last, and in between from longest-lived to most frequently varying**
+— the subject (`model`, `tb`, `prob`), then configuration in the order it is
+resolved (`obj`, `layout`, `evaluation`, `solver`, observables), then the
+point of evaluation (`U`, `x`, `kpoints`), then `ws`.
+
+```julia
+fg!(F, GU, model, obj, U, ws)
+assemble_gauge!(model, layout, x, ws)
+pullback_gradient!(g, model, layout, ws)
+default_layout(model, obj)
+default_evaluation(model, obj, layout)
+allocate_workspace(model, obj, layout, evaluation)
+Problem(model, obj, layout; evaluation)
+localize(model, obj, layout)
+interpolate(tb, observables, kpoints)
+solve(prob, solver)
+```
+
+Why: optional positional arguments must be trailing in Julia, and a default
+may reference the arguments before it, so each resolution trait becomes the
+default of the next slot (`layout = default_layout(model, obj)`). It also
+matches the ecosystem (`solve(prob, alg)`, `ForwardDiff.gradient!(out, f, x,
+cfg)`) and the optimizer callback, which closes over everything but `x`.
+
+- **Positional vs keyword.** Positional when the argument is only meaningful
+  once the preceding ones are fixed and methods dispatch on it (`obj`,
+  `layout`); keyword when a caller would set it on its own while leaving an
+  earlier optional at its default (`evaluation`). Internal traits that dispatch
+  on such an option take it positionally.
+- **`ws` is scratch even when mutated.** A `!` may refer to mutating `ws`
+  alone; that does not move `ws` to the front. The exception is a function
+  whose whole job is filling it (`_prepare_*_workspace!`): there `ws` is the
+  output and goes first.
+- **Exceptions.** Function arguments go first (do-block syntax); IO streams
+  and filenames go first (`write(io, x)`, `read_mmn(filename)`); `a2b`-style
+  names take arguments in name order (`map_fbz_to_ibz(kpoints_fbz,
+  kpoints_ibz, symops)`); mathematical kernels may follow the order of the
+  equation they implement, under the anchor rule above.
+
 ## PR checklist
 - Recommended PR title format: `<short summary>`
