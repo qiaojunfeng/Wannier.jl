@@ -1,15 +1,15 @@
 export BerryCurvature, WYSV06, WYSV06BandResolved, LVTS12
 
-abstract type AbstractBerryCurvatureInterpolationAlgorithm end
+abstract type BerryCurvatureAlgorithm end
 
 """Wang--Yates--Souza--Vanderbilt occupied-manifold formulation."""
-struct WYSV06 <: AbstractBerryCurvatureInterpolationAlgorithm end
+struct WYSV06 <: BerryCurvatureAlgorithm end
 
 """Band-resolved Wang--Yates--Souza--Vanderbilt formulation."""
-struct WYSV06BandResolved <: AbstractBerryCurvatureInterpolationAlgorithm end
+struct WYSV06BandResolved <: BerryCurvatureAlgorithm end
 
 """Lopez--Vanderbilt--Thonhauser--Souza occupied-manifold formulation."""
-struct LVTS12 <: AbstractBerryCurvatureInterpolationAlgorithm end
+struct LVTS12 <: BerryCurvatureAlgorithm end
 
 """Convert a three-component axial vector to an antisymmetric Cartesian tensor."""
 function axialvector_to_antisymmetrictensor(vector::AbstractVector)
@@ -45,7 +45,7 @@ constructed with [`BerryConnection`](@ref). `degen_tol` is reserved for the
 degenerate-perturbation formulation; the current recipe follows Wannier90's
 default non-perturbative branch.
 """
-struct BerryCurvature{F <: AbstractBerryCurvatureInterpolationAlgorithm, E} <: Observable
+struct BerryCurvature{F <: BerryCurvatureAlgorithm, E} <: Observable
     formulation::F
     fermi_energy::E
     degen_tol::Float64
@@ -53,7 +53,7 @@ end
 
 function BerryCurvature(
         fermi_energy::Real;
-        formulation::AbstractBerryCurvatureInterpolationAlgorithm = LVTS12(),
+        formulation::BerryCurvatureAlgorithm = LVTS12(),
         degen_tol::Real = default_w90_berry_degen_tol(),
     )
     formulation isa WYSV06BandResolved && throw(
@@ -64,7 +64,7 @@ end
 
 function BerryCurvature(
         ;
-        formulation::AbstractBerryCurvatureInterpolationAlgorithm = WYSV06BandResolved(),
+        formulation::BerryCurvatureAlgorithm = WYSV06BandResolved(),
         degen_tol::Real = default_w90_berry_degen_tol(),
     )
     formulation isa WYSV06BandResolved || throw(
