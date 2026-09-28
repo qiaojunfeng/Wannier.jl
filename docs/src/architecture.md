@@ -11,20 +11,20 @@ Wannier.jl separates *physics data* from *optimization machinery*.
 
 ```
    data layer (long-lived)              optimization layer (per run)
-┌────────────────────────┐        ┌──────────────────────────────────┐
-│ Model / SpinModel      │ ◄───── │ Problem                          │
-│                        │        │   objective :: Objective         │
-│  crystal               │        │   model                          │
-│  kstencil              │        │   layout    :: Layout            │
-│  overlaps              │        │   evaluation                     │
-│  gauges                │        │   workspace :: Workspace         │
-│  eigenvalues           │        └────────────────┬─────────────────┘
-│  frozen_states         │        ┌────────────────▼─────────────────┐
-│  included_states       │        │ solve(problem, solver)           │
-└────────────────────────┘        │   initial parameters → optimize  │
-                                  │   assemble → fg! → pullback      │
-                                  │   solver :: AbstractLocalization…│
-                                  └──────────────────────────────────┘
+┌────────────────────────┐        ┌────────────────────────────────────────┐
+│ Model / SpinModel      │ ◄───── │ Problem                                │
+│                        │        │   objective :: Objective               │
+│  crystal               │        │   model                                │
+│  kstencil              │        │   layout    :: Layout                  │
+│  overlaps              │        │   evaluation                           │
+│  gauges                │        │   workspace :: Workspace               │
+│  eigenvalues           │        └────────────────────┬───────────────────┘
+│  frozen_states         │        ┌────────────────────▼───────────────────┐
+│  included_states       │        │ solve(problem, solver)                 │
+└────────────────────────┘        │   initial parameters → optimize        │
+                                  │   assemble → fg! → pullback            │
+                                  │   solver :: AbstractLocalizationSolver │
+                                  └────────────────────────────────────────┘
 ```
 
 A [`Model`](@ref Wannier.Model) is *data only*. It is constructed once (typically by
