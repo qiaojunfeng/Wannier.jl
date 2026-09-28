@@ -58,9 +58,13 @@ end
         sm = build(mesh, target)
         U_fbz, U_ibz = sawf_gauge(mesh, target, sm)
         sp = spread(Wannier.Model(sm), U_fbz)
-        @test isapprox(sp.Ω, spreads[i, 5]; atol = 1.0e-8)
-        @test isapprox(minimum(sp.ω), spreads[i, 6]; atol = 1.0e-8)
-        @test isapprox(maximum(sp.ω), spreads[i, 7]; atol = 1.0e-8)
+        # The references rebuilt b at each kpoint from the 8-decimal kpoint
+        # coordinates of the .win file, as wannier90 does; the stencil uses the
+        # exact b-vectors. The coordinate precision (1e-7 relative in b) limits
+        # the agreement of the spreads to about 1e-6 relative.
+        @test isapprox(sp.Ω, spreads[i, 5]; rtol = 1.0e-6)
+        @test isapprox(minimum(sp.ω), spreads[i, 6]; rtol = 1.0e-6)
+        @test isapprox(maximum(sp.ω), spreads[i, 7]; rtol = 1.0e-6)
         @test covariance_residual(U_ibz, sm) < 1.0e-8
         if target == "16c"
             # equal spreads, centers at the bond midpoints 1/8(1,1,1) and partners

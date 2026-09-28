@@ -22,6 +22,16 @@ kpoint.
     back with [`w90_bvector_order`](@ref). The global order is that of
     wannier90 at the first kpoint, so `bvectors` and `bweights` are listed as
     in the `wout` file.
+
+!!! note "Kpoint coordinate precision"
+
+    The spread, center and position kernels use `bvectors[ib]` at every
+    kpoint. Wannier90 instead rebuilds ``\\mathbf{b}`` at each kpoint from the
+    kpoint coordinates, which the `win` and `nnkp` files store with 8
+    decimals: its ``\\mathbf{b}`` then differ from each other, and from
+    `bvectors`, by up to ``10^{-7}`` relative on such meshes. The spreads
+    agree with wannier90's to about ``10^{-6}`` relative, limited by that
+    precision; on meshes with exact coordinates they agree to rounding.
 """
 struct KSpaceStencil{T <: Real}
     """reciprocal lattice vectors, 3 * 3, each column is a reciprocal lattice

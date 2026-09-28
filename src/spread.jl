@@ -249,11 +249,10 @@ function omega!(
     nk = size(Mt, 4)
     n_bvecs = size(Mt, 3)
 
-    kpb_k = bvectors.kpb_k
-    kpb_G = bvectors.kpb_G
+    # the b-vectors are the same at every kpoint (see the note on kpoint
+    # coordinate precision in the `KSpaceStencil` docstring)
+    bvecs = bvectors.bvectors
     wb = bvectors.bweights
-    recip_lattice = reciprocal_lattice(bvectors)
-    kpoints = bvectors.kpoints
 
     r² = zeros(FT, nw)
 
@@ -263,9 +262,8 @@ function omega!(
 
     @inbounds for ik in 1:nk
         for ib in 1:n_bvecs
-            ikpb = kpb_k[ib, ik]
             Mtkb = view(Mt, :, :, ib, ik)
-            b = recip_lattice * (kpoints[ikpb] + kpb_G[ib, ik] - kpoints[ik])
+            b = bvecs[ib]
 
             wᵇ = wb[ib]
             wb_b = wᵇ * b
@@ -303,9 +301,8 @@ function omega!(
 
     @inbounds for ik in 1:nk
         for ib in 1:n_bvecs
-            ikpb = kpb_k[ib, ik]
             Mtkb = view(Mt, :, :, ib, ik)
-            b = recip_lattice * (kpoints[ikpb] + kpb_G[ib, ik] - kpoints[ik])
+            b = bvecs[ib]
             wᵇ = wb[ib]
 
             for n in 1:nw
@@ -400,18 +397,16 @@ function omega_grad!(
 
     center!(r, bvectors, Mt; guide = rg)
 
-    kpb_k = bvectors.kpb_k
-    kpb_G = bvectors.kpb_G
+    # the b-vectors are the same at every kpoint (see the note on kpoint
+    # coordinate precision in the `KSpaceStencil` docstring)
+    bvecs = bvectors.bvectors
     wb = bvectors.bweights
-    recip_lattice = bvectors.recip_lattice
-    kpoints = bvectors.kpoints
 
     @inbounds for ik in 1:n_kpts
         for ib in 1:n_bvecs
-            ikpb = kpb_k[ib, ik]
             MUkb = view(MU, :, :, ib, ik)
             Mtkb = view(Mt, :, :, ib, ik)
-            b = recip_lattice * (kpoints[ikpb] + kpb_G[ib, ik] - kpoints[ik])
+            b = bvecs[ib]
 
             wᵇ = wb[ib]
 
@@ -514,22 +509,18 @@ function center!(
     fill!(r, zero(eltype(r)))
     n_wann = length(r)
 
-    kpb_k = bvectors.kpb_k
-    kpb_G = bvectors.kpb_G
+    # the b-vectors are the same at every kpoint (see the note on kpoint
+    # coordinate precision in the `KSpaceStencil` docstring)
+    bvecs = bvectors.bvectors
     wb = bvectors.bweights
-    recip_lattice = reciprocal_lattice(bvectors)
-    kpoints = bvectors.kpoints
 
     nk = size(Mt, 4)
     nb = size(Mt, 3)
 
     @inbounds for ik in 1:nk
-        k = kpoints[ik]
         for ib in 1:nb
             Mtkb = view(Mt, :, :, ib, ik)
-            ikpb = kpb_k[ib, ik]
-
-            b = recip_lattice * (kpoints[ikpb] + kpb_G[ib, ik] - k)
+            b = bvecs[ib]
             w = wb[ib]
 
             for n in 1:n_wann
@@ -585,10 +576,10 @@ Compute WF postion operator matrix in reciprocal space.
     n_bvecs = size(M, 3)
 
     kpb_k = bvectors.kpb_k
-    kpb_G = bvectors.kpb_G
+    # the b-vectors are the same at every kpoint (see the note on kpoint
+    # coordinate precision in the `KSpaceStencil` docstring)
+    bvecs = bvectors.bvectors
     wb = bvectors.bweights
-    recip_lattice = bvectors.recip_lattice
-    kpoints = bvectors.kpoints
 
     # along x, y, z directions
     R = zeros(Vec3{Complex{FT}}, n_wann, n_wann)
@@ -600,7 +591,7 @@ Compute WF postion operator matrix in reciprocal space.
             ikpb = kpb_k[ib, ik]
 
             Mtkb .= view(U, :, :, ik)' * M[:, :, ib, ik] * view(U, :, :, ikpb)
-            b = recip_lattice * (kpoints[ikpb] + kpb_G[ib, ik] - kpoints[ik])
+            b = bvecs[ib]
 
             wᵇ = wb[ib]
 
@@ -662,9 +653,10 @@ function compute_berry_connection_kspace(
     nwann = size(gauges, 2)
     nbvecs = size(overlaps, 3)
 
+    # the b-vectors are the same at every kpoint (see the note on kpoint
+    # coordinate precision in the `KSpaceStencil` docstring)
+    bvecs = kstencil.bvectors
     wb = kstencil.bweights
-    recip_lattice = reciprocal_lattice(kstencil)
-    kpoints = kstencil.kpoints
 
     # Aᵂ can be indexed by Aᵂ[ik][m, n][α], where
     # - ik: kpoint index
@@ -678,9 +670,8 @@ function compute_berry_connection_kspace(
             Mᴴ = view(overlaps, :, :, ib, ik)
             Uₖ₂ = view(gauges, :, :, ik2)
             Mᵂ = Uₖ' * Mᴴ * Uₖ₂
-            G = kstencil.kpb_G[ib, ik]
             # b isa Vec3, along x, y, z directions
-            b = recip_lattice * (kpoints[ik2] + G - kpoints[ik])
+            b = bvecs[ib]
             if imlog_diag
                 N = im * (Mᵂ - I)
                 N[diagind(N)] .= -imaglog.(diag(Mᵂ))

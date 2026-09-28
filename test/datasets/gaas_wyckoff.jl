@@ -122,9 +122,13 @@ end
         U_fbz, U_ibz = sawf_gauge(mesh, target, sm)
         full = Wannier.Model(sm)
         sp = spread(full, U_fbz)
-        @test isapprox(sp.Ω, spreads[i, 6]; atol = 1.0e-8)
-        @test isapprox(minimum(sp.ω), spreads[i, 9]; atol = 1.0e-8)
-        @test isapprox(maximum(sp.ω), spreads[i, 10]; atol = 1.0e-8)
+        # The references rebuilt b at each kpoint from the 8-decimal kpoint
+        # coordinates of the .win file, as wannier90 does; the stencil uses the
+        # exact b-vectors. The coordinate precision (1e-7 relative in b) limits
+        # the agreement of the spreads to about 1e-6 relative.
+        @test isapprox(sp.Ω, spreads[i, 6]; rtol = 1.0e-6)
+        @test isapprox(minimum(sp.ω), spreads[i, 9]; rtol = 1.0e-6)
+        @test isapprox(maximum(sp.ω), spreads[i, 10]; rtol = 1.0e-6)
         @test isapprox(smallest_diagonal_overlap(full, U_fbz), spreads[i, 18]; rtol = 1.0e-3)
         @test covariance_residual(U_ibz, sm) < 1.0e-10
         if target in ("4c", "4a", "4b")

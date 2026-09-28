@@ -21,6 +21,12 @@ separately, and its `mmn`, `chk` and `uHu` files follow that per-k-point order:
 the readers convert it to the global order with [`bvector_order`](@ref), and
 the writers convert back with [`w90_bvector_order`](@ref).
 
+The spread kernels use the stencil's b vectors at every k point, whereas
+Wannier90 rebuilds them from the k-point coordinates, stored with 8 decimals in
+the `win` and `nnkp` files. That precision (``10^{-7}`` relative in b) limits
+the agreement of the spreads with Wannier90's to about ``10^{-6}`` relative;
+see the note on [`KSpaceStencil`](@ref).
+
 ```@autodocs
 Modules = [Wannier]
 Pages = [
