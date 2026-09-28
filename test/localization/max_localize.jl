@@ -178,5 +178,5 @@ end
     # the perturbation stays on the parameter manifold: a Schur run stays covariant
     sm = read_w90_ibz(joinpath(dataset"Si2_wyckoff", "k4", "16c", "Si2"))
     r = solve(Problem(sm, Variance()), OptimLBFGS(; perturbation = 1.0e-8, max_iter = 3))
-    @test covariance_residual(last(r.solution), sm) < 1.0e-8
+    @test covariance_residual(r.solution, sm) < 1.0e-8
 end
