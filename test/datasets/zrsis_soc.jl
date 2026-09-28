@@ -12,7 +12,7 @@
     gauges_dir = joinpath(dataset_dir, "gauges")
 
     sm = read_w90_ibz(prefix)
-    model = sm.model
+    model = Wannier.Model(sm)
 
     read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
     U_recon = read_gauge("reconstructed_mlwf_u.mat")
@@ -71,7 +71,7 @@ end
     summary = TOML.parsefile(joinpath(reference_dir, "summary.toml"))
     @test n_bands(model) == 80 && n_wannier(model) == 56
     @test n_kpoints(model) == summary["nk_fbz"] == 75
-    @test Wannier.n_kpoints_ibz(sm) == summary["nk_ibz"] == 12
+    @test n_kpoints(sm) == summary["nk_ibz"] == 12
     @test length(sm.constraint.wannier_symmetry.symops) == summary["nsymmetry_operations"] == 32
     frozen_counts = vec(sum(model.frozen_states; dims = 1))
     @test extrema(frozen_counts) == (summary["nfrozen_min"], summary["nfrozen_max"]) == (28, 40)

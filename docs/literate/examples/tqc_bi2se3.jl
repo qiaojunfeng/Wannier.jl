@@ -46,7 +46,7 @@ Three meshes, ``4^3``, ``6^3`` and ``8^3``, each with the 18 occupied
 build(mesh) = read_w90_ibz(joinpath(root, "k$mesh", "Bi2Se3"))
 sm = build(6)
 symops = sm.constraint.wannier_symmetry.symops
-(n_bands(sm), n_wannier(sm), n_kpoints(sm), Wannier.n_kpoints_ibz(sm), length(symops), count(op -> op.time_reversal, symops))
+(n_bands(sm), n_wannier(sm), n_kpoints(sm), n_kpoints(sm), length(symops), count(op -> op.time_reversal, symops))
 
 #=
 ## The obstruction as an infeasible target
@@ -144,9 +144,9 @@ end
 @printf("%-5s %8s %14s %14s %14s\n", "mesh", "N_k IBZ", "Ω start", "Ω MLWF", "reference")
 for (i, mesh) in enumerate((4, 6, 8))
     s = build(mesh)
-    model = s.model
+    model = Wannier.Model(s)
     U = optimize ? transport_mlwf(model) : WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_mlwf_u.mat")).U
-    @printf("%-5d %8d %14.4f %14.6f %14.6f\n", mesh, Wannier.n_kpoints_ibz(s), spreads[i, 4], spread(model, U).Ω, spreads[i, 5])
+    @printf("%-5d %8d %14.4f %14.6f %14.6f\n", mesh, n_kpoints(s), spreads[i, 4], spread(model, U).Ω, spreads[i, 5])
 end
 
 #=

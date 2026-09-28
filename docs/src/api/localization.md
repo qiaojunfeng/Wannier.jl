@@ -29,11 +29,13 @@ U_up, U_dn = localize(sm; λ_spin = 1.0)
 # Rotation-only refinement (single W matrix)
 W = localize(model, Variance(), WLayout())
 
-# Symmetry-constrained localization: choose parameterization and evaluation independently
-U_fbz, U_ibz = localize(
+# Symmetry-constrained localization: choose parameterization and evaluation independently;
+# the result is the IBZ gauge, expanded on the full mesh by reconstruct_gauges
+U_ibz = localize(
     symmetric_model, Variance(), SymmetricXYLayout();
     evaluation = IBZFactorizedEvaluation(),
 )
+U_fbz = reconstruct_gauges(U_ibz, symmetric_model.constraint)
 
 # Closed-form parallel-transport construction (no solver, no scalar functional)
 U = localize(model, ParallelTransport())

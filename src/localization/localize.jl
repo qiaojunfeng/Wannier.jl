@@ -25,7 +25,8 @@ The objective defaults to [`Variance`](@ref), or to
 evaluation default to what [`default_layout`](@ref) and
 [`default_evaluation`](@ref) pick for it. A [`SymmetricModel`](@ref) therefore
 gets `Variance` with the symmetry-constrained [`SchurLayout`](@ref) and returns
-the `(U_fbz, U_ibz)` gauge pair; its `evaluation` keyword independently selects
+the covariant IBZ gauge `U_ibz` (expand it with [`reconstruct_gauges`](@ref));
+its `evaluation` keyword independently selects
 [`IBZFactorizedEvaluation`](@ref) or [`FullMeshEvaluation`](@ref).
 
 The optimizer is quiet by default. Pass `show_every = n` to print the spread

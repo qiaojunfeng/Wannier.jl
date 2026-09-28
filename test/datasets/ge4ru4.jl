@@ -10,7 +10,7 @@
     gauges_dir = dataset"Ge4Ru4/gauges"
 
     sm = read_w90_ibz(prefix; orthonormalize_projections = false)
-    model = sm.model
+    model = Wannier.Model(sm)
     orbits = wannier_orbits(sm.constraint.wannier_symmetry)
 
     read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
@@ -34,7 +34,7 @@ end
 
 @testitem "Ge4Ru4 SAWF: orbits and parameter counts" setup = [Ge4Ru4SAWF] begin
     @test n_bands(model) == 80 && n_wannier(model) == 40
-    @test n_kpoints(model) == 64 && Wannier.n_kpoints_ibz(sm) == 11
+    @test n_kpoints(model) == 64 && n_kpoints(sm) == 11
     @test length(sm.constraint.wannier_symmetry.symops) == 24
     @test isfeasible(feasibility_report(sm))
     # the five target orbits of the paper, as listed in the reference table

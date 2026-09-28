@@ -18,7 +18,7 @@
     # BCS corners (conventional reciprocal basis) in the user's basis, k_user = Pᵀ k_std
     corners = [transpose(setting.transformation) * k for k in ([0, 0, 0], [0, 1, 0], [0.5, 1, 0], [0.5, 0.5, 0.5], [0, 0, 0], [0.75, 0.75, 0])]
     kpath = KPath(
-        reciprocal_lattice(real_lattice(sm.model)),
+        reciprocal_lattice(real_lattice(sm)),
         [Subpath(corners, ["Γ", "X", "W", "L", "Γ", "K"]; divisions = 12)],
     )
 end
@@ -67,7 +67,7 @@ end
 @testitem "path_irreps: models without a closed symmetry" setup = [PathIrrepsSi] begin
     using LinearAlgebra, Random
     ws = sm.constraint.wannier_symmetry
-    plain = TightBindingModel(sm.model, U_fbz)
+    plain = TightBindingModel(Wannier.Model(sm), U_fbz)
     @test isnothing(plain.symmetry)
     @test_throws ArgumentError path_irreps(plain, setting, kpath)
     # the SAWF gauge without real-space closure: still symmetric to rounding
@@ -82,7 +82,7 @@ end
         X = randn(ComplexF64, 4, 4)
         U_bad[:, :, k] = U_fbz[:, :, k] * exp(0.3im * Hermitian(X + X'))
     end
-    bad = TightBindingModel(sm.model, U_bad)
+    bad = TightBindingModel(Wannier.Model(sm), U_bad)
     r = @test_logs (:warn, r"left unlabeled") (:warn, r"not closed") path_irreps(bad, setting, kpath; symmetry = ws)
     @test maximum(r.residuals) > 1.0e-3
     @test any(ms -> any(m -> isempty(m.irreps), ms), r.multiplets)
@@ -107,7 +107,7 @@ end
     @test Wannier.n_wannier(tb) == 40 && Wannier.n_bands(sm) == 80
     # 40 Wannier functions from 80 bands: only the frozen bands (1:27 or 1:28)
     # are those of DFT; bands 1:24 end on a gap at every maximal kpoint
-    @test all(k -> all(sm.model.frozen_states[1:27, k]), axes(sm.model.frozen_states, 2))
+    @test all(k -> all(sm.frozen_states[1:27, k]), axes(sm.frozen_states, 2))
     isym = read_isym(prefix * ".isym")
     eigenvalues = read_eig(prefix * ".ieig")
     dft = maximal_kpoint_irreps(isym, eigenvalues, setting; bands = 1:24)
@@ -124,7 +124,7 @@ end
     # cross within one step, which the window-by-window check reports ...
     user(k) = transpose(setting.transformation) * k
     corners = user.([[0, 0, 0], [0, 0.5, 0], [0.5, 0.5, 0], [0.5, 0.5, 0.5], [0, 0, 0]])
-    kpath = KPath(reciprocal_lattice(real_lattice(sm.model)), [Subpath(corners, ["Γ", "X", "M", "R", "Γ"]; divisions = 8)])
+    kpath = KPath(reciprocal_lattice(real_lattice(sm)), [Subpath(corners, ["Γ", "X", "M", "R", "Γ"]; divisions = 8)])
     coarse = path_irreps(tb, setting, kpath)
     @test coarse.klabels[Wannier.ticks(kpath).indices] == ["Γ", "X", "M", "R", "Γ"]
     @test Set(coarse.klabels) == Set(["Γ", "Δ", "X", "Z", "M", "T", "R", "Λ"])

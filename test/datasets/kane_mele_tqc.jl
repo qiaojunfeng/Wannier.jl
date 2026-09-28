@@ -27,13 +27,14 @@
         )
         r = row(λ_v, target, group, N)
         model, sm, sc, isym = kane_mele_symmetric_model(N; λ_v, target, group)
-        @test Wannier.n_kpoints_ibz(sm) == Int(r[6]) && length(isym.symops) == Int(r[7])
+        @test n_kpoints(sm) == Int(r[6]) && length(isym.symops) == Int(r[7])
         report = feasibility_report(sm)
         @test isfeasible(report) == expect_feasible == (r[8] == true || r[8] == "true")
         bad = unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)]))
         @test (expect_bad == "" ? isempty(bad) : bad == [expect_bad])
         if expect_feasible
-            U_fbz, U_ibz = localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
+            U_ibz = localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
+            U_fbz = reconstruct_gauges(U_ibz, sc)
             @test isapprox(spread(model, U_fbz).Ω, r[10]; atol = 1.0e-4)
             @test covariance_residual(U_ibz, sm) < 1.0e-8
         end

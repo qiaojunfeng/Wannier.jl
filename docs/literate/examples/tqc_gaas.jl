@@ -158,7 +158,7 @@ pass, as for the `16d` target of silicon on odd meshes.
 =#
 function klabel(k, sm)
     ## Cartesian position in units of 2π/a, modulo the reciprocal lattice (fcc)
-    c = abs.(reciprocal_lattice(sm.model) * k) .* (norm(real_lattice(sm.model)[:, 1]) * sqrt(2)) ./ (2π)
+    c = abs.(reciprocal_lattice(sm) * k) .* (norm(real_lattice(sm)[:, 1]) * sqrt(2)) ./ (2π)
     near(a, b) = all(isapprox.(a, b; atol = 1.0e-6))
     s = sort(c)
     near(s, [0, 0, 0]) && return "Γ"
@@ -202,8 +202,8 @@ end
 spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function sawf_gauge(mesh, target, sm)
-    optimize && return localize(sm; max_iter = 2000, g_tol = 1.0e-8)
-    U_ibz = read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
+    U_ibz = optimize ? localize(sm; max_iter = 2000, g_tol = 1.0e-8) :
+        read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
     return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
 end
 results = Dict{Tuple{Int, String}, Any}()
@@ -212,11 +212,12 @@ for i in axes(spreads, 1)
     mesh, target = Int(spreads[i, 1]), String(spreads[i, 2])
     local s = build(mesh, target)
     U_fbz, U_ibz = sawf_gauge(mesh, target, s)
-    sp = spread(s.model, U_fbz)
+    full = Wannier.Model(s)
+    sp = spread(full, U_fbz)
     results[(mesh, target)] = (; sm = s, sp)
     @printf(
         "%-5d %-10s %11.4f %11.4f %9.4f %9.4f %10.2e %10.2e\n", mesh, target, sp.Ω, spreads[i, 6],
-        minimum(sp.ω), maximum(sp.ω), smallest_diagonal_overlap(s.model, U_fbz), spreads[i, 18]
+        minimum(sp.ω), maximum(sp.ω), smallest_diagonal_overlap(full, U_fbz), spreads[i, 18]
     )
 end
 
@@ -227,7 +228,7 @@ and an empty site is a poor center. The two empty sites are not equivalent
 either: `4b` has four As neighbors at the bond length, `4d` four Ga
 neighbors.
 =#
-lattice = real_lattice(results[(6, "4c")].sm.model)
+lattice = real_lattice(results[(6, "4c")].sm)
 Ga, As = setting.atom_positions
 distance(x, y) = minimum(norm(lattice * (x - y + [i, j, k])) for i in -1:1, j in -1:1, k in -1:1)
 for (site, x) in (("4b", [0.5, 0.5, 0.5]), ("4d", [0.75, 0.75, 0.75]))
@@ -263,7 +264,8 @@ row_4d = findfirst(i -> spreads[i, 1] == 4 && spreads[i, 2] == "4d", axes(spread
 @printf(
     "termination %s (reference %s), %d iterations (reference %d), Ω = %.4f Å² (reference %.4f), |g| = %.1f\n",
     result_4d.termination_reason, spreads[row_4d, 17], result_4d.iterations, spreads[row_4d, 14],
-    spread(sm_4d.model, first(result_4d.solution)).Ω, spreads[row_4d, 6], result_4d.gradient_norm
+    spread(Wannier.Model(sm_4d), reconstruct_gauges(result_4d.solution, sm_4d.constraint)).Ω, spreads[row_4d, 6],
+    result_4d.gradient_norm
 )
 
 #=
@@ -313,7 +315,7 @@ mlwf_results = Dict{Tuple{Int, String}, Any}()
 @printf("%-5s %-8s %11s %11s %9s %9s %s\n", "mesh", "start", "Ω (Å²)", "reference", "min ω_n", "max ω_n", "stop")
 for i in axes(mlwf, 1)
     mesh, start = Int(mlwf[i, 1]), String(mlwf[i, 2])
-    model = build(mesh, "4c").model
+    model = Wannier.Model(build(mesh, "4c"))
     start == "4c_sp3" && sp3_hybrids!(model)
     result = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 4000, g_tol = 1.0e-8))
     sp = spread(model, result.solution)
@@ -343,7 +345,7 @@ bond_orbitals = [
 println(maximal_kpoint_irreps(bond_orbitals, setting))
 println("valence bands: ", bands)
 sm_4c = results[(4, "4c")].sm
-isfeasible(feasibility_report(sm_4c.model.kstencil, read_isym(joinpath(root, "k4", "4c", "GaAs.isym")), bond_orbitals, lattice))
+isfeasible(feasibility_report(sm_4c.constraint.kstencil, read_isym(joinpath(root, "k4", "4c", "GaAs.isym")), bond_orbitals, lattice))
 
 #=
 ## Figure

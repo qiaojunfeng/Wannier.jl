@@ -11,8 +11,8 @@
     paper = TOML.parsefile(joinpath(reference_dir, "paper_config.toml"))
 
     sm = read_w90_ibz(prefix)
-    model = sm.model
-    Wannier.set_disentanglement_states!(model; dis_froz_max = paper["wannier"]["frozen_max_eV"])
+    Wannier.set_disentanglement_states!(sm; dis_froz_max = paper["wannier"]["frozen_max_eV"])
+    model = Wannier.Model(sm)
 
     read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
     U_recon = read_gauge("reconstructed_mlwf_u.mat")
@@ -28,7 +28,7 @@ end
 @testitem "Fe SOC: interface, gauges and residuals" setup = [FeSOC] begin
     using LinearAlgebra, DelimitedFiles
     @test n_bands(model) == 40 && n_wannier(model) == 18
-    @test n_kpoints(model) == 512 && Wannier.n_kpoints_ibz(sm) == 59
+    @test n_kpoints(model) == 512 && n_kpoints(sm) == 59
     symops = sm.constraint.wannier_symmetry.symops
     @test length(symops) == 16 && count(op -> op.time_reversal, symops) == 8
     @test isfeasible(feasibility_report(sm))

@@ -151,11 +151,12 @@ function sawf_spread(mesh, target, layout_name, sm)
     if optimize
         layout = layout_name == "schur" ? SchurLayout(sm) : SymmetricXYLayout()
         result = solve(Problem(sm, Variance(), layout), OptimLBFGS(; max_iter = 3000, g_tol = 1.0e-7, perturbation = 1.0e-8, seed = 1))
-        return spread(sm.model, result.solution[1]), result.iterations, result.gradient_norm
+        U_fbz = reconstruct_gauges(result.solution, sm.constraint)
+        return spread(Wannier.Model(sm), U_fbz), result.iterations, result.gradient_norm
     end
     U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_sawf_$(layout_name)_u_ibz.mat")).U
     i = findfirst(j -> spreads[j, 1] == mesh && spreads[j, 2] == target && spreads[j, 3] == layout_name, axes(spreads, 1))
-    return spread(sm.model, reconstruct_gauges(U_ibz, sm.constraint)), Int(spreads[i, 13]), spreads[i, 14]
+    return spread(Wannier.Model(sm), reconstruct_gauges(U_ibz, sm.constraint)), Int(spreads[i, 13]), spreads[i, 14]
 end
 @printf("%-5s %-6s %10s %10s %10s %6s %9s   %s\n", "mesh", "layout", "Ω SAWF", "max ω_n", "Ω MLWF", "iters", "|g|", "reference SAWF / MLWF")
 for mesh in (4, 6, 8), layout_name in ("schur", "xy")

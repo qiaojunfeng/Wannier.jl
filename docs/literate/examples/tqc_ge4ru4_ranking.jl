@@ -162,7 +162,7 @@ mesh (a few seconds):
 =#
 sm4 = build(4, "s_pperp")
 isym4 = isym(4)
-count(p -> isfeasible(feasibility_report(sm4.model.kstencil, isym4, p, real_lattice(sm4.model))), options)
+count(p -> isfeasible(feasibility_report(sm4.constraint.kstencil, isym4, p, real_lattice(sm4))), options)
 
 # and so do the four shipped interfaces, with their `.amn`, on both meshes:
 feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)
@@ -197,8 +197,8 @@ end
 spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function sawf_gauge(mesh, target, sm)
-    optimize && return localize(sm; max_iter = 2000, g_tol = 1.0e-8)
-    U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
+    U_ibz = optimize ? localize(sm; max_iter = 2000, g_tol = 1.0e-8) :
+        WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
     return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
 end
 results = Dict{Tuple{Int, String}, Any}()
@@ -209,11 +209,12 @@ for mesh in (4, 6), target in targets
     row = findfirst(i -> spreads[i, 1] == mesh && spreads[i, 2] == target, axes(spreads, 1))
     local s = build(mesh, target)
     U_fbz, U_ibz = sawf_gauge(mesh, target, s)
-    sp = spread(s.model, U_fbz)
+    full = Wannier.Model(s)
+    sp = spread(full, U_fbz)
     results[(mesh, target)] = (; sm = s, U_fbz, sp, stopped = spreads[row, 17] == "vanishing_overlap")
     @printf(
         "%-5d %-12s %10.4f %10.4f %8.2f %8.2f %10.2e %s, %d it.\n", mesh, target, sp.Ω, spreads[row, 6],
-        minimum(sp.ω), maximum(sp.ω), smallest_diagonal_overlap(s.model, U_fbz), spreads[row, 17], spreads[row, 14]
+        minimum(sp.ω), maximum(sp.ω), smallest_diagonal_overlap(full, U_fbz), spreads[row, 17], spreads[row, 14]
     )
 end
 
@@ -225,7 +226,7 @@ warning explains why the result is not a minimum:
 result = solve(Problem(sm4, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
 @printf(
     "termination %s, %d iterations, Ω = %.4f Å², |g| = %.1f\n", result.termination_reason, result.iterations,
-    spread(sm4.model, first(result.solution)).Ω, result.gradient_norm
+    spread(Wannier.Model(sm4), reconstruct_gauges(result.solution, sm4.constraint)).Ω, result.gradient_norm
 )
 
 #=
@@ -271,7 +272,7 @@ end
 # The run from the best SAWF gauge, repeated:
 function mlwf_from_sawf(mesh)
     r = results[(mesh, "sp_dx2y2dxy")]
-    model = r.sm.model
+    model = Wannier.Model(r.sm)
     model.gauges .= r.U_fbz
     result = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
     return spread(model, result.solution), result

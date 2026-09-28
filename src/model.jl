@@ -227,9 +227,10 @@ isisolated(model::Model) = n_bands(model) == n_wannier(model)
 """
 Read-only accessors every model-like wrapper forwards to its inner `Model`.
 
-A wrapper (`SpinModel`, `SymmetricModel`) forwards this whole list with one
-`@eval` loop, so the accessor surface of `Model` and its wrappers cannot drift
-apart. `real_lattice` / `reciprocal_lattice` are `CrystalBase` functions and
+A wrapper (`SpinModel`) forwards this whole list with one `@eval` loop, so the
+accessor surface of `Model` and its wrappers cannot drift apart. A
+[`SymmetricModel`](@ref) is not a wrapper: it defines these accessors for its
+IBZ data, except `kpb_k`/`kpb_G`. `real_lattice` / `reciprocal_lattice` are `CrystalBase` functions and
 are listed by their qualified names.
 """
 const MODEL_ACCESSORS = (

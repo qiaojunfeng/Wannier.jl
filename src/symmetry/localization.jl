@@ -118,9 +118,11 @@ struct SymmetryConstraint{T <: Real}
     # Global b shell (identical ordering at every kpoint; checked at build)
     bvec_cart::Vector{Vec3{T}}
     bweights::Vector{T}
-end
 
-n_kpoints_ibz(sc::SymmetryConstraint) = sc.nk_ibz
+    # The full-mesh stencil these tables index: its kpoints are the FBZ kpoints
+    # (`fbz2ibz` and `ibz2fbz` index them) and its b order is the global b order.
+    kstencil::KSpaceStencil{T}
+end
 
 _kconj(A::AbstractArray, trev::Bool) = trev ? conj.(A) : A
 _kconj(a::Number, trev::Bool) = trev ? conj(a) : a
@@ -205,7 +207,7 @@ function SymmetryConstraint(
     # that choice (rather than whichever little-group element `map_fbz_to_ibz`
     # met first) makes `reconstruct_overlaps` copy the IBZ data verbatim to the
     # representatives, so the IBZ overlaps are an index slice of the full-mesh
-    # ones — `overlaps_ibz(::SymmetricModel)` relies on it.
+    # ones — the restriction `SymmetricModel(model, sc)` relies on it.
     isym_identity = findfirst(
         op -> op.W == I && all(iszero, op.v) && !op.time_reversal, symops
     )
@@ -384,7 +386,7 @@ function SymmetryConstraint(
         ikb, Aib, trev_kb,
         ikpb_fbz, minus_b,
         ibi_of, phase, Rmat, dmat, trev_dmat,
-        bvec_cart, bweights,
+        bvec_cart, bweights, kstencil,
     )
 end
 
@@ -498,8 +500,8 @@ end
     reconstruction_residual(U_fbz, U_ibz, sc)
 
 `max_k ‖U(kf) − 𝒦_f[U(ki) Lmat(kf)]‖`: the defect between a full-mesh gauge
-and the reconstruction of an IBZ gauge on the full mesh. It is 0 for the
-`(U_fbz, U_ibz)` pair returned by symmetry-constrained localization.
+and the reconstruction of an IBZ gauge on the full mesh. It is 0 for
+`U_fbz = reconstruct_gauges(U_ibz, sc)`.
 """
 function reconstruction_residual(
         U_fbz::AbstractArray{<:Complex, 3}, U_ibz::AbstractArray{<:Complex, 3},
@@ -615,6 +617,8 @@ used by the full-mesh kernels); the `*_ibz` arrays hold the IBZ variables in
 the `(X, Y)` disentanglement layout.
 """
 struct SymmetricFullMeshWorkspace{T} <: Workspace
+    # the full-mesh model the ordinary kernels run on
+    model::Model{T}
     full::FullMeshWorkspace{T}
     U_ibz::Array{Complex{T}, 3}
     G_ibz::Array{Complex{T}, 3}
@@ -630,8 +634,10 @@ _smallest_diagonal_overlap(ws::SymmetricFullMeshWorkspace) = _smallest_diagonal_
 # this file that takes a `Model`, and it reads nothing beyond the size
 # accessors, `model.kstencil`, `model.overlaps`, and `model.frozen_states`
 # (via `FullMeshWorkspace(model)` and `compute_MU_Mt!`/`omega_grad!`). Everything
-# else in this file acts on gauge arrays + `SymmetryConstraint` only.
-function SymmetricFullMeshWorkspace(model::Model, sc::SymmetryConstraint{T}) where {T}
+# else in this file acts on gauge arrays + `SymmetryConstraint` only. The
+# workspace keeps `model`, e.g. `Model(sm)` reconstructed once from a
+# `SymmetricModel`.
+function SymmetricFullMeshWorkspace(model::Model{T}, sc::SymmetryConstraint{T}) where {T}
     nb, nw = n_bands(model), n_wannier(model)
     nb == sc.nbands && nw == sc.nwann ||
         error("model and symmetry constraint sizes do not match")
@@ -645,7 +651,7 @@ function SymmetricFullMeshWorkspace(model::Model, sc::SymmetryConstraint{T}) whe
     frozen_ibz = model.frozen_states[:, sc.ibz2fbz]
     xy = _xy_structure(frozen_ibz, nw, model.included_states[:, sc.ibz2fbz])
     _initialize_compact_y!(Y_ibz, xy)
-    return SymmetricFullMeshWorkspace(full, U_ibz, G_ibz, X_ibz, Y_ibz, frozen_ibz, xy)
+    return SymmetricFullMeshWorkspace(model, full, U_ibz, G_ibz, X_ibz, Y_ibz, frozen_ibz, xy)
 end
 
 """
@@ -717,15 +723,18 @@ end
 # the transported full-mesh diagonals of the last evaluation
 _smallest_diagonal_overlap(ws::IBZFactorizedWorkspace) = minimum(abs, ws.tdiag)
 
+# `frozen_ibz` and `included_ibz` are the masks at the IBZ kpoints
 function IBZFactorizedWorkspace(
-        eig::AbstractMatrix, frozen_states::AbstractMatrix{Bool}, sc::SymmetryConstraint{T},
-        included_states::AbstractMatrix{Bool} = trues(size(frozen_states)),
+        frozen_ibz::AbstractMatrix{Bool}, sc::SymmetryConstraint{T},
+        included_ibz::AbstractMatrix{Bool} = trues(size(frozen_ibz)),
     ) where {T}
     nb, nw, nki, nkf, nbv = sc.nbands, sc.nwann, sc.nk_ibz, sc.nk_fbz, sc.nbvecs
-    size(eig, 1) == nb || error("eig has wrong number of bands")
+    size(frozen_ibz) == size(included_ibz) == (nb, nki) || throw(
+        DimensionMismatch("masks must have size ($nb, $nki), got $(size(frozen_ibz))")
+    )
     CT = Complex{T}
-    frozen_ibz = BitMatrix(frozen_states[:, sc.ibz2fbz])
-    xy = _xy_structure(frozen_ibz, nw, included_states[:, sc.ibz2fbz])
+    frozen_ibz = BitMatrix(frozen_ibz)
+    xy = _xy_structure(frozen_ibz, nw, included_ibz)
     Y_ibz = zeros(CT, nb, nw, nki)
     _initialize_compact_y!(Y_ibz, xy)
     return IBZFactorizedWorkspace(
@@ -927,6 +936,54 @@ function _fg_transport_core!(
     end
 
     return Ω
+end
+
+"""
+    spread_ibz(M_ibz, U_ibz, sc) -> Spread
+
+The full-mesh MV spread of the covariant IBZ gauge `U_ibz`, evaluated on the
+IBZ: the value sweep of [`_fg_transport_core!`](@ref) followed by the
+decomposition of `omega!` (src/spread.jl). The full-mesh overlaps
+`M̃^{(kf,bf)} = phase · 𝒦_f[L† M̃_i R]` have the Frobenius norm of their IBZ
+source `M̃_i`, since the transports `L`, `R` are unitary and `|phase| = 1`; so
+ΩI and the off-diagonal sum come from the IBZ `M̃`, and the diagonal parts
+from the transported diagonals `t_n^{(kf,bf)}` of the sweep.
+"""
+function spread_ibz(
+        M_ibz::AbstractArray{<:Complex, 4}, U_ibz::AbstractArray{<:Complex, 3},
+        sc::SymmetryConstraint{T},
+    ) where {T}
+    nb, nw, nki, nkf, nbv = sc.nbands, sc.nwann, sc.nk_ibz, sc.nk_fbz, sc.nbvecs
+    # the masks only shape the gradient layout, not the value
+    ws = IBZFactorizedWorkspace(falses(nb, nki), sc)
+    copyto!(ws.U_ibz, U_ibz)
+    # the sweep fills `ws.Mt`, the transported diagonals `ws.tdiag` and the centers
+    _fg_transport_core!(nothing, nothing, M_ibz, sc, ws)
+
+    wb, rg, r = sc.bweights, ws.guiding_centers, copy(ws.r)
+    frobenius = [sum(abs2, view(ws.Mt, :, :, ibi, iki)) for ibi in 1:nbv, iki in 1:nki]
+    r² = zeros(T, nw)
+    ΩI = ΩOD = ΩD = zero(T)
+    @inbounds for ikf in 1:nkf, ibf in 1:nbv
+        b = sc.bvec_cart[ibf]
+        f = frobenius[sc.ibi_of[ibf, ikf], sc.fbz2ibz[ikf][1]]
+        diagonal = zero(T)
+        for n in 1:nw
+            t = ws.tdiag[n, ibf, ikf]
+            gl = imaglog_guided(t, b ⋅ rg[n])
+            diagonal += abs2(t)
+            r²[n] += wb[ibf] * (1 - abs2(t) + gl^2)
+            ΩD += wb[ibf] * (-gl - b ⋅ r[n])^2
+        end
+        ΩI += wb[ibf] * (nw - f)
+        ΩOD += wb[ibf] * (f - diagonal)
+    end
+    r² ./= nkf
+    ΩI /= nkf
+    ΩOD /= nkf
+    ΩD /= nkf
+    ω = r² - map(x -> sum(abs2, x), r)
+    return Spread(ΩI + ΩOD + ΩD, ΩI, ΩOD, ΩD, ΩOD + ΩD, ω, r)
 end
 
 """

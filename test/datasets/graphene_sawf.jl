@@ -3,7 +3,7 @@
     # the tutorial docs/literate/examples/sawf_graphene.jl shows the same
     # quantities with prose. Both must agree with reference/ in the artifact.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles, TOML
-    export prefix, model, sm, gauges, reference_dir, metrics, reference_summary
+    export prefix, model, sm, reconstructed, gauges, reference_dir, metrics, reference_summary
 
     prefix = dataset"graphene_sawf/graphene_sawf"
     reference_dir = dataset"graphene_sawf/reference"
@@ -13,6 +13,8 @@
     # the full-mesh .win carries no disentanglement window; the paper freezes bands 1-4
     model.frozen_states[1:4, :] .= true
     sm = read_w90_ibz(prefix; frozen_state_indices = 1:4)
+    # the full mesh reconstructed from the irreducible interface
+    reconstructed = Wannier.Model(sm)
 
     read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
     gauges = (;
@@ -34,16 +36,17 @@ end
 
 @testitem "graphene SAWF: inputs and constraint" setup = [GrapheneSAWF] begin
     @test n_kpoints(model) == 49 == reference_summary["nk_fbz"]
-    @test Wannier.n_kpoints_ibz(sm) == 8 == reference_summary["nk_ibz"]
+    @test n_kpoints(sm) == 8 == reference_summary["nk_ibz"]
     @test n_bands(model) == 20 && n_wannier(model) == 5
     @test length(sm.constraint.wannier_symmetry.symops) == reference_summary["nsymmetry_operations"]
     # the five-decimal .nnkp centers snap back to the exact Wyckoff positions
     exact = [[1 / 3, 2 / 3, 0], [2 / 3, 1 / 3, 0], [1 / 2, 1 / 2, 0], [0, 1 / 2, 0], [1 / 2, 0, 0]]
     @test all(isapprox.(sm.constraint.wannier_symmetry.centers, exact; atol = 1.0e-11))
-    @test all(model.frozen_states[1:4, :]) && all(sm.model.frozen_states[1:4, :])
-    @test !any(sm.model.frozen_states[5:end, :])
+    @test all(model.frozen_states[1:4, :]) && all(sm.frozen_states[1:4, :])
+    @test !any(sm.frozen_states[5:end, :])
+    @test reconstructed.frozen_states == model.frozen_states
     # both interfaces describe one calculation
-    mismatch = eigenvalue_mismatch(sm.model, model)
+    mismatch = eigenvalue_mismatch(reconstructed, model)
     @test isapprox(mismatch, reference_summary["direct_vs_reconstructed_eigenvalue_max_error_eV"]; rtol = 1.0e-6)
     @test mismatch < 1.0e-9
     @test isfeasible(feasibility_report(sm))
@@ -53,14 +56,16 @@ end
     using LinearAlgebra
     for (key, m, U) in (
             ("direct_fbz_mlwf", model, gauges.mlwf),
-            ("ibz_reconstructed_mlwf", sm.model, gauges.reconstructed_mlwf),
-            ("ibz_sawf", sm.model, gauges.sawf),
+            ("ibz_reconstructed_mlwf", reconstructed, gauges.reconstructed_mlwf),
+            ("ibz_sawf", reconstructed, gauges.sawf),
         )
         @test maximum(opnorm(U[:, :, k]' * U[:, :, k] - I) for k in axes(U, 3)) < 1.0e-12
         # the reference Ω of the SAWF row is the optimizer objective evaluated on
         # the IBZ; it differs from the full-mesh spread by the representation noise
         @test isapprox(spread(m, U).Ω, metrics[key].omega; atol = key == "ibz_sawf" ? 1.0e-7 : 1.0e-9)
     end
+    # the spread of the SymmetricModel, evaluated on the IBZ, is that of the full mesh
+    @test isapprox(spread(sm, gauges.sawf_ibz).Ω, spread(reconstructed, gauges.sawf).Ω; atol = 1.0e-10)
     # the ordinary MLWF is nearly covariant at the representatives but its
     # full-mesh gauge is unrelated by symmetry
     res = constraint_residual(gauges.reconstructed_mlwf, sm)
@@ -71,10 +76,10 @@ end
         covariance_residual(gauges.sawf_ibz, sm), metrics["ibz_sawf"].littlegroup; rtol = 1.0e-6
     )
     @test reconstruction_residual(gauges.sawf, gauges.sawf_ibz, sm) < 1.0e-12
-    @test frozen_eigenvalue_defect(sm.model, gauges.sawf) < 1.0e-10
+    @test frozen_eigenvalue_defect(reconstructed, gauges.sawf) < 1.0e-10
     # a short optimization from the projection start heads towards the published spread
-    U5, _ = localize(sm; max_iter = 5)
-    @test spread(sm.model).Ω > spread(sm.model, U5).Ω > metrics["ibz_sawf"].omega - 1.0e-6
+    U5 = localize(sm; max_iter = 5)
+    @test spread(sm).Ω > spread(sm, U5).Ω > metrics["ibz_sawf"].omega - 1.0e-6
 end
 
 @testitem "graphene SAWF: Dirac point and published bands" setup = [GrapheneSAWF] begin
@@ -87,8 +92,8 @@ end
     iK = Int(tick_table[findfirst(==("K"), String.(tick_table[:, 1])), 2])
 
     tb_direct = TightBindingModel(model, gauges.mlwf)
-    tb_recon = TightBindingModel(sm.model, gauges.reconstructed_mlwf)
-    tb_raw = TightBindingModel(sm.model, gauges.sawf)
+    tb_recon = TightBindingModel(reconstructed, gauges.reconstructed_mlwf)
+    tb_raw = TightBindingModel(reconstructed, gauges.sawf)
     tb_sawf = TightBindingModel(sm, gauges.sawf_ibz; atol = 1.0e-6)
     @test n_Rvectors(tb_sawf) > n_Rvectors(tb_raw)
     bands(tb) = interpolate(tb, BandEnergy(), points).band_energy

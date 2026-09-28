@@ -169,7 +169,7 @@ end
 
     sm = Wannier.SymmetricModel(model, sc)
     # the IBZ overlaps are the full-mesh slice at the star representatives
-    @test Wannier.overlaps_ibz(sm) ≈ mmn_i.M
+    @test sm.overlaps ≈ mmn_i.M
     prob = Wannier.Problem(
         sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
         evaluation = Wannier.FullMeshEvaluation(),
@@ -180,7 +180,7 @@ end
     Ω = fg!(1.0, G, x)
 
     # value consistency with the plain full-mesh spread of the reconstructed gauge
-    Ufull, _ = Wannier.finalize_result(sm, prob.layout, x)
+    Ufull = Wannier.reconstruct_gauges(Wannier.finalize_result(sm, prob.layout, x), sc)
     @test Ω ≈ Wannier.spread(model.kstencil, model.overlaps, Ufull).Ω
 
     # Directional finite-difference gradient check. The compact XY layout does
@@ -226,7 +226,7 @@ end
 
     sm = Wannier.SymmetricModel(model, sc)
     # the IBZ overlaps are the full-mesh slice at the star representatives
-    @test Wannier.overlaps_ibz(sm) ≈ mmn_i.M
+    @test sm.overlaps ≈ mmn_i.M
     prob1 = Wannier.Problem(
         sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
         evaluation = Wannier.FullMeshEvaluation(),
@@ -271,7 +271,8 @@ end
 
     # transport identity for the Wannier-gauge overlaps themselves:
     # M̃(kf, bf) = phase · K_f[L† M̃_i R] versus the full-mesh product
-    U_fbz, U_ibz = Wannier.finalize_result(sm, prob2.layout, x)
+    U_ibz = Wannier.finalize_result(sm, prob2.layout, x)
+    U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
     ikf = sc.stars[2][end]   # a star member away from its IBZ representative
     iki = sc.fbz2ibz[ikf][1]
     for ibf in 1:sc.nbvecs
@@ -417,7 +418,7 @@ end
     end
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
-    ws2 = Wannier.IBZFactorizedWorkspace(Ef, frozen, sc)
+    ws2 = Wannier.IBZFactorizedWorkspace(frozen[:, sc.ibz2fbz], sc)
     fg! = function (F, G, x)
         Wannier.assemble_gauge!(ws2.U_ibz, sb, x)
         Ω = Wannier._fg_transport_core!(F, G === nothing ? nothing : ws2.G_ibz, mmn_i.M, sc, ws2)
@@ -545,7 +546,7 @@ end
     win = read_win(dataset"Si2_hse/Si2.win")
     Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
     frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
-    ws2 = Wannier.IBZFactorizedWorkspace(Ef, frozen, sc)
+    ws2 = Wannier.IBZFactorizedWorkspace(frozen[:, sc.ibz2fbz], sc)
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     U0 = Wannier.project_covariant(Wannier.lowdin_orthonormalize(Ai), sc)
     fb = Wannier.symmetry_breaking_force!(mmn_i.M, sc, U0, ws2)
@@ -668,8 +669,10 @@ end
     sm = SymmetricModel(model, sc)
     @test Wannier.n_bands(sm) == Wannier.n_bands(model)
     @test Wannier.n_wannier(sm) == Wannier.n_wannier(model)
-    @test Wannier.n_kpoints(sm) == sc.nk_fbz
-    @test Wannier.n_kpoints_ibz(sm) == sc.nk_ibz
+    @test Wannier.n_kpoints(sm) == sc.nk_ibz
+    @test Wannier.kpoints(sm) == ks.kpoints[sc.ibz2fbz]
+    @test Wannier.kgrid(sm) == Wannier.kgrid(model)
+    @test !applicable(Wannier.kpb_k, sm)
     @test default_layout(sm, Variance()) isa SchurLayout
     @test fieldcount(SymmetricXYLayout) == 0
     @test_throws ArgumentError SymmetricXYLayout(:fullmesh)
@@ -680,10 +683,10 @@ end
     # framework path (Problem + solve under the hood), a few LBFGS iterations,
     # through the covariance projector
     niter = 5
-    U_fbz, U_ibz = localize(sm, Variance(), SymmetricXYLayout(); max_iter = niter)
-    # the optimized gauge is covariant to the data floor and consistently reconstructed
+    U_ibz = localize(sm, Variance(), SymmetricXYLayout(); max_iter = niter)
+    # the optimized gauge is covariant to the data floor
     @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-3
-    @test U_fbz ≈ Wannier.reconstruct_gauges(U_ibz, sc)
+    U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
 
     # hard-coded 5-iteration regression anchor
     # (SymmetricXYLayout + IBZFactorizedEvaluation)
@@ -750,7 +753,8 @@ end
     prob = Problem(sm, Variance())
     @test prob.layout isa SchurLayout
     schur_result = solve(prob, OptimLBFGS(; max_iter = niter, store_trace = true))
-    Us_fbz, Us_ibz = schur_result.solution
+    Us_ibz = schur_result.solution
+    Us_fbz = Wannier.reconstruct_gauges(Us_ibz, sc)
     @test schur_result.iterations == niter
     @test !isempty(schur_result.trace)
     @test Wannier.covariance_residual(Us_ibz, sc) < 1.0e-3
@@ -758,18 +762,84 @@ end
     Ωs = Wannier.spread(model.kstencil, model.overlaps, Us_fbz).Ω
     @test isapprox(Ωs, 22.07929818239718; atol = 1.0e-7)
     # and the same through the no-layout `localize`
-    Ud_fbz, _ = localize(sm; max_iter = niter)
+    Ud_fbz = Wannier.reconstruct_gauges(localize(sm; max_iter = niter), sc)
     @test isapprox(Wannier.spread(model.kstencil, model.overlaps, Ud_fbz).Ω, Ωs; atol = 1.0e-7)
 
     # Full-mesh evaluation with the same layout: same variables and optimum as
     # the default IBZ-factorized evaluation.
-    U1_fbz, _ = localize(
+    U1_ibz = localize(
         sm, Variance(), SymmetricXYLayout();
         evaluation = FullMeshEvaluation(), max_iter = niter,
     )
+    U1_fbz = Wannier.reconstruct_gauges(U1_ibz, sc)
     Ω1 = Wannier.spread(model.kstencil, model.overlaps, U1_fbz).Ω
     @test isapprox(Ω1, 22.43757275126563; atol = 1.0e-7)
     @test isapprox(Ω1, Ω; atol = 1.0e-5)
+end
+
+@testitem "SymmetricModel: IBZ data and full-mesh reconstruction" begin
+    using WannierIO, LinearAlgebra
+    using Wannier.Datasets
+
+    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
+    ks = Wannier.KSpaceStencil(
+        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+    )
+    isym = read_isym(dataset"Si2_hse/Si2.isym")
+    Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
+    centers = [p.center for p in nnkp["projections"]]
+    sc = Wannier.SymmetryConstraint(ks, isym, centers)
+
+    Mi = read_mmn(dataset"Si2_hse/Si2.immn").M
+    Ai = Wannier.lowdin_orthonormalize(Wannier.project_covariant(read_amn(dataset"Si2_hse/Si2.iamn").A, sc))
+    Ei = read_eig(dataset"Si2_hse/Si2.ieig")
+    win = read_win(dataset"Si2_hse/Si2.win")
+    frozen = first(Wannier.disentanglement_states(Ei; dis_froz_max = get(win, "dis_froz_max", -Inf)))
+    crystal = Crystal(win["unit_cell_cart"], win["atoms_frac"])
+    sm = SymmetricModel(crystal, Mi, Ai, Ei, frozen, trues(size(frozen)), sc)
+    @test sc.kstencil === ks
+
+    # the full-mesh model and its restriction to the IBZ
+    model = Wannier.Model(sm)
+    @test Wannier.n_kpoints(model) == sc.nk_fbz
+    @test model.overlaps ≈ Wannier.reconstruct_overlaps(Mi, sc)
+    @test model.gauges ≈ Wannier.reconstruct_gauges(Ai, sc)
+    @test all(model.frozen_states[:, ikf] == frozen[:, first(sc.fbz2ibz[ikf])] for ikf in 1:sc.nk_fbz)
+    back = SymmetricModel(model, sc)
+    for f in (:overlaps, :gauges, :eigenvalues, :frozen_states, :included_states, :kpoints)
+        @test getfield(back, f) ≈ getfield(sm, f)
+    end
+    @test_throws DimensionMismatch SymmetricModel(crystal, Mi, Ai, Ei[:, 1:(end - 1)], frozen, trues(size(frozen)), sc)
+
+    # the IBZ spread is the full-mesh spread of the reconstructed gauge, up to
+    # the representation noise of the isym data (as for the objective, cf.
+    # "transport equals fullmesh")
+    U_ibz = Wannier.project_covariant(Ai, sc)
+    Ω_ibz = spread(sm, U_ibz)
+    Ω_fbz = spread(model, Wannier.reconstruct_gauges(U_ibz, sc))
+    for f in (:Ω, :ΩI, :ΩOD, :ΩD, :Ωtilde, :ω)
+        @test isapprox(getfield(Ω_ibz, f), getfield(Ω_fbz, f); rtol = 1.0e-6, atol = 1.0e-8)
+    end
+    @test maximum(norm, Ω_ibz.r - Ω_fbz.r) < 1.0e-6
+    @test spread(sm).Ω ≈ Ω_ibz.Ω
+    r0 = [c + Wannier.Vec3(0.1, 0.0, 0.0) for c in Ω_fbz.r]
+    obj = CenteredVariance(r0, 2.0)
+    @test isapprox(
+        spread(sm, obj, U_ibz).Ωt, spread(model, obj, Wannier.reconstruct_gauges(U_ibz, sc)).Ωt;
+        rtol = 1.0e-6,
+    )
+
+    # and it is what `localize` reports
+    U_opt = localize(sm; max_iter = 3)
+    @test size(U_opt) == (sc.nbands, sc.nwann, sc.nk_ibz)
+    @test isapprox(
+        spread(sm, U_opt).Ω, spread(model, Wannier.reconstruct_gauges(U_opt, sc)).Ω; rtol = 1.0e-6
+    )
+
+    # disentanglement states selected on the IBZ
+    sm2 = SymmetricModel(crystal, Mi, Ai, Ei, falses(size(frozen)), trues(size(frozen)), sc)
+    Wannier.set_disentanglement_states!(sm2; dis_froz_max = get(win, "dis_froz_max", -Inf))
+    @test sm2.frozen_states == frozen
 end
 
 @testitem "CenteredVariance on SymmetricModel" begin
@@ -820,7 +890,7 @@ end
     # the full-mesh path equals the full-mesh penalized spread of the expanded covariant
     # gauge exactly; IBZ-factorized evaluation agrees to the isym data noise
     # (as for Variance)
-    Uf, _ = Wannier.finalize_result(sm, prob2.layout, x)
+    Uf = Wannier.reconstruct_gauges(Wannier.finalize_result(sm, prob2.layout, x), sc)
     Ωt_ref = spread(model, CenteredVariance(r0, λ), Uf).Ωt
     @test isapprox(Ω1, Ωt_ref; atol = 1.0e-10)
     @test isapprox(Ω2, Ω1; atol = 1.0e-6)
@@ -840,7 +910,8 @@ end
     end
 
     # a few localize iterations stay covariant and beat the starting value
-    Uc_fbz, Uc_ibz = localize(sm, obj; max_iter = 3)
+    Uc_ibz = localize(sm, obj; max_iter = 3)
+    Uc_fbz = Wannier.reconstruct_gauges(Uc_ibz, sc)
     @test Wannier.covariance_residual(Uc_ibz, sc) < 1.0e-3
     Ωc = spread(model, CenteredVariance(r0, λ), Uc_fbz).Ωt
     @test Ωc < Ωt_ref

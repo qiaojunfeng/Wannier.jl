@@ -55,8 +55,8 @@
     @test from_target.real_space.vectors == closed_model.real_space.vectors
     @test from_target.operators.hamiltonian.coefficients ≈
         closed_model.operators.hamiltonian.coefficients
-    from_fbz = TightBindingModel(sm, gauge_fbz; real_space = WignerSeitz(), centers = :target)
-    @test from_fbz.operators.hamiltonian.coefficients ≈ from_target.operators.hamiltonian.coefficients
+    # the gauge of a SymmetricModel is the IBZ gauge
+    @test_throws DimensionMismatch TightBindingModel(sm, gauge_fbz; centers = :target)
     # gauge centers: the Si sites are fixed Wyckoff positions, so the centers of
     # the covariant gauge coincide with the targets up to data noise and the
     # closure reproduces the target-center model

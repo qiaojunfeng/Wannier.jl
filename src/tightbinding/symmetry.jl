@@ -238,9 +238,8 @@ end
     SymmetricModel(tb::TightBindingModel, symops, actions, kgrid; bands, target, projections, position)
 
 Symmetry-constrained Wannierization input for a tight-binding model: the
-full-mesh [`Model`](@ref) is reconstructed from the irreducible-zone data of
-[`tight_binding_symmetry_data`](@ref) (same keywords) and wrapped with the
-[`SymmetryConstraint`](@ref) of the target orbitals.
+irreducible-zone data of [`tight_binding_symmetry_data`](@ref) (same keywords)
+with the [`SymmetryConstraint`](@ref) of the target orbitals.
 """
 function SymmetricModel(
         tb::TightBindingModel, symops::AbstractVector{SymOp},
@@ -253,10 +252,9 @@ end
 """Assemble the [`SymmetricModel`](@ref) from precomputed `tight_binding_symmetry_data`."""
 function SymmetricModel(tb::TightBindingModel, data::NamedTuple)
     sc = SymmetryConstraint(data.kstencil, data.isym, data.centers; eig_ibz = data.eig_ibz)
-    M_fbz = reconstruct_overlaps(data.M_ibz, sc)
-    E_fbz = unfold_eigvals(data.eig_ibz, [collect(t) for t in sc.fbz2ibz])
-    A_fbz = lowdin_orthonormalize(reconstruct_gauges(project_covariant(data.A_ibz, sc), sc))
-    frozen = falses(size(E_fbz))
-    model = Model(tb.crystal, data.kstencil, M_fbz, A_fbz, E_fbz, frozen)
-    return SymmetricModel(model, sc)
+    A_ibz = lowdin_orthonormalize(project_covariant(data.A_ibz, sc))
+    frozen = falses(size(data.eig_ibz))
+    return SymmetricModel(
+        tb.crystal, data.M_ibz, A_ibz, data.eig_ibz, frozen, trues(size(frozen)), sc
+    )
 end

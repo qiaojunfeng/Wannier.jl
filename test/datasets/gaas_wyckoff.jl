@@ -20,7 +20,7 @@
     )
     function klabel(k, sm)
         # Cartesian position in units of 2π/a, modulo the reciprocal lattice (fcc)
-        c = abs.(reciprocal_lattice(sm.model) * k) .* (norm(real_lattice(sm.model)[:, 1]) * sqrt(2)) ./ (2π)
+        c = abs.(reciprocal_lattice(sm) * k) .* (norm(real_lattice(sm)[:, 1]) * sqrt(2)) ./ (2π)
         near(a, b) = all(isapprox.(a, b; atol = 1.0e-6))
         s = sort(c)
         near(s, [0, 0, 0]) && return "Γ"
@@ -120,15 +120,16 @@ end
         mesh, target = Int(spreads[i, 1]), String(spreads[i, 2])
         sm = build(mesh, target)
         U_fbz, U_ibz = sawf_gauge(mesh, target, sm)
-        sp = spread(sm.model, U_fbz)
+        full = Wannier.Model(sm)
+        sp = spread(full, U_fbz)
         @test isapprox(sp.Ω, spreads[i, 6]; atol = 1.0e-8)
         @test isapprox(minimum(sp.ω), spreads[i, 9]; atol = 1.0e-8)
         @test isapprox(maximum(sp.ω), spreads[i, 10]; atol = 1.0e-8)
-        @test isapprox(smallest_diagonal_overlap(sm.model, U_fbz), spreads[i, 18]; rtol = 1.0e-3)
+        @test isapprox(smallest_diagonal_overlap(full, U_fbz), spreads[i, 18]; rtol = 1.0e-3)
         @test covariance_residual(U_ibz, sm) < 1.0e-10
         if target in ("4c", "4a", "4b")
             site = Dict("4c" => 0.25, "4a" => 0.0, "4b" => 0.5)[target]
-            frac = [inv(real_lattice(sm.model)) * r for r in sp.r]
+            frac = [inv(real_lattice(sm)) * r for r in sp.r]
             @test all(f -> all(x -> isapprox(mod(x - site + 0.5, 1) - 0.5, 0; atol = 1.0e-6), f), frac)
         end
     end
@@ -145,14 +146,15 @@ end
     @test result.termination_reason == :vanishing_overlap && !result.converged
     row = findfirst(i -> spreads[i, 1] == 4 && spreads[i, 2] == "4d", axes(spreads, 1))
     @test result.iterations == spreads[row, 14]
-    @test isapprox(spread(sm.model, first(result.solution)).Ω, Ω(4, "4d"); rtol = 1.0e-6)
-    @test smallest_diagonal_overlap(sm.model, first(result.solution)) < Wannier.DIAGONAL_OVERLAP_TOL
+    U_fbz = reconstruct_gauges(result.solution, sm.constraint)
+    @test isapprox(spread(Wannier.Model(sm), U_fbz).Ω, Ω(4, "4d"); rtol = 1.0e-6)
+    @test smallest_diagonal_overlap(Wannier.Model(sm), U_fbz) < Wannier.DIAGONAL_OVERLAP_TOL
 end
 
 @testitem "GaAs_wyckoff: MLWF bond orbitals on 16e" setup = [GaAsWyckoff] begin
     using LinearAlgebra
     row = findfirst(i -> mlwf[i, 1] == 4 && mlwf[i, 2] == "4c_sp3", axes(mlwf, 1))
-    model = sp3_hybrids!(build(4, "4c").model)
+    model = sp3_hybrids!(Wannier.Model(build(4, "4c")))
     result = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 4000, g_tol = 1.0e-8))
     sp = spread(model, result.solution)
     @test result.converged

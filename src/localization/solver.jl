@@ -20,7 +20,7 @@ end
 
 Result returned by [`solve`](@ref). `solution` has the same form that
 [`localize`](@ref) returns: a gauge, a gauge tuple for a spin model, or the
-`(U_fbz, U_ibz)` pair for a symmetry-constrained model.
+IBZ gauge for a symmetry-constrained model.
 
 `termination_reason` is one of `:spread_tolerance`, `:gradient_tolerance`,
 `:objective_tolerance`, `:parameter_tolerance`, `:iteration_limit`,

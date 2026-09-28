@@ -12,7 +12,7 @@
     actions = Wannier.km_orbital_actions(symops)
     data = Wannier.kane_mele_symmetry_data(km, 6, symops, :B)
     sm = SymmetricModel(tb, data)
-    model, sc, isym = sm.model, sm.constraint, data.isym
+    model, sc, isym = Wannier.Model(sm), sm.constraint, data.isym
 
     @test isym.spinors
     @test length(isym.symops) == 12
@@ -56,7 +56,7 @@
     prob = Wannier.Problem(sm, Wannier.Variance(), Wannier.SchurLayout(sm))
     x = Wannier.initial_parameters(sm, prob.layout)
     Ω = Wannier._optimizer_callback(prob)(1.0, zero(x), x)
-    Ufull, _ = Wannier.finalize_result(sm, prob.layout, x)
+    Ufull = Wannier.reconstruct_gauges(Wannier.finalize_result(sm, prob.layout, x), sc)
     @test isapprox(Ω, Wannier.spread(model.kstencil, model.overlaps, Ufull).Ω; atol = 1.0e-10)
 end
 
@@ -71,7 +71,8 @@ end
     # A infeasible exactly at K
     model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
     @test all(verdict(Wannier.feasibility_report(sm)))
-    U_fbz, U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 500, g_tol = 1.0e-8)
+    U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 500, g_tol = 1.0e-8)
+    U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
     @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-10
     Ω = Wannier.spread(model.kstencil, model.overlaps, U_fbz).Ω
     @test 0 < Ω < 1
@@ -101,7 +102,7 @@ end
     function sawf_spread(N; λ_v, target)
         model, sm, sc, _ = kane_mele_symmetric_model(N; λ_v, target)
         @test all(c.feasible for k in Wannier.feasibility_report(sm) for c in k)
-        U_fbz, _ = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 1000, g_tol = 1.0e-8)
+        U_fbz = Wannier.reconstruct_gauges(Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 1000, g_tol = 1.0e-8), sc)
         return Wannier.spread(model.kstencil, model.overlaps, U_fbz).Ω
     end
 
@@ -120,7 +121,8 @@ end
     sawf(N; λ_v, group) = begin
         model, sm, sc, _ = kane_mele_symmetric_model(N; λ_v, target = :B, group)
         @test all(c.feasible for k in Wannier.feasibility_report(sm) for c in k)
-        U_fbz, U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
+        U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
+        U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
         @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-10
         Wannier.spread(model.kstencil, model.overlaps, U_fbz).Ω
     end

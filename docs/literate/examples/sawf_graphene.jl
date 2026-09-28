@@ -60,8 +60,9 @@ model
 #=
 The irreducible files (`.isym`, `.iamn`, `.immn`, `.ieig`) hold the same
 calculation on the 8 IBZ points plus the little-group representations.
-[`read_w90_ibz`](@ref) reconstructs the full mesh from them and wraps the
-result in a [`SymmetricModel`](@ref) carrying the [`SymmetryConstraint`](@ref).
+[`read_w90_ibz`](@ref) keeps the Bloch data on those 8 points, in a
+[`SymmetricModel`](@ref) that carries the [`SymmetryConstraint`](@ref)
+relating them to the full mesh.
 
 The `.nnkp` file prints the Wannier centers with five decimals;
 [`read_w90_ibz`](@ref) restores them to the atom positions of the `.win` file
@@ -71,10 +72,14 @@ The `.nnkp` file prints the Wannier centers with five decimals;
 sm = read_w90_ibz(prefix; frozen_state_indices = 1:4)
 sm.constraint.wannier_symmetry.centers
 
+# The symmetric problem needs nothing else. To compare with the ordinary MLWF,
+# [`Model`](@ref) reconstructs the full mesh from the 8 points.
+reconstructed = Wannier.Model(sm)
+
 # The two full-mesh models order their kpoints identically here, but
 # [`eigenvalue_mismatch`](@ref) matches kpoints modulo reciprocal lattice
 # vectors anyway, so it also works when they do not.
-eigenvalue_mismatch(sm.model, model)
+eigenvalue_mismatch(reconstructed, model)
 
 #=
 ## Feasibility of the constraint
@@ -101,8 +106,9 @@ read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
 if get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
     solver = (; max_iter = 2000, f_tol = 1.0e-12, g_tol = 1.0e-8)
     U_mlwf = localize(model; solver...)
-    U_recon = localize(sm.model; solver...)
-    U_sawf, U_sawf_ibz = localize(sm; solver...)
+    U_recon = localize(reconstructed; solver...)
+    U_sawf_ibz = localize(sm; solver...)
+    U_sawf = reconstruct_gauges(U_sawf_ibz, sm.constraint)
 else
     U_mlwf = read_gauge("mlwf_u.mat")
     U_recon = read_gauge("reconstructed_mlwf_u.mat")
@@ -114,34 +120,37 @@ size(U_sawf), size(U_sawf_ibz)
 #=
 The three optimizations are: the MLWF from the full-mesh files, the MLWF from
 the reconstructed full mesh, and the SAWF. The SAWF variables live on the 8
-IBZ points only; [`localize`](@ref) on a `SymmetricModel` returns the gauge
-reconstructed on the full mesh together with its IBZ representative.
+IBZ points only: [`localize`](@ref) on a `SymmetricModel` returns the
+covariant gauge on those points, and [`reconstruct_gauges`](@ref) expands it
+to the full mesh.
 
 To see the optimizer at work without waiting, run a handful of iterations of
 the symmetric problem from the projection start. The default layout is
 [`SchurLayout`](@ref), whose real parameters enforce the little-group
 covariance exactly.
 =#
-Ω0 = spread(sm.model).Ω
-U5_fbz, U5_ibz = localize(sm; max_iter = 5)
+Ω0 = spread(sm).Ω
+U5_ibz = localize(sm; max_iter = 5)
 @printf(
     "spread after 5 iterations: %.6f Å² (start %.6f, published %.6f)\n",
-    spread(sm.model, U5_fbz).Ω, Ω0, spread(sm.model, U_sawf).Ω
+    spread(sm, U5_ibz).Ω, Ω0, spread(sm, U_sawf_ibz).Ω
 )
 
-# Spreads of the three published gauges, in Å². The reference value of the
-# SAWF row is the optimizer objective evaluated on the IBZ, which differs from
-# the full-mesh spread by the noise of the representation matrices, here
-# ``3 \times 10^{-8}`` Å².
+# Spreads of the three published gauges on the full mesh, in Å². The
+# reference value of the SAWF row is the optimizer objective evaluated on the
+# IBZ, which differs from the full-mesh spread by the noise of the
+# representation matrices, here ``3 \times 10^{-8}`` Å². The last line is the
+# spread of the `SymmetricModel` itself, evaluated on the IBZ.
 metrics = readdlm(joinpath(reference_dir, "method_metrics.csv"), ','; skipstart = 1)
 Ω_ref = Dict(String(metrics[i, 1]) => metrics[i, 2] for i in axes(metrics, 1))
 for (name, key, m, U) in (
         ("direct MLWF", "direct_fbz_mlwf", model, U_mlwf),
-        ("reconstructed MLWF", "ibz_reconstructed_mlwf", sm.model, U_recon),
-        ("SAWF", "ibz_sawf", sm.model, U_sawf),
+        ("reconstructed MLWF", "ibz_reconstructed_mlwf", reconstructed, U_recon),
+        ("SAWF", "ibz_sawf", reconstructed, U_sawf),
     )
     @printf("%-20s Ω = %.9f Å²   reference %.9f\n", name, spread(m, U).Ω, Ω_ref[key])
 end
+@printf("%-20s Ω = %.9f Å²   reference %.9f\n", "SAWF on the IBZ", spread(sm, U_sawf_ibz).Ω, Ω_ref["ibz_sawf"])
 
 #=
 ## How far is each gauge from the symmetry constraint?
@@ -199,8 +208,8 @@ computed Wannier centers (`centers = :gauge`), so the closed and unclosed
 interpolants share one replica selection.
 =#
 tb_direct = TightBindingModel(model, U_mlwf)
-tb_recon = TightBindingModel(sm.model, U_recon)
-tb_raw = TightBindingModel(sm.model, U_sawf)
+tb_recon = TightBindingModel(reconstructed, U_recon)
+tb_raw = TightBindingModel(reconstructed, U_sawf)
 tb_sawf = TightBindingModel(sm, U_sawf_ibz; atol = 1.0e-6)
 (n_Rvectors(tb_raw), n_Rvectors(tb_sawf))
 

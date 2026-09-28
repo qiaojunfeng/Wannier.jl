@@ -131,9 +131,9 @@ end
     @test orbital_reps_mismatch(reps, isym.orbital_reps) < 3.0e-6
     @test unitarity_error(reps) < 1.0e-12
     # the fresh Schur gauge is covariant to the accuracy of the representations
-    _, U_ibz = localize(sm; max_iter = 1)
+    U_ibz = localize(sm; max_iter = 1)
     @test covariance_residual(U_ibz, sm) < 1.0e-5
-    _, U_ibz_file = localize(sm_file; max_iter = 1)
+    U_ibz_file = localize(sm_file; max_iter = 1)
     @test covariance_residual(U_ibz_file, sm_file) > 1.0e-5
     @test_throws ArgumentError read_w90_ibz(prefix; orbital_reps = :file)
 end

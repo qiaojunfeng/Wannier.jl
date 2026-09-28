@@ -195,7 +195,7 @@ function kane_mele_symmetric_model(
     symops = km_symops(group; time_reversal)
     data = kane_mele_symmetry_data(km, N, symops, target)
     sm = SymmetricModel(tb, data)
-    return sm.model, sm, sm.constraint, data.isym
+    return Model(sm), sm, sm.constraint, data.isym
 end
 
 function kane_mele_symmetry_data(km::KaneMeleModel, N::Integer, symops, target::Symbol)

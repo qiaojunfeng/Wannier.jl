@@ -18,7 +18,7 @@ end
         @test n_bands(sm) == 18 && n_wannier(sm) == 18
         symops = sm.constraint.wannier_symmetry.symops
         @test length(symops) == Int(feasibility[i, 3]) && count(op -> op.time_reversal, symops) == Int(feasibility[i, 4])
-        @test Wannier.n_kpoints_ibz(sm) == Int(feasibility[i, 2])
+        @test n_kpoints(sm) == Int(feasibility[i, 2])
         report = feasibility_report(sm)
         @test !isfeasible(report)
         bad = infeasible_kpoints(report)
@@ -35,7 +35,7 @@ end
     using LinearAlgebra
     for (i, mesh) in enumerate((4, 6, 8))
         sm = build(mesh)
-        model = sm.model
+        model = Wannier.Model(sm)
         U = mlwf_gauge(mesh)
         @test maximum(opnorm(U[:, :, k]' * U[:, :, k] - I) for k in axes(U, 3)) < 1.0e-11
         @test isapprox(spread(model, U).Ω, spreads[i, 5]; atol = 1.0e-6)

@@ -191,7 +191,7 @@ orbitals checks it before any `.amn` is computed, from the analytic orbital
 representation of the candidates:
 =#
 sm = build(6, "t2g")
-candidate_report = feasibility_report(sm.model.kstencil, read_isym(prefix(6, "t2g") * ".isym"), projections, real_lattice(sm.model))
+candidate_report = feasibility_report(sm.constraint.kstencil, read_isym(prefix(6, "t2g") * ".isym"), projections, real_lattice(sm))
 isfeasible(candidate_report)
 
 # The same test on the shipped interfaces of both targets and meshes, with
@@ -220,8 +220,8 @@ center sits on its site.
 spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function sawf_gauge(mesh, target, sm)
-    optimize && return localize(sm; max_iter = 2000, g_tol = 1.0e-8)
-    U_ibz = read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
+    U_ibz = optimize ? localize(sm; max_iter = 2000, g_tol = 1.0e-8) :
+        read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
     return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
 end
 results = Dict{Tuple{Int, String}, Any}()
@@ -230,7 +230,8 @@ for i in axes(spreads, 1)
     mesh, target = Int(spreads[i, 1]), String(spreads[i, 2])
     local s = build(mesh, target)
     U_fbz, U_ibz = sawf_gauge(mesh, target, s)
-    sp = spread(s.model, U_fbz)
+    full = Wannier.Model(s)
+    sp = spread(full, U_fbz)
     results[(mesh, target)] = (; sm = s, U_ibz, sp)
     @printf("%-5d %-6s %12.6f %12.6f %10.4f %10.4f\n", mesh, target, sp.Ω, spreads[i, 6], minimum(sp.ω), maximum(sp.ω))
 end
@@ -238,7 +239,7 @@ end
 # The `dp` centers on ``6^3``, fractional: five d functions on V, then the
 # three p functions of each O.
 sp_dp = results[(6, "dp")].sp
-[round.(inv(real_lattice(sm.model)) * r; digits = 6) for r in sp_dp.r]
+[round.(inv(real_lattice(sm)) * r; digits = 6) for r in sp_dp.r]
 
 #=
 ## Irrep labels along the DFT band path
@@ -252,7 +253,7 @@ compare the interpolated ``t_{2g}`` bands with the DFT bands 21–23.
 using QuantumEspressoIO
 qe = QuantumEspressoIO.read_pw_xml(joinpath(root, "outputs", "qe_bands.xml"))
 kpath = KPath(
-    reciprocal_lattice(real_lattice(sm.model)), map(Vector{Float64}, qe.kpoints),
+    reciprocal_lattice(real_lattice(sm)), map(Vector{Float64}, qe.kpoints),
     [1, 41, 81, 137, 206, 262, 263, 303], ["Γ", "X", "M", "Γ", "R", "X", "M", "R"],
 )
 
@@ -289,7 +290,7 @@ using CairoMakie
 
 continuous = 1:262
 kpath_plot = KPath(
-    reciprocal_lattice(real_lattice(sm.model)), map(Vector{Float64}, qe.kpoints[continuous]),
+    reciprocal_lattice(real_lattice(sm)), map(Vector{Float64}, qe.kpoints[continuous]),
     [1, 41, 81, 137, 206, 262], ["Γ", "X", "M", "Γ", "R", "X"],
 )
 fig, ax, plt = Wannier.get_bandplot(

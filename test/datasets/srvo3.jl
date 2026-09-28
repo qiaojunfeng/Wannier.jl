@@ -105,14 +105,15 @@ end
     # candidate feasibility from the .isym alone, before any .amn
     sm = build(6, "t2g")
     projections = read_nnkp(prefix(6, "t2g") * ".nnkp")["projections"]
-    @test isfeasible(feasibility_report(sm.model.kstencil, read_isym(prefix(6, "t2g") * ".isym"), projections, real_lattice(sm.model)))
+    @test isfeasible(feasibility_report(sm.constraint.kstencil, read_isym(prefix(6, "t2g") * ".isym"), projections, real_lattice(sm)))
 
     for i in axes(spreads, 1)
         mesh, target = Int(spreads[i, 1]), String(spreads[i, 2])
         local sm = build(mesh, target)
         U_fbz, U_ibz = sawf_gauge(mesh, target, sm)
-        sp = spread(sm.model, U_fbz)
-        @test isapprox(spread(sm.model).Ω, spreads[i, 4]; atol = 1.0e-8)
+        full = Wannier.Model(sm)
+        sp = spread(full, U_fbz)
+        @test isapprox(spread(full).Ω, spreads[i, 4]; atol = 1.0e-8)
         @test isapprox(sp.Ω, spreads[i, 6]; atol = 1.0e-8)
         @test isapprox(minimum(sp.ω), spreads[i, 9]; atol = 1.0e-8)
         @test isapprox(maximum(sp.ω), spreads[i, 10]; atol = 1.0e-8)
@@ -120,7 +121,7 @@ end
         @test sp.ΩD < 1.0e-8
         @test covariance_residual(U_ibz, sm) < 1.0e-5
         # all centers on their sites: V at the origin, O at the face centers
-        frac = [inv(real_lattice(sm.model)) * r for r in sp.r]
+        frac = [inv(real_lattice(sm)) * r for r in sp.r]
         @test all(f -> all(x -> isapprox(x, round(2x) / 2; atol = 1.0e-6), f), frac)
         target == "t2g" && @test maximum(sp.ω) - minimum(sp.ω) < 1.0e-5
     end
@@ -132,7 +133,7 @@ end
     tb = TightBindingModel(sm, U_ibz; centers = :target)
     kpath = resample(
         KPath(
-            reciprocal_lattice(real_lattice(sm.model)),
+            reciprocal_lattice(real_lattice(sm)),
             [Subpath([[0, 0, 0], [0, 1 / 2, 0], [1 / 2, 1 / 2, 0], [0, 0, 0], [1 / 2, 1 / 2, 1 / 2]], ["Γ", "X", "M", "Γ", "R"])],
         );
         n_points_first_segment = 10,

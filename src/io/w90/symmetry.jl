@@ -24,10 +24,10 @@ The files `prefix.nnkp`, `prefix.isym`, `prefix.iamn`, `prefix.win`,
 `prefix.ieig` and `prefix.immn` must exist. The two Bloch-only files (`.ieig`,
 `.immn`) depend on the DFT bands but not on the target projections; several
 targets on one mesh share them by symlinking one copy into each target
-directory. The reader normalizes the little-group matrices, constructs the symmetry
-constraint, reconstructs the full-mesh overlaps, eigenvalues, and initial
-gauge, and uses the global b-vector ordering required by the symmetry
-kernels.
+directory. The reader normalizes the little-group matrices, constructs the
+symmetry constraint, and keeps the overlaps, eigenvalues and initial gauge on
+the IBZ kpoints; [`Model(::SymmetricModel)`](@ref) reconstructs the full mesh
+when needed.
 
 By default, WF centers come from the projections in `.nnkp` (the
 `spinor_projections` block when present, `projections` otherwise), restored
@@ -38,7 +38,8 @@ coordinates), frozen bands come from `dis_froz_min`/`dis_froz_max` in
 with `dis_froz_proj` both come from the projectability of `.iamn` averaged over
 each degenerate multiplet, as in [`disentanglement_states`](@ref). Pass exact fractional `centers` to bypass the snapping. A fixed band
 selection can be supplied through `frozen_state_indices`; alternatively,
-`frozen_states` accepts a complete `n_bands × n_kpoints_fbz` Boolean mask.
+`frozen_states` accepts a complete `n_bands × n_kpoints` Boolean mask on the
+IBZ kpoints of `.isym`.
 
 `orbital_reps` selects the orbital representation matrices ``D(ĝ)`` of the
 symmetry constraint. `:analytic` (default) computes them exactly from the
@@ -100,56 +101,44 @@ function read_w90_ibz(
         "$prefix.immn does not list the neighbors in the b-vector order of $prefix.nnkp " *
             "at its first kpoint"
     )
-    overlaps_ibz = immn.M
-    overlaps_fbz = reconstruct_overlaps(overlaps_ibz, constraint)
-    eigenvalues_fbz = unfold_eigvals(
-        eigenvalues_ibz, [collect(pair) for pair in constraint.fbz2ibz]
-    )
 
     projections_ibz = read_amn("$prefix.iamn").A
-    projectability_fbz = if get(win, "dis_froz_proj", false)
+    projectability_ibz = if get(win, "dis_froz_proj", false)
         # raw projections, averaged over each multiplet: the projectability of
         # one state of a degenerate multiplet is not symmetry invariant
-        p_ibz = _multiplet_average(total_projectability(projections_ibz), eigenvalues_ibz)
-        p_ibz[:, [pair[1] for pair in constraint.fbz2ibz]]
+        _multiplet_average(total_projectability(projections_ibz), eigenvalues_ibz)
     end
     projections_ibz = project_covariant(projections_ibz, constraint)
-    projections_fbz = reconstruct_gauges(projections_ibz, constraint)
+    # Löwdin commutes with the reconstruction U(kf) = 𝒦_f[U(ki) L], L unitary
     if orthonormalize_projections
-        projections_fbz = lowdin_orthonormalize(projections_fbz)
+        projections_ibz = lowdin_orthonormalize(projections_ibz)
     end
 
-    nbands, nkpoints_fbz = size(eigenvalues_fbz)
+    nbands, nkpoints_ibz = size(eigenvalues_ibz)
     frozen_override = if !isnothing(frozen_states)
         isnothing(frozen_state_indices) || throw(
             ArgumentError("pass either frozen_states or frozen_state_indices, not both")
         )
-        size(frozen_states) == size(eigenvalues_fbz) || throw(
+        size(frozen_states) == size(eigenvalues_ibz) || throw(
             DimensionMismatch(
-                "frozen_states must have size $(size(eigenvalues_fbz)), got $(size(frozen_states))"
+                "frozen_states must have size $(size(eigenvalues_ibz)), got $(size(frozen_states))"
             )
         )
         BitMatrix(frozen_states)
     elseif !isnothing(frozen_state_indices)
-        frozen_mask = falses(nbands, nkpoints_fbz)
+        frozen_mask = falses(nbands, nkpoints_ibz)
         frozen_mask[frozen_state_indices, :] .= true
         frozen_mask
     end
     frozen, included = disentanglement_states(
-        eigenvalues_fbz, projectability_fbz;
+        eigenvalues_ibz, projectability_ibz;
         _disentanglement_keywords(win)..., frozen_states = frozen_override,
     )
 
-    model = Model(
+    return SymmetricModel(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),
-        stencil_ibz,
-        overlaps_fbz,
-        projections_fbz,
-        eigenvalues_fbz,
-        frozen,
-        included,
+        immn.M, projections_ibz, eigenvalues_ibz, frozen, included, constraint,
     )
-    return SymmetricModel(model, constraint)
 end
 
 # Average each column of `values` over the degenerate multiplets of the sorted

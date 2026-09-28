@@ -48,7 +48,7 @@ One call builds the reconstructed full-mesh [`Model`](@ref), the
 the lattice constant squared.
 =#
 model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
-(n_kpoints(model), Wannier.n_kpoints_ibz(sm), length(isym.symops), isym.header)
+(n_kpoints(model), n_kpoints(sm), length(isym.symops), isym.header)
 
 #=
 The reconstruction identities hold to floating-point precision; see the
@@ -95,7 +95,7 @@ function row(λ_v, target, group, N)
     Ω_sawf = if !isfeasible(report)
         NaN
     elseif optimize
-        spread(model, localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)[1]).Ω
+        spread(sm, localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)).Ω
     else
         reference[i, 10]
     end

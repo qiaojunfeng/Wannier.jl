@@ -80,7 +80,7 @@ on them.
 =#
 function klabel(k, sm)
     ## Cartesian position in units of 2π/a, modulo the reciprocal lattice (fcc)
-    c = abs.(reciprocal_lattice(sm.model) * k) .* (norm(real_lattice(sm.model)[:, 1]) * sqrt(2)) ./ (2π)
+    c = abs.(reciprocal_lattice(sm) * k) .* (norm(real_lattice(sm)[:, 1]) * sqrt(2)) ./ (2π)
     near(a, b) = all(isapprox.(a, b; atol = 1.0e-6))
     s = sort(c)
     near(s, [0, 0, 0]) && return "Γ"
@@ -170,8 +170,8 @@ is exposed by the localization itself: no smooth gauge realizes the target.
 spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function sawf_gauge(mesh, target, sm)
-    optimize && return localize(sm; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1)
-    U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
+    U_ibz = optimize ? localize(sm; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1) :
+        WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
     return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
 end
 results = Dict{Tuple{Int, String}, Any}()
@@ -180,7 +180,8 @@ for i in axes(spreads, 1)
     mesh, target = Int(spreads[i, 1]), String(spreads[i, 2])
     local s = build(mesh, target)
     U_fbz, U_ibz = sawf_gauge(mesh, target, s)
-    sp = spread(s.model, U_fbz)
+    full = Wannier.Model(s)
+    sp = spread(full, U_fbz)
     results[(mesh, target)] = (; sm = s, U_fbz, U_ibz, sp)
     @printf("%-5d %-6s %12.6f %12.6f %12.6f %12.6f\n", mesh, target, sp.Ω, spreads[i, 5], minimum(sp.ω), maximum(sp.ω))
 end
@@ -188,7 +189,7 @@ end
 # The `16c` centers sit at the bond midpoints, ``\tfrac18(1,1,1)`` and its
 # partners in fractional coordinates, on every mesh:
 sm10 = results[(10, "16c")].sm
-inv_lattice = inv(real_lattice(sm10.model))
+inv_lattice = inv(real_lattice(sm10))
 [round.(inv_lattice * r; digits = 8) for r in results[(10, "16c")].sp.r]
 
 #=
@@ -259,7 +260,7 @@ tb8 = TightBindingModel(r8.sm, r8.U_ibz; centers = :target)
 corner(k_std) = transpose(setting.transformation) * k_std
 kpath = resample(
     KPath(
-        reciprocal_lattice(real_lattice(r8.sm.model)),
+        reciprocal_lattice(real_lattice(r8.sm)),
         [Subpath(corner.([[0, 0, 0], [0, 1, 0], [1 / 2, 1, 0], [1 / 2, 1 / 2, 1 / 2], [0, 0, 0]]), ["Γ", "X", "W", "L", "Γ"])],
     );
     n_points_first_segment = 40,

@@ -65,10 +65,10 @@ sm = read_w90_ibz(prefix)
 #=
 The frozen window comes from `dis_froz_max` in the `.win` file: every state
 up to ``E_F + 2`` eV is frozen, 28 to 40 states per k-point. The symmetric
-problem is feasible everywhere.
+problem is feasible everywhere. The frozen counts are those of the 12 IBZ
+k-points, which the symmetry copies to the rest of the mesh.
 =#
-model = sm.model
-frozen_counts = vec(sum(model.frozen_states; dims = 1))
+frozen_counts = vec(sum(sm.frozen_states; dims = 1))
 (extrema(frozen_counts), isfeasible(feasibility_report(sm)))
 
 #=
@@ -84,10 +84,12 @@ Set `WANNIER_TUTORIAL_OPTIMIZE=1` to re-optimize instead of loading (about
 20 minutes for the MLWF, half a minute for the SAWF, on eight cores).
 =#
 read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
+# the full mesh reconstructed from the irreducible interface, for the MLWF
+model = Wannier.Model(sm)
 
 U_recon, U_sawf_ibz = if get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
     solver = (; max_iter = 2000, f_tol = 1.0e-12, g_tol = 1.0e-8)
-    localize(model; solver...), localize(sm; solver...)[2]
+    localize(model; solver...), localize(sm; solver...)
 else
     read_gauge("reconstructed_mlwf_u.mat"), read_gauge("sawf_u_ibz.mat")
 end

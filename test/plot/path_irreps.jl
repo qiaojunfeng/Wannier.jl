@@ -7,7 +7,7 @@
     tb = TightBindingModel(sm, U_ibz; centers = :target)
     setting = standard_setting(read_win(joinpath(root, "k8", "16c", "Si2.win")))
     corners = [transpose(setting.transformation) * k for k in ([0, 0, 0], [0, 1, 0], [0.5, 1, 0], [0.5, 0.5, 0.5], [0, 0, 0])]
-    kpath = KPath(reciprocal_lattice(real_lattice(sm.model)), [Subpath(corners, ["Γ", "X", "W", "L", "Γ"]; divisions = 10)])
+    kpath = KPath(reciprocal_lattice(real_lattice(sm)), [Subpath(corners, ["Γ", "X", "W", "L", "Γ"]; divisions = 10)])
     irreps = path_irreps(tb, setting, kpath)
     bands = band_structure(tb, kpath)
     eigenvals = bands.band_energy

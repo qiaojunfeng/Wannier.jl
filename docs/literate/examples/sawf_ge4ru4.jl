@@ -54,8 +54,9 @@ turn the reader's default off to reproduce its starting point.
 =#
 sm = read_w90_ibz(prefix; orthonormalize_projections = false)
 
-# The full-mesh `Model` inside is what every method is evaluated on.
-model = sm.model
+# The full mesh reconstructed from the irreducible interface, on which every
+# method is compared.
+model = Wannier.Model(sm)
 
 #=
 [`wannier_orbits`](@ref) groups the 40 Wannier functions into the orbits of
@@ -122,11 +123,11 @@ gauges = if get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
     run(problem) = solve(problem, solver; warmup = true).solution
     (;
         mlwf = run(problems.mlwf),
-        sawf_reference = run(problems.sawf_reference)[1],
-        sawf_factorized = run(problems.sawf_factorized)[1],
-        sawf_schur = run(problems.sawf_schur)[1],
+        sawf_reference = expand(run(problems.sawf_reference)),
+        sawf_factorized = expand(run(problems.sawf_factorized)),
+        sawf_schur = expand(run(problems.sawf_schur)),
         mlwf_converged = solve(problems.mlwf, OptimLBFGS(; max_iter = 1200, f_tol = 1.0e-11, g_tol = 1.0e-7)).solution,
-        sawf_schur_converged = solve(problems.sawf_schur, OptimLBFGS(; max_iter = 4000, f_tol = 1.0e-11, g_tol = 1.0e-7)).solution[1],
+        sawf_schur_converged = expand(solve(problems.sawf_schur, OptimLBFGS(; max_iter = 4000, f_tol = 1.0e-11, g_tol = 1.0e-7)).solution),
     )
 else
     (;

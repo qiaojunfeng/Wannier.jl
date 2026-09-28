@@ -5,7 +5,8 @@ export SpinModel
 #
 # Composition rule of the model layer: `SpinModel` is a *product* (two
 # independent gauges + a coupling), `SymmetricModel` is a *decorator* (one
-# gauge + a constraint). Products sit outside decorators, so the channel type
+# gauge + a constraint, with the Bloch data on the IBZ). Products sit outside
+# decorators, so the channel type
 # `M` may be `Model` or `SymmetricModel`; a `SpinModel{SymmetricModel}` gets
 # one `SymmetryConstraint` per channel and composes the per-channel layouts
 # through `ProductLayout`. Physics caveat: per-channel constraints are valid
@@ -43,7 +44,7 @@ struct SpinModel{M, T <: Real}
         _same_system(up, dn) || error("SpinModel: up/dn describe different systems")
         n_bands(up) == n_bands(dn) || error("SpinModel: up/dn n_bands mismatch")
         n_wannier(up) == n_wannier(dn) || error("SpinModel: up/dn n_wannier mismatch")
-        size(overlaps_updn, 3) == n_kpoints(up) ||
+        size(overlaps_updn, 3) == _n_kpoints_mesh(up) ||
             error("SpinModel: overlaps_updn has wrong number of kpoints")
         size(overlaps_updn, 1) == size(overlaps_updn, 2) == n_bands(up) ||
             error("SpinModel: overlaps_updn has wrong n_bands")
@@ -56,6 +57,9 @@ SpinModel(up::Model{T}, dn::Model{T}, overlaps_updn::AbstractArray{<:Complex, 3}
 
 SpinModel(up::M, dn::M, overlaps_updn::AbstractArray{<:Complex, 3}) where {M} =
     SpinModel{M, real(eltype(overlaps_updn))}(up, dn, overlaps_updn)
+
+# the ↑↓ overlaps live on the full mesh of the channels
+_n_kpoints_mesh(model::Model) = n_kpoints(model)
 
 # `Model` channels compare the full crystal + stencil; other channel types
 # compare through the shared accessor surface.

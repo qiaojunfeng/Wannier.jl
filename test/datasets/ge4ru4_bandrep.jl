@@ -81,7 +81,7 @@ end
 
     # every chemical candidate is pointwise feasible before any .amn
     sm = build(4, "s_pperp")
-    @test all(o -> isfeasible(feasibility_report(sm.model.kstencil, isym(4), o, real_lattice(sm.model))), chemical)
+    @test all(o -> isfeasible(feasibility_report(sm.constraint.kstencil, isym(4), o, real_lattice(sm))), chemical)
     for i in axes(feasibility, 1)
         @test isfeasible(feasibility_report(build(Int(feasibility[i, 1]), String(feasibility[i, 2])))) == (string(feasibility[i, 4]) == "true")
     end
@@ -92,12 +92,13 @@ end
         mesh, target = Int(spreads[i, 1]), String(spreads[i, 2])
         local sm = build(mesh, target)
         U_fbz, U_ibz = sawf_gauge(mesh, target, sm)
-        sp = spread(sm.model, U_fbz)
-        @test isapprox(spread(sm.model).Ω, spreads[i, 4]; atol = 1.0e-7)
+        full = Wannier.Model(sm)
+        sp = spread(full, U_fbz)
+        @test isapprox(spread(full).Ω, spreads[i, 4]; atol = 1.0e-7)
         @test isapprox(sp.Ω, spreads[i, 6]; atol = 1.0e-7)
         @test isapprox(minimum(sp.ω), spreads[i, 9]; atol = 1.0e-7)
         @test isapprox(maximum(sp.ω), spreads[i, 10]; atol = 1.0e-7)
-        smallest = smallest_diagonal_overlap(sm.model, U_fbz)
+        smallest = smallest_diagonal_overlap(full, U_fbz)
         @test isapprox(smallest, spreads[i, 18]; rtol = 1.0e-3)
         # the stopped runs are those with a vanishing diagonal overlap
         @test (spreads[i, 17] == "vanishing_overlap") == (smallest < Wannier.DIAGONAL_OVERLAP_TOL)
@@ -122,5 +123,8 @@ end
     result = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
     @test result.termination_reason == :vanishing_overlap && !result.converged
     @test result.iterations == spreads[row(4, "s_pperp"), 14]
-    @test isapprox(spread(sm.model, first(result.solution)).Ω, Ω(4, "s_pperp"); rtol = 1.0e-6)
+    @test isapprox(
+        spread(Wannier.Model(sm), reconstruct_gauges(result.solution, sm.constraint)).Ω,
+        Ω(4, "s_pperp"); rtol = 1.0e-6,
+    )
 end

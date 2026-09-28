@@ -4,14 +4,15 @@
     # two identical symmetry-constrained channels; ⟨u↑|u↓⟩ = 1 at every k
     model_up, sm_up, sc, _ = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
     model_dn, sm_dn, _, _ = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
-    nb, nk = Wannier.n_bands(sm_up), Wannier.n_kpoints(sm_up)
+    # the ↑↓ overlaps stay on the full mesh
+    nb, nk = Wannier.n_bands(sm_up), sc.nk_fbz
     M_updn = zeros(ComplexF64, nb, nb, nk)
     for ik in 1:nk
         M_updn[:, :, ik] .= Matrix{ComplexF64}(I, nb, nb)
     end
     spin = Wannier.SpinModel(sm_up, sm_dn, M_updn)
     @test spin isa Wannier.SpinModel{<:Wannier.SymmetricModel}
-    @test Wannier.n_kpoints(spin) == sc.nk_fbz
+    @test Wannier.n_kpoints(spin) == sc.nk_ibz
 
     λ = 0.7
     obj = Wannier.SpinCoupledVariance(λ)
@@ -30,8 +31,8 @@
     Ω = fg!(1.0, G, x)
 
     # value: per-channel spreads of the reconstructed gauges plus λ Ω↑↓
-    (Uf_up, Ui_up), (Uf_dn, Ui_dn) = Wannier.finalize_result(spin, layout, x)
-    @test Uf_up ≈ Wannier.reconstruct_gauges(Ui_up, sc)
+    Ui_up, Ui_dn = Wannier.finalize_result(spin, layout, x)
+    Uf_up, Uf_dn = Wannier.reconstruct_gauges(Ui_up, sc), Wannier.reconstruct_gauges(Ui_dn, sc)
     @test Wannier.covariance_residual(Ui_up, sc) < 1.0e-10
     Ω_up = Wannier.spread(model_up.kstencil, model_up.overlaps, Uf_up).Ω
     Ω_dn = Wannier.spread(model_dn.kstencil, model_dn.overlaps, Uf_dn).Ω
@@ -63,7 +64,8 @@
 
     # end to end: co-optimization pulls the channels back together
     result = Wannier.solve(prob, Wannier.OptimLBFGS(; max_iter = 200, g_tol = 1.0e-8))
-    (Vf_up, Vi_up), (Vf_dn, Vi_dn) = result.solution
+    Vi_up, Vi_dn = result.solution
+    Vf_up, Vf_dn = Wannier.reconstruct_gauges(Vi_up, sc), Wannier.reconstruct_gauges(Vi_dn, sc)
     @test Wannier.covariance_residual(Vi_up, sc) < 1.0e-10
     @test Wannier.covariance_residual(Vi_dn, sc) < 1.0e-10
     @test Wannier.omega_updn(M_updn, Vf_up, Vf_dn) < 1.0e-6
@@ -78,6 +80,6 @@
     Gc = zero(xc)
     Ωc = Wannier._optimizer_callback(cprob)(1.0, Gc, xc)
     @test isfinite(Ωc) && all(isfinite, Gc)
-    (Wf_up, _), _ = Wannier.localize(spin; λ_spin = λ, max_iter = 20)
-    @test size(Wf_up) == size(model_up.gauges)
+    Wi_up, _ = Wannier.localize(spin; λ_spin = λ, max_iter = 20)
+    @test size(Wi_up) == size(sm_up.gauges)
 end

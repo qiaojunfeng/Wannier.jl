@@ -63,19 +63,21 @@ end
     row(target, layout) = findfirst(i -> spreads[i, 1] == 4 && spreads[i, 2] == target && spreads[i, 3] == layout, axes(spreads, 1))
     # Au s composite: irrep-feasible but extended orbitals, spread above the MLWF of the same window
     sm = build(4, "comp_Au_s")
+    full = Wannier.Model(sm)
     U_ibz = sawf_ibz_gauge(4, "comp_Au_s", "schur")
-    sp = spread(sm.model, reconstruct_gauges(U_ibz, sm.constraint))
+    sp = spread(full, reconstruct_gauges(U_ibz, sm.constraint))
     i = row("comp_Au_s", "schur")
     @test isapprox(sp.Ω, spreads[i, 11]; atol = 1.0e-6)
     @test isapprox(maximum(sp.ω), spreads[i, 12]; atol = 1.0e-6)
     @test sp.Ω > spreads[i, 6] + 3                      # Ω_SAWF 62.0 vs Ω_MLWF 57.6
     @test covariance_residual(U_ibz, sm) < 2.0e-6       # shipped gauge, analytic representations
     U_mlwf = WannierIO.read_u_mat(joinpath(root, "gauges", "k4_comp_Au_s_mlwf_u.mat")).U
-    @test isapprox(spread(sm.model, U_mlwf).Ω, spreads[i, 6]; atol = 1.0e-6)
+    @test isapprox(spread(full, U_mlwf).Ω, spreads[i, 6]; atol = 1.0e-6)
     # Au d + S p composite: converged atomic limit within 0.05 Å² of the MLWF
     sm = build(4, "comp_AuS_dp")
+    full = Wannier.Model(sm)
     U_ibz = sawf_ibz_gauge(4, "comp_AuS_dp", "schur")
-    sp = spread(sm.model, reconstruct_gauges(U_ibz, sm.constraint))
+    sp = spread(full, reconstruct_gauges(U_ibz, sm.constraint))
     i = row("comp_AuS_dp", "schur")
     @test isapprox(sp.Ω, spreads[i, 11]; atol = 1.0e-6)
     @test 0 < sp.Ω - spreads[i, 6] < 0.1   # the symmetry constraint costs 0.07 Å²
@@ -85,7 +87,7 @@ end
     # analytic representations reaches 5e-6 (test/symmetry/orbital_reps.jl)
     @test covariance_residual(U_ibz, sm) < 5.0e-5
     U_mlwf = WannierIO.read_u_mat(joinpath(root, "gauges", "k4_comp_AuS_dp_mlwf_u.mat")).U
-    @test isapprox(spread(sm.model, U_mlwf).Ω, spreads[i, 6]; atol = 1.0e-6)
+    @test isapprox(spread(full, U_mlwf).Ω, spreads[i, 6]; atol = 1.0e-6)
     # across meshes the 42-WF composite converges while the Au s composite does not
     Ω(target, layout) = [spreads[j, 11] for j in axes(spreads, 1) if spreads[j, 2] == target && spreads[j, 3] == layout]
     @test maximum(abs, diff(Ω("comp_AuS_dp", "schur"))) < 3

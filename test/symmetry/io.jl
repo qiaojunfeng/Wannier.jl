@@ -17,14 +17,13 @@
         end
 
         symmetric_model = read_w90_ibz(prefix; frozen_state_indices = 1:4)
-        model = symmetric_model.model
         constraint = symmetric_model.constraint
-        @test n_kpoints(model) == constraint.nk_fbz
-        @test Wannier.n_kpoints_ibz(symmetric_model) == constraint.nk_ibz
-        @test all(model.frozen_states[1:4, :])
-        @test !any(model.frozen_states[5:end, :])
-        @test size(Wannier.overlaps_ibz(symmetric_model), 4) == constraint.nk_ibz
-        gauge_ibz = Wannier.extract_ibz_gauges(model.gauges, constraint)
+        @test n_kpoints(symmetric_model) == constraint.nk_ibz
+        @test n_kpoints(Wannier.Model(symmetric_model)) == constraint.nk_fbz
+        @test all(symmetric_model.frozen_states[1:4, :])
+        @test !any(symmetric_model.frozen_states[5:end, :])
+        @test size(symmetric_model.overlaps, 4) == constraint.nk_ibz
+        gauge_ibz = symmetric_model.gauges
         @test maximum(
             opnorm(gauge_ibz[:, :, k]' * gauge_ibz[:, :, k] - I)
                 for k in axes(gauge_ibz, 3)
@@ -34,7 +33,7 @@
         @test_throws ArgumentError read_w90_ibz(
             prefix;
             frozen_state_indices = 1:4,
-            frozen_states = model.frozen_states,
+            frozen_states = symmetric_model.frozen_states,
         )
 
         # a missing Bloch-only file is reported
@@ -93,7 +92,7 @@ end
             symlink(source, "$prefix.$extension")
         end
         sm = read_w90_ibz(prefix; frozen_state_indices = 1:4)
-        model, sc = sm.model, sm.constraint
+        model, sc = Wannier.Model(sm), sm.constraint
         E = model.eigenvalues
         nb, nw = n_bands(model), n_wannier(model)
         with_mask(included) = Wannier.Model(
@@ -117,8 +116,8 @@ end
         @test !all(included)
         sm2 = Wannier.SymmetricModel(with_mask(included), sc)
         layout = Wannier.SymmetricXYLayout()
-        U_fbz, U_ibz = Wannier.finalize_result(sm2, layout, Wannier.initial_parameters(sm2, layout))
-        inc_ibz = Wannier.included_states_ibz(sm2)
+        U_ibz = Wannier.finalize_result(sm2, layout, Wannier.initial_parameters(sm2, layout))
+        inc_ibz = sm2.included_states
         @test all(k -> all(iszero, U_ibz[.!inc_ibz[:, k], :, k]), axes(U_ibz, 3))
     end
 end

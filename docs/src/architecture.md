@@ -83,8 +83,9 @@ all three and the surfaces cannot drift apart.
 
 ### Composition rule: products outside decorators
 
-Two wrappers extend `Model`, of two different kinds. `SymmetricModel` is a
-*decorator*: one gauge plus a `SymmetryConstraint`. `SpinModel` is a
+Two model types build on `Model`, of two different kinds. `SymmetricModel` is
+a *decorator*: one gauge plus a `SymmetryConstraint`, with the Bloch data of a
+`Model` kept on the IBZ. `SpinModel` is a
 *product*: two independent gauges plus a coupling. Products always sit outside
 decorators, so the channel type of `SpinModel{M}` may be `Model` or
 `SymmetricModel`; the reverse nesting would force `SymmetricModel` to know
@@ -369,15 +370,16 @@ semiunitarity and frozen-state inclusion. Because
 these axes are separate, either layout can use either evaluation:
 
 ```julia
-U_fbz, U_ibz = localize(sm) # SchurLayout(sm) + IBZFactorizedEvaluation
-U_fbz, U_ibz = localize(sm, Variance(), SymmetricXYLayout())
-U_fbz, U_ibz = localize(
+U_ibz = localize(sm) # SchurLayout(sm) + IBZFactorizedEvaluation
+U_ibz = localize(sm, Variance(), SymmetricXYLayout())
+U_ibz = localize(
     sm, Variance(), SchurLayout(sm); evaluation = FullMeshEvaluation()
 )
-U_fbz, U_ibz = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 300)).solution
+U_ibz = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 300)).solution
+U_fbz = reconstruct_gauges(U_ibz, sm.constraint)   # the same gauge on the full mesh
 ```
 
-`SymmetricModel` is a decorator on one gauge; the spin product sits outside
+`SymmetricModel` holds one gauge on the IBZ; the spin product sits outside
 it (see *Composition rule* above). `SpinModel{SymmetricModel}` composes
 through the existing rails: a
 [`ProductLayout`](@ref Wannier.ProductLayout) of the two channels' Schur
@@ -391,7 +393,7 @@ is cheap next to the spread kernels and exact for any pair of constraints.
 
 ```julia
 spin = SpinModel(sm_up, sm_dn, overlaps_updn)   # two SymmetricModels
-(U_fbz_up, U_ibz_up), (U_fbz_dn, U_ibz_dn) = localize(spin; λ_spin = 1.0)
+U_ibz_up, U_ibz_dn = localize(spin; λ_spin = 1.0)
 ```
 
 The per-channel constraints are valid only when no (antiunitary) symmetry
@@ -405,11 +407,16 @@ default, or `:target` for the prescribed ones) and closes the operators under
 the constraint's own `WannierSymmetry`. `TightBindingModel(model, U)` is the
 unconstrained counterpart for a re-gauged `Model`.
 
-The IBZ overlaps are not stored twice: `SymmetryConstraint` pins the
-symmetry operation of every star representative to the identity, so
-`reconstruct_overlaps` copies the `.immn` data verbatim to the representatives
-and `overlaps_ibz(sm)` is an index slice of the full-mesh `overlaps` at
-`constraint.ibz2fbz`.
+A `SymmetricModel` stores the Bloch data on the IBZ only (the `.immn`
+overlaps, the `.ieig` eigenvalues, the initial gauge and the masks), next to
+the `SymmetryConstraint` whose `kstencil` is the full-mesh stencil. Nothing on
+the localization path needs the full mesh: the IBZ-factorized kernels reach
+every star member through the orbital transports. `Model(sm)` reconstructs the
+full-mesh `Model` for the tools that need it (a full-mesh evaluation,
+interpolation, an unconstrained MLWF), and `SymmetricModel(model, sc)`
+restricts a full-mesh model back: `SymmetryConstraint` pins the symmetry
+operation of every star representative to the identity, so the IBZ data are
+index slices of the full-mesh arrays at `constraint.ibz2fbz`.
 
 ### Parallel transport is a separate path
 

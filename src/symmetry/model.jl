@@ -11,60 +11,156 @@ export SymmetricEvaluation, FullMeshEvaluation, IBZFactorizedEvaluation
 # live in the kernels it reuses.
 # -----------------------------------------------------------------------------
 
-# The wrapped-model type `M` is a free parameter, today always `Model`.
-# `SymmetricModel` is a *decorator* (one gauge + one constraint); the spin
-# *product* `SpinModel` sits outside it (`SpinModel{SymmetricModel}`, one
+# `SymmetricModel` is the IBZ counterpart of `Model`: the same Bloch data, on the
+# IBZ kpoints only, plus the constraint that relates them to the full mesh. The
+# spin *product* `SpinModel` sits outside it (`SpinModel{SymmetricModel}`, one
 # constraint per channel, per-channel layouts composed by `ProductLayout`),
 # never the other way round — see the header of src/spin_model.jl for the
 # composition rule and its physics caveat.
 """
-    SymmetricModel(model, constraint)
+    SymmetricModel(model::Model, constraint)
 
-Model-side bundle for symmetry-constrained (SAWF) localization.
+Input of symmetry-constrained (SAWF) localization: the Bloch data of a
+[`Model`](@ref) at the IBZ kpoints only, together with the
+[`SymmetryConstraint`](@ref) that relates them to the full mesh.
 
-Wraps a full-mesh [`Model`](@ref) whose overlaps were reconstructed from the
-IBZ, together with the [`SymmetryConstraint`](@ref)
-tables. The IBZ data (`.immn` overlaps, gauges, eigenvalues, frozen mask) are
-index slices of the full-mesh arrays at `constraint.ibz2fbz`; see
-[`overlaps_ibz`](@ref).
+Every array field is indexed by the IBZ kpoints `kpoints`, in the order of
+`constraint.ibz2fbz`, and the b-vectors follow the global order of the
+full-mesh stencil `constraint.kstencil`. The accessors ([`n_kpoints`](@ref),
+[`kpoints`](@ref), ...) describe the IBZ as well; `kgrid`, `n_bvectors` and
+`bweights` describe the mesh and its b shell. There is no `kpb_k`/`kpb_G`: the
+neighbor `k + b` of an IBZ kpoint is in general outside the IBZ, and the
+kernels reach it through the constraint.
 
-The wrapper is parametric on the wrapped model type (`SymmetricModel{M}`,
-today `M = Model`); see the comment above for the composition rule and its
-physics caveat.
+`SymmetricModel(model, constraint)` restricts a full-mesh `model` to the IBZ;
+[`Model(::SymmetricModel)`](@ref) reconstructs the full mesh, e.g. for
+interpolation or a comparison with an unconstrained Wannierization.
 
 Works with [`localize`](@ref) / [`Problem`](@ref) + [`solve`](@ref) like any
-other model; the optimization variables are the gauges at the IBZ kpoints
-only, and the returned gauge is the `(U_fbz, U_ibz)` pair of the optimized
-covariant gauge reconstructed on the full mesh plus its IBZ representative.
+other model; the optimization variables are the gauges at the IBZ kpoints, and
+the result is the optimized covariant IBZ gauge (expand it to the full mesh
+with [`reconstruct_gauges`](@ref)).
+
+# Fields
+$(FIELDS)
 """
-struct SymmetricModel{M, T <: Real}
-    model::M
+struct SymmetricModel{T <: Real}
+    """crystal structure, see [`Crystal`](@ref)"""
+    crystal::Crystal{T}
+
+    """fractional coordinates of the IBZ kpoints"""
+    kpoints::Vector{Vec3{T}}
+
+    """overlap matrices ``M_{\\bm{k},\\bm{b}}`` at the IBZ kpoints (the `.immn`
+    data), `n_bands × n_bands × n_bvectors × n_kpoints`"""
+    overlaps::Array{Complex{T}, 4}
+
+    """initial gauge at the IBZ kpoints, `n_bands × n_wannier × n_kpoints`"""
+    gauges::Array{Complex{T}, 3}
+
+    """energy eigenvalues at the IBZ kpoints, `n_bands × n_kpoints`, in eV"""
+    eigenvalues::Matrix{T}
+
+    """mask of frozen states at the IBZ kpoints, see [`Model`](@ref)"""
+    frozen_states::BitMatrix
+
+    """mask of the states that may enter the disentangled subspace at the IBZ
+    kpoints, see [`Model`](@ref)"""
+    included_states::BitMatrix
+
+    """the symmetry tables, with the full-mesh stencil `constraint.kstencil`"""
     constraint::SymmetryConstraint{T}
 
-    # suppress the default constructor, which is more specific than the
-    # validating one below and would bypass it
-    SymmetricModel{M, T}(model::M, constraint::SymmetryConstraint{T}) where {M, T <: Real} =
-        new{M, T}(model, constraint)
+    function SymmetricModel{T}(
+            crystal::Crystal, overlaps::AbstractArray{<:Complex, 4},
+            gauges::AbstractArray{<:Complex, 3}, eigenvalues::AbstractMatrix{<:Real},
+            frozen_states::AbstractMatrix{Bool}, included_states::AbstractMatrix{Bool},
+            constraint::SymmetryConstraint{T},
+        ) where {T <: Real}
+        sc = constraint
+        nb, nw, nki, nbv = sc.nbands, sc.nwann, sc.nk_ibz, sc.nbvecs
+        size(overlaps) == (nb, nb, nbv, nki) || throw(
+            DimensionMismatch("overlaps must have size ($nb, $nb, $nbv, $nki), got $(size(overlaps))")
+        )
+        size(gauges) == (nb, nw, nki) || throw(
+            DimensionMismatch("gauges must have size ($nb, $nw, $nki), got $(size(gauges))")
+        )
+        for (name, A) in (
+                ("eigenvalues", eigenvalues), ("frozen_states", frozen_states),
+                ("included_states", included_states),
+            )
+            size(A) == (nb, nki) ||
+                throw(DimensionMismatch("$name must have size ($nb, $nki), got $(size(A))"))
+        end
+        check_frozen_states(frozen_states, nw)
+        check_included_states(included_states, frozen_states, nw)
+        _check_included_multiplets(included_states, sc)
+        # as the Model constructor: every state of an isolated manifold is frozen
+        frozen = nb == nw ? trues(size(frozen_states)) : BitMatrix(frozen_states)
+        kpts = sc.kstencil.kpoints[sc.ibz2fbz]
+        return new{T}(
+            Crystal{T}(crystal), kpts, Array{Complex{T}, 4}(overlaps),
+            Array{Complex{T}, 3}(gauges), Matrix{T}(eigenvalues), frozen,
+            BitMatrix(included_states), sc,
+        )
+    end
 end
 
-function SymmetricModel(model, constraint::SymmetryConstraint{T}) where {T}
-    n_bands(model) == constraint.nbands && n_wannier(model) == constraint.nwann ||
-        error("model and symmetry constraint sizes do not match")
-    n_kpoints(model) == constraint.nk_fbz ||
+"""
+    SymmetricModel(crystal, overlaps, gauges, eigenvalues, frozen_states,
+                   included_states, constraint)
+
+A `SymmetricModel` from its IBZ arrays, see [`SymmetricModel`](@ref).
+"""
+SymmetricModel(
+    crystal::Crystal, overlaps::AbstractArray{<:Complex, 4}, gauges::AbstractArray{<:Complex, 3},
+    eigenvalues::AbstractMatrix{<:Real}, frozen_states::AbstractMatrix{Bool},
+    included_states::AbstractMatrix{Bool}, constraint::SymmetryConstraint{T},
+) where {T} = SymmetricModel{T}(
+    crystal, overlaps, gauges, eigenvalues, frozen_states, included_states, constraint
+)
+
+# restriction of a full-mesh model to the IBZ: the constraint pins the operation of
+# each star representative to the identity, so the IBZ data are index slices
+function SymmetricModel(model::Model, constraint::SymmetryConstraint)
+    sc = constraint
+    n_kpoints(model) == sc.nk_fbz ||
         error("model must live on the full mesh of the symmetry constraint")
-    n_bvectors(model) == constraint.nbvecs ||
-        error("model stencil must carry the global b shell of the symmetry constraint")
-    _check_included_multiplets(model.included_states, constraint)
-    return SymmetricModel{typeof(model), T}(model, constraint)
+    isapprox(model.kstencil, sc.kstencil) ||
+        error("model and symmetry constraint have different stencils")
+    iks = sc.ibz2fbz
+    return SymmetricModel(
+        model.crystal, model.overlaps[:, :, :, iks], model.gauges[:, :, iks],
+        model.eigenvalues[:, iks], model.frozen_states[:, iks],
+        model.included_states[:, iks], sc,
+    )
+end
+
+"""
+    Model(sm::SymmetricModel)
+
+The full-mesh [`Model`](@ref) of `sm`: overlaps from
+[`reconstruct_overlaps`](@ref), gauges from [`reconstruct_gauges`](@ref), and
+eigenvalues and masks copied along each star. The inverse of
+`SymmetricModel(model, sm.constraint)` for a model whose data are symmetric.
+"""
+function Model(sm::SymmetricModel)
+    sc = sm.constraint
+    iki = [first(pair) for pair in sc.fbz2ibz]
+    return Model(
+        sm.crystal, sc.kstencil,
+        reconstruct_overlaps(sm.overlaps, sc), reconstruct_gauges(sm.gauges, sc),
+        sm.eigenvalues[:, iki], sm.frozen_states[:, iki], sm.included_states[:, iki],
+    )
 end
 
 # The covariance projector mixes bands within each little-group multiplet, so
 # the included states must be a union of multiplets at every IBZ kpoint:
 # otherwise projecting a gauge refills the rows of the excluded states.
-function _check_included_multiplets(included::AbstractMatrix{Bool}, sc::SymmetryConstraint)
-    all(included) && return nothing
+function _check_included_multiplets(included_ibz::AbstractMatrix{Bool}, sc::SymmetryConstraint)
+    all(included_ibz) && return nothing
     for iki in 1:sc.nk_ibz
-        inc = included[:, sc.ibz2fbz[iki]]
+        inc = included_ibz[:, iki]
         exc = .!inc
         any(exc) || continue
         for (d, _, _) in sc.projector[iki]
@@ -79,30 +175,47 @@ function _check_included_multiplets(included::AbstractMatrix{Bool}, sc::Symmetry
     return nothing
 end
 
-# accessors forward to the inner full-mesh model; generic in the wrapped
-# type — any `M` supporting `MODEL_ACCESSORS` works
-for f in MODEL_ACCESSORS
-    @eval $f(sm::SymmetricModel) = $f(sm.model)
+n_atoms(sm::SymmetricModel) = n_atoms(sm.crystal)
+n_kpoints(sm::SymmetricModel) = sm.constraint.nk_ibz
+n_bvectors(sm::SymmetricModel) = sm.constraint.nbvecs
+n_bands(sm::SymmetricModel) = sm.constraint.nbands
+n_wannier(sm::SymmetricModel) = sm.constraint.nwann
+kpoints(sm::SymmetricModel) = sm.kpoints
+kgrid(sm::SymmetricModel) = kgrid(sm.constraint.kstencil)
+bweights(sm::SymmetricModel) = bweights(sm.constraint.kstencil)
+isentangled(sm::SymmetricModel) = n_bands(sm) > n_wannier(sm)
+isisolated(sm::SymmetricModel) = n_bands(sm) == n_wannier(sm)
+CrystalBase.real_lattice(sm::SymmetricModel) = sm.crystal.lattice
+CrystalBase.reciprocal_lattice(sm::SymmetricModel) = reciprocal_lattice(sm.constraint.kstencil)
+
+# the ↑↓ overlaps of a `SpinModel` stay on the full mesh
+_n_kpoints_mesh(sm::SymmetricModel) = sm.constraint.nk_fbz
+
+_same_system(up::SymmetricModel, dn::SymmetricModel) =
+    isapprox(up.crystal, dn.crystal) &&
+    isapprox(up.constraint.kstencil, dn.constraint.kstencil) &&
+    up.constraint.ibz2fbz == dn.constraint.ibz2fbz
+
+"""
+    set_disentanglement_states!(sm::SymmetricModel; kwargs...)
+
+As [`set_disentanglement_states!(::Model)`](@ref), at the IBZ kpoints. The
+projectability of `sm.gauges` is averaged over each degenerate multiplet, whose
+states are related by symmetry, and the included states must not cut a
+multiplet.
+"""
+function set_disentanglement_states!(sm::SymmetricModel; kwargs...)
+    projectability = _multiplet_average(total_projectability(sm.gauges), sm.eigenvalues)
+    frozen, included = disentanglement_states(sm.eigenvalues, projectability; kwargs...)
+    nw = n_wannier(sm)
+    check_frozen_states(frozen, nw)
+    check_included_states(included, frozen, nw)
+    _check_included_multiplets(included, sm.constraint)
+    isisolated(sm) && fill!(frozen, true)
+    sm.frozen_states .= frozen
+    sm.included_states .= included
+    return sm
 end
-
-"""Number of IBZ kpoints (the kpoints carrying optimization variables)."""
-n_kpoints_ibz(sm::SymmetricModel) = sm.constraint.nk_ibz
-
-"""
-    overlaps_ibz(sm::SymmetricModel)
-
-The IBZ overlaps `M(k_i, b)` (the `.immn` data, `n_bands × n_bands ×
-n_bvectors × n_kpoints_ibz`, global b ordering) as a view of the full-mesh
-`overlaps` at the star representatives `constraint.ibz2fbz`. The constraint
-pins the representative's symmetry operation to the identity, so this slice is
-what `reconstruct_overlaps` copied there verbatim.
-"""
-overlaps_ibz(sm::SymmetricModel) = view(sm.model.overlaps, :, :, :, sm.constraint.ibz2fbz)
-
-"""Frozen-band mask restricted to the IBZ kpoints."""
-frozen_states_ibz(sm::SymmetricModel) = sm.model.frozen_states[:, sm.constraint.ibz2fbz]
-"""Included-state mask restricted to the IBZ kpoints."""
-included_states_ibz(sm::SymmetricModel) = sm.model.included_states[:, sm.constraint.ibz2fbz]
 
 """
     feasibility_report(sm::SymmetricModel; rtol = 1e-3)
@@ -111,18 +224,17 @@ Pointwise feasibility counts `m_f ≤ m_w ≤ m_b` for the model's constraint an
 frozen subspace; see [`feasibility_report(::SymmetryConstraint, ::AbstractMatrix{Bool})`](@ref).
 """
 feasibility_report(sm::SymmetricModel; kwargs...) = feasibility_report(
-    sm.constraint, frozen_states_ibz(sm);
-    kpoints_ibz = kpoints(sm)[sm.constraint.ibz2fbz], kwargs...,
+    sm.constraint, sm.frozen_states; kpoints_ibz = kpoints(sm), kwargs...,
 )
 
 """
-    TightBindingModel(sm::SymmetricModel, U; real_space = MinimumDistance(),
+    TightBindingModel(sm::SymmetricModel, U_ibz; real_space = MinimumDistance(),
                       centers = :gauge, atol = 1e-4, operators = (;))
 
-Tight-binding model of the symmetry-constrained gauge `U`, either the IBZ
-gauge (`n_kpoints_ibz` kpoints, expanded with [`reconstruct_gauges`](@ref)) or
-the full-mesh gauge, with one-shot real-space symmetry closure under the
-constraint's own [`WannierSymmetry`](@ref); no separate symmetry argument.
+Tight-binding model of the symmetry-constrained IBZ gauge `U_ibz`, expanded
+with [`reconstruct_gauges`](@ref) on the full mesh of [`Model(sm)`](@ref), with
+one-shot real-space symmetry closure under the constraint's own
+[`WannierSymmetry`](@ref); no separate symmetry argument.
 
 `centers` selects the Wannier centers that define the real-space replica
 selection and the closure mapping. `:gauge` (default) computes them from the
@@ -136,25 +248,18 @@ covariant gauge may place a center anywhere along the free direction and
 `:gauge` follows it.
 """
 function TightBindingModel(
-        sm::SymmetricModel, U::AbstractArray{<:Complex, 3};
+        sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3};
         real_space::RealSpaceScheme = MinimumDistance(),
         centers::Symbol = :gauge,
         atol::Real = 1.0e-4,
         operators::NamedTuple = (;),
     )
     sc = sm.constraint
-    U_fbz = if size(U, 3) == sc.nk_fbz
-        U
-    elseif size(U, 3) == sc.nk_ibz
-        reconstruct_gauges(U, sc)
-    else
-        throw(
-            DimensionMismatch(
-                "gauge has $(size(U, 3)) kpoints; expected $(sc.nk_ibz) (IBZ) or $(sc.nk_fbz) (full mesh)"
-            )
-        )
-    end
-    gauged = Model(sm.model, sm.model.kstencil, sm.model.overlaps, U_fbz)
+    size(U_ibz, 3) == sc.nk_ibz || throw(
+        DimensionMismatch("gauge has $(size(U_ibz, 3)) kpoints; expected the $(sc.nk_ibz) IBZ kpoints")
+    )
+    full = Model(sm)
+    gauged = Model(full, full.kstencil, full.overlaps, reconstruct_gauges(U_ibz, sc))
     symmetry = sc.wannier_symmetry
     if centers === :gauge
         inverse_lattice = inv(real_lattice(gauged))
@@ -184,16 +289,13 @@ function Base.show(io::IO, ::MIME"text/plain", sm::SymmetricModel)
     println(io, "SymmetricModel:")
     println(io, "  n_bands        =  ", n_bands(sm))
     println(io, "  n_wannier      =  ", n_wannier(sm))
-    println(io, "  n_kpoints      =  ", n_kpoints(sm), " (FBZ)")
-    print(io, "  n_kpoints_ibz  =  ", n_kpoints_ibz(sm))
+    println(io, "  n_kpoints      =  ", n_kpoints(sm), " (IBZ)")
+    print(io, "  kgrid          =  ", join(kgrid(sm), " × "), " (", sm.constraint.nk_fbz, " kpoints)")
     return nothing
 end
 
-# starting IBZ gauge: the model's IBZ slices projected onto the covariant subspace
-function _initial_U_ibz(sm::SymmetricModel)
-    U0 = extract_ibz_gauges(sm.model.gauges, sm.constraint)
-    return project_covariant!(U0, sm.constraint)
-end
+# starting IBZ gauge: the model's gauge projected onto the covariant subspace
+_initial_U_ibz(sm::SymmetricModel) = project_covariant(sm.gauges, sm.constraint)
 
 # -----------------------------------------------------------------------------
 # SymmetricXYLayout — (X, Y) blocks at the IBZ kpoints
@@ -249,8 +351,8 @@ function SymmetricXYLayout(path::Symbol)
 end
 
 function initial_parameters(sm::SymmetricModel, ::SymmetricXYLayout)
-    frozen = frozen_states_ibz(sm)
-    xy = _xy_structure(frozen, n_wannier(sm), included_states_ibz(sm))
+    frozen = sm.frozen_states
+    xy = _xy_structure(frozen, n_wannier(sm), sm.included_states)
     return _initial_xy_parameters(_initial_U_ibz(sm), frozen, xy)
 end
 
@@ -270,19 +372,18 @@ end
 
 function finalize_result(sm::SymmetricModel, ::SymmetricXYLayout, x)
     sc = sm.constraint
-    xy = _xy_structure(frozen_states_ibz(sm), sc.nwann, included_states_ibz(sm))
+    xy = _xy_structure(sm.frozen_states, sc.nwann, sm.included_states)
     T = eltype(x)
     X = zeros(T, sc.nwann, sc.nwann, sc.nk_ibz)
     Y = zeros(T, sc.nbands, sc.nwann, sc.nk_ibz)
     U_ibz = similar(Y)
     _initialize_compact_y!(Y, xy)
     assemble_gauge!(U_ibz, X, Y, xy, x)
-    project_covariant!(U_ibz, sc)
-    return reconstruct_gauges(U_ibz, sc), U_ibz
+    return project_covariant!(U_ibz, sc)
 end
 
 function manifold(sm::SymmetricModel, ::SymmetricXYLayout)
-    return XYManifold(_xy_structure(frozen_states_ibz(sm), n_wannier(sm), included_states_ibz(sm)))
+    return XYManifold(_xy_structure(sm.frozen_states, n_wannier(sm), sm.included_states))
 end
 
 # -----------------------------------------------------------------------------
@@ -312,7 +413,7 @@ end
 SchurLayout(sm::SymmetricModel; rtol::Real = 1.0e-3) =
     SchurLayout(
     schur_basis(
-        sm.constraint, frozen_states_ibz(sm); rtol, included_ibz = included_states_ibz(sm)
+        sm.constraint, sm.frozen_states; rtol, included_ibz = sm.included_states
     )
 )
 
@@ -346,11 +447,10 @@ pullback_gradient!(
     g::AbstractVector, sm::SymmetricModel, layout::SchurLayout, ws::SchurWorkspace
 ) = pullback_gradient!(g, layout.basis, ws.x, ws.inner.G_ibz)
 
-function finalize_result(sm::SymmetricModel{<:Any, T}, layout::SchurLayout, x) where {T}
+function finalize_result(sm::SymmetricModel{T}, layout::SchurLayout, x) where {T}
     sc = sm.constraint
     U_ibz = zeros(Complex{T}, sc.nbands, sc.nwann, sc.nk_ibz)
-    assemble_gauge!(U_ibz, layout.basis, x)
-    return reconstruct_gauges(U_ibz, sc), U_ibz
+    return assemble_gauge!(U_ibz, layout.basis, x)
 end
 
 manifold(sm::SymmetricModel, layout::SchurLayout) = SchurManifold(layout.basis)
@@ -359,10 +459,27 @@ manifold(sm::SymmetricModel, layout::SchurLayout) = SchurManifold(layout.basis)
 # Variance objective on a SymmetricModel
 # -----------------------------------------------------------------------------
 
-# the spread of a symmetric gauge pair is the full-mesh spread of its FBZ gauge
-spread(sm::SymmetricModel, obj::Union{Variance, CenteredVariance}, (U_fbz, _)::Tuple) =
-    spread(sm.model, obj, U_fbz)
-spread(sm::SymmetricModel, obj::Union{Variance, CenteredVariance}) = spread(sm.model, obj)
+"""
+    spread(sm::SymmetricModel, [obj], U_ibz)
+
+The spread of the covariant IBZ gauge `U_ibz` on the full mesh, i.e. that of
+`reconstruct_gauges(U_ibz, sm.constraint)` on [`Model(sm)`](@ref), evaluated on
+the IBZ. Without `U_ibz`, the spread of the starting gauge: `sm.gauges`
+projected onto the covariant subspace.
+
+This is the value the IBZ-factorized objective minimizes. It agrees with the
+full-mesh spread to the precision of the little-group representations of the
+`.isym` data (typically ``10^{-7}`` relative), which limits how covariant
+`U_ibz` can be.
+"""
+spread(sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3}) =
+    spread_ibz(sm.overlaps, U_ibz, sm.constraint)
+spread(sm::SymmetricModel) = spread(sm, _initial_U_ibz(sm))
+spread(sm::SymmetricModel, ::Variance, U_ibz::AbstractArray{<:Complex, 3}) = spread(sm, U_ibz)
+spread(sm::SymmetricModel, obj::CenteredVariance, U_ibz::AbstractArray{<:Complex, 3}) =
+    omega_center(spread(sm, U_ibz); obj.r0, obj.λ)
+spread(sm::SymmetricModel, obj::Union{Variance, CenteredVariance}) =
+    spread(sm, obj, _initial_U_ibz(sm))
 
 # the canonical gradient of the constrained problem lives at the IBZ kpoints
 _canonical_gradient(ws::SymmetricFullMeshWorkspace) = ws.G_ibz
@@ -380,7 +497,7 @@ function allocate_workspace(
         sm::SymmetricModel, ::Union{Variance, CenteredVariance},
         ::SymmetricXYLayout, ::FullMeshEvaluation; backend = CPU(),
     )
-    return SymmetricFullMeshWorkspace(sm.model, sm.constraint)
+    return SymmetricFullMeshWorkspace(Model(sm), sm.constraint)
 end
 
 function allocate_workspace(
@@ -388,12 +505,12 @@ function allocate_workspace(
         ::SymmetricXYLayout, ::IBZFactorizedEvaluation; backend = CPU(),
     )
     return IBZFactorizedWorkspace(
-        sm.model.eigenvalues, sm.model.frozen_states, sm.constraint, sm.model.included_states
+        sm.frozen_states, sm.constraint, sm.included_states
     )
 end
 
 function allocate_workspace(
-        sm::SymmetricModel{<:Any, T}, obj::Union{Variance, CenteredVariance},
+        sm::SymmetricModel{T}, obj::Union{Variance, CenteredVariance},
         layout::SchurLayout, evaluation::SymmetricEvaluation; backend = CPU(),
     ) where {T}
     inner = allocate_workspace(sm, obj, SymmetricXYLayout(), evaluation; backend)
@@ -409,7 +526,7 @@ function fg!(
         ws::IBZFactorizedWorkspace,
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
-    return _fg_transport_core!(F, G_ibz, overlaps_ibz(sm), sm.constraint, ws)
+    return _fg_transport_core!(F, G_ibz, sm.overlaps, sm.constraint, ws)
 end
 
 fg!(
@@ -423,7 +540,7 @@ function fg!(
         ws::SymmetricFullMeshWorkspace,
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
-    return _fg_fullmesh_core!(F, G_ibz, sm.model, sm.constraint, ws)
+    return _fg_fullmesh_core!(F, G_ibz, ws.model, sm.constraint, ws)
 end
 
 # -----------------------------------------------------------------------------
@@ -443,7 +560,7 @@ function fg!(
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
     pen = center_penalty(obj.r0, obj.λ)
-    Ω = _fg_transport_core!(F, G_ibz, pen, overlaps_ibz(sm), sm.constraint, ws)
+    Ω = _fg_transport_core!(F, G_ibz, pen, sm.overlaps, sm.constraint, ws)
     F === nothing && return nothing
     return Ω + _omega_center_value(ws.r, obj.r0, obj.λ)
 end
@@ -460,7 +577,7 @@ function fg!(
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
     pen = center_penalty(obj.r0, obj.λ)
-    Ω = _fg_fullmesh_core!(F, G_ibz, pen, sm.model, sm.constraint, ws)
+    Ω = _fg_fullmesh_core!(F, G_ibz, pen, ws.model, sm.constraint, ws)
     F === nothing && return nothing
     return Ω + _omega_center_value(ws.full.r, obj.r0, obj.λ)
 end

@@ -29,11 +29,11 @@ struct SymmetricCouplingWorkspace{CT <: Complex} <: Workspace
 end
 
 function _coupling_workspace(model::SpinModel{<:SymmetricModel})
-    nb, nw, nk = n_bands(model), n_wannier(model), n_kpoints(model)
+    nb, nw, nk = n_bands(model), n_wannier(model), _n_kpoints_mesh(model.up)
     CT = eltype(model.overlaps_updn)
     return SymmetricCouplingWorkspace(
         zeros(CT, nb, nw, nk), zeros(CT, nb, nw, nk),
-        zeros(CT, nb, nw, n_kpoints_ibz(model.up)), zeros(CT, nb, nw, n_kpoints_ibz(model.dn)),
+        zeros(CT, nb, nw, n_kpoints(model.up)), zeros(CT, nb, nw, n_kpoints(model.dn)),
     )
 end
 
