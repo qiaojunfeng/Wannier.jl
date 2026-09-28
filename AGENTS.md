@@ -48,6 +48,13 @@ in the header comment of the owning file (e.g. "`ws.Mt` = M̃, the
 Wannier-gauge overlap of SM Eq. (S21) = what the user-facing docs call the
 projected overlap matrix"). Renames of public names require prior approval.
 
+Abstract types take the bare noun (`Objective`, `Layout`, `Solver`,
+`Observable`, `SmearingFunction`); the `Abstract` prefix is reserved for when
+a concrete type already owns that noun (`AbstractSpread` beside `Spread`),
+as in Base (`AbstractArray` beside `Array`). Nor does an abstract type repeat
+the subsystem it lives in: `Solver`, not `LocalizationSolver`, while it is the
+package's only solver hierarchy.
+
 ### Glossary of blessed abbreviations
 - `sc`  — `SymmetryConstraint`
 - `ws`  — workspace struct of the current kernel
