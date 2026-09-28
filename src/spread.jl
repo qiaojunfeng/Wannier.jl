@@ -396,27 +396,29 @@ function omega_grad!(
             wᵇ = wb[ib]
 
             for n in 1:n_wann
-                nn = Mtkb[n, n]
-                q = imaglog_guided(nn, b ⋅ rg[n]) + penalty(r[n], n) ⋅ b
-                t = -im * q / nn
-                # the phase term −i q / M̃_nn is undefined where the diagonal overlap
+                t = Mtkb[n, n]
+                q = imaglog_guided(t, b ⋅ rg[n]) + penalty(r[n], n) ⋅ b
+                # c = −i q / t − conj(t), the conjugate of the bracket −t + i q / conj(t)
+                # of SM Lemma "Local overlap-space gradient" (∂Ω/∂conj(M̃) there,
+                # conjugated here because `G` is dΩ/dU*).
+                c = -im * q / t - conj(t)
+                # the phase term −i q / t is undefined where the diagonal overlap
                 # vanishes exactly (e.g. an s-orbital projection of a band-inverted
                 # manifold): the spread is not differentiable there, so refuse
                 # instead of propagating NaN. Small but nonzero overlaps are kept:
                 # the gradient then matches the value, and `OptimLBFGS` stops or
                 # backtracks before they vanish (see `DIAGONAL_OVERLAP_TOL`).
-                isfinite(t) || throw(
+                isfinite(c) || throw(
                     DomainError(
-                        abs(nn),
+                        abs(t),
                         "spread gradient: the diagonal overlap ⟨u_$n(k)|u_$n(k+b)⟩ vanishes at kpoint $ik, \
                         b-vector $ib; the spread is not differentiable in this gauge. Start the localization \
                         from a gauge whose diagonal overlaps do not vanish (a projection onto orbitals that \
                         overlap every band, a perturbed projection, or parallel transport)."
                     )
                 )
-                cnn = conj(nn)
                 for m in 1:n_bands
-                    scratch[m, n] = MUkb[m, n] * (t - cnn)
+                    scratch[m, n] = MUkb[m, n] * c
                 end
             end
 
