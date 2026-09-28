@@ -138,20 +138,19 @@ prescribed Au ``s`` representation together with the quartet: irrep
 feasibility at every sampled k-point does not make a set equivalent to a
 band representation.
 
-The runs also illustrate a practical caveat. From the atomic-projection
-start the Schur-parametrized L-BFGS stops on the objective-change criterion
-with a gradient norm of order ``10^2``–``10^3`` on the two larger meshes,
-whereas the projector layout (`SymmetricXYLayout`) converges to 68.74 Å² on
-the ``6^3`` mesh and the Schur path to 62.0 Å² on ``4^3``. Convergence must
-be judged by the gradient norm, not by the objective change. The shipped
-gauges reproduce the numbers; `WANNIER_TUTORIAL_OPTIMIZE=1` reruns them.
+The runs show the failure directly. Only the Schur path on ``4^3``
+converges (62.0 Å²); every other `comp_Au_s` localization, in either layout,
+stops on a vanishing diagonal overlap and is reported as not converged: the
+spreads listed for them are those of the stopped gauges, not minima. The
+shipped gauges reproduce the numbers; `WANNIER_TUTORIAL_OPTIMIZE=1` reruns
+them.
 =#
 spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function sawf_spread(mesh, target, layout_name, sm)
     if optimize
         layout = layout_name == "schur" ? SchurLayout(sm) : SymmetricXYLayout()
-        result = solve(Problem(sm, Variance(), layout), OptimLBFGS(; max_iter = 3000, g_tol = 1.0e-7))
+        result = solve(Problem(sm, Variance(), layout), OptimLBFGS(; max_iter = 3000, g_tol = 1.0e-7, perturbation = 1.0e-8, seed = 1))
         return spread(sm.model, result.solution[1]), result.iterations, result.gradient_norm
     end
     U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_sawf_$(layout_name)_u_ibz.mat")).U
@@ -172,7 +171,7 @@ end
 The isolated 42-band block 37–78, the Au ``5d`` and S ``3p`` manifold that
 terminates in the fragile quartet, is a plain atomic limit: Kramers pairs of
 Au ``d`` and S ``p`` orbitals are feasible everywhere and the SAWF spread
-converges to within 0.03 Å² of the unconstrained MLWF, with a largest
+converges to within 0.11 Å² of the unconstrained MLWF, with a largest
 per-orbital spread of 3 Å².
 =#
 @printf("%-5s %10s %10s %10s %10s   %s\n", "mesh", "Ω SAWF", "max ω_n", "Ω MLWF", "Ω_SAWF-Ω_MLWF", "reference SAWF / MLWF")

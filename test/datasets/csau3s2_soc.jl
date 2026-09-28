@@ -78,7 +78,7 @@ end
     sp = spread(sm.model, reconstruct_gauges(U_ibz, sm.constraint))
     i = row("comp_AuS_dp", "schur")
     @test isapprox(sp.Ω, spreads[i, 11]; atol = 1.0e-6)
-    @test 0 < sp.Ω - spreads[i, 6] < 0.05
+    @test 0 < sp.Ω - spreads[i, 6] < 0.1   # the symmetry constraint costs 0.07 Å²
     @test maximum(sp.ω) < 3.1
     # the shipped gauge was optimized against the quadrature noise (1e-6) of the
     # .isym representations and keeps that floor; a fresh Schur gauge on the

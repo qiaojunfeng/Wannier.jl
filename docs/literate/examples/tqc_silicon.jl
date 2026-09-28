@@ -161,14 +161,16 @@ in total).
 
 The `16c` spread converges from below, 6.43 to 8.49 Å², with increments that
 shrink from 0.69 to 0.13 Å², all four spreads equal and the centers at the
-bond midpoints. The `16d` spread on the odd meshes is six times larger and
-grows with the mesh instead of saturating: the false pass of the pointwise
-test is exposed by refinement.
+bond midpoints. On the odd meshes the `16d` localization fails: it stops at
+the first iteration on a vanishing diagonal overlap
+(`termination_reason = :vanishing_overlap`), so the spreads listed for it are
+those of the stopped gauges, not minima. The false pass of the pointwise test
+is exposed by the localization itself: no smooth gauge realizes the target.
 =#
 spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function sawf_gauge(mesh, target, sm)
-    optimize && return localize(sm; max_iter = 2000, g_tol = 1.0e-8)
+    optimize && return localize(sm; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1)
     U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
     return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
 end
@@ -194,8 +196,9 @@ inv_lattice = inv(real_lattice(sm10.model))
 
 The symmetrized real-space Hamiltonian on the ``9^3`` mesh makes the
 difference between a converged and an obstructed target explicit. The
-largest hopping per distance shell decays two orders of magnitude faster for
-`16c` than for `16d`.
+largest hopping per distance shell decays faster for `16c` than for `16d`
+(whose Hamiltonian comes from the stopped gauge): at 20–25 Å it is about
+twenty times smaller.
 =#
 decay = readdlm(joinpath(reference_dir, "hopping_decay_k9.csv"), ','; skipstart = 1)
 @printf("%-6s %-10s %14s %14s\n", "target", "shell (Å)", "max |H| (meV)", "reference")

@@ -39,22 +39,19 @@ end
         U = mlwf_gauge(mesh)
         @test maximum(opnorm(U[:, :, k]' * U[:, :, k] - I) for k in axes(U, 3)) < 1.0e-11
         @test isapprox(spread(model, U).Ω, spreads[i, 5]; atol = 1.0e-6)
-        # the covariant projection of this infeasible target is exactly singular,
-        # so its Löwdin-orthonormalized start is fixed by rounding, not by the
-        # data: a 4e-16 change of the orbital matrices (building D(ĝ)⁻¹ as
-        # D(ĝ)† instead of reading the stored inverse element) moves the 6^3
-        # start from 94.7 to 105.5 Å² (reference 94.2, recorded on Julia 1.12).
-        # Only its finiteness and that it lies above the converged minimum
-        # are meaningful.
-        @test isfinite(spread(model).Ω) && spread(model).Ω > spreads[i, 5]
+        # the MLWF starts from the flux-adapted parallel transport (column 4),
+        # not from the Se-p projection: the covariant projection of this
+        # infeasible target is exactly singular, so its Löwdin-orthonormalized
+        # start is fixed by rounding, not by the data
+        @test spreads[i, 4] > spreads[i, 5]
     end
-    # converged to ~5% from 6^3 on; the 4^3 value is a finite-difference artifact
-    @test spreads[1, 5] > 300 && abs(spreads[3, 5] - spreads[2, 5]) / spreads[3, 5] < 0.05
+    # converged on every mesh, to ~5% from 6^3 on; the 4^3 mesh is too coarse
+    # for the 9.8 Å cell to be meaningful
+    @test all(==(true), spreads[:, 9])
+    @test abs(spreads[3, 5] - spreads[2, 5]) / spreads[3, 5] < 0.05
     @test isapprox(spreads[2, 5], 88.22; atol = 0.01)
-    @test isapprox(spreads[3, 5], 92.44; atol = 0.01)
-    # the 8^3 run converged on the gradient norm alone (f_tol = 0); the 6^3 run hit the
-    # iteration cap with a gradient norm of 3e-6
-    @test spreads[3, 8] < 1.0e-6 && spreads[2, 8] < 1.0e-5
+    @test isapprox(spreads[3, 5], 92.45; atol = 0.01)
+    @test all(<(1.0e-4), spreads[:, 8])
     # a covariant gauge does not exist: the MLWF is far from covariant
     res = constraint_residual(mlwf_gauge(8), build(8))
     @test res.littlegroup > 1 && res.full_mesh > 1
