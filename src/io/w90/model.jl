@@ -59,27 +59,23 @@ function read_w90(
 
     isfile(prefix * ".mmn") || error("$(prefix).mmn file does not exist")
     mmn = read_mmn(prefix * ".mmn")
-    overlaps = mmn.M
-    kpb_k = mmn.kpb_k
-    kpb_G = mmn.kpb_G
-    nbvecs = size(overlaps, 3)
+    nbvecs = size(mmn.M, 3)
     # check consistency for mmn
-    @assert size(overlaps, 4) == nkpts "different n_kpoints in mmn and win files"
-    @assert size(overlaps, 1) == nbands && size(overlaps, 2) == nbands "different n_bands in mmn and win files"
+    @assert size(mmn.M, 4) == nkpts "different n_kpoints in mmn and win files"
+    @assert size(mmn.M, 1) == nbands && size(mmn.M, 2) == nbands "different n_bands in mmn and win files"
 
     if use_mmn_bvecs
-        kstencil = KSpaceStencil(recip_lattice, win["kpoints"], kpb_k, kpb_G)
+        kstencil = KSpaceStencil(recip_lattice, win["kpoints"], mmn.kpb_k, mmn.kpb_G)
     else
         atol = get(win, "kmesh_tol", default_w90_kmesh_tol())
         kstencil = generate_kspace_stencil(
             recip_lattice, win["mp_grid"], win["kpoints"], kstencil_algo; atol
         )
         @assert n_bvectors(kstencil) == nbvecs "different n_bvectors in mmn and win files"
-        @assert kstencil.kpb_k == kpb_k "auto generated kpb_k are different from mmn file"
-        @assert kstencil.kpb_G == kpb_G "auto generated kpb_G are different from mmn file"
-        # overlaps = zeros_overlap(ComplexF64, nbands, nbvecs, nkpts)
-        # @warn "$prefix.mmn file does not exist, set M to zeros"
     end
+    # the file lists the neighbors of each kpoint in its own order; throws if
+    # a generated stencil misses one of them
+    overlaps = invpermute_bvectors(mmn.M, bvector_order(kstencil, mmn.kpb_k, mmn.kpb_G))
 
     if !isnothing(chk)
         gauges = WannierIO.gauge_matrices(read_chk(chk))
@@ -140,6 +136,9 @@ end
     $(SIGNATURES)
 
 Write `Model` into `eig`, `mmn`, `amn` files.
+
+The `mmn` file lists the neighbors in the per-kpoint order of wannier90, see
+[`write_mmn`](@ref).
 
 # Keyword arguments
 - `binary`: write `eig`, `mmn`, and `amn` in Fortran binary format

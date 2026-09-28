@@ -9,27 +9,32 @@
     kstencil = generate_kspace_stencil(recip_lattice, win["mp_grid"], win["kpoints"])
 
     # copied from wout
-    ref_bvectors = vec3.([
-        [0.192835, 0.192835, -0.192835],
-        [0.192835, -0.192835, 0.192835],
-        [-0.192835, 0.192835, 0.192835],
-        [0.192835, 0.192835, 0.192835],
-        [-0.192835, -0.192835, 0.192835],
-        [-0.192835, 0.192835, -0.192835],
-        [0.192835, -0.192835, -0.192835],
-        [-0.192835, -0.192835, -0.192835],
-    ])
+    ref_bvectors = vec3.(
+        [
+            [0.192835, 0.192835, -0.192835],
+            [0.192835, -0.192835, 0.192835],
+            [-0.192835, 0.192835, 0.192835],
+            [0.192835, 0.192835, 0.192835],
+            [-0.192835, -0.192835, 0.192835],
+            [-0.192835, 0.192835, -0.192835],
+            [0.192835, -0.192835, -0.192835],
+            [-0.192835, -0.192835, -0.192835],
+        ]
+    )
     ref_bweights = fill(3.361532, 8)
     ref_kstencil = Wannier.KSpaceStencil(
-        recip_lattice,
-        vec3(win["mp_grid"]),
-        win["kpoints"],
-        ref_bvectors,
-        ref_bweights,
-        kpb_k,
-        kpb_G,
+        recip_lattice, vec3(win["mp_grid"]), win["kpoints"], ref_bvectors, ref_bweights
     )
     @test isapprox(kstencil, ref_kstencil; atol = 1.0e-6)
+    # the per-kpoint order of wannier90 is recovered from the global one
+    @test Wannier.kpb_tables(kstencil, Wannier.w90_bvector_order(kstencil)) == (kpb_k, kpb_G)
+    @test Wannier.bvector_order(kstencil, kpb_k, kpb_G) == Wannier.w90_bvector_order(kstencil)
+    # global order: the same b-vector at every kpoint
+    bfrac = get_bvectors(kstencil; fractional = true)
+    @test all(
+        maximum(abs, kstencil.kpoints[kstencil.kpb_k[ib, ik]] + kstencil.kpb_G[ib, ik] - kstencil.kpoints[ik] - bfrac[ib]) < 1.0e-6
+            for ib in eachindex(bfrac), ik in eachindex(kstencil.kpoints)
+    )
 end
 
 @testitem "generate_kspace_stencil 2D" begin
@@ -40,16 +45,18 @@ end
     recip_lattice = reciprocal_lattice(win["unit_cell_cart"])
     kstencil = generate_kspace_stencil(recip_lattice, win["mp_grid"], win["kpoints"])
 
-    ref_bvectors = vec3.([
-        [0.0, 0.0, 0.628319],
-        [0.0, 0.0, -0.628319],
-        [0.793031, 0.457857, 0.0],
-        [-0.793031, -0.457857, 0.0],
-        [0.793031, -0.457857, 0.0],
-        [-0.793031, 0.457857, 0.0],
-        [0.0, -0.915713, 0.0],
-        [0.0, 0.915713, 0.0],
-    ])
+    ref_bvectors = vec3.(
+        [
+            [0.0, 0.0, 0.628319],
+            [0.0, 0.0, -0.628319],
+            [0.793031, 0.457857, 0.0],
+            [-0.793031, -0.457857, 0.0],
+            [0.793031, -0.457857, 0.0],
+            [-0.793031, 0.457857, 0.0],
+            [0.0, -0.915713, 0.0],
+            [0.0, 0.915713, 0.0],
+        ]
+    )
     ref_bweights = [
         1.266515
         1.266515
@@ -61,16 +68,13 @@ end
         0.397521
     ]
     ref_kstencil = Wannier.KSpaceStencil(
-        recip_lattice,
-        vec3(win["mp_grid"]),
-        win["kpoints"],
-        ref_bvectors,
-        ref_bweights,
-        nnkp.kpb_k,
-        nnkp.kpb_G,
+        recip_lattice, vec3(win["mp_grid"]), win["kpoints"], ref_bvectors, ref_bweights
     )
     # wout does not have enough digits, use a bit larger atol
     @test isapprox(kstencil, ref_kstencil; atol = 1.0e-5)
+    nnkp_raw = read_nnkp(dataset"graphene_coarse/outputs/graphene.nnkp")
+    @test Wannier.kpb_tables(kstencil, Wannier.w90_bvector_order(kstencil)) ==
+        (nnkp_raw["kpb_k"], nnkp_raw["kpb_G"])
 end
 
 @testitem "generate_kspace_stencil kmesh_tol" begin
@@ -82,18 +86,20 @@ end
         recip_lattice, win["mp_grid"], win["kpoints"]; atol = win["kmesh_tol"]
     )
 
-    ref_bvectors = vec3.([
-        [0.0, 0.0, 0.180597],
-        [0.0, 0.0, -0.180597],
-        [0.188176, 0.0, 0.000001],
-        [-0.188176, 0.0, -0.000001],
-        [-0.094088, 0.162971, -0.0],
-        [0.094088, 0.162971, 0.0],
-        [0.094088, -0.162971, 0.0],
-        [-0.094088, -0.162971, -0.0],
-        [-0.188176, 0.0, 0.180597],
-        [0.188176, 0.0, -0.180597],
-    ])
+    ref_bvectors = vec3.(
+        [
+            [0.0, 0.0, 0.180597],
+            [0.0, 0.0, -0.180597],
+            [0.188176, 0.0, 0.000001],
+            [-0.188176, 0.0, -0.000001],
+            [-0.094088, 0.162971, -0.0],
+            [0.094088, 0.162971, 0.0],
+            [0.094088, -0.162971, 0.0],
+            [-0.094088, -0.162971, -0.0],
+            [-0.188176, 0.0, 0.180597],
+            [0.188176, 0.0, -0.180597],
+        ]
+    )
     ref_bweights = [
         15.330158,
         15.330158,
@@ -107,15 +113,12 @@ end
         0.000048,
     ]
     ref_kstencil = Wannier.KSpaceStencil(
-        recip_lattice,
-        vec3(win["mp_grid"]),
-        win["kpoints"],
-        ref_bvectors,
-        ref_bweights,
-        nnkp.kpb_k,
-        nnkp.kpb_G,
+        recip_lattice, vec3(win["mp_grid"]), win["kpoints"], ref_bvectors, ref_bweights
     )
     @test isapprox(kstencil, ref_kstencil; atol = 1.0e-6)
+    nnkp_raw = read_nnkp(dataset"SnSe2/outputs/SnSe2.nnkp")
+    order = Wannier.w90_bvector_order(kstencil; atol = win["kmesh_tol"])
+    @test Wannier.kpb_tables(kstencil, order) == (nnkp_raw["kpb_k"], nnkp_raw["kpb_G"])
 end
 
 @testitem "has_cubic_neighbors" begin
@@ -131,18 +134,20 @@ end
     using Wannier: compute_bweights
 
     # This set of bvectors are not ordered by norm
-    bvectors = vec3.([
-        [0.0, 0.0, 0.3267379723643249],
-        [0.41527557136667026, 0.0, 0.16336898618216245],
-        [0.0, -0.41527557136667026, 0.16336898618216245],
-        [0.0, 0.41527557136667026, 0.16336898618216245],
-        [-0.41527557136667026, 0.0, 0.16336898618216245],
-        [0.0, 0.0, -0.3267379723643249],
-        [-0.41527557136667026, 0.0, -0.16336898618216245],
-        [0.0, 0.41527557136667026, -0.16336898618216245],
-        [0.0, -0.41527557136667026, -0.16336898618216245],
-        [0.41527557136667026, 0.0, -0.16336898618216245],
-    ])
+    bvectors = vec3.(
+        [
+            [0.0, 0.0, 0.3267379723643249],
+            [0.41527557136667026, 0.0, 0.16336898618216245],
+            [0.0, -0.41527557136667026, 0.16336898618216245],
+            [0.0, 0.41527557136667026, 0.16336898618216245],
+            [-0.41527557136667026, 0.0, 0.16336898618216245],
+            [0.0, 0.0, -0.3267379723643249],
+            [-0.41527557136667026, 0.0, -0.16336898618216245],
+            [0.0, 0.41527557136667026, -0.16336898618216245],
+            [0.0, -0.41527557136667026, -0.16336898618216245],
+            [0.41527557136667026, 0.0, -0.16336898618216245],
+        ]
+    )
     weights = compute_bweights(bvectors)
 
     ref_weights = [

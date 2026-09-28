@@ -160,8 +160,7 @@ Full-mesh Wannierization input for the tight-binding model `tb` on the
 `H(k)` for the band indices `bands` (default: all), neighbor overlaps from the
 position operator (see `_tb_shift_matrix`), and the Löwdin-orthonormalized
 projections onto `projections` (orbital indices, default all, or a function
-of `k`) as the initial gauge. The
-b-vectors are in the global ordering of `globalize_bvector_ordering`.
+of `k`) as the initial gauge.
 """
 function Model(
         tb::TightBindingModel,
@@ -172,7 +171,7 @@ function Model(
     )
     lattice = tb.crystal.lattice
     kpts = get_kpoints(kgrid)
-    kstencil = globalize_bvector_ordering(generate_kspace_stencil(reciprocal_lattice(lattice), kgrid, kpts))
+    kstencil = generate_kspace_stencil(reciprocal_lattice(lattice), kgrid, kpts)
     C, E = _tb_bloch_states(tb, bands, kpts)
     n = n_wannier(tb)
     # overlaps follow the stencil's own neighbor tables: b = k_{kpb} + G - k

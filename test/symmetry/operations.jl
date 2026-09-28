@@ -187,7 +187,7 @@ end
     kpb_G_i = mmn_i.kpb_G
 
     bvectors = get_bvectors(kstencil; fractional = true)
-    Mf, kpb_k_f, kpb_G_f = Wannier.reconstruct_overlaps(
+    Mf = Wannier.reconstruct_overlaps(
         Mi,
         kpb_k_i,
         kpb_G_i,
@@ -201,9 +201,8 @@ end
     )
 
     mmn_ref = read_mmn(dataset"Si2_hse/Si2.mmn")
-    Mref = mmn_ref.M
-    kpb_k_ref = mmn_ref.kpb_k
-    kpb_G_ref = mmn_ref.kpb_G
+    order = Wannier.bvector_order(kstencil, mmn_ref.kpb_k, mmn_ref.kpb_G)
+    Mref = Wannier.invpermute_bvectors(mmn_ref.M, order)
 
     # There is approx 1e-8 differences compared to the reference mmn, because
     # the reference mmn was generated with python code, where the b vectors
@@ -217,6 +216,4 @@ end
     end
     dmax = maximum(maximum.(d))
     @test all(isapprox(0; atol = 1.0e-7), dmax)
-    @test kpb_k_f == kpb_k_ref
-    @test kpb_G_f == kpb_G_ref
 end

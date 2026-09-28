@@ -13,12 +13,6 @@ https://doi.org/10.1016/j.cpc.2022.108645
 - `prefix`: prefix of the input files, e.g. `wannier`.
 - `out_prefix`: prefix of the output files, default to be the same as `prefix`.
 
-# Keyword Arguments
-- `reorder_bvec`: Whether to reorder the b vectors such that the output
-    `mmn` file has the same ordering as the input `nnkp` file.
-    Default is `false`, i.e., the b vectors are always the same across all the
-    kpoints (same as the Γ point).
-
 # Input files
 - `prefix.nnkp`: nearest neighbor kpoint file.
 - `prefix.isym`: symmetry operation file.
@@ -29,10 +23,11 @@ https://doi.org/10.1016/j.cpc.2022.108645
 # Output
 - `prefix.eig`: eigenvalue file in FBZ.
 - `prefix.amn`: projection matrix in FBZ.
-- `prefix.mmn`: overlap matrix in FBZ.
+- `prefix.mmn`: overlap matrix in FBZ, with the neighbors of each kpoint in
+    the order of the input `nnkp` file.
 """
 function unfold(
-        prefix::AbstractString, out_prefix::AbstractString = prefix; reorder_bvec::Bool = false
+        prefix::AbstractString, out_prefix::AbstractString = prefix
     )
     nnkp = read_nnkp("$prefix.nnkp")
     kstencil = Wannier.KSpaceStencil(
@@ -66,29 +61,16 @@ function unfold(
     write_amn("$out_prefix.amn", Af)
 
     # mmn
+    # The IBZ mmn lists the neighbors of every IBZ kpoint in the global b order
+    # of the stencil, i.e. the order of the nnkp file at its first kpoint.
     mmn_i = read_mmn("$prefix.immn")
-    Mi = mmn_i.M
-    kpb_k_i = mmn_i.kpb_k
-    kpb_G_i = mmn_i.kpb_G
-    # The b vectors of the IBZ mmn file is the same as that of the FBZ nnkp file
-    # at the Γ point, and the b vectors of remaining kpoints are always the same
-    # at each kpoint in the IBZ mmn file.
-    kstencil_ibz = Wannier.KSpaceStencil(
-        kstencil.recip_lattice, kstencil.kgrid, kpoints_ibz,
-        get_bvectors(kstencil; fractional = true),
-        kstencil.bweights, kpb_k_i, kpb_G_i
+    Mf = Wannier.reconstruct_overlaps(
+        mmn_i.M, mmn_i.kpb_k, mmn_i.kpb_G, kpoints_ibz,
+        get_bvectors(kstencil; fractional = true), kstencil.kpoints,
+        f2i, isym.spinors, symops, littlegroup_reps,
     )
-    Mf, kpb_k_f, kpb_G_f = Wannier.reconstruct_overlaps(
-        Mi, kstencil_ibz, kstencil, f2i, isym.spinors, symops, littlegroup_reps
-    )
-
-    if reorder_bvec
-        Mf = Wannier.reorder(Mf, kpb_k_f, kpb_G_f, kstencil)
-    else
-        kstencil.kpb_k .= kpb_k_f
-        kstencil.kpb_G .= kpb_G_f
-    end
-    write_mmn("$out_prefix.mmn", Mf, kstencil)
+    order = Wannier.bvector_order(kstencil, nnkp["kpb_k"], nnkp["kpb_G"])
+    write_mmn("$out_prefix.mmn", Mf, kstencil; order)
 
     return nothing
 end

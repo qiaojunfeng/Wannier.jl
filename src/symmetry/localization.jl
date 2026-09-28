@@ -122,34 +122,6 @@ end
 
 n_kpoints_ibz(sc::SymmetryConstraint) = sc.nk_ibz
 
-"""
-    $(SIGNATURES)
-
-Rebuild a k-space stencil whose neighbor lists follow the *global* b-vector
-ordering of the first kpoint, i.e. `kpb_k[ib, ik]` is the kpoint index of
-`k + b[ib]` for the same `b[ib]` at every `ik`. The symmetry tables of
-[`SymmetryConstraint`](@ref) and the outputs of [`reconstruct_overlaps`](@ref)
-use this ordering, so full-mesh models built from them need this stencil.
-"""
-function globalize_bvector_ordering(kstencil::KSpaceStencil)
-    kpts = kstencil.kpoints
-    bvecs = get_bvectors(kstencil; fractional = true)
-    nk = length(kpts)
-    nb = length(bvecs)
-    kpb_k = zeros(Int, nb, nk)
-    kpb_G = Matrix{Vec3{Int}}(undef, nb, nk)
-    for ik in 1:nk, ib in 1:nb
-        kpb = kpts[ik] + bvecs[ib]
-        ikpb = findfirst(isequivalent(kpb), kpts)
-        isnothing(ikpb) && error("k+b not on the mesh: ik=$ik ib=$ib")
-        G = kpb - kpts[ikpb]
-        isapprox(G, round.(G); atol = 1.0e-7) || error("non-integer G at ik=$ik ib=$ib")
-        kpb_k[ib, ik] = ikpb
-        kpb_G[ib, ik] = Vec3{Int}(round.(Int, G))
-    end
-    return KSpaceStencil(kstencil.recip_lattice, kpts, kpb_k, kpb_G)
-end
-
 _kconj(A::AbstractArray, trev::Bool) = trev ? conj.(A) : A
 _kconj(a::Number, trev::Bool) = trev ? conj(a) : a
 
@@ -214,11 +186,9 @@ function SymmetryConstraint(
     f2i_raw = map_fbz_to_ibz(kpts_fbz, kpts_ibz, symops)
     fbz2ibz = [Tuple(x) for x in f2i_raw]
 
-    # Global b shell, taken from the first kpoint. All symmetry tables (and
-    # the IBZ overlaps, cf. `reconstruct_overlaps`) use this ordering at *every*
-    # kpoint; the per-kpoint orderings of a w90 stencil differ, so full-mesh
-    # models consumed together with these tables must be built on
-    # [`globalize_bvector_ordering`](@ref).
+    # The b shell of the stencil, in its global order: all symmetry tables (and
+    # the IBZ overlaps, cf. `reconstruct_overlaps`) index b by this order at
+    # every kpoint.
     bvecs_frac = get_bvectors(kstencil; fractional = true)
     nbvecs = length(bvecs_frac)
     recip = reciprocal_lattice(kstencil)

@@ -792,8 +792,8 @@ M_{m n}^{k_f, b_f} = \\sum_l M_{m l}^{k_i, b_i} d_{l n}(\\hat{h}, k_i)
 - `littlegroup_reps`: representation matrices acting on the Bloch states.
 
 # Return
-- `M_fbz`: overlap matrices at each FBZ kpoint. The b vectors are ordered
-    according to `kstencil`.
+- `M_fbz`: overlap matrices at each FBZ kpoint, with the b vectors in the order
+    of `bvectors` at every kpoint (the global order of a [`KSpaceStencil`](@ref)).
 """
 function reconstruct_overlaps(
         M_ibz::AbstractArray{<:Complex, 4},
@@ -812,8 +812,6 @@ function reconstruct_overlaps(
     nband = size(M_ibz, 1)
     nbvec = length(bvectors)
     Mf = zeros_overlap(ComplexF64, nband, nbvec, nk_fbz)
-    kpb_k_fbz = zeros(Int, nbvec, nk_fbz)
-    kpb_G_fbz = Matrix{Vec3{Int}}(undef, nbvec, nk_fbz)
 
     ikisym2ih = WannierIO.build_mapping_ik_isym(
         littlegroup_reps; nkpts_ibz = length(kpoints_ibz), n_symops = length(symops)
@@ -845,12 +843,6 @@ function reconstruct_overlaps(
 
             kpb_k_ibz[ibi, iki] == ikbi_ibz ||
                 error("Mismatch in k+b index at iki=$(iki) ibi=$(ibi)")
-
-            kpb_k_fbz[ibf, ikf] = ikbf_fbz
-            G = kf + bf - kpoints_fbz[ikbf_fbz]
-            isapprox(G, round.(G); atol = 1.0e-8) ||
-                error("Non-integer G vector at ikf=$(ikf) ibf=$(ibf), G=$G")
-            kpb_G_fbz[ibf, ikf] = Vec3{Int}(round.(Int, G))
 
             # get equivalent operation of h = g₀⁻¹(ki+bi) ∘ g₀⁻¹(kf) ∘ g₀(kf+bf)
             isym_h, factor, T = compose_symops(
@@ -888,69 +880,5 @@ function reconstruct_overlaps(
             Mf_view .*= phase
         end
     end
-    iszero(kpb_k_fbz) && error("Some k+b points are not assigned in FBZ")
-
-    return Mf, kpb_k_fbz, kpb_G_fbz
-end
-
-function reconstruct_overlaps(
-        M_ibz::AbstractArray{<:Complex, 4},
-        kstencil_ibz::KSpaceStencil,
-        kstencil_fbz::KSpaceStencil,
-        fbz2ibz::AbstractVector,
-        spinors::Bool,
-        symops::AbstractVector{SymOp},
-        littlegroup_reps::AbstractVector{<:LittleGroupRep},
-    )
-    return reconstruct_overlaps(
-        M_ibz,
-        kstencil_ibz.kpb_k,
-        kstencil_ibz.kpb_G,
-        kstencil_ibz.kpoints,
-        get_bvectors(kstencil_fbz; fractional = true),
-        kstencil_fbz.kpoints,
-        fbz2ibz,
-        spinors,
-        symops,
-        littlegroup_reps,
-    )
-end
-
-"""
-    $(SIGNATURES)
-
-Reorder the overlap matrices according to the b vector ordering in the stencil.
-
-# Arguments
-- `M`: overlap matrices at each kpoint.
-- `kpb_k`: k+b index mapping of `M`.
-- `kpb_G`: G-vector part of k+b of `M`.
-- `kstencil`: k-space stencil defining the desired b vector ordering and kpoints.
-
-# Return
-- `M`: reordered overlap matrices at each kpoint.
-"""
-function reorder(
-        M::AbstractArray{<:Complex, 4},
-        kpb_k::AbstractMatrix{Int},
-        kpb_G::AbstractMatrix,
-        kstencil::KSpaceStencil,
-    )
-    nbvec = n_bvectors(kstencil)
-    nkpts = n_kpoints(kstencil)
-    nkpts == size(kpb_k, 2) || error("Mismatch in number of kpoints")
-    nbvec == size(kpb_k, 1) || error("Mismatch in number of b vectors")
-
-    M_new = zeros_overlap(eltype(M), size(M, 1), nbvec, nkpts)
-
-    for ik in 1:nkpts
-        bvecs = get_bvectors(kstencil, ik; fractional = true)
-        for (ib, b) in enumerate(bvecs)
-            ib0 = index_bvector(kstencil.kpoints, kpb_k, kpb_G, ik, b)
-            isnothing(ib0) && error("No matching bvector found for ik=$ik ib=$ib")
-            view(M_new, :, :, ib, ik) .= view(M, :, :, ib0, ik)
-        end
-    end
-
-    return M_new
+    return Mf
 end

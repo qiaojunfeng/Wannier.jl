@@ -69,7 +69,11 @@ function write_chk(
         Udis = zeros_gauge(eltype(gauges), n_wannier(model), n_kpoints(model))
         Uml = gauges
     end
-    overlaps = transform_gauge(model.overlaps, kpb_k(model), gauges)
+    # the chk file indexes the neighbors in the per-kpoint order of wannier90
+    overlaps = permute_bvectors(
+        transform_gauge(model.overlaps, kpb_k(model), gauges),
+        w90_bvector_order(model.kstencil),
+    )
 
     chk = WannierIO.Chk(
         header,
@@ -135,8 +139,9 @@ function Model(chk::WannierIO.Chk; kmesh_tol = default_w90_kmesh_tol())
     frozen_states = falses(chk.n_wann, chk.n_kpts)
     @warn "chk file does not contain info on frozen bands, set all to false"
 
-    # the M in chk is already rotated by the U matrix
-    overlaps = chk.M
+    # the M in chk is already rotated by the U matrix, and indexes the
+    # neighbors in the per-kpoint order of wannier90
+    overlaps = invpermute_bvectors(chk.M, w90_bvector_order(kstencil; atol = kmesh_tol))
     # set U matrix as identity
     T = eltype(overlaps)
     gauges = identity_gauge(T, chk.n_wann, chk.n_kpts)

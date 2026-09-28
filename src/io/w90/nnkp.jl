@@ -33,6 +33,7 @@ function WannierIO.read_nnkp(
     kpb_k = nnkp["kpb_k"]
     kpb_G = nnkp["kpb_G"]
     kgrid = guess_kgrid(kpoints)
+    # the global order is that of the first kpoint
     bvectors = get_bvectors(recip_lattice, kpoints, kpb_k, kpb_G)
 
     n_bvecs = size(kpb_k, 1)
@@ -44,9 +45,7 @@ function WannierIO.read_nnkp(
             error("length of weights does not match number of b-vectors")
     end
 
-    return KSpaceStencil{Float64}(
-        recip_lattice, kgrid, kpoints, bvectors, weights, kpb_k, kpb_G
-    )
+    return KSpaceStencil{Float64}(recip_lattice, kgrid, kpoints, bvectors, weights)
 end
 
 """
@@ -66,14 +65,21 @@ Write nnkp that can be used by `pw2wannier90`.
         `pw2wannier90`
 
     For other keyword arguments, see [`WannierIO.write_nnkp`](@ref).
+
+The neighbors are listed in the per-kpoint order `order`, by default that of
+wannier90 ([`w90_bvector_order`](@ref)).
 """
-function write_nnkp(filename::AbstractString, kstencil::KSpaceStencil; kwargs...)
+function write_nnkp(
+        filename::AbstractString, kstencil::KSpaceStencil;
+        order::AbstractMatrix{Int} = w90_bvector_order(kstencil), kwargs...,
+    )
+    kpb_k, kpb_G = kpb_tables(kstencil, order)
     params = OrderedDict{String, Any}(
         "lattice" => real_lattice(kstencil),
         "recip_lattice" => reciprocal_lattice(kstencil),
         "kpoints" => kstencil.kpoints,
-        "kpb_k" => kstencil.kpb_k,
-        "kpb_G" => kstencil.kpb_G,
+        "kpb_k" => kpb_k,
+        "kpb_G" => kpb_G,
     )
     for (k, v) in kwargs
         params[string(k)] = v

@@ -34,7 +34,7 @@
     # cached overlap reconstruction reproduces reconstruct_overlaps
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     bvecs = get_bvectors(kstencil; fractional = true)
-    Mf_ref, _, _ = Wannier.reconstruct_overlaps(
+    Mf_ref = Wannier.reconstruct_overlaps(
         mmn_i.M, mmn_i.kpb_k, mmn_i.kpb_G, isym.kpoints_ibz, bvecs,
         kstencil.kpoints, f2i, isym.spinors, isym.symops, isym.littlegroup_reps,
     )
@@ -85,7 +85,7 @@ end
     end
 end
 
-@testitem "globalize_bvector_ordering" begin
+@testitem "KSpaceStencil of wannier90 tables" begin
     using WannierIO, LinearAlgebra
     using Wannier.Datasets
 
@@ -93,15 +93,22 @@ end
     kstencil = Wannier.KSpaceStencil(
         nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
     )
-    gs = Wannier.globalize_bvector_ordering(kstencil)
-    bglob = get_bvectors(gs; fractional = true)
-    @test bglob ≈ get_bvectors(kstencil; fractional = true)
-    # every kpoint now uses the global b ordering
-    for ik in 1:length(gs.kpoints), ib in 1:length(bglob)
-        b = gs.kpoints[gs.kpb_k[ib, ik]] + gs.kpb_G[ib, ik] - gs.kpoints[ik]
+    # the global order is that of the first kpoint of the tables
+    @test get_bvectors(kstencil) ≈ get_bvectors(
+        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+    )
+    bglob = get_bvectors(kstencil; fractional = true)
+    for ik in 1:length(kstencil.kpoints), ib in 1:length(bglob)
+        b = kstencil.kpoints[kstencil.kpb_k[ib, ik]] + kstencil.kpb_G[ib, ik] - kstencil.kpoints[ik]
         @test isapprox(b, bglob[ib]; atol = 1.0e-8)
     end
-    @test gs.bweights ≈ kstencil.bweights
+    order = Wannier.bvector_order(kstencil, nnkp["kpb_k"], nnkp["kpb_G"])
+    @test order[:, 1] == 1:length(bglob)
+    @test Wannier.kpb_tables(kstencil, order) == (nnkp["kpb_k"], nnkp["kpb_G"])
+    # a neighbor outside the stencil is refused
+    bad_k = copy(nnkp["kpb_k"])
+    bad_k[1, 2] = bad_k[1, 2] == 1 ? 2 : 1
+    @test_throws ErrorException Wannier.bvector_order(kstencil, bad_k, nnkp["kpb_G"])
 end
 
 @testitem "opposite b vectors on a singleton mesh axis" begin
@@ -140,14 +147,13 @@ end
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    ks0 = Wannier.KSpaceStencil(
+    ks = Wannier.KSpaceStencil(
         nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     centers = [p.center for p in nnkp["projections"]]
-    sc = Wannier.SymmetryConstraint(ks0, isym, centers)
-    ks = Wannier.globalize_bvector_ordering(ks0)
+    sc = Wannier.SymmetryConstraint(ks, isym, centers)
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)
@@ -198,15 +204,14 @@ end
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    ks0 = Wannier.KSpaceStencil(
+    ks = Wannier.KSpaceStencil(
         nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     clean_littlegroup_reps!(isym.littlegroup_reps, Ei)
     centers = [p.center for p in nnkp["projections"]]
-    sc = Wannier.SymmetryConstraint(ks0, isym, centers)
-    ks = Wannier.globalize_bvector_ordering(ks0)
+    sc = Wannier.SymmetryConstraint(ks, isym, centers)
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)
@@ -640,14 +645,13 @@ end
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    ks0 = Wannier.KSpaceStencil(
+    ks = Wannier.KSpaceStencil(
         nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     centers = [p.center for p in nnkp["projections"]]
-    sc = Wannier.SymmetryConstraint(ks0, isym, centers)
-    ks = Wannier.globalize_bvector_ordering(ks0)
+    sc = Wannier.SymmetryConstraint(ks, isym, centers)
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)
@@ -773,14 +777,13 @@ end
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    ks0 = Wannier.KSpaceStencil(
+    ks = Wannier.KSpaceStencil(
         nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     centers = [p.center for p in nnkp["projections"]]
-    sc = Wannier.SymmetryConstraint(ks0, isym, centers)
-    ks = Wannier.globalize_bvector_ordering(ks0)
+    sc = Wannier.SymmetryConstraint(ks, isym, centers)
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)

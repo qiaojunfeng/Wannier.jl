@@ -92,7 +92,15 @@ function read_w90_ibz(
     end
     constraint = SymmetryConstraint(stencil_ibz, isym, target_centers)
 
-    overlaps_ibz = read_mmn("$prefix.immn").M
+    # The .immn lists the neighbors of every IBZ kpoint in the global b order of
+    # the stencil. Its headers name only the IBZ representative of k + b, which
+    # does not identify b, so the order cannot be recovered from them: check it.
+    immn = read_mmn("$prefix.immn")
+    immn.kpb_k == constraint.ikb || error(
+        "$prefix.immn does not list the neighbors in the b-vector order of $prefix.nnkp " *
+            "at its first kpoint"
+    )
+    overlaps_ibz = immn.M
     overlaps_fbz = reconstruct_overlaps(overlaps_ibz, constraint)
     eigenvalues_fbz = unfold_eigvals(
         eigenvalues_ibz, [collect(pair) for pair in constraint.fbz2ibz]
@@ -134,7 +142,7 @@ function read_w90_ibz(
 
     model = Model(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),
-        globalize_bvector_ordering(stencil_ibz),
+        stencil_ibz,
         overlaps_fbz,
         projections_fbz,
         eigenvalues_fbz,

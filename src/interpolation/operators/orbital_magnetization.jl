@@ -77,7 +77,9 @@ end
 Construct the Wannier-gauge matrix elements
 ``\\langle\\mathbf{0}m|r_\\alpha H(r_\\beta-R_\\beta)|\\mathbf{R}n\\rangle``
 needed by [`OrbitalMagnetization`](@ref). `uHu` is the neighbor-pair matrix
-returned as `read_uHu(path).uHu`. Supply the recipe as the
+returned as `read_uHu(path).uHu`, which indexes the neighbors of each kpoint
+in the per-kpoint order of wannier90 ([`w90_bvector_order`](@ref)); it is
+matched to the b-vectors of the model's stencil. Supply the recipe as the
 `:position_hamiltonian_position` entry of `TightBindingModel(...;
 operators = ...)`.
 """
@@ -153,8 +155,10 @@ function _transform_operator_input(
     )
     kstencil = model.kstencil
     number_neighbors = n_bvectors(model)
-    all(size(neighbor_pairs) == (number_neighbors, number_neighbors)
-        for neighbor_pairs in operator.uHu) || throw(
+    all(
+        size(neighbor_pairs) == (number_neighbors, number_neighbors)
+            for neighbor_pairs in operator.uHu
+    ) || throw(
         DimensionMismatch(
             "uHu neighbor-pair tables must have size " *
                 "($number_neighbors, $number_neighbors)",
@@ -167,6 +171,8 @@ function _transform_operator_input(
     T = promote_type(eltype(sample), eltype(model.gauges))
     values = zeros(T, number_wannier, number_wannier, 3, 3, number_kpoints)
     reciprocal = reciprocal_lattice(model)
+    # position of each stencil b-vector in the wannier90 order of the uHu file
+    file_position = mapslices(invperm, w90_bvector_order(kstencil); dims = 1)
     for kpoint_index in 1:number_kpoints
         kpoint = kstencil.kpoints[kpoint_index]
         for second_neighbor in 1:number_neighbors, first_neighbor in 1:number_neighbors
@@ -184,7 +190,10 @@ function _transform_operator_input(
             second_gauge = view(model.gauges, :, :, second_kpoint)
             rotated =
                 first_gauge' *
-                operator.uHu[kpoint_index][first_neighbor, second_neighbor] *
+                operator.uHu[kpoint_index][
+                file_position[first_neighbor, kpoint_index],
+                file_position[second_neighbor, kpoint_index],
+            ] *
                 second_gauge
             weight =
                 kstencil.bweights[first_neighbor] *

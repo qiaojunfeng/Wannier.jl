@@ -253,11 +253,10 @@ end
 """Assemble the [`SymmetricModel`](@ref) from precomputed `tight_binding_symmetry_data`."""
 function SymmetricModel(tb::TightBindingModel, data::NamedTuple)
     sc = SymmetryConstraint(data.kstencil, data.isym, data.centers; eig_ibz = data.eig_ibz)
-    ks_fbz = globalize_bvector_ordering(data.kstencil)
     M_fbz = reconstruct_overlaps(data.M_ibz, sc)
     E_fbz = unfold_eigvals(data.eig_ibz, [collect(t) for t in sc.fbz2ibz])
     A_fbz = lowdin_orthonormalize(reconstruct_gauges(project_covariant(data.A_ibz, sc), sc))
     frozen = falses(size(E_fbz))
-    model = Model(tb.crystal, ks_fbz, M_fbz, A_fbz, E_fbz, frozen)
+    model = Model(tb.crystal, data.kstencil, M_fbz, A_fbz, E_fbz, frozen)
     return SymmetricModel(model, sc)
 end

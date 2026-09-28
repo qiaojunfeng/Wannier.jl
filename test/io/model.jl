@@ -21,10 +21,30 @@ end
     eigenvalues = read_eig("$outprefix.eig")
     @test eigenvalues ≈ model.eigenvalues
 
+    # round trip: the same records, in the per-kpoint order of wannier90
     mmn = read_mmn("$outprefix.mmn")
-    @test mmn.M ≈ model.overlaps
-    @test mmn.kpb_k == kpb_k(model)
-    @test mmn.kpb_G == kpb_G(model)
+    mmn_ref = read_mmn(dataset"Si2/Si2.mmn")
+    @test mmn.kpb_k == mmn_ref.kpb_k
+    @test mmn.kpb_G == mmn_ref.kpb_G
+    @test mmn.M ≈ mmn_ref.M
+    cp(dataset"Si2/Si2.win", "$outprefix.win")
+    @test read_w90(outprefix).overlaps ≈ model.overlaps
+end
+
+@testitem "write_mmn in a given neighbor order" begin
+    using Wannier.Datasets
+    model = read_w90(dataset"Si2/Si2")
+    ks = model.kstencil
+    # a per-kpoint order that is not wannier90's
+    order = reduce(hcat, (circshift(1:n_bvectors(ks), ik) for ik in 1:n_kpoints(ks)))
+    @test order != Wannier.w90_bvector_order(ks)
+
+    file = tempname(; cleanup = true)
+    write_mmn(file, model.overlaps, ks; order)
+    mmn = read_mmn(file)
+    @test (mmn.kpb_k, mmn.kpb_G) == Wannier.kpb_tables(ks, order)
+    @test Wannier.bvector_order(ks, mmn.kpb_k, mmn.kpb_G) == order
+    @test Wannier.invpermute_bvectors(mmn.M, order) ≈ model.overlaps
 end
 
 @testitem "read_w90 with chk" begin
@@ -67,8 +87,10 @@ end
     # the unitary matrix should be the same
     @test model.gauges ≈ WannierIO.gauge_matrices(chk)
 
+    # the chk file indexes the neighbors in the per-kpoint order of wannier90
     M = transform_gauge(model.overlaps, kpb_k(model), model.gauges)
-    @test M ≈ chk.M
+    @test Wannier.permute_bvectors(M, Wannier.w90_bvector_order(model.kstencil)) ≈ chk.M
+    @test chk.M ≈ read_chk(dataset"Si2/outputs/Si2.chk.fmt").M
     Ω = spread(model, model.gauges)
     @test Ω.ΩI ≈ chk.ΩI
     @test Ω.r ≈ chk.r
@@ -84,7 +106,12 @@ end
     @test chk.recip_lattice ≈ reciprocal_lattice(model)
     @test chk.kgrid == kgrid(model)
     @test chk.kpoints ≈ kpoints(model)
-    @test chk.M ≈ model.overlaps
+    @test chk.M ≈ Wannier.permute_bvectors(model.overlaps, Wannier.w90_bvector_order(model.kstencil))
+    # the same global order as the mmn reader
+    model_mmn = read_w90(dataset"Si2/Si2")
+    @test model.kstencil.kpb_k == model_mmn.kstencil.kpb_k
+    U = WannierIO.gauge_matrices(chk)
+    @test transform_gauge(model_mmn.overlaps, kpb_k(model_mmn), U) ≈ model.overlaps
 end
 
 @testitem "disentanglement_states" begin

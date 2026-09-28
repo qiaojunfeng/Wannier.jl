@@ -5,8 +5,9 @@
 
     @test reciprocal_lattice(kstencil) ≈ nnkp["recip_lattice"]
     @test kstencil.kpoints ≈ nnkp["kpoints"]
-    @test kstencil.kpb_k == nnkp["kpb_k"]
-    @test kstencil.kpb_G == nnkp["kpb_G"]
+    # the per-kpoint order of the file is that of wannier90
+    order = Wannier.w90_bvector_order(kstencil)
+    @test Wannier.kpb_tables(kstencil, order) == (nnkp["kpb_k"], nnkp["kpb_G"])
 
     # copied from wout file
     ref_bvectors = [

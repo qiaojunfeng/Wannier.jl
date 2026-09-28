@@ -22,9 +22,8 @@ export SymmetricEvaluation, FullMeshEvaluation, IBZFactorizedEvaluation
 
 Model-side bundle for symmetry-constrained (SAWF) localization.
 
-Wraps a full-mesh [`Model`](@ref) whose stencil uses the *global* b-vector
-ordering (see [`globalize_bvector_ordering`](@ref)) and whose overlaps were
-reconstructed from the IBZ, together with the [`SymmetryConstraint`](@ref)
+Wraps a full-mesh [`Model`](@ref) whose overlaps were reconstructed from the
+IBZ, together with the [`SymmetryConstraint`](@ref)
 tables. The IBZ data (`.immn` overlaps, gauges, eigenvalues, frozen mask) are
 index slices of the full-mesh arrays at `constraint.ibz2fbz`; see
 [`overlaps_ibz`](@ref).

@@ -12,7 +12,7 @@
     centers = [projection.center for projection in nnkp["projections"]]
     constraint = SymmetryConstraint(stencil, isym, centers)
 
-    global_stencil = Wannier.globalize_bvector_ordering(stencil)
+    global_stencil = stencil
     overlaps_ibz = read_mmn(dataset"Si2_hse/Si2.immn").M
     overlaps_fbz = Wannier.reconstruct_overlaps(overlaps_ibz, constraint)
     projections_ibz = read_amn(dataset"Si2_hse/Si2.iamn").A
