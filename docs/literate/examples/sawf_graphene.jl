@@ -63,16 +63,13 @@ calculation on the 8 IBZ points plus the little-group representations.
 [`read_w90_ibz`](@ref) reconstructs the full mesh from them and wraps the
 result in a [`SymmetricModel`](@ref) carrying the [`SymmetryConstraint`](@ref).
 
-The Wannier centers must be given exactly: the `.nnkp` file stores them with
-finite precision, and the symmetry constraint needs to recognise
+The `.nnkp` file prints the Wannier centers with five decimals;
+[`read_w90_ibz`](@ref) restores them to the atom positions of the `.win` file
+(see [`snap_centers`](@ref)), so the symmetry constraint recognises
 ``(1/3, 2/3, 0)`` as a Wyckoff position.
 =#
-centers = Wannier.vec3.(
-    [
-        [1 / 3, 2 / 3, 0], [2 / 3, 1 / 3, 0], [1 / 2, 1 / 2, 0], [0, 1 / 2, 0], [1 / 2, 0, 0],
-    ]
-)
-sm = read_w90_ibz(prefix; centers, frozen_state_indices = 1:4)
+sm = read_w90_ibz(prefix; frozen_state_indices = 1:4)
+sm.constraint.wannier_symmetry.centers
 
 # The two full-mesh models order their kpoints identically here, but
 # [`eigenvalue_mismatch`](@ref) matches kpoints modulo reciprocal lattice

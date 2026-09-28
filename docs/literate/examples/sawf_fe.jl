@@ -57,7 +57,7 @@ origin. The frozen window reaches 2 eV above the Fermi level, as in the
 paper; it is applied here explicitly because the `.win` file carries none.
 =#
 E_F = paper["wannier"]["fermi_energy_eV"]
-sm = read_w90_ibz(prefix; centers = fill(Wannier.vec3([0.0, 0.0, 0.0]), paper["wannier"]["num_wann"]))
+sm = read_w90_ibz(prefix)
 model = sm.model
 Wannier.set_disentanglement_states!(model; dis_froz_max = paper["wannier"]["frozen_max_eV"])
 (

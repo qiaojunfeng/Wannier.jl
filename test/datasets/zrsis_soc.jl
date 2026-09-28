@@ -11,11 +11,7 @@
     reference_dir = joinpath(dataset_dir, "reference")
     gauges_dir = joinpath(dataset_dir, "gauges")
 
-    zr1 = Wannier.vec3([0.5, 0.0, 0.231736154976]); zr2 = Wannier.vec3([0.0, 0.5, 0.768263845024])
-    si1 = Wannier.vec3([0.5, 0.5, 0.5]); si2 = Wannier.vec3([0.0, 0.0, 0.5])
-    s1 = Wannier.vec3([0.0, 0.5, 0.122376153197]); s2 = Wannier.vec3([0.5, 0.0, 0.877623846803])
-    centers = repeat(vcat(fill(zr1, 6), fill(zr2, 6), fill(si1, 4), fill(si2, 4), fill(s1, 4), fill(s2, 4)); inner = 2)
-    sm = read_w90_ibz(prefix; centers)
+    sm = read_w90_ibz(prefix)
     model = sm.model
 
     read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U

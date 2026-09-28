@@ -10,7 +10,7 @@
     gauges_dir = dataset"Fe_soc_sawf/gauges"
     paper = TOML.parsefile(joinpath(reference_dir, "paper_config.toml"))
 
-    sm = read_w90_ibz(prefix; centers = fill(Wannier.vec3([0.0, 0.0, 0.0]), paper["wannier"]["num_wann"]))
+    sm = read_w90_ibz(prefix)
     model = sm.model
     Wannier.set_disentanglement_states!(model; dis_froz_max = paper["wannier"]["frozen_max_eV"])
 

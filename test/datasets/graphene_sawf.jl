@@ -12,12 +12,7 @@
     model = read_w90(prefix)
     # the full-mesh .win carries no disentanglement window; the paper freezes bands 1-4
     model.frozen_states[1:4, :] .= true
-    centers = Wannier.vec3.(
-        [
-            [1 / 3, 2 / 3, 0], [2 / 3, 1 / 3, 0], [1 / 2, 1 / 2, 0], [0, 1 / 2, 0], [1 / 2, 0, 0],
-        ]
-    )
-    sm = read_w90_ibz(prefix; centers, frozen_state_indices = 1:4)
+    sm = read_w90_ibz(prefix; frozen_state_indices = 1:4)
 
     read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
     gauges = (;
@@ -42,6 +37,9 @@ end
     @test Wannier.n_kpoints_ibz(sm) == 8 == reference_summary["nk_ibz"]
     @test n_bands(model) == 20 && n_wannier(model) == 5
     @test length(sm.constraint.wannier_symmetry.symops) == reference_summary["nsymmetry_operations"]
+    # the five-decimal .nnkp centers snap back to the exact Wyckoff positions
+    exact = [[1 / 3, 2 / 3, 0], [2 / 3, 1 / 3, 0], [1 / 2, 1 / 2, 0], [0, 1 / 2, 0], [1 / 2, 0, 0]]
+    @test all(isapprox.(sm.constraint.wannier_symmetry.centers, exact; atol = 1.0e-11))
     @test all(model.frozen_states[1:4, :]) && all(sm.model.frozen_states[1:4, :])
     @test !any(sm.model.frozen_states[5:end, :])
     # both interfaces describe one calculation

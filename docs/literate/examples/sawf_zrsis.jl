@@ -55,16 +55,12 @@ readdir(dataset_dir)
 
 The interface excludes the 16 Zr semicore spinor bands, keeps 80 bands and
 targets 56 spinor Wannier functions: Zr s and d, Si s and p, S s and p, each
-with both spin components. The Wannier centers must be the exact Wyckoff
-coordinates, because the finite precision of the `.nnkp` file does not
-preserve the ``z`` parameters of the 2c sites.
+with both spin components. The five decimals of the `.nnkp` file do not
+preserve the ``z`` parameters of the 2c sites, so [`read_w90_ibz`](@ref)
+snaps each center to the full-precision atom position of the `.win` file
+(see [`snap_centers`](@ref)).
 =#
-zr1 = Wannier.vec3([0.5, 0.0, 0.231736154976]); zr2 = Wannier.vec3([0.0, 0.5, 0.768263845024])
-si1 = Wannier.vec3([0.5, 0.5, 0.5]); si2 = Wannier.vec3([0.0, 0.0, 0.5])
-s1 = Wannier.vec3([0.0, 0.5, 0.122376153197]); s2 = Wannier.vec3([0.5, 0.0, 0.877623846803])
-sites = vcat(fill(zr1, 6), fill(zr2, 6), fill(si1, 4), fill(si2, 4), fill(s1, 4), fill(s2, 4))
-centers = repeat(sites; inner = 2)   # each spatial orbital carries two spin components
-sm = read_w90_ibz(prefix; centers)
+sm = read_w90_ibz(prefix)
 
 #=
 The frozen window comes from `dis_froz_max` in the `.win` file: every state
