@@ -117,10 +117,10 @@ end
         @test 0.13 < Ω(mesh, "sp_dx2y2dxy") / Ω_mlwf(mesh) - 1 < 0.14
     end
 
-    # the tool default on 4^3 stops on a vanishing overlap after 37 iterations
+    # the tool default on 4^3 stops on a vanishing overlap
     sm = build(4, "s_pperp")
     result = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
     @test result.termination_reason == :vanishing_overlap && !result.converged
-    @test result.iterations == 37
+    @test result.iterations == spreads[row(4, "s_pperp"), 14]
     @test isapprox(spread(sm.model, first(result.solution)).Ω, Ω(4, "s_pperp"); rtol = 1.0e-6)
 end

@@ -103,3 +103,18 @@ end
     @test shells["16d"][far] > 10 * shells["16c"][far]
     @test shells["16c"][far] < 1.0e-3     # eV
 end
+
+@testitem "Si2_wyckoff: isolated Schur blocks carry only the rotation" setup = [Si2Wyckoff] begin
+    # an isolated manifold has every state frozen, so each Schur block is a
+    # unitary C = X with no Y parameters; the SAWF still converges to the
+    # reference spread
+    sm = build(8, "16c")
+    @test all(sm.model.frozen_states)
+    layout = SchurLayout(sm)
+    @test all(blk -> last(Wannier._block_nparams(blk)) == 0, (blk for blks in layout.basis.blocks for blk in blks))
+    @test Wannier.n_real_parameters(sm, layout) == 209
+    result = solve(Problem(sm, Variance(), layout), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
+    @test result.converged
+    row = findfirst(i -> spreads[i, 1] == 8 && spreads[i, 2] == "16c", axes(spreads, 1))
+    @test isapprox(spread(sm.model, first(result.solution)).Ω, spreads[row, 5]; atol = 1.0e-6)
+end

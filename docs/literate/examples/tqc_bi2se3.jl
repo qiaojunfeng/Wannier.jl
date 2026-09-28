@@ -53,8 +53,10 @@ symops = sm.constraint.wannier_symmetry.symops
 
 [`feasibility_report`](@ref) rejects the Se-``p`` target at Γ and only
 there, on every mesh. The multiplicities of the two two-dimensional irreps of
-opposite parity are ``(m_f, m_w, m_b) = (0, 4, 3)`` and ``(0, 2, 3)``: one
-Kramers pair has moved from one parity to the other. This is the band
+opposite parity are ``(m_f, m_w, m_b) = (3, 4, 3)`` and ``(3, 2, 3)``: every
+state of the isolated bands is frozen, and the target has 4 and 2 copies where
+the bands have 3 and 3, so one Kramers pair has moved from one parity to the
+other. This is the band
 inversion of Fu and Kane, read off from the band representation.
 =#
 report = feasibility_report(sm)

@@ -18,8 +18,10 @@ localized orbitals at some Wyckoff position. The SAWF machinery turns that
 classification into a *constructive* test: choose a target (Wyckoff position,
 site irrep), and either the constrained localization produces the Wannier
 functions or it fails, in one of two ways. The pointwise feasibility
-condition ``m_f \le m_w \le m_b`` can be violated at a sampled k-point, which
-is eigenvalue-detectable; or it can hold everywhere on the mesh while the
+condition ``m_f \le m_w \le m_b`` (frozen, target and band multiplicity of an
+irrep; for an isolated band set every state is frozen, ``m_f = m_b``, so it
+reads ``m_w = m_b``) can be violated at a sampled k-point, which is
+eigenvalue-detectable; or it can hold everywhere on the mesh while the
 constrained spread refuses to converge with mesh refinement, which is
 eigenvalue-invisible.
 

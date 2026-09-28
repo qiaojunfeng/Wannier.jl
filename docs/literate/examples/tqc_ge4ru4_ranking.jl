@@ -218,7 +218,7 @@ for mesh in (4, 6), target in targets
 end
 
 #=
-One of the stopped runs, the tool default on ``4^3``, takes 37 iterations
+One of the stopped runs, the tool default on ``4^3``, takes 59 iterations
 and is repeated here. The gradient norm at the stop is large, and the
 warning explains why the result is not a minimum:
 =#

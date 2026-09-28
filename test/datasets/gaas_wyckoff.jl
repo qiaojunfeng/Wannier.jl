@@ -102,8 +102,15 @@ end
         @test isfeasible(report) == (string(feasibility[i, 4]) == "true")
         offenders = [klabel(report.kpoints_ibz[iki], sm) for iki in infeasible_kpoints(report)]
         @test offenders == get(expected_offenders, (mesh, target), String[])
-        # every violation: more copies of a one-dimensional irrep in the target than in the bands
-        @test all(c -> c.feasible || (c.dim == 1 && c.mw > c.mb), (c for iki in infeasible_kpoints(report) for c in report[iki]))
+        # every violation is a one-dimensional irrep with a different number of
+        # copies in the target than in the (all frozen, isolated) bands; the
+        # target's excess at a kpoint is balanced by a deficit elsewhere
+        for iki in infeasible_kpoints(report)
+            bad = [c for c in report[iki] if !c.feasible]
+            @test all(c -> c.dim == 1 && c.mw != c.mb && c.mf == c.mb, bad)
+            @test any(c -> c.mw > c.mb, bad) && any(c -> c.mw < c.mb, bad)
+            @test sum(c -> c.dim * (c.mw - c.mb), report[iki]) == 0
+        end
     end
 end
 
@@ -136,7 +143,8 @@ end
     sm = build(4, "4d")
     result = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
     @test result.termination_reason == :vanishing_overlap && !result.converged
-    @test result.iterations == 12
+    row = findfirst(i -> spreads[i, 1] == 4 && spreads[i, 2] == "4d", axes(spreads, 1))
+    @test result.iterations == spreads[row, 14]
     @test isapprox(spread(sm.model, first(result.solution)).Ω, Ω(4, "4d"); rtol = 1.0e-6)
     @test smallest_diagonal_overlap(sm.model, first(result.solution)) < Wannier.DIAGONAL_OVERLAP_TOL
 end

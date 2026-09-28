@@ -173,7 +173,8 @@ Select the frozen and included states of `model` with
 `model.gauges`, check them, and store both masks. Both masks are set from the
 given parameters; to change one only, pass the other through, e.g.
 `set_disentanglement_states!(model; dis_win_max = 8.0, frozen_states = model.frozen_states)`.
-Nothing is stored when a check fails.
+Nothing is stored when a check fails. On an isolated manifold every state
+stays frozen, as in the [`Model`](@ref) constructor.
 """
 function set_disentanglement_states!(model::Model; kwargs...)
     frozen, included = disentanglement_states(
@@ -182,6 +183,8 @@ function set_disentanglement_states!(model::Model; kwargs...)
     nw = n_wannier(model)
     check_frozen_states(frozen, nw)
     check_included_states(included, frozen, nw)
+    # as the Model constructor: every state of an isolated manifold is frozen
+    isisolated(model) && fill!(frozen, true)
     model.frozen_states .= frozen
     model.included_states .= included
     return model

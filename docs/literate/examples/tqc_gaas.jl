@@ -252,7 +252,7 @@ decreases, a diagonal overlap ``\langle u_n(\mathbf k)|u_n(\mathbf k+\mathbf
 b)\rangle`` approaches zero, where the phase term ``\operatorname{Im}\ln
 M_{nn}`` of the discretized spread is undefined; the gradient grows like
 ``1/|M_{nn}|``, and L-BFGS stops once an overlap falls below ``10^{-3}``
-with `termination_reason = :vanishing_overlap`. The run takes 12 iterations
+with `termination_reason = :vanishing_overlap`. The run takes 16 iterations
 and is repeated here:
 =#
 sm_4d = build(4, "4d")

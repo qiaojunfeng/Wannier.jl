@@ -120,7 +120,8 @@ function read_w90(
             eigenvalues, projectability; _disentanglement_keywords(win)...
         )
     else
-        frozen_states = falses(nbands, nkpts)
+        # isolated: every state is frozen (the Model constructor enforces it)
+        frozen_states = trues(nbands, nkpts)
         included_states = trues(nbands, nkpts)
     end
 

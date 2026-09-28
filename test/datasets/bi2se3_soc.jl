@@ -24,11 +24,10 @@ end
         bad = infeasible_kpoints(report)
         @test length(bad) == 1
         @test all(isapprox.(report.kpoints_ibz[only(bad)], 0; atol = 1.0e-8))
-        # one Kramers pair exchanged parity: (0,4,3) against (0,2,3) for the two-dimensional irreps
+        # one Kramers pair exchanged parity: the target has 4 and 2 copies of the
+        # two two-dimensional irreps where the (all frozen, isolated) bands have 3 and 3
         violating = [(c.dim, c.mf, c.mw, c.mb) for c in report[only(bad)] if !c.feasible]
-        @test violating == [(2, 0, 4, 3)]
-        partner = [(c.dim, c.mf, c.mw, c.mb) for c in report[only(bad)] if c.dim == 2 && c.feasible]
-        @test (2, 0, 2, 3) in partner
+        @test violating == [(2, 3, 4, 3), (2, 3, 2, 3)]
     end
 end
 

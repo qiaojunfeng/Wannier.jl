@@ -50,7 +50,9 @@ struct Model{T <: Real}
 
     """mask of frozen states, `n_bands × n_kpoints` BitMatrix.
     If `true` the state at that band index and kpoint is kept unchanged
-    during the disentanglement procedure."""
+    during the disentanglement procedure. On an isolated manifold
+    (`n_bands == n_wannier`) the Wannier functions span every state, so every
+    state is frozen, whatever mask the constructor is given."""
     frozen_states::BitMatrix
 
     """mask of the states that may enter the disentangled subspace,
@@ -108,6 +110,9 @@ function Model(
         )
     end
     check_included_states(included_states, frozen_states, nwann)
+    # every state of an isolated manifold is frozen: the XY and Schur layouts
+    # then carry only the unitary rotation, no redundant subspace factor
+    frozen = nbands == nwann ? trues(size(frozen_states)) : BitMatrix(frozen_states)
 
     T = promote_type(eltype(crystal.lattice), real(eltype(overlaps)), real(eltype(gauges)))
     CT = Complex{T}
@@ -118,7 +123,7 @@ function Model(
         Array{CT, 4}(overlaps),
         Array{CT, 3}(gauges),
         Matrix{T}(eigenvalues),
-        BitMatrix(frozen_states),
+        frozen,
         BitMatrix(included_states),
     )
 end

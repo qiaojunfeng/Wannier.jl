@@ -317,12 +317,12 @@ end
     using Wannier.Datasets
     using LinearAlgebra
 
-    # an isolated manifold with every state frozen: the X blocks are the whole
+    # an isolated manifold has every state frozen: the X blocks are the whole
     # gauge, so XYLayout reproduces ULayout exactly
     model = read_w90(dataset"Si2_valence/Si2_valence")
     @test Wannier.isisolated(model)
-    frozen_model = deepcopy(model)
-    frozen_model.frozen_states .= true
+    @test all(model.frozen_states)
+    frozen_model = model
 
     U0 = model.gauges[:, :, 1]
     @test Wannier.orthonormalize_frozen(U0, trues(size(U0, 1))) ≈ Wannier.lowdin_orthonormalize(U0)
@@ -338,4 +338,25 @@ end
     gu, gx = similar(xu), similar(xx)
     @test fg_xy(1.0, gx, xx) ≈ fg_u(1.0, gu, xu)
     @test gx ≈ vec(gu)
+end
+
+@testitem "every state of an isolated manifold is frozen" begin
+    using Wannier.Datasets
+
+    model = read_w90(dataset"Si2_valence/Si2_valence")
+    # the constructor overrides any given mask
+    partial = falses(size(model.frozen_states))
+    partial[1, :] .= true
+    rebuilt = Wannier.Model(
+        model.crystal, model.kstencil, model.overlaps, model.gauges, model.eigenvalues, partial
+    )
+    @test all(rebuilt.frozen_states)
+    # and so does the setter
+    Wannier.set_disentanglement_states!(rebuilt; dis_froz_max = -100.0)
+    @test all(rebuilt.frozen_states)
+
+    # an entangled model keeps its mask
+    entangled = read_w90(dataset"Si2/Si2")
+    @test Wannier.isentangled(entangled)
+    @test !all(entangled.frozen_states)
 end
