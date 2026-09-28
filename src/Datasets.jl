@@ -6,6 +6,13 @@ is a path: `dataset"name/prefix"` expands to an absolute path inside the
 artifact, which is then handed to whichever reader the calculation needs
 (`read_w90`, `read_win`, ...). A directory can hold
 several calculations, so the prefix is always spelled out by the caller.
+
+Setting the environment variable `WANNIER_DATASETS_DIR` to a local checkout of
+the datasets, e.g. `WannierDatasets/datasets`, resolves every dataset there
+instead of in the artifacts, so a dataset can be edited and tested without
+rebuilding its tarball. This is for development only: an artifact holds just the
+git-tracked files of its folder, without `inputs/`, so a release still needs
+the artifact built and tested.
 """
 module Datasets
 
@@ -38,7 +45,7 @@ full except the `UNK` folders of wavefunction datasets, which hold hundreds of
 files. The trailing count always reports the whole tree, listed or not.
 """
 function show_dataset(name; maxfiles = 30)
-    root = Artifacts.@artifact_str(name)
+    root = dataset_path(name)
     println(name)
     _print_tree(root, ""; maxfiles)
     n_dirs, n_files = _count_tree(root)
@@ -93,8 +100,30 @@ function _print_tree(dir, prefix; maxfiles)
 end
 
 """
+    dataset_path(name)
+
+Absolute path of `name` (`"Si2"`, `"Si2/Si2.win"`, or a file prefix like
+`"Si2/Si2"`): inside the local directory
+`ENV["WANNIER_DATASETS_DIR"]` when that is set and non-empty, otherwise inside
+the artifact of `Wannier.jl/Artifacts.toml`, downloaded on first use.
+"""
+function dataset_path(name::AbstractString)
+    root = get(ENV, "WANNIER_DATASETS_DIR", "")
+    if isempty(root)
+        # `Artifacts.@artifact_str` finds its `Artifacts.toml` from
+        # `__source__.file`; `@eval` resolves it against this file, not the caller's
+        return @eval Artifacts.@artifact_str $name
+    end
+    # only the dataset folder must exist: `name` may be a file prefix like "Si2/Si2"
+    folder = first(splitpath(name))
+    isdir(joinpath(root, folder)) ||
+        throw(ArgumentError("dataset $folder not found under WANNIER_DATASETS_DIR = $root"))
+    return joinpath(root, name)
+end
+
+"""
 Works like `Artifacts.@artifact_str`, but the `Artifacts.toml` points to the
-`Wannier.jl/Artifacts.toml`.
+`Wannier.jl/Artifacts.toml`; see [`dataset_path`](@ref), which it calls.
 
 Defined as a new macro to avoid overwriting the original `@artifact_str`.
 Cannot directly `export @artifact_str` because it can not locate `Artifacts.toml`.
@@ -108,15 +137,9 @@ dataset"Si2/Si2.win"
 ```
 """
 macro dataset_str(s)
-    # `Artifacts.@artifact_str` finds its `Artifacts.toml` from `__source__.file`,
-    # so neither re-exporting it nor forwarding it with `esc` works: both expand
-    # at the call site, and would look for the caller's `Artifacts.toml`.
-    # `@eval` resolves it against this file instead, and splices the resulting
-    # path into the caller as a literal string.
-    return @eval Artifacts.@artifact_str $s
-
-    # For testing purpose, use local files
-    # return joinpath(homedir(), "git/WannierDatasets/datasets", s)
+    # resolved when the code runs, so `WANNIER_DATASETS_DIR` also applies to
+    # code compiled before it was set
+    return :($dataset_path($s))
 end
 
 end

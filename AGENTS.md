@@ -17,6 +17,7 @@
 - If you change docs content or public APIs, also verify the docs build with `julia --project=docs docs/make.jl`.
   - To execute only some examples, list their file stems in `DOCS_EXAMPLES`, e.g. `DOCS_EXAMPLES=sawf_fe,tqc_gaas julia --project=docs docs/make.jl`; the rest build in draft mode (`DOCS_EXAMPLES=none` executes none).
 - In tests, call non-exported APIs with module qualification, for example `Wannier.project_covariant!(...)`.
+- To test edits to a dataset without rebuilding its artifact, point `WANNIER_DATASETS_DIR` at a local `WannierDatasets/datasets` checkout; `dataset"..."` then resolves there. Build and test the artifact itself before a release, since it holds only the git-tracked files of the folder.
 
 ## Naming
 Name verbosity scales with distance from context: the closer a name sits to
