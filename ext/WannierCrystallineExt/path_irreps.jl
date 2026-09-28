@@ -136,22 +136,22 @@ function _path_multiplicities(ref, χ, lgirs)
 end
 
 function Wannier.path_irreps(
-        tb::TightBindingModel, kpath::Wannier.KPath, setting::StandardSetting; kwargs...
+        tb::TightBindingModel, setting::StandardSetting, kpath::Wannier.KPath; kwargs...
     )
     starts = cumsum([Wannier.n_kpoints(sp) for sp in kpath.subpaths])[1:(end - 1)] .+ 1
-    return _path_irreps(tb, Wannier.kpoints(kpath), setting, Set(starts); kwargs...)
+    return _path_irreps(tb, setting, Wannier.kpoints(kpath), Set(starts); kwargs...)
 end
 
 function Wannier.path_irreps(
-        tb::TightBindingModel, kpoints::AbstractVector{<:AbstractVector{<:Real}},
-        setting::StandardSetting; kwargs...
+        tb::TightBindingModel, setting::StandardSetting,
+        kpoints::AbstractVector{<:AbstractVector{<:Real}}; kwargs...
     )
-    return _path_irreps(tb, kpoints, setting, Set{Int}(); kwargs...)
+    return _path_irreps(tb, setting, kpoints, Set{Int}(); kwargs...)
 end
 
-function _path_irreps(tb, kpoints, setting, breaks; atol_multiplicity::Real = 1.0e-3, kwargs...)
+function _path_irreps(tb, setting, kpoints, breaks; atol_multiplicity::Real = 1.0e-3, kwargs...)
     kpts = [Wannier.Vec3{Float64}(k) for k in kpoints]
-    labeled = _label_kpoints(tb, kpts, setting; atol_multiplicity, kwargs...)
+    labeled = _label_kpoints(tb, setting, kpts; atol_multiplicity, kwargs...)
     violations = _compatibility_violations(labeled, kpts, breaks; atol_multiplicity)
     return PathIrreps(
         setting, labeled.time_reversal, labeled.bands, kpts, [pt.manifold.klabel for pt in labeled.points],
@@ -164,7 +164,7 @@ Match every kpoint of `kpts` to its k manifold and label its multiplets;
 the named tuple also carries what `_compatibility_violations` needs.
 """
 function _label_kpoints(
-        tb, kpts, setting;
+        tb, setting, kpts;
         symmetry = tb.symmetry, bands::AbstractUnitRange = 1:Wannier.n_wannier(tb),
         atol_degeneracy::Real = 1.0e-4, atol_multiplicity::Real = 1.0e-3,
     )

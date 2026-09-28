@@ -397,7 +397,7 @@ end
     # semi-unitary, and consistent with the transport-path value at the same gauge
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     U0 = Wannier.project_covariant(Ai, sc)
-    x0 = Wannier.initial_parameters(sb, U0)
+    x0 = Wannier.initial_parameters(U0, sb)
     @test eltype(x0) <: Real   # re/im pairs; real/quaternion components
     Ud = zeros(ComplexF64, sc.nbands, sc.nwann, sc.nk_ibz)
     Wannier.assemble_gauge!(Ud, sb, x0)

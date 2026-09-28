@@ -16,12 +16,12 @@ Those must be neighbors, and only the first kpoint is assumed to have been rotat
 """
 function propagate!(
         U::AbstractArray{T, 3},
-        kpts::Vector{Int},
-        dk::Vector{R},
-        M::AbstractArray{T, 4},
         kpoints::Vector{Vec3{R}},
         kpb_k::AbstractMatrix{Int},
         kpb_G::AbstractMatrix,
+        M::AbstractArray{T, 4},
+        kpts::Vector{Int},
+        dk::Vector{R},
     ) where {T <: Complex, R <: Real}
     N = length(kpts)
     n = size(U, 1)
@@ -49,8 +49,8 @@ function propagate!(
     return nothing
 end
 
-function propagate!(U, kpts, dk, M, bvectors::KSpaceStencil)
-    return propagate!(U, kpts, dk, M, bvectors.kpoints, bvectors.kpb_k, bvectors.kpb_G)
+function propagate!(U, bvectors::KSpaceStencil, M, kpts, dk)
+    return propagate!(U, bvectors.kpoints, bvectors.kpb_k, bvectors.kpb_G, M, kpts, dk)
 end
 
 """

@@ -314,7 +314,7 @@ smaller of `DIAGONAL_OVERLAP_TOL` and the smallest overlap of the starting
 gauge). `tripped[]` records that it fired, `smallest[]` the smallest overlap of
 the last accepted iterate.
 """
-function _vanishing_overlap_guard(fg!, ws, threshold::Real)
+function _vanishing_overlap_guard(fg!, threshold::Real, ws)
     evaluated = Dict{Float64, Float64}()   # objective => smallest overlap, since the last iterate
     tripped = Ref(false)
     smallest = Ref(Inf)
@@ -549,7 +549,7 @@ function solve(prob::Problem, solver::OptimLBFGS; warmup::Bool = false)
     # the starting gauge fixes the vanishing-overlap threshold (and warms up)
     unguarded(true, similar(initial), initial)
     threshold = min(DIAGONAL_OVERLAP_TOL, _smallest_diagonal_overlap(prob.workspace))
-    vanishing = _vanishing_overlap_guard(unguarded, prob.workspace, threshold)
+    vanishing = _vanishing_overlap_guard(unguarded, threshold, prob.workspace)
     callback = vanishing.fg!
     P = nothing
     if solver.precondition === :laplacian

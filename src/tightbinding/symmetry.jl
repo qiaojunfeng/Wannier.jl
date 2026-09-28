@@ -120,7 +120,7 @@ _tb_inverse_matrix(action::OrbitalAction, time_reversal::Bool) =
     time_reversal ? Matrix(transpose(action.D)) : Matrix(action.D')
 
 """
-    tight_binding_symmetry_data(tb, kgrid, symops, actions; bands, target, projections)
+    tight_binding_symmetry_data(tb, symops, actions, kgrid; bands, target, projections)
 
 Everything the symmetry-constrained machinery needs, computed on the
 Γ-centered `kgrid` mesh of the tight-binding model `tb` under the magnetic
@@ -139,9 +139,9 @@ and the eigensolver coefficients `C`.
 """
 function tight_binding_symmetry_data(
         tb::TightBindingModel,
-        kgrid::AbstractVector{<:Integer},
         symops::AbstractVector{SymOp},
-        actions::AbstractVector{OrbitalAction};
+        actions::AbstractVector{OrbitalAction},
+        kgrid::AbstractVector{<:Integer};
         bands::AbstractUnitRange = 1:n_wannier(tb),
         target::Union{AbstractVector{<:Integer}, TargetRepresentation} = 1:n_wannier(tb),
         projections = target isa TargetRepresentation ? nothing : target,
@@ -235,7 +235,7 @@ function tight_binding_symmetry_data(
 end
 
 """
-    SymmetricModel(tb::TightBindingModel, kgrid, symops, actions; bands, target, projections, position)
+    SymmetricModel(tb::TightBindingModel, symops, actions, kgrid; bands, target, projections, position)
 
 Symmetry-constrained Wannierization input for a tight-binding model: the
 full-mesh [`Model`](@ref) is reconstructed from the irreducible-zone data of
@@ -243,10 +243,10 @@ full-mesh [`Model`](@ref) is reconstructed from the irreducible-zone data of
 [`SymmetryConstraint`](@ref) of the target orbitals.
 """
 function SymmetricModel(
-        tb::TightBindingModel, kgrid::AbstractVector{<:Integer},
-        symops::AbstractVector{SymOp}, actions::AbstractVector{OrbitalAction}; kwargs...,
+        tb::TightBindingModel, symops::AbstractVector{SymOp},
+        actions::AbstractVector{OrbitalAction}, kgrid::AbstractVector{<:Integer}; kwargs...,
     )
-    data = tight_binding_symmetry_data(tb, kgrid, symops, actions; kwargs...)
+    data = tight_binding_symmetry_data(tb, symops, actions, kgrid; kwargs...)
     return SymmetricModel(tb, data)
 end
 

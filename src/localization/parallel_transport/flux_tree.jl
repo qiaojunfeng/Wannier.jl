@@ -286,7 +286,7 @@ function _transport_cube_flux!(
         d == 0 && continue
         p = parent[v]
         dk = [c == d ? sign(v[d] - p[d]) / n[d] : 0.0 for c in 1:3]
-        propagate!(U, [at(p), at(v)], dk, M, bvectors)
+        propagate!(U, bvectors, M, [at(p), at(v)], dk)
     end
     r = maximum(_seam_resolution(U, model, at, d) for d in 1:3 if n[d] > 1)
     @info "flux-adapted 3D tree ($cube_tree): seam-face maps resolved to $(round(r; digits = 3)) rad"

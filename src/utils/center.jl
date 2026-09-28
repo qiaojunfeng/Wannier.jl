@@ -11,12 +11,12 @@ Usually `points` are WF centers, so the function returns from the 1st to the
 n-th nearest neighboring atoms to WF centers.
 
 # Arguments
-- `points`: a vector of length `n_points`, each element is a 3-vector for
-    fractional coordinates w.r.t. lattice
-- `n_neighbors`: number of nearest-neighbors to be returned
 - `lattice`: `3 * 3`, each column is a lattice vector
 - `atom_positions`: length-`n_atoms` vector, each element is a 3-vector for
     fractional coordinate ∈ `[0, 1)`
+- `n_neighbors`: number of nearest-neighbors to be returned
+- `points`: a vector of length `n_points`, each element is a 3-vector for
+    fractional coordinates w.r.t. lattice
 
 # Return
 - `distances`: length-`n_points` vector, each element is a length-`n_neighbors`
@@ -28,10 +28,10 @@ n-th nearest neighboring atoms to WF centers.
     periodically repeated atoms which are the actual nearest neighbors of `points`
 """
 function find_neighbors(
-        points::AbstractVector{T},
-        n_neighbors::Integer,
         lattice::AbstractMatrix,
         atom_positions::AbstractVector,
+        n_neighbors::Integer,
+        points::AbstractVector{T},
     ) where {T <: AbstractVector}
     @assert n_neighbors > 0
     @assert size(lattice) == (3, 3)
@@ -64,14 +64,14 @@ Find several neighboring atoms (including its periodic images) to a single `poin
 See also [`find_neighbors`](@ref) for mutliple input points.
 """
 function find_neighbors(
-        point::AbstractVector{T},
-        n_neighbors::Integer,
         lattice::AbstractMatrix,
         atom_positions::AbstractVector,
+        n_neighbors::Integer,
+        point::AbstractVector{T},
     ) where {T <: Real}
     @assert length(point) == 3
     distances, indices, translations = find_neighbors(
-        [point], n_neighbors, lattice, atom_positions
+        lattice, atom_positions, n_neighbors, [point]
     )
     # unwrap the result
     return distances[1], indices[1], translations[1]
@@ -83,23 +83,23 @@ end
 Find the nearest atom for several WF centers.
 
 # Arguments
-- `centers`: a vector, each element is a 3-vector for fractional coordinates
 - `lattice`: `3 * 3`, each column is a lattice vector
 - `atom_positions`: a vector, each element is a fractional coordinate ∈ `[0, 1)`
+- `centers`: a vector, each element is a 3-vector for fractional coordinates
 
 # Example
 ```julia
 wout = read_wout("silicon.wout")
 centers = inv(wout.lattice) * wout.centers  # to fractional
-find_nearest_neighbor(centers, wout.lattice, wout.atom_positions)
+find_nearest_neighbor(wout.lattice, wout.atom_positions, centers)
 ```
 """
 function find_nearest_neighbor(
-        centers::AbstractVector{T}, lattice::AbstractMatrix, atom_positions::AbstractVector
+        lattice::AbstractMatrix, atom_positions::AbstractVector, centers::AbstractVector{T}
     ) where {T <: AbstractVector}
     @assert length(centers) > 0 "Empty centers"
     # unwrap the result
-    distances, indices, translations = find_neighbors(centers, 1, lattice, atom_positions)
+    distances, indices, translations = find_neighbors(lattice, atom_positions, 1, centers)
     distances = map(d -> d[1], distances)
     indices = map(i -> i[1], indices)
     translations = map(t -> t[1], translations)

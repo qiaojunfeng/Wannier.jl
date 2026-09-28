@@ -461,9 +461,9 @@ obey `U(k′) = K[U(k) * A]`, where `K` is complex conjugation for an
 antiunitary operation.
 """
 function _expansion_matrix(
+        symmetry::WannierSymmetry,
         isym::Integer,
         k::AbstractVector,
-        symmetry::WannierSymmetry,
     )
     operation_inverse = symmetry.symops[isym].isym_inv
     mismatch = inverse_translation_mismatch(symmetry.symops, isym)

@@ -8,7 +8,7 @@
     setting = standard_setting(read_win(joinpath(root, "k8", "16c", "Si2.win")))
     corners = [transpose(setting.transformation) * k for k in ([0, 0, 0], [0, 1, 0], [0.5, 1, 0], [0.5, 0.5, 0.5], [0, 0, 0])]
     kpath = KPath(reciprocal_lattice(real_lattice(sm.model)), [Subpath(corners, ["Γ", "X", "W", "L", "Γ"]; divisions = 10)])
-    irreps = path_irreps(tb, kpath, setting)
+    irreps = path_irreps(tb, setting, kpath)
     bands = band_structure(tb, kpath)
     eigenvals = bands.band_energy
 
@@ -20,5 +20,5 @@
     @test length(texts) == 1
     @test length(texts[1].text[]) == sum(length(irreps.multiplets[ik]) for ik in Wannier.ticks(kpath).indices)
     # labels of another path are refused
-    @test_throws "irreps has 5 kpoints" Wannier.get_bandplot(kpath, eigenvals; irreps = path_irreps(tb, corners, setting))
+    @test_throws "irreps has 5 kpoints" Wannier.get_bandplot(kpath, eigenvals; irreps = path_irreps(tb, setting, corners))
 end

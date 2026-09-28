@@ -261,7 +261,7 @@ kpath = resample(
     );
     n_points_first_segment = 40,
 )
-path_labels = path_irreps(tb8, kpath, setting)
+path_labels = path_irreps(tb8, setting, kpath)
 
 # At the maximal kpoints the multiplets and their labels agree with the DFT
 # `.isym` data:

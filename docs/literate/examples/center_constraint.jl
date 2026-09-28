@@ -59,7 +59,7 @@ nearest neighbors, i.e. periodic images of the 2nd atom. [`find_neighbors`](@ref
 returns the atom itself first, so we ask for 5 neighbors and drop the 1st,
 =#
 (; lattice, atom_positions) = model.crystal
-distances, indices, translations = find_neighbors(atom_positions[1], 5, lattice, atom_positions)
+distances, indices, translations = find_neighbors(lattice, atom_positions, 5, atom_positions[1])
 # the four neighbors all sit at the Si--Si bond length (Å),
 distances[2:5]
 # and the bond centers are the midpoints, in Cartesian coordinates (Å),

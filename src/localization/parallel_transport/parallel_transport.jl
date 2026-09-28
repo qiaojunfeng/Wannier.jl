@@ -123,7 +123,7 @@ function _transport_face_comb!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
     # 1. propagate along kx
     @info "Filling (kx,0,0)"
     dk = [1 / n_kx, 0.0, 0.0]
-    propagate!(U, [xyz_k[i, 1, 1] for i in 1:n_kx], dk, M, bvectors)
+    propagate!(U, bvectors, M, [xyz_k[i, 1, 1] for i in 1:n_kx], dk)
 
     # Corner obstruction for dimension d = 1.
     # In GLS2019 paper, ũ(1) = ( τ₁ ũ(0) ) Vₒ, where Vₒ is the obstruction matrix.
@@ -139,7 +139,7 @@ function _transport_face_comb!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
     @info "Filling (kx,ky,0)"
     dk = [0.0, 1 / n_ky, 0.0]
     for ik in 1:n_kx
-        propagate!(U, [xyz_k[ik, j, 1] for j in 1:n_ky], dk, M, bvectors)
+        propagate!(U, bvectors, M, [xyz_k[ik, j, 1] for j in 1:n_ky], dk)
     end
 
     # corner obstruction
@@ -259,7 +259,7 @@ function _transport_face_flux!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
         a, b = popfirst!(queue)
         for (a2, b2, dk) in neighbours[a, b]
             visited[a2, b2] && continue
-            propagate!(U, [at(a, b), at(a2, b2)], dk, M, bvectors)
+            propagate!(U, bvectors, M, [at(a, b), at(a2, b2)], dk)
             visited[a2, b2] = true
             push!(queue, (a2, b2))
         end
@@ -409,7 +409,7 @@ function parallel_transport(
     @info "Filling (k1,k2,k3)"
     dk = [0.0, 0.0, 1 / n_kz]
     for i in 1:n_kx, j in 1:n_ky
-        propagate!(U, [xyz_k[i, j, k] for k in 1:n_kz], dk, M, bvectors)
+        propagate!(U, bvectors, M, [xyz_k[i, j, k] for k in 1:n_kz], dk)
     end
 
     # Fix corner

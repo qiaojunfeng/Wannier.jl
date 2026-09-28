@@ -115,9 +115,9 @@ function Base.show(io::IO, ::MIME"text/plain", r::PathIrreps)
 end
 
 """
-    path_irreps(tb, kpath::KPath, setting; symmetry = tb.symmetry, bands = 1:n_wannier(tb),
+    path_irreps(tb, setting, kpath::KPath; symmetry = tb.symmetry, bands = 1:n_wannier(tb),
                 atol_degeneracy = 1e-4, atol_multiplicity = 1e-3) -> PathIrreps
-    path_irreps(tb, kpoints, setting; kwargs...)
+    path_irreps(tb, setting, kpoints; kwargs...)
 
 Irrep labels, in the BCS labels of the standard setting `setting`
 ([`standard_setting`](@ref)), of the bands of the tight-binding model `tb`

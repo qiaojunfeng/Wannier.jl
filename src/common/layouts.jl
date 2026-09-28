@@ -208,7 +208,7 @@ function _initial_xy_parameters(
     return x
 end
 
-function _unpack_xy!(X::AbstractArray, Y::AbstractArray, x::AbstractVector, xy::_XYStructure)
+function _unpack_xy!(X::AbstractArray, Y::AbstractArray, xy::_XYStructure, x::AbstractVector)
     length(x) == xy.nparameters || throw(
         DimensionMismatch(
             "compact XY vector has length $(length(x)); expected $(xy.nparameters)"
@@ -235,7 +235,7 @@ function _unpack_xy!(X::AbstractArray, Y::AbstractArray, x::AbstractVector, xy::
     return X, Y
 end
 
-function _form_u_compact!(U::AbstractArray, X::AbstractArray, Y::AbstractArray, xy::_XYStructure)
+function _form_u_compact!(U::AbstractArray, xy::_XYStructure, X::AbstractArray, Y::AbstractArray)
     nwann = xy.nwann
     for (ik, block) in enumerate(xy.blocks)
         nfrozen = length(block.frozen)
@@ -273,8 +273,8 @@ function _form_u_compact!(U::AbstractArray, X::AbstractArray, Y::AbstractArray, 
 end
 
 function assemble_gauge!(U, X, Y, xy::_XYStructure, x::AbstractVector)
-    _unpack_xy!(X, Y, x, xy)
-    return _form_u_compact!(U, X, Y, xy)
+    _unpack_xy!(X, Y, xy, x)
+    return _form_u_compact!(U, xy, X, Y)
 end
 
 function pullback_gradient!(

@@ -269,11 +269,11 @@ Compute Fermi energy by recursively refining the kgrid when interpolating the Ha
 - `εF`: Fermi energy
 """
 function compute_fermi_energy(
-        kgrid::AbstractVector,
         tb::TightBindingModel,
         n_electrons::Real,
         kBT::Real,
-        smearing::SmearingFunction;
+        smearing::SmearingFunction,
+        kgrid::AbstractVector;
         kwargs...,
     )
     kpoints = get_kpoints(kgrid)

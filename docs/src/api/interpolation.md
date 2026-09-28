@@ -32,7 +32,7 @@ evaluation:
 | Construct from Wannier90 real-space data | `read_w90_hr`, `read_w90_tb`, or `read_w90_tb_chk_spn` |
 | Evaluate one or several observables | `interpolate(tb, observable_or_tuple, kpoints)` |
 | Retain labeled path metadata | `band_structure(tb, kpath)` |
-| Compute a Fermi energy | `compute_fermi_energy(grid_size, tb, ...)` |
+| Compute a Fermi energy | `compute_fermi_energy(tb, n_electrons, kBT, smearing, grid_size)` |
 
 Query points are length-three fractional reciprocal coordinates and need not
 belong to the source mesh. The currently supported result contracts are:
@@ -80,11 +80,11 @@ model rather than constructing a separate Hamiltonian interpolator:
 
 ```julia
 fermi_energy = compute_fermi_energy(
-    [12, 12, 12],
     tb,
     number_electrons,
     kBT,
     ColdSmearing(),
+    [12, 12, 12],
 )
 
 Wannier.Tools.fermisurf(

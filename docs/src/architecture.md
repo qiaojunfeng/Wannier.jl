@@ -125,7 +125,7 @@ at arbitrary momenta (`interpolate`). Re-Wannierization turns it back into a
 `Model` on a k mesh, `Model(tb, kgrid; bands, projections)`, with eigenvalues
 from `H(k)`, overlaps from the position operator in the Wannier90 Bloch
 convention, and Löwdin-orthonormalized projections; the symmetry-constrained
-counterpart `SymmetricModel(tb, kgrid, symops, actions; target)` builds the
+counterpart `SymmetricModel(tb, symops, actions, kgrid; target)` builds the
 irreducible-zone data (`tight_binding_symmetry_data`) from the orbital actions
 of the magnetic group (`OrbitalAction`, `orbital_actions`,
 `TargetRepresentation`). Analytic models such as Kane--Mele therefore exercise

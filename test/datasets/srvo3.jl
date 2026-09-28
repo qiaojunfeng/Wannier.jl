@@ -137,7 +137,7 @@ end
         );
         n_points_first_segment = 10,
     )
-    labels = path_irreps(tb, kpath, setting)
+    labels = path_irreps(tb, setting, kpath)
     @test isempty(labels.violations)
     @test maximum(labels.residuals) < 1.0e-10
     bands = maximal_kpoint_irreps(read_isym(prefix(6, "t2g") * ".isym"), read_eig(prefix(6, "t2g") * ".ieig"), setting)

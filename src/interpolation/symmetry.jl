@@ -588,7 +588,7 @@ function _project_operator_at_kpoint(
             operator, real_space, [source_kpoint], Base.OneTo(1)
         )
         source = reshape(source_logical, number_wannier, number_wannier, number_components)
-        transport = _expansion_matrix(symmetry_index, source_kpoint, symmetry)
+        transport = _expansion_matrix(symmetry, symmetry_index, source_kpoint)
         component_representation = _component_representation(
             operator.law, operation, lattice
         )
@@ -636,7 +636,7 @@ function _symmetry_covariance_residual(
             target = reshape(
                 target_logical, number_wannier, number_wannier, number_components
             )
-            transport = _expansion_matrix(symmetry_index, kpoint, tb.symmetry)
+            transport = _expansion_matrix(tb.symmetry, symmetry_index, kpoint)
             component_representation = _component_representation(
                 operator.law, operation, tb.crystal.lattice
             )

@@ -261,7 +261,7 @@ kpath = KPath(
 #
 r6 = results[(6, "t2g")]
 tb = TightBindingModel(r6.sm, r6.U_ibz; centers = :target)
-path_labels = path_irreps(tb, kpath, setting)
+path_labels = path_irreps(tb, setting, kpath)
 
 #=
 At the maximal kpoints the labels agree with those of the DFT bands on the
@@ -299,7 +299,7 @@ fig, ax, plt = Wannier.get_bandplot(
     kwargs1 = (label = "QE DFT", linecolor = :grey),
     kwargs2 = (
         label = "SAWF t₂g, 6³", linecolor = :firebrick, linestyle = :dash,
-        irreps = path_irreps(tb, kpath_plot, setting),
+        irreps = path_irreps(tb, setting, kpath_plot),
     ),
     fermi_energy = qe.fermi_energy,
 )

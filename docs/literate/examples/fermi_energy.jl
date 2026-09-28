@@ -18,7 +18,7 @@ kbT = 0.01  # eV
 # For NoneSmearing, usually need a larger tolerance, otherwise cannot bisect Fermi energy
 # smearing = Wannier.NoneSmearing()
 # tol_n_electrons = 1e-4
-# εF = Wannier.compute_fermi_energy(kgrid, tb, num_electrons, kbT, smearing)
+# εF = Wannier.compute_fermi_energy(tb, num_electrons, kbT, smearing, kgrid)
 
 n_electrons = 8
 # This is a TB Hamiltonian from a SOC calculation
@@ -32,7 +32,7 @@ tol_εF = 5.0e-3  # convergence tolerance for Fermi energy in eV
 
 # You can directly compute Fermi energy by
 εF = Wannier.compute_fermi_energy(
-    kgrid, tb, n_electrons, kbT, smearing; prefactor, tol_εF
+    tb, n_electrons, kbT, smearing, kgrid; prefactor, tol_εF
 )
 
 # But here we will separate it into two steps, 1st construct the adaptive kgrid,

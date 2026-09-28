@@ -334,7 +334,7 @@ end
 _smallest_diagonal_overlap(ws::SchurWorkspace) = _smallest_diagonal_overlap(ws.inner)
 
 initial_parameters(sm::SymmetricModel, layout::SchurLayout) =
-    initial_parameters(layout.basis, _initial_U_ibz(sm))
+    initial_parameters(_initial_U_ibz(sm), layout.basis)
 
 function assemble_gauge!(
         sm::SymmetricModel, layout::SchurLayout, x::AbstractVector, ws::SchurWorkspace

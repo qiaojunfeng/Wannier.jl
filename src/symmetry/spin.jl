@@ -47,8 +47,8 @@ default_layout(model::SpinModel{<:SymmetricModel}, ::CenteredSpinCoupledVariance
 # Ω↑↓ and its gradient on the full mesh, pulled back onto the IBZ gradients
 # `Gup`/`Gdn` (unprojected, like the channel gradients; the layout projects).
 function _fg_symmetric_coupling!(
-        F, Gup, Gdn, λ::Real, U_ibz::Tuple,
-        model::SpinModel{<:SymmetricModel}, ws::SpinWorkspace,
+        F, Gup, Gdn, model::SpinModel{<:SymmetricModel}, λ::Real,
+        U_ibz::Tuple, ws::SpinWorkspace,
     )
     cw = ws.coupling
     sc_up, sc_dn = model.up.constraint, model.dn.constraint
@@ -66,13 +66,13 @@ function _fg_symmetric_coupling!(
 end
 
 function _fg_symmetric_spin!(
-        F, GU, channel_objective::Objective, λ::Real, U::Tuple,
-        model::SpinModel{<:SymmetricModel}, ws::SpinWorkspace,
+        F, GU, model::SpinModel{<:SymmetricModel}, channel_objective::Objective, λ::Real,
+        U::Tuple, ws::SpinWorkspace,
     )
     Gup, Gdn = GU === nothing ? (nothing, nothing) : GU
     Ωup = fg!(F, Gup, model.up, channel_objective, U[1], ws.up)
     Ωdn = fg!(F, Gdn, model.dn, channel_objective, U[2], ws.dn)
-    Ωupdn = λ == 0 ? 0.0 : _fg_symmetric_coupling!(F, Gup, Gdn, λ, U, model, ws)
+    Ωupdn = λ == 0 ? 0.0 : _fg_symmetric_coupling!(F, Gup, Gdn, model, λ, U, ws)
     F === nothing && return nothing
     return Ωup + Ωdn + Ωupdn
 end
@@ -80,9 +80,9 @@ end
 fg!(
     F, GU, model::SpinModel{<:SymmetricModel}, obj::SpinCoupledVariance,
     U::Tuple, ws::SpinWorkspace,
-) = _fg_symmetric_spin!(F, GU, Variance(), obj.λ_spin, U, model, ws)
+) = _fg_symmetric_spin!(F, GU, model, Variance(), obj.λ_spin, U, ws)
 
 fg!(
     F, GU, model::SpinModel{<:SymmetricModel}, obj::CenteredSpinCoupledVariance,
     U::Tuple, ws::SpinWorkspace,
-) = _fg_symmetric_spin!(F, GU, CenteredVariance(obj.r0, obj.λ), obj.λ_spin, U, model, ws)
+) = _fg_symmetric_spin!(F, GU, model, CenteredVariance(obj.r0, obj.λ), obj.λ_spin, U, ws)

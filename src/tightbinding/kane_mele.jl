@@ -202,7 +202,7 @@ function kane_mele_symmetry_data(km::KaneMeleModel, N::Integer, symops, target::
     tb = TightBindingModel(km)
     tgt = km_target(target)
     return tight_binding_symmetry_data(
-        tb, [N, N, 1], symops, km_orbital_actions(symops);
+        tb, symops, km_orbital_actions(symops), [N, N, 1];
         bands = 1:2, target = tgt.target, projections = tgt.projections,
         header = "Kane-Mele, $(length(symops)) operations, N = $N",
     )

@@ -17,7 +17,7 @@
     ]
     centers = map(c -> inv(lattice) * c, centers)  # to fractional
     distances, indices, translations = find_nearest_neighbor(
-        centers, lattice, atom_positions
+        lattice, atom_positions, centers
     )
 
     ref_distances = [1.15401, 1.16433, 1.15363, 1.14736]

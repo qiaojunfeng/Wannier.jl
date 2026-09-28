@@ -261,7 +261,7 @@ function SymmetryConstraint(
             ih = ikisym2ih[iki][isym]
             isnothing(ih) && continue
             d = Matrix{CT}(littlegroup_reps[ih].d)
-            A = _expansion_matrix(isym, kpts_ibz[iki], wannier_symmetry)
+            A = _expansion_matrix(wannier_symmetry, isym, kpts_ibz[iki])
             push!(entries, (d, A, op.time_reversal))
         end
         # Bands whose multiplet is cut by the window have non-unit row/column
@@ -323,7 +323,7 @@ function SymmetryConstraint(
     for ikf in 1:nk_fbz
         iki, isym = fbz2ibz[ikf]
         Lmat[ikf] = droptol!(
-            sparse(_expansion_matrix(isym, kpts_ibz[iki], wannier_symmetry)),
+            sparse(_expansion_matrix(wannier_symmetry, isym, kpts_ibz[iki])),
             1.0e-12,
         )
         trev_f[ikf] = symops[isym].time_reversal
@@ -370,9 +370,9 @@ function SymmetryConstraint(
             end
 
             # orbital transport R = 𝒦_bi[ Aib† · 𝒦_h[ A_h† · A_bf ] ]
-            A_h = _expansion_matrix(isym_h, kb, wannier_symmetry)
-            A_bi = _expansion_matrix(isym_kbi, kb, wannier_symmetry)
-            A_bf = _expansion_matrix(isym_kbf, kb, wannier_symmetry)
+            A_h = _expansion_matrix(wannier_symmetry, isym_h, kb)
+            A_bi = _expansion_matrix(wannier_symmetry, isym_kbi, kb)
+            A_bf = _expansion_matrix(wannier_symmetry, isym_kbf, kb)
             inner = _kconj(A_h' * A_bf, symops[isym_h].time_reversal)
             R = _kconj(A_bi' * inner, symops[isym_kbi].time_reversal)
 
@@ -1815,7 +1815,7 @@ end
 Construct initial Schur parameters from an IBZ gauge (its covariant block content).
 """
 function initial_parameters(
-        sb::SchurBasis{T}, U_ibz::AbstractArray{CT, 3}
+        U_ibz::AbstractArray{CT, 3}, sb::SchurBasis{T}
     ) where {CT <: Complex, T}
     x = zeros(T, sb.nx)
     for (iki, blk, rX, rY) in _schur_ranges(sb)

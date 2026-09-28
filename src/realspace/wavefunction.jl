@@ -281,16 +281,16 @@ function read_realspace_wf(
 end
 
 """
-    write_realspace_wf(seedname, U, kpoints, crystal;
+    write_realspace_wf(seedname, crystal, U, kpoints;
         n_supercells=2, unkdir=".", part=real, format=:xsf, wf_center=nothing)
 
 Write real space WFs to `xsf` or `cube` files.
 
 # Arguments
 - `seedname`: the name prefix for `cube` files, e.g., `seedname_00001.cube`
+- `crystal`: the [`Crystal`](@ref) structure (lattice and atoms)
 - `U`: gauge rotation matrix
 - `kpoints`: each column is a kpoint, fractional coordinates
-- `crystal`: the [`Crystal`](@ref) structure (lattice and atoms)
 
 # Keyword arguments
 - `n_supercells`: number of supercells in each direction,
@@ -311,9 +311,9 @@ Write real space WFs to `xsf` or `cube` files.
 """
 function write_realspace_wf(
         seedname::AbstractString,
+        crystal::Crystal,
         U::AbstractArray,
-        kpoints::Vector,
-        crystal::Crystal;
+        kpoints::Vector;
         n_supercells::Union{AbstractArray{Int}, Int} = 2,
         unkdir::AbstractString = ".",
         part::Function = real,
@@ -397,9 +397,9 @@ function write_realspace_wf(
     end
     return write_realspace_wf(
         seedname,
+        model.crystal,
         model.gauges,
-        kpoints(model),
-        model.crystal;
+        kpoints(model);
         n_supercells,
         unkdir,
         part,
