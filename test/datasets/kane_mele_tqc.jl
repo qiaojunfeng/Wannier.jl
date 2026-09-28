@@ -45,7 +45,8 @@
     @test issorted(Ω(0.1, "A", "p1")) && Ω(0.1, "A", "p1")[end] - Ω(0.1, "A", "p1")[1] > 0.5
     @test issorted(Ω(0.5, "B", "p1")) && maximum(diff(Ω(0.5, "B", "p1"))) < 0.07
     @test Ω(0.5, "B", "p1") ≈ Ω(0.5, "B", "p3m1")
-    # the TR-broken MLWF of the Z2 phase converges to ~0.68 while the constrained spread diverges
+    # the TR-broken MLWF of the Z2 phase converges to ~0.68 while the constrained spread diverges;
+    # the 6x6 entry is not a minimum (the minimization stops on a vanishing diagonal overlap)
     mlwf = [table[i, 14] for i in axes(table, 1) if table[i, 1] == 0.1 && table[i, 2] == "A" && table[i, 3] == "p1"]
     @test maximum(mlwf[2:end]) < 0.7 && Ω(0.1, "A", "p1")[end] > 1.3
 end

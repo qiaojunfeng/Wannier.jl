@@ -156,12 +156,12 @@ to the eigenvalues, exposed only by mesh refinement. The same target in the
 trivial phase converges to the MLWF value with ``\Theta`` alone, so the
 divergence is attributable to time reversal.
 
-The MLWF column is one minimum of a non-convex spread. From ``12 \times 12``
-on it is the one reached reliably, but the ``6 \times 6`` mesh has several
-time-reversal-breaking minima (0.516 and 0.565 among them, below the 0.731
-listed), so its entry depends on the start; see the notes on the spread
-landscape in [`kane_mele_symmetric_model`](@ref), and on starting a
-localization from a transport gauge in [`ParallelTransport`](@ref).
+The MLWF column is converged from ``12 \times 12`` on, and reached reliably
+from the transport gauge. Its ``6 \times 6`` entries are not minima: the
+minimization from the transport gauge stops there on a vanishing diagonal
+overlap (see [`OptimLBFGS`](@ref)), and the coarse mesh has several
+time-reversal-breaking minima; see the notes on the spread landscape in
+[`kane_mele_symmetric_model`](@ref).
 =#
 @printf("%-4s %-6s %-5s %3s %10s %10s   %s\n", "λ_v", "target", "group", "N", "Ω SAWF", "Ω MLWF", "reference SAWF / MLWF")
 for (λ_v, target, group, meshes) in (
