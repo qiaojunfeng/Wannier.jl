@@ -314,7 +314,7 @@ function merge_gauge(
     end
     Umaxlocs = map(maxlocs) do f
         if umat
-            return WannierIO.read_u_mat(f)[1]
+            return read_u_mat(f)[1]
         else
             return WannierIO.gauge_matrices(read_chk(f))
         end

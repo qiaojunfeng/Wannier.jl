@@ -36,7 +36,6 @@ Every number printed below is compared with the value shipped in the
 # ## Preparation
 using Wannier
 using Wannier.Datasets
-using WannierIO: WannierIO
 using LinearAlgebra
 using Printf
 using DelimitedFiles
@@ -206,7 +205,7 @@ spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function sawf_gauge(mesh, target, sm)
     optimize && return localize(sm; max_iter = 2000, g_tol = 1.0e-8)
-    U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
+    U_ibz = read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
     return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
 end
 results = Dict{Tuple{Int, String}, Any}()

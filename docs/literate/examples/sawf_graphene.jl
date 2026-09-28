@@ -35,7 +35,6 @@ We will
 # ## Preparation
 using Wannier
 using Wannier.Datasets
-using WannierIO: WannierIO   # only for `WannierIO.read_u_mat`; Wannier re-exports the rest
 using LinearAlgebra
 using Printf
 using DelimitedFiles
@@ -106,7 +105,7 @@ the kpoints it refers to, so the ordering is self-describing. Set
 `WANNIER_TUTORIAL_OPTIMIZE=1` in the environment to re-optimize them here
 instead; a full run takes a few seconds for graphene.
 =#
-read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
+read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
 
 if get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
     solver = (; max_iter = 2000, f_tol = 1.0e-12, g_tol = 1.0e-8)
