@@ -188,11 +188,11 @@ and the `isym`-style symmetry data.
 For `λ_v = 0.1`, `target = :A`, `group = :p1` (time reversal the only
 constraint), spreads in Å², minimized to a gradient norm below ``10^{-9}``:
 
-| N  | ``Ω_I`` | Θ-symmetric saddle | Θ-broken minimum      |
-|:---|:--------|:-------------------|:----------------------|
-| 6  | 0.283   | 0.830              | 0.516, 0.565, 0.896, … |
-| 12 | 0.340   | 1.050              | 0.626                 |
-| 18 | 0.359   | 1.171              | 0.658                 |
+| N  | ``Ω_I`` | Θ-symmetric stationary point | Θ-broken minimum             |
+|:---|:--------|:-----------------------------|:-----------------------------|
+| 6  | 0.283   | 0.830 (saddle)               | 0.516, 0.565, 0.755, 0.896, … |
+| 12 | 0.340   | 1.050 (local minimum)        | 0.626                        |
+| 18 | 0.359   | 1.171 (local minimum)        | 0.658                        |
 
 - ``Ω_I``, the gauge-invariant part, bounds the spread from below, but the
   bound is not reached: without a Rashba term ``S_z`` is conserved, each spin
@@ -200,14 +200,19 @@ constraint), spreads in Å², minimized to a gradient norm below ``10^{-9}``:
   its own, and the Wannier functions must mix the two sectors (``Ω̃ > 0``).
   No closed form of the minimum is known.
 - The Θ-symmetric spread grows without bound with `N`, the signature of the
-  obstruction (Soluyanov and Vanderbilt); the projection start is
-  Θ-symmetric and converges to it, the value of the Θ-covariant SAWF.
-- The Θ-broken minimum converges with `N`. On the 6 × 6 mesh the spread has
-  several Θ-broken minima, and rounding-level changes of the input select
-  between the lowest two from the same start; from ``12 × 12`` on, a
-  parallel-transport start followed by [`coulomb_gauge`](@ref) reaches the
-  same minimum under such perturbations. Random unitary starts mostly stop on
-  a vanishing diagonal overlap (see [`OptimLBFGS`](@ref)).
+  obstruction (Soluyanov and Vanderbilt). The projection start is
+  Θ-symmetric and converges to it, the value of the Θ-covariant SAWF. On the
+  6 × 6 mesh it is a saddle (a start perturbed by ``10^{-2}`` descends to the
+  nearly symmetric 0.755); from ``12 × 12`` on it is a local minimum, which
+  perturbed starts return to, so a perturbation of the start
+  (`perturbation` of [`OptimLBFGS`](@ref)) does not reach the Θ-broken
+  minimum.
+- The Θ-broken minimum converges with `N`. From ``12 × 12`` on, a
+  parallel-transport start reaches it, unchanged under rounding-level or
+  seeded perturbations. On the 6 × 6 mesh the spread has several Θ-broken
+  minima, and a minimization from the transport gauge stops on a vanishing
+  diagonal overlap (see [`OptimLBFGS`](@ref) and [`ParallelTransport`](@ref)).
+  Random unitary starts mostly stop on a vanishing diagonal overlap as well.
 """
 function kane_mele_symmetric_model(
         N::Integer; t = 1.0, λ_SO = 0.06, λ_v = 0.5, a = 1.0, c = 30.0,
