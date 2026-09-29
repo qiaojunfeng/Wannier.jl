@@ -501,8 +501,10 @@ How far a full-mesh gauge is from the symmetry constraint. `covariance` is
 the covariant projection of those representatives,
 `max_k ‖U(kf) − 𝒦_f[𝒫U(ki) Lmat(kf)]‖`, the defect between the gauge on the
 star members and the covariant reconstruction of its own representatives.
-Both are 0 for a symmetry-adapted gauge; an ordinary MLWF gauge typically has
-a small `covariance` and an O(1) `reconstruction` residual.
+Both are 0 for a symmetry-adapted gauge. An ordinary MLWF gauge is
+constrained by neither; when it breaks the symmetry, `reconstruction` is
+usually the larger, since the star members are optimized independently of
+their representatives.
 """
 function symmetry_residual(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint)
     size(U_fbz, 3) == sc.nk_fbz ||

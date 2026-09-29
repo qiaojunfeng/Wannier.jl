@@ -67,8 +67,8 @@ end
     end
     # the spread of the SymmetricModel, evaluated on the IBZ, is that of the full mesh
     @test isapprox(spread(sm, gauges.sawf_ibz).Ω, spread(reconstructed, gauges.sawf).Ω; atol = 1.0e-10)
-    # the ordinary MLWF is nearly covariant at the representatives but its
-    # full-mesh gauge is unrelated by symmetry
+    # the ordinary MLWF happens to be nearly symmetric for graphene, both at the
+    # representatives and across the stars (~1e-7)
     res = symmetry_residual(gauges.reconstructed_mlwf, sm)
     @test isapprox(res.covariance, metrics["ibz_reconstructed_mlwf"].covariance; rtol = 1.0e-6)
     @test isapprox(res.reconstruction, metrics["ibz_reconstructed_mlwf"].reconstruction; rtol = 1.0e-6)

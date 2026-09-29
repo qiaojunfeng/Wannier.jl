@@ -159,9 +159,11 @@ end
 [`symmetry_residual`](@ref) measures two things for a full-mesh gauge: how
 far its IBZ representatives are from being little-group covariant, and how
 far the gauge on the star members is from the covariant reconstruction of its
-representatives. An ordinary MLWF has a small little-group residual, because
-the optimum happens to be nearly symmetric, but an O(1) full-mesh residual:
-its k-points are related by no symmetry at all.
+representatives. Nothing in an ordinary MLWF optimization enforces either,
+yet for graphene both are at the ``10^{-7}`` level: the unconstrained optimum
+happens to be nearly symmetric, on the representatives and across the stars
+alike. This is not guaranteed; the [Ge₄Ru₄ example](@ref "Symmetry-adapted Wannier functions: Ge₄Ru₄") shows
+an MLWF gauge that is far from symmetric.
 =#
 symmetry_residual(U_recon, sm)
 
