@@ -12,7 +12,8 @@
     model = read_w90(prefix)
     # the full-mesh .win carries no disentanglement window; the paper freezes bands 1-4
     model.frozen_states[1:4, :] .= true
-    sm = read_w90_ibz(prefix; frozen_state_indices = 1:4)
+    sm = read_w90_ibz(prefix)
+    sm.frozen_states[1:4, :] .= true
     # the full mesh reconstructed from the irreducible interface
     reconstructed = Wannier.Model(sm)
 

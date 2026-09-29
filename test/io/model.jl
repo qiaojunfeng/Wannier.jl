@@ -143,13 +143,6 @@ end
     @test !any(frozen)
     @test included == [true true; false true; true false; true false]
 
-    # a given frozen mask replaces the selection, and stays included
-    given = falses(4, 2)
-    given[3, 2] = true
-    frozen, included = states(win_proj, p; frozen_states = given)
-    @test frozen == given
-    @test included[3, 2]
-
     # a frozen state freezes its degenerate partners, above and below
     Ed = [0.0 0.0; 1.0 1.0; 1.00005 2.0; 3.0 2.00005]
     frozen, _ = Wannier.disentanglement_states(Ed; dis_froz_max = 1.0, atol_degeneracy = 1.0e-4)
@@ -168,7 +161,6 @@ end
     @test_throws ArgumentError states(win_proj, 2 .* p)
     @test_throws ArgumentError states(win_proj, nothing)
     @test_throws ArgumentError Wannier.disentanglement_states(E, p; dis_proj_max = 1.5)
-    @test_throws DimensionMismatch Wannier.disentanglement_states(E; frozen_states = falses(3, 2))
 end
 
 @testitem "read_w90 with dis_froz_proj" begin

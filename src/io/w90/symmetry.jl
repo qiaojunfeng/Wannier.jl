@@ -13,7 +13,6 @@ end
 
 """
     read_w90_ibz(prefix; centers=nothing,
-                 frozen_state_indices=nothing, frozen_states=nothing,
                  orthonormalize_projections=true, clean_representations=true,
                  orbital_reps=:analytic, atol_orbital_reps=1e-3)
 
@@ -36,10 +35,10 @@ to full precision by [`snap_centers`](@ref) with the `atoms_frac` of `.win`
 coordinates), frozen bands come from `dis_froz_min`/`dis_froz_max` in
 `.win`, and the included states from its outer window `dis_win_min`/`dis_win_max`;
 with `dis_froz_proj` both come from the projectability of `.iamn` averaged over
-each degenerate multiplet, as in [`disentanglement_states`](@ref). Pass exact fractional `centers` to bypass the snapping. A fixed band
-selection can be supplied through `frozen_state_indices`; alternatively,
-`frozen_states` accepts a complete `n_bands × n_kpoints` Boolean mask on the
-IBZ kpoints of `.isym`.
+each degenerate multiplet, as in [`disentanglement_states`](@ref). Pass exact
+fractional `centers` to bypass the snapping. To change the windows afterwards
+use [`set_disentanglement_states!`](@ref), or edit `sm.frozen_states` in
+place for a band selection no window describes.
 
 `orbital_reps` selects the orbital representation matrices ``D(ĝ)`` of the
 symmetry constraint. `:analytic` (default) computes them exactly from the
@@ -55,8 +54,6 @@ matrices are used with a warning. `:isym` always uses the file's matrices.
 function read_w90_ibz(
         prefix::AbstractString;
         centers = nothing,
-        frozen_state_indices = nothing,
-        frozen_states = nothing,
         orthonormalize_projections::Bool = true,
         clean_representations::Bool = true,
         orbital_reps::Symbol = :analytic,
@@ -114,25 +111,8 @@ function read_w90_ibz(
         projections_ibz = lowdin_orthonormalize(projections_ibz)
     end
 
-    nbands, nkpoints_ibz = size(eigenvalues_ibz)
-    frozen_override = if !isnothing(frozen_states)
-        isnothing(frozen_state_indices) || throw(
-            ArgumentError("pass either frozen_states or frozen_state_indices, not both")
-        )
-        size(frozen_states) == size(eigenvalues_ibz) || throw(
-            DimensionMismatch(
-                "frozen_states must have size $(size(eigenvalues_ibz)), got $(size(frozen_states))"
-            )
-        )
-        BitMatrix(frozen_states)
-    elseif !isnothing(frozen_state_indices)
-        frozen_mask = falses(nbands, nkpoints_ibz)
-        frozen_mask[frozen_state_indices, :] .= true
-        frozen_mask
-    end
     frozen, included = disentanglement_states(
-        eigenvalues_ibz, projectability_ibz;
-        _disentanglement_keywords(win)..., frozen_states = frozen_override,
+        eigenvalues_ibz, projectability_ibz; _disentanglement_keywords(win)...
     )
 
     return SymmetricModel(

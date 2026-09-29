@@ -16,7 +16,10 @@
             symlink(source, "$prefix.$extension")
         end
 
-        symmetric_model = read_w90_ibz(prefix; frozen_state_indices = 1:4)
+        symmetric_model = read_w90_ibz(prefix)
+        # replace the dis_froz_max = 10 eV window of the .win by the valence bands
+        symmetric_model.frozen_states .= false
+        symmetric_model.frozen_states[1:4, :] .= true
         constraint = symmetric_model.constraint
         @test n_kpoints(symmetric_model) == constraint.nk_ibz
         @test n_kpoints(Wannier.Model(symmetric_model)) == constraint.nk_fbz
@@ -30,19 +33,10 @@
         ) < 1.0e-12
         @test Wannier.covariance_residual(gauge_ibz, constraint) < 1.0e-7
 
-        @test_throws ArgumentError read_w90_ibz(
-            prefix;
-            frozen_state_indices = 1:4,
-            frozen_states = symmetric_model.frozen_states,
-        )
-
         # a missing Bloch-only file is reported
         mv("$prefix.immn", "$prefix.immn.bak")
-        @test_throws ErrorException read_w90_ibz(prefix; frozen_state_indices = 1:4)
+        @test_throws ErrorException read_w90_ibz(prefix)
         mv("$prefix.immn.bak", "$prefix.immn")
-        @test_throws DimensionMismatch read_w90_ibz(
-            prefix; frozen_states = falses(1, 1)
-        )
     end
 end
 
@@ -92,7 +86,9 @@ end
             )
             symlink(source, "$prefix.$extension")
         end
-        sm = read_w90_ibz(prefix; frozen_state_indices = 1:4)
+        sm = read_w90_ibz(prefix)
+        sm.frozen_states .= false
+        sm.frozen_states[1:4, :] .= true
         model, sc = Wannier.Model(sm), sm.constraint
         E = model.eigenvalues
         nb, nw = n_bands(model), n_wannier(model)
@@ -106,6 +102,12 @@ end
         included = trues(nb, n_kpoints(model))
         included[ib + 1, ik] = false
         @test_throws ArgumentError Wannier.SymmetricModel(with_mask(included), sc)
+        # and so is the same cut edited in place, once localization allocates its workspace
+        edited = deepcopy(sm)
+        edited.included_states[ib + 1, 1] = false
+        @test_throws ArgumentError Wannier.Problem(
+            edited, Wannier.Variance(), Wannier.SymmetricXYLayout()
+        )
 
         # excluding whole multiplets is accepted, and the gauge keeps them empty
         included = trues(nb, n_kpoints(model))
@@ -125,7 +127,8 @@ end
 
 @testitem "SymmetricModel display matches Model's" begin
     using Wannier.Datasets
-    sm = read_w90_ibz(dataset"graphene_sawf/graphene_sawf"; frozen_state_indices = 1:4)
+    sm = read_w90_ibz(dataset"graphene_sawf/graphene_sawf")
+    sm.frozen_states[1:4, :] .= true
     shown = sprint(show, MIME"text/plain"(), sm)
     model_shown = sprint(show, MIME"text/plain"(), Wannier.Model(sm))
     # the same crystal and full-mesh stencil sections as the reconstructed Model

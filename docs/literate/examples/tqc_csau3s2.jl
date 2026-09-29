@@ -45,9 +45,11 @@ window). The ``6^3`` mesh contains all maximal k-points Γ, M, K, A, L, H;
 the even meshes without K sample Γ, M, A, L.
 =#
 frozen = Dict("comp_Au_pz" => 5:8, "comp_Au_s" => 5:8)
-build(mesh, target) = read_w90_ibz(
-    joinpath(root, "k$mesh", target, "CsAu3S2"); frozen_state_indices = get(frozen, target, nothing)
-)
+function build(mesh, target)
+    sm = read_w90_ibz(joinpath(root, "k$mesh", target, "CsAu3S2"))
+    haskey(frozen, target) && (sm.frozen_states[frozen[target], :] .= true)
+    return sm
+end
 function klabel(k)
     kk = mod.(k, 1)
     near(a, b) = all(isapprox.(a, b; atol = 1.0e-6))

@@ -4,8 +4,8 @@ using Optim: Optim
 """
     disentanglement_states(eigenvalues, projectability = nothing;
         dis_win_min = -Inf, dis_win_max = Inf, dis_froz_min = -Inf, dis_froz_max = nothing,
-        dis_proj_min = nothing, dis_proj_max = nothing, atol_degeneracy = nothing,
-        frozen_states = nothing) -> (frozen_states, included_states)
+        dis_proj_min = nothing, dis_proj_max = nothing, atol_degeneracy = nothing)
+        -> (frozen_states, included_states)
 
 Select the frozen and included states of disentanglement, as `wannier90.x`
 does; the keywords are the Wannier90 parameters of the same name.
@@ -21,8 +21,7 @@ the middle of a band manifold.
 
 `projectability` is the `n_bands × n_kpoints` total projectability
 ``\\sum_n |A_{mn\\mathbf{k}}|^2``, e.g. [`total_projectability`](@ref) of the raw
-projections; it is only read with a `dis_proj_*` threshold. A given
-`frozen_states` mask replaces the frozen selection. With `atol_degeneracy`, a
+projections; it is only read with a `dis_proj_*` threshold. With `atol_degeneracy`, a
 frozen state freezes every state degenerate with it within `atol_degeneracy`,
 so the frozen set never splits a degenerate group.
 
@@ -35,7 +34,6 @@ function disentanglement_states(
         dis_proj_min::Union{Nothing, Real} = nothing,
         dis_proj_max::Union{Nothing, Real} = nothing,
         atol_degeneracy::Union{Nothing, Real} = nothing,
-        frozen_states::Union{Nothing, AbstractMatrix{Bool}} = nothing,
     )
     window = _energy_window(eigenvalues, dis_win_min, dis_win_max)
     frozen_energy = if isnothing(dis_froz_max)
@@ -47,11 +45,7 @@ function disentanglement_states(
         _check_projectability(projectability, eigenvalues, dis_proj_min, dis_proj_max)
     end
 
-    frozen = if !isnothing(frozen_states)
-        size(frozen_states) == size(eigenvalues) ||
-            throw(DimensionMismatch("frozen_states and eigenvalues have different sizes"))
-        BitMatrix(frozen_states)
-    elseif isnothing(dis_proj_max)
+    frozen = if isnothing(dis_proj_max)
         frozen_energy
     else
         window .& ((projectability .>= dis_proj_max) .| frozen_energy)
@@ -169,12 +163,20 @@ end
     set_disentanglement_states!(model; kwargs...)
 
 Select the frozen and included states of `model` with
-[`disentanglement_states`](@ref), measuring the projectability on
-`model.gauges`, check them, and store both masks. Both masks are set from the
-given parameters; to change one only, pass the other through, e.g.
-`set_disentanglement_states!(model; dis_win_max = 8.0, frozen_states = model.frozen_states)`.
-Nothing is stored when a check fails. On an isolated manifold every state
-stays frozen, as in the [`Model`](@ref) constructor.
+[`disentanglement_states`](@ref) from the Wannier90 window parameters,
+measuring the projectability on `model.gauges`, check them, and store both
+masks. Nothing is stored when a check fails. On an isolated manifold every
+state stays frozen, as in the [`Model`](@ref) constructor.
+
+To set a mask that no window describes, edit it in place, e.g. to freeze the
+lowest four bands:
+
+```julia
+model.frozen_states .= false
+model.frozen_states[1:4, :] .= true
+```
+
+The masks are checked again when localization builds its parametrization.
 """
 function set_disentanglement_states!(model::Model; kwargs...)
     frozen, included = disentanglement_states(

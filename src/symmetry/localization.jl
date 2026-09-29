@@ -649,7 +649,9 @@ function SymmetricFullMeshWorkspace(model::Model{T}, sc::SymmetryConstraint{T}) 
     X_ibz = zeros(Complex{T}, nw, nw, sc.nk_ibz)
     Y_ibz = zeros(Complex{T}, nb, nw, sc.nk_ibz)
     frozen_ibz = model.frozen_states[:, sc.ibz2fbz]
-    xy = _xy_structure(frozen_ibz, nw, model.included_states[:, sc.ibz2fbz])
+    included_ibz = model.included_states[:, sc.ibz2fbz]
+    _check_included_multiplets(included_ibz, sc)
+    xy = _xy_structure(frozen_ibz, nw, included_ibz)
     _initialize_compact_y!(Y_ibz, xy)
     return SymmetricFullMeshWorkspace(model, full, U_ibz, G_ibz, X_ibz, Y_ibz, frozen_ibz, xy)
 end
@@ -734,6 +736,7 @@ function IBZFactorizedWorkspace(
     )
     CT = Complex{T}
     frozen_ibz = BitMatrix(frozen_ibz)
+    _check_included_multiplets(included_ibz, sc)
     xy = _xy_structure(frozen_ibz, nw, included_ibz)
     Y_ibz = zeros(CT, nb, nw, nki)
     _initialize_compact_y!(Y_ibz, xy)

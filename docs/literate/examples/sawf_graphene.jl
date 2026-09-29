@@ -69,7 +69,8 @@ The `.nnkp` file prints the Wannier centers with five decimals;
 (see [`snap_centers`](@ref)), so the symmetry constraint recognises
 ``(1/3, 2/3, 0)`` as a Wyckoff position.
 =#
-sm = read_w90_ibz(prefix; frozen_state_indices = 1:4)
+sm = read_w90_ibz(prefix)
+sm.frozen_states[1:4, :] .= true
 sm.constraint.wannier_symmetry.centers
 
 # The symmetric problem needs nothing else. To compare with the ordinary MLWF,

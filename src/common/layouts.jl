@@ -125,18 +125,15 @@ function _xy_structure(
         included::AbstractMatrix{Bool} = trues(size(frozen)),
     )
     nbands, nkpts = size(frozen)
-    size(included) == size(frozen) || throw(
-        DimensionMismatch("included mask has size $(size(included)); expected $(size(frozen))")
-    )
+    # the masks may have been edited in place since the model was built
+    check_frozen_states(frozen, nwann)
+    check_included_states(included, frozen, nwann)
     blocks = _XYBlock[]
     offset = 0
     for ik in 1:nkpts
         frozen_rows = findall(view(frozen, :, ik))
         nonfrozen_rows = findall(view(included, :, ik) .& .!view(frozen, :, ik))
         nfrozen = length(frozen_rows)
-        nfrozen <= nwann || error(
-            "kpoint $ik has $nfrozen frozen bands but only $nwann Wannier functions"
-        )
         x_range = (offset + 1):(offset + nwann^2)
         offset += nwann^2
         ny = length(nonfrozen_rows) * (nwann - nfrozen)

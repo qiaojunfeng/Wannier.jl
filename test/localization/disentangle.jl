@@ -252,7 +252,8 @@ end
     @test all(model.included_states)
 
     # Wannier90 (lwindow of the chk) with dis_win_max = 8 eV on the same inputs
-    Wannier.set_disentanglement_states!(model; dis_win_max = 8.0, frozen_states = model.frozen_states)
+    _, included = Wannier.disentanglement_states(model.eigenvalues; dis_win_max = 8.0)
+    model.included_states .= included
     @test vec(count(model.included_states; dims = 1)) == [10, 8, 5, 8, 5, 8, 8, 8, 8]
     @test all(model.included_states .| .!model.frozen_states)
 
@@ -297,9 +298,17 @@ end
     @test_throws ArgumentError Wannier.check_included_states(included, falses(nb, nk), nw)
     @test_throws DimensionMismatch Wannier.check_included_states(trues(nb, nk - 1), frozen, nw)
 
+    # masks edited in place are checked when localization builds its parametrization
+    edited = deepcopy(model)
+    edited.included_states[findfirst(frozen[:, 1]), 1] = false
+    @test_throws ArgumentError Wannier.initial_parameters(edited, Wannier.XYLayout())
+    edited = deepcopy(model)
+    edited.frozen_states[:, 1] .= true
+    @test_throws ErrorException Wannier.initial_parameters(edited, Wannier.XYLayout())
+
     # an outer window below the frozen states is rejected, and leaves the model intact
     @test_throws ArgumentError Wannier.set_disentanglement_states!(
-        model; dis_win_max = -10.0, frozen_states = model.frozen_states
+        model; dis_win_max = -10.0
     )
     @test all(model.included_states)
     # frozen states between 8.01 and 10 eV lie outside the outer window
