@@ -1,4 +1,4 @@
-# Irrep labels of tight-binding bands along a k path (`path_irreps`).
+# Irrep labels of tight-binding bands along a k path (`kpath_irreps`).
 #
 # Bloch-sum phase convention. `TightBindingModel` evaluates
 #     H(k) = Σ_R e^{ik·R} H(R),   H(R)_mn = ⟨w_m0|Ĥ|w_nR⟩
@@ -18,7 +18,7 @@
 # This is the physical action ĝψ(r) = ψ(ĝ⁻¹r) ({E|t} acts as e^{-ik·t}), so
 # the characters are compared with conj(χ_BCS), as in irreps.jl. A model
 # closed under the group commutes with D̃ at every k; ‖D̃H − HD̃‖ is the
-# Hamiltonian covariance residual of `PathIrreps`. In the convention with
+# Hamiltonian covariance residual of `KPathIrreps`. In the convention with
 # orbital phases, H̄(k) = diag(e^{-ik·τ}) H(k) diag(e^{ik·τ}), the operator
 # would be diag(e^{-ik·τ}) D̃ diag(e^{ik·τ}) plus the factor e^{iG·τ} of the
 # non-periodic sums at ĥk = k + G: dropping that factor is the classic source
@@ -123,7 +123,7 @@ end
 Multiplicities of the irreps with physical characters `ref[α, :]` in the
 characters `χ`, and the largest deviation from a non-negative integer.
 """
-function _path_multiplicities(ref, χ, lgirs)
+function _kpath_multiplicities(ref, χ, lgirs)
     out = Pair{String, Int}[]
     deviation = 0.0
     for a in axes(ref, 1)
@@ -135,25 +135,25 @@ function _path_multiplicities(ref, χ, lgirs)
     return out, deviation
 end
 
-function Wannier.path_irreps(
+function Wannier.kpath_irreps(
         tb::TightBindingModel, setting::StandardSetting, kpath::Wannier.KPath; kwargs...
     )
     starts = cumsum([Wannier.n_kpoints(sp) for sp in kpath.subpaths])[1:(end - 1)] .+ 1
-    return _path_irreps(tb, setting, Wannier.kpoints(kpath), Set(starts); kwargs...)
+    return _kpath_irreps(tb, setting, Wannier.kpoints(kpath), Set(starts); kwargs...)
 end
 
-function Wannier.path_irreps(
+function Wannier.kpath_irreps(
         tb::TightBindingModel, setting::StandardSetting,
         kpoints::AbstractVector{<:AbstractVector{<:Real}}; kwargs...
     )
-    return _path_irreps(tb, setting, kpoints, Set{Int}(); kwargs...)
+    return _kpath_irreps(tb, setting, kpoints, Set{Int}(); kwargs...)
 end
 
-function _path_irreps(tb, setting, kpoints, breaks; atol_multiplicity::Real = 1.0e-3, kwargs...)
+function _kpath_irreps(tb, setting, kpoints, breaks; atol_multiplicity::Real = 1.0e-3, kwargs...)
     kpts = [Wannier.Vec3{Float64}(k) for k in kpoints]
     labeled = _label_kpoints(tb, setting, kpts; atol_multiplicity, kwargs...)
     violations = _compatibility_violations(labeled, kpts, breaks; atol_multiplicity)
-    return PathIrreps(
+    return KPathIrreps(
         setting, labeled.time_reversal, labeled.bands, kpts, [pt.manifold.klabel for pt in labeled.points],
         [pt.manifold.nfree for pt in labeled.points], labeled.multiplets, labeled.residuals, violations,
     )
@@ -224,7 +224,7 @@ function _label_kpoints(
             multiplets, map(groups) do r
                 V = F.vectors[:, r]
                 χ = [tr(V' * Dt * V) for Dt in Dts]
-                irreps, deviation = _path_multiplicities(ref, χ, manifold.lgirs)
+                irreps, deviation = _kpath_multiplicities(ref, χ, manifold.lgirs)
                 deviation > atol_multiplicity && (unlabeled += 1; irreps = Pair{String, Int}[])
                 IrrepMultiplet(r, F.values[first(r)], irreps)
             end
@@ -297,7 +297,7 @@ function _compatibility_violations(labeled, kpts, breaks; atol_multiplicity)
                 for m in ma, (label, k) in m.irreps
                     χ .+= k .* view(pa.ref, rows[label], columns)
                 end
-                expected, deviation = _path_multiplicities(ref_b, χ, pb.manifold.lgirs)
+                expected, deviation = _kpath_multiplicities(ref_b, χ, pb.manifold.lgirs)
                 found = _content(mb, pb.manifold.lgirs)
                 if deviation > atol_multiplicity || Dict(expected) != Dict(found)
                     push!(violations, CompatibilityViolation((a, b), w, expected, found))

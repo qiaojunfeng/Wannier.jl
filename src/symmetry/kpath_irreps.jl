@@ -1,11 +1,11 @@
-export PathIrreps, CompatibilityViolation, path_irreps
+export KPathIrreps, CompatibilityViolation, kpath_irreps
 
 # -----------------------------------------------------------------------------
 # Irrep labels of interpolated bands along a k path, in BCS labels.
 #
 # Result types and the documented entry point; the method lives in the
 # `WannierCrystallineExt` package extension (ext/WannierCrystallineExt/
-# path_irreps.jl, whose header derives the Bloch-sum phase convention). The
+# kpath_irreps.jl, whose header derives the Bloch-sum phase convention). The
 # setting convention is that of src/symmetry/band_representations.jl:
 # x_std = P x + p, k_user = Pᵀ k_std. Multiplets reuse [`IrrepMultiplet`](@ref).
 # -----------------------------------------------------------------------------
@@ -13,7 +13,7 @@ export PathIrreps, CompatibilityViolation, path_irreps
 """
     CompatibilityViolation
 
-A pair of neighboring kpoints of a [`PathIrreps`](@ref) whose labels break a
+A pair of neighboring kpoints of a [`KPathIrreps`](@ref) whose labels break a
 compatibility relation: the irreps `expected` by subducing the labels of the
 higher-symmetry kpoint `kpoint_indices[1]` onto the little group of its path
 neighbor `kpoint_indices[2]` differ from the labels `found` there, summed over
@@ -29,11 +29,11 @@ struct CompatibilityViolation
 end
 
 """
-    PathIrreps
+    KPathIrreps
 
 Irrep labels of the bands of a tight-binding model along a k path, in the
 BCS labels of the standard setting `setting`, returned by
-[`path_irreps`](@ref).
+[`kpath_irreps`](@ref).
 
 # Fields
 - `setting`: the [`StandardSetting`](@ref) that fixes the labels.
@@ -56,7 +56,7 @@ BCS labels of the standard setting `setting`, returned by
   symmetry.
 - `violations`: the [`CompatibilityViolation`](@ref)s found along the path.
 """
-struct PathIrreps
+struct KPathIrreps
     setting::StandardSetting
     time_reversal::Bool
     bands::UnitRange{Int}
@@ -70,17 +70,17 @@ end
 
 _multiplet_string(m::IrrepMultiplet) = isempty(m.irreps) ? "?" : _irrep_string(m.irreps)
 
-function Base.show(io::IO, r::PathIrreps)
+function Base.show(io::IO, r::KPathIrreps)
     special = unique(r.klabels[i] for i in eachindex(r.klabels) if r.free_parameters[i] == 0)
     return print(
-        io, "PathIrreps(", length(r.kpoints), " kpoints, ", length(r.bands), " bands, special: ",
+        io, "KPathIrreps(", length(r.kpoints), " kpoints, ", length(r.bands), " bands, special: ",
         join(special, ", "), ", ", length(r.violations), " compatibility violations)"
     )
 end
 
-function Base.show(io::IO, ::MIME"text/plain", r::PathIrreps)
+function Base.show(io::IO, ::MIME"text/plain", r::KPathIrreps)
     println(
-        io, "PathIrreps: bands ", r.bands, " on ", length(r.kpoints), " kpoints, space group ",
+        io, "KPathIrreps: bands ", r.bands, " on ", length(r.kpoints), " kpoints, space group ",
         r.setting.spacegroup_number, " (", r.setting.international_symbol, ")",
         r.time_reversal ? ", time-reversal coreps" : ""
     )
@@ -115,9 +115,9 @@ function Base.show(io::IO, ::MIME"text/plain", r::PathIrreps)
 end
 
 """
-    path_irreps(tb, setting, kpath::KPath; symmetry = tb.symmetry, bands = 1:n_wannier(tb),
-                atol_degeneracy = 1e-4, atol_multiplicity = 1e-3) -> PathIrreps
-    path_irreps(tb, setting, kpoints; kwargs...)
+    kpath_irreps(tb, setting, kpath::KPath; symmetry = tb.symmetry, bands = 1:n_wannier(tb),
+                 atol_degeneracy = 1e-4, atol_multiplicity = 1e-3) -> KPathIrreps
+    kpath_irreps(tb, setting, kpoints; kwargs...)
 
 Irrep labels, in the BCS labels of the standard setting `setting`
 ([`standard_setting`](@ref)), of the bands of the tight-binding model `tb`
@@ -165,4 +165,4 @@ operations of `symmetry` are not the space group of `setting`.
 
 Requires `using Crystalline, Spglib` (package extension).
 """
-function path_irreps end
+function kpath_irreps end

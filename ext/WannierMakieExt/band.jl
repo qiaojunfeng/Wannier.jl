@@ -46,7 +46,7 @@ end
 @recipe BandPlot (kpath, eigenvals) begin
     shared_bandplot_attributes()...
 
-    "Irrep labels to draw next to the bands at the special kpoints, a `PathIrreps` of `path_irreps` on the same path"
+    "Irrep labels to draw next to the bands at the special kpoints, a `KPathIrreps` of `kpath_irreps` on the same path"
     irreps = nothing
 
     "Font size of the irrep labels"
@@ -133,7 +133,7 @@ end
 
 # one label per multiplet at the special kpoints, right of the kpoint (left at
 # the end of the path), at the multiplet energy
-function draw_irreps!(p, irreps::Wannier.PathIrreps)
+function draw_irreps!(p, irreps::Wannier.KPathIrreps)
     length(irreps.kpoints) == p.nkpts[] ||
         error("irreps has $(length(irreps.kpoints)) kpoints, the path $(p.nkpts[])")
     shift = p.shift_fermi[] && !isnothing(p.fermi_energy[]) ? p.fermi_energy[] : 0.0

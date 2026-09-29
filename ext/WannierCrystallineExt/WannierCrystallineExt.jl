@@ -40,6 +40,6 @@ include("irreps.jl")
 include("induction.jl")
 include("decomposition.jl")
 include("projections.jl")
-include("path_irreps.jl")
+include("kpath_irreps.jl")
 
 end

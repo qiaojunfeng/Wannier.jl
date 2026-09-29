@@ -245,7 +245,7 @@ sp_dp = results[(6, "dp")].sp
 ## Irrep labels along the DFT band path
 
 The SAWF tight-binding model carries its orbital representation, so
-[`path_irreps`](@ref) labels its bands at every kpoint of a path, with the
+[`kpath_irreps`](@ref) labels its bands at every kpoint of a path, with the
 little-group irreps of maximal kpoints, lines and planes. We take the path of
 the DFT band structure in `outputs/qe_bands.xml`, Γ–X–M–Γ–R–X|M–R, and
 compare the interpolated ``t_{2g}`` bands with the DFT bands 21–23.
@@ -260,7 +260,7 @@ kpath = KPath(
 #
 r6 = results[(6, "t2g")]
 tb = TightBindingModel(r6.sm, r6.U_ibz; centers = :target)
-path_labels = path_irreps(tb, setting, kpath)
+kpath_labels = kpath_irreps(tb, setting, kpath)
 
 #=
 At the maximal kpoints the labels agree with those of the DFT bands on the
@@ -271,8 +271,8 @@ SAWF model is closed under the space group.
 =#
 multiplet_labels(multiplets) = [irrep_string(m.irreps) for m in multiplets]
 for (klabel, dft_multiplets) in zip(bands.klabels, bands.multiplets)
-    ik = findfirst(==(klabel), path_labels.klabels)
-    println(rpad(klabel, 3), multiplet_labels(path_labels.multiplets[ik]), "  DFT: ", multiplet_labels(dft_multiplets))
+    ik = findfirst(==(klabel), kpath_labels.klabels)
+    println(rpad(klabel, 3), multiplet_labels(kpath_labels.multiplets[ik]), "  DFT: ", multiplet_labels(dft_multiplets))
 end
 
 # The interpolated bands reproduce the DFT ones along the path within a few
@@ -298,7 +298,7 @@ fig, ax, plt = Wannier.get_bandplot(
     kwargs1 = (label = "QE DFT", linecolor = :grey),
     kwargs2 = (
         label = "SAWF t₂g, 6³", linecolor = :firebrick, linestyle = :dash,
-        irreps = path_irreps(tb, setting, kpath_plot),
+        irreps = kpath_irreps(tb, setting, kpath_plot),
     ),
     fermi_energy = qe.fermi_energy,
 )

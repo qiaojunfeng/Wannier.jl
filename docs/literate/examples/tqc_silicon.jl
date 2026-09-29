@@ -244,7 +244,7 @@ fig
 
 The labels of the DFT bands above exist only at the maximal kpoints of the
 mesh. The symmetry-adapted tight-binding model carries its orbital
-representation, so [`path_irreps`](@ref) labels its bands at every kpoint
+representation, so [`kpath_irreps`](@ref) labels its bands at every kpoint
 of a path: maximal kpoints, lines (Δ, Λ, …) and planes, each with the irreps
 of its little group. The `16c` model is closed under the space group, so the
 labels are exact, and at the maximal kpoints they are those of the DFT bands
@@ -264,14 +264,14 @@ kpath = resample(
     );
     n_points_first_segment = 40,
 )
-path_labels = path_irreps(tb8, setting, kpath)
+kpath_labels = kpath_irreps(tb8, setting, kpath)
 
 # At the maximal kpoints the multiplets and their labels agree with the DFT
 # `.isym` data:
 multiplet_labels(multiplets) = [join(first.(m.irreps), "+") for m in multiplets]
 for (name, dft_multiplets) in zip(bands.klabels, bands.multiplets)
-    ik = findfirst(==(name), path_labels.klabels)
-    println(rpad(name, 3), multiplet_labels(path_labels.multiplets[ik]), "  DFT: ", multiplet_labels(dft_multiplets))
+    ik = findfirst(==(name), kpath_labels.klabels)
+    println(rpad(name, 3), multiplet_labels(kpath_labels.multiplets[ik]), "  DFT: ", multiplet_labels(dft_multiplets))
 end
 
 # Along the lines, the labels obey the compatibility relations with their
@@ -279,12 +279,12 @@ end
 # ``L_3^- \to \Lambda_3``; a [`CompatibilityViolation`](@ref) would flag a
 # broken symmetry, a degeneracy tolerance that splits multiplets, or bands
 # crossing between two sparse path points.
-path_labels.violations
+kpath_labels.violations
 
 # The labels at the special kpoints can be drawn on the band structure with
 # the `irreps` option of the band plot:
 energies = band_structure(tb8, kpath).band_energy
-fig, ax, plt = Wannier.get_bandplot(kpath, energies; irreps = path_labels)
+fig, ax, plt = Wannier.get_bandplot(kpath, energies; irreps = kpath_labels)
 fig
 
 #=

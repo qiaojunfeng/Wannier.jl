@@ -1,4 +1,4 @@
-@testmodule PathIrrepsSi begin
+@testmodule KPathIrrepsSi begin
     # Diamond Si valence bands (dataset Si2_wyckoff, 8^3 mesh, 16c target) with
     # the shipped SAWF gauge: the symmetry-closed tight-binding model labeled
     # along Γ–X–W–L–Γ–K, compared with the irreps of the DFT .isym.
@@ -23,9 +23,9 @@
     )
 end
 
-@testitem "path_irreps: Si SAWF model reproduces the DFT irreps at the maximal kpoints" setup = [PathIrrepsSi] begin
-    r = path_irreps(tb, setting, kpath)
-    @test r isa PathIrreps
+@testitem "kpath_irreps: Si SAWF model reproduces the DFT irreps at the maximal kpoints" setup = [KPathIrrepsSi] begin
+    r = kpath_irreps(tb, setting, kpath)
+    @test r isa KPathIrreps
     @test r.time_reversal && r.bands == 1:4
     @test length(r.kpoints) == Wannier.n_kpoints(kpath)
     @test maximum(r.residuals) < 1.0e-10          # closed under the group
@@ -58,20 +58,20 @@ end
     @test occursin("0 compatibility violations", sprint(show, r))
 
     # a vector of kpoints, and a band window: the Γ₅⁺ triplet is labeled in full
-    v = path_irreps(tb, setting, corners[1:4]; bands = 2:2)
+    v = kpath_irreps(tb, setting, corners[1:4]; bands = 2:2)
     @test v.klabels == ["Γ", "X", "W", "L"]
     @test [m.bands for m in v.multiplets[1]] == [2:4]
     @test [m.bands for m in v.multiplets[4]] == [2:2]
 end
 
-@testitem "path_irreps: models without a closed symmetry" setup = [PathIrrepsSi] begin
+@testitem "kpath_irreps: models without a closed symmetry" setup = [KPathIrrepsSi] begin
     using LinearAlgebra, Random
     ws = sm.constraint.wannier_symmetry
     plain = TightBindingModel(Wannier.Model(sm), U_fbz)
     @test isnothing(plain.symmetry)
-    @test_throws ArgumentError path_irreps(plain, setting, kpath)
+    @test_throws ArgumentError kpath_irreps(plain, setting, kpath)
     # the SAWF gauge without real-space closure: still symmetric to rounding
-    r = path_irreps(plain, setting, kpath; symmetry = ws)
+    r = kpath_irreps(plain, setting, kpath; symmetry = ws)
     @test maximum(r.residuals) < 1.0e-6 && isempty(r.violations)
     @test all(ms -> all(m -> !isempty(m.irreps), ms), r.multiplets)
 
@@ -83,7 +83,7 @@ end
         U_bad[:, :, k] = U_fbz[:, :, k] * exp(0.3im * Hermitian(X + X'))
     end
     bad = TightBindingModel(Wannier.Model(sm), U_bad)
-    r = @test_logs (:warn, r"left unlabeled") (:warn, r"not closed") path_irreps(bad, setting, kpath; symmetry = ws)
+    r = @test_logs (:warn, r"left unlabeled") (:warn, r"not closed") kpath_irreps(bad, setting, kpath; symmetry = ws)
     @test maximum(r.residuals) > 1.0e-3
     @test any(ms -> any(m -> isempty(m.irreps), ms), r.multiplets)
     @test occursin("?", sprint(show, MIME"text/plain"(), r))
@@ -94,10 +94,10 @@ end
         225, "Fm-3m", setting.transformation, setting.origin_shift, setting.lattice,
         setting.atom_positions, setting.atom_species, setting.atom_wyckoff, setting.symprec,
     )
-    @test_throws ArgumentError path_irreps(tb, other, kpath)
+    @test_throws ArgumentError kpath_irreps(tb, other, kpath)
 end
 
-@testitem "path_irreps: Ge4Ru4 (P2₁3) frozen bands and compatibility violations" begin
+@testitem "kpath_irreps: Ge4Ru4 (P2₁3) frozen bands and compatibility violations" begin
     using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
     prefix = dataset"Ge4Ru4/Ge4Ru4"
     setting = standard_setting(read_win(prefix * ".win"))
@@ -112,7 +112,7 @@ end
     eigenvalues = read_eig(prefix * ".ieig")
     dft = maximal_kpoint_irreps(isym, eigenvalues, setting; bands = 1:24)
     @test dft.klabels == ["Γ", "X", "R", "M"]
-    r = path_irreps(tb, setting, dft.kpoints; bands = 1:24)
+    r = kpath_irreps(tb, setting, dft.kpoints; bands = 1:24)
     @test r.klabels == dft.klabels
     @test maximum(r.residuals) < 1.0e-10
     for (ms, dft_ms) in zip(r.multiplets, dft.multiplets)
@@ -125,7 +125,7 @@ end
     user(k) = transpose(setting.transformation) * k
     corners = user.([[0, 0, 0], [0, 0.5, 0], [0.5, 0.5, 0], [0.5, 0.5, 0.5], [0, 0, 0]])
     kpath = KPath(reciprocal_lattice(real_lattice(sm)), [Subpath(corners, ["Γ", "X", "M", "R", "Γ"]; divisions = 8)])
-    coarse = path_irreps(tb, setting, kpath)
+    coarse = kpath_irreps(tb, setting, kpath)
     @test coarse.klabels[Wannier.ticks(kpath).indices] == ["Γ", "X", "M", "R", "Γ"]
     @test Set(coarse.klabels) == Set(["Γ", "Δ", "X", "Z", "M", "T", "R", "Λ"])
     @test !isempty(coarse.violations)
@@ -136,13 +136,13 @@ end
     @test occursin("compatibility violations", sprint(show, MIME"text/plain"(), coarse))
     # ... and a neighbor 10⁻³ away resolves: no violation at any special point
     step(k, d) = [k, k + 1.0e-3 * d]
-    near = path_irreps(tb, setting, step(corners[1], user([0, 1, 0])))
+    near = kpath_irreps(tb, setting, step(corners[1], user([0, 1, 0])))
     @test near.klabels == ["Γ", "Δ"] && isempty(near.violations)
-    near = path_irreps(tb, setting, step(corners[4], user([-1, -1, -1])))
+    near = kpath_irreps(tb, setting, step(corners[4], user([-1, -1, -1])))
     @test near.klabels == ["R", "Λ"] && isempty(near.violations)
     # neighbors across a KPath discontinuity are not compared
     pair = [corners[1], coarse.kpoints[2]]
-    @test !isempty(path_irreps(tb, setting, pair).violations)
+    @test !isempty(kpath_irreps(tb, setting, pair).violations)
     split = KPath(kpath.recip_lattice, [Subpath(pair[1:1], ["Γ"]), Subpath(pair[2:2], [""])])
-    @test isempty(path_irreps(tb, setting, split).violations)
+    @test isempty(kpath_irreps(tb, setting, split).violations)
 end
