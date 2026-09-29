@@ -6,9 +6,9 @@ export read_w90_ibz
 Fractional centers of the projections in a parsed `.nnkp` (`read_nnkp`
 output): the `spinor_projections` block when present, else `projections`.
 """
-function projection_centers(nnkp::AbstractDict)
-    key = haskey(nnkp, "spinor_projections") ? "spinor_projections" : "projections"
-    return [projection.center for projection in nnkp[key]]
+function projection_centers(nnkp::WannierIO.Nnkp)
+    projections = something(nnkp.spinor_projections, nnkp.projections)
+    return [projection.center for projection in projections]
 end
 
 """
@@ -71,7 +71,7 @@ function read_w90_ibz(
 
     nnkp = read_nnkp("$prefix.nnkp")
     stencil_ibz = KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym("$prefix.isym")
     eigenvalues_ibz = read_eig("$prefix.ieig")
@@ -165,12 +165,12 @@ Orbital representation matrices for `read_w90_ibz`: the file's
 (`choice = :analytic`, falling back to the file's with a warning when the
 `.nnkp` projections cannot be interpreted).
 """
-function _select_orbital_reps(nnkp::AbstractDict, isym, choice::Symbol, atol::Real)
+function _select_orbital_reps(nnkp::WannierIO.Nnkp, isym, choice::Symbol, atol::Real)
     choice === :isym && return isym.orbital_reps
     choice === :analytic || throw(
         ArgumentError("orbital_reps must be :analytic or :isym, got $(repr(choice))")
     )
-    if !haskey(nnkp, "projections") && !haskey(nnkp, "spinor_projections")
+    if isnothing(nnkp.projections) && isnothing(nnkp.spinor_projections)
         @warn "the .nnkp has no projection block; using the orbital representations of the .isym file"
         return isym.orbital_reps
     end

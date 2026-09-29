@@ -70,8 +70,8 @@ end
     using WannierIO: WannierIO
     nnkp = WannierIO.read_nnkp(prefixes["Ge4Ru4"] * ".nnkp")
     isym = WannierIO.read_isym(prefixes["Ge4Ru4"] * ".isym")
-    lattice = nnkp["lattice"]
-    sites = unique(p.center for p in nnkp["projections"])
+    lattice = nnkp.lattice
+    sites = unique(p.center for p in nnkp.projections)
     ge, ru = sites[1:4], sites[5:8]
     orbital(center, l, m; zaxis = [0, 0, 1], xaxis = [1, 0, 0]) =
         WannierIO.HydrogenOrbital(; center, n = 1, l, m, α = 1.0, zaxis, xaxis)
@@ -109,7 +109,7 @@ end
     @test unitarity_error(orbital_reps(p_rotated, isym.symops, lattice)) < 1.0e-12
 
     # the convenience form picks the projection block of the nnkp
-    @test orbital_reps(nnkp, isym.symops) == orbital_reps(nnkp["projections"], isym.symops, lattice)
+    @test orbital_reps(nnkp, isym.symops) == orbital_reps(nnkp.projections, isym.symops, lattice)
 
     # invalid input: unsupported l, a non-symmetric set of centers, orbitals not
     # closed under the site symmetry (a lone px at a site with a 3-fold axis)
@@ -151,17 +151,20 @@ end
         wrong = [
             WannierIO.SpinorHydrogenOrbital(;
                 p.center, p.n, l = 1, m = 1, p.α, p.zaxis, p.xaxis, p.spin, p.spin_qaxis,
-            ) for p in nnkp["spinor_projections"]
+            ) for p in nnkp.spinor_projections
         ]
-        WannierIO.write_nnkp("$target.nnkp", merge(nnkp, Dict("spinor_projections" => wrong)))
+        # the same nnkp with some blocks replaced
+        blocks = NamedTuple(f => getfield(nnkp, f) for f in fieldnames(WannierIO.Nnkp))
+        with(changes) = WannierIO.Nnkp(; merge(blocks, changes)...)
+        WannierIO.write_nnkp("$target.nnkp", with((; spinor_projections = wrong)))
         @test_throws ArgumentError read_w90_ibz(target)
         sm = read_w90_ibz(target; orbital_reps = :isym)
         @test n_wannier(sm) == 6
         # no projection block (e.g. random or automatic projections): warn and use the file
         rm("$target.nnkp")
-        stripped = filter(kv -> kv.first != "spinor_projections", nnkp)
-        stripped["auto_projections"] = 6
-        WannierIO.write_nnkp("$target.nnkp", stripped)
+        WannierIO.write_nnkp(
+            "$target.nnkp", with((; spinor_projections = nothing, auto_projections = 6))
+        )
         sm = @test_logs (:warn, r"no projection block") match_mode = :any read_w90_ibz(
             target; centers = Wannier.projection_centers(nnkp)
         )
@@ -208,7 +211,7 @@ end
     product(a, b) = findfirst(c -> ops[c].W == ops[a].W * ops[b].W, unitary)
     # σ(a, b) with u(a) u(b) = σ u(ab): the factor system of the sign choice u
     σ(a, b) = round(Int, real(tr(ops[a].u * ops[b].u * ops[unitary[product(a, b)]].u')) / 2)
-    other = Dict(i => Wannier._spin_rotation(transpose(Wannier._cartesian_rotation(ops[i].W, nnkp["lattice"])))' for i in unitary)
+    other = Dict(i => Wannier._spin_rotation(transpose(Wannier._cartesian_rotation(ops[i].W, nnkp.lattice)))' for i in unitary)
     σ_other(a, b) = round(Int, real(tr(other[a] * other[b] * other[unitary[product(a, b)]]')) / 2)
     @test any(σ(a, b) != σ_other(a, b) for a in unitary, b in unitary)
     mapping = WannierIO.build_mapping_ik_isym(isym.littlegroup_reps; nkpts_ibz = isym.nkpts_ibz, n_symops = isym.n_symops)

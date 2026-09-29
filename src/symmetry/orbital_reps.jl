@@ -379,15 +379,11 @@ function orbital_reps(
     end
 end
 
-function orbital_reps(nnkp::AbstractDict, symops::AbstractVector{SymOp}; kwargs...)
-    key = if haskey(nnkp, "spinor_projections")
-        "spinor_projections"
-    elseif haskey(nnkp, "projections")
-        "projections"
-    else
+function orbital_reps(nnkp::WannierIO.Nnkp, symops::AbstractVector{SymOp}; kwargs...)
+    projections = something(nnkp.spinor_projections, nnkp.projections, Some(nothing))
+    isnothing(projections) &&
         throw(ArgumentError("the nnkp has neither `projections` nor `spinor_projections`"))
-    end
-    return orbital_reps(nnkp[key], symops, nnkp["lattice"]; kwargs...)
+    return orbital_reps(projections, symops, nnkp.lattice; kwargs...)
 end
 
 """

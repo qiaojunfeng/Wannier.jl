@@ -74,7 +74,7 @@ end
     @test isapprox(kstencil, ref_kstencil; atol = 1.0e-5)
     nnkp_raw = read_nnkp(dataset"graphene_coarse/outputs/graphene.nnkp")
     @test Wannier.kpb_tables(kstencil, Wannier.w90_bvector_order(kstencil)) ==
-        (nnkp_raw["kpb_k"], nnkp_raw["kpb_G"])
+        (nnkp_raw.kpb_k, nnkp_raw.kpb_G)
 end
 
 @testitem "generate_kspace_stencil kmesh_tol" begin
@@ -118,7 +118,7 @@ end
     @test isapprox(kstencil, ref_kstencil; atol = 1.0e-6)
     nnkp_raw = read_nnkp(dataset"SnSe2/outputs/SnSe2.nnkp")
     order = Wannier.w90_bvector_order(kstencil; atol = win["kmesh_tol"])
-    @test Wannier.kpb_tables(kstencil, order) == (nnkp_raw["kpb_k"], nnkp_raw["kpb_G"])
+    @test Wannier.kpb_tables(kstencil, order) == (nnkp_raw.kpb_k, nnkp_raw.kpb_G)
 end
 
 @testitem "has_cubic_neighbors" begin

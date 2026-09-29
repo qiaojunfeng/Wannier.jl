@@ -59,7 +59,7 @@ end
         combination = only(decompose_band_representation(bands))
         @test join(string.(combination.terms), " + ") == only(decomposition[decomposition[:, 1] .== mesh, 3])
         for target in targets
-            r = maximal_kpoint_irreps(read_nnkp(joinpath(root, "k$mesh", target, "Ge4Ru4.nnkp"))["projections"], setting)
+            r = maximal_kpoint_irreps(read_nnkp(joinpath(root, "k$mesh", target, "Ge4Ru4.nnkp")).projections, setting)
             @test r.irreps == bands.irreps
         end
     end
@@ -73,7 +73,7 @@ end
     @test length(chemical) == 9
     @test all(o -> all(p -> (species_of(p.center) == "Ru") == (p.l == 2), o), chemical)
     # the four shipped targets among the options; the tool default is s_pperp
-    position(list, target) = findfirst(o -> describe(o) == describe(read_nnkp(joinpath(root, "k4", target, "Ge4Ru4.nnkp"))["projections"]), list)
+    position(list, target) = findfirst(o -> describe(o) == describe(read_nnkp(joinpath(root, "k4", target, "Ge4Ru4.nnkp")).projections), list)
     @test position(options, "s_pperp") == 1
     @test all(t -> !isnothing(position(options, t)), targets)
     @test !isnothing(position(chemical, "sp_dx2y2dxy")) && !isnothing(position(chemical, "sp_dxzdyz"))

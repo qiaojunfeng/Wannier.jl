@@ -59,7 +59,7 @@ end
 
         # suggest_projections reproduces the dataset's t2g projections
         projections = suggest_projections(only(combinations), setting)
-        nnkp = read_nnkp(prefix(mesh, "t2g") * ".nnkp")["projections"]
+        nnkp = read_nnkp(prefix(mesh, "t2g") * ".nnkp").projections
         @test [(p.center, p.l, p.m) for p in projections] == [(p.center, p.l, p.m) for p in nnkp]
 
         # O 2p (9 bands) and O 2p + t2g (12 bands) of the dp window; 14 cut a triplet at R
@@ -75,7 +75,7 @@ end
 
         # the targets induce exactly the reference irreps, without a mesh
         for target in ("t2g", "dp")
-            r = maximal_kpoint_irreps(read_nnkp(prefix(mesh, target) * ".nnkp")["projections"], setting)
+            r = maximal_kpoint_irreps(read_nnkp(prefix(mesh, target) * ".nnkp").projections, setting)
             for (k, irreps) in zip(r.klabels, r.irreps)
                 @test irrep_string(irreps) == reference_irreps(mesh, "target_$target", k)
             end
@@ -104,7 +104,7 @@ end
     end
     # candidate feasibility from the .isym alone, before any .amn
     sm = build(6, "t2g")
-    projections = read_nnkp(prefix(6, "t2g") * ".nnkp")["projections"]
+    projections = read_nnkp(prefix(6, "t2g") * ".nnkp").projections
     @test isfeasible(feasibility_report(sm.constraint.kstencil, read_isym(prefix(6, "t2g") * ".isym"), projections, real_lattice(sm)))
 
     for i in axes(spreads, 1)

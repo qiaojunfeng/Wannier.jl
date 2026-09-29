@@ -11,9 +11,9 @@
     isym = read_isym(joinpath(root, "k8", "16c", "Si2.isym"))
     eigenvalues = read_eig(joinpath(root, "k8", "Si2.ieig"))
     nnkp = read_nnkp(joinpath(root, "k8", "16c", "Si2.nnkp"))
-    stencil = Wannier.KSpaceStencil(nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"])
+    stencil = Wannier.KSpaceStencil(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
     Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues)
-    target_projections(target) = read_nnkp(joinpath(root, "k8", target, "Si2.nnkp"))["projections"]
+    target_projections(target) = read_nnkp(joinpath(root, "k8", target, "Si2.nnkp")).projections
 end
 
 @testitem "standard_setting: BCS setting of diamond Si" setup = [BandRepresentationSi] begin
@@ -175,7 +175,7 @@ end
     @test all(o -> on_atom(o.center), orbitals)
     @test Set(o.l for o in orbitals) == Set([0, 1])
     nnkp = read_nnkp(prefix * ".nnkp")
-    stencil = Wannier.KSpaceStencil(nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"])
+    stencil = Wannier.KSpaceStencil(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
     Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues)
     @test isfeasible(feasibility_report(stencil, isym, orbitals, win["unit_cell_cart"]))
 end
@@ -245,7 +245,7 @@ end
     @test bands.spinful && bands.time_reversal && isempty(bands.missing_klabels)
     @test sort(bands.klabels) == sort(["Γ", "T", "L", "F"])
     # the Se p ⊗ ½ target differs from the bands at Γ only (the Fu–Kane parity pair)
-    target = maximal_kpoint_irreps(read_nnkp(prefix * ".nnkp")["spinor_projections"], setting)
+    target = maximal_kpoint_irreps(read_nnkp(prefix * ".nnkp").spinor_projections, setting)
     @test [k for (k, a) in zip(bands.klabels, bands.irreps) if Dict(a) != Dict(target.irreps[findfirst(==(k), target.klabels)])] == ["Γ"]
     # no band representation at all: a strong topological insulator
     @test isempty(decompose_band_representation(bands))
@@ -279,11 +279,11 @@ end
     topology = classify_band_topology(quartet)
     @test topology.kind === :fragile
     @test topology.indicator_group == [2, 4] && all(iszero, topology.indicators)
-    S_pz = maximal_kpoint_irreps(read_nnkp(load("frag_S_pz") * ".nnkp")["spinor_projections"], setting)
+    S_pz = maximal_kpoint_irreps(read_nnkp(load("frag_S_pz") * ".nnkp").spinor_projections, setting)
     @test sort(differs(quartet, S_pz)) == sort(["Γ", "A", "M", "L"])
     # the 42-band block of Au d and S p: the atomic target matches everywhere
     block = irreps("comp_AuS_dp")
-    AuS = maximal_kpoint_irreps(read_nnkp(load("comp_AuS_dp") * ".nnkp")["spinor_projections"], setting)
+    AuS = maximal_kpoint_irreps(read_nnkp(load("comp_AuS_dp") * ".nnkp").spinor_projections, setting)
     @test isempty(differs(block, AuS))
     elementary = decompose_band_representation(block)
     @test !isempty(elementary)
@@ -455,7 +455,7 @@ end
 
     # feasible on the full mesh, for the 24 isolated bands
     nnkp = read_nnkp(prefix * ".nnkp")
-    stencil = Wannier.KSpaceStencil(nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"])
+    stencil = Wannier.KSpaceStencil(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
     Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues)
     isym24 = WannierIO.Isym(
         isym.header, isym.n_symops, isym.spinors, isym.symops, isym.nkpts_ibz, isym.kpoints_ibz, 24,

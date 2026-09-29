@@ -142,7 +142,7 @@ s, p with one of the two Ru d pairs; the other two use Ru s and are among
 the 225, the tool default `s_pperp` first:
 =#
 targets = ("sp_dx2y2dxy", "s_dd", "sp_dxzdyz", "s_pperp")
-target_projections = Dict(t => read_nnkp(joinpath(root, "k4", t, "Ge4Ru4.nnkp"))["projections"] for t in targets)
+target_projections = Dict(t => read_nnkp(joinpath(root, "k4", t, "Ge4Ru4.nnkp")).projections for t in targets)
 for t in targets
     d = describe(target_projections[t])
     @printf(

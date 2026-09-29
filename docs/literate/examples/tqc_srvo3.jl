@@ -135,7 +135,7 @@ projections = suggest_projections(only(combinations), setting)
 print(format_projections(projections))
 
 # which are the projections of the dataset's `.win` file:
-nnkp_projections = read_nnkp(prefix(6, "t2g") * ".nnkp")["projections"]
+nnkp_projections = read_nnkp(prefix(6, "t2g") * ".nnkp").projections
 [(p.center, p.l, p.m) for p in projections] == [(p.center, p.l, p.m) for p in nnkp_projections]
 
 #=

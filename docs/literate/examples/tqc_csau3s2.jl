@@ -121,7 +121,7 @@ classify_band_topology(quartet)
 # where the feasibility test rejects them (Γ, A, M, L; the Cs pairs also at K
 # and H):
 function differing(bands, target)
-    induced = maximal_kpoint_irreps(read_nnkp(path(target) * ".nnkp")["spinor_projections"], setting)
+    induced = maximal_kpoint_irreps(read_nnkp(path(target) * ".nnkp").spinor_projections, setting)
     return [k for (k, a) in zip(bands.klabels, bands.irreps) if Dict(a) != Dict(induced.irreps[findfirst(==(k), induced.klabels)])]
 end
 [target => differing(quartet, target) for target in ("frag_S_pz", "frag_Cs_spz")]

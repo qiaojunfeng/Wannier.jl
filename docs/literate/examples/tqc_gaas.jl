@@ -135,7 +135,7 @@ irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in
 irreps_reference = readdlm(joinpath(reference_dir, "irreps.csv"), ','; skipstart = 1)
 @printf("%-10s %-4s %-14s %-14s %s\n", "target", "k", "target irreps", "valence bands", "reference")
 for target in targets
-    projections = read_nnkp(joinpath(root, "k4", target, "GaAs.nnkp"))["projections"]
+    projections = read_nnkp(joinpath(root, "k4", target, "GaAs.nnkp")).projections
     r = maximal_kpoint_irreps(projections, setting)
     for (klabel, irreps) in zip(r.klabels, r.irreps)
         row = findfirst(i -> irreps_reference[i, 1] == 4 && irreps_reference[i, 2] == target && irreps_reference[i, 3] == klabel, axes(irreps_reference, 1))

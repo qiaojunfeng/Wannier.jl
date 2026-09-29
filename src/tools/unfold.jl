@@ -31,7 +31,7 @@ function unfold(
     )
     nnkp = read_nnkp("$prefix.nnkp")
     kstencil = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
 
     isym = read_isym("$prefix.isym")
@@ -54,7 +54,7 @@ function unfold(
     # amn
     Ai = WannierIO.read_amn("$prefix.iamn").A
     # The factor exp(-i kᵢ R_{n'}) appearing in CPC Eq. 9
-    centers = [p.center for p in nnkp["projections"]]
+    centers = [p.center for p in nnkp.projections]
     Rs = Wannier.find_wf_symmetry_translations(centers, symops, orbital_reps)
     Asymm = Wannier.symmetrize_gauges(Ai, kpoints_ibz, symops, littlegroup_reps, orbital_reps, Rs)
     Af = Wannier.unfold_gauges(Asymm, kpoints_ibz, f2i, symops, orbital_reps, Rs)
@@ -69,7 +69,7 @@ function unfold(
         get_bvectors(kstencil; fractional = true), kstencil.kpoints,
         f2i, isym.spinors, symops, littlegroup_reps,
     )
-    order = Wannier.bvector_order(kstencil, nnkp["kpb_k"], nnkp["kpb_G"])
+    order = Wannier.bvector_order(kstencil, nnkp.kpb_k, nnkp.kpb_G)
     write_mmn("$out_prefix.mmn", Mf, kstencil; order)
 
     return nothing

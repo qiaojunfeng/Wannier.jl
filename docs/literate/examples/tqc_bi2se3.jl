@@ -97,7 +97,7 @@ bands = maximal_kpoint_irreps(read_isym(prefix6 * ".isym"), read_eig(prefix6 * "
 
 # The Se-``p`` target, Kramers pairs from the `.nnkp` spinor projections,
 # induces the same irreps as the bands at T, L and F, and differs at Γ only:
-target = maximal_kpoint_irreps(read_nnkp(prefix6 * ".nnkp")["spinor_projections"], setting)
+target = maximal_kpoint_irreps(read_nnkp(prefix6 * ".nnkp").spinor_projections, setting)
 for (k, content) in zip(bands.klabels, bands.irreps)
     other = target.irreps[findfirst(==(k), target.klabels)]
     @printf("%-2s bands %-44s Se p %-44s %s\n", k, Wannier._irrep_string(content), Wannier._irrep_string(other), Dict(content) == Dict(other) ? "" : "differ")

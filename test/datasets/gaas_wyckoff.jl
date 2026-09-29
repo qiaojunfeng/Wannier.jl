@@ -73,7 +73,7 @@ end
         end
         # trial orbitals give every maximal kpoint, W included
         for target in ("4c", "4a", "4b", "4d", "4a_s_4c_p", "4d_s_4c_p")
-            r = maximal_kpoint_irreps(read_nnkp(joinpath(root, "k$mesh", target, "GaAs.nnkp"))["projections"], setting)
+            r = maximal_kpoint_irreps(read_nnkp(joinpath(root, "k$mesh", target, "GaAs.nnkp")).projections, setting)
             for (k, irreps) in zip(r.klabels, r.irreps)
                 @test irrep_string(irreps) == reference(mesh, target, k)
             end

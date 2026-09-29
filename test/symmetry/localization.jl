@@ -7,11 +7,11 @@
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     kstencil = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    centers = [p.center for p in nnkp["projections"]]
+    centers = [p.center for p in nnkp.projections]
     sc = Wannier.SymmetryConstraint(kstencil, isym, centers)
 
     @test sc.wannier_symmetry isa WannierSymmetry
@@ -55,12 +55,12 @@ end
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     kstencil = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     clean_littlegroup_reps!(isym.littlegroup_reps, Ei)
-    centers = [p.center for p in nnkp["projections"]]
+    centers = [p.center for p in nnkp.projections]
     sc = Wannier.SymmetryConstraint(kstencil, isym, centers)
 
     X = randn(ComplexF64, sc.nbands, sc.nwann, sc.nk_ibz)
@@ -91,24 +91,24 @@ end
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     kstencil = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     # the global order is that of the first kpoint of the tables
     @test get_bvectors(kstencil) ≈ get_bvectors(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     bglob = get_bvectors(kstencil; fractional = true)
     for ik in 1:length(kstencil.kpoints), ib in 1:length(bglob)
         b = kstencil.kpoints[kstencil.kpb_k[ib, ik]] + kstencil.kpb_G[ib, ik] - kstencil.kpoints[ik]
         @test isapprox(b, bglob[ib]; atol = 1.0e-8)
     end
-    order = Wannier.bvector_order(kstencil, nnkp["kpb_k"], nnkp["kpb_G"])
+    order = Wannier.bvector_order(kstencil, nnkp.kpb_k, nnkp.kpb_G)
     @test order[:, 1] == 1:length(bglob)
-    @test Wannier.kpb_tables(kstencil, order) == (nnkp["kpb_k"], nnkp["kpb_G"])
+    @test Wannier.kpb_tables(kstencil, order) == (nnkp.kpb_k, nnkp.kpb_G)
     # a neighbor outside the stencil is refused
-    bad_k = copy(nnkp["kpb_k"])
+    bad_k = copy(nnkp.kpb_k)
     bad_k[1, 2] = bad_k[1, 2] == 1 ? 2 : 1
-    @test_throws ErrorException Wannier.bvector_order(kstencil, bad_k, nnkp["kpb_G"])
+    @test_throws ErrorException Wannier.bvector_order(kstencil, bad_k, nnkp.kpb_G)
 end
 
 @testitem "opposite b vectors on a singleton mesh axis" begin
@@ -148,11 +148,11 @@ end
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     ks = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    centers = [p.center for p in nnkp["projections"]]
+    centers = [p.center for p in nnkp.projections]
     sc = Wannier.SymmetryConstraint(ks, isym, centers)
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
@@ -205,12 +205,12 @@ end
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     ks = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     clean_littlegroup_reps!(isym.littlegroup_reps, Ei)
-    centers = [p.center for p in nnkp["projections"]]
+    centers = [p.center for p in nnkp.projections]
     sc = Wannier.SymmetryConstraint(ks, isym, centers)
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
@@ -294,11 +294,11 @@ end
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     ks0 = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    centers = [p.center for p in nnkp["projections"]]
+    centers = [p.center for p in nnkp.projections]
     sc = Wannier.SymmetryConstraint(ks0, isym, centers)
 
     # table consistency: minus_b is the −b involution, ikpb_fbz points at ki+bi,
@@ -357,11 +357,11 @@ end
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     ks0 = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    centers = [p.center for p in nnkp["projections"]]
+    centers = [p.center for p in nnkp.projections]
     sc = Wannier.SymmetryConstraint(ks0, isym, centers)
 
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
@@ -520,11 +520,11 @@ end
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     ks0 = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    centers = [p.center for p in nnkp["projections"]]
+    centers = [p.center for p in nnkp.projections]
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
 
     sc0 = Wannier.SymmetryConstraint(ks0, isym, centers)
@@ -559,7 +559,7 @@ end
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     kstencil = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     normalized = read_isym(dataset"Si2_hse/Si2.isym")
@@ -619,7 +619,7 @@ end
 
     # the symmetry-broken-band masking is unaffected by the cleaning, and
     # still detects Si2_hse's truncated multiplets
-    centers = [p.center for p in nnkp["projections"]]
+    centers = [p.center for p in nnkp.projections]
     isym_raw = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym_raw.littlegroup_reps)
     sc_raw = Wannier.SymmetryConstraint(kstencil, isym_raw, centers)
@@ -647,11 +647,11 @@ end
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     ks = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    centers = [p.center for p in nnkp["projections"]]
+    centers = [p.center for p in nnkp.projections]
     sc = Wannier.SymmetryConstraint(ks, isym, centers)
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
@@ -783,11 +783,11 @@ end
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     ks = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    centers = [p.center for p in nnkp["projections"]]
+    centers = [p.center for p in nnkp.projections]
     sc = Wannier.SymmetryConstraint(ks, isym, centers)
 
     Mi = read_mmn(dataset"Si2_hse/Si2.immn").M
@@ -848,11 +848,11 @@ end
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     ks = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    centers = [p.center for p in nnkp["projections"]]
+    centers = [p.center for p in nnkp.projections]
     sc = Wannier.SymmetryConstraint(ks, isym, centers)
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")

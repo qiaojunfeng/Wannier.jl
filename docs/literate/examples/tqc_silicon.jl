@@ -133,7 +133,7 @@ bands = maximal_kpoint_irreps(
 # The three targets induce, without any mesh, ``L_3^-`` for `16c` and
 # ``L_3^+`` for `16d`; `8a` differs already at Γ:
 for target in ("16c", "16d", "8a")
-    projections = read_nnkp(joinpath(root, "k8", target, "Si2.nnkp"))["projections"]
+    projections = read_nnkp(joinpath(root, "k8", target, "Si2.nnkp")).projections
     println(target, ": ", maximal_kpoint_irreps(projections, setting))
 end
 

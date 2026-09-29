@@ -51,15 +51,16 @@ end
     using Wannier.Datasets
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     scalar = Wannier.projection_centers(nnkp)
-    @test scalar == [p.center for p in nnkp["projections"]]
+    @test scalar == [p.center for p in nnkp.projections]
     spinor = [
         WannierIO.SpinorHydrogenOrbital(;
             center = p.center .+ 0.25, n = p.n, l = p.l, m = p.m, α = p.α,
             zaxis = p.zaxis, xaxis = p.xaxis, spin = 1, spin_qaxis = p.zaxis,
-        ) for p in nnkp["projections"]
+        ) for p in nnkp.projections
     ]
-    with_spinor = merge(nnkp, Dict("spinor_projections" => spinor))
-    @test Wannier.projection_centers(with_spinor) == [p.center .+ 0.25 for p in nnkp["projections"]]
+    blocks = NamedTuple(f => getfield(nnkp, f) for f in fieldnames(WannierIO.Nnkp))
+    with_spinor = WannierIO.Nnkp(; merge(blocks, (; spinor_projections = spinor))...)
+    @test Wannier.projection_centers(with_spinor) == [p.center .+ 0.25 for p in nnkp.projections]
 end
 
 @testitem "Model rejects more frozen bands than Wannier functions" begin

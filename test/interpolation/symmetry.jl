@@ -4,12 +4,12 @@
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     stencil = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     eigenvalues_ibz = read_eig(dataset"Si2_hse/Si2.ieig")
     clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues_ibz)
-    centers = [projection.center for projection in nnkp["projections"]]
+    centers = [projection.center for projection in nnkp.projections]
     constraint = SymmetryConstraint(stencil, isym, centers)
 
     global_stencil = stencil

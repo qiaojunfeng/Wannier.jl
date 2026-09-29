@@ -3,11 +3,11 @@
     kstencil = KSpaceStencil(read_nnkp(dataset"Si2_valence/outputs/Si2_valence.nnkp"))
     nnkp = read_nnkp(dataset"Si2_valence/outputs/Si2_valence.nnkp.toml")
 
-    @test reciprocal_lattice(kstencil) ≈ nnkp["recip_lattice"]
-    @test kstencil.kpoints ≈ nnkp["kpoints"]
+    @test reciprocal_lattice(kstencil) ≈ nnkp.recip_lattice
+    @test kstencil.kpoints ≈ nnkp.kpoints
     # the per-kpoint order of the file is that of wannier90
     order = Wannier.w90_bvector_order(kstencil)
-    @test Wannier.kpb_tables(kstencil, order) == (nnkp["kpb_k"], nnkp["kpb_G"])
+    @test Wannier.kpb_tables(kstencil, order) == (nnkp.kpb_k, nnkp.kpb_G)
 
     # copied from wout file
     ref_bvectors = [
@@ -31,11 +31,11 @@ end
     using Wannier.Datasets
     kstencil = KSpaceStencil(read_nnkp(dataset"Si2_valence/outputs/Si2_valence.nnkp"))
     tmpfile = tempname(; cleanup = true)
-    n_wann = 4
-    write_nnkp(tmpfile, kstencil; n_wann)
+    write_nnkp(tmpfile, kstencil; exclude_bands = [1, 2])
 
     kstencil2 = KSpaceStencil(read_nnkp(tmpfile))
     @test kstencil ≈ kstencil2
+    @test read_nnkp(tmpfile).exclude_bands == [1, 2]
 
     # explicit weights, e.g. for the incomplete cubic stencil
     nnkp = read_nnkp(tmpfile)

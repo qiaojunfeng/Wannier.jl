@@ -1,8 +1,8 @@
 export write_nnkp
 
 """
-    KSpaceStencil(nnkp)
-    KSpaceStencil(nnkp, bweights)
+    KSpaceStencil(nnkp::WannierIO.Nnkp)
+    KSpaceStencil(nnkp::WannierIO.Nnkp, bweights)
 
 The stencil of a wannier90 `nnkp` file parsed by [`read_nnkp`](@ref), e.g.
 `KSpaceStencil(read_nnkp("si.nnkp"))`. The b-vectors and their order are those
@@ -13,13 +13,13 @@ A `nnkp` file stores no b-vector weights: by default they are computed with
 6 cubic neighbors of [`write_nnkp_cubic`](@ref) are not a complete stencil and
 [`parallel_transport`](@ref) does not need weights, so `zeros(6)` will do.
 """
-function KSpaceStencil(nnkp::AbstractDict)
-    return KSpaceStencil(nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"])
+function KSpaceStencil(nnkp::WannierIO.Nnkp)
+    return KSpaceStencil(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
 end
 
-function KSpaceStencil(nnkp::AbstractDict, bweights::AbstractVector)
-    recip_lattice, kpoints = nnkp["recip_lattice"], nnkp["kpoints"]
-    bvectors = get_bvectors(recip_lattice, kpoints, nnkp["kpb_k"], nnkp["kpb_G"])
+function KSpaceStencil(nnkp::WannierIO.Nnkp, bweights::AbstractVector)
+    recip_lattice, kpoints = nnkp.recip_lattice, nnkp.kpoints
+    bvectors = get_bvectors(recip_lattice, kpoints, nnkp.kpb_k, nnkp.kpb_G)
     return KSpaceStencil(recip_lattice, vec3(guess_kgrid(kpoints)), kpoints, bvectors, bweights)
 end
 
@@ -34,12 +34,12 @@ Write nnkp that can be used by `pw2wannier90`.
 
 !!! tip
 
-    Some important tags in `nnkp` file (can be passed as keyword arguments):
-    - `n_wann`: the number of WFs, needed by `pw2wannier90`
+    The keyword arguments are the optional blocks of [`WannierIO.Nnkp`](@ref),
+    e.g.
     - `exclude_bands`: the bands (often semicore states) to exclude, needed by
         `pw2wannier90`
-
-    For other keyword arguments, see [`WannierIO.write_nnkp`](@ref).
+    - `projections`, `spinor_projections` or `auto_projections`: the initial
+        projections, one of which `pw2wannier90` needs
 
 The neighbors are listed in the per-kpoint order `order`, by default that of
 wannier90 ([`w90_bvector_order`](@ref)).
@@ -49,17 +49,11 @@ function write_nnkp(
         order::AbstractMatrix{Int} = w90_bvector_order(kstencil), kwargs...,
     )
     kpb_k, kpb_G = kpb_tables(kstencil, order)
-    params = OrderedDict{String, Any}(
-        "lattice" => real_lattice(kstencil),
-        "recip_lattice" => reciprocal_lattice(kstencil),
-        "kpoints" => kstencil.kpoints,
-        "kpb_k" => kpb_k,
-        "kpb_G" => kpb_G,
+    nnkp = WannierIO.Nnkp(;
+        lattice = real_lattice(kstencil), recip_lattice = reciprocal_lattice(kstencil),
+        kstencil.kpoints, kpb_k, kpb_G, kwargs...,
     )
-    for (k, v) in kwargs
-        params[string(k)] = v
-    end
-    return WannierIO.write_nnkp(filename, params)
+    return WannierIO.write_nnkp(filename, nnkp)
 end
 
 """
@@ -112,7 +106,7 @@ end
 
 function has_cubic_neighbors(filename::AbstractString; atol::AbstractFloat = 1.0e-6)
     nnkp = read_nnkp(filename)
-    return has_cubic_neighbors(nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]; atol)
+    return has_cubic_neighbors(nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G; atol)
 end
 
 """
@@ -137,7 +131,7 @@ function write_nnkp_cubic(filename::AbstractString, win::Union{NamedTuple, Abstr
     return write_nnkp(
         filename,
         kstencil;
-        exclude_bands = get(win, "exclude_bands", nothing),
+        exclude_bands = get(win, "exclude_bands", Int[]),
         # Need a fake projections block such that pw2wannier90.x can run
         projections = WannierIO.HydrogenOrbital[],
     )

@@ -48,7 +48,7 @@ end
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     isym = read_isym(dataset"Si2_hse/Si2.isym")
 
-    centers = [p.center for p in nnkp["projections"]]
+    centers = [p.center for p in nnkp.projections]
     Rs = Wannier.find_wf_symmetry_translations(centers, isym.symops, isym.orbital_reps)
 
     ref, header = readdlm(
@@ -79,7 +79,7 @@ end
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     isym = read_isym(dataset"Si2_hse/Si2.isym")
-    centers = [projection.center for projection in nnkp["projections"]]
+    centers = [projection.center for projection in nnkp.projections]
     symmetry = WannierSymmetry(isym, centers)
 
     @test Wannier.n_wannier(symmetry) == length(centers)
@@ -96,12 +96,12 @@ end
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     kstencil = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
 
-    centers = [p.center for p in nnkp["projections"]]
+    centers = [p.center for p in nnkp.projections]
     Rs = Wannier.find_wf_symmetry_translations(centers, isym.symops, isym.orbital_reps)
 
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
@@ -119,13 +119,13 @@ end
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     kstencil = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     f2i = map_fbz_to_ibz(kstencil.kpoints, isym.kpoints_ibz, isym.symops)
 
-    centers = [p.center for p in nnkp["projections"]]
+    centers = [p.center for p in nnkp.projections]
     Rs = Wannier.find_wf_symmetry_translations(centers, isym.symops, isym.orbital_reps)
 
     Asymm = read_amn(dataset"Si2_hse/outputs/test/symmetrized.iamn").A
@@ -145,7 +145,7 @@ end
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     symops = read_isym(dataset"Si2_hse/Si2.isym").symops
     kstencil = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     bvecs = get_bvectors(kstencil; fractional = true)
 
@@ -175,7 +175,7 @@ end
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     kstencil = Wannier.KSpaceStencil(
-        nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"]
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
