@@ -34,22 +34,26 @@ which case `amn` is not read.
 # Keyword arguments
 - chk: path of a wannier90 `chk` (or `chk.fmt`) file to take the gauges from,
     e.g. the result of a previous wannier90 run, `chk = "\$prefix.chk"`.
-- ortho_amn: Lowdin orthonormalization after reading `amn` matrices.
+- orthonormalize_projections: Lowdin orthonormalization after reading `amn` matrices.
     Should be `true` for most cases, since usually the input `amn` matrices are
     not guaranteed to be unitary or semi-unitary. Only applies without `chk`.
-- use_mmn_bvecs: use the b-vectors in `mmn` file instead of regenerating them.
-- kstencil_algo: algorithm to generate `KSpaceStencil` if `use_mmn_bvecs` is `false`.
-    Default is `generate_kspace_stencil`.
+- use_mmn_bvectors: use the b-vectors in `mmn` file instead of regenerating them.
+- kstencil_algorithm: algorithm of [`generate_kspace_stencil`](@ref) when
+    `use_mmn_bvectors` is `false`. Default is `FirstOrderKSpaceStencil()`.
 """
 function read_w90(
         prefix::AbstractString;
         chk::Union{Nothing, AbstractString} = nothing,
-        ortho_amn::Bool = true,
-        use_mmn_bvecs::Bool = true,
-        kstencil_algo::KSpaceStencilAlgorithm = default_kstencil_algo(),
+        orthonormalize_projections::Bool = true,
+        use_mmn_bvectors::Bool = true,
+        kstencil_algorithm::KSpaceStencilAlgorithm = default_kstencil_algo(),
     )
-    isnothing(chk) || ortho_amn ||
-        throw(ArgumentError("ortho_amn only applies to gauges read from amn, not with chk"))
+    isnothing(chk) || orthonormalize_projections ||
+        throw(
+        ArgumentError(
+            "orthonormalize_projections only applies to gauges read from amn, not with chk"
+        ),
+    )
     win = read_win(prefix * ".win")
     nbands = win["num_bands"]
     nwann = win["num_wann"]
@@ -64,12 +68,12 @@ function read_w90(
     @assert size(mmn.M, 4) == nkpts "different n_kpoints in mmn and win files"
     @assert size(mmn.M, 1) == nbands && size(mmn.M, 2) == nbands "different n_bands in mmn and win files"
 
-    if use_mmn_bvecs
+    if use_mmn_bvectors
         kstencil = KSpaceStencil(recip_lattice, win["kpoints"], mmn.kpb_k, mmn.kpb_G)
     else
         atol = get(win, "kmesh_tol", default_w90_kmesh_tol())
         kstencil = generate_kspace_stencil(
-            recip_lattice, win["mp_grid"], win["kpoints"], kstencil_algo; atol
+            recip_lattice, win["mp_grid"], win["kpoints"], kstencil_algorithm; atol
         )
         @assert n_bvectors(kstencil) == nbvecs "different n_bvectors in mmn and win files"
     end
@@ -82,7 +86,7 @@ function read_w90(
         @assert size(gauges, 3) == nkpts "different n_kpoints in chk and win files"
         @assert size(gauges, 1) == nbands && size(gauges, 2) == nwann "different n_bands or n_wannier in chk and win files"
     elseif isfile(prefix * ".amn")
-        if ortho_amn
+        if orthonormalize_projections
             gauges = read_amn_ortho("$prefix.amn")
         else
             gauges = read_amn("$prefix.amn").A

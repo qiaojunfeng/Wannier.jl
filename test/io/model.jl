@@ -56,7 +56,7 @@ end
     @test n_wannier(model) == 8
     @test model.gauges == WannierIO.gauge_matrices(read_chk(chk))
     @test !(model.gauges ≈ read_w90(dataset"Si2/Si2").gauges)
-    @test_throws ArgumentError read_w90(dataset"Si2/Si2"; chk, ortho_amn = false)
+    @test_throws ArgumentError read_w90(dataset"Si2/Si2"; chk, orthonormalize_projections = false)
 end
 
 @testitem "write chk from Model" begin
