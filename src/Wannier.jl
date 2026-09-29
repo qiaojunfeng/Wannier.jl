@@ -78,7 +78,7 @@ include("interpolation/observables/spin_expectation.jl")
 include("interpolation/observables/berry_curvature.jl")
 include("interpolation/observables/orbital_magnetization.jl")
 include("interpolation/workflows/band_structure.jl")
-include("interpolation/workflows/frozen_defect.jl")
+include("interpolation/workflows/frozen_residual.jl")
 include("interpolation/fermi_energy.jl")
 
 include("symmetry/operations.jl")

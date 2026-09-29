@@ -100,9 +100,9 @@ end
 
     # frozen states survive: gauge, raw Fourier, closed Fourier (mesh_validation.csv)
     mesh_validation = readdlm(joinpath(reference_dir, "mesh_validation.csv"), ','; skipstart = 1)
-    @test frozen_eigenvalue_defect(model, U_sawf) < 1.0e-11
-    @test isapprox(frozen_eigenvalue_defect(model, tb_raw), mesh_validation[1, 3]; rtol = 1.0e-4)
-    @test isapprox(frozen_eigenvalue_defect(model, tb_sawf), mesh_validation[1, 4]; rtol = 1.0e-4)
+    @test frozen_eigenvalue_residual(model, U_sawf) < 1.0e-11
+    @test isapprox(frozen_eigenvalue_residual(model, tb_raw), mesh_validation[1, 3]; rtol = 1.0e-4)
+    @test isapprox(frozen_eigenvalue_residual(model, tb_sawf), mesh_validation[1, 4]; rtol = 1.0e-4)
 
     bands = Dict(
         "reconstructed" => interpolate(tb_recon, BandEnergy(), points).band_energy,

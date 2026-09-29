@@ -127,9 +127,9 @@ tb_raw = TightBindingModel(model, U_sawf)
 tb_sawf = TightBindingModel(sm, U_sawf_ibz; atol = 1.0e-6)
 mesh_validation = readdlm(joinpath(reference_dir, "mesh_validation.csv"), ','; skipstart = 1)
 @printf(
-    "frozen-eigenvalue defect: gauge %.3e, raw Fourier %.3e, closed %.3e eV (reference %.3e, %.3e, %.3e)\n",
-    frozen_eigenvalue_defect(model, U_sawf), frozen_eigenvalue_defect(model, tb_raw),
-    frozen_eigenvalue_defect(model, tb_sawf), mesh_validation[1, 2], mesh_validation[1, 3], mesh_validation[1, 4]
+    "frozen-eigenvalue residual: gauge %.3e, raw Fourier %.3e, closed %.3e eV (reference %.3e, %.3e, %.3e)\n",
+    frozen_eigenvalue_residual(model, U_sawf), frozen_eigenvalue_residual(model, tb_raw),
+    frozen_eigenvalue_residual(model, tb_sawf), mesh_validation[1, 2], mesh_validation[1, 3], mesh_validation[1, 4]
 )
 
 #=

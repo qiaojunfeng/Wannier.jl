@@ -358,7 +358,7 @@ Pages = [
     "interpolation/observables/berry_curvature.jl",
     "interpolation/observables/orbital_magnetization.jl",
     "interpolation/workflows/band_structure.jl",
-    "interpolation/workflows/frozen_defect.jl",
+    "interpolation/workflows/frozen_residual.jl",
 ]
 ```
 

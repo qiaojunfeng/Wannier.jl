@@ -47,7 +47,7 @@ end
     @test reconstruction_residual(U_sawf, U_sawf_ibz, sm) < 1.0e-13
     res = symmetry_residual(U_recon, sm)
     @test res.covariance > 1 && res.reconstruction > res.covariance
-    @test frozen_eigenvalue_defect(model, U_sawf) < 1.0e-10
+    @test frozen_eigenvalue_residual(model, U_sawf) < 1.0e-10
 end
 
 @testitem "Fe SOC: bands along the DFT path" setup = [FeSOC] begin

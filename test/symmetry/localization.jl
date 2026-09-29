@@ -712,14 +712,14 @@ end
 
     # frozen states survive in the SAWF subspace, through the gauge and through
     # the interpolation models built from it
-    @test Wannier.frozen_eigenvalue_defect(model, U_fbz) < 1.0e-8
+    @test Wannier.frozen_eigenvalue_residual(model, U_fbz) < 1.0e-8
     tb_raw = TightBindingModel(model, U_fbz; real_space = WignerSeitz())
-    @test Wannier.frozen_eigenvalue_defect(model, tb_raw) < 1.0e-8
+    @test Wannier.frozen_eigenvalue_residual(model, tb_raw) < 1.0e-8
     tb_closed = TightBindingModel(sm, U_ibz; real_space = WignerSeitz(), atol = 1.0e-3)
-    @test Wannier.frozen_eigenvalue_defect(model, tb_closed) < 1.0e-2
-    @test_throws DimensionMismatch Wannier.frozen_eigenvalue_defect(model, U_ibz)
+    @test Wannier.frozen_eigenvalue_residual(model, tb_closed) < 1.0e-2
+    @test_throws DimensionMismatch Wannier.frozen_eigenvalue_residual(model, U_ibz)
     # a random gauge does not keep the frozen states
-    @test Wannier.frozen_eigenvalue_defect(
+    @test Wannier.frozen_eigenvalue_residual(
         model, Wannier.lowdin_orthonormalize(randn(ComplexF64, size(U_fbz)))
     ) > 1.0e-2
     # mesh eigenvalue comparison, invariant to kpoint ordering

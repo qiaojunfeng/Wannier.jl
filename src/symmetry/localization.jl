@@ -476,8 +476,8 @@ end
 """
     reconstruction_residual(U_fbz, U_ibz, sc)
 
-`max_k ‖U(kf) − 𝒦_f[U(ki) Lmat(kf)]‖`: the defect between a full-mesh gauge
-and the reconstruction of an IBZ gauge on the full mesh. It is 0 for
+`max_k ‖U(kf) − 𝒦_f[U(ki) Lmat(kf)]‖`: how far a full-mesh gauge is from
+the reconstruction of an IBZ gauge on the full mesh. It is 0 for
 `U_fbz = reconstruct_gauges(U_ibz, sc)`.
 """
 function reconstruction_residual(
@@ -499,8 +499,8 @@ How far a full-mesh gauge is from the symmetry constraint. `covariance` is
 [`covariance_residual`](@ref) of its IBZ slices (the representatives at
 `sc.ibz2fbz`); `reconstruction` is [`reconstruction_residual`](@ref) against
 the covariant projection of those representatives,
-`max_k ‖U(kf) − 𝒦_f[𝒫U(ki) Lmat(kf)]‖`, the defect between the gauge on the
-star members and the covariant reconstruction of its own representatives.
+`max_k ‖U(kf) − 𝒦_f[𝒫U(ki) Lmat(kf)]‖`, how far the gauge on the star
+members is from the covariant reconstruction of its own representatives.
 Both are 0 for a symmetry-adapted gauge. An ordinary MLWF gauge is
 constrained by neither; when it breaks the symmetry, `reconstruction` is
 usually the larger, since the star members are optimized independently of

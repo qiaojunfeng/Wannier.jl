@@ -90,6 +90,13 @@ package's only solver hierarchy.
   common domain (also the w90 `_tb.dat` stem it is read from and written to)
 - `WS` / `MDRS` — Wigner--Seitz and minimum-distance replica selection,
   exposed as the `WignerSeitz()` and `MinimumDistance()` construction schemes
+- `residual` / `mismatch` — the two diagnostic suffixes. A `residual` says
+  how far one object is from satisfying a constraint or equation, and is 0
+  exactly when it holds (`covariance_residual`, `frozen_eigenvalue_residual`);
+  a `mismatch` compares two independently obtained objects that should agree,
+  symmetric in its two inputs (`eigenvalue_mismatch`,
+  `orbital_reps_mismatch`). Do not coin other words (`defect`, `error`,
+  `deviation`) for either
 - w90 file stems (`mmn`, `amn`, `eig`, `nnkp`, `chk`, `spn`, `uHu`) and
   their IBZ variants (`immn`, `iamn`, `ieig`, `isym`)
 

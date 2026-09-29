@@ -415,7 +415,7 @@ Geometric test of the symmetry of Wannier centers. For every operation
 `g = {W|v}` that acts on Wannier function `n` as a pure permutation up to a
 phase (a single entry of `D(g)` of unit modulus in column `n`, the partner
 `m`), the transformed center `g · r_n` must coincide with `r_m` up to a lattice
-translation. Returns, per Wannier function, the largest such mismatch in Å
+translation. Returns, per Wannier function, the largest such deviation in Å
 over all operations, minimised over lattice images; `NaN` for functions
 that some operation mixes with others (a non-monomial action, for which
 individual centers are not symmetry-related). `centers` are Cartesian (Å),
