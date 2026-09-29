@@ -101,7 +101,7 @@ end
     using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
     prefix = dataset"Ge4Ru4/Ge4Ru4"
     setting = standard_setting(read_win(prefix * ".win"))
-    sm = read_w90_ibz(prefix; orthonormalize_projections = false)
+    sm = read_w90_ibz(prefix)
     U_ibz = WannierIO.read_u_mat(joinpath(dataset"Ge4Ru4/gauges", "sawf_schur_converged_u_ibz.mat")).U
     tb = TightBindingModel(sm, U_ibz; centers = :target)
     @test Wannier.n_wannier(tb) == 40 && Wannier.n_bands(sm) == 80

@@ -48,11 +48,8 @@ readdir(dataset"Ge4Ru4")
 
 The dataset ships only the IBZ files (`.iamn`, `.immn`, `.ieig`, `.isym`), no
 full-mesh ones: everything is reconstructed from the 11 irreducible k-points.
-The paper's benchmark starts from the covariantly projected trial matrix
-*without* an extra Löwdin step, so we turn the reader's default off to
-reproduce its starting point.
 =#
-sm = read_w90_ibz(prefix; orthonormalize_projections = false)
+sm = read_w90_ibz(prefix)
 
 # The full mesh reconstructed from the IBZ files, on which every
 # method is compared.

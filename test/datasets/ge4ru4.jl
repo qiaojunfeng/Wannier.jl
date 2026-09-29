@@ -9,7 +9,7 @@
     reference_dir = dataset"Ge4Ru4/reference"
     gauges_dir = dataset"Ge4Ru4/gauges"
 
-    sm = read_w90_ibz(prefix; orthonormalize_projections = false)
+    sm = read_w90_ibz(prefix)
     model = Wannier.Model(sm)
     orbits = wannier_orbits(sm.constraint.wannier_symmetry)
 
