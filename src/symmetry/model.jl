@@ -286,11 +286,18 @@ covariance_residual(U_ibz::AbstractArray{<:Complex, 3}, sm::SymmetricModel) =
     covariance_residual(U_ibz, sm.constraint)
 
 function Base.show(io::IO, ::MIME"text/plain", sm::SymmetricModel)
-    println(io, "SymmetricModel:")
-    println(io, "  n_bands        =  ", n_bands(sm))
-    println(io, "  n_wannier      =  ", n_wannier(sm))
-    println(io, "  n_kpoints      =  ", n_kpoints(sm), " (IBZ)")
-    print(io, "  kgrid          =  ", join(kgrid(sm), " × "), " (", sm.constraint.nk_fbz, " kpoints)")
+    _show_sections(io, sm.crystal, sm.constraint.kstencil)
+
+    symops = sm.constraint.wannier_symmetry.symops
+    n_antiunitary = count(op -> op.time_reversal, symops)
+    println(io, "Symmetry:")
+    @printf(io, "  n_symops    =  %d", length(symops))
+    n_antiunitary > 0 && @printf(io, " (%d with time reversal)", n_antiunitary)
+    println(io)
+    println(io, repeat("-", 80))
+
+    nkpoints = string(n_kpoints(sm), " in the IBZ of ", sm.constraint.nk_fbz)
+    _show_summary(io, sm, nkpoints)
     return nothing
 end
 

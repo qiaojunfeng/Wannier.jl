@@ -122,3 +122,16 @@ end
         @test all(k -> all(iszero, U_ibz[.!inc_ibz[:, k], :, k]), axes(U_ibz, 3))
     end
 end
+
+@testitem "SymmetricModel display matches Model's" begin
+    using Wannier.Datasets
+    sm = read_w90_ibz(dataset"graphene_sawf/graphene_sawf"; frozen_state_indices = 1:4)
+    shown = sprint(show, MIME"text/plain"(), sm)
+    model_shown = sprint(show, MIME"text/plain"(), Wannier.Model(sm))
+    # the same crystal and full-mesh stencil sections as the reconstructed Model
+    header = first(split(model_shown, "Summary:"))
+    @test startswith(shown, header)
+    @test occursin("Symmetry:\n  n_symops    =  48 (24 with time reversal)", shown)
+    @test occursin("n_kpoints   =  8 in the IBZ of 49", shown)
+    @test endswith(shown, "n_wannier   =  5")
+end

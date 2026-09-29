@@ -241,17 +241,28 @@ const MODEL_ACCESSORS = (
 )
 
 function Base.show(io::IO, ::MIME"text/plain", model::Model)
-    show(io, MIME"text/plain"(), model.crystal)
-    println(io)
-    println(io, repeat("-", 80))
+    _show_sections(io, model.crystal, model.kstencil)
+    _show_summary(io, model, string(n_kpoints(model)))
+    return nothing
+end
 
-    show(io, MIME"text/plain"(), model.kstencil)
-    println(io)
-    println(io, repeat("-", 80))
+# The crystal and the k-space stencil, each followed by a separator; shared by
+# the `text/plain` displays of `Model` and `SymmetricModel`.
+function _show_sections(io::IO, crystal::Crystal, kstencil::KSpaceStencil)
+    for section in (crystal, kstencil)
+        show(io, MIME"text/plain"(), section)
+        println(io)
+        println(io, repeat("-", 80))
+    end
+    return nothing
+end
 
+# The closing summary of the model displays; `nkpoints` is preformatted so
+# that a `SymmetricModel` can report its IBZ and full-mesh counts.
+function _show_summary(io::IO, model, nkpoints::AbstractString)
     println(io, "Summary:")
     @printf(io, "  kgrid       =  %d %d %d\n", kgrid(model)...)
-    @printf(io, "  n_kpoints   =  %d\n", n_kpoints(model))
+    @printf(io, "  n_kpoints   =  %s\n", nkpoints)
     @printf(io, "  n_bvectors  =  %d\n", n_bvectors(model))
     @printf(io, "  n_bands     =  %d\n", n_bands(model))
     @printf(io, "  n_wannier   =  %d", n_wannier(model))
