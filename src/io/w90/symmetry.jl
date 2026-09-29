@@ -50,6 +50,15 @@ to ``10^{-6}`` for 3-fold axes and floors the covariance residual of
 symmetry-adapted gauges. When the `.nnkp` projections cannot be interpreted
 (no projection block, `random` projections, unsupported orbitals) the file's
 matrices are used with a warning. `:isym` always uses the file's matrices.
+
+The initial gauge is the covariant projection of `.iamn`, Löwdin
+orthonormalized unless `orthonormalize_projections = false`; both steps
+preserve covariance. With `false`, `sm.gauges` is generally not semi-unitary,
+so quantities evaluated on it, such as [`spread`](@ref), are meaningless; it
+serves only as a starting point for [`localize`](@ref), whose layouts
+orthonormalize it (and enforce the frozen states) in `initial_parameters`.
+The two settings then give different starting points whenever there are
+frozen states.
 """
 function read_w90_ibz(
         prefix::AbstractString;

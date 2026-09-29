@@ -37,6 +37,10 @@ which case `amn` is not read.
 - orthonormalize_projections: Lowdin orthonormalization after reading `amn` matrices.
     Should be `true` for most cases, since usually the input `amn` matrices are
     not guaranteed to be unitary or semi-unitary. Only applies without `chk`.
+    With `false`, `model.gauges` is the raw `amn` and generally not
+    semi-unitary, so quantities evaluated on it, such as [`spread`](@ref), are
+    meaningless; it serves only as a starting point for [`localize`](@ref),
+    whose layouts orthonormalize it.
 - use_mmn_bvectors: use the b-vectors in `mmn` file instead of regenerating them.
 - kstencil_algorithm: algorithm of [`generate_kspace_stencil`](@ref) when
     `use_mmn_bvectors` is `false`. Default is `FirstOrderKSpaceStencil()`.
