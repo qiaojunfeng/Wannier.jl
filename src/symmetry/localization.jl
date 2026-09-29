@@ -302,7 +302,7 @@ function SymmetryConstraint(
     end
 
     # per-(ibf, ikf) star tables and per-(ibi, iki) pass-0 tables
-    b2b = get_equivalence_mappings(bvecs_frac, symops)
+    b2b = bvector_permutations(bvecs_frac, symops)
     ikb = zeros(Int, nbvecs, nk_ibz)
     Aib = Matrix{Matrix{CT}}(undef, nbvecs, nk_ibz)
     trev_kb = falses(nbvecs, nk_ibz)

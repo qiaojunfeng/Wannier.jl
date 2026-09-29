@@ -175,33 +175,41 @@ end
 """
     $(SIGNATURES)
 
-For each kpoint, store a `equiv[ik, isym]` mapping such that
-`symops[isym] * kpoints[equiv[ik][isym]] = kpoints[ik]`.
+Permutation of the b-vector stencil induced by each symmetry operation:
+`b2b[ib, isym]` is the index `ib′` with
+`symops[isym] * bvectors[ib′] == bvectors[ib]`, where an operation acts on
+reciprocal vectors as `b ↦ Wk * b` (`-Wk * b` if antiunitary), see the
+convention at the top of this file.
+
+Vectors are compared strictly, without reduction modulo reciprocal lattice
+vectors, so `bvectors` must be closed under the point group as plain vectors
+(the b-vector stencil is; a k-point mesh is not).
 
 # Arguments
-- `kpoints`: vector of fractional coordinates.
+- `bvectors`: vector of b-vectors in fractional coordinates.
 - `symops`: vector of symmetry operations.
-"""
-function get_equivalence_mappings(kpoints::AbstractVector, symops::AbstractVector{SymOp})
-    equiv = zeros(Int, length(kpoints), length(symops))
 
-    # kf: final kpoint
-    for (ikf, kf) in enumerate(kpoints)
-        # ki: initial kpoint
-        for (iki, ki) in enumerate(kpoints)
+# Return
+- `b2b`: `n_bvectors × n_symops` matrix of b-vector indices.
+"""
+function bvector_permutations(bvectors::AbstractVector, symops::AbstractVector{SymOp})
+    b2b = zeros(Int, length(bvectors), length(symops))
+
+    # bf: final b-vector
+    for (ibf, bf) in enumerate(bvectors)
+        # bi: initial b-vector
+        for (ibi, bi) in enumerate(bvectors)
             for (is, S) in enumerate(symops)
-                Sk = rotate_kpoint(ki, S)
-                # Compare strictly without periodicity
-                if isapprox(Sk, kf)
-                    equiv[ikf, is] = iki
+                if isapprox(rotate_kpoint(bi, S), bf)
+                    b2b[ibf, is] = ibi
                 end
             end
         end
     end
-    if any(iszero, equiv)
-        error("Some kpoints do not have equivalent mappings under all symmetry operations")
+    if any(iszero, b2b)
+        error("Some b-vectors are not mapped onto the stencil by every symmetry operation")
     end
-    return equiv
+    return b2b
 end
 
 """
@@ -834,8 +842,8 @@ function reconstruct_overlaps(
     ikisym2ih = WannierIO.build_mapping_ik_isym(
         littlegroup_reps; nkpts_ibz = length(kpoints_ibz), n_symops = length(symops)
     )
-    # Get mapping between equivalent b vectors
-    b2b = get_equivalence_mappings(bvectors, symops)
+    # permutation of the b-vector stencil under each operation
+    b2b = bvector_permutations(bvectors, symops)
 
     for (ikf, kf) in enumerate(kpoints_fbz)
         # isym: from ki to kf

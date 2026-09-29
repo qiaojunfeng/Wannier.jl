@@ -148,7 +148,7 @@ end
     @test isapprox(Af, ref; atol = 1.0e-10)
 end
 
-@testitem "get_equivalence_mappings" begin
+@testitem "bvector_permutations" begin
     using WannierIO, Wannier.Datasets
     using DelimitedFiles
 
@@ -159,9 +159,9 @@ end
     )
     bvecs = get_bvectors(kstencil; fractional = true)
 
-    equiv = Wannier.get_equivalence_mappings(bvecs, symops)
+    b2b = Wannier.bvector_permutations(bvecs, symops)
     ref = readdlm(dataset"Si2_hse/outputs/test/b_equivalence.txt", ' ', Int)
-    @test equiv == ref
+    @test b2b == ref
 end
 
 @testitem "compose_symops" begin
