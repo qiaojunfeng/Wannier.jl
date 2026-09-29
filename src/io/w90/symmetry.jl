@@ -101,7 +101,7 @@ function read_w90_ibz(
     # the stencil. Its headers name only the IBZ representative of k + b, which
     # does not identify b, so the order cannot be recovered from them: check it.
     immn = read_mmn("$prefix.immn")
-    immn.kpb_k == constraint.ikb || error(
+    immn.kpb_k == constraint.neighbor_stars.ikb || error(
         "$prefix.immn does not list the neighbors in the b-vector order of $prefix.nnkp " *
             "at its first kpoint"
     )
@@ -123,7 +123,7 @@ function read_w90_ibz(
     )
 
     return SymmetricModel(
-        Crystal(win["unit_cell_cart"], win["atoms_frac"]),
+        Crystal(win["unit_cell_cart"], win["atoms_frac"]), neighbors.kstencil,
         immn.M, projections_ibz, eigenvalues_ibz, frozen, included, constraint,
     )
 end

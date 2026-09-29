@@ -191,7 +191,7 @@ orbitals checks it before any `.amn` is computed, from the analytic orbital
 representation of the candidates:
 =#
 sm = build(6, "t2g")
-candidate_report = feasibility_report(sm.constraint.neighbors, read_isym(prefix(6, "t2g") * ".isym"), projections, real_lattice(sm))
+candidate_report = feasibility_report(sm, read_isym(prefix(6, "t2g") * ".isym"), projections)
 isfeasible(candidate_report)
 
 # The same test on the shipped IBZ files of both targets and meshes, with

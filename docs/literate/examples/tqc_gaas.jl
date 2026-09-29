@@ -345,7 +345,7 @@ bond_orbitals = [
 println(maximal_kpoint_irreps(bond_orbitals, setting))
 println("valence bands: ", bands)
 sm_4c = results[(4, "4c")].sm
-isfeasible(feasibility_report(sm_4c.constraint.neighbors, read_isym(joinpath(root, "k4", "4c", "GaAs.isym")), bond_orbitals, lattice))
+isfeasible(feasibility_report(sm_4c, read_isym(joinpath(root, "k4", "4c", "GaAs.isym")), bond_orbitals))
 
 #=
 ## Figure

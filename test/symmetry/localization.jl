@@ -19,8 +19,8 @@
     @test sc.wannier_symmetry.symops == isym.symops
 
     # stars partition the FBZ mesh
-    @test sort(vcat(sc.stars...)) == 1:sc.nk_fbz
-    @test all(iki -> sc.fbz2ibz[sc.ibz2fbz[iki]][1] == iki, 1:sc.nk_ibz)
+    @test sort(vcat(sc.kpoint_stars.members...)) == 1:sc.nk_fbz
+    @test all(iki -> sc.kpoint_stars.fbz2ibz[sc.kpoint_stars.ibz2fbz[iki]][1] == iki, 1:sc.nk_ibz)
 
     # table-driven gauge reconstruction reproduces the symop-driven one
     Rs = Wannier.orbital_translations(isym.symops, isym.orbital_reps, centers)
@@ -79,9 +79,9 @@ end
     @test abs(ip(Y, PX) - ip(PY, X)) < 1.0e-10
 
     # covariant gauges carry no weight on symmetry-broken bands
-    @test any(iki -> !all(sc.covariant_bands[iki]), 1:sc.nk_ibz)  # Si2_hse has some
+    @test any(iki -> !all(sc.projector.covariant_bands[iki]), 1:sc.nk_ibz)  # Si2_hse has some
     for iki in 1:sc.nk_ibz
-        @test norm(PX[.!sc.covariant_bands[iki], :, iki]) < 1.0e-8
+        @test norm(PX[.!sc.projector.covariant_bands[iki], :, iki]) < 1.0e-8
     end
 end
 
@@ -273,17 +273,17 @@ end
     # M̃(kf, bf) = phase · K_f[L† M̃_i R] versus the full-mesh product
     U_ibz = Wannier.finalize_result(sm, prob2.layout, x)
     U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
-    ikf = sc.stars[2][end]   # a star member away from its IBZ representative
-    iki = sc.fbz2ibz[ikf][1]
+    ikf = sc.kpoint_stars.members[2][end]   # a star member away from its IBZ representative
+    iki = sc.kpoint_stars.fbz2ibz[ikf][1]
     for ibf in 1:sc.nbvecs
         ikpb = neighbors.kpb_k[ibf, ikf]
         Mt_direct = U_fbz[:, :, ikf]' * Mf[:, :, ibf, ikf] * U_fbz[:, :, ikpb]
-        ibi = sc.ibi_of[ibf, ikf]
-        ikb = sc.ikb[ibi, iki]
-        Ukb = Wannier._kconj(U_ibz[:, :, ikb] * sc.Aib[ibi, iki], sc.trev_kb[ibi, iki])
+        ibi = sc.neighbor_stars.ibi_of[ibf, ikf]
+        ikb = sc.neighbor_stars.ikb[ibi, iki]
+        Ukb = Wannier._kconj(U_ibz[:, :, ikb] * sc.neighbor_star_reps.Aib[ibi, iki], sc.neighbor_star_reps.trev_kb[ibi, iki])
         Mt_i = U_ibz[:, :, iki]' * mmn_i.M[:, :, ibi, iki] * Ukb
-        Mt_trans = sc.phase[ibf, ikf] .*
-            Wannier._kconj(Matrix(sc.Lmat[ikf])' * Mt_i * Matrix(sc.Rmat[ibf, ikf]), sc.trev_f[ikf])
+        Mt_trans = sc.neighbor_star_reps.phase[ibf, ikf] .*
+            Wannier._kconj(Matrix(sc.kpoint_star_reps.Lmat[ikf])' * Mt_i * Matrix(sc.neighbor_star_reps.Rmat[ibf, ikf]), sc.kpoint_star_reps.trev[ikf])
         @test norm(Mt_trans - Mt_direct) < 1.0e-5
     end
 end
@@ -304,13 +304,13 @@ end
     # table consistency: minus_b is the −b involution, ikpb_fbz points at ki+bi,
     # and the dagger member star-maps to the pass-0 IBZ point kb
     bvecs = get_bvectors(neighbors; fractional = true)
-    @test all(ib -> Wannier.isequivalent(bvecs[sc.minus_b[ib]], -bvecs[ib]), 1:sc.nbvecs)
-    @test sc.minus_b[sc.minus_b] == 1:sc.nbvecs
+    @test all(ib -> Wannier.isequivalent(bvecs[sc.neighbor_stars.minus_b[ib]], -bvecs[ib]), 1:sc.nbvecs)
+    @test sc.neighbor_stars.minus_b[sc.neighbor_stars.minus_b] == 1:sc.nbvecs
     for iki in 1:sc.nk_ibz, ibi in 1:sc.nbvecs
         @test Wannier.isequivalent(
-            neighbors.kpoints[sc.ikpb_fbz[ibi, iki]], isym.kpoints_ibz[iki] + bvecs[ibi]
+            neighbors.kpoints[sc.neighbor_stars.ikpb_fbz[ibi, iki]], isym.kpoints_ibz[iki] + bvecs[ibi]
         )
-        @test sc.fbz2ibz[sc.ikpb_fbz[ibi, iki]][1] == sc.ikb[ibi, iki]
+        @test sc.kpoint_stars.fbz2ibz[sc.neighbor_stars.ikpb_fbz[ibi, iki]][1] == sc.neighbor_stars.ikb[ibi, iki]
     end
 
     # partner-transport identity at a covariant gauge: with p = P(q) the
@@ -329,21 +329,21 @@ end
     nw, nbv, nki = sc.nwann, sc.nbvecs, sc.nk_ibz
     Mt = zeros(ComplexF64, nw, nw, nbv, nki)
     for iki in 1:nki, ibi in 1:nbv
-        kb = sc.ikb[ibi, iki]
-        Ukb = Wannier._kconj(U_i[:, :, kb] * sc.Aib[ibi, iki], sc.trev_kb[ibi, iki])
+        kb = sc.neighbor_stars.ikb[ibi, iki]
+        Ukb = Wannier._kconj(U_i[:, :, kb] * sc.neighbor_star_reps.Aib[ibi, iki], sc.neighbor_star_reps.trev_kb[ibi, iki])
         Mt[:, :, ibi, iki] = U_i[:, :, iki]' * mmn_i.M[:, :, ibi, iki] * Ukb
     end
-    partner(iki, ibi) = (sc.ikb[ibi, iki], sc.ibi_of[sc.minus_b[ibi], sc.ikpb_fbz[ibi, iki]])
+    partner(iki, ibi) = (sc.neighbor_stars.ikb[ibi, iki], sc.neighbor_stars.ibi_of[sc.neighbor_stars.minus_b[ibi], sc.neighbor_stars.ikpb_fbz[ibi, iki]])
     n2cycle = 0
     for iki in 1:nki, ibi in 1:nbv
         kb, ibi2 = partner(iki, ibi)
         partner(kb, ibi2) == (iki, ibi) || continue  # 2-cycle pairs only
         global n2cycle += 1
-        ikpb = sc.ikpb_fbz[ibi, iki]
-        ib2 = sc.minus_b[ibi]
-        pred = conj(sc.phase[ib2, ikpb]) .* Wannier._kconj(
-            Matrix(sc.Rmat[ib2, ikpb])' * Mt[:, :, ibi2, kb]' * Matrix(sc.Lmat[ikpb]),
-            sc.trev_f[ikpb],
+        ikpb = sc.neighbor_stars.ikpb_fbz[ibi, iki]
+        ib2 = sc.neighbor_stars.minus_b[ibi]
+        pred = conj(sc.neighbor_star_reps.phase[ib2, ikpb]) .* Wannier._kconj(
+            Matrix(sc.neighbor_star_reps.Rmat[ib2, ikpb])' * Mt[:, :, ibi2, kb]' * Matrix(sc.kpoint_star_reps.Lmat[ikpb]),
+            sc.kpoint_star_reps.trev[ikpb],
         )
         @test norm(pred - Mt[:, :, ibi, iki]) < 1.0e-4
     end
@@ -368,7 +368,7 @@ end
     win = read_win(dataset"Si2_hse/Si2.win")
     Ef = Wannier.reconstruct_eigenvalues(Ei, sc)
     frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
-    frozen_ibz = frozen[:, sc.ibz2fbz]
+    frozen_ibz = frozen[:, sc.kpoint_stars.ibz2fbz]
 
     sb = Wannier.schur_basis(sc, frozen_ibz)
     # parameter reduction and feasibility (schur_basis errors when infeasible);
@@ -418,7 +418,7 @@ end
     end
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
-    ws2 = Wannier.IBZFactorizedWorkspace(frozen[:, sc.ibz2fbz], sc)
+    ws2 = Wannier.IBZFactorizedWorkspace(frozen[:, sc.kpoint_stars.ibz2fbz], sc)
     fg! = function (F, G, x)
         Wannier.assemble_gauge!(ws2.U_ibz, sb, x)
         Ω = Wannier._fg_transport_core!(F, G === nothing ? nothing : ws2.G_ibz, mmn_i.M, sc, ws2)
@@ -443,8 +443,8 @@ end
 
     # A broken antiunitary action must fail at construction, not silently
     # enable a coset average that invalidates the gauge constraints.
-    iki = findfirst(entries -> any(e -> e[3], entries), sc.projector)
-    for (d, _, trev) in sc.projector[iki]
+    iki = findfirst(entries -> any(e -> e[3], entries), sc.projector.entries)
+    for (d, _, trev) in sc.projector.entries[iki]
         trev && (d .*= 0.5)
     end
     @test_throws r"corepresentation classification failed at IBZ kpoint" Wannier.schur_basis(sc, frozen_ibz)
@@ -532,11 +532,11 @@ end
     # energy-based masking can only extend the d-norm-based mask, and it
     # masks whole degenerate clusters
     for iki in 1:sc.nk_ibz
-        @test all(sc.covariant_bands[iki] .<= sc0.covariant_bands[iki])
+        @test all(sc.projector.covariant_bands[iki] .<= sc0.projector.covariant_bands[iki])
         E = Ei[:, iki]
         for n in 1:(sc.nbands - 1)
             if E[n + 1] - E[n] <= 1.0e-4
-                @test sc.covariant_bands[iki][n] == sc.covariant_bands[iki][n + 1]
+                @test sc.projector.covariant_bands[iki][n] == sc.projector.covariant_bands[iki][n + 1]
             end
         end
     end
@@ -546,7 +546,7 @@ end
     win = read_win(dataset"Si2_hse/Si2.win")
     Ef = Wannier.reconstruct_eigenvalues(Ei, sc)
     frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
-    ws2 = Wannier.IBZFactorizedWorkspace(frozen[:, sc.ibz2fbz], sc)
+    ws2 = Wannier.IBZFactorizedWorkspace(frozen[:, sc.kpoint_stars.ibz2fbz], sc)
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     U0 = Wannier.project_covariant(Wannier.lowdin_orthonormalize(Ai), sc)
     fb = Wannier.symmetry_breaking_force!(mmn_i.M, sc, U0, ws2)
@@ -624,8 +624,8 @@ end
     Wannier.normalize_diagonal_littlegroup_reps!(isym_raw.littlegroup_reps)
     sc_raw = Wannier.SymmetryConstraint(neighbors, isym_raw, centers)
     sc = Wannier.SymmetryConstraint(neighbors, isym, centers)
-    @test sc.covariant_bands == sc_raw.covariant_bands
-    @test any(iki -> !all(sc.covariant_bands[iki]), 1:sc.nk_ibz)
+    @test sc.projector.covariant_bands == sc_raw.projector.covariant_bands
+    @test any(iki -> !all(sc.projector.covariant_bands[iki]), 1:sc.nk_ibz)
 
     # cleaning lowers the data-noise floors by ~100x (Si2_hse raw d noise is
     # ~1e-5): projector idempotence and the covariance residual of the
@@ -670,7 +670,7 @@ end
     @test Wannier.n_bands(sm) == Wannier.n_bands(model)
     @test Wannier.n_wannier(sm) == Wannier.n_wannier(model)
     @test Wannier.n_kpoints(sm) == sc.nk_ibz
-    @test Wannier.kpoints(sm) == neighbors.kpoints[sc.ibz2fbz]
+    @test Wannier.kpoints(sm) == neighbors.kpoints[sc.kpoint_stars.ibz2fbz]
     @test Wannier.kgrid(sm) == Wannier.kgrid(model)
     @test !applicable(Wannier.kpb_k, sm)
     @test default_layout(sm, Variance()) isa SchurLayout
@@ -708,7 +708,7 @@ end
     @test_throws DimensionMismatch Wannier.reconstruction_residual(U_ibz, U_fbz, sc)
     report = Wannier.feasibility_report(sm)
     @test Wannier.isfeasible(report)
-    @test report.kpoints_ibz == Wannier.kpoints(model)[sc.ibz2fbz]
+    @test report.kpoints_ibz == Wannier.kpoints(model)[sc.kpoint_stars.ibz2fbz]
 
     # frozen states survive in the SAWF subspace, through the gauge and through
     # the interpolation models built from it
@@ -796,20 +796,24 @@ end
     win = read_win(dataset"Si2_hse/Si2.win")
     frozen = first(Wannier.disentanglement_states(Ei; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     crystal = Crystal(win["unit_cell_cart"], win["atoms_frac"])
-    sm = SymmetricModel(crystal, Mi, Ai, Ei, frozen, trues(size(frozen)), sc)
-    @test sc.neighbors === neighbors
+    sm = SymmetricModel(crystal, neighbors.kstencil, Mi, Ai, Ei, frozen, trues(size(frozen)), sc)
+    @test sm.kstencil === neighbors.kstencil
+    @test sc.kpoint_stars.kpoints_fbz == neighbors.kpoints
 
     # the full-mesh model and its restriction to the IBZ
     model = Wannier.Model(sm)
     @test Wannier.n_kpoints(model) == sc.nk_fbz
     @test model.overlaps ≈ Wannier.reconstruct_overlaps(Mi, sc)
     @test model.gauges ≈ Wannier.reconstruct_gauges(Ai, sc)
-    @test all(model.frozen_states[:, ikf] == frozen[:, first(sc.fbz2ibz[ikf])] for ikf in 1:sc.nk_fbz)
+    @test all(model.frozen_states[:, ikf] == frozen[:, first(sc.kpoint_stars.fbz2ibz[ikf])] for ikf in 1:sc.nk_fbz)
     back = SymmetricModel(model, sc)
     for f in (:overlaps, :gauges, :eigenvalues, :frozen_states, :included_states, :kpoints)
         @test getfield(back, f) ≈ getfield(sm, f)
     end
-    @test_throws DimensionMismatch SymmetricModel(crystal, Mi, Ai, Ei[:, 1:(end - 1)], frozen, trues(size(frozen)), sc)
+    @test_throws DimensionMismatch SymmetricModel(crystal, neighbors.kstencil, Mi, Ai, Ei[:, 1:(end - 1)], frozen, trues(size(frozen)), sc)
+    # a stencil the constraint was not built on is refused
+    other = KSpaceStencil(reciprocal_lattice(neighbors), kgrid(neighbors), neighbors.kstencil.bvectors[end:-1:1], neighbors.kstencil.bweights)
+    @test_throws ArgumentError SymmetricModel(crystal, other, Mi, Ai, Ei, frozen, trues(size(frozen)), sc)
 
     # the IBZ spread is the full-mesh spread of the reconstructed gauge, up to
     # the representation noise of the isym data (as for the objective, cf.
@@ -837,7 +841,7 @@ end
     )
 
     # disentanglement states selected on the IBZ
-    sm2 = SymmetricModel(crystal, Mi, Ai, Ei, falses(size(frozen)), trues(size(frozen)), sc)
+    sm2 = SymmetricModel(crystal, neighbors.kstencil, Mi, Ai, Ei, falses(size(frozen)), trues(size(frozen)), sc)
     Wannier.set_disentanglement_states!(sm2; dis_froz_max = get(win, "dis_froz_max", -Inf))
     @test sm2.frozen_states == frozen
 end

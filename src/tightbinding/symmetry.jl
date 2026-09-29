@@ -255,6 +255,7 @@ function SymmetricModel(tb::TightBindingModel, data::NamedTuple)
     A_ibz = lowdin_orthonormalize(project_covariant(data.A_ibz, sc))
     frozen = falses(size(data.eig_ibz))
     return SymmetricModel(
-        tb.crystal, data.M_ibz, A_ibz, data.eig_ibz, frozen, trues(size(frozen)), sc
+        tb.crystal, data.neighbors.kstencil, data.M_ibz, A_ibz, data.eig_ibz, frozen,
+        trues(size(frozen)), sc,
     )
 end

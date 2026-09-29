@@ -161,7 +161,7 @@ mesh (a few seconds):
 =#
 sm4 = build(4, "s_pperp")
 isym4 = isym(4)
-count(p -> isfeasible(feasibility_report(sm4.constraint.neighbors, isym4, p, real_lattice(sm4))), options)
+count(p -> isfeasible(feasibility_report(sm4, isym4, p)), options)
 
 # and so do the four shipped interfaces, with their `.amn`, on both meshes:
 feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)

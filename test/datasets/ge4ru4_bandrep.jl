@@ -81,7 +81,7 @@ end
 
     # every chemical candidate is pointwise feasible before any .amn
     sm = build(4, "s_pperp")
-    @test all(o -> isfeasible(feasibility_report(sm.constraint.neighbors, isym(4), o, real_lattice(sm))), chemical)
+    @test all(o -> isfeasible(feasibility_report(sm, isym(4), o)), chemical)
     for i in axes(feasibility, 1)
         @test isfeasible(feasibility_report(build(Int(feasibility[i, 1]), String(feasibility[i, 2])))) == (string(feasibility[i, 4]) == "true")
     end

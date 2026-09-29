@@ -105,7 +105,7 @@ end
     # candidate feasibility from the .isym alone, before any .amn
     sm = build(6, "t2g")
     projections = read_nnkp(prefix(6, "t2g") * ".nnkp").projections
-    @test isfeasible(feasibility_report(sm.constraint.neighbors, read_isym(prefix(6, "t2g") * ".isym"), projections, real_lattice(sm)))
+    @test isfeasible(feasibility_report(sm, read_isym(prefix(6, "t2g") * ".isym"), projections))
 
     for i in axes(spreads, 1)
         mesh, target = Int(spreads[i, 1]), String(spreads[i, 2])

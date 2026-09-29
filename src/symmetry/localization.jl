@@ -35,15 +35,129 @@ export reconstruct_gauges, extract_ibz_gauges, project_covariant
 # whose group average is exactly `project_covariant!`.
 # -----------------------------------------------------------------------------
 
+# `SymmetryConstraint` is assembled from components, each depending only on
+# those before it: the Wannier-basis symmetry (no k), the star geometry of the
+# kpoints and of the neighbor pairs (k, k + b) (index maps only, no Wannier
+# basis), then the representation matrices at the IBZ kpoints (the little-group
+# projector), at the star members kf and at the star members (kf, bf). The
+# star reps are the orbital transports 𝓛 (`Lmat`) and 𝓡 (`Rmat`) of the SM.
+
+"""
+Stars of the kpoints: the map between the full-mesh kpoints `kpoints_fbz` and
+the IBZ kpoints. Index maps only; the matrices that carry a gauge along a star
+are the [`KpointStarReps`](@ref).
+"""
+struct KpointStars{T <: Real}
+    # the full-mesh kpoints, the index space of `fbz2ibz` and `members`
+    kpoints_fbz::Vector{Vec3{T}}
+    # ikf -> (iki, isym) with kf = g₀(kf) ki, g₀(kf) = symops[isym]
+    fbz2ibz::Vector{Tuple{Int, Int}}
+    # iki -> ikf with kpoints_fbz[ikf] == kpoints_ibz[iki] (identity map member)
+    ibz2fbz::Vector{Int}
+    # iki -> all star members ikf
+    members::Vector{Vector{Int}}
+end
+
+"""
+Stars of the neighbor pairs (k, k + b): for every full-mesh pair (kf, bf) its
+IBZ representative (ki, bi), and for every IBZ pair the IBZ point kb whose
+star reaches ki + bi. Index maps only, in the b order of `kstencil`; the
+matrices are the [`NeighborStarReps`](@ref). The IBZ counterpart of the
+`kpb_k`/`kpb_G` tables of [`KpointNeighbors`](@ref).
+"""
+struct NeighborStars{T <: Real}
+    # the stencil whose b order every table follows
+    kstencil::KSpaceStencil{T}
+    # per (ibf, ikf): the b index at the IBZ source, bi = g₀(kf)⁻¹ bf
+    ibi_of::Matrix{Int}
+    # Pass-0 tables, per (ibi, iki): the IBZ point kb whose star member is
+    # ki + bi, U(ki+bi) = 𝒦_ib[U(kb) · Aib]
+    ikb::Matrix{Int}
+    # Hermiticity-pair tables for the pass-0 halving of `_fg_transport_core!`:
+    # `ikpb_fbz[ibi, iki]` is the FBZ index of ki + bi (the base point of the
+    # dagger member (ki+bi, −bi) of the pair (ki, bi)), and `minus_b[ib]` the
+    # index of −b[ib] in the global b shell. The induced partner map
+    # P(iki, ibi) = (ikb[ibi, iki], ibi_of[minus_b[ibi], ikpb_fbz[ibi, iki]])
+    # is generally *not* an involution (P² can land on a little-group-related
+    # b at ki); `_fg_transport_core!` derives only the 2-cycle pairs of P and needs
+    # the dagger member to star-map to the stored kb (asserted at build time).
+    ikpb_fbz::Matrix{Int}
+    minus_b::Vector{Int}
+end
+
+"""
+The covariance projector ``𝒫`` at the IBZ kpoints: the little-group
+representations and the band mask it averages with, and the fixed number of
+averages it applies ([`project_covariant!`](@ref)).
+"""
+struct CovarianceProjector{T <: Real}
+    # per IBZ kpoint: (d̂(ĥ), A(ĥ, ki), trev(ĥ)) for ĥ ∈ G_ki, with d̂ the
+    # little-group matrix masked on symmetry-broken bands. Stored sparse: d̂ is
+    # block-diagonal over degenerate multiplets and A is block monomial, so the
+    # group average costs O(nnz) instead of dense GEMMs.
+    entries::Vector{Vector{Tuple{SparseMatrixCSC{Complex{T}, Int}, SparseMatrixCSC{Complex{T}, Int}, Bool}}}
+    # Bands whose symmetry partners are fully inside the window (per IBZ kpoint).
+    # A covariant gauge cannot carry weight on the others (their little-group
+    # rows/columns are truncated), so the projector masks them out.
+    covariant_bands::Vector{BitVector}
+    # Number of [`group_average!`](@ref) iterations the projector applies. Fixed at build
+    # time (probed to stagnation on a test vector) so that 𝒫 is *exactly*
+    # linear — an input-dependent iteration count would make the objective
+    # composition Ω∘expand∘𝒫 only approximately differentiable.
+    iterations::Int
+end
+
+"""
+Representations of the star operations at the full-mesh kpoints: the
+phase-dressed orbital representation that carries a gauge from its IBZ
+representative, U(kf) = 𝒦_f[U(ki) · Lmat[ikf]] (C2).
+"""
+struct KpointStarReps{T <: Real}
+    # Block monomial (permutation of site blocks × small dense blocks), hence
+    # stored sparse; same for the transports `Rmat` of `NeighborStarReps`.
+    Lmat::Vector{SparseMatrixCSC{Complex{T}, Int}}
+    # the conjugation flag 𝒦_f of each star member
+    trev::BitVector
+end
+
+"""
+Representations of the star operations at the full-mesh neighbor pairs: the
+matrices that carry the overlaps and the Wannier-gauge overlaps M̃ along the
+[`NeighborStars`](@ref).
+"""
+struct NeighborStarReps{T <: Real}
+    # Pass-0 tables, per (ibi, iki): U(ki+bi) = 𝒦_ib[U(kb) · Aib]. `trev_kb`
+    # is the conjugation flag of *this* table, i.e. of the operation carrying
+    # the IBZ point kb to ki + bi.
+    Aib::Matrix{Matrix{Complex{T}}}
+    trev_kb::BitMatrix
+    # Per (ibf, ikf): the unfolding phase (± sign of compose_symops folded
+    # in), the orbital transport R, and the band-space d(ĥ, kb), stored
+    # already conjugated when it passes through an antiunitary operation
+    # (needed to reconstruct full M^{(kf,bf)}; IBZ-factorized evaluation
+    # itself only needs R)
+    phase::Matrix{Complex{T}}
+    Rmat::Matrix{SparseMatrixCSC{Complex{T}, Int}}
+    dmat::Matrix{Matrix{Complex{T}}}
+end
+
 """
 Precomputed symmetry tables for IBZ-constrained localization.
 
 Built once by the `SymmetryConstraint(neighbors, isym, centers)` constructor
-below; consumed by the full-mesh/transport
-objective evaluations and by [`project_covariant!`](@ref). All matrices are
-`n_wann × n_wann` orbital-space transports; band-dimension objects (the
-little-group `d` matrices) are stored per (IBZ kpoint, little-group element)
-for the projector, and per (FBZ kpoint, b-vector) for the transport-path seeds.
+below; consumed by the full-mesh/transport objective evaluations and by
+[`project_covariant!`](@ref). The components, each depending only on those
+before it:
+- `wannier_symmetry`: the [`WannierSymmetry`](@ref) of the Wannier basis, no k;
+- `kpoint_stars`, `neighbor_stars`: the star geometry of the kpoints and of
+  the neighbor pairs (k, k + b), index maps only;
+- `projector`: the [`CovarianceProjector`](@ref), the little-group
+  representations at the IBZ kpoints;
+- `kpoint_star_reps`, `neighbor_star_reps`: the representations of the star
+  operations at the full-mesh kpoints and neighbor pairs.
+All orbital-space matrices are `n_wann × n_wann`; the band-space little-group
+`d` matrices are stored per (IBZ kpoint, little-group element) for the
+projector, and per (FBZ kpoint, b-vector) for the transport-path seeds.
 """
 struct SymmetryConstraint{T <: Real}
     nk_fbz::Int
@@ -55,70 +169,11 @@ struct SymmetryConstraint{T <: Real}
     # Wannier-basis symmetry shared with real-space interpolation. Everything
     # below this field is specific to IBZ-constrained localization.
     wannier_symmetry::WannierSymmetry{T}
-
-    # ikf -> (iki, isym) with kf = g₀(kf) ki, g₀(kf) = symops[isym]
-    fbz2ibz::Vector{Tuple{Int, Int}}
-    # iki -> ikf with kpoints_fbz[ikf] == kpoints_ibz[iki] (identity map member)
-    ibz2fbz::Vector{Int}
-    # iki -> all star members ikf
-    stars::Vector{Vector{Int}}
-
-    # Projector data, per IBZ kpoint: (d̂(ĥ), A(ĥ, ki), trev(ĥ)) for ĥ ∈ G_ki,
-    # with d̂ the little-group matrix masked on symmetry-broken bands. Stored
-    # sparse: d̂ is block-diagonal over degenerate multiplets and A is block
-    # monomial, so the group average costs O(nnz) instead of dense GEMMs.
-    projector::Vector{Vector{Tuple{SparseMatrixCSC{Complex{T}, Int}, SparseMatrixCSC{Complex{T}, Int}, Bool}}}
-    # Bands whose symmetry partners are fully inside the window (per IBZ kpoint).
-    # A covariant gauge cannot carry weight on the others (their little-group
-    # rows/columns are truncated), so the projector masks them out.
-    covariant_bands::Vector{BitVector}
-    # Number of [`group_average!`](@ref) iterations the projector applies. Fixed at build
-    # time (probed to stagnation on a test vector) so that 𝒫 is *exactly*
-    # linear — an input-dependent iteration count would make the objective
-    # composition Ω∘expand∘𝒫 only approximately differentiable.
-    projector_iterations::Int
-
-    # Gauge expansion (C2), per FBZ kpoint: U(kf) = 𝒦_f[U(ki) · Lmat[ikf]].
-    # Block monomial (permutation of site blocks × small dense blocks), hence
-    # stored sparse; same for the transport-path transports Rmat below.
-    Lmat::Vector{SparseMatrixCSC{Complex{T}, Int}}
-    trev_f::BitVector
-
-    # Pass-0 tables, per (ibi, iki): U(ki+bi) = 𝒦_ib[U(kb) · Aib], kb IBZ point.
-    # `trev_kb[ibi, iki]` is the conjugation flag of *this* table, i.e. of the
-    # operation carrying the IBZ point kb to ki + bi.
-    ikb::Matrix{Int}
-    Aib::Matrix{Matrix{Complex{T}}}
-    trev_kb::BitMatrix
-
-    # Hermiticity-pair tables for the pass-0 halving of `_fg_transport_core!`:
-    # `ikpb_fbz[ibi, iki]` is the FBZ index of ki + bi (the base point of the
-    # dagger member (ki+bi, −bi) of the pair (ki, bi)), and `minus_b[ib]` the
-    # index of −b[ib] in the global b shell. The induced partner map
-    # P(iki, ibi) = (ikb[ibi, iki], ibi_of[minus_b[ibi], ikpb_fbz[ibi, iki]])
-    # is generally *not* an involution (P² can land on a little-group-related
-    # b at ki); `_fg_transport_core!` derives only the 2-cycle pairs of P and needs
-    # the dagger member to star-map to the stored kb (asserted at build time).
-    ikpb_fbz::Matrix{Int}
-    minus_b::Vector{Int}
-
-    # Transport-path star tables, per (ibf, ikf): b index at the IBZ source, the
-    # unfolding phase (± sign of compose_symops folded in), the orbital
-    # transport R, and the band-space d(ĥ, kb), stored already conjugated when
-    # it passes through an antiunitary operation (needed to reconstruct full
-    # M^{(kf,bf)}; IBZ-factorized evaluation itself only needs R)
-    ibi_of::Matrix{Int}
-    phase::Matrix{Complex{T}}
-    Rmat::Matrix{SparseMatrixCSC{Complex{T}, Int}}
-    dmat::Matrix{Matrix{Complex{T}}}
-
-    # Global b shell (identical ordering at every kpoint; checked at build)
-    bvec_cart::Vector{Vec3{T}}
-    bweights::Vector{T}
-
-    # The full-mesh neighbors these tables index: its kpoints are the FBZ kpoints
-    # (`fbz2ibz` and `ibz2fbz` index them) and its b order is the global b order.
-    neighbors::KpointNeighbors{T}
+    kpoint_stars::KpointStars{T}
+    neighbor_stars::NeighborStars{T}
+    projector::CovarianceProjector{T}
+    kpoint_star_reps::KpointStarReps{T}
+    neighbor_star_reps::NeighborStarReps{T}
 end
 
 _kconj(A::AbstractArray, trev::Bool) = trev ? conj.(A) : A
@@ -190,9 +245,6 @@ function SymmetryConstraint(
     # every kpoint.
     bvecs_frac = get_bvectors(neighbors; fractional = true)
     nbvecs = length(bvecs_frac)
-    recip = reciprocal_lattice(neighbors)
-    bvec_cart = [Vec3{T}(recip * b) for b in bvecs_frac]
-    bweights = Vector{T}(neighbors.kstencil.bweights)
 
     # stars and IBZ representatives inside the FBZ mesh
     stars = [Int[] for _ in 1:nk_ibz]
@@ -375,13 +427,11 @@ function SymmetryConstraint(
     return SymmetryConstraint{T}(
         nk_fbz, nk_ibz, nbvecs, nwann, nbands,
         wannier_symmetry,
-        fbz2ibz, ibz2fbz, stars,
-        projector, covariant_bands, projector_iterations,
-        Lmat, trev_f,
-        ikb, Aib, trev_kb,
-        ikpb_fbz, minus_b,
-        ibi_of, phase, Rmat, dmat,
-        bvec_cart, bweights, neighbors,
+        KpointStars{T}(kpts_fbz, fbz2ibz, ibz2fbz, stars),
+        NeighborStars{T}(neighbors.kstencil, ibi_of, ikb, ikpb_fbz, minus_b),
+        CovarianceProjector{T}(projector, covariant_bands, projector_iterations),
+        KpointStarReps{T}(Lmat, trev_f),
+        NeighborStarReps{T}(Aib, trev_kb, phase, Rmat, dmat),
     )
 end
 
@@ -425,17 +475,17 @@ end
 
 One little-group average of an IBZ gauge,
 `U(ki) ← (1/|G_ki|) Σ_g d(g) 𝒦_g[U(ki) A(g)]` over the entries of
-`sc.projector`. Overwrites `U_ibz`; [`project_covariant!`](@ref) applies it a
+`sc.projector.entries`. Overwrites `U_ibz`; [`project_covariant!`](@ref) applies it a
 fixed number of times.
 """
 group_average!(U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint) =
-    _group_average_entries!(U_ibz, sc.projector, sc.nk_ibz)
+    _group_average_entries!(U_ibz, sc.projector.entries, sc.nk_ibz)
 
 """
     $(SIGNATURES)
 
 Covariance projector ``𝒫``: mask the symmetry-broken bands, then apply
-[`group_average!`](@ref) a *fixed* number of times (`sc.projector_iterations`,
+[`group_average!`](@ref) a *fixed* number of times (`sc.projector.iterations`,
 probed at build time). Idempotent (to the numerical quality of the `d`
 matrices) and self-adjoint; its image is the space of covariant gauges. The
 fixed iteration count keeps 𝒫 exactly linear, so objective compositions
@@ -443,10 +493,10 @@ through 𝒫 are exactly differentiable. Overwrites `U_ibz`.
 """
 function project_covariant!(
         U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint;
-        niter::Integer = sc.projector_iterations,
+        niter::Integer = sc.projector.iterations,
     )
     for iki in 1:sc.nk_ibz
-        view(U_ibz, .!sc.covariant_bands[iki], :, iki) .= 0
+        view(U_ibz, .!sc.projector.covariant_bands[iki], :, iki) .= 0
     end
     for _ in 1:niter
         group_average!(U_ibz, sc)
@@ -492,8 +542,9 @@ end
 
 How far a full-mesh gauge is from the symmetry constraint. `covariance` is
 [`covariance_residual`](@ref) of its IBZ slices (the representatives at
-`sc.ibz2fbz`); `reconstruction` is [`reconstruction_residual`](@ref) against
-the covariant projection of those representatives,
+`sc.kpoint_stars.ibz2fbz`); `reconstruction` is
+[`reconstruction_residual`](@ref) against the covariant projection of those
+representatives,
 `max_k ‖U(kf) − 𝒦_f[𝒫U(ki) Lmat(kf)]‖`, how far the gauge on the star
 members is from the covariant reconstruction of its own representatives.
 Both are 0 for a symmetry-adapted gauge. An ordinary MLWF gauge is
@@ -526,11 +577,14 @@ function reconstruct_gauges!(
         U_ibz::AbstractArray{<:Complex, 3},
         sc::SymmetryConstraint,
     )
+    (; fbz2ibz) = sc.kpoint_stars
+    (; Lmat) = sc.kpoint_star_reps
+    trev_f = sc.kpoint_star_reps.trev
     for ikf in 1:sc.nk_fbz
-        iki = sc.fbz2ibz[ikf][1]
+        iki = fbz2ibz[ikf][1]
         Uf = view(U_fbz, :, :, ikf)
-        mul!(Uf, view(U_ibz, :, :, iki), sc.Lmat[ikf])
-        sc.trev_f[ikf] && (Uf .= conj.(Uf))
+        mul!(Uf, view(U_ibz, :, :, iki), Lmat[ikf])
+        trev_f[ikf] && (Uf .= conj.(Uf))
     end
     return U_fbz
 end
@@ -553,7 +607,7 @@ Reconstruct the full-mesh eigenvalues from the `n_bands × n_kpoints_ibz`
 IBZ eigenvalues: every FBZ kpoint takes the eigenvalues of its IBZ kpoint.
 """
 reconstruct_eigenvalues(eigenvalues_ibz::AbstractMatrix, sc::SymmetryConstraint) =
-    reconstruct_eigenvalues(eigenvalues_ibz, sc.fbz2ibz)
+    reconstruct_eigenvalues(eigenvalues_ibz, sc.kpoint_stars.fbz2ibz)
 
 """
     $(SIGNATURES)
@@ -568,10 +622,13 @@ function pullback_gauges!(
         sc::SymmetryConstraint,
     )
     fill!(G_ibz, 0)
+    (; fbz2ibz) = sc.kpoint_stars
+    (; Lmat) = sc.kpoint_star_reps
+    trev_f = sc.kpoint_star_reps.trev
     for ikf in 1:sc.nk_fbz
-        iki = sc.fbz2ibz[ikf][1]
-        Gf = _kconj(view(G_fbz, :, :, ikf), sc.trev_f[ikf])
-        mul!(view(G_ibz, :, :, iki), Gf, sc.Lmat[ikf]', true, true)
+        iki = fbz2ibz[ikf][1]
+        Gf = _kconj(view(G_fbz, :, :, ikf), trev_f[ikf])
+        mul!(view(G_ibz, :, :, iki), Gf, Lmat[ikf]', true, true)
     end
     return G_ibz
 end
@@ -583,7 +640,7 @@ Extract the IBZ slices of a full-mesh gauge array (at the representative
 FBZ indices of the IBZ kpoints).
 """
 function extract_ibz_gauges(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint)
-    return U_fbz[:, :, sc.ibz2fbz]
+    return U_fbz[:, :, sc.kpoint_stars.ibz2fbz]
 end
 
 """
@@ -600,15 +657,19 @@ function reconstruct_overlaps(
         M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint
     )
     nb = size(M_ibz, 1)
+    (; fbz2ibz) = sc.kpoint_stars
+    (; ibi_of) = sc.neighbor_stars
+    trev_f = sc.kpoint_star_reps.trev
+    (; phase, dmat) = sc.neighbor_star_reps
     Mf = zeros_overlap(eltype(M_ibz), nb, sc.nbvecs, sc.nk_fbz)
     for ikf in 1:sc.nk_fbz
-        iki = sc.fbz2ibz[ikf][1]
+        iki = fbz2ibz[ikf][1]
         for ibf in 1:sc.nbvecs
-            ibi = sc.ibi_of[ibf, ikf]
+            ibi = ibi_of[ibf, ikf]
             Mv = view(Mf, :, :, ibf, ikf)
-            mul!(Mv, view(M_ibz, :, :, ibi, iki), sc.dmat[ibf, ikf])
-            sc.trev_f[ikf] && (Mv .= conj.(Mv))
-            Mv .*= sc.phase[ibf, ikf]
+            mul!(Mv, view(M_ibz, :, :, ibi, iki), dmat[ibf, ikf])
+            trev_f[ikf] && (Mv .= conj.(Mv))
+            Mv .*= phase[ibf, ikf]
         end
     end
     return Mf
@@ -657,8 +718,8 @@ function SymmetricFullMeshWorkspace(model::Model{T}, sc::SymmetryConstraint{T}) 
     G_ibz = zeros(Complex{T}, nb, nw, sc.nk_ibz)
     X_ibz = zeros(Complex{T}, nw, nw, sc.nk_ibz)
     Y_ibz = zeros(Complex{T}, nb, nw, sc.nk_ibz)
-    frozen_ibz = model.frozen_states[:, sc.ibz2fbz]
-    included_ibz = model.included_states[:, sc.ibz2fbz]
+    frozen_ibz = model.frozen_states[:, sc.kpoint_stars.ibz2fbz]
+    included_ibz = model.included_states[:, sc.kpoint_stars.ibz2fbz]
     _check_included_multiplets(included_ibz, sc)
     xy = _xy_structure(frozen_ibz, nw, included_ibz)
     _initialize_compact_y!(Y_ibz, xy)
@@ -779,17 +840,22 @@ function _fg_transport_core!(
         ws::IBZFactorizedWorkspace{T},
     ) where {T}
     nw, nki, nkf, nbv = sc.nwann, sc.nk_ibz, sc.nk_fbz, sc.nbvecs
-    wb = sc.bweights
+    (; fbz2ibz) = sc.kpoint_stars
+    (; ibi_of, ikb, ikpb_fbz, minus_b) = sc.neighbor_stars
+    (; Lmat) = sc.kpoint_star_reps
+    trev_f = sc.kpoint_star_reps.trev
+    (; Aib, trev_kb, phase, Rmat) = sc.neighbor_star_reps
+    bvecs, wb = sc.neighbor_stars.kstencil.bvectors, sc.neighbor_stars.kstencil.bweights
 
     # Pass 0 (heavy, IBZ only): U(ki+bi), MU_i, M̃_i — with Hermiticity-pair
     # halving of the band-dimension GEMMs. The pair (ki, bi) has its dagger
-    # member at the FBZ point ikpb = sc.ikpb_fbz[ibi, iki] with b-vector −bi:
+    # member at the FBZ point ikpb = ikpb_fbz[ibi, iki] with b-vector −bi:
     # in the fixed gauge M̃^{(ikpb, −bi)} = (M̃_i^{(iki,ibi)})† exactly. The
-    # star tables at (ib2, ikpb), ib2 = sc.minus_b[ibi], map that same object
-    # to the IBZ pair p = (kb, ibi2) = (sc.ikb[ibi,iki], sc.ibi_of[ib2,ikpb]):
+    # star tables at (ib2, ikpb), ib2 = minus_b[ibi], map that same object
+    # to the IBZ pair p = (kb, ibi2) = (ikb[ibi,iki], ibi_of[ib2,ikpb]):
     #   (M̃_q)† = phase2 · 𝒦_2[ L2† · M̃_p · R2 ],   q = (iki, ibi),
-    # with phase2 = sc.phase[ib2,ikpb], L2 = sc.Lmat[ikpb],
-    # R2 = sc.Rmat[ib2,ikpb], 𝒦_2 flag sc.trev_f[ikpb]. Solving (L2, R2
+    # with phase2 = phase[ib2,ikpb], L2 = Lmat[ikpb],
+    # R2 = Rmat[ib2,ikpb], 𝒦_2 flag trev_f[ikpb]. Solving (L2, R2
     # unitary) gives the partner M̃ as a cheap nw-dimensional conjugation:
     #   M̃_q = conj(phase2) · 𝒦_2[ R2† · M̃_p† · L2 ]                     (HP)
     #
@@ -806,7 +872,7 @@ function _fg_transport_core!(
     # only data-noise-close.
     pair_key(jki, jbi) = (jki - 1) * nbv + jbi
     partner_of(jki, jbi) =
-        (sc.ikb[jbi, jki], sc.ibi_of[sc.minus_b[jbi], sc.ikpb_fbz[jbi, jki]])
+        (ikb[jbi, jki], ibi_of[minus_b[jbi], ikpb_fbz[jbi, jki]])
     function pair_derived(jki, jbi)
         kb, jbi2 = partner_of(jki, jbi)
         return pair_key(kb, jbi2) < pair_key(jki, jbi) &&
@@ -820,10 +886,10 @@ function _fg_transport_core!(
     # lives.
     for iki in 1:nki, ibi in 1:nbv
         G_ibz === nothing && pair_derived(iki, ibi) && continue
-        ikb = sc.ikb[ibi, iki]
+        kb = ikb[ibi, iki]
         Uk = view(ws.Ukb, :, :, ibi, iki)
-        mul!(Uk, view(ws.U_ibz, :, :, ikb), sc.Aib[ibi, iki])
-        sc.trev_kb[ibi, iki] && (Uk .= conj.(Uk))
+        mul!(Uk, view(ws.U_ibz, :, :, kb), Aib[ibi, iki])
+        trev_kb[ibi, iki] && (Uk .= conj.(Uk))
         if G_ibz !== nothing
             mul!(view(ws.MU, :, :, ibi, iki), view(M_ibz, :, :, ibi, iki), Uk)
         end
@@ -845,14 +911,14 @@ function _fg_transport_core!(
     for iki in 1:nki, ibi in 1:nbv
         pair_derived(iki, ibi) || continue
         kb, ibi2 = partner_of(iki, ibi)
-        ikpb = sc.ikpb_fbz[ibi, iki]
-        ib2 = sc.minus_b[ibi]
+        ikpb = ikpb_fbz[ibi, iki]
+        ib2 = minus_b[ibi]
         Mq = view(ws.Mt, :, :, ibi, iki)
         ws.tmp1 .= view(ws.Mt, :, :, ibi2, kb)'
-        mul!(ws.tmp2, sc.Rmat[ib2, ikpb]', ws.tmp1)
-        mul!(Mq, ws.tmp2, sc.Lmat[ikpb])
-        sc.trev_f[ikpb] && (Mq .= conj.(Mq))
-        Mq .*= conj(sc.phase[ib2, ikpb])
+        mul!(ws.tmp2, Rmat[ib2, ikpb]', ws.tmp1)
+        mul!(Mq, ws.tmp2, Lmat[ikpb])
+        trev_f[ikpb] && (Mq .= conj.(Mq))
+        Mq .*= conj(phase[ib2, ikpb])
     end
 
     # Sweep 1 (light, full mesh): transported diagonals and centers.
@@ -860,16 +926,16 @@ function _fg_transport_core!(
     rg = ws.guiding_centers
     fill!(ws.r, zero(Vec3{T}))
     for ikf in 1:nkf
-        iki = sc.fbz2ibz[ikf][1]
-        L = sc.Lmat[ikf]
+        iki = fbz2ibz[ikf][1]
+        L = Lmat[ikf]
         Lrv, Lnz = rowvals(L), nonzeros(L)
         for ibf in 1:nbv
-            ibi = sc.ibi_of[ibf, ikf]
-            R = sc.Rmat[ibf, ikf]
+            ibi = ibi_of[ibf, ikf]
+            R = Rmat[ibf, ikf]
             Rrv, Rnz = rowvals(R), nonzeros(R)
             Mt = view(ws.Mt, :, :, ibi, iki)
-            ph = sc.phase[ibf, ikf]
-            trev = sc.trev_f[ikf]
+            ph = phase[ibf, ikf]
+            trev = trev_f[ikf]
             # t_n = (L e_n)† M̃_i (R e_n): O(s²) per diagonal via the sparse
             # columns of the block-monomial transports
             @inbounds for n in 1:nw
@@ -880,8 +946,8 @@ function _fg_transport_core!(
                 trev && (t = conj(t))
                 t *= ph
                 ws.tdiag[n, ibf, ikf] = t
-                gl = imaglog_guided(t, sc.bvec_cart[ibf] ⋅ rg[n])
-                ws.r[n] -= gl * (wb[ibf] * sc.bvec_cart[ibf])
+                gl = imaglog_guided(t, bvecs[ibf] ⋅ rg[n])
+                ws.r[n] -= gl * (wb[ibf] * bvecs[ibf])
             end
         end
     end
@@ -892,7 +958,7 @@ function _fg_transport_core!(
         Ω = zero(T)
         @inbounds for ikf in 1:nkf, ibf in 1:nbv, n in 1:nw
             t = ws.tdiag[n, ibf, ikf]
-            gl = imaglog_guided(t, sc.bvec_cart[ibf] ⋅ rg[n])
+            gl = imaglog_guided(t, bvecs[ibf] ⋅ rg[n])
             Ω += wb[ibf] * (1 - abs2(t) + gl^2)
         end
         Ω = Ω / nkf - sum(r -> sum(abs2, r), ws.r)
@@ -903,27 +969,27 @@ function _fg_transport_core!(
         fill!(ws.K, 0)
         Tn = zeros(Complex{T}, nw)
         for ikf in 1:nkf
-            iki = sc.fbz2ibz[ikf][1]
-            L = sc.Lmat[ikf]
+            iki = fbz2ibz[ikf][1]
+            L = Lmat[ikf]
             Lrv, Lnz = rowvals(L), nonzeros(L)
-            trev = sc.trev_f[ikf]
+            trev = trev_f[ikf]
             for ibf in 1:nbv
-                ibi = sc.ibi_of[ibf, ikf]
+                ibi = ibi_of[ibf, ikf]
                 c = 4 * wb[ibf] / nkf
                 # 𝒦_f[phase · diag(T)]: both factors conjugated for
                 # time-reversal star members, neither otherwise
-                ph = _kconj(sc.phase[ibf, ikf], trev)
+                ph = _kconj(phase[ibf, ikf], trev)
                 @inbounds for n in 1:nw
                     t = ws.tdiag[n, ibf, ikf]
-                    q = imaglog_guided(t, sc.bvec_cart[ibf] ⋅ rg[n]) +
-                        sc.bvec_cart[ibf] ⋅ penalty(ws.r[n], n)
+                    q = imaglog_guided(t, bvecs[ibf] ⋅ rg[n]) +
+                        bvecs[ibf] ⋅ penalty(ws.r[n], n)
                     s = -im * q / t - conj(t)
                     trev && (s = conj(s))
                     Tn[n] = c * ph * s
                 end
                 # 𝒦 += R diag(Tn) L† = Σ_n Tn[n] (R e_n)(L e_n)†:
                 # O(s²) outer products over the sparse columns
-                R = sc.Rmat[ibf, ikf]
+                R = Rmat[ibf, ikf]
                 Rrv, Rnz = rowvals(R), nonzeros(R)
                 Kv = view(ws.K, :, :, ibi, iki)
                 @inbounds for n in 1:nw
@@ -966,19 +1032,22 @@ function spread_ibz(
         sc::SymmetryConstraint{T},
     ) where {T}
     nb, nw, nki, nkf, nbv = sc.nbands, sc.nwann, sc.nk_ibz, sc.nk_fbz, sc.nbvecs
+    (; fbz2ibz) = sc.kpoint_stars
+    (; ibi_of) = sc.neighbor_stars
+    bvecs = sc.neighbor_stars.kstencil.bvectors
     # the masks only shape the gradient layout, not the value
     ws = IBZFactorizedWorkspace(falses(nb, nki), sc)
     copyto!(ws.U_ibz, U_ibz)
     # the sweep fills `ws.Mt`, the transported diagonals `ws.tdiag` and the centers
     _fg_transport_core!(nothing, nothing, M_ibz, sc, ws)
 
-    wb, rg, r = sc.bweights, ws.guiding_centers, copy(ws.r)
+    wb, rg, r = sc.neighbor_stars.kstencil.bweights, ws.guiding_centers, copy(ws.r)
     frobenius = [sum(abs2, view(ws.Mt, :, :, ibi, iki)) for ibi in 1:nbv, iki in 1:nki]
     r² = zeros(T, nw)
     ΩI = ΩOD = ΩD = zero(T)
     @inbounds for ikf in 1:nkf, ibf in 1:nbv
-        b = sc.bvec_cart[ibf]
-        f = frobenius[sc.ibi_of[ibf, ikf], sc.fbz2ibz[ikf][1]]
+        b = bvecs[ibf]
+        f = frobenius[ibi_of[ibf, ikf], fbz2ibz[ikf][1]]
         diagonal = zero(T)
         for n in 1:nw
             t = ws.tdiag[n, ibf, ikf]
@@ -1495,7 +1564,7 @@ function _schur_classes(
     ) where {T}
     CT = Complex{T}
     nb = sc.nbands
-    entries = sc.projector[iki]
+    entries = sc.projector.entries[iki]
     uidx = findall(e -> !e[3], entries)
 
     # orbital representation W(ĥ) = A(ĥ)†
@@ -1503,7 +1572,7 @@ function _schur_classes(
     db = [Matrix(entries[i][1]) for i in uidx]
 
     # excluded states are dropped like the symmetry-broken ones
-    ok = sc.covariant_bands[iki] .& view(included_ibz, :, iki)
+    ok = sc.projector.covariant_bands[iki] .& view(included_ibz, :, iki)
     f = frozen_ibz[:, iki] .& ok
     r = ok .& .!f
     # the frozen subspace must be invariant (energy blocks)
@@ -1653,7 +1722,7 @@ function feasibility_report(
         entries[iki] = rows
     end
     kpts = isnothing(kpoints_ibz) ? nothing : Vector{Vec3{T}}(collect(kpoints_ibz))
-    return FeasibilityReport{T}(entries, kpts, [length(sc.projector[iki]) for iki in 1:sc.nk_ibz])
+    return FeasibilityReport{T}(entries, kpts, [length(sc.projector.entries[iki]) for iki in 1:sc.nk_ibz])
 end
 
 """
@@ -1681,7 +1750,7 @@ function schur_basis(
 
     for iki in 1:sc.nk_ibz
         classes, _ = _schur_classes(sc, frozen_ibz, iki, rng; rtol, included_ibz)
-        entries = sc.projector[iki]
+        entries = sc.projector.entries[iki]
         aidx = findall(e -> e[3], entries)
 
         blks = SchurBlock{T}[]

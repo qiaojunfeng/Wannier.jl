@@ -408,15 +408,31 @@ the constraint's own `WannierSymmetry`. `TightBindingModel(model, U)` is the
 unconstrained counterpart for a re-gauged `Model`.
 
 A `SymmetricModel` stores the Bloch data on the IBZ only (the `.immn`
-overlaps, the `.ieig` eigenvalues, the initial gauge and the masks), next to
-the `SymmetryConstraint` whose `neighbors` are those of the full mesh. Nothing on
-the localization path needs the full mesh: the IBZ-factorized kernels reach
-every star member through the orbital transports. `Model(sm)` reconstructs the
-full-mesh `Model` for the tools that need it (a full-mesh evaluation,
-interpolation, an unconstrained MLWF), and `SymmetricModel(model, sc)`
-restricts a full-mesh model back: `SymmetryConstraint` pins the symmetry
-operation of every star representative to the identity, so the IBZ data are
-index slices of the full-mesh arrays at `constraint.ibz2fbz`.
+overlaps, the `.ieig` eigenvalues, the initial gauge and the masks) and the
+`KSpaceStencil` it shares with the full-mesh `Model`, which has no kpoint
+index, next to the `SymmetryConstraint`. The constraint is assembled from
+components, each depending only on those before it:
+
+```
+SymmetryConstraint
+   wannier_symmetry     :: WannierSymmetry      orbital reps, no k
+   kpoint_stars         :: KpointStars          ki ↔ kf index maps
+   neighbor_stars       :: NeighborStars        (ki, bi) ↔ (kf, bf) index maps
+   projector            :: CovarianceProjector  little-group reps at ki
+   kpoint_star_reps     :: KpointStarReps       star reps at kf       (𝓛, `Lmat`)
+   neighbor_star_reps   :: NeighborStarReps     star reps at (kf, bf) (𝓡, `Rmat`)
+```
+
+The stars are index maps only, the reps the matrices; `neighbor_stars` plays
+for the IBZ the role the `kpb_k`/`kpb_G` tables of `KpointNeighbors` play on
+the full mesh. Nothing on the localization path needs the full mesh: the
+IBZ-factorized kernels reach every star member through the star reps.
+`Model(sm)` reconstructs the full-mesh `Model` for the tools that need it (a
+full-mesh evaluation, interpolation, an unconstrained MLWF), and
+`SymmetricModel(model, sc)` restricts a full-mesh model back:
+`SymmetryConstraint` pins the symmetry operation of every star representative
+to the identity, so the IBZ data are index slices of the full-mesh arrays at
+`constraint.kpoint_stars.ibz2fbz`.
 
 ### Parallel transport is a separate path
 

@@ -32,7 +32,7 @@
     # band-space dimension counts every covariant band, including irreps
     # absent from the target (listed with mw = 0)
     @test all(
-        sum(c.dim * c.mb for c in rows) == count(sc.covariant_bands[iki])
+        sum(c.dim * c.mb for c in rows) == count(sc.projector.covariant_bands[iki])
             for (iki, rows) in enumerate(report)
     )
     # consistent with the Schur blocks actually built

@@ -97,7 +97,7 @@ end
         )
 
         # excluding one state of a degenerate multiplet at an IBZ kpoint is rejected
-        ik = sc.ibz2fbz[1]
+        ik = sc.kpoint_stars.ibz2fbz[1]
         ib = findfirst(i -> i > 4 && abs(E[i, ik] - E[i + 1, ik]) < 1.0e-4, 1:(nb - 1))
         included = trues(nb, n_kpoints(model))
         included[ib + 1, ik] = false
@@ -140,5 +140,5 @@ end
     # the one-line form, as inside a container
     @test repr(sm) == "SymmetricModel(C2, 20 bands, 5 WFs, 8/49 kpoints)"
     @test repr(Wannier.Model(sm)) == "Model(C2, 20 bands, 5 WFs, 49 kpoints)"
-    @test length(repr(sm.constraint.neighbors)) < 100
+    @test length(repr(sm.kstencil)) < 100
 end
