@@ -3,8 +3,10 @@ export KSpaceStencil, generate_kspace_stencil, index_bvector, get_bvectors
 """
     $(TYPEDEF)
 
-The kpoint grid stencil (i.e., ``\\mathbf{b}``-vectors), with one global
-ordering of the ``\\mathbf{b}``-vectors shared by every kpoint.
+Finite-difference discretization of k-space: a uniform kpoint mesh together
+with the ``\\mathbf{b}``-vector stencil (offsets `bvectors` and weights
+`bweights`) and its neighbor tables on that mesh. The ``\\mathbf{b}``-vectors
+have one global ordering shared by every kpoint.
 
 # Fields
 $(FIELDS)
