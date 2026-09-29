@@ -212,17 +212,28 @@ function show_bvector_table(
     return show_indexed_table(io, header, columns; indent)
 end
 
-function Base.show(io::IO, ::MIME"text/plain", kstencil::KSpaceStencil)
-    CrystalBase.show_recip_lattice(io, kstencil.recip_lattice)
-    println(io)
-    println(io, "b-vectors:")
-    show_bvector_table(
-        io, kstencil.bvectors; norms = norm.(kstencil.bvectors), weights = kstencil.bweights
+function Base.show(io::IO, ::MIME"text/plain", kstencil::KSpaceStencil{T}) where {T}
+    println(
+        io, "KSpaceStencil{", T, "}: ", n_bvectors(kstencil), " b-vectors, kgrid ",
+        join(kstencil.kgrid, " × "), " (", n_kpoints(kstencil), " kpoints)",
     )
-    println(io)
-    @printf(io, "kgrid       =  %d %d %d\n", kstencil.kgrid...)
-    @printf(io, "n_kpoints   =  %d\n", n_kpoints(kstencil))
-    return @printf(io, "n_bvectors  =  %d", n_bvectors(kstencil))
+    CrystalBase.show_recip_lattice(io, kstencil.recip_lattice; indent = "  ")
+    println(io, "  b-vectors:")
+    table = sprint() do table_io
+        show_bvector_table(
+            table_io, kstencil.bvectors;
+            norms = norm.(kstencil.bvectors), weights = kstencil.bweights, indent = "    ",
+        )
+    end
+    print(io, rstrip(table))
+    return
+end
+
+function Base.show(io::IO, kstencil::KSpaceStencil)
+    return print(
+        io, "KSpaceStencil(", n_bvectors(kstencil), " b-vectors, ",
+        join(kstencil.kgrid, " × "), ")",
+    )
 end
 
 """

@@ -285,20 +285,29 @@ reconstruction_residual(
 covariance_residual(U_ibz::AbstractArray{<:Complex, 3}, sm::SymmetricModel) =
     covariance_residual(U_ibz, sm.constraint)
 
-function Base.show(io::IO, ::MIME"text/plain", sm::SymmetricModel)
-    _show_sections(io, sm.crystal, sm.constraint.kstencil)
+function Base.show(io::IO, ::MIME"text/plain", sm::SymmetricModel{T}) where {T}
+    println(
+        io, "SymmetricModel{", T, "}: ", formula_prefix(sm.crystal), n_bands(sm), " bands → ",
+        n_wannier(sm), " WFs, ", n_kpoints(sm), " of ", sm.constraint.nk_fbz,
+        " kpoints in the IBZ (", join(kgrid(sm), " × "), "), ", n_bvectors(sm), " b-vectors",
+    )
+    show_nested(io, sm.crystal)
+    println(io)
+    show_nested(io, sm.constraint.kstencil)
+    println(io)
 
     symops = sm.constraint.wannier_symmetry.symops
     n_antiunitary = count(op -> op.time_reversal, symops)
-    println(io, "Symmetry:")
-    @printf(io, "  n_symops    =  %d", length(symops))
-    n_antiunitary > 0 && @printf(io, " (%d with time reversal)", n_antiunitary)
-    println(io)
-    println(io, repeat("-", 80))
-
-    nkpoints = string(n_kpoints(sm), " in the IBZ of ", sm.constraint.nk_fbz)
-    _show_summary(io, sm, nkpoints)
+    print(io, "  symmetry: ", length(symops), " operations")
+    n_antiunitary > 0 && print(io, ", ", n_antiunitary, " with time reversal")
     return nothing
+end
+
+function Base.show(io::IO, sm::SymmetricModel)
+    return print(
+        io, "SymmetricModel(", formula_prefix(sm.crystal), n_bands(sm), " bands, ",
+        n_wannier(sm), " WFs, ", n_kpoints(sm), "/", sm.constraint.nk_fbz, " kpoints)",
+    )
 end
 
 # starting IBZ gauge: the model's gauge projected onto the covariant subspace

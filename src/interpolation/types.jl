@@ -344,31 +344,33 @@ _law_label(law::CartesianTensor) = string(
 )
 
 function Base.show(io::IO, ::MIME"text/plain", tb::TightBindingModel)
-    show(io, MIME"text/plain"(), tb.crystal)
+    println(
+        io, "TightBindingModel: ", formula_prefix(tb.crystal), n_wannier(tb), " WFs, ",
+        n_Rvectors(tb), " R-vectors",
+    )
+    show_nested(io, tb.crystal)
     println(io)
-    println(io, repeat("-", 80))
 
     if tb.basis isa WannierBasis
-        show_indexed_table(
-            io, ["fractional center"], [fmt_vec3_column(tb.basis.fractional_centers)];
-            index_header = "WF",
-        )
-        println(io, repeat("-", 80))
+        println(io, "  Wannier centers (fractional):")
+        table = sprint() do table_io
+            show_indexed_table(
+                table_io, ["fractional center"], [fmt_vec3_column(tb.basis.fractional_centers)];
+                indent = "    ", index_header = "WF",
+            )
+        end
+        println(io, rstrip(table))
     end
 
-    println(io, "Operators:")
+    println(io, "  operators:")
     width = maximum(name -> textwidth(string(name)), keys(tb.operators))
     for (name, operator) in pairs(tb.operators)
         hermitian = operator.hermitian ? ", hermitian" : ""
-        println(io, "  ", rpad(name, width), "  ", _law_label(operator.law), hermitian)
+        println(io, "    ", rpad(name, width), "  ", _law_label(operator.law), hermitian)
     end
-    println(io, repeat("-", 80))
 
-    println(io, "Summary:")
-    @printf(io, "  n_wannier   =  %d\n", n_wannier(tb))
-    @printf(io, "  n_Rvectors  =  %d\n", n_Rvectors(tb))
     symmetry = isnothing(tb.symmetry) ? "none" : "$(length(tb.symmetry.symops)) operations"
-    print(io, "  symmetry    =  ", symmetry)
+    print(io, "  symmetry: ", symmetry)
     return nothing
 end
 

@@ -81,11 +81,20 @@ for f in MODEL_ACCESSORS
     @eval $f(m::SpinModel) = $f(m.up)
 end
 
-function Base.show(io::IO, ::MIME"text/plain", model::SpinModel)
-    println(io, "spin up:")
-    show(io, MIME"text/plain"(), model.up)
-    println(io, "\n")
+function Base.show(io::IO, ::MIME"text/plain", model::SpinModel{M}) where {M}
+    println(io, "SpinModel{", M, "}: spin up and spin down")
+    println(io, "  spin up:")
+    show_nested(io, model.up; indent = "    ")
+    println(io)
+    println(io, "  spin down:")
+    show_nested(io, model.dn; indent = "    ")
+    return nothing
+end
 
-    println(io, "spin down:")
-    return show(io, MIME"text/plain"(), model.dn)
+function Base.show(io::IO, model::SpinModel)
+    print(io, "SpinModel(up = ")
+    show(io, model.up)
+    print(io, ", dn = ")
+    show(io, model.dn)
+    return print(io, ")")
 end

@@ -240,33 +240,23 @@ const MODEL_ACCESSORS = (
     :(CrystalBase.real_lattice), :(CrystalBase.reciprocal_lattice),
 )
 
-function Base.show(io::IO, ::MIME"text/plain", model::Model)
-    _show_sections(io, model.crystal, model.kstencil)
-    _show_summary(io, model, string(n_kpoints(model)))
+function Base.show(io::IO, ::MIME"text/plain", model::Model{T}) where {T}
+    println(
+        io, "Model{", T, "}: ", formula_prefix(model.crystal), n_bands(model), " bands → ",
+        n_wannier(model), " WFs, ", n_kpoints(model), " kpoints (",
+        join(kgrid(model), " × "), "), ", n_bvectors(model), " b-vectors",
+    )
+    show_nested(io, model.crystal)
+    println(io)
+    show_nested(io, model.kstencil)
     return nothing
 end
 
-# The crystal and the k-space stencil, each followed by a separator; shared by
-# the `text/plain` displays of `Model` and `SymmetricModel`.
-function _show_sections(io::IO, crystal::Crystal, kstencil::KSpaceStencil)
-    for section in (crystal, kstencil)
-        show(io, MIME"text/plain"(), section)
-        println(io)
-        println(io, repeat("-", 80))
-    end
-    return nothing
-end
-
-# The closing summary of the model displays; `nkpoints` is preformatted so
-# that a `SymmetricModel` can report its IBZ and full-mesh counts.
-function _show_summary(io::IO, model, nkpoints::AbstractString)
-    println(io, "Summary:")
-    @printf(io, "  kgrid       =  %d %d %d\n", kgrid(model)...)
-    @printf(io, "  n_kpoints   =  %s\n", nkpoints)
-    @printf(io, "  n_bvectors  =  %d\n", n_bvectors(model))
-    @printf(io, "  n_bands     =  %d\n", n_bands(model))
-    @printf(io, "  n_wannier   =  %d", n_wannier(model))
-    return nothing
+function Base.show(io::IO, model::Model)
+    return print(
+        io, "Model(", formula_prefix(model.crystal), n_bands(model), " bands, ",
+        n_wannier(model), " WFs, ", n_kpoints(model), " kpoints)",
+    )
 end
 
 """

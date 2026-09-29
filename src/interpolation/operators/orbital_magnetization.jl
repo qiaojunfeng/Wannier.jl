@@ -5,6 +5,8 @@ struct _PositionHamiltonianPositionLaw <: OperatorLaw end
 
 component_shape(::_HamiltonianPositionLaw) = (3,)
 component_shape(::_PositionHamiltonianPositionLaw) = (3, 3)
+_law_label(::_HamiltonianPositionLaw) = "⟨0m|H(r - R)|Rn⟩"
+_law_label(::_PositionHamiltonianPositionLaw) = "⟨0m|r H(r - R)|Rn⟩"
 
 """
     HamiltonianPosition()

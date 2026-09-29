@@ -57,3 +57,22 @@ function show_labelled_values(io::IO, labels::AbstractVector, values::AbstractVe
     print(io, join(lines, "\n"))
     return
 end
+
+"""
+    $(SIGNATURES)
+
+Print the `text/plain` display of `x` with every line prefixed by `indent`,
+to nest one display inside another, e.g. the crystal of a `Model`.
+
+No newline follows the last line, as `show` methods end without one.
+"""
+function show_nested(io::IO, x; indent = "  ")
+    text = sprint(show, MIME"text/plain"(), x; context = io)
+    print(io, join((rstrip(indent * line) for line in split(text, '\n')), "\n"))
+    return
+end
+
+# The chemical formula of `crystal` followed by ", " for the one-line summary
+# of a model display, or nothing for a crystal without atoms (e.g. the lattice
+# of a `_tb.dat`).
+formula_prefix(crystal::Crystal) = n_atoms(crystal) == 0 ? "" : formula(crystal) * ", "

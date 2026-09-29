@@ -3,6 +3,7 @@ export BerryConnection
 struct _BerryConnectionLaw <: OperatorLaw end
 
 component_shape(::_BerryConnectionLaw) = (3,)
+_law_label(::_BerryConnectionLaw) = "Berry connection"
 
 """
     BerryConnection(; imlog_diag = true, force_hermiticity = true)

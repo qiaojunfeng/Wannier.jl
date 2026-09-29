@@ -77,8 +77,8 @@ end
     shown = sprint(show, MIME"text/plain"(), tb)
     @test occursin("hamiltonian  scalar, T-even, hermitian", shown)
     @test occursin("test_vector  polar vector, T-even, hermitian", shown)
-    @test occursin("n_Rvectors  =  $(n_Rvectors(tb))", shown)
-    @test occursin("symmetry    =  none", shown)
+    @test startswith(shown, "TightBindingModel: Si2, 4 WFs, $(n_Rvectors(tb)) R-vectors\n")
+    @test endswith(shown, "\n  symmetry: none")
     @test sprint(show, tb) ==
         "TightBindingModel(4 WFs, $(n_Rvectors(tb)) R-vectors, hamiltonian, test_vector)"
 
@@ -240,4 +240,13 @@ end
                 for index in axes(result_hr.band_energy, 2)
         )
     end
+end
+
+@testitem "TightBindingModel display of a _tb.dat model" begin
+    using Wannier.Datasets
+    # a _tb.dat has a lattice but no atoms, and a Berry connection operator
+    tb = read_w90_tb(dataset"Si2_valence/outputs/WS/Si2_valence")
+    shown = sprint(show, MIME"text/plain"(), tb)
+    @test startswith(shown, "TightBindingModel: 4 WFs, $(n_Rvectors(tb)) R-vectors\n")
+    @test occursin("berry_connection  Berry connection, hermitian", shown)
 end

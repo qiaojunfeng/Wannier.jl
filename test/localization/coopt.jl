@@ -109,8 +109,10 @@ end
     @test_throws ErrorException Wannier.SpinModel(model.up, model.dn, model.overlaps_updn[:, :, 1:2])
 
     shown = sprint(show, MIME"text/plain"(), model)
-    @test shown == "spin up:\n" * sprint(show, MIME"text/plain"(), model.up) *
-        "\n\nspin down:\n" * sprint(show, MIME"text/plain"(), model.dn)
+    nested(x) = sprint(io -> Wannier.show_nested(io, x; indent = "    "))
+    @test shown == "SpinModel{Wannier.Model{Float64}}: spin up and spin down\n" *
+        "  spin up:\n" * nested(model.up) * "\n  spin down:\n" * nested(model.dn)
+    @test repr(model) == "SpinModel(up = " * repr(model.up) * ", dn = " * repr(model.dn) * ")"
 end
 
 @testitem "ProductLayout is the generic product of its factors" setup = [CooptEnv] begin

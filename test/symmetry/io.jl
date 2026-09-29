@@ -131,10 +131,14 @@ end
     sm.frozen_states[1:4, :] .= true
     shown = sprint(show, MIME"text/plain"(), sm)
     model_shown = sprint(show, MIME"text/plain"(), Wannier.Model(sm))
-    # the same crystal and full-mesh stencil sections as the reconstructed Model
-    header = first(split(model_shown, "Summary:"))
-    @test startswith(shown, header)
-    @test occursin("Symmetry:\n  n_symops    =  48 (24 with time reversal)", shown)
-    @test occursin("n_kpoints   =  8 in the IBZ of 49", shown)
-    @test endswith(shown, "n_wannier   =  5")
+    @test startswith(shown, "SymmetricModel{Float64}: C2, 20 bands → 5 WFs, 8 of 49 kpoints in the IBZ (7 × 7 × 1), 8 b-vectors\n")
+    @test startswith(model_shown, "Model{Float64}: C2, 20 bands → 5 WFs, 49 kpoints (7 × 7 × 1), 8 b-vectors\n")
+    # the same nested crystal and full-mesh stencil sections as the reconstructed Model
+    sections(text) = split(text, '\n'; limit = 2)[2]
+    @test startswith(sections(shown), sections(model_shown))
+    @test endswith(shown, "\n  symmetry: 48 operations, 24 with time reversal")
+    # the one-line form, as inside a container
+    @test repr(sm) == "SymmetricModel(C2, 20 bands, 5 WFs, 8/49 kpoints)"
+    @test repr(Wannier.Model(sm)) == "Model(C2, 20 bands, 5 WFs, 49 kpoints)"
+    @test length(repr(sm.constraint.kstencil)) < 100
 end
