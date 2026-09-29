@@ -264,9 +264,9 @@ so that ``\\hat{g} \\tau_n = \\tau_{n^\\prime} + R_{n^\\prime}(\\hat{g})``,
 where ``\\tau_n`` are the WF centers.
 
 # Arguments
-- `centers`: vector of Wannier function centers in fractional coordinates.
 - `symops`: vector of symmetry operations.
 - `orbital_reps`: representation matrices `D(ĝ)` acting on the Wannier functions.
+- `centers`: vector of Wannier function centers in fractional coordinates.
 
 # Return
 - `Rs`: a vector of length `n_symops`, each element is a vector of length `n_wann`,
@@ -276,9 +276,9 @@ where ``\\tau_n`` are the WF centers.
     ``D(\\hat{g}_{is})``.
 """
 function find_wf_symmetry_translations(
-        centers::AbstractVector,
         symops::AbstractVector{SymOp},
-        orbital_reps::AbstractVector{<:OrbitalRep};
+        orbital_reps::AbstractVector{<:OrbitalRep},
+        centers::AbstractVector;
         atol::Real = 1.0e-4,
     )
     nwann = length(centers)
@@ -323,11 +323,37 @@ integer cell shifts induced on the orbitals.
 Unlike [`SymmetryConstraint`](@ref), this object contains no k-mesh,
 little-group, overlap, or localization-parameterization tables, so it can be
 shared by localization and interpolation.
+
+# Fields
+Using these acronyms,
+    - `n_symops`: number of symmetry operations
+    - `n_wannier`: number of Wannier functions
+the fields are defined as follows:
+$(FIELDS)
 """
 struct WannierSymmetry{T <: Real}
+    """symmetry operations ``\\hat{g} = \\{W|\\mathbf{v}\\}``, length
+    `n_symops`, stored in `isym` order (`symops[i].isym == i`). Standard
+    (ITA) Seitz convention in fractional coordinates,
+    ``\\hat{g} \\mathbf{r} = W \\mathbf{r} + \\mathbf{v}``"""
     symops::Vector{SymOp}
-    centers::Vector{Vec3{T}}
+
+    """orbital representations, length `n_symops`, stored in `isym` order.
+    `orbital_reps[i].D` is the `n_wannier × n_wannier` matrix
+    ``D(\\hat{g}_i)`` with
+    ``\\hat{g} w_n = \\sum_{n^\\prime} D_{n^\\prime n} w_{n^\\prime}(\\mathbf{r} - \\mathbf{R}_{n^\\prime})``;
+    the column is the original Wannier function"""
     orbital_reps::Vector{OrbitalRep}
+
+    """prescribed Wannier centers ``\\tau_n``, length `n_wannier`, in
+    fractional coordinates; `n` indexes the columns of `D`"""
+    centers::Vector{Vec3{T}}
+
+    """integer lattice translations induced on the orbitals, derived from the
+    other fields. `translations[i][n]` is
+    ``\\hat{g}_i \\tau_n - \\tau_{n^\\prime}`` in fractional coordinates, for
+    every row ``n^\\prime`` with ``D_{n^\\prime n}(\\hat{g}_i) \\neq 0``;
+    `n` is the *column* of ``D``. See `find_wf_symmetry_translations`"""
     translations::Vector{Vector{Vec3{Int}}}
 end
 
@@ -357,10 +383,10 @@ function WannierSymmetry(
     stored_symops = Vector{SymOp}(symops)
     stored_representations = Vector{OrbitalRep}(orbital_reps)
     translations = find_wf_symmetry_translations(
-        stored_centers, stored_symops, stored_representations; atol
+        stored_symops, stored_representations, stored_centers; atol
     )
     return WannierSymmetry{T}(
-        stored_symops, stored_centers, stored_representations, translations
+        stored_symops, stored_representations, stored_centers, translations
     )
 end
 
