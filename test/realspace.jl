@@ -26,10 +26,10 @@ end
         @test parse.(Int, outxsf.atoms) == CrystalBase.atomic_number(titlecase.(refxsf.atoms))
         @test isapprox(outxsf.convvec, refxsf.convvec; atol = 1.0e-5)
         @test isapprox(outxsf.primvec, refxsf.primvec; atol = 1.0e-5)
-        @test isapprox(outxsf.rgrid.X, refxsf.rgrid.X; atol = 1.0e-5)
-        @test isapprox(outxsf.rgrid.Y, refxsf.rgrid.Y; atol = 1.0e-5)
-        @test isapprox(outxsf.rgrid.Z, refxsf.rgrid.Z; atol = 1.0e-5)
-        @test isapprox(outxsf.rgrid.basis, refxsf.rgrid.basis; atol = 1.0e-5)
+        @test isapprox(RGrid(outxsf).X, RGrid(refxsf).X; atol = 1.0e-5)
+        @test isapprox(RGrid(outxsf).Y, RGrid(refxsf).Y; atol = 1.0e-5)
+        @test isapprox(RGrid(outxsf).Z, RGrid(refxsf).Z; atol = 1.0e-5)
+        @test isapprox(RGrid(outxsf).basis, RGrid(refxsf).basis; atol = 1.0e-5)
     end
 end
 

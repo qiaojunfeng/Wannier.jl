@@ -71,7 +71,7 @@ the shape of a WF. Read the 1st WF back from its `xsf` file, and convert the
 fractional grid to Cartesian coordinates,
 =#
 xsf = read_xsf("wjl_00001.xsf");
-X, Y, Z = Wannier.cartesianize_xyz(xsf.rgrid);
+X, Y, Z = Wannier.cartesianize_xyz(RGrid(xsf));
 # take the grid slice closest to the plane of the carbon atoms
 z_atoms = xsf.atom_positions[1][3]
 iz = argmin(abs.(Z[1, 1, :] .- z_atoms))
@@ -84,7 +84,7 @@ w_max = maximum(abs, w)
 a1, a2 = xsf.primvec[:, 1], xsf.primvec[:, 2]
 atoms = [pos + i * a1 + j * a2 for pos in xsf.atom_positions for i in -3:3 for j in -3:3]
 ## keep the atoms inside the (parallelogram) grid, using fractional coordinates
-g = xsf.rgrid
+g = RGrid(xsf)
 filter!(atoms) do pos
     f = g.basis \ pos
     return minimum(g.X) <= f[1] <= maximum(g.X) && minimum(g.Y) <= f[2] <= maximum(g.Y)

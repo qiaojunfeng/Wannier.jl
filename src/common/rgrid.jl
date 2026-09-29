@@ -1,5 +1,7 @@
 using LazyGrids: ndgrid
 
+export RGrid
+
 const AbstractArray3{T} = AbstractArray{T, 3} where {T}
 
 """

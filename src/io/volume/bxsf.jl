@@ -1,46 +1,36 @@
-export read_bxsf, write_bxsf
-
-# TODO update
-"""
-    read_bxsf(filename::AbstractString)
-
-Read `bxsf` file.
-
-# Return
-- `rgrid`: [`RGrid`](@ref), grid on which `E` is defined
-- `fermi_energy`: in eV
-- `E`: `n_bands * n_kx * n_ky * n_kz`, energy eigenvalues
-"""
-function read_bxsf(filename::AbstractString)
-    bxsf = WannierIO.read_bxsf(filename)
-    rgrid = nothing
-
-    if !isnothing(bxsf.E)
-        rgrid = RGrid(bxsf.span_vectors, bxsf.origin, bxsf.X, bxsf.Y, bxsf.Z)
-    end
-
-    return (; rgrid, bxsf.fermi_energy, bxsf.E)
-end
+# Methods of the `WannierIO` functions dispatch on `RGrid`; reading returns a
+# `WannierIO.Bxsf`, whose grid is `RGrid(bxsf)`.
+import WannierIO: write_bxsf
 
 """
-    write_bxsf(filename, lattice, atom_positions, atom_numbers, rgrid, W)
+    RGrid(bxsf::WannierIO.Bxsf)
+
+The grid of a `bxsf` file read by [`WannierIO.read_bxsf`](@ref), on which
+`bxsf.E` is defined.
+"""
+RGrid(bxsf::WannierIO.Bxsf) = RGrid(bxsf.span_vectors, bxsf.origin, bxsf.X, bxsf.Y, bxsf.Z)
+
+"""
+    write_bxsf(filename, rgrid, fermi_energy, E)
 
 Write `bxsf` file.
 
 # Arguments
-- `rgrid`: `RGrid`
+- `rgrid`: `RGrid`, the kpoint grid on which `E` is defined
 - `fermi_energy`: in eV
 - `E`: `n_bands * n_kx * n_ky * n_kz`, energy eigenvalues
 
-This is a more user-friendly version. The `rgrid` contains the information of the
-grid origin and spanning vectors.
-
-See also [`WannierIO.write_bxsf`](@ref)
+The `rgrid` contains the information of the grid origin and spanning vectors.
+See also [`WannierIO.write_bxsf`](@ref).
 """
 function write_bxsf(
-        filename::AbstractString, rgrid::RGrid, fermi_energy::T, E::AbstractArray{T, 4}
-    ) where {T <: Real}
-    O = origin(rgrid)
-    spanvec = span_vectors(rgrid)
-    return WannierIO.write_bxsf(filename, fermi_energy, O, spanvec, E)
+        filename::AbstractString, rgrid::RGrid, fermi_energy::Real, E::AbstractArray{<:Real, 4}
+    )
+    _, n_x, n_y, n_z = size(E)
+    bxsf = WannierIO.Bxsf(
+        fermi_energy, Vec3(origin(rgrid)), mat3(span_vectors(rgrid)),
+        collect(range(0.0, 1.0, n_x)), collect(range(0.0, 1.0, n_y)),
+        collect(range(0.0, 1.0, n_z)), E,
+    )
+    return WannierIO.write_bxsf(filename, bxsf)
 end

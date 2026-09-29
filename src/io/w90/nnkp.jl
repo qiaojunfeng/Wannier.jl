@@ -1,4 +1,5 @@
-export write_nnkp
+# `write_nnkp(filename, ::KSpaceStencil)` is a method of the `WannierIO` function.
+import WannierIO: write_nnkp
 
 """
     KSpaceStencil(nnkp::WannierIO.Nnkp)

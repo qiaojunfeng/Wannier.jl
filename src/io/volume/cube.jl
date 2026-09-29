@@ -1,23 +1,17 @@
 # Cube format
 # Specification from http://paulbourke.net/dataformats/cube/
 
-export read_cube, write_cube
+# Methods of the `WannierIO` functions dispatch on `RGrid`; reading returns a
+# `WannierIO.Cube`, whose grid is `RGrid(cube)`.
+import WannierIO: write_cube
 
-# TODO update
 """
-    read_cube(filename::AbstractString)
+    RGrid(cube::WannierIO.Cube)
 
-Read `cube` file.
-
-!!! note
-
-    By default, `cube` use Bohr unit, here all returns are in Cartesian coordinates, Å unit.
+The grid of a `cube` file read by [`WannierIO.read_cube`](@ref), on which
+`cube.W` is defined, in Cartesian coordinates, Å unit.
 """
-function read_cube(filename::AbstractString)
-    cube = WannierIO.read_cube(filename)
-    rgrid = RGrid(cube.voxel_vectors, cube.origin, cube.X, cube.Y, cube.Z)
-    return (; cube.atom_positions, cube.atom_numbers, rgrid, cube.W)
-end
+RGrid(cube::WannierIO.Cube) = RGrid(cube.voxel_vectors, cube.origin, cube.X, cube.Y, cube.Z)
 
 """
     write_cube(filename, lattice, atom_positions, atom_numbers, wf_center, rgrid, W; radius=4.0)
