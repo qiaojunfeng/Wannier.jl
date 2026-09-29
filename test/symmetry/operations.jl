@@ -79,7 +79,7 @@ end
     # Rs[invs(is)] = ref[is] + L(is), where g_is^{-1} = t_{-L} ∘ g_{invs(is)}.
     for is in 1:nsym
         isinv = isym.symops[is].isym_inv
-        L = Wannier.inverse_translation_mismatch(isym.symops, is)
+        L = Wannier.stored_inverse_shift(isym.symops, is)
         @test all(Rs[isinv][iw] == ref[is][iw] + L for iw in 1:nwann)
     end
 end

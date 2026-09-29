@@ -28,7 +28,7 @@ We will
 2. load the published gauges and compare spreads and residuals
 3. interpolate the bands along the DFT path and measure the RMS error
 4. test the covariance of the Berry curvature at random k-points
-5. draw the curvature and its covariance defect on a plane through Γ
+5. draw the curvature and its covariance residual on a plane through Γ
 =#
 
 # ## Preparation
@@ -166,7 +166,7 @@ end
 32 random k-points, the same as the paper (seeded). For each symmetry
 operation ``g = \{W|v\}`` the curvature at ``g\mathbf k`` is compared with
 ``\pm R_g\,\Omega(\mathbf k)\,R_g^{T}``, ``R_g`` being the Cartesian rotation
-and the sign ``-1`` for antiunitary operations. The defect is summarised as
+and the sign ``-1`` for antiunitary operations. The residual is summarised as
 its maximum, RMS and global relative size over all points and operations.
 =#
 observable = BerryCurvature(E_F; formulation = LVTS12())
@@ -175,7 +175,7 @@ test_kpoints = [Wannier.vec3(rand(rng, 3) .- 0.5) for _ in 1:paper["berry"]["tes
 lattice = real_lattice(model)
 cartesian_rotation(op) = real.(lattice * op.W * inv(lattice))
 
-function covariance_defects(tb, kpoints)
+function covariance_residuals(tb, kpoints)
     source = interpolate(tb, observable, kpoints).berry_curvature
     absolute = Float64[]
     scale = Float64[]
@@ -195,19 +195,19 @@ function covariance_defects(tb, kpoints)
     )
 end
 summary_reference = readdlm(joinpath(reference_dir, "berry_covariance_summary.csv"), ','; skipstart = 1)
-reference_defect(name) = summary_reference[findfirst(==(name), String.(summary_reference[:, 1])), :]
+reference_residual(name) = summary_reference[findfirst(==(name), String.(summary_reference[:, 1])), :]
 @printf("%-20s %12s %12s %12s   %s\n", "model", "max (Å²)", "RMS (Å²)", "relative", "reference max / relative")
 for (name, tb) in (("reconstructed_mlwf", tb_recon), ("sawf_raw", tb_raw), ("sawf_closed", tb_sawf))
-    d = covariance_defects(tb, test_kpoints)
-    r = reference_defect(name)
+    d = covariance_residuals(tb, test_kpoints)
+    r = reference_residual(name)
     @printf("%-20s %12.3e %12.3e %12.3e   %.3e / %.3e\n", name, d.maximum, d.rms, d.global_relative, r[2], r[4])
 end
-@printf("%-20s %12.3e %12s %12.3e   (published)\n", "direct_mlwf", reference_defect("direct_mlwf")[2], "", reference_defect("direct_mlwf")[4])
+@printf("%-20s %12.3e %12s %12.3e   (published)\n", "direct_mlwf", reference_residual("direct_mlwf")[2], "", reference_residual("direct_mlwf")[4])
 
 #=
 The raw Fourier interpolant of the SAWF gauge is already covariant to
 ``10^{-7}`` Å², because the gauge itself is covariant on the mesh; the
-real-space closure removes the remaining off-mesh defect down to
+real-space closure removes the remaining off-mesh residual down to
 ``10^{-11}`` Å². Both MLWF interpolants break the symmetry at the level of
 the curvature itself.
 
@@ -215,7 +215,7 @@ the curvature itself.
 
 A 200 × 200 slice spanned by ``(\tfrac12, -\tfrac12, -\tfrac12)`` and
 ``(\tfrac12, \tfrac12, \tfrac12)``, sampled at half-cell offsets so that no
-point of the 8 × 8 × 8 input mesh is hit. The covariance defect is evaluated
+point of the 8 × 8 × 8 input mesh is hit. The covariance residual is evaluated
 for the operation that the paper's analysis singled out as the worst for the
 reconstructed MLWF.
 =#
@@ -236,8 +236,8 @@ slices = map((; reconstructed_mlwf = tb_recon, sawf_raw = tb_raw, sawf_closed = 
     source = interpolate(tb, observable, slice_kpoints).berry_curvature
     target = interpolate(tb, observable, rotated_kpoints).berry_curvature
     axial = [Wannier.antisymmetrictensor_to_axialvector(source[:, :, i]) for i in eachindex(slice_kpoints)]
-    defect = [norm(target[:, :, i] - parity_worst .* R_worst * source[:, :, i] * R_worst') for i in eachindex(slice_kpoints)]
-    (; axial, defect)
+    residual = [norm(target[:, :, i] - parity_worst .* R_worst * source[:, :, i] * R_worst') for i in eachindex(slice_kpoints)]
+    (; axial, residual)
 end
 # agreement with the published slice, for the closed SAWF model
 rows = findall(==("sawf_closed"), String.(slice_reference[:, 1]))
@@ -250,8 +250,8 @@ maximum(
 ## Figure
 
 Top row: ``|\Omega|`` on the slice, logarithmic. Bottom row: the covariance
-defect for the worst operation, logarithmic, on one shared color scale. The
-MLWF defect is of the size of the curvature; the closed SAWF defect is at
+residual for the worst operation, logarithmic, on one shared color scale. The
+MLWF residual is of the size of the curvature; the closed SAWF residual is at
 floating-point precision.
 =#
 using CairoMakie
@@ -268,11 +268,11 @@ for (col, (key, title)) in enumerate(zip(keys(slices), titles))
     )
     ax2 = Axis(fig[2, col]; aspect = 1, xlabel = "u", ylabel = col == 1 ? "v" : "")
     hm2 = heatmap!(
-        ax2, range(0, 1; length = N), range(0, 1; length = N), grid(log10.(s.defect .+ 1.0e-16));
+        ax2, range(0, 1; length = N), range(0, 1; length = N), grid(log10.(s.residual .+ 1.0e-16));
         colormap = :magma, colorrange = (-14, 3)
     )
     col == 3 && Colorbar(fig[1, 4], hm1; label = "log₁₀ |Ω| (Å²)")
-    col == 3 && Colorbar(fig[2, 4], hm2; label = "log₁₀ covariance defect (Å²)")
+    col == 3 && Colorbar(fig[2, 4], hm2; label = "log₁₀ covariance residual (Å²)")
 end
 fig
 

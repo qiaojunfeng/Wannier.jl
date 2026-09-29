@@ -473,12 +473,12 @@ function _expansion_matrix(
         k::AbstractVector,
     )
     operation_inverse = symmetry.symops[isym].isym_inv
-    mismatch = inverse_translation_mismatch(symmetry.symops, isym)
+    shift = stored_inverse_shift(symmetry.symops, isym)
     # matrix part of the exact inverse ĝ⁻¹; its translations are those of the
-    # stored inverse element corrected by the lattice mismatch
+    # stored inverse element corrected by the lattice shift
     representation = _inverse_matrix(symmetry.orbital_reps[isym].D, symmetry.symops[isym].time_reversal)
     phases = [
-        exp(-im * 2π * dot(k, translation - mismatch))
+        exp(-im * 2π * dot(k, translation - shift))
             for translation in symmetry.translations[operation_inverse]
     ]
     return Matrix{ComplexF64}(representation .* transpose(phases))
@@ -506,7 +506,7 @@ nonzero and must be accounted for whenever the *exact* inverse operator is
 required (e.g. the translation vectors ``R_{n^\\prime}(g_0^{-1})`` in the
 gauge unfolding).
 """
-function inverse_translation_mismatch(symops::AbstractVector{SymOp}, isym::Integer)
+function stored_inverse_shift(symops::AbstractVector{SymOp}, isym::Integer)
     op = symops[isym]
     opinv = symops[op.isym_inv]
     L = opinv.v + opinv.W * op.v
@@ -596,7 +596,7 @@ function reconstruct_gauges(
         ki = kpoints_ibz[ik_ibz]
         isinv = symops[is].isym_inv
         D = _inverse_matrix(orbital_reps[is].D, symops[is].time_reversal)
-        L = inverse_translation_mismatch(symops, is)
+        L = stored_inverse_shift(symops, is)
         R = [Ri - L for Ri in Rs[isinv]]
         t_rev = symops[isinv].time_reversal
         view(U_fbz, :, :, ik) .= rotate_gauge(view(U_ibz, :, :, ik_ibz), ki, D, R, t_rev)
@@ -650,10 +650,10 @@ function symmetrize_gauges(
             nh += 1
 
             # The formula needs D(h⁻¹) and R(h⁻¹); index by the inverse, and
-            # correct the translations for the stored-inverse lattice mismatch
+            # correct the translations for the stored-inverse lattice shift
             # (see the symop-driven `reconstruct_gauges`).
             isinv = symops[is].isym_inv
-            L = inverse_translation_mismatch(symops, is)
+            L = stored_inverse_shift(symops, is)
             Uf = rotate_gauge(
                 view(U_ibz, :, :, ik),
                 kpoints_ibz[ik],

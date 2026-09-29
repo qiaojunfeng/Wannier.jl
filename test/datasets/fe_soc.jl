@@ -89,7 +89,7 @@ end
     lattice = real_lattice(model)
     symops = sm.constraint.wannier_symmetry.symops
 
-    function defects(tb)
+    function residuals(tb)
         source = interpolate(tb, observable, kpoints).berry_curvature
         absolute = Float64[]
         scale = Float64[]
@@ -110,17 +110,17 @@ end
     covariance_summary = readdlm(joinpath(reference_dir, "berry_covariance_summary.csv"), ','; skipstart = 1)
     reference(name) = covariance_summary[findfirst(==(name), String.(covariance_summary[:, 1])), :]
     for (name, tb, tol) in (("reconstructed_mlwf", tb_recon, 1.0e-6), ("sawf_raw", tb_raw, 1.0e-3))
-        d = defects(tb)
+        d = residuals(tb)
         r = reference(name)
         @test isapprox(d.maximum, r[2]; rtol = tol)
         @test isapprox(d.rms, r[3]; rtol = tol)
         @test isapprox(d.global_relative, r[4]; rtol = tol)
     end
-    # the closed-SAWF defect is floating-point round-off (1e-11 Å² published);
+    # the closed-SAWF residual is floating-point round-off (1e-11 Å² published);
     # only its order of magnitude is reproducible
-    closed = defects(tb_sawf)
+    closed = residuals(tb_sawf)
     @test closed.maximum < 1.0e-10 && reference("sawf_closed")[2] < 1.0e-10
-    @test defects(tb_recon).global_relative > 0.9
-    @test defects(tb_raw).maximum < 1.0e-6
-    @test defects(tb_sawf).maximum < 1.0e-9
+    @test residuals(tb_recon).global_relative > 0.9
+    @test residuals(tb_raw).maximum < 1.0e-6
+    @test residuals(tb_sawf).maximum < 1.0e-9
 end
