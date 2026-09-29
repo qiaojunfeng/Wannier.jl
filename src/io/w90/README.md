@@ -1,9 +1,14 @@
 # Why do we need this folder?
 
 For some functions, e.g., `read_nnkp`, they are already defined in `WannierIO.jl`;
-however, in `Wannier.jl`, we have a wrapper function (`read_nnkp_compute_bweights`),
-which return a `KSpaceStencil` struct instead of a `NamedTuple`, also containing the
+however, in `Wannier.jl`, we have a constructor (`KSpaceStencil(read_nnkp(file))`)
+which builds a `KSpaceStencil` struct from the parsed file, also computing the
 weights of bvectors. This makes the code more user-friendly.
+
+Methods added here must dispatch on a type owned by this package (`Model`,
+`KSpaceStencil`, ...): a method of a `WannierIO` function on `WannierIO` or
+`Base` types alone would change `WannierIO`'s behavior whenever `Wannier` is
+loaded.
 
 Thus, the functions in the `io/w90` folder only contains wrapper functions
 which accept or return structs defined in this package.

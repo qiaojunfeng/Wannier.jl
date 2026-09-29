@@ -1,51 +1,26 @@
-export read_nnkp_compute_bweights, write_nnkp
+export write_nnkp
 
 """
-    $(SIGNATURES)
+    KSpaceStencil(nnkp)
+    KSpaceStencil(nnkp, bweights)
 
-Read the `nnkp` file.
+The stencil of a wannier90 `nnkp` file parsed by [`read_nnkp`](@ref), e.g.
+`KSpaceStencil(read_nnkp("si.nnkp"))`. The b-vectors and their order are those
+of the first kpoint.
 
-This function calls `WannierIO.read_nnkp` to parse the file, compute the bweights
-of b-vectors, and returns a [`KSpaceStencil`](@ref) (while `WannierIO.read_nnkp` only
-returns a `NamedTuple`).
+A `nnkp` file stores no b-vector weights: by default they are computed with
+[`compute_bweights`](@ref). Pass `bweights` when that is impossible, e.g. the
+6 cubic neighbors of [`write_nnkp_cubic`](@ref) are not a complete stencil and
+[`parallel_transport`](@ref) does not need weights, so `zeros(6)` will do.
 """
-function read_nnkp_compute_bweights(filename::AbstractString)
-    nnkp = WannierIO.read_nnkp(filename)
+function KSpaceStencil(nnkp::AbstractDict)
     return KSpaceStencil(nnkp["recip_lattice"], nnkp["kpoints"], nnkp["kpb_k"], nnkp["kpb_G"])
 end
 
-"""
-    $(SIGNATURES)
-
-# Arguments
-- `filename`: the filename of the `nnkp` file
-- `weights`: the weights of the b-vectors. If `nothing`, the weights are set to 0.0.
-    This is useful for [`parallel_transport`](@ref) using 6 cubic neighbors, where
-    the the ``b``-vectors are not complete, thus not possible to compute the weights.
-"""
-function WannierIO.read_nnkp(
-        filename::AbstractString, weights::Union{AbstractVector, Nothing}
-    )
-    nnkp = WannierIO.read_nnkp(filename)
-
-    kpoints = nnkp["kpoints"]
-    recip_lattice = nnkp["recip_lattice"]
-    kpb_k = nnkp["kpb_k"]
-    kpb_G = nnkp["kpb_G"]
-    kgrid = guess_kgrid(kpoints)
-    # the global order is that of the first kpoint
-    bvectors = get_bvectors(recip_lattice, kpoints, kpb_k, kpb_G)
-
-    n_bvecs = size(kpb_k, 1)
-    if isnothing(weights)
-        # If weights are not provided, set them to 0.0
-        weights = zeros(Float64, n_bvecs)
-    else
-        (length(weights) == n_bvecs) ||
-            error("length of weights does not match number of b-vectors")
-    end
-
-    return KSpaceStencil{Float64}(recip_lattice, kgrid, kpoints, bvectors, weights)
+function KSpaceStencil(nnkp::AbstractDict, bweights::AbstractVector)
+    recip_lattice, kpoints = nnkp["recip_lattice"], nnkp["kpoints"]
+    bvectors = get_bvectors(recip_lattice, kpoints, nnkp["kpb_k"], nnkp["kpb_G"])
+    return KSpaceStencil(recip_lattice, vec3(guess_kgrid(kpoints)), kpoints, bvectors, bweights)
 end
 
 """

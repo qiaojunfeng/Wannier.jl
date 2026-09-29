@@ -32,7 +32,7 @@ function truncate_mmn_eig(
 
     mmn = read_mmn("$prefix.mmn")
     M1 = mmn.M[keep_bands, keep_bands, :, :]
-    write_mmn(joinpath(outdir, "$prefix_base.mmn"), M1, mmn.kpb_k, mmn.kpb_G)
+    write_mmn(joinpath(outdir, "$prefix_base.mmn"), WannierIO.Mmn(mmn.header, M1, mmn.kpb_k, mmn.kpb_G))
 
     return nothing
 end

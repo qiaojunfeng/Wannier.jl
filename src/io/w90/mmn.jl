@@ -23,18 +23,6 @@ function write_mmn(
         kwargs...,
     )
     kpb_k, kpb_G = kpb_tables(kstencil, order)
-    return write_mmn(
-        filename, permute_bvectors(overlaps, order), kpb_k, kpb_G; kwargs...
-    )
-end
-
-function write_mmn(
-        filename::AbstractString,
-        overlaps::AbstractArray{<:Complex, 4},
-        kpb_k::AbstractMatrix,
-        kpb_G::AbstractMatrix;
-        kwargs...,
-    )
-    mmn = WannierIO.Mmn(WannierIO.default_header(), overlaps, kpb_k, kpb_G)
+    mmn = WannierIO.Mmn(WannierIO.default_header(), permute_bvectors(overlaps, order), kpb_k, kpb_G)
     return WannierIO.write_mmn(filename, mmn; kwargs...)
 end

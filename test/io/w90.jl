@@ -1,6 +1,6 @@
 @testitem "read nnkp" begin
     using Wannier.Datasets
-    kstencil = read_nnkp_compute_bweights(dataset"Si2_valence/outputs/Si2_valence.nnkp")
+    kstencil = KSpaceStencil(read_nnkp(dataset"Si2_valence/outputs/Si2_valence.nnkp"))
     nnkp = read_nnkp(dataset"Si2_valence/outputs/Si2_valence.nnkp.toml")
 
     @test reciprocal_lattice(kstencil) ≈ nnkp["recip_lattice"]
@@ -29,13 +29,29 @@ end
 
 @testitem "read/write nnkp" begin
     using Wannier.Datasets
-    kstencil = read_nnkp_compute_bweights(dataset"Si2_valence/outputs/Si2_valence.nnkp")
+    kstencil = KSpaceStencil(read_nnkp(dataset"Si2_valence/outputs/Si2_valence.nnkp"))
     tmpfile = tempname(; cleanup = true)
     n_wann = 4
     write_nnkp(tmpfile, kstencil; n_wann)
 
-    kstencil2 = read_nnkp_compute_bweights(tmpfile)
+    kstencil2 = KSpaceStencil(read_nnkp(tmpfile))
     @test kstencil ≈ kstencil2
+
+    # explicit weights, e.g. for the incomplete cubic stencil
+    nnkp = read_nnkp(tmpfile)
+    zero_weights = KSpaceStencil(nnkp, zeros(n_bvectors(kstencil)))
+    @test zero_weights.bvectors ≈ kstencil.bvectors
+    @test all(iszero, zero_weights.bweights)
+end
+
+@testitem "no methods on WannierIO functions over foreign types" begin
+    # loading Wannier must not change what these WannierIO calls do
+    @test !hasmethod(WannierIO.read_nnkp, Tuple{String, Nothing})
+    @test !hasmethod(WannierIO.read_nnkp, Tuple{String, Vector{Float64}})
+    @test !hasmethod(
+        WannierIO.write_mmn,
+        Tuple{String, Array{ComplexF64, 4}, Matrix{Int}, Matrix{Wannier.Vec3{Int}}},
+    )
 end
 
 @testitem "read_w90_tb WS" begin

@@ -68,10 +68,10 @@ Wannier.write_nnkp_cubic("TiO2_cubic.nnkp", dataset"TiO2/TiO2.win")
 
 #=
 Since the 6 neighbors are not complete bvectors, we won't be able to compute a
-proper weights for them. Therefore, we explicitly pass a `nothing` to the
-2nd argument of `read_nnkp`, to construct a `KSpaceStencil` object with zero weights.
+proper weights for them. Therefore, we explicitly pass zero weights as the
+2nd argument of the [`KSpaceStencil`](@ref) constructor.
 =#
-kstencil_cubic = read_nnkp("TiO2_cubic.nnkp", nothing)
+kstencil_cubic = KSpaceStencil(read_nnkp("TiO2_cubic.nnkp"), zeros(6))
 # And we read the overlap matrices for the cubic neighbors
 overlaps_cubic = read_mmn(dataset"TiO2/TiO2_cubic.mmn").M;
 #=

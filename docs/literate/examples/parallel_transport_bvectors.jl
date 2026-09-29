@@ -115,10 +115,10 @@ A template input file for `pw2wannier90.x` is provided here
 ## Parallel transport
 
 The 6 neighbors are not complete b-vectors, so we cannot compute a spread with
-them. Passing `nothing` as the 2nd argument of `read_nnkp` constructs a
-`KSpaceStencil` with zero weights,
+them. Passing zero weights as the 2nd argument constructs a
+[`KSpaceStencil`](@ref) with zero weights,
 =#
-kstencil_nn = read_nnkp("CuBr2_nn.nnkp", nothing)
+kstencil_nn = KSpaceStencil(read_nnkp("CuBr2_nn.nnkp"), zeros(6))
 # and the dataset already contains the `mmn` file computed by `pw2wannier90.x`
 overlaps_nn = read_mmn(dataset"CuBr2/CuBr2_nn.mmn").M;
 #=

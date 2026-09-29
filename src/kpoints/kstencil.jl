@@ -1,4 +1,4 @@
-export generate_kspace_stencil, index_bvector, get_bvectors
+export KSpaceStencil, generate_kspace_stencil, index_bvector, get_bvectors
 
 """
     $(TYPEDEF)

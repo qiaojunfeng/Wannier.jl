@@ -11,7 +11,7 @@
     @test Wannier.has_cubic_neighbors(f) == true
 
     # the b-vectors are incomplete, so the stencil is built with zero weights
-    kstencil = read_nnkp(f, nothing)
+    kstencil = KSpaceStencil(read_nnkp(f), zeros(6))
     @test size(kstencil.kpb_k, 1) == 6
     @test length(kstencil.bvectors) == 6
     @test kstencil.kgrid == kgrid(kstencil)
