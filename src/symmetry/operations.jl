@@ -275,7 +275,7 @@ where ``\\tau_n`` are the WF centers.
     for the row block ``n^\\prime`` connected to the `iw`-th *column* of
     ``D(\\hat{g}_{is})``.
 """
-function find_wf_symmetry_translations(
+function orbital_translations(
         symops::AbstractVector{SymOp},
         orbital_reps::AbstractVector{<:OrbitalRep},
         centers::AbstractVector;
@@ -353,7 +353,7 @@ struct WannierSymmetry{T <: Real}
     other fields. `translations[i][n]` is
     ``\\hat{g}_i \\tau_n - \\tau_{n^\\prime}`` in fractional coordinates, for
     every row ``n^\\prime`` with ``D_{n^\\prime n}(\\hat{g}_i) \\neq 0``;
-    `n` is the *column* of ``D``. See `find_wf_symmetry_translations`"""
+    `n` is the *column* of ``D``. See [`orbital_translations`](@ref)."""
     translations::Vector{Vector{Vec3{Int}}}
 end
 
@@ -382,7 +382,7 @@ function WannierSymmetry(
     stored_centers = Vector{Vec3{T}}(centers)
     stored_symops = Vector{SymOp}(symops)
     stored_representations = Vector{OrbitalRep}(orbital_reps)
-    translations = find_wf_symmetry_translations(
+    translations = orbital_translations(
         stored_symops, stored_representations, stored_centers; atol
     )
     return WannierSymmetry{T}(

@@ -41,7 +41,7 @@ end
     @test isapprox(Ef, ref)
 end
 
-@testitem "find_wf_symmetry_translations" begin
+@testitem "orbital_translations" begin
     using WannierIO, Wannier.Datasets
     using DelimitedFiles
 
@@ -49,7 +49,7 @@ end
     isym = read_isym(dataset"Si2_hse/Si2.isym")
 
     centers = [p.center for p in nnkp.projections]
-    Rs = Wannier.find_wf_symmetry_translations(isym.symops, isym.orbital_reps, centers)
+    Rs = Wannier.orbital_translations(isym.symops, isym.orbital_reps, centers)
 
     ref, header = readdlm(
         dataset"Si2_hse/outputs/test/R_translations.txt",
@@ -86,7 +86,7 @@ end
     @test symmetry.centers == centers
     @test symmetry.symops == isym.symops
     @test symmetry.orbital_reps == isym.orbital_reps
-    @test symmetry.translations == Wannier.find_wf_symmetry_translations(
+    @test symmetry.translations == Wannier.orbital_translations(
         isym.symops, isym.orbital_reps, centers
     )
 end
@@ -102,7 +102,7 @@ end
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
 
     centers = [p.center for p in nnkp.projections]
-    Rs = Wannier.find_wf_symmetry_translations(isym.symops, isym.orbital_reps, centers)
+    Rs = Wannier.orbital_translations(isym.symops, isym.orbital_reps, centers)
 
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     Asymm = Wannier.symmetrize_gauges(
@@ -126,7 +126,7 @@ end
     f2i = map_fbz_to_ibz(kstencil.kpoints, isym.kpoints_ibz, isym.symops)
 
     centers = [p.center for p in nnkp.projections]
-    Rs = Wannier.find_wf_symmetry_translations(isym.symops, isym.orbital_reps, centers)
+    Rs = Wannier.orbital_translations(isym.symops, isym.orbital_reps, centers)
 
     Asymm = read_amn(dataset"Si2_hse/outputs/test/symmetrized.iamn").A
     Af = Wannier.unfold_gauges(

@@ -23,7 +23,7 @@
     @test all(iki -> sc.fbz2ibz[sc.ibz2fbz[iki]][1] == iki, 1:sc.nk_ibz)
 
     # gauge expansion reproduces unfold_gauges
-    Rs = Wannier.find_wf_symmetry_translations(isym.symops, isym.orbital_reps, centers)
+    Rs = Wannier.orbital_translations(isym.symops, isym.orbital_reps, centers)
     f2i = map_fbz_to_ibz(kstencil.kpoints, isym.kpoints_ibz, isym.symops)
     Ai = read_amn(dataset"Si2_hse/outputs/test/symmetrized.iamn").A
     Af_ref = Wannier.unfold_gauges(
