@@ -63,7 +63,7 @@ end
     # the constraint costs 7e-4 Å² at convergence
     @test 0 < spreads.sawf_schur_converged.Ω - spreads.mlwf_converged.Ω < 1.0e-3
     # the MLWF gauge is far from covariant, both at the representatives and on the mesh
-    res = constraint_residual(gauges.mlwf, sm)
+    res = symmetry_residual(gauges.mlwf, sm)
     @test res.covariance > 1.0e-2 && res.reconstruction > res.covariance
     # SAWF gauges: covariant to representation noise, exactly reconstructed
     for key in (:sawf_reference, :sawf_factorized, :sawf_schur, :sawf_schur_converged)

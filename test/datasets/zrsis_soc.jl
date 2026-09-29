@@ -84,7 +84,7 @@ end
     end
     @test isapprox(spread(model, U_recon).Ω, row("ibz_reconstructed_mlwf")[2]; atol = 1.0e-8)
     @test isapprox(spread(model, U_sawf).Ω, row("ibz_sawf")[2]; atol = 1.0e-6)   # IBZ objective vs full-mesh spread
-    res = constraint_residual(U_recon, sm)
+    res = symmetry_residual(U_recon, sm)
     @test isapprox(res.covariance, row("ibz_reconstructed_mlwf")[5]; rtol = 1.0e-6)
     @test isapprox(res.reconstruction, row("ibz_reconstructed_mlwf")[6]; rtol = 1.0e-6)
     @test isapprox(covariance_residual(U_sawf_ibz, sm), row("ibz_sawf")[5]; rtol = 1.0e-6)

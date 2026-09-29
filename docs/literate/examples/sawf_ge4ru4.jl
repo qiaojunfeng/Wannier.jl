@@ -161,11 +161,11 @@ Unlike graphene, where the unconstrained optimum happened to be nearly
 symmetric, the ordinary MLWF gauge of Ge₄Ru₄ is far from covariant: 40
 functions in five orbits leave the optimizer many symmetry-breaking
 directions, and after 100 iterations it has used them. Both residuals of
-[`constraint_residual`](@ref) are O(0.1). The SAWF gauges are covariant to
+[`symmetry_residual`](@ref) are O(0.1). The SAWF gauges are covariant to
 the noise of the representation matrices, and their full mesh is exactly the
 reconstruction of their irreducible part.
 =#
-constraint_residual(gauges.mlwf, sm)
+symmetry_residual(gauges.mlwf, sm)
 
 #
 map(

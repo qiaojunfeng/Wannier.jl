@@ -156,14 +156,14 @@ end
 #=
 ## How far is each gauge from the symmetry constraint?
 
-[`constraint_residual`](@ref) measures two things for a full-mesh gauge: how
+[`symmetry_residual`](@ref) measures two things for a full-mesh gauge: how
 far its IBZ representatives are from being little-group covariant, and how
 far the gauge on the star members is from the covariant reconstruction of its
 representatives. An ordinary MLWF has a small little-group residual, because
 the optimum happens to be nearly symmetric, but an O(1) full-mesh residual:
 its k-points are related by no symmetry at all.
 =#
-constraint_residual(U_recon, sm)
+symmetry_residual(U_recon, sm)
 
 # The SAWF gauge is covariant to the noise of the representation matrices,
 # and its full-mesh form is exactly the reconstruction of its IBZ part.

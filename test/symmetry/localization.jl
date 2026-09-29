@@ -696,15 +696,15 @@ end
     # residuals of the optimized pair and of an ordinary (non-covariant) gauge
     @test Wannier.reconstruction_residual(U_fbz, U_ibz, sc) < 1.0e-10
     @test Wannier.reconstruction_residual(U_fbz, U_ibz, sm) < 1.0e-10
-    res = Wannier.constraint_residual(U_fbz, sc)
+    res = Wannier.symmetry_residual(U_fbz, sc)
     @test res.covariance < 1.0e-3 && res.reconstruction < 1.0e-3
-    @test Wannier.constraint_residual(U_fbz, sm) == res
+    @test Wannier.symmetry_residual(U_fbz, sm) == res
     @test Wannier.covariance_residual(U_ibz, sm) == Wannier.covariance_residual(U_ibz, sc)
     U_plain = Wannier.localize(model; max_iter = 5)
-    res_plain = Wannier.constraint_residual(U_plain, sc)
+    res_plain = Wannier.symmetry_residual(U_plain, sc)
     @test res_plain.reconstruction > 1.0e-2
     @test res_plain.reconstruction >= res_plain.covariance
-    @test_throws DimensionMismatch Wannier.constraint_residual(U_ibz, sc)
+    @test_throws DimensionMismatch Wannier.symmetry_residual(U_ibz, sc)
     @test_throws DimensionMismatch Wannier.reconstruction_residual(U_ibz, U_fbz, sc)
     report = Wannier.feasibility_report(sm)
     @test Wannier.isfeasible(report)

@@ -69,7 +69,7 @@ end
     @test isapprox(spread(sm, gauges.sawf_ibz).Ω, spread(reconstructed, gauges.sawf).Ω; atol = 1.0e-10)
     # the ordinary MLWF is nearly covariant at the representatives but its
     # full-mesh gauge is unrelated by symmetry
-    res = constraint_residual(gauges.reconstructed_mlwf, sm)
+    res = symmetry_residual(gauges.reconstructed_mlwf, sm)
     @test isapprox(res.covariance, metrics["ibz_reconstructed_mlwf"].covariance; rtol = 1.0e-6)
     @test isapprox(res.reconstruction, metrics["ibz_reconstructed_mlwf"].reconstruction; rtol = 1.0e-6)
     # the SAWF gauge is covariant to the representation noise and exactly reconstructed

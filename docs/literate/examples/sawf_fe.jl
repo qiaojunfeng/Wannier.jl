@@ -104,7 +104,7 @@ metric(name) = metrics[findfirst(==(name), String.(metrics[:, 1])), 2]
     covariance_residual(U_sawf_ibz, sm), metric("sawf_little_group_residual"),
     reconstruction_residual(U_sawf, U_sawf_ibz, sm)
 )
-constraint_residual(U_recon, sm)
+symmetry_residual(U_recon, sm)
 
 #=
 ## Tight-binding models with the Berry connection

@@ -3,7 +3,7 @@ using SparseArrays: SparseMatrixCSC, sparse, droptol!, rowvals, nonzeros, nzrang
 using WannierIO: SymOp, OrbitalRep, LittleGroupRep
 
 export SymmetryConstraint, feasibility_report, FeasibilityReport, isfeasible, infeasible_kpoints
-export covariance_residual, constraint_residual, reconstruction_residual
+export covariance_residual, reconstruction_residual, symmetry_residual
 export reconstruct_gauges, extract_ibz_gauges, project_covariant
 
 # -----------------------------------------------------------------------------
@@ -493,7 +493,7 @@ function reconstruction_residual(
 end
 
 """
-    constraint_residual(U_fbz, sc) -> (; covariance, reconstruction)
+    symmetry_residual(U_fbz, sc) -> (; covariance, reconstruction)
 
 How far a full-mesh gauge is from the symmetry constraint. `covariance` is
 [`covariance_residual`](@ref) of its IBZ slices (the representatives at
@@ -504,9 +504,9 @@ star members and the covariant reconstruction of its own representatives.
 Both are 0 for a symmetry-adapted gauge; an ordinary MLWF gauge typically has
 a small `covariance` and an O(1) `reconstruction` residual.
 """
-function constraint_residual(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint)
+function symmetry_residual(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint)
     size(U_fbz, 3) == sc.nk_fbz ||
-        throw(DimensionMismatch("constraint_residual expects a full-mesh gauge with $(sc.nk_fbz) kpoints"))
+        throw(DimensionMismatch("symmetry_residual expects a full-mesh gauge with $(sc.nk_fbz) kpoints"))
     representative = extract_ibz_gauges(U_fbz, sc)
     projected = project_covariant(representative, sc)
     # covariance_residual(representative, sc), inlined to reuse `projected`

@@ -153,7 +153,7 @@ The MLWF gauge is far from covariant under the magnetic group, as it must
 be: a covariant gauge does not exist for these bands.
 =#
 U8 = read_u_mat(joinpath(root, "gauges", "k8_mlwf_u.mat")).U
-constraint_residual(U8, build(8))
+symmetry_residual(U8, build(8))
 
 #=
 ## What to take away

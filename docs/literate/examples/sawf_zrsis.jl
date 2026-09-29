@@ -115,7 +115,7 @@ end
 
 # The MLWF gauge is far from covariant; the SAWF gauge is covariant to the
 # noise of the spinor representation matrices.
-constraint_residual(U_recon, sm)
+symmetry_residual(U_recon, sm)
 
 #
 (covariance_residual(U_sawf_ibz, sm), reconstruction_residual(U_sawf, U_sawf_ibz, sm))
