@@ -1,20 +1,22 @@
-export KSpaceStencil, generate_kspace_stencil, index_bvector, get_bvectors
+export KSpaceStencil, KpointNeighbors, generate_kspace_stencil, index_bvector, get_bvectors
 
 """
     $(TYPEDEF)
 
-Finite-difference discretization of k-space: a uniform kpoint mesh together
-with the ``\\mathbf{b}``-vector stencil (offsets `bvectors` and weights
-`bweights`) and its neighbor tables on that mesh. The ``\\mathbf{b}``-vectors
-have one global ordering shared by every kpoint.
+Finite-difference stencil in k-space: the ``\\mathbf{b}``-vectors (offsets
+`bvectors`) and their weights `bweights` for a uniform kpoint grid `kgrid` of
+the reciprocal lattice `recip_lattice`. It has no kpoint index: the same
+stencil serves the full mesh and the irreducible kpoints of a
+[`SymmetricModel`](@ref). [`KpointNeighbors`](@ref) applies it to a list of
+kpoints.
 
 # Fields
 $(FIELDS)
 
-The neighbor tables `kpb_k` and `kpb_G` are derived: the constructor folds
-`kpoints[ik] + bvectors[ib]` back onto the mesh, so column `ib` of every
-b-indexed array (overlaps, weights, ...) is the same ``\\mathbf{b}`` at every
-kpoint.
+The ``\\mathbf{b}``-vectors have one global order. Their set is fixed by
+`recip_lattice` and `kgrid`; their order is a stored choice, made once by
+[`generate_kspace_stencil`](@ref) or read from a wannier90 file, and every
+b-indexed array (overlaps, weights, ...) follows it.
 
 !!! note
 
@@ -43,16 +45,54 @@ struct KSpaceStencil{T <: Real}
     """number of kpoints along three reciprocal lattice vectors"""
     kgrid::Vec3{Int}
 
-    """kpoint fractional coordinates, length-`n_kpoints` vector of `Vec3`.
-    Should be a uniformlly-spaced kpoint grid."""
-    kpoints::Vector{Vec3{T}}
-
     """\\mathbf{b}-vectors, length-`n_bvectors` vector, each element is a `Vec3`
     in Cartesian coordinates, in Å⁻¹ unit"""
     bvectors::Vector{Vec3{T}}
 
-    """weight of each bvector, length-`n_bvectors` vector, Å² unit"""
+    """weight of each bvector, length-`n_bvectors` vector, Å² unit"""
     bweights::Vector{T}
+
+    function KSpaceStencil{T}(
+            recip_lattice::AbstractMatrix, kgrid::AbstractVector,
+            bvectors::AbstractVector, bweights::AbstractVector,
+        ) where {T <: Real}
+        length(bweights) == length(bvectors) ||
+            throw(DimensionMismatch("expected one weight per b-vector"))
+        return new{T}(
+            Mat3{T}(recip_lattice), Vec3{Int}(kgrid), Vector{Vec3{T}}(bvectors),
+            Vector{T}(bweights),
+        )
+    end
+end
+
+function KSpaceStencil(
+        recip_lattice::AbstractMatrix{T}, kgrid::AbstractVector,
+        bvectors::AbstractVector, bweights::AbstractVector,
+    ) where {T <: Real}
+    return KSpaceStencil{T}(recip_lattice, kgrid, bvectors, bweights)
+end
+
+"""
+    $(TYPEDEF)
+
+A [`KSpaceStencil`](@ref) applied to a list of kpoints: the kpoints and, for
+each of them, the kpoint reached by every ``\\mathbf{b}``-vector.
+
+# Fields
+$(FIELDS)
+
+The neighbor tables `kpb_k` and `kpb_G` are derived: the constructor
+`KpointNeighbors(kstencil, kpoints)` folds `kpoints[ik] + bvectors[ib]` back
+onto the kpoints, so column `ib` of every b-indexed array (overlaps,
+weights, ...) is the same ``\\mathbf{b}`` at every kpoint.
+"""
+struct KpointNeighbors{T <: Real}
+    """the stencil, whose b-vector order the tables follow"""
+    kstencil::KSpaceStencil{T}
+
+    """kpoint fractional coordinates, length-`n_kpoints` vector of `Vec3`.
+    Should be a uniformlly-spaced kpoint grid."""
+    kpoints::Vector{Vec3{T}}
 
     """Indices of kpoints that are periodic images of \\mathbf{k+b} vectors.
     the real ``\\mathbf{k+b}`` vector has periodic image ``\\mathbf{k^\\prime}``
@@ -74,53 +114,41 @@ struct KSpaceStencil{T <: Real}
     `n_bvectors × n_kpoints` matrix, each element is a `Vec3`."""
     kpb_G::Matrix{Vec3{Int}}
 
-    function KSpaceStencil{T}(
-            recip_lattice::AbstractMatrix,
-            kgrid::AbstractVector,
-            kpoints::AbstractVector,
-            bvectors::AbstractVector,
-            bweights::AbstractVector,
+    function KpointNeighbors{T}(
+            kstencil::KSpaceStencil{T}, kpoints::AbstractVector
         ) where {T <: Real}
-        length(bweights) == length(bvectors) ||
-            throw(DimensionMismatch("expected one weight per b-vector"))
-        recip = Mat3{T}(recip_lattice)
         kpts = Vector{Vec3{T}}(kpoints)
-        bvecs = Vector{Vec3{T}}(bvectors)
-        inv_recip = inv(recip)
-        bvecs_frac = [inv_recip * b for b in bvecs]
-        nbvecs, nkpts = length(bvecs), length(kpts)
+        inv_recip = inv(kstencil.recip_lattice)
+        bvecs_frac = [inv_recip * b for b in kstencil.bvectors]
+        nbvecs, nkpts = length(bvecs_frac), length(kpts)
         kpb_k = zeros(Int, nbvecs, nkpts)
         kpb_G = zeros(Vec3{Int}, nbvecs, nkpts)
         for (ik, k) in enumerate(kpts)
             kpb_k[:, ik], kpb_G[:, ik] = bvectors_to_kpb(bvecs_frac, k, kpts)
         end
-        return new{T}(recip, Vec3{Int}(kgrid), kpts, bvecs, Vector{T}(bweights), kpb_k, kpb_G)
+        return new{T}(kstencil, kpts, kpb_k, kpb_G)
     end
 end
 
-function KSpaceStencil(
-        recip_lattice::AbstractMatrix{T}, kgrid::AbstractVector, kpoints::AbstractVector,
-        bvectors::AbstractVector, bweights::AbstractVector,
-    ) where {T <: Real}
-    return KSpaceStencil{T}(recip_lattice, kgrid, kpoints, bvectors, bweights)
-end
+KpointNeighbors(kstencil::KSpaceStencil{T}, kpoints::AbstractVector) where {T} =
+    KpointNeighbors{T}(kstencil, kpoints)
 
 """
-    KSpaceStencil(recip_lattice, kpoints, kpb_k, kpb_G)
+    KpointNeighbors(recip_lattice, kpoints, kpb_k, kpb_G)
 
-The stencil of the neighbor tables of a wannier90 file (`nnkp`, `mmn`): the
-b-vectors and their order are those of the first kpoint, and the weights are
-recomputed with [`compute_bweights`](@ref). Data stored in the per-kpoint order
-of the tables is converted with [`bvector_order`](@ref).
+The neighbors of the per-kpoint tables of a wannier90 file (`nnkp`, `mmn`):
+the b-vectors and their order are those of the first kpoint, and the weights
+are recomputed with [`compute_bweights`](@ref). Data stored in the per-kpoint
+order of the tables is converted with [`bvector_order`](@ref).
 """
-function KSpaceStencil(
+function KpointNeighbors(
         recip_lattice::AbstractMatrix, kpoints::AbstractVector,
         kpb_k::AbstractMatrix, kpb_G::AbstractMatrix,
     )
     bvectors = get_bvectors(recip_lattice, kpoints, kpb_k, kpb_G)
     bweights = compute_bweights(bvectors)
     kgrid = vec3(guess_kgrid(kpoints))
-    return KSpaceStencil(recip_lattice, kgrid, kpoints, bvectors, bweights)
+    return KpointNeighbors(KSpaceStencil(recip_lattice, kgrid, bvectors, bweights), kpoints)
 end
 
 """
@@ -165,22 +193,33 @@ function get_bvectors(
 end
 
 """
-    get_bvectors(kstencil; fractional = false)
+    get_bvectors(kstencil::KSpaceStencil; fractional = false)
+    get_bvectors(neighbors::KpointNeighbors; fractional = false)
 
-The b-vectors of `kstencil`, the same at every kpoint: Cartesian (Å⁻¹), or
-fractional (in units of the reciprocal lattice) with `fractional = true`.
+The b-vectors, the same at every kpoint: Cartesian (Å⁻¹), or fractional (in
+units of the reciprocal lattice) with `fractional = true`. From a
+`KpointNeighbors` they are the kpoint differences of its tables at the first
+kpoint, exact on the mesh, unlike `inv(recip_lattice) * b`.
 """
 function get_bvectors(kstencil::KSpaceStencil; fractional::Bool = false)
-    # from the tables at the first kpoint, as kpoint differences: exact on the
-    # mesh, unlike `inv(recip_lattice) * b`
-    recip = fractional ? mat3(I(3)) : kstencil.recip_lattice
-    return get_bvectors(recip, kstencil.kpoints, kstencil.kpb_k, kstencil.kpb_G)
+    fractional || return copy(kstencil.bvectors)
+    inv_recip = inv(kstencil.recip_lattice)
+    return [inv_recip * b for b in kstencil.bvectors]
 end
 
-n_kpoints(kstencil::KSpaceStencil) = length(kstencil.kpoints)
+function get_bvectors(neighbors::KpointNeighbors; fractional::Bool = false)
+    recip = fractional ? mat3(I(3)) : reciprocal_lattice(neighbors)
+    return get_bvectors(recip, neighbors.kpoints, neighbors.kpb_k, neighbors.kpb_G)
+end
+
 n_bvectors(kstencil::KSpaceStencil) = length(kstencil.bvectors)
 CrystalBase.reciprocal_lattice(kstencil::KSpaceStencil) = kstencil.recip_lattice
 CrystalBase.real_lattice(kstencil::KSpaceStencil) = real_lattice(kstencil.recip_lattice)
+
+n_kpoints(neighbors::KpointNeighbors) = length(neighbors.kpoints)
+n_bvectors(neighbors::KpointNeighbors) = n_bvectors(neighbors.kstencil)
+CrystalBase.reciprocal_lattice(neighbors::KpointNeighbors) = reciprocal_lattice(neighbors.kstencil)
+CrystalBase.real_lattice(neighbors::KpointNeighbors) = real_lattice(neighbors.kstencil)
 
 const HEADER_BVEC = "[bx, by, bz] (Å⁻¹)"
 const HEADER_NORM = "norm (Å⁻¹)"
@@ -215,7 +254,7 @@ end
 function Base.show(io::IO, ::MIME"text/plain", kstencil::KSpaceStencil{T}) where {T}
     println(
         io, "KSpaceStencil{", T, "}: ", n_bvectors(kstencil), " b-vectors, kgrid ",
-        join(kstencil.kgrid, " × "), " (", n_kpoints(kstencil), " kpoints)",
+        join(kstencil.kgrid, " × "),
     )
     CrystalBase.show_recip_lattice(io, kstencil.recip_lattice; indent = "  ")
     println(io, "  b-vectors:")
@@ -236,12 +275,29 @@ function Base.show(io::IO, kstencil::KSpaceStencil)
     )
 end
 
+function Base.show(io::IO, ::MIME"text/plain", neighbors::KpointNeighbors{T}) where {T}
+    println(io, "KpointNeighbors{", T, "}: ", n_kpoints(neighbors), " kpoints")
+    show_nested(io, neighbors.kstencil)
+    return
+end
+
+function Base.show(io::IO, neighbors::KpointNeighbors)
+    return print(
+        io, "KpointNeighbors(", n_kpoints(neighbors), " kpoints, ",
+        n_bvectors(neighbors), " b-vectors)",
+    )
+end
+
 """
     $(SIGNATURES)
 
-Compare two `KSpaceStencil` objects.
+Compare two `KSpaceStencil`, or two `KpointNeighbors`, objects.
 """
 function Base.isapprox(a::KSpaceStencil, b::KSpaceStencil; kwargs...)
+    return isapprox_struct(a, b; kwargs...)
+end
+
+function Base.isapprox(a::KpointNeighbors, b::KpointNeighbors; kwargs...)
     return isapprox_struct(a, b; kwargs...)
 end
 
@@ -486,7 +542,7 @@ end
     $(SIGNATURES)
 
 The stencil of the shells `shells`, with the global b-vector order of
-wannier90 at the first kpoint.
+wannier90 at the first kpoint of `shells.kpoints`.
 
 Wannier90 sorts the neighbors of each kpoint by length, then by supercell
 translation, then by kpoint index ([`sort_kpb`](@ref)), which gives a
@@ -519,14 +575,14 @@ function sort_bvectors(
     # since small-length bvectors go first, their bweights should not change
     @assert bweights == bweights[perm] "bvector bweights should not change"
 
-    return KSpaceStencil(recip_lattice, shells.kgrid, kpoints, bvectors[perm], bweights[perm])
+    return KSpaceStencil(recip_lattice, shells.kgrid, bvectors[perm], bweights[perm])
 end
 
 """
-    w90_bvector_order(kstencil; atol = default_w90_kmesh_tol()) -> Matrix{Int}
+    w90_bvector_order(neighbors; atol = default_w90_kmesh_tol()) -> Matrix{Int}
 
-The per-kpoint neighbor order of wannier90 for the b-vectors of `kstencil`:
-`order[jb, ik]` is the index `ib` in `kstencil` of the `jb`-th neighbor that
+The per-kpoint neighbor order of wannier90 for the b-vectors of `neighbors`:
+`order[jb, ik]` is the index `ib` in the stencil of the `jb`-th neighbor that
 wannier90 lists at kpoint `ik`. This is the order of the `mmn`, `chk` and `uHu`
 files; see [`bvector_order`](@ref) for the conventions.
 
@@ -535,33 +591,33 @@ files; see [`bvector_order`](@ref) for the conventions.
     To reproduce wannier90's behavior,
     - `atol` should be set to wannier90's input parameter `kmesh_tol`
 """
-function w90_bvector_order(kstencil::KSpaceStencil; atol = default_w90_kmesh_tol())
-    translations = _w90_sorted_translations(kstencil.recip_lattice)
-    norms = norm.(kstencil.bvectors)
-    order = zeros(Int, n_bvectors(kstencil), n_kpoints(kstencil))
+function w90_bvector_order(neighbors::KpointNeighbors; atol = default_w90_kmesh_tol())
+    translations = _w90_sorted_translations(reciprocal_lattice(neighbors))
+    norms = norm.(neighbors.kstencil.bvectors)
+    order = zeros(Int, n_bvectors(neighbors), n_kpoints(neighbors))
     for ik in axes(order, 2)
         order[:, ik] = sort_kpb(
-            norms, kstencil.kpb_k[:, ik], kstencil.kpb_G[:, ik], translations; atol
+            norms, neighbors.kpb_k[:, ik], neighbors.kpb_G[:, ik], translations; atol
         )
     end
     return order
 end
 
 """
-    bvector_order(kstencil, kpb_k, kpb_G) -> Matrix{Int}
+    bvector_order(neighbors, kpb_k, kpb_G) -> Matrix{Int}
 
 Match per-kpoint neighbor tables (e.g. those of an `nnkp` or `mmn` file) to
-the b-vectors of `kstencil`: `order[jb, ik]` is the index `ib` in `kstencil`
+the b-vectors of `neighbors`: `order[jb, ik]` is the index `ib` in its stencil
 of the neighbor `(kpb_k[jb, ik], kpb_G[jb, ik])`.
 
 Data indexed in the order of the tables converts to the stencil order with
 [`invpermute_bvectors`](@ref), and back with [`permute_bvectors`](@ref). Throws
-if the tables contain a neighbor that is not in `kstencil`.
+if the tables contain a neighbor that is not in `neighbors`.
 """
 function bvector_order(
-        kstencil::KSpaceStencil, kpb_k::AbstractMatrix, kpb_G::AbstractMatrix
+        neighbors::KpointNeighbors, kpb_k::AbstractMatrix, kpb_G::AbstractMatrix
     )
-    nbvecs, nkpts = n_bvectors(kstencil), n_kpoints(kstencil)
+    nbvecs, nkpts = n_bvectors(neighbors), n_kpoints(neighbors)
     size(kpb_k) == size(kpb_G) == (nbvecs, nkpts) || throw(
         DimensionMismatch(
             "neighbor tables have size $(size(kpb_k)), expected ($nbvecs, $nkpts)"
@@ -569,7 +625,7 @@ function bvector_order(
     )
     order = zeros(Int, nbvecs, nkpts)
     for ik in 1:nkpts, jb in 1:nbvecs
-        ib = index_bvector(kstencil, ik, kpb_k[jb, ik], kpb_G[jb, ik])
+        ib = index_bvector(neighbors, ik, kpb_k[jb, ik], kpb_G[jb, ik])
         order[jb, ik] = ib
     end
     for ik in 1:nkpts
@@ -615,16 +671,16 @@ end
 """
     $(SIGNATURES)
 
-The neighbor tables `(kpb_k, kpb_G)` of `kstencil` in the per-kpoint order
+The neighbor tables `(kpb_k, kpb_G)` of `neighbors` in the per-kpoint order
 `order`, e.g. to write an `nnkp` or `mmn` file in the order of
 [`w90_bvector_order`](@ref).
 """
-function kpb_tables(kstencil::KSpaceStencil, order::AbstractMatrix{Int})
-    kpb_k = similar(kstencil.kpb_k)
-    kpb_G = similar(kstencil.kpb_G)
+function kpb_tables(neighbors::KpointNeighbors, order::AbstractMatrix{Int})
+    kpb_k = similar(neighbors.kpb_k)
+    kpb_G = similar(neighbors.kpb_G)
     for ik in axes(order, 2), jb in axes(order, 1)
-        kpb_k[jb, ik] = kstencil.kpb_k[order[jb, ik], ik]
-        kpb_G[jb, ik] = kstencil.kpb_G[order[jb, ik], ik]
+        kpb_k[jb, ik] = neighbors.kpb_k[order[jb, ik], ik]
+        kpb_G[jb, ik] = neighbors.kpb_G[order[jb, ik], ik]
     end
     return kpb_k, kpb_G
 end
@@ -640,12 +696,12 @@ struct FirstOrderKSpaceStencil <: KSpaceStencilAlgorithm end
 struct CubicNearestKSpaceStencil <: KSpaceStencilAlgorithm end
 
 """
-    generate_kspace_stencil()
+    generate_kspace_stencil(recip_lattice, kgrid, kpoints[, algorithm]; atol)
 
-Generate bvectors for all the kpoints.
-
-# Arguments
-- `kpoints`: kpoints in fractional coordinates
+Generate the b-vectors and their weights for the grid `kgrid`. The kpoints
+(fractional coordinates) only fix the order of the b-vectors, that of
+wannier90 at `kpoints[1]`; apply the stencil to them with
+[`KpointNeighbors`](@ref).
 
 # Keyword Arguments
 - `atol`: floating point tolerance
@@ -732,19 +788,20 @@ end
 See also [`index_bvector`](@ref).
 """
 function index_bvector(
-        kstencil::KSpaceStencil, ik::Integer, ikpb::Integer, G::AbstractVector
+        neighbors::KpointNeighbors, ik::Integer, ikpb::Integer, G::AbstractVector
     )
-    return index_bvector(kstencil.kpb_k, kstencil.kpb_G, ik, ikpb, G)
+    return index_bvector(neighbors.kpb_k, neighbors.kpb_G, ik, ikpb, G)
 end
 
 """
     index_bvector(kstencil, b)
+    index_bvector(neighbors, b)
 
-The index of the b-vector `b` (fractional coordinates) in `kstencil`, the
+The index of the b-vector `b` (fractional coordinates) in the stencil, the
 same at every kpoint; `nothing` if `b` is not in the stencil.
 """
-function index_bvector(kstencil::KSpaceStencil, b::AbstractVector)
-    return findfirst(isapprox(b), get_bvectors(kstencil; fractional = true))
+function index_bvector(stencil::Union{KSpaceStencil, KpointNeighbors}, b::AbstractVector)
+    return findfirst(isapprox(b), get_bvectors(stencil; fractional = true))
 end
 
 function generate_kspace_stencil(
@@ -772,5 +829,5 @@ function generate_kspace_stencil(
     bvectors = map(bvectors_frac) do b
         recip_lattice * b
     end
-    return KSpaceStencil(recip_lattice, vec3(kgrid), kpoints, bvectors, bweights)
+    return KSpaceStencil(recip_lattice, vec3(kgrid), bvectors, bweights)
 end

@@ -16,8 +16,8 @@
     hamiltonian_on_mesh = Wannier._evaluate_real_space_operator(
         tb.operators.hamiltonian,
         tb.real_space,
-        model.kstencil.kpoints,
-        eachindex(model.kstencil.kpoints),
+        model.neighbors.kpoints,
+        eachindex(model.neighbors.kpoints),
     )
     # The text win file stores the fractional mesh coordinates to eight digits.
     @test maximum(
@@ -85,7 +85,7 @@ end
     evaluated_vector = Wannier._evaluate_real_space_operator(
         tb.operators.test_vector,
         tb.real_space,
-        model.kstencil.kpoints,
+        model.neighbors.kpoints,
         1:3,
     )
     for kpoint_index in 1:3, component_index in 1:3

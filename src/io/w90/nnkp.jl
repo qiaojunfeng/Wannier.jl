@@ -1,27 +1,28 @@
-# `write_nnkp(filename, ::KSpaceStencil)` is a method of the `WannierIO` function.
+# `write_nnkp(filename, ::KpointNeighbors)` is a method of the `WannierIO` function.
 import WannierIO: write_nnkp
 
 """
-    KSpaceStencil(nnkp::WannierIO.Nnkp)
-    KSpaceStencil(nnkp::WannierIO.Nnkp, bweights)
+    KpointNeighbors(nnkp::WannierIO.Nnkp)
+    KpointNeighbors(nnkp::WannierIO.Nnkp, bweights)
 
-The stencil of a wannier90 `nnkp` file parsed by [`read_nnkp`](@ref), e.g.
-`KSpaceStencil(read_nnkp("si.nnkp"))`. The b-vectors and their order are those
-of the first kpoint.
+The kpoints and neighbors of a wannier90 `nnkp` file parsed by
+[`read_nnkp`](@ref), e.g. `KpointNeighbors(read_nnkp("si.nnkp"))`. The
+b-vectors and their order are those of the first kpoint.
 
 A `nnkp` file stores no b-vector weights: by default they are computed with
 [`compute_bweights`](@ref). Pass `bweights` when that is impossible, e.g. the
 6 cubic neighbors of [`write_nnkp_cubic`](@ref) are not a complete stencil and
 [`parallel_transport`](@ref) does not need weights, so `zeros(6)` will do.
 """
-function KSpaceStencil(nnkp::WannierIO.Nnkp)
-    return KSpaceStencil(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
+function KpointNeighbors(nnkp::WannierIO.Nnkp)
+    return KpointNeighbors(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
 end
 
-function KSpaceStencil(nnkp::WannierIO.Nnkp, bweights::AbstractVector)
+function KpointNeighbors(nnkp::WannierIO.Nnkp, bweights::AbstractVector)
     recip_lattice, kpoints = nnkp.recip_lattice, nnkp.kpoints
     bvectors = get_bvectors(recip_lattice, kpoints, nnkp.kpb_k, nnkp.kpb_G)
-    return KSpaceStencil(recip_lattice, vec3(guess_kgrid(kpoints)), kpoints, bvectors, bweights)
+    kstencil = KSpaceStencil(recip_lattice, vec3(guess_kgrid(kpoints)), bvectors, bweights)
+    return KpointNeighbors(kstencil, kpoints)
 end
 
 """
@@ -31,7 +32,7 @@ Write nnkp that can be used by `pw2wannier90`.
 
 # Arguments
 - `filename`: the filename to write to
-- `kstencil`: a [`KSpaceStencil`](@ref) object
+- `neighbors`: a [`KpointNeighbors`](@ref) object
 
 !!! tip
 
@@ -46,13 +47,13 @@ The neighbors are listed in the per-kpoint order `order`, by default that of
 wannier90 ([`w90_bvector_order`](@ref)).
 """
 function write_nnkp(
-        filename::AbstractString, kstencil::KSpaceStencil;
-        order::AbstractMatrix{Int} = w90_bvector_order(kstencil), kwargs...,
+        filename::AbstractString, neighbors::KpointNeighbors;
+        order::AbstractMatrix{Int} = w90_bvector_order(neighbors), kwargs...,
     )
-    kpb_k, kpb_G = kpb_tables(kstencil, order)
+    kpb_k, kpb_G = kpb_tables(neighbors, order)
     nnkp = WannierIO.Nnkp(;
-        lattice = real_lattice(kstencil), recip_lattice = reciprocal_lattice(kstencil),
-        kstencil.kpoints, kpb_k, kpb_G, kwargs...,
+        lattice = real_lattice(neighbors), recip_lattice = reciprocal_lattice(neighbors),
+        neighbors.kpoints, kpb_k, kpb_G, kwargs...,
     )
     return WannierIO.write_nnkp(filename, nnkp)
 end
@@ -99,9 +100,9 @@ function has_cubic_neighbors(
     return true
 end
 
-function has_cubic_neighbors(kstencil::KSpaceStencil; atol::AbstractFloat = 1.0e-6)
+function has_cubic_neighbors(neighbors::KpointNeighbors; atol::AbstractFloat = 1.0e-6)
     return has_cubic_neighbors(
-        kstencil.kpoints, kstencil.kpb_k, kstencil.kpb_G; kstencil.kgrid, atol
+        neighbors.kpoints, neighbors.kpb_k, neighbors.kpb_G; kgrid = kgrid(neighbors), atol
     )
 end
 
@@ -131,7 +132,7 @@ function write_nnkp_cubic(filename::AbstractString, win::Union{NamedTuple, Abstr
     )
     return write_nnkp(
         filename,
-        kstencil;
+        KpointNeighbors(kstencil, win["kpoints"]);
         exclude_bands = get(win, "exclude_bands", Int[]),
         # Need a fake projections block such that pw2wannier90.x can run
         projections = WannierIO.HydrogenOrbital[],

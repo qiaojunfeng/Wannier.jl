@@ -138,11 +138,12 @@ function mrwf(
         # Just set weights to 0.0, they are not complete b-vectors
         weights = zeros(Float64, nbvecs)
         kstencil_cubic = Wannier.KSpaceStencil{Float64}(
-            reciprocal_lattice(model), kgrid(model), kpoints(model), bvectors, weights
+            reciprocal_lattice(model), kgrid(model), bvectors, weights
         )
-        order = Wannier.bvector_order(kstencil_cubic, kpb_k_cubic, kpb_G_cubic)
+        neighbors_cubic = Wannier.KpointNeighbors(kstencil_cubic, kpoints(model))
+        order = Wannier.bvector_order(neighbors_cubic, kpb_k_cubic, kpb_G_cubic)
         model_cubic = Wannier.Model(
-            model, kstencil_cubic, Wannier.invpermute_bvectors(M_cubic, order)
+            model, neighbors_cubic, Wannier.invpermute_bvectors(M_cubic, order)
         )
         models_Us = mrwf(model, indices, model_cubic; kwargs...)
     end

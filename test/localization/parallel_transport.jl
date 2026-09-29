@@ -28,7 +28,7 @@ end
     ϵ0, ϵ1 = Wannier.compute_error(model, U)
     @test 0 < ϵ1 < 2ϵ0
     # a continuous start: maximal localization reaches the same minimum as from the projection
-    Ω_pt = spread(model, localize(Wannier.Model(model, model.kstencil, model.overlaps, U); g_tol = 1.0e-8, f_tol = 0.0)).Ω
+    Ω_pt = spread(model, localize(Wannier.Model(model, model.neighbors, model.overlaps, U); g_tol = 1.0e-8, f_tol = 0.0)).Ω
     Ω_proj = spread(model, localize(model; g_tol = 1.0e-8, f_tol = 0.0)).Ω
     @test isapprox(Ω_pt, Ω_proj; atol = 1.0e-5)
 end
@@ -77,7 +77,7 @@ end
 
 @testitem "parallel_transport: 3D Z2 insulator needs the face 2-homotopy" setup = [BHZ3D] begin
     using Logging
-    ml(model, U) = spread(model, localize(Wannier.Model(model, model.kstencil, model.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
+    ml(model, U) = spread(model, localize(Wannier.Model(model, model.neighbors, model.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
     # strong TI: the s-orbital projection gauge has vanishing diagonal overlaps
     # (the inverted bands are orthogonal to s at some kpoints), so the spread
     # is not differentiable there
@@ -151,7 +151,7 @@ end
             n[d] > 1 || continue
             i = collect(Tuple(idx)); j = copy(i); j[d] = mod1(i[d] + 1, n[d])
             dk = [e == d ? 1 / n[d] : 0.0 for e in 1:3]
-            O = Wannier.overlap_obstruction(U, model.overlaps, model.kstencil, xyz_k[i...], xyz_k[j...], dk)
+            O = Wannier.overlap_obstruction(U, model.overlaps, model.neighbors, xyz_k[i...], xyz_k[j...], dk)
             c += maximum(abs, angle.(eigvals(O))) > 2
         end
         return c
@@ -164,7 +164,7 @@ end
     U_tree = quiet(() -> localize(ti, ParallelTransport(; use_U = true, tree = :flux_adapted)))
     @test Wannier.isunitary(U_tree)
     @test torn(ti, U_tree) < torn(ti, U_comb) / 2        # 10 against 36 bonds of 1536
-    ml(U) = spread(ti, localize(Wannier.Model(ti, ti.kstencil, ti.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
+    ml(U) = spread(ti, localize(Wannier.Model(ti, ti.neighbors, ti.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
     @test ml(U_tree) < 0.44                               # the TR-broken minimum, as from the comb
     # the tree reduces to a 2D construction on a single-plane mesh and stays unitary
     km, = kane_mele_symmetric_model(4; λ_v = 0.1, target = :A, group = :p1)
@@ -190,7 +190,7 @@ end
     end
     ml(U) = quiet(
         () -> solve(
-            Problem(Wannier.Model(km, km.kstencil, km.overlaps, U), Variance()),
+            Problem(Wannier.Model(km, km.neighbors, km.overlaps, U), Variance()),
             OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-6, f_tol = 0.0),
         )
     )
@@ -216,7 +216,7 @@ end
     quiet(f) = with_logger(NullLogger()) do
         redirect_stdout(f, devnull)
     end
-    ml(model, U) = spread(model, localize(Wannier.Model(model, model.kstencil, model.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
+    ml(model, U) = spread(model, localize(Wannier.Model(model, model.neighbors, model.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
     ti = bhz3d(; m = -2.0)   # 8^3 strong TI
     U_layered = quiet(() -> localize(ti, ParallelTransport(; use_U = true, tree = :flux_adapted)))
     U_3d = quiet(() -> localize(ti, ParallelTransport(; use_U = true, tree = :flux_adapted_3d)))
@@ -288,7 +288,7 @@ end
     @test issorted([Wannier.connection_norm(ti, U) for U in Uc]; rev = true)
     @test issorted([spread(ti, U).Ω for U in Uc]; rev = true)
     @test Wannier.bond_eigenphases(ti, Uc[end])[2] == 0
-    ml(U) = spread(ti, localize(Wannier.Model(ti, ti.kstencil, ti.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
+    ml(U) = spread(ti, localize(Wannier.Model(ti, ti.neighbors, ti.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
     @test ml(Uc[2]) < 0.44
     # an unresolved input (the torn comb gauge) is reported
     U_comb = quiet(() -> localize(ti, ParallelTransport(; use_U = true)))
@@ -303,11 +303,11 @@ end
     # vanishing diagonal overlaps at some kpoints: the spread is not differentiable
     # there, and the gradient refuses instead of producing NaN
     ti = bhz3d(; m = -2.0, N = 4)
-    @test_throws DomainError Wannier.omega_grad(ti.kstencil, ti.overlaps, ti.gauges)
+    @test_throws DomainError Wannier.omega_grad(ti.neighbors, ti.overlaps, ti.gauges)
     @test_throws DomainError localize(ti; max_iter = 5)
     # a parallel-transport gauge of the same model has no vanishing overlaps
     U = redirect_stdout(() -> localize(ti, ParallelTransport(; use_U = true)), devnull)
-    @test all(isfinite, Wannier.omega_grad(ti.kstencil, ti.overlaps, U))
+    @test all(isfinite, Wannier.omega_grad(ti.neighbors, ti.overlaps, U))
 end
 
 @testitem "foster_boys_rotation: closed-form constant rotation of a transport gauge" setup = [BHZ3D] begin
@@ -333,7 +333,7 @@ end
     Gfb = foster_boys_rotation(km, U)
     @test Gfb' * Gfb ≈ I atol = 1.0e-12
     Ω0, Ωfb = spread(km, U).Ω, spread(km, rot(U, Gfb)).Ω
-    Gw = localize(Wannier.Model(km, km.kstencil, km.overlaps, U), Variance(), WLayout())
+    Gw = localize(Wannier.Model(km, km.neighbors, km.overlaps, U), Variance(), WLayout())
     Ωw = spread(km, rot(U, Gw)).Ω
     @test Ωfb <= Ω0 && Ωfb <= 1.05 * Ωw
     # BHZ 8^3 likewise
@@ -372,7 +372,7 @@ end
     ti = bhz3d(; m = -2.0)
     U = quiet(() -> localize(ti, ParallelTransport(; use_U = true, tree = :flux_adapted_3d)))
     result = @test_logs (:warn, r"diagonal overlap .* fell to") match_mode = :any solve(
-        Problem(Wannier.Model(ti, ti.kstencil, ti.overlaps, U), Variance()),
+        Problem(Wannier.Model(ti, ti.neighbors, ti.overlaps, U), Variance()),
         OptimLBFGS(; max_iter = 300, g_tol = 1.0e-6, spread_tol = 0.0)
     )
     @test result.termination_reason === :vanishing_overlap

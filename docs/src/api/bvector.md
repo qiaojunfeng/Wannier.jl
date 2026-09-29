@@ -6,8 +6,10 @@ CurrentModule = Wannier
 
 The b vectors connect each source k point to neighboring points used to evaluate
 Wannier centers, spreads, and their gradients. [`KSpaceStencil`](@ref) stores
-this finite-difference geometry over the complete source k-space grid; it is not
-an evaluation grid for interpolation.
+this finite-difference geometry, the b vectors and their weights, with no k-point
+index; [`KpointNeighbors`](@ref) applies it to the k points of a grid, listing
+the neighbor ``\mathbf{k+b}`` of every k point. Neither is an evaluation grid
+for interpolation.
 
 [`generate_kspace_stencil`](@ref) groups candidate b vectors into equal-distance
 shells, removes redundant parallel shells, and solves the completeness condition,

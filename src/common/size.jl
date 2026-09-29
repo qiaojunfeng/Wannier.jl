@@ -4,11 +4,12 @@ export n_atoms, n_kpoints, n_bvectors, n_bands, n_wannier, n_Rvectors
 # size(s) of some data structures.
 
 # `n_atoms` and `n_kpoints` are CrystalBase functions (imported in
-# `Wannier.jl`); the methods for `Model`, `KSpaceStencil`, etc. extend them.
+# `Wannier.jl`); the methods for `Model`, `KpointNeighbors`, etc. extend them.
 
 """
     n_bvectors(::Model)
     n_bvectors(::KSpaceStencil)
+    n_bvectors(::KpointNeighbors)
     n_bvectors(::KSpaceStencilShells)
 
 Number of ``\\mathbf{b}``-vectors.

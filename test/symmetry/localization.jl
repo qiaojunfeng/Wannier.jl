@@ -6,13 +6,13 @@
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kstencil = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kstencil, isym, centers)
+    sc = Wannier.SymmetryConstraint(neighbors, isym, centers)
 
     @test sc.wannier_symmetry isa WannierSymmetry
     @test sc.wannier_symmetry.centers == centers
@@ -24,7 +24,7 @@
 
     # table-driven gauge reconstruction reproduces the symop-driven one
     Rs = Wannier.orbital_translations(isym.symops, isym.orbital_reps, centers)
-    f2i = map_fbz_to_ibz(kstencil.kpoints, isym.kpoints_ibz, isym.symops)
+    f2i = map_fbz_to_ibz(neighbors.kpoints, isym.kpoints_ibz, isym.symops)
     Ai = read_amn(dataset"Si2_hse/outputs/test/symmetrized.iamn").A
     Af_ref = Wannier.reconstruct_gauges(
         Ai, isym.kpoints_ibz, f2i, isym.symops, isym.orbital_reps, Rs
@@ -33,10 +33,10 @@
 
     # cached overlap reconstruction reproduces reconstruct_overlaps
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
-    bvecs = get_bvectors(kstencil; fractional = true)
+    bvecs = get_bvectors(neighbors; fractional = true)
     Mf_ref = Wannier.reconstruct_overlaps(
         mmn_i.M, mmn_i.kpb_k, mmn_i.kpb_G, isym.kpoints_ibz, bvecs,
-        kstencil.kpoints, f2i, isym.spinors, isym.symops, isym.littlegroup_reps,
+        neighbors.kpoints, f2i, isym.spinors, isym.symops, isym.littlegroup_reps,
     )
     @test Wannier.reconstruct_overlaps(mmn_i.M, sc) ≈ Mf_ref
 
@@ -54,14 +54,14 @@ end
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kstencil = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     clean_littlegroup_reps!(isym.littlegroup_reps, Ei)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kstencil, isym, centers)
+    sc = Wannier.SymmetryConstraint(neighbors, isym, centers)
 
     X = randn(ComplexF64, sc.nbands, sc.nwann, sc.nk_ibz)
     PX = Wannier.project_covariant(X, sc)
@@ -85,30 +85,30 @@ end
     end
 end
 
-@testitem "KSpaceStencil of wannier90 tables" begin
+@testitem "KpointNeighbors of wannier90 tables" begin
     using WannierIO, LinearAlgebra
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kstencil = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     # the global order is that of the first kpoint of the tables
-    @test get_bvectors(kstencil) ≈ get_bvectors(
+    @test get_bvectors(neighbors) ≈ get_bvectors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
-    bglob = get_bvectors(kstencil; fractional = true)
-    for ik in 1:length(kstencil.kpoints), ib in 1:length(bglob)
-        b = kstencil.kpoints[kstencil.kpb_k[ib, ik]] + kstencil.kpb_G[ib, ik] - kstencil.kpoints[ik]
+    bglob = get_bvectors(neighbors; fractional = true)
+    for ik in 1:length(neighbors.kpoints), ib in 1:length(bglob)
+        b = neighbors.kpoints[neighbors.kpb_k[ib, ik]] + neighbors.kpb_G[ib, ik] - neighbors.kpoints[ik]
         @test isapprox(b, bglob[ib]; atol = 1.0e-8)
     end
-    order = Wannier.bvector_order(kstencil, nnkp.kpb_k, nnkp.kpb_G)
+    order = Wannier.bvector_order(neighbors, nnkp.kpb_k, nnkp.kpb_G)
     @test order[:, 1] == 1:length(bglob)
-    @test Wannier.kpb_tables(kstencil, order) == (nnkp.kpb_k, nnkp.kpb_G)
+    @test Wannier.kpb_tables(neighbors, order) == (nnkp.kpb_k, nnkp.kpb_G)
     # a neighbor outside the stencil is refused
     bad_k = copy(nnkp.kpb_k)
     bad_k[1, 2] = bad_k[1, 2] == 1 ? 2 : 1
-    @test_throws ErrorException Wannier.bvector_order(kstencil, bad_k, nnkp.kpb_G)
+    @test_throws ErrorException Wannier.bvector_order(neighbors, bad_k, nnkp.kpb_G)
 end
 
 @testitem "opposite b vectors on a singleton mesh axis" begin
@@ -147,13 +147,13 @@ end
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    ks = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(ks, isym, centers)
+    sc = Wannier.SymmetryConstraint(neighbors, isym, centers)
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)
@@ -164,7 +164,7 @@ end
     frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     model = Wannier.Model(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),
-        ks, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
+        neighbors, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
     )
 
     sm = Wannier.SymmetricModel(model, sc)
@@ -181,7 +181,7 @@ end
 
     # value consistency with the plain full-mesh spread of the reconstructed gauge
     Ufull = Wannier.reconstruct_gauges(Wannier.finalize_result(sm, prob.layout, x), sc)
-    @test Ω ≈ Wannier.spread(model.kstencil, model.overlaps, Ufull).Ω
+    @test Ω ≈ Wannier.spread(model.neighbors, model.overlaps, Ufull).Ω
 
     # Directional finite-difference gradient check. The compact XY layout does
     # not store the entries fixed by the frozen subspace. The rtol is limited
@@ -204,14 +204,14 @@ end
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    ks = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     clean_littlegroup_reps!(isym.littlegroup_reps, Ei)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(ks, isym, centers)
+    sc = Wannier.SymmetryConstraint(neighbors, isym, centers)
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)
@@ -221,7 +221,7 @@ end
     frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     model = Wannier.Model(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),
-        ks, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
+        neighbors, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
     )
 
     sm = Wannier.SymmetricModel(model, sc)
@@ -276,7 +276,7 @@ end
     ikf = sc.stars[2][end]   # a star member away from its IBZ representative
     iki = sc.fbz2ibz[ikf][1]
     for ibf in 1:sc.nbvecs
-        ikpb = ks.kpb_k[ibf, ikf]
+        ikpb = neighbors.kpb_k[ibf, ikf]
         Mt_direct = U_fbz[:, :, ikf]' * Mf[:, :, ibf, ikf] * U_fbz[:, :, ikpb]
         ibi = sc.ibi_of[ibf, ikf]
         ikb = sc.ikb[ibi, iki]
@@ -293,22 +293,22 @@ end
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    ks0 = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(ks0, isym, centers)
+    sc = Wannier.SymmetryConstraint(neighbors, isym, centers)
 
     # table consistency: minus_b is the −b involution, ikpb_fbz points at ki+bi,
     # and the dagger member star-maps to the pass-0 IBZ point kb
-    bvecs = get_bvectors(ks0; fractional = true)
+    bvecs = get_bvectors(neighbors; fractional = true)
     @test all(ib -> Wannier.isequivalent(bvecs[sc.minus_b[ib]], -bvecs[ib]), 1:sc.nbvecs)
     @test sc.minus_b[sc.minus_b] == 1:sc.nbvecs
     for iki in 1:sc.nk_ibz, ibi in 1:sc.nbvecs
         @test Wannier.isequivalent(
-            ks0.kpoints[sc.ikpb_fbz[ibi, iki]], isym.kpoints_ibz[iki] + bvecs[ibi]
+            neighbors.kpoints[sc.ikpb_fbz[ibi, iki]], isym.kpoints_ibz[iki] + bvecs[ibi]
         )
         @test sc.fbz2ibz[sc.ikpb_fbz[ibi, iki]][1] == sc.ikb[ibi, iki]
     end
@@ -356,13 +356,13 @@ end
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    ks0 = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(ks0, isym, centers)
+    sc = Wannier.SymmetryConstraint(neighbors, isym, centers)
 
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     win = read_win(dataset"Si2_hse/Si2.win")
@@ -519,7 +519,7 @@ end
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    ks0 = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
@@ -527,8 +527,8 @@ end
     centers = [p.center for p in nnkp.projections]
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
 
-    sc0 = Wannier.SymmetryConstraint(ks0, isym, centers)
-    sc = Wannier.SymmetryConstraint(ks0, isym, centers; eig_ibz = Ei)
+    sc0 = Wannier.SymmetryConstraint(neighbors, isym, centers)
+    sc = Wannier.SymmetryConstraint(neighbors, isym, centers; eig_ibz = Ei)
     # energy-based masking can only extend the d-norm-based mask, and it
     # masks whole degenerate clusters
     for iki in 1:sc.nk_ibz
@@ -558,7 +558,7 @@ end
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kstencil = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
@@ -622,8 +622,8 @@ end
     centers = [p.center for p in nnkp.projections]
     isym_raw = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym_raw.littlegroup_reps)
-    sc_raw = Wannier.SymmetryConstraint(kstencil, isym_raw, centers)
-    sc = Wannier.SymmetryConstraint(kstencil, isym, centers)
+    sc_raw = Wannier.SymmetryConstraint(neighbors, isym_raw, centers)
+    sc = Wannier.SymmetryConstraint(neighbors, isym, centers)
     @test sc.covariant_bands == sc_raw.covariant_bands
     @test any(iki -> !all(sc.covariant_bands[iki]), 1:sc.nk_ibz)
 
@@ -646,13 +646,13 @@ end
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    ks = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(ks, isym, centers)
+    sc = Wannier.SymmetryConstraint(neighbors, isym, centers)
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)
@@ -663,14 +663,14 @@ end
     frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     model = Wannier.Model(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),
-        ks, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
+        neighbors, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
     )
 
     sm = SymmetricModel(model, sc)
     @test Wannier.n_bands(sm) == Wannier.n_bands(model)
     @test Wannier.n_wannier(sm) == Wannier.n_wannier(model)
     @test Wannier.n_kpoints(sm) == sc.nk_ibz
-    @test Wannier.kpoints(sm) == ks.kpoints[sc.ibz2fbz]
+    @test Wannier.kpoints(sm) == neighbors.kpoints[sc.ibz2fbz]
     @test Wannier.kgrid(sm) == Wannier.kgrid(model)
     @test !applicable(Wannier.kpb_k, sm)
     @test default_layout(sm, Variance()) isa SchurLayout
@@ -690,7 +690,7 @@ end
 
     # hard-coded 5-iteration regression anchor
     # (SymmetricXYLayout + IBZFactorizedEvaluation)
-    Ω = Wannier.spread(model.kstencil, model.overlaps, U_fbz).Ω
+    Ω = Wannier.spread(model.neighbors, model.overlaps, U_fbz).Ω
     @test isapprox(Ω, 22.43757274472156; atol = 1.0e-7)
 
     # residuals of the optimized pair and of an ordinary (non-covariant) gauge
@@ -727,9 +727,9 @@ end
     nk = n_kpoints(model)
     shuffled = Wannier.Model(
         model.crystal,
-        Wannier.KSpaceStencil(
-            model.kstencil.recip_lattice, reverse(Wannier.kpoints(model)),
-            (nk + 1) .- model.kstencil.kpb_k[:, end:-1:1], model.kstencil.kpb_G[:, end:-1:1],
+        Wannier.KpointNeighbors(
+            reciprocal_lattice(model), reverse(Wannier.kpoints(model)),
+            (nk + 1) .- model.neighbors.kpb_k[:, end:-1:1], model.neighbors.kpb_G[:, end:-1:1],
         ),
         model.overlaps[:, :, :, end:-1:1], model.gauges[:, :, end:-1:1],
         model.eigenvalues[:, end:-1:1] .+ 0.25, model.frozen_states[:, end:-1:1],
@@ -744,7 +744,7 @@ end
     @test Wannier.n_real_parameters(Problem(sm, Variance())) == Wannier.n_real_parameters(sm, schur)
 
     # SAWF improves on covariance-projected input and stays a semi-unitary gauge
-    @test Ω < Wannier.spread(model.kstencil, model.overlaps, model.gauges).Ω
+    @test Ω < Wannier.spread(model.neighbors, model.overlaps, model.gauges).Ω
     @test maximum(
         opnorm(U_ibz[:, :, k]' * U_ibz[:, :, k] - I) for k in 1:sc.nk_ibz
     ) < 1.0e-4
@@ -759,11 +759,11 @@ end
     @test !isempty(schur_result.trace)
     @test Wannier.covariance_residual(Us_ibz, sc) < 1.0e-3
     # hard-coded 5-iteration regression anchor (SchurLayout)
-    Ωs = Wannier.spread(model.kstencil, model.overlaps, Us_fbz).Ω
+    Ωs = Wannier.spread(model.neighbors, model.overlaps, Us_fbz).Ω
     @test isapprox(Ωs, 22.07929818239718; atol = 1.0e-7)
     # and the same through the no-layout `localize`
     Ud_fbz = Wannier.reconstruct_gauges(localize(sm; max_iter = niter), sc)
-    @test isapprox(Wannier.spread(model.kstencil, model.overlaps, Ud_fbz).Ω, Ωs; atol = 1.0e-7)
+    @test isapprox(Wannier.spread(model.neighbors, model.overlaps, Ud_fbz).Ω, Ωs; atol = 1.0e-7)
 
     # Full-mesh evaluation with the same layout: same variables and optimum as
     # the default IBZ-factorized evaluation.
@@ -772,7 +772,7 @@ end
         evaluation = FullMeshEvaluation(), max_iter = niter,
     )
     U1_fbz = Wannier.reconstruct_gauges(U1_ibz, sc)
-    Ω1 = Wannier.spread(model.kstencil, model.overlaps, U1_fbz).Ω
+    Ω1 = Wannier.spread(model.neighbors, model.overlaps, U1_fbz).Ω
     @test isapprox(Ω1, 22.43757275126563; atol = 1.0e-7)
     @test isapprox(Ω1, Ω; atol = 1.0e-5)
 end
@@ -782,13 +782,13 @@ end
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    ks = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(ks, isym, centers)
+    sc = Wannier.SymmetryConstraint(neighbors, isym, centers)
 
     Mi = read_mmn(dataset"Si2_hse/Si2.immn").M
     Ai = Wannier.lowdin_orthonormalize(Wannier.project_covariant(read_amn(dataset"Si2_hse/Si2.iamn").A, sc))
@@ -797,7 +797,7 @@ end
     frozen = first(Wannier.disentanglement_states(Ei; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     crystal = Crystal(win["unit_cell_cart"], win["atoms_frac"])
     sm = SymmetricModel(crystal, Mi, Ai, Ei, frozen, trues(size(frozen)), sc)
-    @test sc.kstencil === ks
+    @test sc.neighbors === neighbors
 
     # the full-mesh model and its restriction to the IBZ
     model = Wannier.Model(sm)
@@ -847,13 +847,13 @@ end
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    ks = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(ks, isym, centers)
+    sc = Wannier.SymmetryConstraint(neighbors, isym, centers)
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)
@@ -864,13 +864,13 @@ end
     frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     model = Wannier.Model(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),
-        ks, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
+        neighbors, Mf, Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
     )
     sm = SymmetricModel(model, sc)
 
     # target centers: those of the starting covariant gauge, shifted so the
     # penalty gradient is nonzero
-    r0 = Wannier.spread(model.kstencil, model.overlaps, model.gauges).r
+    r0 = Wannier.spread(model.neighbors, model.overlaps, model.gauges).r
     r0 = [r + Wannier.Vec3(0.05, -0.03, 0.02) for r in r0]
     λ = 1.0
     obj = CenteredVariance(r0, λ)

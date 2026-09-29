@@ -178,7 +178,7 @@ Build the tight-binding model of `model` re-gauged with `gauge`
 `TightBindingModel(::Model)`.
 """
 TightBindingModel(model::Model, gauge::AbstractArray{<:Complex, 3}; kwargs...) =
-    TightBindingModel(Model(model, model.kstencil, model.overlaps, gauge); kwargs...)
+    TightBindingModel(Model(model, model.neighbors, model.overlaps, gauge); kwargs...)
 
 function TightBindingModel(
         model::Model;

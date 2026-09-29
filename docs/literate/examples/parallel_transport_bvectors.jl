@@ -83,9 +83,9 @@ spread(model)
 The b-vectors of the `mmn` file are a bit strange: some nearest neighbors are
 not included. The `KSpaceStencil` of the model lists them,
 =#
-model.kstencil
+model.neighbors.kstencil
 # and indeed the 6 cubic nearest neighbors are not all there,
-Wannier.has_cubic_neighbors(model.kstencil)
+Wannier.has_cubic_neighbors(model.neighbors)
 
 #=
 Thus we need a different set of b-vectors, which simply includes the 6 cubic
@@ -115,17 +115,17 @@ A template input file for `pw2wannier90.x` is provided here
 ## Parallel transport
 
 The 6 neighbors are not complete b-vectors, so we cannot compute a spread with
-them. Passing zero weights as the 2nd argument constructs a
-[`KSpaceStencil`](@ref) with zero weights,
+them. Passing zero weights as the 2nd argument constructs the
+[`KpointNeighbors`](@ref) of a stencil with zero weights,
 =#
-kstencil_nn = KSpaceStencil(read_nnkp("CuBr2_nn.nnkp"), zeros(6))
+neighbors_nn = KpointNeighbors(read_nnkp("CuBr2_nn.nnkp"), zeros(6))
 # and the dataset already contains the `mmn` file computed by `pw2wannier90.x`
 overlaps_nn = read_mmn(dataset"CuBr2/CuBr2_nn.mmn").M;
 #=
 We then build a new [`Model`](@ref) that shares everything with the original
-model, only the `KSpaceStencil` and the overlap matrices are changed,
+model, only the `KpointNeighbors` and the overlap matrices are changed,
 =#
-model_nn = Wannier.Model(model, kstencil_nn, overlaps_nn)
+model_nn = Wannier.Model(model, neighbors_nn, overlaps_nn)
 
 # finally, we run parallel transport
 U, _ = parallel_transport(model_nn)

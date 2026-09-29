@@ -1,13 +1,13 @@
 @testitem "read nnkp" begin
     using Wannier.Datasets
-    kstencil = KSpaceStencil(read_nnkp(dataset"Si2_valence/outputs/Si2_valence.nnkp"))
+    neighbors = KpointNeighbors(read_nnkp(dataset"Si2_valence/outputs/Si2_valence.nnkp"))
     nnkp = read_nnkp(dataset"Si2_valence/outputs/Si2_valence.nnkp.toml")
 
-    @test reciprocal_lattice(kstencil) ≈ nnkp.recip_lattice
-    @test kstencil.kpoints ≈ nnkp.kpoints
+    @test reciprocal_lattice(neighbors) ≈ nnkp.recip_lattice
+    @test neighbors.kpoints ≈ nnkp.kpoints
     # the per-kpoint order of the file is that of wannier90
-    order = Wannier.w90_bvector_order(kstencil)
-    @test Wannier.kpb_tables(kstencil, order) == (nnkp.kpb_k, nnkp.kpb_G)
+    order = Wannier.w90_bvector_order(neighbors)
+    @test Wannier.kpb_tables(neighbors, order) == (nnkp.kpb_k, nnkp.kpb_G)
 
     # copied from wout file
     ref_bvectors = [
@@ -23,25 +23,25 @@
     ref_bweights = [
         3.361532, 3.361532, 3.361532, 3.361532, 3.361532, 3.361532, 3.361532, 3.361532,
     ]
-    @test isapprox(kstencil.bvectors, ref_bvectors; atol = 1.0e-5)
-    @test isapprox(kstencil.bweights, ref_bweights; atol = 1.0e-5)
+    @test isapprox(neighbors.kstencil.bvectors, ref_bvectors; atol = 1.0e-5)
+    @test isapprox(neighbors.kstencil.bweights, ref_bweights; atol = 1.0e-5)
 end
 
 @testitem "read/write nnkp" begin
     using Wannier.Datasets
-    kstencil = KSpaceStencil(read_nnkp(dataset"Si2_valence/outputs/Si2_valence.nnkp"))
+    neighbors = KpointNeighbors(read_nnkp(dataset"Si2_valence/outputs/Si2_valence.nnkp"))
     tmpfile = tempname(; cleanup = true)
-    write_nnkp(tmpfile, kstencil; exclude_bands = [1, 2])
+    write_nnkp(tmpfile, neighbors; exclude_bands = [1, 2])
 
-    kstencil2 = KSpaceStencil(read_nnkp(tmpfile))
-    @test kstencil ≈ kstencil2
+    neighbors2 = KpointNeighbors(read_nnkp(tmpfile))
+    @test neighbors ≈ neighbors2
     @test read_nnkp(tmpfile).exclude_bands == [1, 2]
 
     # explicit weights, e.g. for the incomplete cubic stencil
     nnkp = read_nnkp(tmpfile)
-    zero_weights = KSpaceStencil(nnkp, zeros(n_bvectors(kstencil)))
-    @test zero_weights.bvectors ≈ kstencil.bvectors
-    @test all(iszero, zero_weights.bweights)
+    zero_weights = KpointNeighbors(nnkp, zeros(n_bvectors(neighbors)))
+    @test zero_weights.kstencil.bvectors ≈ neighbors.kstencil.bvectors
+    @test all(iszero, zero_weights.kstencil.bweights)
 end
 
 @testitem "no methods on WannierIO functions over foreign types" begin

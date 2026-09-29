@@ -38,7 +38,7 @@ export reconstruct_gauges, extract_ibz_gauges, project_covariant
 """
 Precomputed symmetry tables for IBZ-constrained localization.
 
-Built once by the `SymmetryConstraint(kstencil, isym, centers)` constructor
+Built once by the `SymmetryConstraint(neighbors, isym, centers)` constructor
 below; consumed by the full-mesh/transport
 objective evaluations and by [`project_covariant!`](@ref). All matrices are
 `n_wann × n_wann` orbital-space transports; band-dimension objects (the
@@ -116,9 +116,9 @@ struct SymmetryConstraint{T <: Real}
     bvec_cart::Vector{Vec3{T}}
     bweights::Vector{T}
 
-    # The full-mesh stencil these tables index: its kpoints are the FBZ kpoints
+    # The full-mesh neighbors these tables index: its kpoints are the FBZ kpoints
     # (`fbz2ibz` and `ibz2fbz` index them) and its b order is the global b order.
-    kstencil::KSpaceStencil{T}
+    neighbors::KpointNeighbors{T}
 end
 
 _kconj(A::AbstractArray, trev::Bool) = trev ? conj.(A) : A
@@ -148,21 +148,21 @@ end
 """
     $(SIGNATURES)
 
-Build the [`SymmetryConstraint`](@ref) tables from the full-mesh k stencil,
+Build the [`SymmetryConstraint`](@ref) tables from the full-mesh kpoint neighbors,
 the symmetry data of an `.isym` file, and the WF centers (fractional).
 
 This is the only constructor users call; the inner constructor takes the
 already-built tables positionally.
 
 # Arguments
-- `kstencil`: full-mesh k-space stencil (defines kpoints and the b shell).
+- `neighbors`: full-mesh [`KpointNeighbors`](@ref) (defines kpoints and the b shell).
 - `isym`: named tuple from `WannierIO.read_isym` (with `littlegroup_reps`
   normalized by `normalize_diagonal_littlegroup_reps!` beforehand).
 - `centers`: WF centers in fractional coordinates (from the `.nnkp`
   projections), used for the orbital translation vectors.
 """
 function SymmetryConstraint(
-        kstencil::KSpaceStencil{T},
+        neighbors::KpointNeighbors{T},
         isym,
         centers::AbstractVector;
         eig_ibz::Union{Nothing, AbstractMatrix{<:Real}} = nothing,
@@ -171,7 +171,7 @@ function SymmetryConstraint(
     wannier_symmetry = WannierSymmetry(isym, centers)
     symops = wannier_symmetry.symops
     kpts_ibz = isym.kpoints_ibz
-    kpts_fbz = kstencil.kpoints
+    kpts_fbz = neighbors.kpoints
     orbital_reps = wannier_symmetry.orbital_reps
     littlegroup_reps = isym.littlegroup_reps
     spinors = isym.spinors
@@ -188,11 +188,11 @@ function SymmetryConstraint(
     # The b shell of the stencil, in its global order: all symmetry tables (and
     # the IBZ overlaps, cf. `reconstruct_overlaps`) index b by this order at
     # every kpoint.
-    bvecs_frac = get_bvectors(kstencil; fractional = true)
+    bvecs_frac = get_bvectors(neighbors; fractional = true)
     nbvecs = length(bvecs_frac)
-    recip = reciprocal_lattice(kstencil)
+    recip = reciprocal_lattice(neighbors)
     bvec_cart = [Vec3{T}(recip * b) for b in bvecs_frac]
-    bweights = Vector{T}(kstencil.bweights)
+    bweights = Vector{T}(neighbors.kstencil.bweights)
 
     # stars and IBZ representatives inside the FBZ mesh
     stars = [Int[] for _ in 1:nk_ibz]
@@ -381,7 +381,7 @@ function SymmetryConstraint(
         ikb, Aib, trev_kb,
         ikpb_fbz, minus_b,
         ibi_of, phase, Rmat, dmat,
-        bvec_cart, bweights, kstencil,
+        bvec_cart, bweights, neighbors,
     )
 end
 
@@ -641,7 +641,7 @@ _smallest_diagonal_overlap(ws::SymmetricFullMeshWorkspace) = _smallest_diagonal_
 
 # NOTE: the full-mesh path (this workspace + `_fg_fullmesh_core!`) is the only place in
 # this file that takes a `Model`, and it reads nothing beyond the size
-# accessors, `model.kstencil`, `model.overlaps`, and `model.frozen_states`
+# accessors, `model.neighbors`, `model.overlaps`, and `model.frozen_states`
 # (via `FullMeshWorkspace(model)` and `compute_MU_Mt!`/`omega_grad!`). Everything
 # else in this file acts on gauge arrays + `SymmetryConstraint` only. The
 # workspace keeps `model`, e.g. `Model(sm)` reconstructed once from a
@@ -680,18 +680,18 @@ function _fg_fullmesh_core!(
     )
     reconstruct_gauges!(ws.full.U, ws.U_ibz, sc)
 
-    kstencil, overlaps = model.kstencil, model.overlaps
-    compute_MU_Mt!(ws.full, kstencil, overlaps, ws.full.U)
+    neighbors, overlaps = model.neighbors, model.overlaps
+    compute_MU_Mt!(ws.full, neighbors, overlaps, ws.full.U)
 
     if G_ibz !== nothing
-        omega_grad!(penalty, ws.full.GU, kstencil, overlaps, ws.full)
+        omega_grad!(penalty, ws.full.GU, neighbors, overlaps, ws.full)
         pullback_gauges!(G_ibz, ws.full.GU, sc)
     end
 
     F === nothing && return nothing
     # value of the *plain* spread; penalty terms are the objective's to add
     # (the WF centers are left in `ws.full.r` for it)
-    return omega!(kstencil, overlaps, ws.full).Ω
+    return omega!(neighbors, overlaps, ws.full).Ω
 end
 
 # -----------------------------------------------------------------------------

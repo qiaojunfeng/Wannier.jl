@@ -23,24 +23,27 @@
     )
     ref_bweights = fill(3.361532, 8)
     ref_kstencil = Wannier.KSpaceStencil(
-        recip_lattice, vec3(win["mp_grid"]), win["kpoints"], ref_bvectors, ref_bweights
+        recip_lattice, vec3(win["mp_grid"]), ref_bvectors, ref_bweights
     )
     @test isapprox(kstencil, ref_kstencil; atol = 1.0e-6)
+    neighbors = KpointNeighbors(kstencil, win["kpoints"])
     # the per-kpoint order of wannier90 is recovered from the global one
-    @test Wannier.kpb_tables(kstencil, Wannier.w90_bvector_order(kstencil)) == (kpb_k, kpb_G)
-    @test Wannier.bvector_order(kstencil, kpb_k, kpb_G) == Wannier.w90_bvector_order(kstencil)
+    @test Wannier.kpb_tables(neighbors, Wannier.w90_bvector_order(neighbors)) == (kpb_k, kpb_G)
+    @test Wannier.bvector_order(neighbors, kpb_k, kpb_G) == Wannier.w90_bvector_order(neighbors)
     # global order: the same b-vector at every kpoint
-    bfrac = get_bvectors(kstencil; fractional = true)
+    bfrac = get_bvectors(neighbors; fractional = true)
     @test all(
-        maximum(abs, kstencil.kpoints[kstencil.kpb_k[ib, ik]] + kstencil.kpb_G[ib, ik] - kstencil.kpoints[ik] - bfrac[ib]) < 1.0e-6
-            for ib in eachindex(bfrac), ik in eachindex(kstencil.kpoints)
+        maximum(abs, neighbors.kpoints[neighbors.kpb_k[ib, ik]] + neighbors.kpb_G[ib, ik] - neighbors.kpoints[ik] - bfrac[ib]) < 1.0e-6
+            for ib in eachindex(bfrac), ik in eachindex(neighbors.kpoints)
     )
+    # the stencil alone gives the same fractional b-vectors up to rounding
+    @test get_bvectors(kstencil; fractional = true) ≈ bfrac
 end
 
 @testitem "generate_kspace_stencil 2D" begin
     using Wannier.Datasets
     win = read_win(dataset"graphene_coarse/graphene.win")
-    nnkp = KSpaceStencil(read_nnkp(dataset"graphene_coarse/outputs/graphene.nnkp"))
+    nnkp = KpointNeighbors(read_nnkp(dataset"graphene_coarse/outputs/graphene.nnkp"))
 
     recip_lattice = reciprocal_lattice(win["unit_cell_cart"])
     kstencil = generate_kspace_stencil(recip_lattice, win["mp_grid"], win["kpoints"])
@@ -68,19 +71,20 @@ end
         0.397521
     ]
     ref_kstencil = Wannier.KSpaceStencil(
-        recip_lattice, vec3(win["mp_grid"]), win["kpoints"], ref_bvectors, ref_bweights
+        recip_lattice, vec3(win["mp_grid"]), ref_bvectors, ref_bweights
     )
     # wout does not have enough digits, use a bit larger atol
     @test isapprox(kstencil, ref_kstencil; atol = 1.0e-5)
     nnkp_raw = read_nnkp(dataset"graphene_coarse/outputs/graphene.nnkp")
-    @test Wannier.kpb_tables(kstencil, Wannier.w90_bvector_order(kstencil)) ==
+    neighbors = KpointNeighbors(kstencil, win["kpoints"])
+    @test Wannier.kpb_tables(neighbors, Wannier.w90_bvector_order(neighbors)) ==
         (nnkp_raw.kpb_k, nnkp_raw.kpb_G)
 end
 
 @testitem "generate_kspace_stencil kmesh_tol" begin
     using Wannier.Datasets
     win = read_win(dataset"SnSe2/SnSe2.win")
-    nnkp = KSpaceStencil(read_nnkp(dataset"SnSe2/outputs/SnSe2.nnkp"))
+    nnkp = KpointNeighbors(read_nnkp(dataset"SnSe2/outputs/SnSe2.nnkp"))
     recip_lattice = reciprocal_lattice(win["unit_cell_cart"])
     kstencil = generate_kspace_stencil(
         recip_lattice, win["mp_grid"], win["kpoints"]; atol = win["kmesh_tol"]
@@ -113,12 +117,13 @@ end
         0.000048,
     ]
     ref_kstencil = Wannier.KSpaceStencil(
-        recip_lattice, vec3(win["mp_grid"]), win["kpoints"], ref_bvectors, ref_bweights
+        recip_lattice, vec3(win["mp_grid"]), ref_bvectors, ref_bweights
     )
     @test isapprox(kstencil, ref_kstencil; atol = 1.0e-6)
     nnkp_raw = read_nnkp(dataset"SnSe2/outputs/SnSe2.nnkp")
-    order = Wannier.w90_bvector_order(kstencil; atol = win["kmesh_tol"])
-    @test Wannier.kpb_tables(kstencil, order) == (nnkp_raw.kpb_k, nnkp_raw.kpb_G)
+    neighbors = KpointNeighbors(kstencil, win["kpoints"])
+    order = Wannier.w90_bvector_order(neighbors; atol = win["kmesh_tol"])
+    @test Wannier.kpb_tables(neighbors, order) == (nnkp_raw.kpb_k, nnkp_raw.kpb_G)
 end
 
 @testitem "has_cubic_neighbors" begin

@@ -13,8 +13,8 @@
     connection = Wannier._evaluate_real_space_operator(
         tb.operators.berry_connection,
         tb.real_space,
-        model.kstencil.kpoints,
-        eachindex(model.kstencil.kpoints),
+        model.neighbors.kpoints,
+        eachindex(model.neighbors.kpoints),
     )
     reference_connection = Wannier._dense_berry_connection(
         Wannier.compute_berry_connection_kspace(

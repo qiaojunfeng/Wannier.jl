@@ -61,8 +61,8 @@ end
     write_eig(dataset"Si2_coarse/conduction/Si2_cond.eig", Ec)
     write_amn(dataset"Si2_coarse/valence/Si2_val.vmn", Vv)
     write_amn(dataset"Si2_coarse/conduction/Si2_cond.vmn", Vc)
-    write_mmn(dataset"Si2_coarse/valence/Si2_val.mmn", Mv, model.kstencil)
-    write_mmn(dataset"Si2_coarse/conduction/Si2_cond.mmn", Mc, model.kstencil)
+    write_mmn(dataset"Si2_coarse/valence/Si2_val.mmn", Mv, model.neighbors)
+    write_mmn(dataset"Si2_coarse/conduction/Si2_cond.mmn", Mc, model.neighbors)
     =#
 end
 

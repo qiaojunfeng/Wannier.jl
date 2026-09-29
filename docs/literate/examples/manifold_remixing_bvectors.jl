@@ -51,7 +51,7 @@ fig
 TiO$_2$ is a special case, where the default set of ``b``-vectors does not
 contain 6 cubic nearest neighbors. This can be checked by
 =#
-Wannier.has_cubic_neighbors(model.kstencil)
+Wannier.has_cubic_neighbors(model.neighbors)
 
 # Alternatively, one can also pass a filename of a `nnkp` file to the function
 Wannier.has_cubic_neighbors(dataset"TiO2/outputs/TiO2.nnkp")
@@ -69,17 +69,17 @@ Wannier.write_nnkp_cubic("TiO2_cubic.nnkp", dataset"TiO2/TiO2.win")
 #=
 Since the 6 neighbors are not complete bvectors, we won't be able to compute a
 proper weights for them. Therefore, we explicitly pass zero weights as the
-2nd argument of the [`KSpaceStencil`](@ref) constructor.
+2nd argument of the [`KpointNeighbors`](@ref) constructor.
 =#
-kstencil_cubic = KSpaceStencil(read_nnkp("TiO2_cubic.nnkp"), zeros(6))
+neighbors_cubic = KpointNeighbors(read_nnkp("TiO2_cubic.nnkp"), zeros(6))
 # And we read the overlap matrices for the cubic neighbors
 overlaps_cubic = read_mmn(dataset"TiO2/TiO2_cubic.mmn").M;
 #=
 Finally, we can construct a special `Model` that can be used for parallel transport.
 This model will reuse the lattice, atomic positions, and gauge matrices from the
-original model, only the `KSpaceStencil` and the overlap matrices are changed.
+original model, only the `KpointNeighbors` and the overlap matrices are changed.
 =#
-model_cubic = Wannier.Model(model, kstencil_cubic, overlaps_cubic)
+model_cubic = Wannier.Model(model, neighbors_cubic, overlaps_cubic)
 
 #=
 !!! warning

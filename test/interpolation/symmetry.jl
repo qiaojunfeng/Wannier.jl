@@ -3,16 +3,16 @@
     using LinearAlgebra, Random
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    stencil = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     eigenvalues_ibz = read_eig(dataset"Si2_hse/Si2.ieig")
     clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues_ibz)
     centers = [projection.center for projection in nnkp.projections]
-    constraint = SymmetryConstraint(stencil, isym, centers)
+    constraint = SymmetryConstraint(neighbors, isym, centers)
 
-    global_stencil = stencil
+    global_neighbors = neighbors
     overlaps_ibz = read_mmn(dataset"Si2_hse/Si2.immn").M
     overlaps_fbz = Wannier.reconstruct_overlaps(overlaps_ibz, constraint)
     projections_ibz = read_amn(dataset"Si2_hse/Si2.iamn").A
@@ -25,7 +25,7 @@
     )
     model = Wannier.Model(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),
-        global_stencil,
+        global_neighbors,
         overlaps_fbz,
         gauge_fbz,
         eigenvalues_fbz,
@@ -101,7 +101,7 @@
     mesh_hamiltonian = Wannier._evaluate_real_space_operator(
         closed_model.operators.hamiltonian,
         closed_model.real_space,
-        model.kstencil.kpoints,
+        model.neighbors.kpoints,
         sample_indices,
     )
     mesh_reference = Wannier.transform_gauge(model.eigenvalues, model.gauges)

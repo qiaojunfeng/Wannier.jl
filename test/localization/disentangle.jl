@@ -133,7 +133,7 @@ end
 
 @testitem "disentangle" setup = [DisentangleEnv] begin
     Umin = Wannier.localize(model; max_iter = 4)
-    Ω = Wannier.spread(model.kstencil, model.overlaps, Umin)
+    Ω = Wannier.spread(model.neighbors, model.overlaps, Umin)
 
     # display(Ω)
     @test Ω.Ω ≈ Ω.ΩI + Ω.Ωtilde
@@ -290,7 +290,7 @@ end
     included[findfirst(frozen[:, 1]), 1] = false
     @test_throws ArgumentError Wannier.check_included_states(included, frozen, nw)
     @test_throws ArgumentError Wannier.Model(
-        model, model.kstencil, model.overlaps, model.gauges, model.eigenvalues, frozen, included,
+        model, model.neighbors, model.overlaps, model.gauges, model.eigenvalues, frozen, included,
     )
     # at least n_wann states per kpoint
     included = trues(nb, nk)
@@ -357,7 +357,7 @@ end
     partial = falses(size(model.frozen_states))
     partial[1, :] .= true
     rebuilt = Wannier.Model(
-        model.crystal, model.kstencil, model.overlaps, model.gauges, model.eigenvalues, partial
+        model.crystal, model.neighbors, model.overlaps, model.gauges, model.eigenvalues, partial
     )
     @test all(rebuilt.frozen_states)
     # and so does the setter

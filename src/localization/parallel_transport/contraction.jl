@@ -10,9 +10,9 @@ Those must be neighbors, and only the first kpoint is assumed to have been rotat
 - `kpts`: list of kpoints along which to propagate the gauge matrices
 - `dk`: the distance between two consecutive kpoints, in fractional coordinates
 - `M`: overlap matrices
-- `kpoints`: `KSpaceStencil.kpoints`, kpoint coordinates of the grid
-- `kpb_k`: `KSpaceStencil.kpb_k`
-- `kpb_G`: `KSpaceStencil.kpb_G`
+- `kpoints`: `KpointNeighbors.kpoints`, kpoint coordinates of the grid
+- `kpb_k`: `KpointNeighbors.kpb_k`
+- `kpb_G`: `KpointNeighbors.kpb_G`
 """
 function propagate!(
         U::AbstractArray{T, 3},
@@ -49,8 +49,8 @@ function propagate!(
     return nothing
 end
 
-function propagate!(U, bvectors::KSpaceStencil, M, kpts, dk)
-    return propagate!(U, bvectors.kpoints, bvectors.kpb_k, bvectors.kpb_G, M, kpts, dk)
+function propagate!(U, neighbors::KpointNeighbors, M, kpts, dk)
+    return propagate!(U, neighbors.kpoints, neighbors.kpb_k, neighbors.kpb_G, M, kpts, dk)
 end
 
 """

@@ -3,7 +3,7 @@
     # insulator whose four bands are the band representation induced from
     # A1g at the bond centers 16c. The 8^3 mesh contains every maximal kpoint.
     using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
-    export root, win, setting, isym, eigenvalues, stencil, target_projections
+    export root, win, setting, isym, eigenvalues, neighbors, target_projections
 
     root = dataset"Si2_wyckoff"
     win = read_win(joinpath(root, "k8", "16c", "Si2.win"))
@@ -11,7 +11,7 @@
     isym = read_isym(joinpath(root, "k8", "16c", "Si2.isym"))
     eigenvalues = read_eig(joinpath(root, "k8", "Si2.ieig"))
     nnkp = read_nnkp(joinpath(root, "k8", "16c", "Si2.nnkp"))
-    stencil = Wannier.KSpaceStencil(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
+    neighbors = Wannier.KpointNeighbors(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
     Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues)
     target_projections(target) = read_nnkp(joinpath(root, "k8", target, "Si2.nnkp")).projections
 end
@@ -88,8 +88,8 @@ end
 
     # ranking on the full mesh, before any .amn exists
     lattice = win["unit_cell_cart"]
-    @test isfeasible(feasibility_report(stencil, isym, orbitals, lattice))
-    report_16d = feasibility_report(stencil, isym, target_projections("16d"), lattice)
+    @test isfeasible(feasibility_report(neighbors, isym, orbitals, lattice))
+    report_16d = feasibility_report(neighbors, isym, target_projections("16d"), lattice)
     @test !isfeasible(report_16d)
     @test all(
         k -> isapprox(abs.(k), [0, 0, 0.5]; atol = 1.0e-8) || isapprox(abs.(k), [0.5, 0.5, 0.5]; atol = 1.0e-8) ||
@@ -175,9 +175,9 @@ end
     @test all(o -> on_atom(o.center), orbitals)
     @test Set(o.l for o in orbitals) == Set([0, 1])
     nnkp = read_nnkp(prefix * ".nnkp")
-    stencil = Wannier.KSpaceStencil(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
+    neighbors = Wannier.KpointNeighbors(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
     Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues)
-    @test isfeasible(feasibility_report(stencil, isym, orbitals, win["unit_cell_cart"]))
+    @test isfeasible(feasibility_report(neighbors, isym, orbitals, win["unit_cell_cart"]))
 end
 
 @testitem "band representations: BCS site-irrep labels and unsupported data" begin
@@ -455,14 +455,14 @@ end
 
     # feasible on the full mesh, for the 24 isolated bands
     nnkp = read_nnkp(prefix * ".nnkp")
-    stencil = Wannier.KSpaceStencil(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
+    neighbors = Wannier.KpointNeighbors(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
     Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues)
     isym24 = WannierIO.Isym(
         isym.header, isym.n_symops, isym.spinors, isym.symops, isym.nkpts_ibz, isym.kpoints_ibz, 24,
         [WannierIO.LittleGroupRep(r.ik_ibz, r.isym, r.d[1:24, 1:24]) for r in isym.littlegroup_reps],
         isym.n_wann, isym.orbital_reps,
     )
-    @test isfeasible(feasibility_report(stencil, isym24, first(preferred), win["unit_cell_cart"]))
+    @test isfeasible(feasibility_report(neighbors, isym24, first(preferred), win["unit_cell_cart"]))
 end
 
 @testitem "projection_options: orbital preferences that cannot work" begin

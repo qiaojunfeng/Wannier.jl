@@ -105,7 +105,7 @@ end
     using WannierIO, Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kstencil = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
@@ -128,12 +128,12 @@ end
     using WannierIO, Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kstencil = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    f2i = map_fbz_to_ibz(kstencil.kpoints, isym.kpoints_ibz, isym.symops)
+    f2i = map_fbz_to_ibz(neighbors.kpoints, isym.kpoints_ibz, isym.symops)
 
     centers = [p.center for p in nnkp.projections]
     Rs = Wannier.orbital_translations(isym.symops, isym.orbital_reps, centers)
@@ -154,10 +154,10 @@ end
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     symops = read_isym(dataset"Si2_hse/Si2.isym").symops
-    kstencil = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
-    bvecs = get_bvectors(kstencil; fractional = true)
+    bvecs = get_bvectors(neighbors; fractional = true)
 
     b2b = Wannier.bvector_permutations(bvecs, symops)
     ref = readdlm(dataset"Si2_hse/outputs/test/b_equivalence.txt", ' ', Int)
@@ -184,26 +184,26 @@ end
     using WannierIO, Wannier, Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kstencil = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    f2i = map_fbz_to_ibz(kstencil.kpoints, isym.kpoints_ibz, isym.symops)
+    f2i = map_fbz_to_ibz(neighbors.kpoints, isym.kpoints_ibz, isym.symops)
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mi = mmn_i.M
     kpb_k_i = mmn_i.kpb_k
     kpb_G_i = mmn_i.kpb_G
 
-    bvectors = get_bvectors(kstencil; fractional = true)
+    bvectors = get_bvectors(neighbors; fractional = true)
     Mf = Wannier.reconstruct_overlaps(
         Mi,
         kpb_k_i,
         kpb_G_i,
         isym.kpoints_ibz,
         bvectors,
-        kstencil.kpoints,
+        neighbors.kpoints,
         f2i,
         isym.spinors,
         isym.symops,
@@ -211,7 +211,7 @@ end
     )
 
     mmn_ref = read_mmn(dataset"Si2_hse/Si2.mmn")
-    order = Wannier.bvector_order(kstencil, mmn_ref.kpb_k, mmn_ref.kpb_G)
+    order = Wannier.bvector_order(neighbors, mmn_ref.kpb_k, mmn_ref.kpb_G)
     Mref = Wannier.invpermute_bvectors(mmn_ref.M, order)
 
     # There is approx 1e-8 differences compared to the reference mmn, because

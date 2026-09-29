@@ -34,16 +34,16 @@ end
 @testitem "write_mmn in a given neighbor order" begin
     using Wannier.Datasets
     model = read_w90(dataset"Si2/Si2")
-    ks = model.kstencil
+    neighbors = model.neighbors
     # a per-kpoint order that is not wannier90's
-    order = reduce(hcat, (circshift(1:n_bvectors(ks), ik) for ik in 1:n_kpoints(ks)))
-    @test order != Wannier.w90_bvector_order(ks)
+    order = reduce(hcat, (circshift(1:n_bvectors(neighbors), ik) for ik in 1:n_kpoints(neighbors)))
+    @test order != Wannier.w90_bvector_order(neighbors)
 
     file = tempname(; cleanup = true)
-    write_mmn(file, model.overlaps, ks; order)
+    write_mmn(file, model.overlaps, neighbors; order)
     mmn = read_mmn(file)
-    @test (mmn.kpb_k, mmn.kpb_G) == Wannier.kpb_tables(ks, order)
-    @test Wannier.bvector_order(ks, mmn.kpb_k, mmn.kpb_G) == order
+    @test (mmn.kpb_k, mmn.kpb_G) == Wannier.kpb_tables(neighbors, order)
+    @test Wannier.bvector_order(neighbors, mmn.kpb_k, mmn.kpb_G) == order
     @test Wannier.invpermute_bvectors(mmn.M, order) ≈ model.overlaps
 end
 
@@ -89,7 +89,7 @@ end
 
     # the chk file indexes the neighbors in the per-kpoint order of wannier90
     M = transform_gauge(model.overlaps, kpb_k(model), model.gauges)
-    @test Wannier.permute_bvectors(M, Wannier.w90_bvector_order(model.kstencil)) ≈ chk.M
+    @test Wannier.permute_bvectors(M, Wannier.w90_bvector_order(model.neighbors)) ≈ chk.M
     @test chk.M ≈ read_chk(dataset"Si2/outputs/Si2.chk.fmt").M
     Ω = spread(model, model.gauges)
     @test Ω.ΩI ≈ chk.ΩI
@@ -106,10 +106,10 @@ end
     @test chk.recip_lattice ≈ reciprocal_lattice(model)
     @test chk.kgrid == kgrid(model)
     @test chk.kpoints ≈ kpoints(model)
-    @test chk.M ≈ Wannier.permute_bvectors(model.overlaps, Wannier.w90_bvector_order(model.kstencil))
+    @test chk.M ≈ Wannier.permute_bvectors(model.overlaps, Wannier.w90_bvector_order(model.neighbors))
     # the same global order as the mmn reader
     model_mmn = read_w90(dataset"Si2/Si2")
-    @test model.kstencil.kpb_k == model_mmn.kstencil.kpb_k
+    @test model.neighbors.kpb_k == model_mmn.neighbors.kpb_k
     U = WannierIO.gauge_matrices(chk)
     @test transform_gauge(model_mmn.overlaps, kpb_k(model_mmn), U) ≈ model.overlaps
 end

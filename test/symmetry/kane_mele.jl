@@ -36,7 +36,7 @@
 
     # exact reconstruction identity: overlaps computed directly from the
     # symmetry-unfolded eigenvectors equal the table-driven reconstruction
-    bvecs = Wannier.get_bvectors(model.kstencil; fractional = true)
+    bvecs = Wannier.get_bvectors(model.neighbors; fractional = true)
     for (ik, k) in enumerate(data.kpts), (ib, b) in enumerate(bvecs)
         ikpb = findfirst(Wannier.isequivalent(k + b), data.kpts)
         Mdirect = data.Csym[ik]' * Wannier._tb_shift_matrix(tb, :centers, k, b) * data.Csym[ikpb]
@@ -47,8 +47,8 @@
     # gauge) has the same eigenvalues, invariant spread, and projection spread
     direct = Wannier.Model(tb, [6, 6, 1]; bands = 1:2, projections = 3:4)
     @test isapprox(direct.eigenvalues, model.eigenvalues; atol = 1.0e-10)
-    spd = Wannier.spread(direct.kstencil, direct.overlaps, direct.gauges)
-    spr = Wannier.spread(model.kstencil, model.overlaps, model.gauges)
+    spd = Wannier.spread(direct.neighbors, direct.overlaps, direct.gauges)
+    spr = Wannier.spread(model.neighbors, model.overlaps, model.gauges)
     @test isapprox(spd.ΩI, spr.ΩI; atol = 1.0e-10)
     @test isapprox(spd.Ω, spr.Ω; atol = 1.0e-8)
 
@@ -57,7 +57,7 @@
     x = Wannier.initial_parameters(sm, prob.layout)
     Ω = Wannier._optimizer_callback(prob)(1.0, zero(x), x)
     Ufull = Wannier.reconstruct_gauges(Wannier.finalize_result(sm, prob.layout, x), sc)
-    @test isapprox(Ω, Wannier.spread(model.kstencil, model.overlaps, Ufull).Ω; atol = 1.0e-10)
+    @test isapprox(Ω, Wannier.spread(model.neighbors, model.overlaps, Ufull).Ω; atol = 1.0e-10)
 end
 
 @testitem "Kane-Mele feasibility outcomes" begin
@@ -74,7 +74,7 @@ end
     U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 500, g_tol = 1.0e-8)
     U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
     @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-10
-    Ω = Wannier.spread(model.kstencil, model.overlaps, U_fbz).Ω
+    Ω = Wannier.spread(model.neighbors, model.overlaps, U_fbz).Ω
     @test 0 < Ω < 1
 
     model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v = 0.5, target = :A)
@@ -103,7 +103,7 @@ end
         model, sm, sc, _ = kane_mele_symmetric_model(N; λ_v, target)
         @test all(c.feasible for k in Wannier.feasibility_report(sm) for c in k)
         U_fbz = Wannier.reconstruct_gauges(Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 1000, g_tol = 1.0e-8), sc)
-        return Wannier.spread(model.kstencil, model.overlaps, U_fbz).Ω
+        return Wannier.spread(model.neighbors, model.overlaps, U_fbz).Ω
     end
 
     # meshes with 3 ∤ N do not sample K, so the pointwise test passes for the
@@ -124,7 +124,7 @@ end
         U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
         U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
         @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-10
-        Wannier.spread(model.kstencil, model.overlaps, U_fbz).Ω
+        Wannier.spread(model.neighbors, model.overlaps, U_fbz).Ω
     end
     # only Kramers degeneracy is enforced: every target passes pointwise
     Ωtopo = [sawf(N; λ_v = 0.1, group = :p1) for N in (6, 12, 18)]
@@ -142,7 +142,7 @@ end
     Random.seed!(20260916)   # parallel transport / L-BFGS may consume the global RNG
     model, _, _, _ = kane_mele_symmetric_model(12; λ_v = 0.1, target = :A, group = :p1)
     U0 = Wannier.localize(model, Wannier.ParallelTransport())
-    started = Wannier.Model(model, model.kstencil, model.overlaps, U0)
+    started = Wannier.Model(model, model.neighbors, model.overlaps, U0)
     U = Wannier.localize(started; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
-    @test Wannier.spread(model.kstencil, model.overlaps, U).Ω < 0.8 * Ωtopo[2]
+    @test Wannier.spread(model.neighbors, model.overlaps, U).Ω < 0.8 * Ωtopo[2]
 end

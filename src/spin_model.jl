@@ -27,7 +27,7 @@ so that they map one-by-one to each other.
 `up` and `dn` are the two spin channels, of one common model type `M`
 (`Model`, or `SymmetricModel` for symmetry-constrained channels). The
 constructor enforces that they describe the same real-space / reciprocal-space
-system (lattice, atoms, kstencil); `overlaps_updn` stores the Bloch-basis ↑↓
+system (lattice, atoms, kpoint neighbors); `overlaps_updn` stores the Bloch-basis ↑↓
 overlap `< u_nk^↑ | u_mk^↓ >` read from the coupling amn file,
 `n_bands × n_bands × n_kpoints`.
 """
@@ -61,10 +61,10 @@ SpinModel(up::M, dn::M, overlaps_updn::AbstractArray{<:Complex, 3}) where {M} =
 # the ↑↓ overlaps live on the full mesh of the channels
 _n_kpoints_mesh(model::Model) = n_kpoints(model)
 
-# `Model` channels compare the full crystal + stencil; other channel types
+# `Model` channels compare the full crystal + kpoint neighbors; other channel types
 # compare through the shared accessor surface.
 _same_system(up::Model, dn::Model) =
-    isapprox(up.crystal, dn.crystal) && isapprox(up.kstencil, dn.kstencil)
+    isapprox(up.crystal, dn.crystal) && isapprox(up.neighbors, dn.neighbors)
 function _same_system(up, dn)
     return isapprox(real_lattice(up), real_lattice(dn)) &&
         n_atoms(up) == n_atoms(dn) &&

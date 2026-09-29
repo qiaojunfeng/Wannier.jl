@@ -161,7 +161,7 @@ mesh (a few seconds):
 =#
 sm4 = build(4, "s_pperp")
 isym4 = isym(4)
-count(p -> isfeasible(feasibility_report(sm4.constraint.kstencil, isym4, p, real_lattice(sm4))), options)
+count(p -> isfeasible(feasibility_report(sm4.constraint.neighbors, isym4, p, real_lattice(sm4))), options)
 
 # and so do the four shipped interfaces, with their `.amn`, on both meshes:
 feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)
@@ -187,7 +187,7 @@ as stopped. Their spreads are those of the stop, not of the targets, and
 where they stop depends on the seed.
 =#
 function smallest_diagonal_overlap(model, U)
-    kpb_k = model.kstencil.kpb_k
+    kpb_k = model.neighbors.kpb_k
     smallest = Inf
     for ik in axes(U, 3), ib in axes(kpb_k, 1)
         N = view(U, :, :, ik)' * view(model.overlaps, :, :, ib, ik) * view(U, :, :, kpb_k[ib, ik])

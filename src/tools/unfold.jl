@@ -30,9 +30,7 @@ function unfold(
         prefix::AbstractString, out_prefix::AbstractString = prefix
     )
     nnkp = read_nnkp("$prefix.nnkp")
-    kstencil = Wannier.KSpaceStencil(
-        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
-    )
+    neighbors = Wannier.KpointNeighbors(nnkp)
 
     isym = read_isym("$prefix.isym")
     # Preserve the legacy diagonal normalization without applying the optional,
@@ -44,7 +42,7 @@ function unfold(
     littlegroup_reps = isym.littlegroup_reps
     orbital_reps = isym.orbital_reps
 
-    f2i = map_fbz_to_ibz(kstencil.kpoints, kpoints_ibz, symops)
+    f2i = map_fbz_to_ibz(neighbors.kpoints, kpoints_ibz, symops)
 
     # eig
     Ei = read_eig("$prefix.ieig")
@@ -66,11 +64,11 @@ function unfold(
     mmn_i = read_mmn("$prefix.immn")
     Mf = Wannier.reconstruct_overlaps(
         mmn_i.M, mmn_i.kpb_k, mmn_i.kpb_G, kpoints_ibz,
-        get_bvectors(kstencil; fractional = true), kstencil.kpoints,
+        get_bvectors(neighbors; fractional = true), neighbors.kpoints,
         f2i, isym.spinors, symops, littlegroup_reps,
     )
-    order = Wannier.bvector_order(kstencil, nnkp.kpb_k, nnkp.kpb_G)
-    write_mmn("$out_prefix.mmn", Mf, kstencil; order)
+    order = Wannier.bvector_order(neighbors, nnkp.kpb_k, nnkp.kpb_G)
+    write_mmn("$out_prefix.mmn", Mf, neighbors; order)
 
     return nothing
 end

@@ -29,7 +29,7 @@
         return join(["$s " * join(unique(orbitals[s]), ",") for s in sort(collect(keys(orbitals)))], " + ")
     end
     function smallest_diagonal_overlap(model, U)
-        kpb_k = model.kstencil.kpb_k
+        kpb_k = model.neighbors.kpb_k
         smallest = Inf
         for ik in axes(U, 3), ib in axes(kpb_k, 1)
             N = view(U, :, :, ik)' * view(model.overlaps, :, :, ib, ik) * view(U, :, :, kpb_k[ib, ik])
@@ -81,7 +81,7 @@ end
 
     # every chemical candidate is pointwise feasible before any .amn
     sm = build(4, "s_pperp")
-    @test all(o -> isfeasible(feasibility_report(sm.constraint.kstencil, isym(4), o, real_lattice(sm))), chemical)
+    @test all(o -> isfeasible(feasibility_report(sm.constraint.neighbors, isym(4), o, real_lattice(sm))), chemical)
     for i in axes(feasibility, 1)
         @test isfeasible(feasibility_report(build(Int(feasibility[i, 1]), String(feasibility[i, 2])))) == (string(feasibility[i, 4]) == "true")
     end

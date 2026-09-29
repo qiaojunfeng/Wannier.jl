@@ -3,14 +3,14 @@
     using Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kstencil = Wannier.KSpaceStencil(
+    neighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     eig_ibz = read_eig(dataset"Si2_hse/Si2.ieig")
     Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eig_ibz)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kstencil, isym, centers)
+    sc = Wannier.SymmetryConstraint(neighbors, isym, centers)
     frozen = falses(sc.nbands, sc.nk_ibz)
 
     report = Wannier.feasibility_report(sc, frozen)

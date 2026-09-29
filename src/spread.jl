@@ -180,7 +180,7 @@ function _smallest_diagonal_overlap(ws::FullMeshWorkspace)
 end
 
 function FullMeshWorkspace(
-        bvectors::KSpaceStencil{FT}, M::AbstractArray{<:Complex, 4},
+        neighbors::KpointNeighbors{FT}, M::AbstractArray{<:Complex, 4},
         U::AbstractArray{<:Complex, 3},
         frozen::AbstractMatrix{Bool} = falses(size(U, 1), size(U, 3)),
         included::AbstractMatrix{Bool} = trues(size(frozen)),
@@ -205,7 +205,7 @@ function FullMeshWorkspace(
 end
 
 FullMeshWorkspace(model::Model) = FullMeshWorkspace(
-    model.kstencil, model.overlaps, model.gauges, model.frozen_states, model.included_states
+    model.neighbors, model.overlaps, model.gauges, model.frozen_states, model.included_states
 )
 
 n_bands(w::FullMeshWorkspace) = size(w.GU, 1)
@@ -236,7 +236,7 @@ end
 
 function omega!(
         r::Vector{<:Vec3{FT}},
-        bvectors::KSpaceStencil{FT},
+        neighbors::KpointNeighbors{FT},
         M,
         Mt::AbstractArray{<:Complex, 4},
         MU::AbstractArray{<:Complex, 4};
@@ -251,8 +251,8 @@ function omega!(
 
     # the b-vectors are the same at every kpoint (see the note on kpoint
     # coordinate precision in the `KSpaceStencil` docstring)
-    bvecs = bvectors.bvectors
-    wb = bvectors.bweights
+    bvecs = neighbors.kstencil.bvectors
+    wb = neighbors.kstencil.bweights
 
     r² = zeros(FT, nw)
 
@@ -319,22 +319,21 @@ function omega!(
     return Spread(Ω, ΩI, ΩOD, ΩD, Ωtilde, ω, r)
 end
 
-function omega!(bvectors::KSpaceStencil{FT}, M, ws::FullMeshWorkspace) where {FT <: Real}
-    return omega!(ws.r, bvectors, M, ws.Mt, ws.MU; guide = ws.guiding_centers)
+function omega!(neighbors::KpointNeighbors{FT}, M, ws::FullMeshWorkspace) where {FT <: Real}
+    return omega!(ws.r, neighbors, M, ws.Mt, ws.MU; guide = ws.guiding_centers)
 end
 
 """
     spread(model, [U])
-    spread(bvectors, M, U)
+    spread(neighbors, M, U)
 
 Compute WF spread for a [`Model`](@ref), potentially for a given gauge `U`, or by explicitely giving
-`bvectors` and `M`.
-In case of the first `bvectors = model.bvectors` and `M = model.overlaps_updn`.
+`neighbors` and `M`; for a model these are `model.neighbors` and `model.overlaps`.
 """
 spread(model::Model) = spread(model, model.gauges)
-spread(model::Model, gauges) = spread(model.kstencil, model.overlaps, gauges)
+spread(model::Model, gauges) = spread(model.neighbors, model.overlaps, gauges)
 
-function spread(bvectors::KSpaceStencil, M::AbstractArray{<:Complex, 4}, U::AbstractArray{<:Complex, 3})
+function spread(neighbors::KpointNeighbors, M::AbstractArray{<:Complex, 4}, U::AbstractArray{<:Complex, 3})
     n_kpts = size(M, 4)
     n_bvecs = size(M, 3)
     n_bands = size(U, 1)
@@ -343,8 +342,8 @@ function spread(bvectors::KSpaceStencil, M::AbstractArray{<:Complex, 4}, U::Abst
     MU, Mt = _alloc_mu_mt_packed(FT, n_kpts, n_bvecs, n_bands, n_wann)
     r = zeros(Vec3{FT}, n_wann)
 
-    compute_MU_Mt!(MU, Mt, bvectors, M, U)
-    return omega!(r, bvectors, M, Mt, MU)
+    compute_MU_Mt!(MU, Mt, neighbors, M, U)
+    return omega!(r, neighbors, M, Mt, MU)
 end
 
 function Base.show(io::IO, ::MIME"text/plain", Ω::Spread)
@@ -369,20 +368,20 @@ function Base.show(io::IO, ::MIME"text/plain", Ω::Spread)
     return show_labelled_values(io, labels, values)
 end
 
-omega_grad!(bvectors, M, ws::FullMeshWorkspace) = omega_grad!((r, _) -> r, bvectors, M, ws)
+omega_grad!(neighbors, M, ws::FullMeshWorkspace) = omega_grad!((r, _) -> r, neighbors, M, ws)
 
 """Gradient with an externally-provided buffer `G`; leaves `ws.GU` untouched."""
-omega_grad!(G::AbstractArray{<:Complex, 3}, bvectors, M, ws::FullMeshWorkspace) =
-    omega_grad!((r, _) -> r, G, ws.r, bvectors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
+omega_grad!(G::AbstractArray{<:Complex, 3}, neighbors, M, ws::FullMeshWorkspace) =
+    omega_grad!((r, _) -> r, G, ws.r, neighbors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
 
-omega_grad!(penalty::Function, G::AbstractArray{<:Complex, 3}, bvectors, M, ws::FullMeshWorkspace) =
-    omega_grad!(penalty, G, ws.r, bvectors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
+omega_grad!(penalty::Function, G::AbstractArray{<:Complex, 3}, neighbors, M, ws::FullMeshWorkspace) =
+    omega_grad!(penalty, G, ws.r, neighbors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
 
 function omega_grad!(
         penalty::Function,
         G::AbstractArray{<:Complex, 3},
         r,
-        bvectors,
+        neighbors,
         M,
         Mt::AbstractArray{<:Complex, 4},
         MU::AbstractArray{<:Complex, 4};
@@ -395,12 +394,12 @@ function omega_grad!(
 
     n_bvecs = size(Mt, 3)
 
-    center!(r, bvectors, Mt; guide = rg)
+    center!(r, neighbors, Mt; guide = rg)
 
     # the b-vectors are the same at every kpoint (see the note on kpoint
     # coordinate precision in the `KSpaceStencil` docstring)
-    bvecs = bvectors.bvectors
-    wb = bvectors.bweights
+    bvecs = neighbors.kstencil.bvectors
+    wb = neighbors.kstencil.bweights
 
     @inbounds for ik in 1:n_kpts
         for ib in 1:n_bvecs
@@ -446,24 +445,24 @@ function omega_grad!(
     return G
 end
 
-function omega_grad!(penalty::Function, bvectors, M, ws::FullMeshWorkspace{T}) where {T}
-    return omega_grad!(penalty, ws.GU, ws.r, bvectors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
+function omega_grad!(penalty::Function, neighbors, M, ws::FullMeshWorkspace{T}) where {T}
+    return omega_grad!(penalty, ws.GU, ws.r, neighbors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
 end
 
 """
-    omega_grad(bvectors, M, U, r)
+    omega_grad(neighbors, M, U, r)
 
 Compute gradient of WF spread.
 
 Size of output `dΩ/dU` = `n_bands * n_wann * n_kpts`.
 
 # Arguments
-- `bvectors`: bvecoters
+- `neighbors`: the kpoints and their b-vector neighbors, see [`KpointNeighbors`](@ref)
 - `M`: `n_bands * n_bands * * n_bvecs * n_kpts` overlap array
 - `U`: `n_wann * n_wann * n_kpts` array
 - `r`: `3 * n_wann`, the current WF centers in cartesian coordinates
 """
-function omega_grad(penalty::Function, bvectors::KSpaceStencil, M::AbstractArray{<:Complex, 4}, U::AbstractArray{<:Complex, 3})
+function omega_grad(penalty::Function, neighbors::KpointNeighbors, M::AbstractArray{<:Complex, 4}, U::AbstractArray{<:Complex, 3})
     n_kpts = size(M, 4)
     n_bvecs = size(M, 3)
     n_bands = size(U, 1)
@@ -473,22 +472,22 @@ function omega_grad(penalty::Function, bvectors::KSpaceStencil, M::AbstractArray
     r = zeros(Vec3{FT}, n_wann)
     G = zeros(Complex{FT}, n_bands, n_wann, n_kpts)
 
-    compute_MU_Mt!(MU, Mt, bvectors, M, U)
-    return omega_grad!(penalty, G, r, bvectors, M, Mt, MU)
+    compute_MU_Mt!(MU, Mt, neighbors, M, U)
+    return omega_grad!(penalty, G, r, neighbors, M, Mt, MU)
 end
-omega_grad(bvectors::KSpaceStencil, M, U) = omega_grad((r, _) -> r, bvectors, M, U)
+omega_grad(neighbors::KpointNeighbors, M, U) = omega_grad((r, _) -> r, neighbors, M, U)
 
 """
-    center(bvectors, M, U)
+    center(neighbors, M, U)
 
 Compute WF center in reciprocal space.
 
 # Arguments
-- `bvectors`: bvecoters
+- `neighbors`: the kpoints and their b-vector neighbors, see [`KpointNeighbors`](@ref)
 - `M`: `n_bands * n_bands * * n_bvecs * n_kpts` overlap array
 - `U`: `n_wann * n_wann * n_kpts` array
 """
-function center(bvectors::KSpaceStencil, M::AbstractArray{<:Complex, 4}, U::AbstractArray{<:Complex, 3})
+function center(neighbors::KpointNeighbors, M::AbstractArray{<:Complex, 4}, U::AbstractArray{<:Complex, 3})
     n_kpts = size(M, 4)
     n_bvecs = size(M, 3)
     n_bands = size(U, 1)
@@ -497,12 +496,12 @@ function center(bvectors::KSpaceStencil, M::AbstractArray{<:Complex, 4}, U::Abst
     MU, Mt = _alloc_mu_mt_packed(FT, n_kpts, n_bvecs, n_bands, n_wann)
     r = zeros(Vec3{FT}, n_wann)
 
-    compute_MU_Mt!(MU, Mt, bvectors, M, U)
-    return center!(r, bvectors, Mt)
+    compute_MU_Mt!(MU, Mt, neighbors, M, U)
+    return center!(r, neighbors, Mt)
 end
 
 function center!(
-        r::Vector{<:Vec3}, bvectors, Mt::AbstractArray{<:Complex, 4};
+        r::Vector{<:Vec3}, neighbors, Mt::AbstractArray{<:Complex, 4};
         guide::AbstractVector{<:Vec3} = zeros(eltype(r), length(r)),
     )
     rg = guide
@@ -511,8 +510,8 @@ function center!(
 
     # the b-vectors are the same at every kpoint (see the note on kpoint
     # coordinate precision in the `KSpaceStencil` docstring)
-    bvecs = bvectors.bvectors
-    wb = bvectors.bweights
+    bvecs = neighbors.kstencil.bvectors
+    wb = neighbors.kstencil.bweights
 
     nk = size(Mt, 4)
     nb = size(Mt, 3)
@@ -540,7 +539,7 @@ end
 
 Compute WF center in reciprocal space for `Model`.
 """
-center(model::Model) = center(model.kstencil, model.overlaps, model.gauges)
+center(model::Model) = center(model.neighbors, model.overlaps, model.gauges)
 
 """
     center(model, U)
@@ -552,21 +551,21 @@ Compute WF center in reciprocal space for `Model` with given `U` gauge.
 - `U`: `n_bands × n_wann × n_kpts` array
 """
 function center(model::Model, U::AbstractArray{<:Complex, 3})
-    return center(model.kstencil, model.overlaps, U)
+    return center(model.neighbors, model.overlaps, U)
 end
 
 """
-    position_operator(bvectors, M, U)
+    position_operator(neighbors, M, U)
 
 Compute WF postion operator matrix in reciprocal space.
 
 # Arguments
-- `bvectors`: bvecoters
+- `neighbors`: the kpoints and their b-vector neighbors, see [`KpointNeighbors`](@ref)
 - `M`: `n_bands * n_bands * * n_bvecs * n_kpts` overlap array
 - `U`: `n_wann * n_wann * n_kpts` array
 """
 @views function position_operator(
-        bvectors::KSpaceStencil{FT},
+        neighbors::KpointNeighbors{FT},
         M::AbstractArray{Complex{FT}, 4},
         U::AbstractArray{Complex{FT}, 3},
     ) where {FT <: Real}
@@ -575,11 +574,11 @@ Compute WF postion operator matrix in reciprocal space.
     n_kpts = size(U, 3)
     n_bvecs = size(M, 3)
 
-    kpb_k = bvectors.kpb_k
+    kpb_k = neighbors.kpb_k
     # the b-vectors are the same at every kpoint (see the note on kpoint
     # coordinate precision in the `KSpaceStencil` docstring)
-    bvecs = bvectors.bvectors
-    wb = bvectors.bweights
+    bvecs = neighbors.kstencil.bvectors
+    wb = neighbors.kstencil.bweights
 
     # along x, y, z directions
     R = zeros(Vec3{Complex{FT}}, n_wann, n_wann)
@@ -617,7 +616,7 @@ end
 
 Compute WF postion operator matrix in reciprocal space for `Model`.
 """
-position_operator(model::Model) = position_operator(model.kstencil, model.overlaps, model.gauges)
+position_operator(model::Model) = position_operator(model.neighbors, model.overlaps, model.gauges)
 
 """
     position_operator(model, U)
@@ -629,7 +628,7 @@ Compute WF postion operator matrix in reciprocal space for `Model` with given `U
 - `U`: `n_bands × n_wann × n_kpts` array
 """
 function position_operator(model::Model, U::AbstractArray{<:Complex, 3})
-    return position_operator(model.kstencil, model.overlaps, U)
+    return position_operator(model.neighbors, model.overlaps, U)
 end
 
 """
@@ -642,7 +641,7 @@ Wannier-gauge Berry connection in kspace, WYSV Eq. 44 or MV Eq. C14
     MV1997 Eq. 31. wannier90 default is true.
 """
 function compute_berry_connection_kspace(
-        kstencil::KSpaceStencil,
+        neighbors::KpointNeighbors,
         overlaps::AbstractArray{<:Complex, 4},
         gauges::AbstractArray{<:Complex, 3};
         imlog_diag::Bool = true,
@@ -655,8 +654,8 @@ function compute_berry_connection_kspace(
 
     # the b-vectors are the same at every kpoint (see the note on kpoint
     # coordinate precision in the `KSpaceStencil` docstring)
-    bvecs = kstencil.bvectors
-    wb = kstencil.bweights
+    bvecs = neighbors.kstencil.bvectors
+    wb = neighbors.kstencil.bweights
 
     # Aᵂ can be indexed by Aᵂ[ik][m, n][α], where
     # - ik: kpoint index
@@ -666,7 +665,7 @@ function compute_berry_connection_kspace(
         Uₖ = view(gauges, :, :, ik)
         Aᵂₖ = zeros(Vec3{eltype(Uₖ)}, nwann, nwann)
         for ib in 1:nbvecs
-            ik2 = kstencil.kpb_k[ib, ik]
+            ik2 = neighbors.kpb_k[ib, ik]
             Mᴴ = view(overlaps, :, :, ib, ik)
             Uₖ₂ = view(gauges, :, :, ik2)
             Mᵂ = Uₖ' * Mᴴ * Uₖ₂
@@ -693,22 +692,22 @@ end
         model::Model, gauges::AbstractArray{<:Complex, 3} = model.gauges; kwargs...
     )
     return compute_berry_connection_kspace(
-        model.kstencil, model.overlaps, gauges; kwargs...
+        model.neighbors, model.overlaps, gauges; kwargs...
     )
 end
 
 """
-    omega_local(bvectors, M, U)
+    omega_local(neighbors, M, U)
 
 Local part of the contribution to `r^2`.
 
 # Arguments
-- `bvectors`: bvecoters
+- `neighbors`: the kpoints and their b-vector neighbors, see [`KpointNeighbors`](@ref)
 - `M`: `n_bands * n_bands * n_bvecs * n_kpts` overlap array
 - `U`: `n_bands × n_wann × n_kpts` array
 """
 function omega_local(
-        bvectors::KSpaceStencil{FT},
+        neighbors::KpointNeighbors{FT},
         M::AbstractArray{Complex{FT}, 4},
         U::AbstractArray{Complex{FT}, 3},
     ) where {FT <: Real}
@@ -717,8 +716,8 @@ function omega_local(
     n_kpts = size(U, 3)
     n_bvecs = size(M, 3)
 
-    kpb_k = bvectors.kpb_k
-    wb = bvectors.bweights
+    kpb_k = neighbors.kpb_k
+    wb = neighbors.kstencil.bweights
 
     loc = zeros(FT, n_kpts)
 

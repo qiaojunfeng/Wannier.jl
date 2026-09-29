@@ -191,7 +191,7 @@ k+\mathbf b)\rangle|`` of each gauge tells how smooth it is: of order one for
 a converged gauge, below ``10^{-3}`` for the stopped `4d` run discussed next.
 =#
 function smallest_diagonal_overlap(model, U)
-    kpb_k = model.kstencil.kpb_k
+    kpb_k = model.neighbors.kpb_k
     smallest = Inf
     for ik in axes(U, 3), ib in axes(kpb_k, 1)
         N = view(U, :, :, ik)' * view(model.overlaps, :, :, ib, ik) * view(U, :, :, kpb_k[ib, ik])
@@ -345,7 +345,7 @@ bond_orbitals = [
 println(maximal_kpoint_irreps(bond_orbitals, setting))
 println("valence bands: ", bands)
 sm_4c = results[(4, "4c")].sm
-isfeasible(feasibility_report(sm_4c.constraint.kstencil, read_isym(joinpath(root, "k4", "4c", "GaAs.isym")), bond_orbitals, lattice))
+isfeasible(feasibility_report(sm_4c.constraint.neighbors, read_isym(joinpath(root, "k4", "4c", "GaAs.isym")), bond_orbitals, lattice))
 
 #=
 ## Figure

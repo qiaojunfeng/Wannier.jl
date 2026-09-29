@@ -48,7 +48,7 @@
         end
         return Wannier.Model(
             Crystal(lattice, Vec3{Float64}[], String[]),
-            stencil,
+            KpointNeighbors(stencil, kpoints),
             overlaps,
             gauges,
             eigenvalues,
