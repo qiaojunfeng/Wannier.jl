@@ -273,18 +273,19 @@ function TightBindingModel(
 end
 
 """
-    constraint_residual(U_fbz, sm::SymmetricModel)
+    covariance_residual(U_ibz, sm::SymmetricModel)
     reconstruction_residual(U_fbz, U_ibz, sm::SymmetricModel)
+    constraint_residual(U_fbz, sm::SymmetricModel)
 
 Forward to the [`SymmetryConstraint`](@ref) methods with `sm.constraint`.
 """
-constraint_residual(U_fbz::AbstractArray{<:Complex, 3}, sm::SymmetricModel) =
-    constraint_residual(U_fbz, sm.constraint)
+covariance_residual(U_ibz::AbstractArray{<:Complex, 3}, sm::SymmetricModel) =
+    covariance_residual(U_ibz, sm.constraint)
 reconstruction_residual(
     U_fbz::AbstractArray{<:Complex, 3}, U_ibz::AbstractArray{<:Complex, 3}, sm::SymmetricModel,
 ) = reconstruction_residual(U_fbz, U_ibz, sm.constraint)
-covariance_residual(U_ibz::AbstractArray{<:Complex, 3}, sm::SymmetricModel) =
-    covariance_residual(U_ibz, sm.constraint)
+constraint_residual(U_fbz::AbstractArray{<:Complex, 3}, sm::SymmetricModel) =
+    constraint_residual(U_fbz, sm.constraint)
 
 function Base.show(io::IO, ::MIME"text/plain", sm::SymmetricModel{T}) where {T}
     println(
