@@ -8,6 +8,16 @@
     ref = [1.0 0.0; 0.0 1.0]
 
     @test isapprox(only(reps).d, ref)
+
+    # the phase of a diagonal entry survives; a mixed row is left alone;
+    # the matrix is normalized in place
+    phase = cis(π / 3)
+    d = ComplexF64[(1 + 1.0e-4) * phase 0 0; 0 0.6 0.8; 0 0.8 -0.6]
+    reps = [LittleGroupRep(1, 1, d)]
+    Wannier.normalize_diagonal_littlegroup_reps!(reps)
+    @test only(reps).d === d
+    @test d[1, 1] ≈ phase
+    @test d[2:3, 2:3] == [0.6 0.8; 0.8 -0.6]
 end
 
 @testitem "map_fbz_to_ibz" begin

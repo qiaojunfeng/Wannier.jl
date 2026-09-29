@@ -2,6 +2,7 @@ using LinearAlgebra
 using WannierIO: SymOp, OrbitalRep, LittleGroupRep
 
 export WannierSymmetry, wannier_orbits, center_covariance_residual
+export clean_littlegroup_reps!, map_fbz_to_ibz
 
 # All symmetry operations are in the standard (ITA) Seitz convention as
 # returned by `WannierIO.read_isym` (see `WannierIO.standardize`):
@@ -12,7 +13,9 @@ export WannierSymmetry, wannier_orbits, center_covariance_residual
 # - `orbital_reps[isym]` store D(ĝ_isym): ĝ w_n = Σ_{n′} D_{n′n} w_{n′}(r - R_{n′})
 
 """
-Normalize isolated diagonal rows of a little-group representation.
+    normalize_diagonal_littlegroup_reps!(reps)
+
+Normalize isolated diagonal rows of little-group representations in place.
 
 When a row is diagonal to numerical precision, preserve the phase of its
 diagonal entry while rounding its magnitude to the nearest nonzero integer.
@@ -20,27 +23,16 @@ This is the legacy normalization required by some `.isym` data. It is not
 energy aware; callers that have IBZ eigenvalues should normally use
 [`clean_littlegroup_reps!`](@ref), which includes this stage.
 """
-function _normalize_diagonal_littlegroup_rep(rep::LittleGroupRep)
-    nbnd = size(rep.d, 1)
-
-    d = zeros(eltype(rep.d), nbnd, nbnd)
-    d .= rep.d
-
-    for n in 1:nbnd
-        s = sum(abs.(rep.d[n, :]))
+function normalize_diagonal_littlegroup_reps!(reps::AbstractVector{<:LittleGroupRep})
+    for rep in reps, n in axes(rep.d, 1)
         a = abs(rep.d[n, n])
-        if (abs(s - a) < 1.0e-8) && (round(a) != 0)
-            d[n, n] = rep.d[n, n] * round(a) / a
+        s = sum(abs, @view rep.d[n, :])
+        if abs(s - a) < 1.0e-8 && round(a) != 0
+            rep.d[n, n] *= round(a) / a
         end
     end
-    return LittleGroupRep(rep.ik_ibz, rep.isym, d)
+    return reps
 end
-
-function normalize_diagonal_littlegroup_reps!(reps::AbstractVector{<:LittleGroupRep})
-    return reps .= _normalize_diagonal_littlegroup_rep.(reps)
-end
-
-export clean_littlegroup_reps!, map_fbz_to_ibz
 
 """
     $(SIGNATURES)
