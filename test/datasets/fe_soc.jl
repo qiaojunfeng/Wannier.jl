@@ -46,7 +46,7 @@ end
     @test isapprox(covariance_residual(U_sawf_ibz, sm), metric("sawf_little_group_residual"); rtol = 1.0e-6)
     @test reconstruction_residual(U_sawf, U_sawf_ibz, sm) < 1.0e-13
     res = constraint_residual(U_recon, sm)
-    @test res.littlegroup > 1 && res.full_mesh > res.littlegroup
+    @test res.covariance > 1 && res.reconstruction > res.covariance
     @test frozen_eigenvalue_defect(model, U_sawf) < 1.0e-10
 end
 

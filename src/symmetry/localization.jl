@@ -493,15 +493,16 @@ function reconstruction_residual(
 end
 
 """
-    constraint_residual(U_fbz, sc) -> (; littlegroup, full_mesh)
+    constraint_residual(U_fbz, sc) -> (; covariance, reconstruction)
 
-How far a full-mesh gauge is from the symmetry constraint. `littlegroup` is
+How far a full-mesh gauge is from the symmetry constraint. `covariance` is
 [`covariance_residual`](@ref) of its IBZ slices (the representatives at
-`sc.ibz2fbz`); `full_mesh` is `max_k ‖U(kf) − 𝒦_f[𝒫U(ki) Lmat(kf)]‖`, the
-defect between the gauge on the star members and the covariant reconstruction
-of its own representatives. Both are 0 for a symmetry-adapted gauge; an
-ordinary MLWF gauge typically has a small `littlegroup` and an O(1)
-`full_mesh` residual.
+`sc.ibz2fbz`); `reconstruction` is [`reconstruction_residual`](@ref) against
+the covariant projection of those representatives,
+`max_k ‖U(kf) − 𝒦_f[𝒫U(ki) Lmat(kf)]‖`, the defect between the gauge on the
+star members and the covariant reconstruction of its own representatives.
+Both are 0 for a symmetry-adapted gauge; an ordinary MLWF gauge typically has
+a small `covariance` and an O(1) `reconstruction` residual.
 """
 function constraint_residual(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint)
     size(U_fbz, 3) == sc.nk_fbz ||
@@ -510,11 +511,11 @@ function constraint_residual(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryCon
     projected = project_covariant(representative, sc)
     # covariance_residual(representative, sc), inlined to reuse `projected`
     # below instead of projecting twice
-    littlegroup = maximum(
+    covariance = maximum(
         norm(view(representative, :, :, ik) - view(projected, :, :, ik)) for ik in 1:sc.nk_ibz
     )
-    full_mesh = reconstruction_residual(U_fbz, projected, sc)
-    return (; littlegroup, full_mesh)
+    reconstruction = reconstruction_residual(U_fbz, projected, sc)
+    return (; covariance, reconstruction)
 end
 
 """

@@ -54,5 +54,5 @@ end
     @test all(<(1.0e-4), spreads[:, 8])
     # a covariant gauge does not exist: the MLWF is far from covariant
     res = constraint_residual(mlwf_gauge(8), build(8))
-    @test res.littlegroup > 1 && res.full_mesh > 1
+    @test res.covariance > 1 && res.reconstruction > 1
 end

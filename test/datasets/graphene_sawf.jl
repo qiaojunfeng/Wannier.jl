@@ -28,8 +28,8 @@
     raw = readdlm(joinpath(reference_dir, "method_metrics.csv"), ','; skipstart = 1)
     metrics = Dict(
         String(raw[i, 1]) => (;
-            omega = raw[i, 2], iterations = Int(raw[i, 3]), littlegroup = raw[i, 5],
-            full_mesh = raw[i, 6], dirac_gap = raw[i, 7],
+            omega = raw[i, 2], iterations = Int(raw[i, 3]), covariance = raw[i, 5],
+            reconstruction = raw[i, 6], dirac_gap = raw[i, 7],
         ) for i in axes(raw, 1)
     )
     reference_summary = TOML.parsefile(joinpath(reference_dir, "summary.toml"))
@@ -70,11 +70,11 @@ end
     # the ordinary MLWF is nearly covariant at the representatives but its
     # full-mesh gauge is unrelated by symmetry
     res = constraint_residual(gauges.reconstructed_mlwf, sm)
-    @test isapprox(res.littlegroup, metrics["ibz_reconstructed_mlwf"].littlegroup; rtol = 1.0e-6)
-    @test isapprox(res.full_mesh, metrics["ibz_reconstructed_mlwf"].full_mesh; rtol = 1.0e-6)
+    @test isapprox(res.covariance, metrics["ibz_reconstructed_mlwf"].covariance; rtol = 1.0e-6)
+    @test isapprox(res.reconstruction, metrics["ibz_reconstructed_mlwf"].reconstruction; rtol = 1.0e-6)
     # the SAWF gauge is covariant to the representation noise and exactly reconstructed
     @test isapprox(
-        covariance_residual(gauges.sawf_ibz, sm), metrics["ibz_sawf"].littlegroup; rtol = 1.0e-6
+        covariance_residual(gauges.sawf_ibz, sm), metrics["ibz_sawf"].covariance; rtol = 1.0e-6
     )
     @test reconstruction_residual(gauges.sawf, gauges.sawf_ibz, sm) < 1.0e-12
     @test frozen_eigenvalue_defect(reconstructed, gauges.sawf) < 1.0e-10

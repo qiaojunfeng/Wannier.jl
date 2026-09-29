@@ -194,7 +194,7 @@ end
             OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-6, f_tol = 0.0),
         )
     )
-    Θ(U) = constraint_residual(U, sc).full_mesh
+    Θ(U) = constraint_residual(U, sc).reconstruction
 
     saddle = ml(km.gauges)
     @test saddle.converged
