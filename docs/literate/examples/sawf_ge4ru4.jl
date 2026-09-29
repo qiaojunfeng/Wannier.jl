@@ -33,7 +33,6 @@ We will
 # ## Preparation
 using Wannier
 using Wannier.Datasets
-using WannierIO: WannierIO   # only for `WannierIO.read_u_mat`; Wannier re-exports the rest
 using LinearAlgebra
 using Printf
 using DelimitedFiles
@@ -115,7 +114,7 @@ which [`reconstruct_gauges`](@ref) recovers the full mesh exactly. Set
 `WANNIER_TUTORIAL_OPTIMIZE=1` to rerun the four 100-iteration optimizations
 instead (about a minute on eight cores).
 =#
-read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
+read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
 expand(U_ibz) = reconstruct_gauges(U_ibz, sm.constraint)
 
 gauges = if get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"

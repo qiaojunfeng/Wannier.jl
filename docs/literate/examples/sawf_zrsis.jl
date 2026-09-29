@@ -38,7 +38,6 @@ We will
 # ## Preparation
 using Wannier
 using Wannier.Datasets
-using WannierIO: WannierIO   # only for `WannierIO.read_u_mat`; Wannier re-exports the rest
 using LinearAlgebra
 using Printf
 using DelimitedFiles
@@ -83,7 +82,7 @@ page only through the published numbers in `reference/`.
 Set `WANNIER_TUTORIAL_OPTIMIZE=1` to re-optimize instead of loading (about
 20 minutes for the MLWF, half a minute for the SAWF, on eight cores).
 =#
-read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
+read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
 # the full mesh reconstructed from the irreducible interface, for the MLWF
 model = Wannier.Model(sm)
 

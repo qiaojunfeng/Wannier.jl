@@ -34,7 +34,6 @@ We will
 # ## Preparation
 using Wannier
 using Wannier.Datasets
-using WannierIO: WannierIO   # only for `WannierIO.read_u_mat`; Wannier re-exports the rest
 using LinearAlgebra
 using Printf
 using Random
@@ -79,7 +78,7 @@ full-mesh Wannier90 run (370 MB of interface files) enters this page through
 the published numbers only. The MLWF runs stopped at 600 iterations without
 reaching the gradient tolerance; the paper keeps the best evaluated point.
 =#
-read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
+read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
 U_recon = read_gauge("reconstructed_mlwf_u.mat")
 U_sawf_ibz = read_gauge("sawf_u_ibz.mat")
 U_sawf = reconstruct_gauges(U_sawf_ibz, sm.constraint)

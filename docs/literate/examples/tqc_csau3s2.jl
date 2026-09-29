@@ -28,7 +28,6 @@ Wannierizable. Three levels are tested:
 # ## Preparation
 using Wannier
 using Wannier.Datasets
-using WannierIO: WannierIO
 using LinearAlgebra
 using Printf
 using DelimitedFiles
@@ -154,7 +153,7 @@ function sawf_spread(mesh, target, layout_name, sm)
         U_fbz = reconstruct_gauges(result.solution, sm.constraint)
         return spread(Wannier.Model(sm), U_fbz), result.iterations, result.gradient_norm
     end
-    U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_sawf_$(layout_name)_u_ibz.mat")).U
+    U_ibz = read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_sawf_$(layout_name)_u_ibz.mat")).U
     i = findfirst(j -> spreads[j, 1] == mesh && spreads[j, 2] == target && spreads[j, 3] == layout_name, axes(spreads, 1))
     return spread(Wannier.Model(sm), reconstruct_gauges(U_ibz, sm.constraint)), Int(spreads[i, 13]), spreads[i, 14]
 end

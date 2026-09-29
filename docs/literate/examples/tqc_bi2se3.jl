@@ -26,7 +26,6 @@ time-reversal-breaking Wannier functions.
 # ## Preparation
 using Wannier
 using Wannier.Datasets
-using WannierIO: WannierIO
 using LinearAlgebra
 using Printf
 using DelimitedFiles
@@ -145,7 +144,7 @@ end
 for (i, mesh) in enumerate((4, 6, 8))
     s = build(mesh)
     model = Wannier.Model(s)
-    U = optimize ? transport_mlwf(model) : WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_mlwf_u.mat")).U
+    U = optimize ? transport_mlwf(model) : read_u_mat(joinpath(root, "gauges", "k$(mesh)_mlwf_u.mat")).U
     @printf("%-5d %8d %14.4f %14.6f %14.6f\n", mesh, n_kpoints(s), spreads[i, 4], spread(model, U).Ω, spreads[i, 5])
 end
 
@@ -153,7 +152,7 @@ end
 The MLWF gauge is far from covariant under the magnetic group, as it must
 be: a covariant gauge does not exist for these bands.
 =#
-U8 = WannierIO.read_u_mat(joinpath(root, "gauges", "k8_mlwf_u.mat")).U
+U8 = read_u_mat(joinpath(root, "gauges", "k8_mlwf_u.mat")).U
 constraint_residual(U8, build(8))
 
 #=
