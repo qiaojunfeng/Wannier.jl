@@ -104,16 +104,13 @@ struct SymmetryConstraint{T <: Real}
 
     # Transport-path star tables, per (ibf, ikf): b index at the IBZ source, the
     # unfolding phase (± sign of compose_symops folded in), the orbital
-    # transport R, and the band-space d(ĥ, kb) with its conjugation flag
-    # (needed to reconstruct full M^{(kf,bf)}; IBZ-factorized evaluation itself only needs R)
-    # `trev_dmat[ibf, ikf]` is the conjugation flag of the `dmat` table (a
-    # different table from the pass-0 one above): it flags whether d(ĥ, kb)
-    # passes through an antiunitary operation and must be conjugated.
+    # transport R, and the band-space d(ĥ, kb), stored already conjugated when
+    # it passes through an antiunitary operation (needed to reconstruct full
+    # M^{(kf,bf)}; IBZ-factorized evaluation itself only needs R)
     ibi_of::Matrix{Int}
     phase::Matrix{Complex{T}}
     Rmat::Matrix{SparseMatrixCSC{Complex{T}, Int}}
     dmat::Matrix{Matrix{Complex{T}}}
-    trev_dmat::BitMatrix
 
     # Global b shell (identical ordering at every kpoint; checked at build)
     bvec_cart::Vector{Vec3{T}}
@@ -312,7 +309,6 @@ function SymmetryConstraint(
     phase = zeros(CT, nbvecs, nk_fbz)
     Rmat = Matrix{SM}(undef, nbvecs, nk_fbz)
     dmat = Matrix{Matrix{CT}}(undef, nbvecs, nk_fbz)
-    trev_dmat = falses(nbvecs, nk_fbz)
 
     for (ikf, kf) in enumerate(kpts_fbz)
         iki, isym_kf = fbz2ibz[ikf]
@@ -357,7 +353,6 @@ function SymmetryConstraint(
                 Matrix{CT}(littlegroup_reps[ih].d),
                 symops[isym_kbi].time_reversal,
             )
-            trev_dmat[ibf, ikf] = symops[isym_kbi].time_reversal
 
             # pass-0 tables (fill once per (ibi, iki); star members agree)
             if ikb[ibi, iki] == 0
@@ -385,7 +380,7 @@ function SymmetryConstraint(
         Lmat, trev_f,
         ikb, Aib, trev_kb,
         ikpb_fbz, minus_b,
-        ibi_of, phase, Rmat, dmat, trev_dmat,
+        ibi_of, phase, Rmat, dmat,
         bvec_cart, bweights, kstencil,
     )
 end
