@@ -24,7 +24,7 @@ gauge with one-shot real-space closure restores it to ``10^{-11}`` Å².
 
 We will
 
-1. read the spinor irreducible interface on the 8 × 8 × 8 mesh
+1. read the spinor IBZ files on the 8 × 8 × 8 mesh
 2. load the published gauges and compare spreads and residuals
 3. interpolate the bands along the DFT path and measure the RMS error
 4. test the covariance of the Berry curvature at random k-points
@@ -48,17 +48,18 @@ paper = TOML.parsefile(joinpath(reference_dir, "paper_config.toml"))
 readdir(dataset"Fe_soc_sawf")
 
 #=
-## The spinor irreducible interface
+## The spinor IBZ files
 
-40 bands after excluding the eight lowest, 18 spinor Wannier functions of
-``s``, ``p`` and ``d`` character, all centered on the single Fe atom at the
-origin. The frozen window reaches 2 eV above the Fermi level, as in the
-paper; it is applied here explicitly because the `.win` file carries none.
+The IBZ files (`.iamn`, `.immn`, `.ieig`, `.isym`) hold 40 bands after
+excluding the eight lowest, and target 18 spinor Wannier functions of ``s``,
+``p`` and ``d`` character, all centered on the single Fe atom at the origin.
+The frozen window reaches 2 eV above the Fermi level, as in the paper; it is
+applied here explicitly because the `.win` file carries none.
 =#
 E_F = paper["wannier"]["fermi_energy_eV"]
 sm = read_w90_ibz(prefix)
 Wannier.set_disentanglement_states!(sm; dis_froz_max = paper["wannier"]["frozen_max_eV"])
-# the full mesh reconstructed from the irreducible interface, for the MLWF and
+# the full mesh reconstructed from the IBZ files, for the MLWF and
 # the tight-binding models below
 model = Wannier.Model(sm)
 (
@@ -74,7 +75,7 @@ model = Wannier.Model(sm)
 
 The MLWF gauge optimized on the reconstructed full mesh and the SAWF gauge
 on the 59 irreducible representatives. The paper's MLWF from an independent
-full-mesh Wannier90 run (370 MB of interface files) enters this page through
+full-mesh Wannier90 run (370 MB of input files) enters this page through
 the published numbers only. The MLWF runs stopped at 600 iterations without
 reaching the gradient tolerance; the paper keeps the best evaluated point.
 =#
@@ -93,7 +94,7 @@ row(name) = optimization[findfirst(==(name), String.(optimization[:, 1])), :]
     "%-20s Ω = %.9f Å²   reference %.9f (%d iterations)\n", "SAWF",
     spread(model, U_sawf).Ω, row("ibz_sawf")[2], row("ibz_sawf")[3]
 )
-@printf("%-20s Ω = %.9f Å²   (published, interface not shipped)\n", "direct MLWF", row("direct_fbz_mlwf")[2])
+@printf("%-20s Ω = %.9f Å²   (published, full-mesh files not shipped)\n", "direct MLWF", row("direct_fbz_mlwf")[2])
 
 # The SAWF gauge is covariant to the noise of the spinor representations.
 metrics = readdlm(joinpath(reference_dir, "gauge_and_input_metrics.csv"), ','; skipstart = 1)
@@ -278,7 +279,7 @@ fig
 #=
 ## What to take away
 
-- The spinor irreducible interface (59 of 512 k-points) reproduces the direct
+- The spinor IBZ files (59 of 512 k-points) reproduce the direct
   full-mesh eigenvalues to ``6 \times 10^{-8}`` eV (published metric).
 - The SAWF gauge costs 6.5 Å² of spread against the MLWF and about 1.5 meV of
   RMS below the Fermi level.

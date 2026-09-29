@@ -22,7 +22,7 @@ in spread and in position?
 
 We will
 
-1. read the irreducible interface and look at the symmetry orbits of the
+1. read the IBZ files and look at the symmetry orbits of the
    Wannier functions
 2. load the published gauges of the four localization paths (or re-optimize)
 3. compare spreads, real parameter counts and symmetry residuals
@@ -44,16 +44,17 @@ gauges_dir = dataset"Ge4Ru4/gauges"
 readdir(dataset"Ge4Ru4")
 
 #=
-## The irreducible interface and its symmetry orbits
+## The IBZ files and their symmetry orbits
 
-There is no full-mesh interface in this dataset: everything is reconstructed
-from the 11 irreducible k-points. The paper's benchmark starts from the
-covariantly projected trial matrix *without* an extra Löwdin step, so we
-turn the reader's default off to reproduce its starting point.
+The dataset ships only the IBZ files (`.iamn`, `.immn`, `.ieig`, `.isym`), no
+full-mesh ones: everything is reconstructed from the 11 irreducible k-points.
+The paper's benchmark starts from the covariantly projected trial matrix
+*without* an extra Löwdin step, so we turn the reader's default off to
+reproduce its starting point.
 =#
 sm = read_w90_ibz(prefix; orthonormalize_projections = false)
 
-# The full mesh reconstructed from the irreducible interface, on which every
+# The full mesh reconstructed from the IBZ files, on which every
 # method is compared.
 model = Wannier.Model(sm)
 

@@ -28,7 +28,7 @@ unchanged.
 
 We will
 
-1. read the spinor irreducible interface and check feasibility
+1. read the spinor IBZ files and check feasibility
 2. load the published gauges and compare spreads and residuals
 3. interpolate along Γ–X–M–Γ–Z–R–A–Z and compare with DFT
 4. measure the quartet widths at X, M, R, A and the doublets at Z
@@ -50,14 +50,14 @@ gauges_dir = joinpath(dataset_dir, "gauges")
 readdir(dataset_dir)
 
 #=
-## The spinor irreducible interface
+## The spinor IBZ files
 
-The interface excludes the 16 Zr semicore spinor bands, keeps 80 bands and
-targets 56 spinor Wannier functions: Zr s and d, Si s and p, S s and p, each
-with both spin components. The five decimals of the `.nnkp` file do not
-preserve the ``z`` parameters of the 2c sites, so [`read_w90_ibz`](@ref)
-snaps each center to the full-precision atom position of the `.win` file
-(see [`snap_centers`](@ref)).
+The IBZ files (`.iamn`, `.immn`, `.ieig`, `.isym`) exclude the 16 Zr semicore
+spinor bands, keep 80 bands and target 56 spinor Wannier functions: Zr s and
+d, Si s and p, S s and p, each with both spin components. The five decimals of
+the `.nnkp` file do not preserve the ``z`` parameters of the 2c sites, so
+[`read_w90_ibz`](@ref) snaps each center to the full-precision atom position
+of the `.win` file (see [`snap_centers`](@ref)).
 =#
 sm = read_w90_ibz(prefix)
 
@@ -75,15 +75,15 @@ frozen_counts = vec(sum(sm.frozen_states; dims = 1))
 
 Two gauges are shipped: the ordinary MLWF optimized on the reconstructed
 full mesh, and the SAWF gauge on the irreducible representatives. The paper
-also optimizes an MLWF directly from a full-mesh Wannier90 run; that
-interface is 130 MB (420 MB on the dense mesh), so its result enters this
+also optimizes an MLWF directly from a full-mesh Wannier90 run; its input
+files are 130 MB (420 MB on the dense mesh), so its result enters this
 page only through the published numbers in `reference/`.
 
 Set `WANNIER_TUTORIAL_OPTIMIZE=1` to re-optimize instead of loading (about
 20 minutes for the MLWF, half a minute for the SAWF, on eight cores).
 =#
 read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
-# the full mesh reconstructed from the irreducible interface, for the MLWF
+# the full mesh reconstructed from the IBZ files, for the MLWF
 model = Wannier.Model(sm)
 
 U_recon, U_sawf_ibz = if get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
@@ -109,7 +109,7 @@ for (name, key, U) in (
     @printf("%-20s Ω = %.9f Å²   reference %.9f\n", name, spread(model, U).Ω, reference_row(key)[2])
 end
 @printf(
-    "%-20s Ω = %.9f Å²   (published, full-mesh interface not shipped)\n",
+    "%-20s Ω = %.9f Å²   (published, full-mesh files not shipped)\n",
     "direct MLWF", reference_row("direct_fbz_mlwf")[2]
 )
 
@@ -292,7 +292,7 @@ fig
 #=
 ## What to take away
 
-- The spinor irreducible interface (12 of 75 k-points) reconstructs the full
+- The spinor IBZ files (12 of 75 k-points) reconstruct the full
   mesh; the symmetric problem is feasible with 28 to 40 frozen states per
   k-point.
 - The SAWF gauge costs about 10 Å² of spread and a few meV of RMS against

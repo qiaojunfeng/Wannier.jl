@@ -194,7 +194,7 @@ sm = build(6, "t2g")
 candidate_report = feasibility_report(sm.constraint.kstencil, read_isym(prefix(6, "t2g") * ".isym"), projections, real_lattice(sm))
 isfeasible(candidate_report)
 
-# The same test on the shipped interfaces of both targets and meshes, with
+# The same test on the shipped IBZ files of both targets and meshes, with
 # the frozen window of `dp`:
 feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)
 @printf("%-5s %-6s %-9s %s\n", "mesh", "target", "feasible", "reference")
