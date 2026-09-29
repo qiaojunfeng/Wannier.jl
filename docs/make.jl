@@ -99,6 +99,18 @@ function add_badges(str)
     return join(splitted, "\n")
 end
 
+# Literate fills the badge URLs from the CI environment only; elsewhere it
+# leaves `<unknown>`, which Documenter flags as a missing local file. Local
+# builds point the badges at the dev docs, as a push to `main` would.
+literate_config = if haskey(ENV, "GITHUB_ACTIONS")
+    Dict{String, Any}()
+else
+    Dict{String, Any}(
+        "nbviewer_root_url" => "https://nbviewer.jupyter.org/github/qiaojunfeng/Wannier.jl/blob/gh-pages/dev",
+        "binder_root_url" => "https://mybinder.org/v2/gh/qiaojunfeng/Wannier.jl/gh-pages?filepath=dev",
+    )
+end
+
 mark_draft(str) = "# ```@meta\n# Draft = true\n# ```\n\n" * str
 
 LITERATE_SRCDIR = joinpath(@__DIR__, "literate/examples")
@@ -118,7 +130,7 @@ for name in example_names
 
     # generate markdown which will be executed by Documenter.jl
     preprocess = name in executed ? add_badges : mark_draft ∘ add_badges
-    Literate.markdown(file, LITERATE_OUTDIR; preprocess)
+    Literate.markdown(file, LITERATE_OUTDIR; preprocess, config = literate_config)
 
     # I skip the execution of the notebook, because
     # 1. it increases the build time
