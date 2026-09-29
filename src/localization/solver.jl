@@ -486,7 +486,7 @@ end
 # Fallback. The extension in ext/WannierManoptExt registers concrete
 # methods on supported (Objective, Model, Layout) combinations; anything
 # not overridden lands here. Works whether the extension is loaded or not.
-function solve(::Problem, ::ManoptLBFGS; warmup::Bool = false)
+function solve(::Problem, ::ManoptLBFGS)
     return error(
         "ManoptLBFGS is not available for this (Objective, Model, Layout). " *
             "The current extension covers Variance + ULayout (isolated " *
@@ -497,13 +497,12 @@ function solve(::Problem, ::ManoptLBFGS; warmup::Bool = false)
 end
 
 """
-    solve(prob, solver; warmup=false)
+    solve(prob, solver)
 
 Run `solver` against `prob` and return a [`LocalizationResult`](@ref). This
-does not mutate `prob.model`. With `warmup=true`, perform one value-and-gradient
-evaluation before starting the solver timer; this is useful when reporting
-timings from a freshly started Julia process. [`OptimLBFGS`](@ref) always does
-this evaluation, since the starting gauge fixes its vanishing-overlap threshold.
+does not mutate `prob.model`. `elapsed_seconds` of the result is the wall time
+of the solver loop, including any compilation in a fresh Julia session; use
+BenchmarkTools.jl on the `solve` call for timings (see `benchmark/`).
 """
 function solve end
 
@@ -602,13 +601,13 @@ function _perturb_start!(x, M, perturbation::Real, seed::Integer)
     return x
 end
 
-function solve(prob::Problem, solver::OptimLBFGS; warmup::Bool = false)
+function solve(prob::Problem, solver::OptimLBFGS)
     model, layout = prob.model, prob.layout
     unguarded = _optimizer_callback(prob)
     initial = initial_parameters(model, layout)
     M = manifold(model, layout)
     solver.perturbation > 0 && _perturb_start!(initial, M, solver.perturbation, solver.seed)
-    # the starting gauge fixes the vanishing-overlap threshold (and warms up)
+    # the starting gauge fixes the vanishing-overlap threshold
     unguarded(true, similar(initial), initial)
     threshold = min(DIAGONAL_OVERLAP_TOL, _smallest_diagonal_overlap(prob.workspace))
     vanishing = _vanishing_overlap_guard(unguarded, threshold, prob.workspace)
@@ -644,6 +643,6 @@ function solve(prob::Problem, solver::OptimLBFGS; warmup::Bool = false)
     return result
 end
 
-function solve(prob::Problem; warmup::Bool = false, kwargs...)
-    return solve(prob, OptimLBFGS(; kwargs...); warmup)
+function solve(prob::Problem; kwargs...)
+    return solve(prob, OptimLBFGS(; kwargs...))
 end

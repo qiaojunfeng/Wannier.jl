@@ -41,11 +41,10 @@ function localize(
         obj::Objective = default_objective(model),
         layout::Layout = default_layout(model, obj);
         evaluation = default_evaluation(model, obj, layout),
-        warmup::Bool = false,
         kwargs...,
     )
     problem = Problem(model, obj, layout; evaluation)
-    return _checked_solution(solve(problem, OptimLBFGS(; kwargs...); warmup))
+    return _checked_solution(solve(problem, OptimLBFGS(; kwargs...)))
 end
 
 localize(sm::SpinModel; λ_spin::Real = 1.0, kwargs...) =

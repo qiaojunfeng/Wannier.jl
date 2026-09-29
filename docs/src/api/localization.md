@@ -58,8 +58,7 @@ iteration trace, timing, or another backend:
 prob = Problem(model, Variance())
 result = solve(
     prob,
-    OptimLBFGS(; g_tol = 1e-8, max_iter = 500, store_trace = true);
-    warmup = true,
+    OptimLBFGS(; g_tol = 1e-8, max_iter = 500, store_trace = true),
 )
 U = result.solution
 @show result.objective_value result.gradient_norm result.iterations
@@ -77,8 +76,8 @@ instead. Since `localize` returns only the solution, it reports a run that
 stopped without converging (e.g. at `max_iter`) with `@warn`; `solve` stays
 silent and returns `converged` and `termination_reason` in the result.
 `store_trace` controls whether scalar trace entries are retained,
-independently of printing. `warmup=true` performs one untimed value-and-gradient
-evaluation before the solver timer starts.
+independently of printing. `result.elapsed_seconds` includes compilation in a
+fresh session; benchmark with BenchmarkTools.jl instead (see `benchmark/`).
 
 `ParallelTransport` calls expand to [`parallel_transport`](@ref) directly.
 

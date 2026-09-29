@@ -8,8 +8,7 @@
     prob = Wannier.Problem(model, Wannier.Variance())
     result = solve(
         prob,
-        ManoptLBFGS(; g_tol = 1.0e-8, max_iter = 500, store_trace = true);
-        warmup = true,
+        ManoptLBFGS(; g_tol = 1.0e-8, max_iter = 500, store_trace = true),
     )
     U_manopt = result.solution
 

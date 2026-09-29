@@ -20,8 +20,7 @@ using LinearAlgebra: norm
 
 function Wannier.solve(
         prob::Problem{<:Model, <:Variance, <:ULayout},
-        solver::ManoptLBFGS;
-        warmup::Bool = false,
+        solver::ManoptLBFGS,
     )
     model = prob.model
     nb = n_bands(model)
@@ -61,11 +60,6 @@ function Wannier.solve(
 
     # Initial point: current model gauges, copied into nested form.
     p0 = [collect(view(model.gauges, :, :, ik)) for ik in 1:nk]
-
-    if warmup
-        cost(M, p0)
-        grad(M, p0)
-    end
 
     stop = StopWhenGradientNormLess(solver.g_tol) |
         StopAfterIteration(solver.max_iter)

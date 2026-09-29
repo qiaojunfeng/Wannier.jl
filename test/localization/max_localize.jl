@@ -51,8 +51,7 @@ end
     problem = Wannier.Problem(model, Wannier.Variance())
     result = solve(
         problem,
-        OptimLBFGS(; max_iter = 2, store_trace = true, show_every = 0);
-        warmup = true,
+        OptimLBFGS(; max_iter = 2, store_trace = true, show_every = 0),
     )
 
     @test result isa LocalizationResult

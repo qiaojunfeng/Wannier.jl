@@ -120,7 +120,7 @@ expand(U_ibz) = reconstruct_gauges(U_ibz, sm.constraint)
 
 gauges = if get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
     solver = OptimLBFGS(; max_iter = 100, f_tol = 1.0e-7, g_tol = 1.0e-5)
-    run(problem) = solve(problem, solver; warmup = true).solution
+    run(problem) = solve(problem, solver).solution
     (;
         mlwf = run(problems.mlwf),
         sawf_reference = expand(run(problems.sawf_reference)),
