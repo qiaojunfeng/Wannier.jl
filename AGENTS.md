@@ -79,7 +79,7 @@ package's only solver hierarchy.
 - `up` / `dn` / `updn` — spin-up channel, spin-down channel, and the
   cross-channel ↑↓ quantity (`overlaps_updn`, `omega_updn`)
 - `symop` — one Seitz symmetry operation `{W|v}` (`WannierIO.SymOp`)
-- `A`, `Aib` — the expansion matrix A(g, k) of `unfold_gauge`, i.e. the
+- `A`, `Aib` — the expansion matrix A(g, k) of `rotate_gauge`, i.e. the
   n_wann × n_wann matrix with `U(gk) = 𝒦[U(k) · A(g, k)]`; `Aib` is the
   table of it for the pass-0 neighbors `k + b`
 - `dmat`, `d` — the little-group band-space representation

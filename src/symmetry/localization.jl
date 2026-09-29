@@ -18,13 +18,13 @@ export reconstruct_gauges, extract_ibz_gauges, project_covariant
 # band-dimensional product on the IBZ and reaches star members through
 # precomputed nw×nw orbital transports (`Rmat`, `Lmat`) and phases.
 #
-# Conventions follow src/symmetry/operations.jl (standard Seitz; `unfold_gauge`,
+# Conventions follow src/symmetry/operations.jl (standard Seitz; `rotate_gauge`,
 # `reconstruct_overlaps`, `compose_symops`). Time-reversal (antiunitary) operations
 # are supported through explicit conjugation flags; 𝒦_x[A] below denotes
 # conj(A) if flag x is set.
 #
 # Key identities in code objects (A(g,k) is the nw×nw expansion matrix of
-# `unfold_gauge`, i.e. Uf = 𝒦_f[Ui · A(g₀(kf), ki)]):
+# `rotate_gauge`, i.e. Uf = 𝒦_f[Ui · A(g₀(kf), ki)]):
 #   M^{(kf,bf)}  = phase · 𝒦_f[ M^{(ki,bi)} · 𝒦_bi[d(ĥ,kb)] ]     (F3)
 #   MU^{(kf,bf)} = phase · 𝒦_f[ MU_i · R ],   MU_i = M^{(ki,bi)} U(ki+bi)
 #   M̃^{(kf,bf)} = phase · 𝒦_f[ L† · M̃_i · R ],  M̃_i = U(ki)† MU_i

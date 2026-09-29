@@ -519,7 +519,9 @@ end
 """
     $(SIGNATURES)
 
-Unfold the gauge matrix at a *single* IBZ kpoint to the corresponding FBZ kpoint.
+Rotate the gauge matrix at a *single* kpoint by a symmetry operation, giving
+the gauge at the rotated kpoint. The symop-driven [`reconstruct_gauges`](@ref)
+applies it along each star, [`symmetrize_gauges`](@ref) over the little group.
 
 CPC Eq. 9.
 ```math
@@ -536,7 +538,7 @@ U_{m n k_f}
     coordinates (integers), indexed by the *column* of `D`.
 - `time_reversal`: whether the symmetry operation involves time-reversal.
 """
-function unfold_gauge(
+function rotate_gauge(
         Ui::AbstractMatrix,
         ki::AbstractVector,
         D::AbstractMatrix,
@@ -597,7 +599,7 @@ function reconstruct_gauges(
         L = inverse_translation_mismatch(symops, is)
         R = [Ri - L for Ri in Rs[isinv]]
         t_rev = symops[isinv].time_reversal
-        view(U_fbz, :, :, ik) .= unfold_gauge(view(U_ibz, :, :, ik_ibz), ki, D, R, t_rev)
+        view(U_fbz, :, :, ik) .= rotate_gauge(view(U_ibz, :, :, ik_ibz), ki, D, R, t_rev)
     end
     return U_fbz
 end
@@ -652,7 +654,7 @@ function symmetrize_gauges(
             # (see the symop-driven `reconstruct_gauges`).
             isinv = symops[is].isym_inv
             L = inverse_translation_mismatch(symops, is)
-            Uf = unfold_gauge(
+            Uf = rotate_gauge(
                 view(U_ibz, :, :, ik),
                 kpoints_ibz[ik],
                 _inverse_matrix(orbital_reps[is].D, symops[is].time_reversal),

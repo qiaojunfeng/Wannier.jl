@@ -115,7 +115,7 @@ function _phase_dressed_rep(symmetry, ih, k)
     D = symmetry.orbital_reps[ih].D
     phases = [cispi(-2 * dot(k, R)) for R in symmetry.translations[ih]]
     # `translations` are indexed by the column; D's blocks make the row and
-    # column scaling equal (see `unfold_gauge`)
+    # column scaling equal (see `rotate_gauge`)
     return Matrix{ComplexF64}(D .* transpose(phases))
 end
 
