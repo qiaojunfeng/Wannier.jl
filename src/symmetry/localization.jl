@@ -549,6 +549,15 @@ reconstruct_gauges(U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint) =
 """
     $(SIGNATURES)
 
+Reconstruct the full-mesh eigenvalues from the `n_bands × n_kpoints_ibz`
+IBZ eigenvalues: every FBZ kpoint takes the eigenvalues of its IBZ kpoint.
+"""
+reconstruct_eigenvalues(eigenvalues_ibz::AbstractMatrix, sc::SymmetryConstraint) =
+    reconstruct_eigenvalues(eigenvalues_ibz, sc.fbz2ibz)
+
+"""
+    $(SIGNATURES)
+
 Pull a full-mesh canonical gradient `dΩ/dU*(kf)` back to the IBZ variables:
 `G(ki) = Σ_{kf ∈ star(ki)} 𝒦_f[G(kf)] Lmat(kf)†` (adjoint of the expansion).
 The covariance projector is *not* applied here.

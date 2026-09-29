@@ -35,7 +35,7 @@ end
     @test f2i == eachrow(ref)
 end
 
-@testitem "unfold_eigvals" begin
+@testitem "reconstruct_eigenvalues" begin
     using WannierIO
     using Wannier.Datasets
 
@@ -45,7 +45,7 @@ end
     f2i = map_fbz_to_ibz(kpoints_fbz, isym.kpoints_ibz, isym.symops)
 
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
-    Ef = Wannier.unfold_eigvals(Ei, f2i)
+    Ef = Wannier.reconstruct_eigenvalues(Ei, f2i)
     ref = read_eig(dataset"Si2_hse/Si2.eig")
 
     @test isapprox(Ef, ref)
@@ -124,7 +124,7 @@ end
     @test isapprox(Asymm, ref)
 end
 
-@testitem "unfold_gauges" begin
+@testitem "reconstruct_gauges from symmetry operations" begin
     using WannierIO, Wannier.Datasets
 
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
@@ -139,7 +139,7 @@ end
     Rs = Wannier.orbital_translations(isym.symops, isym.orbital_reps, centers)
 
     Asymm = read_amn(dataset"Si2_hse/outputs/test/symmetrized.iamn").A
-    Af = Wannier.unfold_gauges(
+    Af = Wannier.reconstruct_gauges(
         Asymm, isym.kpoints_ibz, f2i, isym.symops, isym.orbital_reps, Rs
     )
 

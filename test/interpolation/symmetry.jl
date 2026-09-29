@@ -18,9 +18,7 @@
     projections_ibz = read_amn(dataset"Si2_hse/Si2.iamn").A
     gauge_ibz = Wannier.project_covariant(projections_ibz, constraint)
     gauge_fbz = Wannier.reconstruct_gauges(gauge_ibz, constraint)
-    eigenvalues_fbz = Wannier.unfold_eigvals(
-        eigenvalues_ibz, [collect(pair) for pair in constraint.fbz2ibz]
-    )
+    eigenvalues_fbz = Wannier.reconstruct_eigenvalues(eigenvalues_ibz, constraint)
     win = read_win(dataset"Si2_hse/Si2.win")
     frozen, _ = Wannier.disentanglement_states(
         eigenvalues_fbz; dis_froz_max = get(win, "dis_froz_max", -Inf)

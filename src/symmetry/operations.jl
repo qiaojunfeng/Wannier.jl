@@ -215,37 +215,18 @@ end
 """
     $(SIGNATURES)
 
-Unfold eigenvalues from IBZ to FBZ.
+Reconstruct eigenvalues from the IBZ on the full Brillouin-zone mesh: every
+FBZ kpoint takes the eigenvalues of the IBZ kpoint it is mapped from.
 
 # Arguments
-- `eigvals_ibz`: vector of eigenvalues at each IBZ kpoint.
+- `eigenvalues_ibz`: `n_bands × n_kpoints_ibz` matrix of IBZ eigenvalues.
 - `fbz2ibz`: output of `map_fbz_to_ibz`.
 
 # Return
-- `eigvals_fbz`: vector of eigenvalues at each FBZ kpoint.
+- `eigenvalues_fbz`: `n_bands × n_kpoints_fbz` matrix of FBZ eigenvalues.
 """
-function unfold_eigvals(eig_ibz::AbstractVector, fbz2ibz::AbstractVector)
-    nkpts_fbz = length(fbz2ibz)
-    nbands = length(eig_ibz[1])
-    eig = [zeros(Float64, nbands) for _ in 1:nkpts_fbz]
-
-    for ik in 1:nkpts_fbz
-        ik_ibz = fbz2ibz[ik][1]
-        eig[ik] = eig_ibz[ik_ibz]
-    end
-
-    return eig
-end
-
-function unfold_eigvals(eig_ibz::AbstractMatrix, fbz2ibz::AbstractVector)
-    nbands = size(eig_ibz, 1)
-    nkpts_fbz = length(fbz2ibz)
-    eig = zeros(eltype(eig_ibz), nbands, nkpts_fbz)
-    for ik in 1:nkpts_fbz
-        ik_ibz = fbz2ibz[ik][1]
-        eig[:, ik] .= view(eig_ibz, :, ik_ibz)
-    end
-    return eig
+function reconstruct_eigenvalues(eigenvalues_ibz::AbstractMatrix, fbz2ibz::AbstractVector)
+    return eigenvalues_ibz[:, first.(fbz2ibz)]
 end
 
 """
@@ -581,7 +562,7 @@ end
 """
     $(SIGNATURES)
 
-Unfold *all* the gauge matrices from IBZ to FBZ.
+Reconstruct gauge matrices from the IBZ on the full Brillouin-zone mesh.
 
 CPC Eq. 9.
 ```math
@@ -591,7 +572,7 @@ U_{m n k_f}
 ```
 
 """
-function unfold_gauges(
+function reconstruct_gauges(
         U_ibz::AbstractArray{<:Complex, 3},
         kpoints_ibz::AbstractVector,
         fbz2ibz::AbstractVector,
@@ -668,7 +649,7 @@ function symmetrize_gauges(
 
             # The formula needs D(h⁻¹) and R(h⁻¹); index by the inverse, and
             # correct the translations for the stored-inverse lattice mismatch
-            # (see `unfold_gauges`).
+            # (see the symop-driven `reconstruct_gauges`).
             isinv = symops[is].isym_inv
             L = inverse_translation_mismatch(symops, is)
             Uf = unfold_gauge(

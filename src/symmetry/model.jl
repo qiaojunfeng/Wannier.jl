@@ -150,7 +150,8 @@ function Model(sm::SymmetricModel)
     return Model(
         sm.crystal, sc.kstencil,
         reconstruct_overlaps(sm.overlaps, sc), reconstruct_gauges(sm.gauges, sc),
-        sm.eigenvalues[:, iki], sm.frozen_states[:, iki], sm.included_states[:, iki],
+        reconstruct_eigenvalues(sm.eigenvalues, sc),
+        sm.frozen_states[:, iki], sm.included_states[:, iki],
     )
 end
 

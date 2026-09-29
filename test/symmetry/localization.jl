@@ -22,11 +22,11 @@
     @test sort(vcat(sc.stars...)) == 1:sc.nk_fbz
     @test all(iki -> sc.fbz2ibz[sc.ibz2fbz[iki]][1] == iki, 1:sc.nk_ibz)
 
-    # gauge expansion reproduces unfold_gauges
+    # table-driven gauge reconstruction reproduces the symop-driven one
     Rs = Wannier.orbital_translations(isym.symops, isym.orbital_reps, centers)
     f2i = map_fbz_to_ibz(kstencil.kpoints, isym.kpoints_ibz, isym.symops)
     Ai = read_amn(dataset"Si2_hse/outputs/test/symmetrized.iamn").A
-    Af_ref = Wannier.unfold_gauges(
+    Af_ref = Wannier.reconstruct_gauges(
         Ai, isym.kpoints_ibz, f2i, isym.symops, isym.orbital_reps, Rs
     )
     @test Wannier.reconstruct_gauges(Ai, sc) ≈ Af_ref
@@ -160,7 +160,7 @@ end
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     win = read_win(dataset"Si2_hse/Si2.win")
-    Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
+    Ef = Wannier.reconstruct_eigenvalues(Ei, sc)
     frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     model = Wannier.Model(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),
@@ -217,7 +217,7 @@ end
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     win = read_win(dataset"Si2_hse/Si2.win")
-    Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
+    Ef = Wannier.reconstruct_eigenvalues(Ei, sc)
     frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     model = Wannier.Model(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),
@@ -366,7 +366,7 @@ end
 
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     win = read_win(dataset"Si2_hse/Si2.win")
-    Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
+    Ef = Wannier.reconstruct_eigenvalues(Ei, sc)
     frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     frozen_ibz = frozen[:, sc.ibz2fbz]
 
@@ -544,7 +544,7 @@ end
     # breaking force: finite, in (0, 1], and ~0 for the projected gradient
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     win = read_win(dataset"Si2_hse/Si2.win")
-    Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
+    Ef = Wannier.reconstruct_eigenvalues(Ei, sc)
     frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     ws2 = Wannier.IBZFactorizedWorkspace(frozen[:, sc.ibz2fbz], sc)
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
@@ -659,7 +659,7 @@ end
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     win = read_win(dataset"Si2_hse/Si2.win")
-    Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
+    Ef = Wannier.reconstruct_eigenvalues(Ei, sc)
     frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     model = Wannier.Model(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),
@@ -860,7 +860,7 @@ end
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     win = read_win(dataset"Si2_hse/Si2.win")
-    Ef = Wannier.unfold_eigvals(Ei, [collect(t) for t in sc.fbz2ibz])
+    Ef = Wannier.reconstruct_eigenvalues(Ei, sc)
     frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     model = Wannier.Model(
         Crystal(win["unit_cell_cart"], win["atoms_frac"]),

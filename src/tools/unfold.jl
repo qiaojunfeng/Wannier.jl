@@ -48,7 +48,7 @@ function unfold(
 
     # eig
     Ei = read_eig("$prefix.ieig")
-    Ef = Wannier.unfold_eigvals(Ei, f2i)
+    Ef = Wannier.reconstruct_eigenvalues(Ei, f2i)
     write_eig("$out_prefix.eig", Ef)
 
     # amn
@@ -57,7 +57,7 @@ function unfold(
     centers = [p.center for p in nnkp.projections]
     Rs = Wannier.orbital_translations(symops, orbital_reps, centers)
     Asymm = Wannier.symmetrize_gauges(Ai, kpoints_ibz, symops, littlegroup_reps, orbital_reps, Rs)
-    Af = Wannier.unfold_gauges(Asymm, kpoints_ibz, f2i, symops, orbital_reps, Rs)
+    Af = Wannier.reconstruct_gauges(Asymm, kpoints_ibz, f2i, symops, orbital_reps, Rs)
     write_amn("$out_prefix.amn", Af)
 
     # mmn
