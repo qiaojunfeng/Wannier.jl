@@ -59,19 +59,19 @@ iteration limits, linesearch, and history size.
 """
 abstract type Solver end
 
-# Settings display shared by every solver, one setting per field: the one-line
+# Options display shared by every solver, one option per field: the one-line
 # form reads as the keyword constructor, the multi-line form lists them like
-# the `Problem` display. A setting that is an object (the line search) shows
+# the `Problem` display. An option that is an object (the line search) shows
 # as its type name.
-_show_setting(io::IO, v::Union{Real, Symbol}) = show(io, v)
-_show_setting(io::IO, v) = print(io, nameof(typeof(v)))
+_show_option(io::IO, v::Union{Real, Symbol}) = show(io, v)
+_show_option(io::IO, v) = print(io, nameof(typeof(v)))
 
 function Base.show(io::IO, solver::Solver)
     print(io, nameof(typeof(solver)), "(")
     for (i, name) in enumerate(fieldnames(typeof(solver)))
         i > 1 && print(io, ", ")
         print(io, name, " = ")
-        _show_setting(io, getfield(solver, name))
+        _show_option(io, getfield(solver, name))
     end
     return print(io, ")")
 end
@@ -82,7 +82,7 @@ function Base.show(io::IO, ::MIME"text/plain", solver::Solver)
     print(io, nameof(typeof(solver)), ":")
     for name in names
         print(io, "\n  ", rpad(string(name), width), "  =  ")
-        _show_setting(io, getfield(solver, name))
+        _show_option(io, getfield(solver, name))
     end
     return nothing
 end

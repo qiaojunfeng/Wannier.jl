@@ -57,7 +57,7 @@ preserve covariance. With `false`, `sm.gauges` is generally not semi-unitary,
 so quantities evaluated on it, such as [`spread`](@ref), are meaningless; it
 serves only as a starting point for [`localize`](@ref), whose layouts
 orthonormalize it (and enforce the frozen states) in `initial_parameters`.
-The two settings then give different starting points whenever there are
+The two choices then give different starting points whenever there are
 frozen states.
 """
 function read_w90_ibz(

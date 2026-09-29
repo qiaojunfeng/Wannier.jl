@@ -97,6 +97,10 @@ package's only solver hierarchy.
   symmetric in its two inputs (`eigenvalue_mismatch`,
   `orbital_reps_mismatch`). Do not coin other words (`defect`, `error`,
   `deviation`) for either
+- `setting` — an ITA crystallographic setting: cell basis and origin,
+  related to the input setting by `x_std = P x + p` (`standard_setting`,
+  `StandardSetting`). Never configuration; a configurable value is an
+  *option* (`_show_option`)
 - w90 file stems (`mmn`, `amn`, `eig`, `nnkp`, `chk`, `spn`, `uHu`) and
   their IBZ variants (`immn`, `iamn`, `ieig`, `isym`)
 
