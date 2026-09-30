@@ -920,3 +920,58 @@ end
     Ωc = spread(model, CenteredVariance(r0, λ), Uc_fbz).Ωt
     @test Ωc < Ωt_ref
 end
+
+# A window that cuts an accidental degeneracy of inequivalent irreps: the
+# retained states need not be aligned with the irreps, so every row of d(s)
+# fails the unit-norm test although an invariant direction survives.
+@testitem "invariant subspace of a cut accidental degeneracy" begin
+    using LinearAlgebra
+    using Wannier.Datasets
+    using WannierIO
+
+    # full space: d(s) = diag(1, 1, -1); retained: (e1 ± v)/√2, v = (e2 + e3)/√2
+    v = [0, 1, 1] / sqrt(2)
+    B = hcat(([1, 0, 0] + v) / sqrt(2), ([1, 0, 0] - v) / sqrt(2))
+    ds = ComplexF64.(B' * Diagonal([1, 1, -1]) * B)
+    @test ds ≈ fill(0.5, 2, 2)
+    entries = [(Matrix{ComplexF64}(I, 2, 2), zeros(ComplexF64, 1, 1), false), (ds, zeros(ComplexF64, 1, 1), false)]
+    V = Wannier._invariant_subspace(entries, [1, 2])
+    @test size(V) == (2, 1)
+    @test abs(abs(dot(V[:, 1], [1, 1] / sqrt(2))) - 1) < 1.0e-12
+    @test norm(ds * V - V) < 1.0e-12
+    # antiunitary entries act on conj(V); a real invariant vector survives them
+    entries_trev = [entries[1], (ds, zeros(ComplexF64, 1, 1), true)]
+    @test size(Wannier._invariant_subspace(entries_trev, [1, 2])) == (2, 1)
+
+    # a strict contraction (single irrep cut) or an ill-separated spectrum
+    # leaves the multiplet masked in full
+    @test isnothing(Wannier._invariant_subspace([entries[1], (0.5 * ds, zeros(ComplexF64, 1, 1), false)], [1, 2]))
+    R = [1 1; 1 -1] / sqrt(2)
+    dambiguous = ComplexF64.(R * Diagonal([1, sqrt(0.9)]) * R')   # Q spectrum {1, 0.95}
+    @test isnothing(Wannier._invariant_subspace([entries[1], (dambiguous, zeros(ComplexF64, 1, 1), false)], [1, 2]))
+
+    # both rows are flagged and coupled: one multiplet without eigenvalues
+    @test Wannier._coupling_clusters(entries, 2) == [[1, 2]]
+
+    # masking keeps the invariant direction, drops the rest
+    U = ComplexF64[1 0; 0 1; 1 1]
+    Um = Wannier._mask_bands!(copy(U), BitVector([false, false, true]), [([1, 2], V)])
+    @test Um[1:2, :] ≈ V * (V' * U[1:2, :])
+    @test Um[3, :] == U[3, :]
+
+    # real data: Si2_hse cuts only irreducible multiplets, so the subspace
+    # path is never taken and the band mask is the coordinate mask
+    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
+    kneighbors = Wannier.KpointNeighbors(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
+    isym = read_isym(dataset"Si2_hse/Si2.isym")
+    Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
+    centers = [p.center for p in nnkp.projections]
+    Ei = read_eig(dataset"Si2_hse/Si2.ieig")
+    for sc in (
+            Wannier.SymmetryConstraint(kneighbors, isym, centers),
+            Wannier.SymmetryConstraint(kneighbors, isym, centers; eig_ibz = Ei),
+        )
+        @test any(iki -> !all(sc.projector.covariant_bands[iki]), 1:sc.nk_ibz)
+        @test all(isempty, sc.projector.covariant_subspaces)
+    end
+end

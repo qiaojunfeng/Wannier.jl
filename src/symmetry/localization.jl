@@ -124,6 +124,13 @@ struct CovarianceProjector{T <: Real}
     out."""
     covariant_bands::Vector{BitVector}
 
+    """per IBZ kpoint, `(band indices, V)` for every masked energy multiplet
+    that still contains an invariant subspace (a window cutting an accidental
+    degeneracy of inequivalent irreps): the orthonormal columns of `V` span the
+    eigenvalue-one eigenspace of the multiplet's `⟨d(ĥ)†d(ĥ)⟩` block, and the
+    projector keeps that span. Empty unless such a cut occurs."""
+    covariant_subspaces::Vector{Vector{Tuple{Vector{Int}, Matrix{Complex{T}}}}}
+
     """number of [`group_average!`](@ref) iterations the projector applies.
     Fixed at build time (probed to stagnation on a test vector) so that 𝒫 is
     *exactly* linear — an input-dependent iteration count would make the
@@ -345,6 +352,7 @@ function SymmetryConstraint(
     SM = SparseMatrixCSC{CT, Int}
     projector = Vector{Vector{Tuple{SM, SM, Bool}}}(undef, nk_ibz)
     covariant_bands = Vector{BitVector}(undef, nk_ibz)
+    covariant_subspaces = Vector{Vector{Tuple{Vector{Int}, Matrix{CT}}}}(undef, nk_ibz)
     for iki in 1:nk_ibz
         entries = Tuple{Matrix{CT}, Matrix{CT}, Bool}[]
         for (isym, op) in enumerate(symops)
@@ -369,32 +377,47 @@ function SymmetryConstraint(
         # multiplets: symmetry can only be broken multiplet-wise, so a
         # partially flagged degenerate cluster is masked in full (robust
         # against representation-matrix noise around the detection threshold).
-        if eig_ibz !== nothing
-            E = view(eig_ibz, :, iki)
-            lo = 1
-            for n in 1:nbands
-                if n == nbands || E[n + 1] - E[n] > atol_degeneracy
-                    any(!, view(ok, lo:n)) && (ok[lo:n] .= false)
-                    lo = n + 1
-                end
-            end
+        # A masked multiplet can still contain directions that every ĥ keeps
+        # inside the band space: a window cutting an accidental degeneracy of
+        # inequivalent irreps. Those directions are kept as a subspace (the
+        # eigenvalue-one eigenspace of the multiplet's Q = ⟨d†d⟩ block) when
+        # its spectrum separates cleanly; otherwise the multiplet stays masked
+        # in full. Unflagged multiplets are never touched.
+        # Without eigenvalues, the multiplets are the connected components of
+        # the coupling graph of the d's, and only fully flagged ones qualify.
+        subspaces = Tuple{Vector{Int}, Matrix{CT}}[]
+        clusters = if eig_ibz === nothing
+            _coupling_clusters(entries, nbands)
+        else
+            _energy_clusters(view(eig_ibz, :, iki), atol_degeneracy)
+        end
+        for idx in clusters
+            eig_ibz === nothing || (any(!, view(ok, idx)) && (ok[idx] .= false))
+            any(view(ok, idx)) && continue
+            V = _invariant_subspace(entries, idx)
+            isnothing(V) || push!(subspaces, (collect(idx), V))
         end
         projector[iki] = map(entries) do (d, A, trev)
             dm = copy(d)
             dm[.!ok, :] .= 0
             dm[:, .!ok] .= 0
+            for (idx, V) in subspaces
+                P = V * V'
+                dm[idx, idx] .= P * d[idx, idx] * (trev ? conj(P) : P)
+            end
             # entries below the data noise floor of the representation
             # matrices are dropped; they only add cost, not accuracy
             (droptol!(sparse(dm), 1.0e-8), droptol!(sparse(A), 1.0e-8), trev)
         end
         covariant_bands[iki] = ok
+        covariant_subspaces[iki] = subspaces
     end
 
     # Probe how many group averages reach the (data-limited) fixed point.
     probe = ComplexF64.(reshape(1:(nbands * nwann * nk_ibz), nbands, nwann, nk_ibz))
     probe ./= norm(probe)
     for iki in 1:nk_ibz
-        view(probe, .!covariant_bands[iki], :, iki) .= 0
+        _mask_bands!(view(probe, :, :, iki), covariant_bands[iki], covariant_subspaces[iki])
     end
     projector_iterations = 1
     resid = Inf
@@ -498,7 +521,7 @@ function SymmetryConstraint(
         wannier_symmetry,
         KpointStars{T}(kpts_fbz, fbz2ibz, ibz2fbz, stars),
         NeighborStars{T}(kneighbors.kstencil, ibi_of, ikb, ikpb_fbz, minus_b),
-        CovarianceProjector{T}(projector, covariant_bands, projector_iterations),
+        CovarianceProjector{T}(projector, covariant_bands, covariant_subspaces, projector_iterations),
         KpointStarReps{T}(Lmat, trev_f),
         NeighborStarReps{T}(Aib, trev_kb, phase, Rmat, dmat),
     )
@@ -508,18 +531,90 @@ end
 # Covariance projector 𝒫 and gauge expansion / pullback
 # -----------------------------------------------------------------------------
 
+# Degenerate clusters of the sorted eigenvalues `E`, as index ranges.
+function _energy_clusters(E::AbstractVector{<:Real}, atol::Real)
+    clusters = UnitRange{Int}[]
+    lo = 1
+    for n in eachindex(E)
+        if n == lastindex(E) || E[n + 1] - E[n] > atol
+            push!(clusters, lo:n)
+            lo = n + 1
+        end
+    end
+    return clusters
+end
+
+# Connected components of the bands coupled by any |d(ĥ)_{mn}| > atol, as
+# sorted index vectors: the multiplets when no eigenvalues are available.
+function _coupling_clusters(entries, nbands::Integer; atol::Real = 1.0e-3)
+    parent = collect(1:nbands)
+    root(n) = parent[n] == n ? n : (parent[n] = root(parent[n]))
+    for (d, _, _) in entries, n in 1:nbands, m in 1:nbands
+        abs(d[m, n]) > atol || continue
+        a, b = root(m), root(n)
+        a == b || (parent[max(a, b)] = min(a, b))
+    end
+    groups = Dict{Int, Vector{Int}}()
+    for n in 1:nbands
+        push!(get!(groups, root(n), Int[]), n)
+    end
+    return sort!(collect(values(groups)); by = first)
+end
+
+# Thresholds of `_invariant_subspace`: Q eigenvalues within `KEEP_TOL` of one
+# are kept, those at most `DROP_BELOW` are dropped, anything in between leaves
+# the multiplet masked in full.
+const INVARIANT_SUBSPACE_KEEP_TOL = 1.0e-4
+const INVARIANT_SUBSPACE_DROP_BELOW = 0.9
+
+# Largest little-group-invariant subspace of the band states `idx` (an energy
+# multiplet whose rows fail the unit-norm test), as orthonormal columns in the
+# `idx` coordinates, or `nothing` when there is none or it is ill-separated.
+# A unit vector v stays inside the band space under every ĥ iff
+# v†Qv = 1 for Q = ⟨d(ĥ)†d(ĥ)⟩ (conjugated for antiunitary ĥ, which act on
+# conj(v)); these vectors span the eigenvalue-one eigenspace of Q.
+function _invariant_subspace(entries, idx::AbstractVector{Int}; rtol::Real = 1.0e-3)
+    CT = eltype(first(first(entries)))
+    Q = zeros(CT, length(idx), length(idx))
+    for (d, _, trev) in entries
+        dc = d[:, idx]
+        Q .+= trev ? conj(dc' * dc) : dc' * dc
+    end
+    Q ./= length(entries)
+    λ, W = eigen(Hermitian(Q))
+    keep = λ .>= 1 - INVARIANT_SUBSPACE_KEEP_TOL
+    any(keep) || return nothing
+    all(keep .| (λ .<= INVARIANT_SUBSPACE_DROP_BELOW)) || return nothing
+    V = W[:, keep]
+    for (d, _, trev) in entries
+        dV = d[idx, idx] * (trev ? conj(V) : V)
+        norm(dV - V * (V' * dV)) <= rtol * max(1, norm(dV)) || return nothing
+    end
+    return Matrix{CT}(V)
+end
+
+# Restrict the band rows of one IBZ gauge to the covariant band space: zero
+# the masked rows, then restore the projection onto each kept subspace.
+function _mask_bands!(Uk::AbstractMatrix, ok::AbstractVector{Bool}, subspaces)
+    kept = [V * (V' * Uk[idx, :]) for (idx, V) in subspaces]
+    Uk[.!ok, :] .= 0
+    for ((idx, _), Ui) in zip(subspaces, kept)
+        Uk[idx, :] .= Ui
+    end
+    return Uk
+end
+
 """
     $(SIGNATURES)
 
 One group average of the little-group action,
-`𝒜[U](ki) = (1/N_h) Σ_ĥ d(ĥ) 𝒦_h[U(ki) A(ĥ, ki)]`. Self-adjoint w.r.t.
-the real inner product `Re tr(X†Y)` (because `d(ĥ)† = d(ĥ⁻¹)` holds even for
-truncated band windows), but idempotent only when the band window is closed
-under the little group at every IBZ kpoint. When the window cuts through a
-degenerate multiplet the `d` matrices are contractions on the broken rows,
-and `𝒜` is a self-adjoint contraction whose *iterates* converge to the
-orthogonal projector onto the covariant gauges — see
-[`project_covariant!`](@ref).
+`𝒜[U](ki) = (1/N_h) Σ_ĥ d(ĥ) 𝒦_h[U(ki) A(ĥ, ki)]`. For exact
+representation matrices on the masked (covariant) band space it is the
+orthogonal projector onto the covariant gauges, self-adjoint w.r.t. the real
+inner product `Re tr(X†Y)`. With representation noise of size ε it is
+self-adjoint and idempotent only up to O(ε); its iterates do not converge to
+a projector as m → ∞ (an eigenvalue 1 − ε decays), but for 1 ≪ m ≪ 1/ε they
+approximate it to O(mε) — see [`project_covariant!`](@ref).
 """
 function _group_average_entries!(U_ibz, projector, nk_ibz)
     nb, nw = size(U_ibz, 1), size(U_ibz, 2)
@@ -553,10 +648,12 @@ group_average!(U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint) =
 """
     $(SIGNATURES)
 
-Covariance projector ``𝒫``: mask the symmetry-broken bands, then apply
-[`group_average!`](@ref) a *fixed* number of times (`sc.projector.iterations`,
-probed at build time). Idempotent (to the numerical quality of the `d`
-matrices) and self-adjoint; its image is the space of covariant gauges. The
+Covariance projector ``𝒫``: restrict the band rows to the covariant band
+space (zero the symmetry-broken bands, keep the invariant subspaces of cut
+multiplets), then apply [`group_average!`](@ref) a *fixed* number of times
+(`sc.projector.iterations`, probed at build time). Idempotent and
+self-adjoint to the numerical quality of the `d` matrices; its image is the
+space of covariant gauges. The
 fixed iteration count keeps 𝒫 exactly linear, so objective compositions
 through 𝒫 are exactly differentiable. Overwrites `U_ibz`.
 """
@@ -565,7 +662,10 @@ function project_covariant!(
         niter::Integer = sc.projector.iterations,
     )
     for iki in 1:sc.nk_ibz
-        view(U_ibz, .!sc.projector.covariant_bands[iki], :, iki) .= 0
+        _mask_bands!(
+            view(U_ibz, :, :, iki), sc.projector.covariant_bands[iki],
+            sc.projector.covariant_subspaces[iki],
+        )
     end
     for _ in 1:niter
         group_average!(U_ibz, sc)
@@ -1732,9 +1832,22 @@ function _schur_classes(
     ok = sc.projector.covariant_bands[iki] .& view(included_ibz, :, iki)
     f = frozen_ibz[:, iki] .& ok
     r = ok .& .!f
+    # band-space bases: the coordinate states of `f` and `r`, plus the kept
+    # subspaces of cut multiplets (never frozen: a frozen state outside the
+    # covariant space is reported as omitted by `schur_basis`)
+    Ib = Matrix{CT}(I, nb, nb)
+    Bf = Ib[:, f]
+    Br = Ib[:, r]
+    for (idx, V) in sc.projector.covariant_subspaces[iki]
+        all(view(included_ibz, idx, iki)) || continue
+        any(view(frozen_ibz, idx, iki)) && continue
+        Vb = zeros(CT, nb, size(V, 2))
+        Vb[idx, :] .= V
+        Br = hcat(Br, Vb)
+    end
     # the frozen subspace must be invariant (energy blocks)
     for d in db
-        norm(d[f, r]) < 1.0e-5 * max(1, norm(d)) ||
+        norm(Bf' * d * Br) < 1.0e-5 * max(1, norm(d)) ||
             error("frozen window cuts a degenerate multiplet at IBZ kpoint $iki")
     end
 
@@ -1756,13 +1869,11 @@ function _schur_classes(
     end
     # band side: frozen subspace first, then the rest
     band_only = ClassT[]
-    for (sub, is_froz) in ((f, true), (r, false))
-        count(sub) == 0 && continue
-        idx = findall(sub)
-        ρsub = [d[idx, idx] for d in db]
+    for (B, is_froz) in ((Bf, true), (Br, false))
+        size(B, 2) == 0 && continue
+        ρsub = [B' * d * B for d in db]
         for (Qs, ρQ) in _irrep_copies(ρsub, rng)
-            Q = zeros(CT, nb, size(Qs, 2))
-            Q[idx, :] .= Qs
+            Q = B * Qs
             matched = false
             for cls in (classes, band_only), (ci, cl) in enumerate(cls)
                 u = _align_to(ρQ, cl[1]; rtol)
