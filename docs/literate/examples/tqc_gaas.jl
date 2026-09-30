@@ -191,7 +191,7 @@ k+\mathbf b)\rangle|`` of each gauge tells how smooth it is: of order one for
 a converged gauge, below ``10^{-3}`` for the stopped `4d` run discussed next.
 =#
 function smallest_diagonal_overlap(model, U)
-    kpb_k = model.neighbors.kpb_k
+    kpb_k = model.kneighbors.kpb_k
     smallest = Inf
     for ik in axes(U, 3), ib in axes(kpb_k, 1)
         N = view(U, :, :, ik)' * view(model.overlaps, :, :, ib, ik) * view(U, :, :, kpb_k[ib, ik])

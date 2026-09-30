@@ -157,7 +157,7 @@ function truncate(
 
     model2 = Model(
         model.crystal,
-        model.neighbors,
+        model.kneighbors,
         M,
         U,
         E,

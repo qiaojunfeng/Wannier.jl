@@ -1,13 +1,13 @@
 @testitem "read nnkp" begin
     using Wannier.Datasets
-    neighbors = KpointNeighbors(read_nnkp(dataset"Si2_valence/outputs/Si2_valence.nnkp"))
+    kneighbors = KpointNeighbors(read_nnkp(dataset"Si2_valence/outputs/Si2_valence.nnkp"))
     nnkp = read_nnkp(dataset"Si2_valence/outputs/Si2_valence.nnkp.toml")
 
-    @test reciprocal_lattice(neighbors) ≈ nnkp.recip_lattice
-    @test neighbors.kpoints ≈ nnkp.kpoints
+    @test reciprocal_lattice(kneighbors) ≈ nnkp.recip_lattice
+    @test kneighbors.kpoints ≈ nnkp.kpoints
     # the per-kpoint order of the file is that of wannier90
-    order = Wannier.w90_bvector_order(neighbors)
-    @test Wannier.kpb_tables(neighbors, order) == (nnkp.kpb_k, nnkp.kpb_G)
+    order = Wannier.w90_bvector_order(kneighbors)
+    @test Wannier.kpb_tables(kneighbors, order) == (nnkp.kpb_k, nnkp.kpb_G)
 
     # copied from wout file
     ref_bvectors = [
@@ -23,24 +23,24 @@
     ref_bweights = [
         3.361532, 3.361532, 3.361532, 3.361532, 3.361532, 3.361532, 3.361532, 3.361532,
     ]
-    @test isapprox(neighbors.kstencil.bvectors, ref_bvectors; atol = 1.0e-5)
-    @test isapprox(neighbors.kstencil.bweights, ref_bweights; atol = 1.0e-5)
+    @test isapprox(kneighbors.kstencil.bvectors, ref_bvectors; atol = 1.0e-5)
+    @test isapprox(kneighbors.kstencil.bweights, ref_bweights; atol = 1.0e-5)
 end
 
 @testitem "read/write nnkp" begin
     using Wannier.Datasets
-    neighbors = KpointNeighbors(read_nnkp(dataset"Si2_valence/outputs/Si2_valence.nnkp"))
+    kneighbors = KpointNeighbors(read_nnkp(dataset"Si2_valence/outputs/Si2_valence.nnkp"))
     tmpfile = tempname(; cleanup = true)
-    write_nnkp(tmpfile, neighbors; exclude_bands = [1, 2])
+    write_nnkp(tmpfile, kneighbors; exclude_bands = [1, 2])
 
-    neighbors2 = KpointNeighbors(read_nnkp(tmpfile))
-    @test neighbors ≈ neighbors2
+    kneighbors2 = KpointNeighbors(read_nnkp(tmpfile))
+    @test kneighbors ≈ kneighbors2
     @test read_nnkp(tmpfile).exclude_bands == [1, 2]
 
     # explicit weights, e.g. for the incomplete cubic stencil
     nnkp = read_nnkp(tmpfile)
-    zero_weights = KpointNeighbors(nnkp, zeros(n_bvectors(neighbors)))
-    @test zero_weights.kstencil.bvectors ≈ neighbors.kstencil.bvectors
+    zero_weights = KpointNeighbors(nnkp, zeros(n_bvectors(kneighbors)))
+    @test zero_weights.kstencil.bvectors ≈ kneighbors.kstencil.bvectors
     @test all(iszero, zero_weights.kstencil.bweights)
 end
 

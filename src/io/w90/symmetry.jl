@@ -76,7 +76,7 @@ function read_w90_ibz(
     end
 
     nnkp = read_nnkp("$prefix.nnkp")
-    neighbors = KpointNeighbors(nnkp)
+    kneighbors = KpointNeighbors(nnkp)
     isym = read_isym("$prefix.isym")
     eigenvalues_ibz = read_eig("$prefix.ieig")
     if clean_representations
@@ -95,7 +95,7 @@ function read_w90_ibz(
     else
         collect(centers)
     end
-    constraint = SymmetryConstraint(neighbors, isym, target_centers)
+    constraint = SymmetryConstraint(kneighbors, isym, target_centers)
 
     # The .immn lists the neighbors of every IBZ kpoint in the global b order of
     # the stencil. Its headers name only the IBZ representative of k + b, which
@@ -123,7 +123,7 @@ function read_w90_ibz(
     )
 
     return SymmetricModel(
-        Crystal(win["unit_cell_cart"], win["atoms_frac"]), neighbors.kstencil,
+        Crystal(win["unit_cell_cart"], win["atoms_frac"]), kneighbors.kstencil,
         immn.M, projections_ibz, eigenvalues_ibz, frozen, included, constraint,
     )
 end

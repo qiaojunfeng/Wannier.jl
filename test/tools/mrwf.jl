@@ -11,14 +11,14 @@
     @test Wannier.has_cubic_neighbors(f) == true
 
     # the b-vectors are incomplete, so the stencil is built with zero weights
-    neighbors = KpointNeighbors(read_nnkp(f), zeros(6))
-    @test size(neighbors.kpb_k, 1) == 6
-    @test n_bvectors(neighbors) == 6
-    @test neighbors.kstencil.kgrid == kgrid(neighbors)
+    kneighbors = KpointNeighbors(read_nnkp(f), zeros(6))
+    @test size(kneighbors.kpb_k, 1) == 6
+    @test n_bvectors(kneighbors) == 6
+    @test kneighbors.kstencil.kgrid == kgrid(kneighbors)
 
     # they are exactly ±1 mesh step along each reciprocal axis
-    bvecs_frac = get_bvectors(neighbors.kstencil; fractional = true)
-    n1, n2, n3 = kgrid(neighbors)
+    bvecs_frac = get_bvectors(kneighbors.kstencil; fractional = true)
+    n1, n2, n3 = kgrid(kneighbors)
     expected = [
         [1 / n1, 0, 0], [-1 / n1, 0, 0],
         [0, 1 / n2, 0], [0, -1 / n2, 0],

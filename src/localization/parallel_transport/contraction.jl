@@ -49,8 +49,8 @@ function propagate!(
     return nothing
 end
 
-function propagate!(U, neighbors::KpointNeighbors, M, kpts, dk)
-    return propagate!(U, neighbors.kpoints, neighbors.kpb_k, neighbors.kpb_G, M, kpts, dk)
+function propagate!(U, kneighbors::KpointNeighbors, M, kpts, dk)
+    return propagate!(U, kneighbors.kpoints, kneighbors.kpb_k, kneighbors.kpb_G, M, kpts, dk)
 end
 
 """

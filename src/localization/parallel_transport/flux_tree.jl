@@ -116,7 +116,7 @@ function _contract_seam!(U, model::Model{T}, at, d::Integer, t::AbstractVector{T
     n = Tuple(kgrid(model))
     n_wann = size(U, 2)
     M = model.overlaps
-    neighbors = model.neighbors
+    kneighbors = model.kneighbors
     e, f = filter(!=(d), 1:3)
     dk = [c == d ? 1 / n[d] : 0.0 for c in 1:3]
     flat(x) = x[e] + (x[f] - 1) * n[e]
@@ -125,7 +125,7 @@ function _contract_seam!(U, model::Model{T}, at, d::Integer, t::AbstractVector{T
     head(x) = CartesianIndex(ntuple(c -> c == d ? 1 : x[c], 3))
     for x in CartesianIndices(n)
         x[d] == 1 || continue
-        O[:, :, flat(x)] = overlap_obstruction(U, M, neighbors, at(seam(x)), at(head(x)), dk)
+        O[:, :, flat(x)] = overlap_obstruction(U, M, kneighbors, at(seam(x)), at(head(x)), dk)
     end
     O, logD = factor_det_winding(O; grid = (n[e], n[f]))
     W = log_interp ? nothing : matrix_transport(O, t; grid = (n[e], n[f]))
@@ -138,7 +138,7 @@ function _contract_seam!(U, model::Model{T}, at, d::Integer, t::AbstractVector{T
     θ = 0.0
     for x in CartesianIndices(n)
         x[d] == 1 || continue
-        Ox = overlap_obstruction(U, M, neighbors, at(seam(x)), at(head(x)), dk)
+        Ox = overlap_obstruction(U, M, kneighbors, at(seam(x)), at(head(x)), dk)
         θ = max(θ, maximum(abs, angle.(eigvals(Ox))))
     end
     return θ
@@ -154,14 +154,14 @@ bonds joining the two seam bonds, and the 2-homotopy of
 function _seam_resolution(U, model::Model, at, d::Integer)
     n = Tuple(kgrid(model))
     M = model.overlaps
-    neighbors = model.neighbors
+    kneighbors = model.kneighbors
     dk = [c == d ? 1 / n[d] : 0.0 for c in 1:3]
     seam(x) = CartesianIndex(ntuple(c -> c == d ? n[d] : x[c], 3))
     head(x) = CartesianIndex(ntuple(c -> c == d ? 1 : x[c], 3))
     O = Dict{CartesianIndex{3}, Matrix{eltype(U)}}()
     for x in CartesianIndices(n)
         x[d] == 1 || continue
-        O[x] = overlap_obstruction(U, M, neighbors, at(seam(x)), at(head(x)), dk)
+        O[x] = overlap_obstruction(U, M, kneighbors, at(seam(x)), at(head(x)), dk)
     end
     r = 0.0
     for x in keys(O), e in 1:3
@@ -190,7 +190,7 @@ function bond_eigenphases(model::Model{T}, U::AbstractArray{Complex{T}, 3}; thre
         dk = [c == d ? 1 / n[d] : 0.0 for c in 1:3]
         for idx in CartesianIndices(n)
             jdx = CartesianIndex(ntuple(c -> c == d ? mod1(idx[d] + 1, n[d]) : idx[c], 3))
-            O = overlap_obstruction(U, model.overlaps, model.neighbors, xyz_k[idx], xyz_k[jdx], dk)
+            O = overlap_obstruction(U, model.overlaps, model.kneighbors, xyz_k[idx], xyz_k[jdx], dk)
             θ = maximum(abs, angle.(eigvals(O)))
             θmax = max(θmax, θ)
             n_torn += θ > threshold
@@ -248,7 +248,7 @@ function _transport_cube_flux!(
     end
     n = Tuple(kgrid(model))
     M = model.overlaps
-    neighbors = model.neighbors
+    kneighbors = model.kneighbors
 
     # 1. flux map and the placement of the cut: hottest plaquette at the centre of the box
     Φ = plaquette_flux(model, U)
@@ -286,7 +286,7 @@ function _transport_cube_flux!(
         d == 0 && continue
         p = parent[v]
         dk = [c == d ? sign(v[d] - p[d]) / n[d] : 0.0 for c in 1:3]
-        propagate!(U, neighbors, M, [at(p), at(v)], dk)
+        propagate!(U, kneighbors, M, [at(p), at(v)], dk)
     end
     r = maximum(_seam_resolution(U, model, at, d) for d in 1:3 if n[d] > 1)
     @info "flux-adapted 3D tree ($cube_tree): seam-face maps resolved to $(round(r; digits = 3)) rad"
@@ -299,7 +299,7 @@ function _transport_cube_flux!(
         (parent[b] == a && parent_dir[b] == d) && continue
         (parent[a] == b && parent_dir[a] == d) && continue
         dk = [c == d ? 1 / n[d] : 0.0 for c in 1:3]
-        O = overlap_obstruction(U, M, neighbors, at(a), at(b), dk)
+        O = overlap_obstruction(U, M, kneighbors, at(a), at(b), dk)
         θ_close = max(θ_close, maximum(abs, angle.(eigvals(O))))
         n_close += 1
     end

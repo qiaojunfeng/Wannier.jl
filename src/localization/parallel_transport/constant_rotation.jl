@@ -71,14 +71,14 @@ smooth but arbitrarily mixed) and before a maximal localization. Requires a
 resolved gauge (no bond eigenphase near π; the principal logarithm is used).
 """
 function foster_boys_rotation(model::Model{T}, U::AbstractArray{Complex{T}, 3} = model.gauges; sweeps::Integer = 20) where {T <: Real}
-    neighbors = model.neighbors
+    kneighbors = model.kneighbors
     M = model.overlaps
     n_kpts = size(U, 3)
     n_wann = size(U, 2)
-    n_bvecs = n_bvectors(neighbors)
+    n_bvecs = n_bvectors(kneighbors)
     Ā = [zeros(Complex{T}, n_wann, n_wann) for _ in 1:n_bvecs]
     for ik in 1:n_kpts, ib in 1:n_bvecs
-        O = lowdin_orthonormalize(view(U, :, :, ik)' * view(M, :, :, ib, ik) * view(U, :, :, neighbors.kpb_k[ib, ik]))
+        O = lowdin_orthonormalize(view(U, :, :, ik)' * view(M, :, :, ib, ik) * view(U, :, :, kneighbors.kpb_k[ib, ik]))
         Ā[ib] .+= -im .* log(O)
     end
     for a in Ā

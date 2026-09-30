@@ -64,7 +64,7 @@ _n_kpoints_mesh(model::Model) = n_kpoints(model)
 # `Model` channels compare the full crystal + kpoint neighbors; other channel types
 # compare through the shared accessor surface.
 _same_system(up::Model, dn::Model) =
-    isapprox(up.crystal, dn.crystal) && isapprox(up.neighbors, dn.neighbors)
+    isapprox(up.crystal, dn.crystal) && isapprox(up.kneighbors, dn.kneighbors)
 function _same_system(up, dn)
     return isapprox(real_lattice(up), real_lattice(dn)) &&
         n_atoms(up) == n_atoms(dn) &&

@@ -73,18 +73,18 @@ function read_w90(
     @assert size(mmn.M, 1) == nbands && size(mmn.M, 2) == nbands "different n_bands in mmn and win files"
 
     if use_mmn_bvectors
-        neighbors = KpointNeighbors(recip_lattice, win["kpoints"], mmn.kpb_k, mmn.kpb_G)
+        kneighbors = KpointNeighbors(recip_lattice, win["kpoints"], mmn.kpb_k, mmn.kpb_G)
     else
         atol = get(win, "kmesh_tol", default_w90_kmesh_tol())
         kstencil = generate_kspace_stencil(
             recip_lattice, win["mp_grid"], win["kpoints"], kstencil_algorithm; atol
         )
         @assert n_bvectors(kstencil) == nbvecs "different n_bvectors in mmn and win files"
-        neighbors = KpointNeighbors(kstencil, win["kpoints"])
+        kneighbors = KpointNeighbors(kstencil, win["kpoints"])
     end
     # the file lists the neighbors of each kpoint in its own order; throws if
     # a generated stencil misses one of them
-    overlaps = invpermute_bvectors(mmn.M, bvector_order(neighbors, mmn.kpb_k, mmn.kpb_G))
+    overlaps = invpermute_bvectors(mmn.M, bvector_order(kneighbors, mmn.kpb_k, mmn.kpb_G))
 
     if !isnothing(chk)
         gauges = WannierIO.gauge_matrices(read_chk(chk))
@@ -132,7 +132,7 @@ function read_w90(
 
     return Model(
         Crystal(lattice, win["atoms_frac"]),
-        neighbors,
+        kneighbors,
         overlaps,
         gauges,
         eigenvalues,
@@ -156,7 +156,7 @@ function write_w90(prefix::AbstractString, model::Model; binary::Bool = false)
     outname(suffix) = "$prefix.$suffix"
 
     write_eig(outname("eig"), model.eigenvalues; binary)
-    write_mmn(outname("mmn"), model.overlaps, model.neighbors; binary)
+    write_mmn(outname("mmn"), model.overlaps, model.kneighbors; binary)
     write_amn(outname("amn"), model.gauges; binary)
     return nothing
 end

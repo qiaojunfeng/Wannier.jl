@@ -64,13 +64,13 @@ end
     frozen[1:min(n_wannier(model) + 1, n_bands(model)), 1] .= true
     if n_bands(model) > n_wannier(model)
         @test_throws ArgumentError Wannier.Model(
-            model.crystal, model.neighbors, model.overlaps, model.gauges, model.eigenvalues, frozen
+            model.crystal, model.kneighbors, model.overlaps, model.gauges, model.eigenvalues, frozen
         )
     end
     ok = falses(size(model.eigenvalues))
     ok[1:n_wannier(model), :] .= true
     @test Wannier.Model(
-        model.crystal, model.neighbors, model.overlaps, model.gauges, model.eigenvalues, ok
+        model.crystal, model.kneighbors, model.overlaps, model.gauges, model.eigenvalues, ok
     ) isa Wannier.Model
 end
 
@@ -93,7 +93,7 @@ end
         E = model.eigenvalues
         nb, nw = n_bands(model), n_wannier(model)
         with_mask(included) = Wannier.Model(
-            model, model.neighbors, model.overlaps, model.gauges, E, model.frozen_states, included,
+            model, model.kneighbors, model.overlaps, model.gauges, E, model.frozen_states, included,
         )
 
         # excluding one state of a degenerate multiplet at an IBZ kpoint is rejected

@@ -29,7 +29,7 @@
         return join(["$s " * join(unique(orbitals[s]), ",") for s in sort(collect(keys(orbitals)))], " + ")
     end
     function smallest_diagonal_overlap(model, U)
-        kpb_k = model.neighbors.kpb_k
+        kpb_k = model.kneighbors.kpb_k
         smallest = Inf
         for ik in axes(U, 3), ib in axes(kpb_k, 1)
             N = view(U, :, :, ik)' * view(model.overlaps, :, :, ib, ik) * view(U, :, :, kpb_k[ib, ik])

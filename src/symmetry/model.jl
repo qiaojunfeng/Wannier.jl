@@ -141,7 +141,7 @@ function SymmetricModel(model::Model, constraint::SymmetryConstraint)
         error("model and symmetry constraint have different kpoints")
     iks = sc.kpoint_stars.ibz2fbz
     return SymmetricModel(
-        model.crystal, model.neighbors.kstencil,
+        model.crystal, model.kneighbors.kstencil,
         model.overlaps[:, :, :, iks], model.gauges[:, :, iks],
         model.eigenvalues[:, iks], model.frozen_states[:, iks],
         model.included_states[:, iks], sc,
@@ -159,9 +159,9 @@ eigenvalues and masks copied along each star. The inverse of
 function Model(sm::SymmetricModel)
     sc = sm.constraint
     iki = [first(pair) for pair in sc.kpoint_stars.fbz2ibz]
-    neighbors = KpointNeighbors(sm.kstencil, sc.kpoint_stars.kpoints_fbz)
+    kneighbors = KpointNeighbors(sm.kstencil, sc.kpoint_stars.kpoints_fbz)
     return Model(
-        sm.crystal, neighbors,
+        sm.crystal, kneighbors,
         reconstruct_overlaps(sm.overlaps, sc), reconstruct_gauges(sm.gauges, sc),
         reconstruct_eigenvalues(sm.eigenvalues, sc),
         sm.frozen_states[:, iki], sm.included_states[:, iki],
@@ -286,7 +286,7 @@ function TightBindingModel(
         DimensionMismatch("gauge has $(size(U_ibz, 3)) kpoints; expected the $(sc.nk_ibz) IBZ kpoints")
     )
     full = Model(sm)
-    gauged = Model(full, full.neighbors, full.overlaps, reconstruct_gauges(U_ibz, sc))
+    gauged = Model(full, full.kneighbors, full.overlaps, reconstruct_gauges(U_ibz, sc))
     symmetry = sc.wannier_symmetry
     if centers === :gauge
         inverse_lattice = inv(real_lattice(gauged))

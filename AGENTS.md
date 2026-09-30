@@ -62,6 +62,11 @@ package's only solver hierarchy.
 - `sb`  — `SchurBasis`
 - `ibz` / `fbz` — irreducible / full Brillouin zone
 - `kpb` — k+b neighbor bookkeeping (w90 convention)
+- `kstencil` / `kneighbors` — a `KSpaceStencil` (b-vectors and weights, no
+  kpoint index) and a `KpointNeighbors` (that stencil applied to a kpoint
+  list, with its `kpb` tables). The `k` prefix marks k-space objects, as in
+  `kpoints` and `kgrid`; a bare `neighbors` would read as the atomic
+  neighbors of `find_neighbors`
 - `Mt`, `Dt` — M̃ = U(k)†·M·U(k+b) (Wannier-gauge overlaps), D̃
   (phase-dressed orbital rep). A `t` suffix always means tilde, never
   adjoint or transpose

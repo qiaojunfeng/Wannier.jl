@@ -24,7 +24,7 @@ function bond_generators(model::Model{T}, U::AbstractArray{Complex{T}, 3}) where
         dk = [c == d ? 1 / n[d] : 0.0 for c in 1:3]
         for idx in CartesianIndices(n)
             jdx = CartesianIndex(ntuple(c -> c == d ? mod1(idx[d] + 1, n[d]) : idx[c], 3))
-            O = overlap_obstruction(U, model.overlaps, model.neighbors, xyz_k[idx], xyz_k[jdx], dk)
+            O = overlap_obstruction(U, model.overlaps, model.kneighbors, xyz_k[idx], xyz_k[jdx], dk)
             V, logd = eig_log(O)
             θ = imag.(logd)
             θmax = max(θmax, maximum(abs, θ))

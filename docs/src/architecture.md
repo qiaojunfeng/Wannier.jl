@@ -15,7 +15,7 @@ Wannier.jl separates *physics data* from *optimization machinery*.
 │ Model / SpinModel      │ ◄───── │ Problem                                │
 │                        │        │   objective :: Objective               │
 │  crystal               │        │   model                                │
-│  neighbors             │        │   layout    :: Layout                  │
+│  kneighbors            │        │   layout    :: Layout                  │
 │  overlaps              │        │   evaluation                           │
 │  gauges                │        │   workspace :: Workspace               │
 │  eigenvalues           │        └────────────────────┬───────────────────┘
@@ -46,7 +46,7 @@ nested vectors of matrices:
 | Field | Type | Shape |
 |---|---|---|
 | `crystal` | `Crystal{T}` | lattice (`3 × 3`, columns, Å), fractional atom positions, atomic numbers and labels |
-| `neighbors` | `KpointNeighbors{T}` | kpoints, and their ``\mathbf{k+b}`` neighbors under the finite-difference stencil `neighbors.kstencil :: KSpaceStencil{T}` |
+| `kneighbors` | `KpointNeighbors{T}` | kpoints, and their ``\mathbf{k+b}`` neighbors under the finite-difference stencil `kneighbors.kstencil :: KSpaceStencil{T}` |
 | `overlaps` | `Array{Complex{T},4}` | `n_bands × n_bands × n_bvectors × n_kpoints` |
 | `gauges` | `Array{Complex{T},3}` | `n_bands × n_wannier × n_kpoints` |
 | `eigenvalues` | `Matrix{T}` | `n_bands × n_kpoints` (eV) |
@@ -58,7 +58,7 @@ Dense storage keeps hot kernels cache-friendly, lets them take slices with
 device-array backends.
 
 `Model` is deliberately flat — there is no nested `Crystal` bundle, because
-`neighbors` is a reciprocal-space object and does not belong in a real-space
+`kneighbors` is a reciprocal-space object and does not belong in a real-space
 container.
 
 ### Accessors, not property forwarding

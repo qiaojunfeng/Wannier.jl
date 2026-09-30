@@ -172,16 +172,16 @@ function Model(
     lattice = tb.crystal.lattice
     kpts = get_kpoints(kgrid)
     kstencil = generate_kspace_stencil(reciprocal_lattice(lattice), kgrid, kpts)
-    neighbors = KpointNeighbors(kstencil, kpts)
+    kneighbors = KpointNeighbors(kstencil, kpts)
     C, E = _tb_bloch_states(tb, bands, kpts)
     n = n_wannier(tb)
     # overlaps with the stencil's b-vectors, the same at every kpoint
-    bvecs = get_bvectors(neighbors; fractional = true)
+    bvecs = get_bvectors(kneighbors; fractional = true)
     nb = length(bvecs)
     nbands = length(bands)
     M = zeros(ComplexF64, nbands, nbands, nb, length(kpts))
     for (ik, k) in enumerate(kpts), ib in 1:nb
-        ikpb = neighbors.kpb_k[ib, ik]
+        ikpb = kneighbors.kpb_k[ib, ik]
         b = bvecs[ib]
         M[:, :, ib, ik] .= C[ik]' * _tb_shift_matrix(tb, position, k, b) * C[ikpb]
     end
@@ -191,5 +191,5 @@ function Model(
         A[:, :, ik] .= C[ik]' * _tb_trial_matrix(projections, n, k)
     end
     frozen = falses(nbands, length(kpts))
-    return Model(tb.crystal, neighbors, M, lowdin_orthonormalize(A), E, frozen)
+    return Model(tb.crystal, kneighbors, M, lowdin_orthonormalize(A), E, frozen)
 end

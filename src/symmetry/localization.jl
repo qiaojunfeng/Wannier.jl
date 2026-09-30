@@ -144,7 +144,7 @@ end
 """
 Precomputed symmetry tables for IBZ-constrained localization.
 
-Built once by the `SymmetryConstraint(neighbors, isym, centers)` constructor
+Built once by the `SymmetryConstraint(kneighbors, isym, centers)` constructor
 below; consumed by the full-mesh/transport objective evaluations and by
 [`project_covariant!`](@ref). The components, each depending only on those
 before it:
@@ -210,14 +210,14 @@ This is the only constructor users call; the inner constructor takes the
 already-built tables positionally.
 
 # Arguments
-- `neighbors`: full-mesh [`KpointNeighbors`](@ref) (defines kpoints and the b shell).
+- `kneighbors`: full-mesh [`KpointNeighbors`](@ref) (defines kpoints and the b shell).
 - `isym`: named tuple from `WannierIO.read_isym` (with `littlegroup_reps`
   normalized by `normalize_diagonal_littlegroup_reps!` beforehand).
 - `centers`: WF centers in fractional coordinates (from the `.nnkp`
   projections), used for the orbital translation vectors.
 """
 function SymmetryConstraint(
-        neighbors::KpointNeighbors{T},
+        kneighbors::KpointNeighbors{T},
         isym,
         centers::AbstractVector;
         eig_ibz::Union{Nothing, AbstractMatrix{<:Real}} = nothing,
@@ -226,7 +226,7 @@ function SymmetryConstraint(
     wannier_symmetry = WannierSymmetry(isym, centers)
     symops = wannier_symmetry.symops
     kpts_ibz = isym.kpoints_ibz
-    kpts_fbz = neighbors.kpoints
+    kpts_fbz = kneighbors.kpoints
     orbital_reps = wannier_symmetry.orbital_reps
     littlegroup_reps = isym.littlegroup_reps
     spinors = isym.spinors
@@ -243,7 +243,7 @@ function SymmetryConstraint(
     # The b shell of the stencil, in its global order: all symmetry tables (and
     # the IBZ overlaps, cf. `reconstruct_overlaps`) index b by this order at
     # every kpoint.
-    bvecs_frac = get_bvectors(neighbors; fractional = true)
+    bvecs_frac = get_bvectors(kneighbors; fractional = true)
     nbvecs = length(bvecs_frac)
 
     # stars and IBZ representatives inside the FBZ mesh
@@ -428,7 +428,7 @@ function SymmetryConstraint(
         nk_fbz, nk_ibz, nbvecs, nwann, nbands,
         wannier_symmetry,
         KpointStars{T}(kpts_fbz, fbz2ibz, ibz2fbz, stars),
-        NeighborStars{T}(neighbors.kstencil, ibi_of, ikb, ikpb_fbz, minus_b),
+        NeighborStars{T}(kneighbors.kstencil, ibi_of, ikb, ikpb_fbz, minus_b),
         CovarianceProjector{T}(projector, covariant_bands, projector_iterations),
         KpointStarReps{T}(Lmat, trev_f),
         NeighborStarReps{T}(Aib, trev_kb, phase, Rmat, dmat),
@@ -702,7 +702,7 @@ _smallest_diagonal_overlap(ws::SymmetricFullMeshWorkspace) = _smallest_diagonal_
 
 # NOTE: the full-mesh path (this workspace + `_fg_fullmesh_core!`) is the only place in
 # this file that takes a `Model`, and it reads nothing beyond the size
-# accessors, `model.neighbors`, `model.overlaps`, and `model.frozen_states`
+# accessors, `model.kneighbors`, `model.overlaps`, and `model.frozen_states`
 # (via `FullMeshWorkspace(model)` and `compute_MU_Mt!`/`omega_grad!`). Everything
 # else in this file acts on gauge arrays + `SymmetryConstraint` only. The
 # workspace keeps `model`, e.g. `Model(sm)` reconstructed once from a
@@ -741,18 +741,18 @@ function _fg_fullmesh_core!(
     )
     reconstruct_gauges!(ws.full.U, ws.U_ibz, sc)
 
-    neighbors, overlaps = model.neighbors, model.overlaps
-    compute_MU_Mt!(ws.full, neighbors, overlaps, ws.full.U)
+    kneighbors, overlaps = model.kneighbors, model.overlaps
+    compute_MU_Mt!(ws.full, kneighbors, overlaps, ws.full.U)
 
     if G_ibz !== nothing
-        omega_grad!(penalty, ws.full.GU, neighbors, overlaps, ws.full)
+        omega_grad!(penalty, ws.full.GU, kneighbors, overlaps, ws.full)
         pullback_gauges!(G_ibz, ws.full.GU, sc)
     end
 
     F === nothing && return nothing
     # value of the *plain* spread; penalty terms are the objective's to add
     # (the WF centers are left in `ws.full.r` for it)
-    return omega!(neighbors, overlaps, ws.full).Ω
+    return omega!(kneighbors, overlaps, ws.full).Ω
 end
 
 # -----------------------------------------------------------------------------

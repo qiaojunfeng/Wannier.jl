@@ -126,11 +126,11 @@ function fg!(
         U::AbstractArray{<:Complex, 3},
         ws::FullMeshWorkspace,
     )
-    neighbors, overlaps = model.neighbors, model.overlaps
-    compute_MU_Mt!(ws, neighbors, overlaps, U)
-    GU === nothing || omega_grad!(GU, neighbors, overlaps, ws)
+    kneighbors, overlaps = model.kneighbors, model.overlaps
+    compute_MU_Mt!(ws, kneighbors, overlaps, U)
+    GU === nothing || omega_grad!(GU, kneighbors, overlaps, ws)
     F === nothing && return nothing
-    return omega!(neighbors, overlaps, ws).Ω
+    return omega!(kneighbors, overlaps, ws).Ω
 end
 
 # -------------------------------------------------------------------------
@@ -162,13 +162,13 @@ function fg!(
         U::AbstractArray{<:Complex, 3},
         ws::FullMeshWorkspace,
     )
-    neighbors, overlaps = model.neighbors, model.overlaps
-    compute_MU_Mt!(ws, neighbors, overlaps, U)
+    kneighbors, overlaps = model.kneighbors, model.overlaps
+    compute_MU_Mt!(ws, kneighbors, overlaps, U)
     # The center penalty rides along inside the penalty-aware `omega_grad!`
     # kernel, so it costs no extra sweep over the b-vectors.
-    GU === nothing || omega_grad!(center_penalty(obj.r0, obj.λ), GU, neighbors, overlaps, ws)
+    GU === nothing || omega_grad!(center_penalty(obj.r0, obj.λ), GU, kneighbors, overlaps, ws)
     F === nothing && return nothing
-    return omega_center(omega!(neighbors, overlaps, ws); r0 = obj.r0, λ = obj.λ).Ωt
+    return omega_center(omega!(kneighbors, overlaps, ws); r0 = obj.r0, λ = obj.λ).Ωt
 end
 
 # -------------------------------------------------------------------------
@@ -303,7 +303,7 @@ function Problem(
     n_bands(model) == nw ||
         error("WLayout needs n_bands == n_wannier; run disentanglement first")
     rotated = deepcopy(model)
-    rotated.overlaps .= transform_gauge(rotated.overlaps, rotated.neighbors.kpb_k, rotated.gauges)
+    rotated.overlaps .= transform_gauge(rotated.overlaps, rotated.kneighbors.kpb_k, rotated.gauges)
     rotated.gauges .= identity_gauge(eltype(rotated.gauges), nw, n_kpoints(rotated))
     ws = allocate_workspace(rotated, objective, layout, evaluation)
     return Problem(rotated, objective, layout, evaluation, ws)
@@ -335,13 +335,13 @@ end
 function fg!(F, GU, model::SpinModel, obj::SpinCoupledVariance, U::Tuple, ws::SpinWorkspace)
     Uup, Udn = U
     λ = obj.λ_spin
-    compute_MU_Mt!(ws.up, model.up.neighbors, model.up.overlaps, Uup)
-    compute_MU_Mt!(ws.dn, model.dn.neighbors, model.dn.overlaps, Udn)
+    compute_MU_Mt!(ws.up, model.up.kneighbors, model.up.overlaps, Uup)
+    compute_MU_Mt!(ws.dn, model.dn.kneighbors, model.dn.overlaps, Udn)
 
     if GU !== nothing
         GUup, GUdn = GU
-        omega_grad!(GUup, model.up.neighbors, model.up.overlaps, ws.up)
-        omega_grad!(GUdn, model.dn.neighbors, model.dn.overlaps, ws.dn)
+        omega_grad!(GUup, model.up.kneighbors, model.up.overlaps, ws.up)
+        omega_grad!(GUdn, model.dn.kneighbors, model.dn.overlaps, ws.dn)
         if λ != 0
             Cup, Cdn = omega_updn_grad(ws.overlaps_updn, Uup, Udn)
             GUup .+= λ .* Cup
@@ -350,8 +350,8 @@ function fg!(F, GU, model::SpinModel, obj::SpinCoupledVariance, U::Tuple, ws::Sp
     end
 
     F === nothing && return nothing
-    Ωup = omega!(model.up.neighbors, model.up.overlaps, ws.up).Ω
-    Ωdn = omega!(model.dn.neighbors, model.dn.overlaps, ws.dn).Ω
+    Ωup = omega!(model.up.kneighbors, model.up.overlaps, ws.up).Ω
+    Ωdn = omega!(model.dn.kneighbors, model.dn.overlaps, ws.dn).Ω
     Ωupdn = λ == 0 ? 0.0 : omega_updn(ws.overlaps_updn, Uup, Udn)
     return Ωup + Ωdn + λ * Ωupdn
 end
@@ -360,13 +360,13 @@ function fg!(F, GU, model::SpinModel, obj::CenteredSpinCoupledVariance, U::Tuple
     Uup, Udn = U
     λ = obj.λ_spin
     pen = center_penalty(obj.r0, obj.λ)
-    compute_MU_Mt!(ws.up, model.up.neighbors, model.up.overlaps, Uup)
-    compute_MU_Mt!(ws.dn, model.dn.neighbors, model.dn.overlaps, Udn)
+    compute_MU_Mt!(ws.up, model.up.kneighbors, model.up.overlaps, Uup)
+    compute_MU_Mt!(ws.dn, model.dn.kneighbors, model.dn.overlaps, Udn)
 
     if GU !== nothing
         GUup, GUdn = GU
-        omega_grad!(pen, GUup, model.up.neighbors, model.up.overlaps, ws.up)
-        omega_grad!(pen, GUdn, model.dn.neighbors, model.dn.overlaps, ws.dn)
+        omega_grad!(pen, GUup, model.up.kneighbors, model.up.overlaps, ws.up)
+        omega_grad!(pen, GUdn, model.dn.kneighbors, model.dn.overlaps, ws.dn)
         if λ != 0
             Cup, Cdn = omega_updn_grad(ws.overlaps_updn, Uup, Udn)
             GUup .+= λ .* Cup
@@ -376,10 +376,10 @@ function fg!(F, GU, model::SpinModel, obj::CenteredSpinCoupledVariance, U::Tuple
 
     F === nothing && return nothing
     Ωup = omega_center(
-        omega!(model.up.neighbors, model.up.overlaps, ws.up); r0 = obj.r0, λ = obj.λ
+        omega!(model.up.kneighbors, model.up.overlaps, ws.up); r0 = obj.r0, λ = obj.λ
     ).Ωt
     Ωdn = omega_center(
-        omega!(model.dn.neighbors, model.dn.overlaps, ws.dn); r0 = obj.r0, λ = obj.λ
+        omega!(model.dn.kneighbors, model.dn.overlaps, ws.dn); r0 = obj.r0, λ = obj.λ
     ).Ωt
     Ωupdn = λ == 0 ? 0.0 : omega_updn(ws.overlaps_updn, Uup, Udn)
     return Ωup + Ωdn + λ * Ωupdn

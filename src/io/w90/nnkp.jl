@@ -32,7 +32,7 @@ Write nnkp that can be used by `pw2wannier90`.
 
 # Arguments
 - `filename`: the filename to write to
-- `neighbors`: a [`KpointNeighbors`](@ref) object
+- `kneighbors`: a [`KpointNeighbors`](@ref) object
 
 !!! tip
 
@@ -47,13 +47,13 @@ The neighbors are listed in the per-kpoint order `order`, by default that of
 wannier90 ([`w90_bvector_order`](@ref)).
 """
 function write_nnkp(
-        filename::AbstractString, neighbors::KpointNeighbors;
-        order::AbstractMatrix{Int} = w90_bvector_order(neighbors), kwargs...,
+        filename::AbstractString, kneighbors::KpointNeighbors;
+        order::AbstractMatrix{Int} = w90_bvector_order(kneighbors), kwargs...,
     )
-    kpb_k, kpb_G = kpb_tables(neighbors, order)
+    kpb_k, kpb_G = kpb_tables(kneighbors, order)
     nnkp = WannierIO.Nnkp(;
-        lattice = real_lattice(neighbors), recip_lattice = reciprocal_lattice(neighbors),
-        neighbors.kpoints, kpb_k, kpb_G, kwargs...,
+        lattice = real_lattice(kneighbors), recip_lattice = reciprocal_lattice(kneighbors),
+        kneighbors.kpoints, kpb_k, kpb_G, kwargs...,
     )
     return WannierIO.write_nnkp(filename, nnkp)
 end
@@ -100,9 +100,9 @@ function has_cubic_neighbors(
     return true
 end
 
-function has_cubic_neighbors(neighbors::KpointNeighbors; atol::AbstractFloat = 1.0e-6)
+function has_cubic_neighbors(kneighbors::KpointNeighbors; atol::AbstractFloat = 1.0e-6)
     return has_cubic_neighbors(
-        neighbors.kpoints, neighbors.kpb_k, neighbors.kpb_G; kgrid = kgrid(neighbors), atol
+        kneighbors.kpoints, kneighbors.kpb_k, kneighbors.kpb_G; kgrid = kgrid(kneighbors), atol
     )
 end
 

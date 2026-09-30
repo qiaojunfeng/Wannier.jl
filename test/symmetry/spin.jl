@@ -34,8 +34,8 @@
     Ui_up, Ui_dn = Wannier.finalize_result(spin, layout, x)
     Uf_up, Uf_dn = Wannier.reconstruct_gauges(Ui_up, sc), Wannier.reconstruct_gauges(Ui_dn, sc)
     @test Wannier.covariance_residual(Ui_up, sc) < 1.0e-10
-    Ω_up = Wannier.spread(model_up.neighbors, model_up.overlaps, Uf_up).Ω
-    Ω_dn = Wannier.spread(model_dn.neighbors, model_dn.overlaps, Uf_dn).Ω
+    Ω_up = Wannier.spread(model_up.kneighbors, model_up.overlaps, Uf_up).Ω
+    Ω_dn = Wannier.spread(model_dn.kneighbors, model_dn.overlaps, Uf_dn).Ω
     Ω_updn = Wannier.omega_updn(M_updn, Uf_up, Uf_dn)
     @test Ω_updn > 1.0e-3
     @test isapprox(Ω, Ω_up + Ω_dn + λ * Ω_updn; atol = 1.0e-8)
@@ -69,11 +69,11 @@
     @test Wannier.covariance_residual(Vi_up, sc) < 1.0e-10
     @test Wannier.covariance_residual(Vi_dn, sc) < 1.0e-10
     @test Wannier.omega_updn(M_updn, Vf_up, Vf_dn) < 1.0e-6
-    Ωfinal = Wannier.spread(model_up.neighbors, model_up.overlaps, Vf_up).Ω
-    @test Ωfinal <= Wannier.spread(model_up.neighbors, model_up.overlaps, model_up.gauges).Ω + 1.0e-8
+    Ωfinal = Wannier.spread(model_up.kneighbors, model_up.overlaps, Vf_up).Ω
+    @test Ωfinal <= Wannier.spread(model_up.kneighbors, model_up.overlaps, model_up.gauges).Ω + 1.0e-8
 
     # localize entry point with the centered objective
-    r0 = Wannier.spread(model_up.neighbors, model_up.overlaps, model_up.gauges).r
+    r0 = Wannier.spread(model_up.kneighbors, model_up.overlaps, model_up.gauges).r
     cobj = Wannier.CenteredSpinCoupledVariance(r0, 0.5, λ)
     cprob = Wannier.Problem(spin, cobj)
     xc = Wannier.initial_parameters(spin, cprob.layout)

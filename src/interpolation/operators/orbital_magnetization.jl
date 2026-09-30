@@ -32,15 +32,15 @@ function _validate_operator_input(
 end
 
 function _transform_operator_input(::HamiltonianPosition, model::Model)
-    neighbors = model.neighbors
+    kneighbors = model.kneighbors
     hamiltonian_overlap = compute_hamiltonian_times_position_kspace(
         model.overlaps,
-        neighbors.kpb_k,
-        neighbors.kpb_G,
+        kneighbors.kpb_k,
+        kneighbors.kpb_G,
         model.eigenvalues,
     )
     wannier_hamiltonian_overlap = transform_gauge(
-        hamiltonian_overlap, neighbors.kpb_k, model.gauges
+        hamiltonian_overlap, kneighbors.kpb_k, model.gauges
     )
 
     number_wannier = n_wannier(model)
@@ -51,8 +51,8 @@ function _transform_operator_input(::HamiltonianPosition, model::Model)
     # coordinate precision in the `KSpaceStencil` docstring)
     for kpoint_index in 1:number_kpoints
         for neighbor_index in 1:n_bvectors(model)
-            neighbor_vector = neighbors.kstencil.bvectors[neighbor_index]
-            weight = neighbors.kstencil.bweights[neighbor_index]
+            neighbor_vector = kneighbors.kstencil.bvectors[neighbor_index]
+            weight = kneighbors.kstencil.bweights[neighbor_index]
             matrix = view(
                 wannier_hamiltonian_overlap,
                 :,
@@ -151,7 +151,7 @@ function _transform_operator_input(
         operator::PositionHamiltonianPosition,
         model::Model,
     )
-    neighbors = model.neighbors
+    kneighbors = model.kneighbors
     number_neighbors = n_bvectors(model)
     all(
         size(neighbor_pairs) == (number_neighbors, number_neighbors)
@@ -169,14 +169,14 @@ function _transform_operator_input(
     T = promote_type(eltype(sample), eltype(model.gauges))
     values = zeros(T, number_wannier, number_wannier, 3, 3, number_kpoints)
     # position of each stencil b-vector in the wannier90 order of the uHu file
-    file_position = mapslices(invperm, w90_bvector_order(neighbors); dims = 1)
+    file_position = mapslices(invperm, w90_bvector_order(kneighbors); dims = 1)
     for kpoint_index in 1:number_kpoints
         for second_neighbor in 1:number_neighbors, first_neighbor in 1:number_neighbors
-            first_kpoint = neighbors.kpb_k[first_neighbor, kpoint_index]
-            second_kpoint = neighbors.kpb_k[second_neighbor, kpoint_index]
+            first_kpoint = kneighbors.kpb_k[first_neighbor, kpoint_index]
+            second_kpoint = kneighbors.kpb_k[second_neighbor, kpoint_index]
             # the stencil's b-vectors, the same at every kpoint
-            first_vector = neighbors.kstencil.bvectors[first_neighbor]
-            second_vector = neighbors.kstencil.bvectors[second_neighbor]
+            first_vector = kneighbors.kstencil.bvectors[first_neighbor]
+            second_vector = kneighbors.kstencil.bvectors[second_neighbor]
             first_gauge = view(model.gauges, :, :, first_kpoint)
             second_gauge = view(model.gauges, :, :, second_kpoint)
             rotated =
@@ -187,8 +187,8 @@ function _transform_operator_input(
             ] *
                 second_gauge
             weight =
-                neighbors.kstencil.bweights[first_neighbor] *
-                neighbors.kstencil.bweights[second_neighbor]
+                kneighbors.kstencil.bweights[first_neighbor] *
+                kneighbors.kstencil.bweights[second_neighbor]
             for second_component in 1:3, first_component in 1:3
                 factor =
                     weight *

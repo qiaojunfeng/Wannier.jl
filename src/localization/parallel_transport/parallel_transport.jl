@@ -13,9 +13,9 @@ separated by `dk` (fractional coordinates).
 vector, so that grids with negative coordinates (e.g. `-0.25` instead of `0.75`,
 as produced by `qe/open_grid.x`) are handled correctly.
 """
-function overlap_obstruction(U, M, neighbors, k1::Integer, k2::Integer, dk)
-    b = round.(Int, neighbors.kpoints[k1] + dk - neighbors.kpoints[k2])
-    ib = index_bvector(neighbors, k1, k2, b)
+function overlap_obstruction(U, M, kneighbors, k1::Integer, k2::Integer, dk)
+    b = round.(Int, kneighbors.kpoints[k1] + dk - kneighbors.kpoints[k2])
+    ib = index_bvector(kneighbors, k1, k2, b)
     Mtkb = view(U, :, :, k1)' * view(M, :, :, ib, k1) * view(U, :, :, k2)
     return lowdin_orthonormalize(Mtkb)
 end
@@ -87,7 +87,7 @@ function plaquette_flux(model::Model{T}, U::AbstractArray{Complex{T}, 3} = model
     n = kgrid(model)
     _, xyz_k = get_kpoint_mappings(kpoints(model), n)
     M = model.overlaps
-    neighbors = model.neighbors
+    kneighbors = model.kneighbors
     flux = zeros(T, n[1], n[2], n[3], 3)
     for plane in 1:3
         a, b = mod1(plane + 1, 3), mod1(plane + 2, 3)
@@ -100,10 +100,10 @@ function plaquette_flux(model::Model{T}, U::AbstractArray{Complex{T}, 3} = model
             i3 = copy(i2); i3[b] = mod1(i[b] + 1, n[b])
             i4 = copy(i); i4[b] = i3[b]
             k1, k2, k3, k4 = (xyz_k[c...] for c in (i, i2, i3, i4))
-            P = overlap_obstruction(U, M, neighbors, k1, k2, da) *
-                overlap_obstruction(U, M, neighbors, k2, k3, db) *
-                overlap_obstruction(U, M, neighbors, k3, k4, -da) *
-                overlap_obstruction(U, M, neighbors, k4, k1, -db)
+            P = overlap_obstruction(U, M, kneighbors, k1, k2, da) *
+                overlap_obstruction(U, M, kneighbors, k2, k3, db) *
+                overlap_obstruction(U, M, kneighbors, k3, k4, -da) *
+                overlap_obstruction(U, M, kneighbors, k4, k1, -db)
             flux[idx, plane] = maximum(abs, angle.(eigvals(P)))
         end
     end
@@ -119,17 +119,17 @@ function _transport_face_comb!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
     n_kx, n_ky, _ = kgrid(model)
     n_wann = size(U, 2)
     M = model.overlaps
-    neighbors = model.neighbors
+    kneighbors = model.kneighbors
     # 1. propagate along kx
     @info "Filling (kx,0,0)"
     dk = [1 / n_kx, 0.0, 0.0]
-    propagate!(U, neighbors, M, [xyz_k[i, 1, 1] for i in 1:n_kx], dk)
+    propagate!(U, kneighbors, M, [xyz_k[i, 1, 1] for i in 1:n_kx], dk)
 
     # Corner obstruction for dimension d = 1.
     # In GLS2019 paper, ũ(1) = ( τ₁ ũ(0) ) Vₒ, where Vₒ is the obstruction matrix.
     # Here we compute Vₒ = U(nkx)' * M(nkx,1) * U(0), which is the inverse of the
     # Vₒ in the paper, so no minus sign is needed when pulling it back.
-    O1 = overlap_obstruction(U, M, neighbors, xyz_k[end, 1, 1], xyz_k[1, 1, 1], dk)
+    O1 = overlap_obstruction(U, M, kneighbors, xyz_k[end, 1, 1], xyz_k[1, 1, 1], dk)
     V, logd = eig_log(O1)
     for i in 1:n_kx
         pullback!(U, xyz_k[i, 1, 1], V, logd, tx[i])
@@ -139,11 +139,11 @@ function _transport_face_comb!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
     @info "Filling (kx,ky,0)"
     dk = [0.0, 1 / n_ky, 0.0]
     for ik in 1:n_kx
-        propagate!(U, neighbors, M, [xyz_k[ik, j, 1] for j in 1:n_ky], dk)
+        propagate!(U, kneighbors, M, [xyz_k[ik, j, 1] for j in 1:n_ky], dk)
     end
 
     # corner obstruction
-    O2 = overlap_obstruction(U, M, neighbors, xyz_k[1, end, 1], xyz_k[1, 1, 1], dk)
+    O2 = overlap_obstruction(U, M, kneighbors, xyz_k[1, end, 1], xyz_k[1, 1, 1], dk)
     V, logd = eig_log(O2)
     for i in 1:n_kx, j in 1:n_ky
         pullback!(U, xyz_k[i, j, 1], V, logd, ty[j])
@@ -152,7 +152,7 @@ function _transport_face_comb!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
     # Line obstruction, at ky = 1 along kx = 0 -> 1
     Oxy = zeros(Complex{T}, n_wann, n_wann, n_kx)
     for i in 1:n_kx
-        Oxy[:, :, i] = overlap_obstruction(U, M, neighbors, xyz_k[i, n_ky, 1], xyz_k[i, 1, 1], dk)
+        Oxy[:, :, i] = overlap_obstruction(U, M, kneighbors, xyz_k[i, n_ky, 1], xyz_k[i, 1, 1], dk)
     end
     Oxy, logDxy = factor_det_winding(Oxy)
 
@@ -227,7 +227,7 @@ function _transport_face_flux!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
     (n_kx >= 2 && n_ky >= 2) || return _transport_face_comb!(U, model, xyz_k, tx, ty, log_interp)
     n_wann = size(U, 2)
     M = model.overlaps
-    neighbors = model.neighbors
+    kneighbors = model.kneighbors
     kpts = kpoints(model)
 
     # 1. flux map of the k1k2 plane, indexed by the lower corner of each plaquette
@@ -259,7 +259,7 @@ function _transport_face_flux!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
         a, b = popfirst!(queue)
         for (a2, b2, dk) in neighbours[a, b]
             visited[a2, b2] && continue
-            propagate!(U, neighbors, M, [at(a, b), at(a2, b2)], dk)
+            propagate!(U, kneighbors, M, [at(a, b), at(a2, b2)], dk)
             visited[a2, b2] = true
             push!(queue, (a2, b2))
         end
@@ -268,19 +268,19 @@ function _transport_face_flux!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
 
     # 4. seams: corner pullbacks (k1 seam at row 1, k2 seam at column 1) and the
     #    1-homotopy of the k2 seam loop, as in the comb, in rectangle coordinates
-    O1 = overlap_obstruction(U, M, neighbors, at(n_kx, 1), at(1, 1), dkx)
+    O1 = overlap_obstruction(U, M, kneighbors, at(n_kx, 1), at(1, 1), dkx)
     V, logd = eig_log(O1)
     for a in 1:n_kx, b in 1:n_ky
         pullback!(U, at(a, b), V, logd, tx[a])
     end
-    O2 = overlap_obstruction(U, M, neighbors, at(1, n_ky), at(1, 1), dky)
+    O2 = overlap_obstruction(U, M, kneighbors, at(1, n_ky), at(1, 1), dky)
     V, logd = eig_log(O2)
     for a in 1:n_kx, b in 1:n_ky
         pullback!(U, at(a, b), V, logd, ty[b])
     end
     Oxy = zeros(Complex{T}, n_wann, n_wann, n_kx)
     for a in 1:n_kx
-        Oxy[:, :, a] = overlap_obstruction(U, M, neighbors, at(a, n_ky), at(a, 1), dky)
+        Oxy[:, :, a] = overlap_obstruction(U, M, kneighbors, at(a, n_ky), at(a, 1), dky)
     end
     Oxy, logDxy = factor_det_winding(Oxy)
     Uxy = log_interp ? nothing : matrix_transport(Oxy, ty)
@@ -374,7 +374,7 @@ function parallel_transport(
 
     # for overlap matrices
     M = model.overlaps
-    neighbors = model.neighbors
+    kneighbors = model.kneighbors
 
     # the new gauge
     if use_U
@@ -409,11 +409,11 @@ function parallel_transport(
     @info "Filling (k1,k2,k3)"
     dk = [0.0, 0.0, 1 / n_kz]
     for i in 1:n_kx, j in 1:n_ky
-        propagate!(U, neighbors, M, [xyz_k[i, j, k] for k in 1:n_kz], dk)
+        propagate!(U, kneighbors, M, [xyz_k[i, j, k] for k in 1:n_kz], dk)
     end
 
     # Fix corner
-    O4 = overlap_obstruction(U, M, neighbors, xyz_k[1, 1, n_kz], xyz_k[1, 1, 1], dk)
+    O4 = overlap_obstruction(U, M, kneighbors, xyz_k[1, 1, n_kz], xyz_k[1, 1, 1], dk)
     V, logd = eig_log(O4)
     for k in 1:n_kz, i in 1:n_kx, j in 1:n_ky
         pullback!(U, xyz_k[i, j, k], V, logd, tz[k])
@@ -422,7 +422,7 @@ function parallel_transport(
     # Fix first edge, in x-z plane, at kz = 1 along kx = 0 -> 1
     Oxz = zeros(Complex{T}, n_wann, n_wann, n_kx)
     for i in 1:n_kx
-        Oxz[:, :, i] = overlap_obstruction(U, M, neighbors, xyz_k[i, 1, n_kz], xyz_k[i, 1, 1], dk)
+        Oxz[:, :, i] = overlap_obstruction(U, M, kneighbors, xyz_k[i, 1, n_kz], xyz_k[i, 1, 1], dk)
     end
     Oxz, logDxz = factor_det_winding(Oxz)
     Uxz = log_interp ? zeros(Complex{T}, n_wann, n_wann, n_kx, n_kz) : matrix_transport(Oxz, tz)
@@ -438,7 +438,7 @@ function parallel_transport(
     # Fix second edge, in y-z plane, at kz = 1 along ky = 0 -> 1
     Oyz = zeros(Complex{T}, n_wann, n_wann, n_ky)
     for j in 1:n_ky
-        Oyz[:, :, j] = overlap_obstruction(U, M, neighbors, xyz_k[1, j, n_kz], xyz_k[1, j, 1], dk)
+        Oyz[:, :, j] = overlap_obstruction(U, M, kneighbors, xyz_k[1, j, n_kz], xyz_k[1, j, 1], dk)
     end
     Oyz, logDyz = factor_det_winding(Oyz)
     Uyz = log_interp ? zeros(Complex{T}, n_wann, n_wann, n_ky, n_kz) : matrix_transport(Oyz, tz)
@@ -459,7 +459,7 @@ function parallel_transport(
     face = zeros(Complex{T}, n_wann, n_wann, n_kx * n_ky)
     flat(i, j) = i + (j - 1) * n_kx
     for i in 1:n_kx, j in 1:n_ky
-        face[:, :, flat(i, j)] = overlap_obstruction(U, M, neighbors, xyz_k[i, j, n_kz], xyz_k[i, j, 1], dk)
+        face[:, :, flat(i, j)] = overlap_obstruction(U, M, kneighbors, xyz_k[i, j, n_kz], xyz_k[i, j, 1], dk)
     end
     face, logDface = factor_det_winding(face; grid = (n_kx, n_ky))
     Uface = log_interp ? nothing : matrix_transport(face, tz; grid = (n_kx, n_ky))
@@ -490,9 +490,9 @@ function compute_error(model::Model{T}, U::AbstractArray{Complex{T}, 3}) where {
 
     M = model.overlaps
     U0 = model.gauges
-    neighbors = model.neighbors
+    kneighbors = model.kneighbors
 
-    epsilon(k1, k2, dk, B) = norm(overlap_obstruction(B, M, neighbors, k1, k2, dk) - I)^2
+    epsilon(k1, k2, dk, B) = norm(overlap_obstruction(B, M, kneighbors, k1, k2, dk) - I)^2
 
     dkx = [1 / n_kx, 0.0, 0.0]
     dky = [0.0, 1 / n_ky, 0.0]

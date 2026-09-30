@@ -1,11 +1,11 @@
 function compute_MU_Mt!(
         MU::AbstractArray{<:Number, 4},
         Mt::AbstractArray{<:Number, 4},
-        neighbors,
+        kneighbors,
         M::AbstractArray{<:Number, 4},
         U::AbstractArray{<:Number, 3},
     )
-    kpb_k = neighbors.kpb_k
+    kpb_k = kneighbors.kpb_k
     n_bvecs = size(kpb_k, 1)
 
     @inbounds for ik in axes(U, 3)
@@ -22,6 +22,6 @@ function compute_MU_Mt!(
     return MU, Mt
 end
 
-function compute_MU_Mt!(workspace, neighbors, M, U)
-    return compute_MU_Mt!(workspace.MU, workspace.Mt, neighbors, M, U)
+function compute_MU_Mt!(workspace, kneighbors, M, U)
+    return compute_MU_Mt!(workspace.MU, workspace.Mt, kneighbors, M, U)
 end

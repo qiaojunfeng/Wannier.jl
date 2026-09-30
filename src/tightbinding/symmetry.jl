@@ -133,7 +133,7 @@ should transform like (a set closed under all operations) or a
 [`TargetRepresentation`](@ref) for Wannier functions that are not basis
 orbitals; `projections` (default: the target orbitals; required for a
 `TargetRepresentation`) gives the trial functions as in [`Model`](@ref). Returns a named
-tuple with the `Isym`, the full-mesh `KpointNeighbors` (`neighbors`), `kpts`, `kpts_ibz`,
+tuple with the `Isym`, the full-mesh `KpointNeighbors` (`kneighbors`), `kpts`, `kpts_ibz`,
 `ibz2fbz`, `eig_ibz`, `M_ibz`, `A_ibz`, `centers` (of the target orbitals),
 and the eigensolver coefficients `C`.
 """
@@ -151,7 +151,7 @@ function tight_binding_symmetry_data(
     length(symops) == length(actions) || throw(DimensionMismatch("one orbital action per symmetry operation"))
     lattice = tb.crystal.lattice
     kpts = get_kpoints(kgrid)
-    neighbors = KpointNeighbors(generate_kspace_stencil(reciprocal_lattice(lattice), kgrid, kpts), kpts)
+    kneighbors = KpointNeighbors(generate_kspace_stencil(reciprocal_lattice(lattice), kgrid, kpts), kpts)
     nk = length(kpts)
     C, E = _tb_bloch_states(tb, bands, kpts)
     nbands = length(bands)
@@ -214,7 +214,7 @@ function tight_binding_symmetry_data(
     )
 
     # IBZ overlaps in the global b ordering, using the unfolded states at k + b
-    bvecs = get_bvectors(neighbors; fractional = true)
+    bvecs = get_bvectors(kneighbors; fractional = true)
     nb = length(bvecs)
     M_ibz = zeros(ComplexF64, nbands, nbands, nb, nk_ibz)
     for (iki, k) in enumerate(kpts_ibz), (ib, b) in enumerate(bvecs)
@@ -231,7 +231,7 @@ function tight_binding_symmetry_data(
     centers = target isa AbstractVector ? [Vec3{Float64}(tb.basis.fractional_centers[α]) for α in target] :
         [Vec3{Float64}(c) for c in target.centers]
 
-    return (; isym, neighbors, kpts, kpts_ibz, ibz2fbz, fbz2ibz, eig_ibz, M_ibz, A_ibz, centers, C, Csym, E)
+    return (; isym, kneighbors, kpts, kpts_ibz, ibz2fbz, fbz2ibz, eig_ibz, M_ibz, A_ibz, centers, C, Csym, E)
 end
 
 """
@@ -251,11 +251,11 @@ end
 
 """Assemble the [`SymmetricModel`](@ref) from precomputed `tight_binding_symmetry_data`."""
 function SymmetricModel(tb::TightBindingModel, data::NamedTuple)
-    sc = SymmetryConstraint(data.neighbors, data.isym, data.centers; eig_ibz = data.eig_ibz)
+    sc = SymmetryConstraint(data.kneighbors, data.isym, data.centers; eig_ibz = data.eig_ibz)
     A_ibz = lowdin_orthonormalize(project_covariant(data.A_ibz, sc))
     frozen = falses(size(data.eig_ibz))
     return SymmetricModel(
-        tb.crystal, data.neighbors.kstencil, data.M_ibz, A_ibz, data.eig_ibz, frozen,
+        tb.crystal, data.kneighbors.kstencil, data.M_ibz, A_ibz, data.eig_ibz, frozen,
         trues(size(frozen)), sc,
     )
 end

@@ -630,19 +630,19 @@ function format_projections(projections::AbstractVector{WannierIO.SpinorHydrogen
 end
 
 """
-    feasibility_report(neighbors, isym, projections, lattice; frozen_ibz = nothing, rtol = 1e-3)
+    feasibility_report(kneighbors, isym, projections, lattice; frozen_ibz = nothing, rtol = 1e-3)
 
 Pointwise feasibility of trial orbitals `projections` for the bands of a
 `.isym` file, before any `.amn` is computed with them: the orbital
 representation is built analytically ([`orbital_reps`](@ref)) and paired
 with the little-group representations of `isym` (cleaned with
-[`clean_littlegroup_reps!`](@ref) beforehand). `neighbors` is the full-mesh
+[`clean_littlegroup_reps!`](@ref) beforehand). `kneighbors` is the full-mesh
 [`KpointNeighbors`](@ref) of the `.nnkp`, `lattice` has the lattice vectors as
 columns, and `frozen_ibz` defaults to no frozen bands. Useful to rank the
 candidates of [`decompose_band_representation`](@ref).
 """
 function feasibility_report(
-        neighbors::KpointNeighbors, isym::WannierIO.Isym,
+        kneighbors::KpointNeighbors, isym::WannierIO.Isym,
         projections::AbstractVector{<:Union{WannierIO.HydrogenOrbital, WannierIO.SpinorHydrogenOrbital}},
         lattice::AbstractMatrix; frozen_ibz = nothing, kwargs...,
     )
@@ -652,7 +652,7 @@ function feasibility_report(
         isym.kpoints_ibz, isym.n_bands, isym.littlegroup_reps, length(projections),
         Vector(reps),
     )
-    sc = SymmetryConstraint(neighbors, candidate, [p.center for p in projections])
+    sc = SymmetryConstraint(kneighbors, candidate, [p.center for p in projections])
     frozen = isnothing(frozen_ibz) ? falses(sc.nbands, sc.nk_ibz) : frozen_ibz
     return feasibility_report(sc, frozen; kpoints_ibz = isym.kpoints_ibz, kwargs...)
 end

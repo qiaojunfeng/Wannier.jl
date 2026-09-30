@@ -32,7 +32,7 @@ struct Model{T <: Real}
     """the kpoints and their finite-difference neighbors: the
     ``\\mathbf{b}``-vector stencil, which should satisfy the completeness
     condition, applied to the kpoint grid; see [`KpointNeighbors`](@ref)"""
-    neighbors::KpointNeighbors{T}
+    kneighbors::KpointNeighbors{T}
 
     """overlap matrices between neighboring wavefunctions, ``M_{\\bm{k},\\bm{b}}``.
     `n_bands × n_bands × n_bvectors × n_kpoints` array.
@@ -66,27 +66,27 @@ struct Model{T <: Real}
     # otherwise bypass the validating outer constructor below whenever the
     # argument types match the field types exactly.
     function Model{T}(
-            crystal::Crystal{T}, neighbors::KpointNeighbors{T},
+            crystal::Crystal{T}, kneighbors::KpointNeighbors{T},
             overlaps::Array{Complex{T}, 4}, gauges::Array{Complex{T}, 3},
             eigenvalues::Matrix{T}, frozen_states::BitMatrix, included_states::BitMatrix,
         ) where {T <: Real}
         return new{T}(
-            crystal, neighbors, overlaps, gauges, eigenvalues, frozen_states, included_states
+            crystal, kneighbors, overlaps, gauges, eigenvalues, frozen_states, included_states
         )
     end
 end
 
 function Model(
         crystal::Crystal,
-        neighbors::KpointNeighbors,
+        kneighbors::KpointNeighbors,
         overlaps::AbstractArray{<:Complex, 4},
         gauges::AbstractArray{<:Complex, 3},
         eigenvalues::AbstractMatrix{<:Real},
         frozen_states::AbstractMatrix{Bool},
         included_states::AbstractMatrix{Bool} = trues(size(frozen_states)),
     )
-    nkpts = n_kpoints(neighbors)
-    nbvecs = n_bvectors(neighbors)
+    nkpts = n_kpoints(kneighbors)
+    nbvecs = n_bvectors(kneighbors)
     @assert nkpts > 0 "empty kpoints"
     @assert size(overlaps, 4) == nkpts "overlaps has wrong number of kpoints"
     @assert size(overlaps, 3) == nbvecs "overlaps has wrong number of b-vectors"
@@ -119,7 +119,7 @@ function Model(
 
     return Model{T}(
         Crystal{T}(crystal),
-        neighbors,
+        kneighbors,
         Array{CT, 4}(overlaps),
         Array{CT, 3}(gauges),
         Matrix{T}(eigenvalues),
@@ -132,14 +132,14 @@ end
     $(SIGNATURES)
 
 Construct a `Model` from an existing `Model`, reuse the crystal structure,
-but change the `neighbors` and `overlaps`.
+but change the `kneighbors` and `overlaps`.
 
 For instance, use the neighbors of a cubic-6-neighbors `KSpaceStencil` for
 [`parallel_transport`](@ref).
 """
 function Model(
         model::Model,
-        neighbors::KpointNeighbors,
+        kneighbors::KpointNeighbors,
         overlaps::AbstractArray{<:Complex, 4},
         gauges::AbstractArray{<:Complex, 3} = model.gauges,
         eigenvalues::AbstractMatrix{<:Real} = model.eigenvalues,
@@ -148,7 +148,7 @@ function Model(
     )
     return Model(
         model.crystal,
-        neighbors,
+        kneighbors,
         overlaps,
         gauges,
         eigenvalues,
@@ -158,12 +158,12 @@ function Model(
 end
 
 n_atoms(model::Model) = n_atoms(model.crystal)
-n_kpoints(model::Model) = n_kpoints(model.neighbors)
-n_bvectors(model::Model) = n_bvectors(model.neighbors)
+n_kpoints(model::Model) = n_kpoints(model.kneighbors)
+n_bvectors(model::Model) = n_bvectors(model.kneighbors)
 n_bands(model::Model) = size(model.gauges, 1)
 n_wannier(model::Model) = size(model.gauges, 2)
 CrystalBase.real_lattice(model::Model) = model.crystal.lattice
-CrystalBase.reciprocal_lattice(model::Model) = reciprocal_lattice(model.neighbors)
+CrystalBase.reciprocal_lattice(model::Model) = reciprocal_lattice(model.kneighbors)
 
 """
     kpoints(::Model)
@@ -171,8 +171,8 @@ CrystalBase.reciprocal_lattice(model::Model) = reciprocal_lattice(model.neighbor
 
 Fractional coordinates of the kpoint grid.
 """
-kpoints(model::Model) = kpoints(model.neighbors)
-kpoints(neighbors::KpointNeighbors) = neighbors.kpoints
+kpoints(model::Model) = kpoints(model.kneighbors)
+kpoints(kneighbors::KpointNeighbors) = kneighbors.kpoints
 
 """
     kgrid(::Model)
@@ -181,8 +181,8 @@ kpoints(neighbors::KpointNeighbors) = neighbors.kpoints
 
 Number of kpoints along the three reciprocal lattice vectors.
 """
-kgrid(model::Model) = kgrid(model.neighbors)
-kgrid(neighbors::KpointNeighbors) = kgrid(neighbors.kstencil)
+kgrid(model::Model) = kgrid(model.kneighbors)
+kgrid(kneighbors::KpointNeighbors) = kgrid(kneighbors.kstencil)
 kgrid(kstencil::KSpaceStencil) = kstencil.kgrid
 
 """
@@ -191,8 +191,8 @@ kgrid(kstencil::KSpaceStencil) = kstencil.kgrid
 
 Indices of ``\\mathbf{k+b}`` kpoints.
 """
-kpb_k(model::Model) = kpb_k(model.neighbors)
-kpb_k(neighbors::KpointNeighbors) = neighbors.kpb_k
+kpb_k(model::Model) = kpb_k(model.kneighbors)
+kpb_k(kneighbors::KpointNeighbors) = kneighbors.kpb_k
 
 """
     kpb_G(::Model)
@@ -200,8 +200,8 @@ kpb_k(neighbors::KpointNeighbors) = neighbors.kpb_k
 
 Reciprocal lattice displacements for ``\\mathbf{k+b}`` kpoints.
 """
-kpb_G(model::Model) = kpb_G(model.neighbors)
-kpb_G(neighbors::KpointNeighbors) = neighbors.kpb_G
+kpb_G(model::Model) = kpb_G(model.kneighbors)
+kpb_G(kneighbors::KpointNeighbors) = kneighbors.kpb_G
 
 """
     bweights(::Model)
@@ -210,8 +210,8 @@ kpb_G(neighbors::KpointNeighbors) = neighbors.kpb_G
 
 Weights of the ``\\mathbf{b}``-vectors.
 """
-bweights(model::Model) = bweights(model.neighbors)
-bweights(neighbors::KpointNeighbors) = bweights(neighbors.kstencil)
+bweights(model::Model) = bweights(model.kneighbors)
+bweights(kneighbors::KpointNeighbors) = bweights(kneighbors.kstencil)
 bweights(kstencil::KSpaceStencil) = kstencil.bweights
 
 """
@@ -252,7 +252,7 @@ function Base.show(io::IO, ::MIME"text/plain", model::Model{T}) where {T}
     )
     show_nested(io, model.crystal)
     println(io)
-    show_nested(io, model.neighbors.kstencil)
+    show_nested(io, model.kneighbors.kstencil)
     return nothing
 end
 

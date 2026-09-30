@@ -31,7 +31,7 @@
     end
     irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
     function smallest_diagonal_overlap(model, U)
-        kpb_k = model.neighbors.kpb_k
+        kpb_k = model.kneighbors.kpb_k
         smallest = Inf
         for ik in axes(U, 3), ib in axes(kpb_k, 1)
             N = view(U, :, :, ik)' * view(model.overlaps, :, :, ib, ik) * view(U, :, :, kpb_k[ib, ik])
@@ -180,5 +180,5 @@ end
     orbitals = [WannierIO.HydrogenOrbital(; center = x, n = 1, l = 0, m = 1, α = 1.0, zaxis = [0.0, 0.0, 1.0], xaxis = [1.0, 0.0, 0.0]) for x in centers]
     @test maximal_kpoint_irreps(orbitals, setting).irreps == valence(4).irreps
     isym = read_isym(joinpath(root, "k4", "4c", "GaAs.isym"))
-    @test isfeasible(feasibility_report(model.neighbors, isym, orbitals, lattice))
+    @test isfeasible(feasibility_report(model.kneighbors, isym, orbitals, lattice))
 end

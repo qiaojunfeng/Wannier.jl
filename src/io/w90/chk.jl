@@ -72,7 +72,7 @@ function write_chk(
     # the chk file indexes the neighbors in the per-kpoint order of wannier90
     overlaps = permute_bvectors(
         transform_gauge(model.overlaps, kpb_k(model), gauges),
-        w90_bvector_order(model.neighbors),
+        w90_bvector_order(model.kneighbors),
     )
 
     chk = WannierIO.Chk(
@@ -130,7 +130,7 @@ function Model(chk::WannierIO.Chk; kmesh_tol = default_w90_kmesh_tol())
     kstencil = generate_kspace_stencil(
         chk.recip_lattice, chk.kgrid, chk.kpoints; atol = kmesh_tol
     )
-    neighbors = KpointNeighbors(kstencil, chk.kpoints)
+    kneighbors = KpointNeighbors(kstencil, chk.kpoints)
     @warn "The generated bvectors might be different from that used in the " *
         "chk file, if the wannier90 input parameter `kmesh_tol` is different from " *
         "its default value."
@@ -142,7 +142,7 @@ function Model(chk::WannierIO.Chk; kmesh_tol = default_w90_kmesh_tol())
 
     # the M in chk is already rotated by the U matrix, and indexes the
     # neighbors in the per-kpoint order of wannier90
-    overlaps = invpermute_bvectors(chk.M, w90_bvector_order(neighbors; atol = kmesh_tol))
+    overlaps = invpermute_bvectors(chk.M, w90_bvector_order(kneighbors; atol = kmesh_tol))
     # set U matrix as identity
     T = eltype(overlaps)
     gauges = identity_gauge(T, chk.n_wann, chk.n_kpts)
@@ -155,7 +155,7 @@ function Model(chk::WannierIO.Chk; kmesh_tol = default_w90_kmesh_tol())
 
     return Model(
         crystal,
-        neighbors,
+        kneighbors,
         overlaps,
         gauges,
         eigenvalues,

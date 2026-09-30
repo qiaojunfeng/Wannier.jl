@@ -152,7 +152,7 @@ function transform_gauge(
     end
 
     M = model.overlaps
-    kpbk = model.neighbors.kpb_k
+    kpbk = model.kneighbors.kpb_k
     M2 = transform_gauge(M, kpbk, U)
     if ensure_bloch_gauge && length(diag_kpts) > 0
         M2 = transform_gauge(M2, kpbk, U2)
@@ -163,7 +163,7 @@ function transform_gauge(
 
     model2 = Model(
         model.crystal,
-        model.neighbors,
+        model.kneighbors,
         M2,
         U2,
         E2,
