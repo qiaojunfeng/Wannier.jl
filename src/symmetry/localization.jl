@@ -4,6 +4,7 @@ using WannierIO: SymOp, OrbitalRep, LittleGroupRep
 
 export SymmetryConstraint, feasibility_report, FeasibilityReport, isfeasible, infeasible_kpoints
 export covariance_residual, reconstruction_residual, symmetry_residual
+export symmetry_overlap, kramers_overlap
 export reconstruct_gauges, extract_ibz_gauges, project_covariant
 
 # -----------------------------------------------------------------------------
@@ -131,6 +132,15 @@ struct CovarianceProjector{T <: Real}
     projector keeps that span. Empty unless such a cut occurs."""
     covariant_subspaces::Vector{Vector{Tuple{Vector{Int}, Matrix{Complex{T}}}}}
 
+    """per IBZ kpoint, the indices (into the symmetry operations) of its
+    little-group elements, in the order of `entries`"""
+    littlegroup_ops::Vector{Vector{Int}}
+
+    """per IBZ kpoint, the unmasked little-group matrices
+    `d(ĥ, ki) = ⟨ψ_ki|ĥ ψ_ki⟩` in the order of `littlegroup_ops`; on a cut
+    multiplet these are contractions (the part of ĥψ inside the band space)"""
+    littlegroup_d::Vector{Vector{SparseMatrixCSC{Complex{T}, Int}}}
+
     """number of [`group_average!`](@ref) iterations the projector applies.
     Fixed at build time (probed to stagnation on a test vector) so that 𝒫 is
     *exactly* linear — an input-dependent iteration count would make the
@@ -227,6 +237,9 @@ struct SymmetryConstraint{T <: Real}
 
     """number of bands"""
     nbands::Int
+
+    """whether the bands are spinors (fixes the double-group composition signs)"""
+    spinors::Bool
 
     """the [`WannierSymmetry`](@ref) of the Wannier basis (no k), shared with
     real-space interpolation. Every field below this one is specific to
@@ -353,15 +366,20 @@ function SymmetryConstraint(
     projector = Vector{Vector{Tuple{SM, SM, Bool}}}(undef, nk_ibz)
     covariant_bands = Vector{BitVector}(undef, nk_ibz)
     covariant_subspaces = Vector{Vector{Tuple{Vector{Int}, Matrix{CT}}}}(undef, nk_ibz)
+    littlegroup_ops = Vector{Vector{Int}}(undef, nk_ibz)
+    littlegroup_d = Vector{Vector{SM}}(undef, nk_ibz)
     for iki in 1:nk_ibz
         entries = Tuple{Matrix{CT}, Matrix{CT}, Bool}[]
+        littlegroup_ops[iki] = Int[]
         for (isym, op) in enumerate(symops)
             ih = ikisym2ih[iki][isym]
             isnothing(ih) && continue
             d = Matrix{CT}(littlegroup_reps[ih].d)
             A = _expansion_matrix(wannier_symmetry, isym, kpts_ibz[iki])
             push!(entries, (d, A, op.time_reversal))
+            push!(littlegroup_ops[iki], isym)
         end
+        littlegroup_d[iki] = [droptol!(sparse(d), 1.0e-12) for (d, _, _) in entries]
         # Bands whose multiplet is cut by the window have non-unit row/column
         # norms in some d(ĥ); a covariant gauge has zero weight there. Masking
         # those rows/columns makes the remaining d's exactly unitary (energy
@@ -517,11 +535,14 @@ function SymmetryConstraint(
     end
 
     return SymmetryConstraint{T}(
-        nk_fbz, nk_ibz, nbvecs, nwann, nbands,
+        nk_fbz, nk_ibz, nbvecs, nwann, nbands, spinors,
         wannier_symmetry,
         KpointStars{T}(kpts_fbz, fbz2ibz, ibz2fbz, stars),
         NeighborStars{T}(kneighbors.kstencil, ibi_of, ikb, ikpb_fbz, minus_b),
-        CovarianceProjector{T}(projector, covariant_bands, covariant_subspaces, projector_iterations),
+        CovarianceProjector{T}(
+            projector, covariant_bands, covariant_subspaces, littlegroup_ops,
+            littlegroup_d, projector_iterations,
+        ),
         KpointStarReps{T}(Lmat, trev_f),
         NeighborStarReps{T}(Aib, trev_kb, phase, Rmat, dmat),
     )
@@ -720,6 +741,13 @@ Both are 0 for a symmetry-adapted gauge. An ordinary MLWF gauge is
 constrained by neither; when it breaks the symmetry, `reconstruction` is
 usually the larger, since the star members are optimized independently of
 their representatives.
+
+Both are measured against the fixed phase convention of the target matrices:
+for an antiunitary constraint a common factor `i` on a covariant gauge, which
+changes no Wannier function physically, already gives the maximal
+`covariance` (√2 for a Kramers pair). Use [`kramers_overlap`](@ref) or the
+block singular values of [`symmetry_overlap`](@ref) for a convention-free
+measure.
 """
 function symmetry_residual(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint)
     size(U_fbz, 3) == sc.nk_fbz ||
@@ -734,6 +762,134 @@ function symmetry_residual(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConst
     reconstruction = reconstruction_residual(U_fbz, projected, sc)
     return (; covariance, reconstruction)
 end
+
+"""
+    symmetry_overlap(U_fbz, sc, isym) -> Matrix
+
+Overlaps of the Wannier functions of the full-mesh gauge `U_fbz` with their
+images under the symmetry operation `isym`,
+`O[m, n] = ⟨w_{m, R_m} | ĝ w_{n, 0}⟩`, where `R_m` is the lattice vector of
+the home-cell image prescribed by the target representation
+(`sc.wannier_symmetry.translations`). `U_fbz` is expressed in the unfolded
+band basis `ψ(k) = ĝ₀(k) ψ(ki)` of the constraint, i.e. that of
+`Model(sm)` and [`reconstruct_gauges`](@ref).
+
+For a gauge that satisfies the constraint, `O` equals the target matrix
+`D(ĝ)` up to the phase convention of the target. Unlike the covariance
+defect of [`symmetry_residual`](@ref), which is measured against that fixed
+convention, the singular values of the blocks of `O` do not depend on the
+phase, or any unitary mixing, of the Wannier functions within a block; see
+[`kramers_overlap`](@ref). Band components outside the window are dropped:
+for a band space cut through a multiplet, `O` is the overlap with the part of
+`ĝ w_n` inside it.
+"""
+function symmetry_overlap(
+        U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint{T}, isym::Integer,
+    ) where {T}
+    size(U_fbz, 3) == sc.nk_fbz ||
+        throw(DimensionMismatch("symmetry_overlap expects a full-mesh gauge with $(sc.nk_fbz) kpoints"))
+    size(U_fbz, 1) == sc.nbands && size(U_fbz, 2) == sc.nwann ||
+        throw(DimensionMismatch("gauge is not n_bands × n_wannier"))
+    (; symops, orbital_reps, translations) = sc.wannier_symmetry
+    (; kpoints_fbz, kpoints_ibz, fbz2ibz) = _star_tables(sc)
+    op = symops[isym]
+    nw = sc.nwann
+    # R_m of every row m: the image cell prescribed by the target
+    D = orbital_reps[isym].D
+    Rrow = zeros(Vec3{Int}, nw)
+    for n in 1:nw, m in 1:nw
+        abs(D[m, n]) > 1.0e-8 && (Rrow[m] = translations[isym][n])
+    end
+    O = zeros(Complex{T}, nw, nw)
+    for (ik, k) in enumerate(kpoints_fbz)
+        iki, isym_k = fbz2ibz[ik]
+        ik2 = findfirst(isequivalent(rotate_kpoint(k, op)), kpoints_fbz)
+        isnothing(ik2) && error("mesh is not closed under operation $isym")
+        k2 = kpoints_fbz[ik2]
+        fbz2ibz[ik2][1] == iki || error("k and ĝk are not in the same star")
+        isym_k2 = fbz2ibz[ik2][2]
+        # ĝ ĝ₀(k) = ĝ₀(ĝk) ∘ (factor · ĥ ∘ t_T),  ĥ ∈ G_ki
+        isym_h, factor, T_lat = compose_symops(
+            sc.spinors, symops, [isym_k2, isym, isym_k], [true, false, false]
+        )
+        ih = findfirst(==(isym_h), sc.projector.littlegroup_ops[iki])
+        isnothing(ih) && error("ĥ is not in the little group of IBZ kpoint $iki")
+        ki = kpoints_ibz[iki]
+        trev_h = symops[isym_h].time_reversal
+        c = factor * _kconj(cis(-2π * dot(ki, T_lat)), trev_h)
+        # ĝ ψ(k) = ψ(ĝk) B,  B = 𝒦_{ĝ₀(ĝk)}[c d(ĥ, ki)]
+        B = _kconj(c * Matrix(sc.projector.littlegroup_d[iki][ih]), symops[isym_k2].time_reversal)
+        Uk = _kconj(view(U_fbz, :, :, ik), op.time_reversal)
+        phases = [cis(2π * dot(k2, R)) for R in Rrow]
+        O .+= Diagonal(phases) * (view(U_fbz, :, :, ik2)' * (B * Uk))
+    end
+    return O ./ sc.nk_fbz
+end
+
+"""
+    kramers_overlap(U_fbz, sc) -> Vector
+
+Convention-free time-reversal diagnostic of the full-mesh gauge `U_fbz`, one
+value per Wannier function `n`: the smallest singular value of the block of
+[`symmetry_overlap`](@ref)`(U_fbz, sc, iθ)` that maps `n` (with the functions
+the target couples to it under time reversal θ) onto its prescribed image.
+For a Kramers pair `(w_1, w_2)` both entries are `|⟨w_1|θ w_2⟩|`: independent
+of the phase of either function, and 1 exactly when θ w_2 equals w_1 up to a
+phase. It is 1 for a time-reversal-covariant gauge and below 1 for Wannier
+functions that are not time-reversal images of each other, whereas the
+covariance defect of [`symmetry_residual`](@ref) also counts a mere phase
+convention (a common factor `i` on a covariant Kramers pair gives its maximum
+√2). The Wannier functions must keep the labels of the target, as an
+optimization started from its projections does; a relabeled gauge compares
+the wrong partners.
+"""
+function kramers_overlap(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint)
+    symops = sc.wannier_symmetry.symops
+    iθ = findfirst(op -> op.time_reversal && op.W == I && all(iszero, op.v), symops)
+    isnothing(iθ) && throw(ArgumentError("the symmetry operations contain no pure time reversal"))
+    O = symmetry_overlap(U_fbz, sc, iθ)
+    D = sc.wannier_symmetry.orbital_reps[iθ].D
+    overlap = zeros(real(eltype(O)), sc.nwann)
+    for (rows, cols) in _orbital_blocks(D)
+        overlap[cols] .= minimum(svdvals(O[rows, cols]))
+    end
+    return overlap
+end
+
+# Blocks (rows, columns) of a block-monomial orbital matrix: the connected
+# components of its nonzero pattern, columns mapped onto rows.
+function _orbital_blocks(D::AbstractMatrix; atol::Real = 1.0e-8)
+    n = size(D, 2)
+    seen = falses(n)
+    blocks = Tuple{Vector{Int}, Vector{Int}}[]
+    for n0 in 1:n
+        seen[n0] && continue
+        cols, rows = Int[n0], Int[]
+        seen[n0] = true
+        i = 1
+        while i <= length(cols)
+            for m in findall(x -> abs(x) > atol, view(D, :, cols[i]))
+                m in rows && continue
+                push!(rows, m)
+                for c in findall(x -> abs(x) > atol, view(D, m, :))
+                    seen[c] || (seen[c] = true; push!(cols, c))
+                end
+            end
+            i += 1
+        end
+        push!(blocks, (sort!(rows), sort!(cols)))
+    end
+    return blocks
+end
+
+# the IBZ representatives as full-mesh kpoints: they may differ from the IBZ
+# list by a reciprocal lattice vector, which leaves every e^{-2πi k·T} with
+# integer T unchanged
+_star_tables(sc::SymmetryConstraint) = (;
+    kpoints_fbz = sc.kpoint_stars.kpoints_fbz,
+    kpoints_ibz = sc.kpoint_stars.kpoints_fbz[sc.kpoint_stars.ibz2fbz],
+    fbz2ibz = sc.kpoint_stars.fbz2ibz,
+)
 
 """
     $(SIGNATURES)

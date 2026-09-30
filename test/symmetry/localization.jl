@@ -975,3 +975,47 @@ end
         @test all(isempty, sc.projector.covariant_subspaces)
     end
 end
+
+@testitem "symmetry_overlap and kramers_overlap" begin
+    using LinearAlgebra, Random
+
+    iθ(sc) = findfirst(op -> op.time_reversal && op.W == I, sc.wannier_symmetry.symops)
+    blockmin(O, D) = minimum(minimum(svdvals(O[r, c])) for (r, c) in Wannier._orbital_blocks(D))
+    solve_sawf(sm) = reconstruct_gauges(
+        solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)).solution,
+        sm.constraint,
+    )
+    function mlwf(model)
+        Random.seed!(20260916)
+        U0 = localize(model, ParallelTransport())
+        return localize(Wannier.Model(model, model.kneighbors, model.overlaps, U0); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
+    end
+
+    # trivial phase under C3v × Θ: SAWF maps onto its images under every
+    # operation, lattice shifts included; the identity gives the identity
+    model, sm, sc, _ = kane_mele_symmetric_model(12; λ_v = 0.5, target = :B, group = :p3m1)
+    Us = solve_sawf(sm)
+    ws = sc.wannier_symmetry
+    @test norm(symmetry_overlap(Us, sc, 1) - I) < 1.0e-12
+    @test all(i -> blockmin(symmetry_overlap(Us, sc, i), ws.orbital_reps[i].D) > 1 - 1.0e-9, eachindex(ws.symops))
+    # the trivial-phase MLWF is a time-reversal pair although its covariance
+    # defect is ~√2 (a phase convention)
+    Um = mlwf(model)
+    @test symmetry_residual(Um, sc).covariance > 1.3
+    @test all(>(1 - 1.0e-9), kramers_overlap(Um, sc))
+
+    # Z2 phase under Θ alone: SAWF is a Kramers pair, the MLWF is not
+    model, sm, sc, _ = kane_mele_symmetric_model(12; λ_v = 0.1, target = :A, group = :p1)
+    @test all(>(1 - 1.0e-9), kramers_overlap(solve_sawf(sm), sc))
+    Um = mlwf(model)
+    κ = kramers_overlap(Um, sc)
+    @test length(κ) == 2 && κ[1] ≈ κ[2]
+    @test 0.4 < κ[1] < 0.6
+    # spin-1/2: ⟨w_m|θ w_n⟩ is antisymmetric; phase and pair-rotation invariance
+    O = symmetry_overlap(Um, sc, iθ(sc))
+    @test norm(O + transpose(O)) < 1.0e-12
+    @test kramers_overlap(im .* Um, sc) ≈ κ
+    Λ = Diagonal(cis.([0.3, -1.1]))
+    @test kramers_overlap(stack(Um[:, :, k] * Λ for k in axes(Um, 3)), sc) ≈ κ
+    @test kramers_overlap(Um, sm) == κ
+end
