@@ -1,9 +1,9 @@
 @testmodule ZrSiSSOC begin
-    # Published gauges and reference numbers of the ZrSiS SOC paper example on
+    # Shipped gauges and reference numbers of the ZrSiS SOC paper example on
     # the 5x5x3 comparison mesh; docs/literate/examples/sawf_zrsis.jl shows the
     # same quantities with prose. Both must agree with reference/ in the artifact.
-    using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles, TOML
-    export sm, model, U_recon, U_sawf, U_sawf_ibz, reference_dir, paper, metrics, points, kpath, E_dft,
+    using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
+    export sm, model, U_recon, U_sawf, U_sawf_ibz, reference_dir, win, metrics, points, kpath, E_dft,
         E_direct, reference_bands, tick_index, ordered_assignment
 
     dataset_dir = dataset"ZrSiS_soc"
@@ -19,9 +19,9 @@
     U_sawf_ibz = read_gauge("sawf_u_ibz.mat")
     U_sawf = reconstruct_gauges(U_sawf_ibz, sm.constraint)
 
-    paper = TOML.parsefile(joinpath(reference_dir, "paper_config.toml"))
     metrics = readdlm(joinpath(reference_dir, "method_metrics.csv"), ','; skipstart = 1)
 
+    # the excluded bands, the frozen window and the Fermi energy
     win = read_win("$prefix.win")
     generated = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"]; n_points_first_segment = 40)
     points = [Wannier.Vec3(round.(k; digits = 14)) for k in kpoints(generated)]
@@ -38,7 +38,7 @@
             for key in ("direct", "reconstructed", "raw_sawf", "sawf")
     )
     E_direct = reference_bands["direct"]
-    # the published path is the one generated above
+    # the reference path is the one generated above
     @assert maximum(maximum(abs, table[i, 3:5] - points[i]) for i in axes(table, 1)) < 1.0e-13
 
     # order-preserving minimum-squared-error assignment of reference states (paper rule)
@@ -100,9 +100,11 @@ end
 
     # frozen states survive: gauge, raw Fourier, closed Fourier (mesh_validation.csv)
     mesh_validation = readdlm(joinpath(reference_dir, "mesh_validation.csv"), ','; skipstart = 1)
+    validation(name) = mesh_validation[findfirst(==(name), String.(mesh_validation[:, 1])), :]
     @test frozen_eigenvalue_residual(model, U_sawf) < 1.0e-11
-    @test isapprox(frozen_eigenvalue_residual(model, tb_raw), mesh_validation[1, 3]; rtol = 1.0e-4)
-    @test isapprox(frozen_eigenvalue_residual(model, tb_sawf), mesh_validation[1, 4]; rtol = 1.0e-4)
+    @test isapprox(frozen_eigenvalue_residual(model, tb_raw), validation("sawf")[3]; rtol = 1.0e-4)
+    @test isapprox(frozen_eigenvalue_residual(model, tb_sawf), validation("sawf")[4]; rtol = 1.0e-4)
+    @test isapprox(frozen_eigenvalue_residual(model, tb_recon), validation("reconstructed")[3]; rtol = 1.0e-4)
 
     bands = Dict(
         "reconstructed" => interpolate(tb_recon, BandEnergy(), points).band_energy,
@@ -114,8 +116,8 @@ end
     end
 
     # RMS against DFT over every state below the frozen cutoff (table_interpolation.csv)
-    excluded = length(paper["wannier"]["excluded_bands"])
-    energy_max = paper["wannier"]["frozen_energy_max_eV"]
+    excluded = length(win["exclude_bands"])
+    energy_max = win["dis_froz_max"]
     function frozen_rms_meV(E)
         reference = E_dft[(excluded + 1):end, :]
         n = min(size(E, 1), size(reference, 1))
@@ -130,7 +132,7 @@ end
     @test isapprox(frozen_rms_meV(bands["raw_sawf"]), rms("ibz_sawf_no_closure"); rtol = 1.0e-6)
 
     # nonsymmorphic quartets at X, M, R, A (table_degeneracies.csv)
-    selected = paper["bands"]["reference_bands"]
+    selected = 37:48   # the DFT bands of the three quartets
     degeneracies = readdlm(joinpath(reference_dir, "table_degeneracies.csv"), ','; skipstart = 1)
     width(E, ik, idx) = 1000 * (maximum(E[idx, ik]) - minimum(E[idx, ik]))
     columns = Dict("direct" => 6, "reconstructed" => 8, "sawf" => 10, "raw_sawf" => 12)

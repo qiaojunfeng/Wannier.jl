@@ -25,7 +25,7 @@ We will
 1. read the same Bloch data twice: from the full-mesh Wannier90 interface and
    from the 8-point irreducible interface, and check they agree
 2. inspect the pointwise feasibility of the symmetry constraint
-3. load the published gauges (or re-optimize them) and compare spreads and
+3. load the shipped gauges (or re-optimize them) and compare spreads and
    covariance residuals
 4. interpolate the bands along Γ–M–K–Γ with a dense zoom around K, measure
    the Dirac gap of each method, and compare with DFT
@@ -97,7 +97,7 @@ isfeasible(report)
 #=
 ## Optimized gauges
 
-The published gauges are shipped as Wannier90 `_u.mat` files. Each carries
+The optimized gauges are shipped as Wannier90 `_u.mat` files. Each carries
 the kpoints it refers to, so the ordering is self-describing. Set
 `WANNIER_TUTORIAL_OPTIMIZE=1` in the environment to re-optimize them here
 instead; a full run takes a few seconds for graphene.
@@ -105,7 +105,8 @@ instead; a full run takes a few seconds for graphene.
 read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
 
 if get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
-    solver = (; max_iter = 2000, f_tol = 1.0e-12, g_tol = 1.0e-8)
+    ## stop on the gradient alone, as for the shipped gauges
+    solver = (; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0, spread_tol = 0)
     U_mlwf = localize(model; solver...)
     U_recon = localize(reconstructed; solver...)
     U_sawf_ibz = localize(sm; solver...)
@@ -133,11 +134,11 @@ covariance exactly.
 Ω0 = spread(sm).Ω
 U5_ibz = localize(sm; max_iter = 5)
 @printf(
-    "spread after 5 iterations: %.6f Å² (start %.6f, published %.6f)\n",
+    "spread after 5 iterations: %.6f Å² (start %.6f, shipped %.6f)\n",
     spread(sm, U5_ibz).Ω, Ω0, spread(sm, U_sawf_ibz).Ω
 )
 
-# Spreads of the three published gauges on the full mesh, in Å². The
+# Spreads of the three shipped gauges on the full mesh, in Å². The
 # reference value of the SAWF row is the optimizer objective evaluated on the
 # IBZ, which differs from the full-mesh spread by the noise of the
 # representation matrices, here ``3 \times 10^{-8}`` Å². The last line is the
@@ -239,7 +240,7 @@ gap(E) = E[5, iK] - E[4, iK]
 @printf("%-20s %14.6e %14.6e\n", "raw SAWF", gap(bands.raw_sawf), reference_summary["raw_sawf_fourier_dirac_gap_eV"])
 @printf("%-20s %14.6e %14.6e\n", "closed SAWF", gap(bands.sawf), reference_summary["realspace_projected_sawf_dirac_gap_eV"])
 
-# The interpolated bands themselves agree with the published table to
+# The interpolated bands themselves agree with the reference table to
 # floating-point precision:
 reference_bands, header = readdlm(joinpath(reference_dir, "bands.csv"), ','; header = true)
 column(name) = findfirst(==(name), vec(header))
@@ -261,8 +262,13 @@ size(E_dft)
 #
 rms_meV(E) = 1000 * sqrt(sum(abs2, E[1:4, on_base_path] - E_dft[1:4, on_base_path]) / (4 * count(on_base_path)))
 table = readdlm(joinpath(reference_dir, "table_interpolation.csv"), ','; skipstart = 1)
-for (name, E, row) in (("direct MLWF", bands.direct, 1), ("reconstructed MLWF", bands.reconstructed, 2), ("closed SAWF", bands.sawf, 4))
-    @printf("%-20s frozen-band RMS = %.4f meV   reference %.4f\n", name, rms_meV(E), table[row, 4])
+rms_reference(method) = table[findfirst(==(method), String.(table[:, 1])), 4]
+for (name, E, method) in (
+        ("direct MLWF", bands.direct, "direct_fbz_mlwf"),
+        ("reconstructed MLWF", bands.reconstructed, "ibz_reconstructed_mlwf"),
+        ("closed SAWF", bands.sawf, "realspace_sawf"),
+    )
+    @printf("%-20s frozen-band RMS = %.4f meV   reference %.4f\n", name, rms_meV(E), rms_reference(method))
 end
 
 #=
@@ -310,7 +316,7 @@ axislegend(zoom; position = :ct, framevisible = false)
 fig
 
 #=
-The published `figure_graphene_interpolation.pdf` in `reference/` is the
+The `figure_graphene_interpolation.pdf` in `reference/` is the
 same comparison drawn for the paper.
 
 ## What to take away

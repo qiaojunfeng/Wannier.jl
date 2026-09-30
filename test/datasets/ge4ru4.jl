@@ -1,5 +1,5 @@
 @testmodule Ge4Ru4SAWF begin
-    # Published gauges and reference numbers of the Ge4Ru4 SAWF paper benchmark;
+    # Shipped gauges and reference numbers of the Ge4Ru4 SAWF paper benchmark;
     # the tutorial docs/literate/examples/sawf_ge4ru4.jl shows the same
     # quantities with prose. Both must agree with reference/ in the artifact.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
@@ -26,10 +26,10 @@
     spreads = map(U -> spread(model, U), gauges)
 
     table(name) = readdlm(joinpath(reference_dir, name), ','; skipstart = 1)
-    benchmark = table("table_benchmark.csv")          # method, fg_ms, f_ms, total_s, omega, real_parameters, iterations
+    benchmark = table("table_benchmark.csv")          # method, omega, real_parameters, iterations
     uniformity = table("table_uniformity.csv")        # sector, members, size, schur_mean, factorized_delta, schur_delta, mlwf_delta
     geometry = table("table_center_geometry.csv")     # method, sector, nwann, noperations, max_center_mismatch
-    converged = table("table_converged.csv")          # method, omega, total_s, iterations, covariance, max_orbit_difference
+    converged = table("table_converged.csv")          # method, omega, iterations, termination_reason, covariance, max_orbit_difference, transverse_force
 end
 
 @testitem "Ge4Ru4 SAWF: orbits and parameter counts" setup = [Ge4Ru4SAWF] begin
@@ -48,7 +48,7 @@ end
         Problem(sm, Variance(), SymmetricXYLayout(); evaluation = IBZFactorizedEvaluation()),
         Problem(sm, Variance(), SchurLayout(sm)),
     )
-    @test [n_real_parameters(p) for p in problems] == Int.(benchmark[:, 6]) == [285582, 49188, 49188, 11905]
+    @test [n_real_parameters(p) for p in problems] == Int.(benchmark[:, 3]) == [285582, 49188, 49188, 11905]
 end
 
 @testitem "Ge4Ru4 SAWF: spreads and symmetry residuals of the published gauges" setup = [Ge4Ru4SAWF] begin
@@ -56,7 +56,7 @@ end
     for (i, key) in enumerate((:mlwf, :sawf_reference, :sawf_factorized, :sawf_schur))
         U = getproperty(gauges, key)
         @test maximum(opnorm(U[:, :, k]' * U[:, :, k] - I) for k in axes(U, 3)) < 1.0e-11
-        @test isapprox(getproperty(spreads, key).Ω, benchmark[i, 5]; atol = 1.0e-9)
+        @test isapprox(getproperty(spreads, key).Ω, benchmark[i, 2]; atol = 1.0e-9)
     end
     @test isapprox(spreads.sawf_schur_converged.Ω, converged[1, 2]; atol = 1.0e-9)
     @test isapprox(spreads.mlwf_converged.Ω, converged[2, 2]; atol = 1.0e-9)
@@ -96,7 +96,8 @@ end
     labels = ["Ge s", "Ge p", "Ru s", "Ru d(E)", "Ru d(T)"]
     lattice = real_lattice(model)
     ws = sm.constraint.wannier_symmetry
-    for (method, key) in (("sawf", :sawf_schur), ("mlwf", :mlwf), ("sawf_reference", :sawf_reference), ("sawf_factorized", :sawf_factorized))
+    for key in (:sawf_schur, :mlwf, :sawf_reference, :sawf_factorized)
+        method = String(key)
         residual = center_covariance_residual(getproperty(spreads, key).r, ws, lattice)
         @test count(isnan, residual) == 8                       # the mixed Ru d(E) sector
         @test all(isnan, residual[orbits[4]])

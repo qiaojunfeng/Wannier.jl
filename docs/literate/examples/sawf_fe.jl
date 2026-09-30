@@ -25,7 +25,7 @@ gauge with one-shot real-space closure restores it to ``10^{-11}`` Å².
 We will
 
 1. read the spinor IBZ files on the 8 × 8 × 8 mesh
-2. load the published gauges and compare spreads and residuals
+2. load the shipped gauges and compare spreads and residuals
 3. interpolate the bands along the DFT path and measure the RMS error
 4. test the covariance of the Berry curvature at random k-points
 5. draw the curvature and its covariance residual on a plane through Γ
@@ -44,7 +44,6 @@ using TOML
 prefix = dataset"Fe_soc_sawf/Fe"
 reference_dir = dataset"Fe_soc_sawf/reference"
 gauges_dir = dataset"Fe_soc_sawf/gauges"
-paper = TOML.parsefile(joinpath(reference_dir, "paper_config.toml"))
 readdir(dataset"Fe_soc_sawf")
 
 #=
@@ -53,12 +52,12 @@ readdir(dataset"Fe_soc_sawf")
 The IBZ files (`.iamn`, `.immn`, `.ieig`, `.isym`) hold 40 bands after
 excluding the eight lowest, and target 18 spinor Wannier functions of ``s``,
 ``p`` and ``d`` character, all centered on the single Fe atom at the origin.
-The frozen window reaches 2 eV above the Fermi level, as in the paper; it is
-applied here explicitly because the `.win` file carries none.
+The frozen window reaches 2 eV above the Fermi level, as in the paper:
+`dis_froz_max` of the `.win` file, which also records the Fermi energy.
 =#
-E_F = paper["wannier"]["fermi_energy_eV"]
+win = read_win("$prefix.win")
+E_F = win["fermi_energy"]
 sm = read_w90_ibz(prefix)
-Wannier.set_disentanglement_states!(sm; dis_froz_max = paper["wannier"]["frozen_max_eV"])
 # the full mesh reconstructed from the IBZ files, for the MLWF and
 # the tight-binding models below
 model = Wannier.Model(sm)
@@ -71,13 +70,14 @@ model = Wannier.Model(sm)
 (extrema(vec(sum(model.frozen_states; dims = 1))), isfeasible(feasibility_report(sm)))
 
 #=
-## Published gauges
+## Optimized gauges
 
 The MLWF gauge optimized on the reconstructed full mesh and the SAWF gauge
 on the 59 irreducible representatives. The paper's MLWF from an independent
 full-mesh Wannier90 run (370 MB of input files) enters this page through
-the published numbers only. The MLWF runs stopped at 600 iterations without
-reaching the gradient tolerance; the paper keeps the best evaluated point.
+the reference numbers only. All runs stop at the 600-iteration cap before
+the gradient tolerance of ``10^{-8}`` is reached; the SAWF ends at
+``|g| = 5 \times 10^{-8}``.
 =#
 read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
 U_recon = read_gauge("reconstructed_mlwf_u.mat")
@@ -94,7 +94,7 @@ row(name) = optimization[findfirst(==(name), String.(optimization[:, 1])), :]
     "%-20s Ω = %.9f Å²   reference %.9f (%d iterations)\n", "SAWF",
     spread(model, U_sawf).Ω, row("ibz_sawf")[2], row("ibz_sawf")[3]
 )
-@printf("%-20s Ω = %.9f Å²   (published, full-mesh files not shipped)\n", "direct MLWF", row("direct_fbz_mlwf")[2])
+@printf("%-20s Ω = %.9f Å²   (reference, full-mesh files not shipped)\n", "direct MLWF", row("direct_fbz_mlwf")[2])
 
 # The SAWF gauge is covariant to the noise of the spinor representations.
 metrics = readdlm(joinpath(reference_dir, "gauge_and_input_metrics.csv"), ','; skipstart = 1)
@@ -143,7 +143,7 @@ bands = (;
     sawf_raw = interpolate(tb_raw, BandEnergy(), points).band_energy,
     sawf_closed = interpolate(tb_sawf, BandEnergy(), points).band_energy,
 )
-excluded = length(paper["bands"]["excluded_bands"])
+excluded = length(win["exclude_bands"])
 function rms_meV(E, cutoff)
     reference = E_dft[(excluded + 1):end, :]
     n = min(size(E, 1), size(reference, 1))
@@ -152,7 +152,7 @@ function rms_meV(E, cutoff)
 end
 rms = readdlm(joinpath(reference_dir, "bands", "rms.csv"), ','; skipstart = 1)
 rms_reference(name, cutoff) = rms[findfirst(i -> rms[i, 1] == name && rms[i, 2] == cutoff, axes(rms, 1)), 3]
-for cutoff in (E_F, paper["wannier"]["frozen_max_eV"]), key in keys(bands)
+for cutoff in (E_F, win["dis_froz_max"]), key in keys(bands)
     value, n = rms_meV(getproperty(bands, key), cutoff)
     @printf(
         "%-20s cutoff %.4f eV: RMS = %7.4f meV over %d states   reference %7.4f\n",
@@ -170,8 +170,8 @@ and the sign ``-1`` for antiunitary operations. The residual is summarised as
 its maximum, RMS and global relative size over all points and operations.
 =#
 observable = BerryCurvature(E_F; formulation = LVTS12())
-rng = MersenneTwister(paper["run"]["random_seed"])
-test_kpoints = [Wannier.vec3(rand(rng, 3) .- 0.5) for _ in 1:paper["berry"]["test_points"]]
+rng = MersenneTwister(20260904)
+test_kpoints = [Wannier.vec3(rand(rng, 3) .- 0.5) for _ in 1:32]
 lattice = real_lattice(model)
 cartesian_rotation(op) = real.(lattice * op.W * inv(lattice))
 
@@ -202,7 +202,7 @@ for (name, tb) in (("reconstructed_mlwf", tb_recon), ("sawf_raw", tb_raw), ("saw
     r = reference_residual(name)
     @printf("%-20s %12.3e %12.3e %12.3e   %.3e / %.3e\n", name, d.maximum, d.rms, d.global_relative, r[2], r[4])
 end
-@printf("%-20s %12.3e %12s %12.3e   (published)\n", "direct_mlwf", reference_residual("direct_mlwf")[2], "", reference_residual("direct_mlwf")[4])
+@printf("%-20s %12.3e %12s %12.3e   (reference)\n", "direct_mlwf", reference_residual("direct_mlwf")[2], "", reference_residual("direct_mlwf")[4])
 
 #=
 The raw Fourier interpolant of the SAWF gauge is already covariant to
@@ -219,7 +219,7 @@ point of the 8 × 8 × 8 input mesh is hit. The covariance residual is evaluated
 for the operation that the paper's analysis singled out as the worst for the
 reconstructed MLWF.
 =#
-N = paper["berry"]["slice_size"]
+N = 200
 first_vector, second_vector = Wannier.vec3([0.5, -0.5, -0.5]), Wannier.vec3([0.5, 0.5, 0.5])
 uv = [((i + 0.5) / N, (j + 0.5) / N) for j in 0:(N - 1) for i in 0:(N - 1)]
 slice_kpoints = [u * first_vector + v * second_vector for (u, v) in uv]
@@ -239,7 +239,7 @@ slices = map((; reconstructed_mlwf = tb_recon, sawf_raw = tb_raw, sawf_closed = 
     residual = [norm(target[:, :, i] - parity_worst .* R_worst * source[:, :, i] * R_worst') for i in eachindex(slice_kpoints)]
     (; axial, residual)
 end
-# agreement with the published slice, for the closed SAWF model
+# agreement with the reference slice, for the closed SAWF model
 rows = findall(==("sawf_closed"), String.(slice_reference[:, 1]))
 maximum(
     abs, [norm(slices.sawf_closed.axial[i]) for i in eachindex(slice_kpoints)] .-
@@ -280,7 +280,7 @@ fig
 ## What to take away
 
 - The spinor IBZ files (59 of 512 k-points) reproduce the direct
-  full-mesh eigenvalues to ``6 \times 10^{-8}`` eV (published metric).
+  full-mesh eigenvalues to ``6 \times 10^{-8}`` eV (reference metric).
 - The SAWF gauge costs 6.5 Å² of spread against the MLWF and about 1.5 meV of
   RMS below the Fermi level.
 - The Berry curvature of the closed SAWF interpolant is covariant under all

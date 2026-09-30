@@ -1,5 +1,5 @@
 @testmodule GrapheneSAWF begin
-    # Published gauges and reference numbers of the graphene SAWF paper example;
+    # Shipped gauges and reference numbers of the graphene SAWF paper example;
     # the tutorial docs/literate/examples/sawf_graphene.jl shows the same
     # quantities with prose. Both must agree with reference/ in the artifact.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles, TOML
@@ -78,14 +78,14 @@ end
     )
     @test reconstruction_residual(gauges.sawf, gauges.sawf_ibz, sm) < 1.0e-12
     @test frozen_eigenvalue_residual(reconstructed, gauges.sawf) < 1.0e-10
-    # a short optimization from the projection start heads towards the published spread
+    # a short optimization from the projection start heads towards the reference spread
     U5 = localize(sm; max_iter = 5)
     @test spread(sm).Ω > spread(sm, U5).Ω > metrics["ibz_sawf"].omega - 1.0e-6
 end
 
 @testitem "graphene SAWF: Dirac point and published bands" setup = [GrapheneSAWF] begin
     using DelimitedFiles
-    # the published path: the 594 kpoints of reference/bands.csv
+    # the reference path: the 594 kpoints of reference/bands.csv
     table, header = readdlm(joinpath(reference_dir, "bands.csv"), ','; header = true)
     column(name) = findfirst(==(name), vec(header))
     points = [Wannier.Vec3(table[i, column("kx")], table[i, column("ky")], table[i, column("kz")]) for i in axes(table, 1)]
@@ -107,7 +107,7 @@ end
     @test isapprox(gap(E_raw), reference_summary["raw_sawf_fourier_dirac_gap_eV"]; rtol = 1.0e-3)
     @test gap(E_sawf) < 1.0e-9
     @test gap(E_raw) > 100 * gap(E_sawf)
-    # the interpolated bands reproduce the published table
+    # the interpolated bands reproduce the reference table
     for (E, name) in ((E_direct, "direct"), (E_recon, "reconstructed"), (E_raw, "raw_sawf"), (E_sawf, "realspace_sawf"))
         reference = permutedims(table[:, [column("$(name)_band$(i)_eV") for i in 1:5]])
         @test maximum(abs, E - reference) < 1.0e-8

@@ -24,7 +24,7 @@ We will
 
 1. read the IBZ files and look at the symmetry orbits of the
    Wannier functions
-2. load the published gauges of the four localization paths (or re-optimize)
+2. load the shipped gauges of the four localization paths (or re-optimize)
 3. compare spreads, real parameter counts and symmetry residuals
 4. test the spread and center uniformity within each orbit
 5. draw the convergence traces
@@ -36,7 +36,6 @@ using Wannier.Datasets
 using LinearAlgebra
 using Printf
 using DelimitedFiles
-using TOML
 
 prefix = dataset"Ge4Ru4/Ge4Ru4"
 reference_dir = dataset"Ge4Ru4/reference"
@@ -79,8 +78,8 @@ isfeasible(feasibility_report(sm))
 | `sawf_factorized` | SAWF, projector layout, IBZ-factorized evaluation |
 | `sawf_schur` | SAWF, Schur layout (the default), IBZ-factorized evaluation |
 
-All four are stopped after 100 L-BFGS iterations, which is the benchmark of
-the paper. The [`Problem`](@ref) objects below are exactly those; their
+All four are stopped after exactly 100 L-BFGS iterations, every other
+stopping rule disabled, which is the benchmark of the paper. The [`Problem`](@ref) objects below are exactly those; their
 [`n_real_parameters`](@ref) are the parameter counts of the paper's table.
 =#
 problems = (;
@@ -94,10 +93,7 @@ problems = (;
     sawf_schur = Problem(sm, Variance(), SchurLayout(sm)),
 )
 benchmark = readdlm(joinpath(reference_dir, "table_benchmark.csv"), ','; skipstart = 1)
-reference_parameters = Dict(
-    "mlwf" => Int(benchmark[1, 6]), "sawf_reference" => Int(benchmark[2, 6]),
-    "sawf_factorized" => Int(benchmark[3, 6]), "sawf_schur" => Int(benchmark[4, 6]),
-)
+reference_parameters = Dict(String(benchmark[i, 1]) => Int(benchmark[i, 3]) for i in axes(benchmark, 1))
 for key in keys(problems)
     @printf(
         "%-16s %8d real parameters   reference %8d\n", key,
@@ -106,25 +102,28 @@ for key in keys(problems)
 end
 
 #=
-The published gauges are shipped as Wannier90 `_u.mat` files: the MLWF ones
+The optimized gauges are shipped as Wannier90 `_u.mat` files: the MLWF ones
 on the full mesh, the SAWF ones on the 11 irreducible representatives, from
 which [`reconstruct_gauges`](@ref) recovers the full mesh exactly. Set
 `WANNIER_TUTORIAL_OPTIMIZE=1` to rerun the four 100-iteration optimizations
-instead (about a minute on eight cores).
+instead (about a minute on eight cores), and the two converged runs (several
+minutes), which stop on the gradient alone.
 =#
 read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
 expand(U_ibz) = reconstruct_gauges(U_ibz, sm.constraint)
 
 gauges = if get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
-    solver = OptimLBFGS(; max_iter = 100, f_tol = 1.0e-7, g_tol = 1.0e-5)
+    ## exactly 100 iterations: every stopping rule disabled
+    solver = OptimLBFGS(; max_iter = 100, f_tol = 0, g_tol = 0, spread_tol = 0)
     run(problem) = solve(problem, solver).solution
+    converged_solver(max_iter) = OptimLBFGS(; max_iter, f_tol = 0, g_tol = 1.0e-7, spread_tol = 0)
     (;
         mlwf = run(problems.mlwf),
         sawf_reference = expand(run(problems.sawf_reference)),
         sawf_factorized = expand(run(problems.sawf_factorized)),
         sawf_schur = expand(run(problems.sawf_schur)),
-        mlwf_converged = solve(problems.mlwf, OptimLBFGS(; max_iter = 1200, f_tol = 1.0e-11, g_tol = 1.0e-7)).solution,
-        sawf_schur_converged = expand(solve(problems.sawf_schur, OptimLBFGS(; max_iter = 4000, f_tol = 1.0e-11, g_tol = 1.0e-7)).solution),
+        mlwf_converged = solve(problems.mlwf, converged_solver(1200)).solution,
+        sawf_schur_converged = expand(solve(problems.sawf_schur, converged_solver(4000)).solution),
     )
 else
     (;
@@ -148,7 +147,7 @@ machine and are not part of this record.
 =#
 spreads = map(U -> spread(model, U), gauges)
 for (i, key) in enumerate((:mlwf, :sawf_reference, :sawf_factorized, :sawf_schur))
-    @printf("%-16s Ω = %.10f Å²   reference %.10f\n", key, getproperty(spreads, key).Ω, benchmark[i, 5])
+    @printf("%-16s Ω = %.10f Å²   reference %.10f\n", key, getproperty(spreads, key).Ω, benchmark[i, 2])
 end
 
 #=
@@ -204,7 +203,7 @@ center_residuals = map(s -> center_covariance_residual(s.r, sm.constraint.wannie
 @printf("%-8s %14s %14s %14s\n", "sector", "Δr MLWF (Å)", "Δr SAWF (Å)", "reference SAWF")
 for (label, orbit) in zip(orbit_labels, orbits)
     any(isnan, center_residuals.sawf_schur[orbit]) && continue
-    row = findfirst(i -> geometry[i, 1] == "sawf" && geometry[i, 2] == label, axes(geometry, 1))
+    row = findfirst(i -> geometry[i, 1] == "sawf_schur" && geometry[i, 2] == label, axes(geometry, 1))
     @printf(
         "%-8s %14.3e %14.3e %14.3e\n", label,
         maximum(center_residuals.mlwf[orbit]), maximum(center_residuals.sawf_schur[orbit]), geometry[row, 5]
@@ -243,10 +242,10 @@ using CairoMakie
 fig = Figure(; size = (700, 420))
 ax = Axis(fig[1, 1]; xlabel = "L-BFGS iteration", ylabel = "Ω − Ω_MLWF,conv (Å²)", yscale = log10)
 for (file, label, color) in (
-        ("trace_full.dat", "full-mesh MLWF", :black),
-        ("trace_l1.dat", "SAWF, reconstructed X–Y", :steelblue),
-        ("trace_l2.dat", "SAWF, IBZ X–Y", :seagreen),
-        ("trace_schur.dat", "SAWF, IBZ Schur", :red),
+        ("trace_mlwf.dat", "full-mesh MLWF", :black),
+        ("trace_sawf_reference.dat", "SAWF, X–Y, full-mesh evaluation", :steelblue),
+        ("trace_sawf_factorized.dat", "SAWF, X–Y, IBZ-factorized", :seagreen),
+        ("trace_sawf_schur.dat", "SAWF, Schur", :red),
     )
     trace = readdlm(joinpath(reference_dir, "traces", file); skipstart = 1)
     lines!(ax, trace[:, 1], trace[:, 2] .- Ω_converged; label, color)

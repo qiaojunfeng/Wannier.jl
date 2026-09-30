@@ -1,17 +1,17 @@
 @testmodule FeSOC begin
-    # Published gauges and reference numbers of the bcc Fe Berry-curvature
+    # Shipped gauges and reference numbers of the bcc Fe Berry-curvature
     # example of the SAWF paper; docs/literate/examples/sawf_fe.jl shows the same
     # quantities with prose. Both must agree with reference/ in the artifact.
-    using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles, TOML
-    export sm, model, paper, U_recon, U_sawf, U_sawf_ibz, reference_dir, operators, tb_recon, tb_raw, tb_sawf
+    using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
+    export sm, model, win, U_recon, U_sawf, U_sawf_ibz, reference_dir, operators, tb_recon, tb_raw, tb_sawf
 
     prefix = dataset"Fe_soc_sawf/Fe"
     reference_dir = dataset"Fe_soc_sawf/reference"
     gauges_dir = dataset"Fe_soc_sawf/gauges"
-    paper = TOML.parsefile(joinpath(reference_dir, "paper_config.toml"))
+    # the excluded bands, the frozen window (E_F + 2 eV) and the Fermi energy
+    win = read_win("$prefix.win")
 
     sm = read_w90_ibz(prefix)
-    Wannier.set_disentanglement_states!(sm; dis_froz_max = paper["wannier"]["frozen_max_eV"])
     model = Wannier.Model(sm)
 
     read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
@@ -32,6 +32,8 @@ end
     symops = sm.constraint.wannier_symmetry.symops
     @test length(symops) == 16 && count(op -> op.time_reversal, symops) == 8
     @test isfeasible(feasibility_report(sm))
+    @test model.frozen_states == (model.eigenvalues .<= win["dis_froz_max"])
+    @test extrema(vec(sum(model.frozen_states; dims = 1))) == (7, 12)
 
     optimization = readdlm(joinpath(reference_dir, "optimization.csv"), ','; skipstart = 1)
     row(name) = optimization[findfirst(==(name), String.(optimization[:, 1])), :]
@@ -72,7 +74,7 @@ end
         E = interpolate(tb, BandEnergy(), points).band_energy
         reference = readdlm(joinpath(reference_dir, "bands", "$name.csv"), ','; skipstart = 1)
         @test maximum(abs, E - permutedims(reference[:, 6:end])) < 1.0e-8
-        for cutoff in (paper["wannier"]["fermi_energy_eV"], paper["wannier"]["frozen_max_eV"])
+        for cutoff in (win["fermi_energy"], win["dis_froz_max"])
             i = findfirst(j -> rms[j, 1] == name && rms[j, 2] == cutoff, axes(rms, 1))
             value, n = rms_meV(E, cutoff)
             @test isapprox(value, rms[i, 3]; rtol = 1.0e-6)
@@ -83,9 +85,10 @@ end
 
 @testitem "Fe SOC: Berry-curvature covariance" setup = [FeSOC] begin
     using LinearAlgebra, Random, Statistics, DelimitedFiles
-    observable = BerryCurvature(paper["wannier"]["fermi_energy_eV"]; formulation = LVTS12())
-    rng = MersenneTwister(paper["run"]["random_seed"])
-    kpoints = [Wannier.vec3(rand(rng, 3) .- 0.5) for _ in 1:paper["berry"]["test_points"]]
+    observable = BerryCurvature(win["fermi_energy"]; formulation = LVTS12())
+    # the 32 seeded random k-points of the reference
+    rng = MersenneTwister(20260904)
+    kpoints = [Wannier.vec3(rand(rng, 3) .- 0.5) for _ in 1:32]
     lattice = real_lattice(model)
     symops = sm.constraint.wannier_symmetry.symops
 
@@ -116,7 +119,7 @@ end
         @test isapprox(d.rms, r[3]; rtol = tol)
         @test isapprox(d.global_relative, r[4]; rtol = tol)
     end
-    # the closed-SAWF residual is floating-point round-off (1e-11 Å² published);
+    # the closed-SAWF residual is floating-point round-off (1e-11 Å² in the reference);
     # only its order of magnitude is reproducible
     closed = residuals(tb_sawf)
     @test closed.maximum < 1.0e-10 && reference("sawf_closed")[2] < 1.0e-10

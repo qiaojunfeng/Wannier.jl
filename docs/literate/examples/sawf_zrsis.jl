@@ -22,14 +22,12 @@ quartet exactly degenerate.
 
 The dataset is the 5 × 5 × 3 comparison mesh of the Supplementary Material
 (75 full-mesh, 12 irreducible k-points). The 7 × 7 × 5 mesh of the main-text
-figure (245 / 30 k-points) is distributed with the paper's data in the same
-layout; pointing `dataset_dir` below at that folder runs this page on it
-unchanged.
+figure (245 / 30 k-points) is in the reproduction archive of the paper.
 
 We will
 
 1. read the spinor IBZ files and check feasibility
-2. load the published gauges and compare spreads and residuals
+2. load the shipped gauges and compare spreads and residuals
 3. interpolate along Γ–X–M–Γ–Z–R–A–Z and compare with DFT
 4. measure the quartet widths at X, M, R, A and the doublets at Z
 5. draw the bands and the quartet widths
@@ -41,7 +39,6 @@ using Wannier.Datasets
 using LinearAlgebra
 using Printf
 using DelimitedFiles
-using TOML
 
 dataset_dir = dataset"ZrSiS_soc"
 prefix = joinpath(dataset_dir, "ZrSiS")
@@ -71,23 +68,26 @@ frozen_counts = vec(sum(sm.frozen_states; dims = 1))
 (extrema(frozen_counts), isfeasible(feasibility_report(sm)))
 
 #=
-## Published gauges
+## Optimized gauges
 
 Two gauges are shipped: the ordinary MLWF optimized on the reconstructed
 full mesh, and the SAWF gauge on the irreducible representatives. The paper
 also optimizes an MLWF directly from a full-mesh Wannier90 run; its input
 files are 130 MB (420 MB on the dense mesh), so its result enters this
-page only through the published numbers in `reference/`.
+page only through the reference numbers in `reference/`.
 
 Set `WANNIER_TUTORIAL_OPTIMIZE=1` to re-optimize instead of loading (about
-20 minutes for the MLWF, half a minute for the SAWF, on eight cores).
+20 minutes for the MLWF, under a minute for the SAWF, on eight cores). Both
+stop on the gradient alone. The capped MLWF run does not converge and its
+landscape has several minima; the shipped MLWF gauge is the lowest of three
+seeded restarts, so a single run can end in another minimum.
 =#
 read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
 # the full mesh reconstructed from the IBZ files, for the MLWF
 model = Wannier.Model(sm)
 
 U_recon, U_sawf_ibz = if get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
-    solver = (; max_iter = 2000, f_tol = 1.0e-12, g_tol = 1.0e-8)
+    solver = (; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0, spread_tol = 0)
     localize(model; solver...), localize(sm; solver...)
 else
     read_gauge("reconstructed_mlwf_u.mat"), read_gauge("sawf_u_ibz.mat")
@@ -109,7 +109,7 @@ for (name, key, U) in (
     @printf("%-20s Ω = %.9f Å²   reference %.9f\n", name, spread(model, U).Ω, reference_row(key)[2])
 end
 @printf(
-    "%-20s Ω = %.9f Å²   (published, full-mesh files not shipped)\n",
+    "%-20s Ω = %.9f Å²   (reference, full-mesh files not shipped)\n",
     "direct MLWF", reference_row("direct_fbz_mlwf")[2]
 )
 
@@ -126,10 +126,11 @@ tb_recon = TightBindingModel(model, U_recon)
 tb_raw = TightBindingModel(model, U_sawf)
 tb_sawf = TightBindingModel(sm, U_sawf_ibz; atol = 1.0e-6)
 mesh_validation = readdlm(joinpath(reference_dir, "mesh_validation.csv"), ','; skipstart = 1)
+validation = mesh_validation[findfirst(==("sawf"), String.(mesh_validation[:, 1])), :]
 @printf(
     "frozen-eigenvalue residual: gauge %.3e, raw Fourier %.3e, closed %.3e eV (reference %.3e, %.3e, %.3e)\n",
     frozen_eigenvalue_residual(model, U_sawf), frozen_eigenvalue_residual(model, tb_raw),
-    frozen_eigenvalue_residual(model, tb_sawf), mesh_validation[1, 2], mesh_validation[1, 3], mesh_validation[1, 4]
+    frozen_eigenvalue_residual(model, tb_sawf), validation[2], validation[3], validation[4]
 )
 
 #=
@@ -152,16 +153,16 @@ blocks = [readdlm(IOBuffer(block)) for block in split(strip(gnu), "\n\n")]
 E_dft = permutedims(reduce(hcat, [block[:, 2] for block in blocks]))   # 96 × 292
 size(E_dft)
 
-#
-paper = TOML.parsefile(joinpath(reference_dir, "paper_config.toml"))
-E_F = paper["bands"]["fermi_energy_eV"]
-excluded = length(paper["wannier"]["excluded_bands"])
+# The Fermi energy, the excluded semicore bands and the frozen window are
+# those of the `.win` file.
+E_F = win["fermi_energy"]
+excluded = length(win["exclude_bands"])
 bands = (;
     reconstructed = interpolate(tb_recon, BandEnergy(), points).band_energy,
     raw_sawf = interpolate(tb_raw, BandEnergy(), points).band_energy,
     sawf = interpolate(tb_sawf, BandEnergy(), points).band_energy,
 )
-# the direct MLWF bands, from the published table
+# the direct MLWF bands, from the reference table
 table, header = readdlm(joinpath(reference_dir, "bands.csv"), ','; header = true)
 column(name) = findfirst(==(name), vec(header))
 E_direct = permutedims(table[:, [column("direct_band$(i)_eV") for i in 1:n_wannier(model)]])
@@ -190,7 +191,7 @@ for (label, E, key) in (
     )
     @printf(
         "%-20s frozen-window RMS = %.4f meV   reference %.4f\n", label,
-        frozen_rms_meV(E, E_dft, excluded, paper["wannier"]["frozen_energy_max_eV"]), rms_reference(key)
+        frozen_rms_meV(E, E_dft, excluded, win["dis_froz_max"]), rms_reference(key)
     )
 end
 
@@ -230,7 +231,7 @@ function ordered_assignment(values, reference)
     return indices
 end
 
-selected = paper["bands"]["reference_bands"]     # DFT bands 37–48
+selected = 37:48     # the DFT bands of the three quartets
 quartets = [37:40, 41:44, 45:48]
 degeneracies = readdlm(joinpath(reference_dir, "table_degeneracies.csv"), ','; skipstart = 1)
 width(E, ik, idx) = 1000 * (maximum(E[idx, ik]) - minimum(E[idx, ik]))
