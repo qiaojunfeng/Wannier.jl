@@ -1457,13 +1457,13 @@ end
 """
     $(SIGNATURES)
 
-Symmetry-breaking force at a covariant IBZ gauge: the relative size of the
-component of the (unconstrained, IBZ-pulled-back) spread gradient that the
-covariance projector removes, `‖G − 𝒫[G]‖ / ‖G‖`. Zero would mean the
-constrained optimum is also an unconstrained stationary point; a sizable
-value quantifies how strongly the free MLWFs want to break the imposed
-symmetry (`Ω` is not invariant under the symmetry action on arbitrary
-gauges, so this is generically nonzero even at convergence). Overwrites the
+Transverse residual of the ambient spread gradient at a covariant IBZ gauge:
+`‖G − 𝒫[G]‖ / ‖G‖`, with `G = dΩ/dU*` pulled back to the IBZ and `𝒫` the
+covariance projector. An implementation diagnostic: `G` includes the
+component normal to the orthonormal manifold, which depends on how the spread
+formula extends off that manifold and which no admissible update can follow,
+so the ratio is not an intrinsic measure of how strongly the gauge wants to
+break the symmetry. Use [`constraint_release`](@ref) for that. Overwrites the
 scratch buffers `ws.U_ibz` and `ws.G_ibz`.
 """
 function symmetry_breaking_force!(
@@ -1477,6 +1477,52 @@ function symmetry_breaking_force!(
     G = copy(ws.G_ibz)
     P = project_covariant(G, sc)
     return norm(G - P) / norm(G)
+end
+
+# Orthogonal projection (real inner product Re tr) of an ambient gradient `G`
+# onto the tangent space, at `U`, of the admissible gauges of one kpoint:
+# U†U = I, the frozen states inside the range of U, the excluded states
+# outside it. Tangent vectors are U A (A anti-Hermitian, a rotation among the
+# Wannier functions) plus (P_inc − UU†) Z (1 − F F†), a motion of the subspace
+# that keeps the frozen directions F = U[frozen, :]† of the Wannier space fixed.
+function _admissible_tangent(
+        U::AbstractMatrix, G::AbstractMatrix,
+        frozen::AbstractVector{Bool}, included::AbstractVector{Bool},
+    )
+    UG = U' * G
+    T = U * ((UG .- UG') ./ 2)
+    R = copy(G)
+    R[.!included, :] .= 0
+    R .-= U * UG
+    if any(frozen)
+        F = U[frozen, :]'
+        R .-= (R * F) * F'
+    end
+    return T .+ R
+end
+
+# Split a full-mesh tangent field `g` at the covariant gauge
+# U(kf) = 𝒦_f[U(ki) L(kf)] into its symmetry-allowed part, the orthogonal
+# projection onto the variations E[δU_ibz] of the expansion (C2) with δU_ibz a
+# covariant tangent vector at the IBZ, and the rest. With E* the pullback,
+# E*E = |star(ki)|, so the projection is E 𝒫 T (E* g / |star|). Returns the
+# allowed part.
+function _symmetric_part(
+        g::AbstractArray{<:Complex, 3}, U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint,
+        frozen_ibz::AbstractMatrix{Bool}, included_ibz::AbstractMatrix{Bool},
+    )
+    gi = pullback_gauges!(similar(U_ibz), g, sc)
+    for iki in 1:sc.nk_ibz
+        view(gi, :, :, iki) ./= length(sc.kpoint_stars.members[iki])
+    end
+    project_covariant!(gi, sc)
+    for iki in 1:sc.nk_ibz
+        view(gi, :, :, iki) .= _admissible_tangent(
+            view(U_ibz, :, :, iki), view(gi, :, :, iki),
+            view(frozen_ibz, :, iki), view(included_ibz, :, iki),
+        )
+    end
+    return reconstruct_gauges(gi, sc)
 end
 
 # -----------------------------------------------------------------------------

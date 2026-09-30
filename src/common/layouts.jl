@@ -446,6 +446,20 @@ function finalize_result(model, ::XYLayout, x)
     return assemble_gauge!(U, X, Y, xy, x)
 end
 
+# Map a trial gauge onto the admissible gauges of `xy` (orthonormal, frozen
+# states inside the range, excluded states outside) by the frozen-subspace
+# repair of `initial_parameters(model, XYLayout())`. Admissible gauges are fixed
+# points, and the map agrees with the identity to first order along tangent
+# directions, so it serves as a retraction.
+function _xy_retract(U::AbstractArray{T, 3}, frozen::AbstractMatrix{Bool}, xy::_XYStructure) where {T <: Complex}
+    x = _initial_xy_parameters(U, frozen, xy)
+    nk = length(xy.blocks)
+    X = zeros(T, xy.nwann, xy.nwann, nk)
+    Y = zeros(T, xy.nbands, xy.nwann, nk)
+    _initialize_compact_y!(Y, xy)
+    return assemble_gauge!(similar(Y), X, Y, xy, x)
+end
+
 function finalize_result(model, layout::ProductLayout, x)
     nup = length(initial_parameters(model.up, layout.first))
     xu, xd = _split_halves(x, nup)
