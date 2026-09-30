@@ -8,10 +8,18 @@ export solve, LocalizationResult, LocalizationTraceEntry, OptimLBFGS, ManoptLBFG
     LocalizationTraceEntry
 
 Backend-independent diagnostics for one localization iteration.
+
+# Fields
+$(FIELDS)
 """
 struct LocalizationTraceEntry{T <: Real}
+    """iteration number"""
     iteration::Int
+
+    """objective value at this iteration"""
     objective_value::T
+
+    """gradient norm at this iteration"""
     gradient_norm::T
 end
 
@@ -27,15 +35,39 @@ IBZ gauge for a symmetry-constrained model.
 `:line_search_failure`, `:vanishing_overlap` (see [`OptimLBFGS`](@ref)), or
 `:unknown`. The optional `trace` contains only scalar, backend-independent
 diagnostics; backend-specific optimizer state is deliberately not retained.
+
+# Fields
+$(FIELDS)
 """
 struct LocalizationResult{S, T <: Real}
+    """the optimized gauge, in the form [`localize`](@ref) returns: a gauge, a
+    gauge tuple for a spin model, or the IBZ gauge for a symmetry-constrained
+    model"""
     solution::S
+
+    """objective value at `solution`"""
     objective_value::T
+
+    """gradient norm at `solution`"""
     gradient_norm::T
+
+    """number of iterations taken"""
     iterations::Int
+
+    """whether the run converged; a run that hit the iteration cap, a failed
+    line search, or a vanishing overlap is not converged"""
     converged::Bool
+
+    """why the run stopped: `:spread_tolerance`, `:gradient_tolerance`,
+    `:objective_tolerance`, `:parameter_tolerance`, `:iteration_limit`,
+    `:line_search_failure`, `:vanishing_overlap`, or `:unknown`"""
     termination_reason::Symbol
+
+    """wall-clock time of the run, in seconds"""
     elapsed_seconds::Float64
+
+    """scalar per-iteration diagnostics, empty unless the solver was asked to
+    store a trace"""
     trace::Vector{LocalizationTraceEntry{T}}
 end
 
@@ -144,20 +176,52 @@ after the frozen states have been forced into the Wannier subspace; when that
 changes the spread, the spread `Ω` of the input `model.gauges` is printed too.
 Each report costs one spread evaluation, a fraction of one iteration;
 `show_every = 0` prints nothing and costs nothing.
+
+# Fields
+Each keyword argument sets the field of the same name.
+$(FIELDS)
 """
 struct OptimLBFGS{LS} <: Solver
+    """stop when the spread changed by less than this (Å², or the model's
+    units) on each of the last `spread_window` iterations; `0` disables it"""
     spread_tol::Float64
+
+    """number of consecutive iterations the `spread_tol` criterion must hold"""
     spread_window::Int
+
+    """gradient-norm stopping tolerance"""
     g_tol::Float64
+
+    """Optim's relative objective-change stopping tolerance; `0` disables it"""
     f_tol::Float64
+
+    """iteration cap"""
     max_iter::Int
+
+    """L-BFGS history length"""
     history_size::Int
+
+    """Optim.jl line search, e.g. `Optim.HagerZhang()`"""
     linesearch::LS
+
+    """retain scalar per-iteration diagnostics in the result"""
     store_trace::Bool
+
+    """print the progress every `n`th iteration, or remain quiet when zero"""
     show_every::Int
+
+    """`:none`, or `:laplacian` for the [`LaplacianPreconditioner`](@ref)"""
     precondition::Symbol
-    precondition_alpha::Float64   # NaN: Wannier90's 10 Ω₀ / n_wann
+
+    """screening parameter `α` of the Laplacian preconditioner; `NaN` selects
+    Wannier90's `10 Ω₀ / n_wann`, with `Ω₀` the spread of the starting gauge"""
+    precondition_alpha::Float64
+
+    """size of the random perturbation added to the starting parameters; `0`
+    adds none"""
     perturbation::Float64
+
+    """seed of the `Xoshiro` random-number generator of the perturbation"""
     seed::Int
 end
 
@@ -258,14 +322,24 @@ is kept in `last` until [`_progress_summary`](@ref) prints it, so the table
 always ends at the final iteration. It reads the accepted iterate from Optim's
 extended trace, since the workspace may hold a rejected line-search trial
 point, and removes that copy again so a stored trace keeps only scalars.
+
+# Fields
+$(FIELDS)
 """
 mutable struct ProgressReport{P <: Problem}
+    """the problem whose progress is reported"""
     const prob::P
+
+    """print one line every `every` iterations"""
     const every::Int
-    # objective value of the previous iteration, for the `Δ` column
+
+    """objective value of the previous iteration, for the `Δ` column"""
     previous::Float64
-    # `(iteration, value, Δ, |g|, x)` of the last iteration, and whether it is printed
+
+    """`(iteration, value, Δ, |g|, x)` of the last iteration"""
     last::Tuple{Int, Float64, Float64, Float64, Any}
+
+    """whether the last iteration has been printed"""
     printed::Bool
 end
 
@@ -397,10 +471,16 @@ is, to leading order, the mesh Laplacian in k (Sec. 5 of the coarse-mesh
 notes), this is a screened inverse Laplacian; `α` sets the screening length
 and Wannier90 uses `α = 10 Ω/n_wann`. Implements the `ldiv!` and `dot`
 methods that `Optim.LBFGS(; P)` expects, with `P` playing the Hessian.
+
+# Fields
+$(FIELDS)
 """
 struct LaplacianPreconditioner{T <: Real}
-    filter::Array{T, 3}       # 1 + |R|²/α on the R mesh, conjugate to the k-mesh
-    kperm::Vector{Int}        # linear grid index → kpoint index
+    """`1 + |R|²/α` on the R mesh, conjugate to the k-mesh"""
+    filter::Array{T, 3}
+
+    """linear grid index → kpoint index"""
+    kperm::Vector{Int}
 end
 
 function LaplacianPreconditioner(model::Model{T}, alpha::Real) where {T <: Real}
@@ -453,20 +533,26 @@ Manopt.jl L-BFGS driver on the Stiefel manifold. Requires loading
 `WannierManoptExt` package extension and is only compiled once those
 packages are `using`-ed.
 
-# Keyword arguments
-- `g_tol`: Riemannian gradient-norm stopping tolerance.
-- `max_iter`: iteration cap.
-- `memory_size`: L-BFGS history length.
-- `store_trace`: retain scalar per-iteration diagnostics in the result.
-- `show_every`: print every `n`th iteration, or remain quiet when zero.
-
 See also [`OptimLBFGS`](@ref) for the default Optim.jl backend.
+
+# Fields
+Each keyword argument sets the field of the same name.
+$(FIELDS)
 """
 struct ManoptLBFGS <: Solver
+    """Riemannian gradient-norm stopping tolerance"""
     g_tol::Float64
+
+    """iteration cap"""
     max_iter::Int
+
+    """L-BFGS history length"""
     memory_size::Int
+
+    """retain scalar per-iteration diagnostics in the result"""
     store_trace::Bool
+
+    """print every `n`th iteration, or remain quiet when zero"""
     show_every::Int
 end
 

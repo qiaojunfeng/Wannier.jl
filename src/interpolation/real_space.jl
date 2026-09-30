@@ -5,8 +5,21 @@ using NearestNeighbors: KDTree, knn
 # `_quotient_vectors`, `_representative_vectors`, and
 # `_apply_real_space_selection`. Legacy R-space types are deliberately absent.
 
+"""
+Wigner--Seitz selection of the R-vectors of a kpoint grid (the
+[`WignerSeitz`](@ref) scheme): each quotient vector carries one coefficient,
+divided by its degeneracy.
+
+# Fields
+$(FIELDS)
+"""
 struct _WignerSeitzSelection
+    """R-vectors inside the Wigner--Seitz cell of the kpoint-grid supercell,
+    including its boundary, in integer fractional coordinates"""
     quotient_vectors::Vector{Vec3{Int}}
+
+    """number of supercell translations equidistant with each quotient vector
+    (positive); the coefficient of each quotient vector is divided by it"""
     degeneracies::Vector{Int}
 
     function _WignerSeitzSelection(
@@ -21,16 +34,48 @@ struct _WignerSeitzSelection
     end
 end
 
+"""
+One contribution to a representative vector of a `_MinimumDistanceSelection`:
+the `(row, column)` element of the coefficient at quotient vector
+`quotient_index`, divided by `denominator`.
+
+# Fields
+$(FIELDS)
+"""
 struct _MinimumDistanceContribution
+    """index into the quotient vectors of the source coefficient"""
     quotient_index::Int
+
+    """Wannier-function row index `m` of the element"""
     row::Int
+
+    """Wannier-function column index `n` of the element"""
     column::Int
+
+    """weight denominator: the Wigner--Seitz degeneracy of the quotient vector
+    times the number of tied minimum-distance translations of the pair"""
     denominator::Int
 end
 
+"""
+Minimum-distance replica selection (the [`MinimumDistance`](@ref) scheme,
+Wannier90 `use_ws_distance`): for each quotient vector R and orbital pair
+(m, n), the supercell translations T that minimize |R + T + τ_n − τ_m| share
+its coefficient.
+
+# Fields
+$(FIELDS)
+"""
 struct _MinimumDistanceSelection
+    """the Wigner--Seitz quotient vectors, in integer fractional coordinates"""
     quotient_vectors::Vector{Vec3{Int}}
+
+    """the distinct `R + T` over all quotient vectors, pairs and selected
+    translations, in integer fractional coordinates; the R-vectors of the
+    selected coefficients"""
     representative_vectors::Vector{Vec3{Int}}
+
+    """for each representative vector, the list of its contributions"""
     contributions::Vector{Vector{_MinimumDistanceContribution}}
 end
 

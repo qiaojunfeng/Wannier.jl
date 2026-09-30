@@ -129,7 +129,8 @@ abbreviations elsewhere in the exported surface.
   not describe fields in `#` comments, which the docs never show, or in a
   hand-written `# Fields` list, which drifts from the struct. Field
   docstrings are ordinary string literals, so LaTeX backslashes are doubled
-  (``` ``\\mathbf{b}`` ```).
+  (``` ``\\mathbf{b}`` ```). Julia drops the docstring of a `const` field of a
+  mutable struct, so describe such fields in the struct's prose instead.
 - Add or update tests for behavior changes, including edge cases for dimensions/units/conventions.
 - If a local variable has the same name as a keyword argument, Julia lets you omit the keyword name in the call, for example `foo(x; y)`.
 

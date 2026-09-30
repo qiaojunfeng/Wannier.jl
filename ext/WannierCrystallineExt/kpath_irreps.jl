@@ -40,13 +40,28 @@
 A k manifold of Crystalline's little-group tables: `kv(αβγ) = c + F αβγ`
 (conventional reciprocal basis), its irreps (realified with time reversal),
 the order of its little group and its number of free parameters.
+
+# Fields
+$(FIELDS)
 """
 struct _KManifold
+    """the BCS label of the manifold"""
     klabel::String
+
+    """its little-group irreps, realified with time reversal"""
     lgirs::Vector{LGIrrep{3}}
+
+    """constant part `c` of `kv(αβγ) = c + F αβγ` (conventional reciprocal
+    basis)"""
     c::V3
+
+    """free-parameter matrix `F` of `kv(αβγ) = c + F αβγ`"""
     F::M3
+
+    """the order of its little group"""
     order::Int
+
+    """its number of free parameters, the rank of `F`"""
     nfree::Int
 end
 
@@ -69,14 +84,33 @@ the unitary little group `hs`, the matched manifold, the standard-setting
 operation `g` of the star member, the free parameters `αβγ`, whether the
 kpoint was reached through time reversal, the map `M`, and the physical
 characters `ref` of the manifold's irreps on `hs`.
+
+# Fields
+$(FIELDS)
 """
 struct _PathPoint
+    """the unitary little group, as indices into `symmetry.symops`"""
     hs::Vector{Int}
+
+    """the matched manifold"""
     manifold::_KManifold
+
+    """the standard-setting operation of the star member, a `(W, w)` seitz
+    pair"""
     g::Tuple{M3, V3}
+
+    """the free parameters of the manifold at the kpoint"""
     αβγ::V3
+
+    """whether the kpoint was reached through time reversal"""
     via_tr::Bool
+
+    """the map `±Pᵀ Wk(g)` from the conventional reciprocal basis of the
+    manifold to the user basis"""
     M::M3
+
+    """the physical characters `ref[α, c]` of irrep α of the manifold on
+    `hs[c]`"""
     ref::Matrix{ComplexF64}
 end
 

@@ -13,22 +13,40 @@ struct Odd <: TimeReversalParity end
 
 abstract type OperatorLaw end
 
-"""A scalar operator with the specified time-reversal parity."""
+"""
+A scalar operator with the specified time-reversal parity.
+
+# Fields
+$(FIELDS)
+"""
 struct Scalar{P <: TimeReversalParity} <: OperatorLaw
+    """time-reversal parity, `Even()` or `Odd()`"""
     time_reversal::P
 end
 
 Scalar(; time_reversal::TimeReversalParity = Even()) = Scalar(time_reversal)
 
-"""A polar-vector operator with the specified time-reversal parity."""
+"""
+A polar-vector operator with the specified time-reversal parity.
+
+# Fields
+$(FIELDS)
+"""
 struct PolarVector{P <: TimeReversalParity} <: OperatorLaw
+    """time-reversal parity, `Even()` or `Odd()`"""
     time_reversal::P
 end
 
 PolarVector(; time_reversal::TimeReversalParity = Even()) = PolarVector(time_reversal)
 
-"""An axial-vector operator with the specified time-reversal parity."""
+"""
+An axial-vector operator with the specified time-reversal parity.
+
+# Fields
+$(FIELDS)
+"""
 struct AxialVector{P <: TimeReversalParity} <: OperatorLaw
+    """time-reversal parity, `Even()` or `Odd()`"""
     time_reversal::P
 end
 
@@ -40,10 +58,20 @@ AxialVector(; time_reversal::TimeReversalParity = Odd()) = AxialVector(time_reve
 A rank-`rank` Cartesian tensor operator. Each component axis has length three.
 Set `axial = true` when the tensor acquires a determinant factor under improper
 spatial operations.
+
+# Fields
+$(FIELDS)
 """
 struct CartesianTensor{P <: TimeReversalParity} <: OperatorLaw
+    """tensor rank, nonnegative; the number of component axes, each of length
+    three"""
     rank::Int
+
+    """the tensor acquires a determinant factor under improper spatial
+    operations"""
     axial::Bool
+
+    """time-reversal parity, `Even()` or `Odd()`"""
     time_reversal::P
 
     function CartesianTensor(
@@ -77,10 +105,20 @@ Full matrix elements use the layout
 diagonal in the input Bloch basis may instead use `n_bands × n_kpoints`. The
 transformation `law` and the `hermitian` flag are required explicitly because
 they determine symmetry closure and storage.
+
+# Fields
+$(FIELDS)
 """
 struct BlochOperator{A <: AbstractArray, L <: OperatorLaw}
+    """matrix elements, `n_bands × n_bands × component_shape... × n_kpoints`,
+    or `n_bands × n_kpoints` for a diagonal scalar operator"""
     values::A
+
+    """transformation law, e.g. `Scalar()`, `PolarVector()`, `AxialVector()`,
+    or `CartesianTensor(rank)`"""
     law::L
+
+    """whether the operator is Hermitian"""
     hermitian::Bool
 
     function BlochOperator(
@@ -109,9 +147,19 @@ end
 
 abstract type RealSpaceScheme end
 
-"""Select real-space representatives in the Wigner--Seitz cell."""
+"""
+Select real-space representatives in the Wigner--Seitz cell.
+
+# Fields
+$(FIELDS)
+"""
 struct WignerSeitz{T <: Real} <: RealSpaceScheme
+    """distance tolerance for equidistant representatives, in Å (wannier90
+    `ws_distance_tol`)"""
     atol::T
+
+    """search size: supercell translations up to `max_cell` in each direction
+    are searched, nonnegative (wannier90 `ws_search_size`)"""
     max_cell::Int
 
     function WignerSeitz(atol::T, max_cell::Integer) where {T <: Real}
@@ -128,9 +176,19 @@ function WignerSeitz(
     return WignerSeitz(float(atol), Int(max_cell))
 end
 
-"""Select the nearest real-space representatives for each Wannier-orbital pair."""
+"""
+Select the nearest real-space representatives for each Wannier-orbital pair.
+
+# Fields
+$(FIELDS)
+"""
 struct MinimumDistance{T <: Real} <: RealSpaceScheme
+    """distance tolerance for equidistant representatives, in Å (wannier90
+    `ws_distance_tol`)"""
     atol::T
+
+    """search size: supercell translations up to `max_cell` in each direction
+    are searched, nonnegative (wannier90 `ws_search_size`)"""
     max_cell::Int
 
     function MinimumDistance(atol::T, max_cell::Integer) where {T <: Real}
@@ -151,13 +209,20 @@ end
     RealSpaceDomain(lattice, vectors)
 
 A canonical finite set of lattice translations shared by every primitive
-operator in an [`TightBindingModel`](@ref). `vectors` are integer fractional
-coordinates; `cartesian_vectors` are the corresponding vectors in Cartesian
-coordinates.
+operator in an [`TightBindingModel`](@ref).
+
+# Fields
+$(FIELDS)
 """
 struct RealSpaceDomain{T <: Real}
+    """lattice translations in integer fractional coordinates, unique and
+    sorted; length `n_Rvectors`"""
     vectors::Vector{Vec3{Int}}
+
+    """the corresponding vectors in Cartesian coordinates, `lattice * R`"""
     cartesian_vectors::Vector{Vec3{T}}
+
+    """index of each translation in `vectors`"""
     vector_index::Dict{Vec3{Int}, Int}
 
     function RealSpaceDomain{T}(
@@ -203,10 +268,19 @@ n_Rvectors(real_space::RealSpaceDomain) = length(real_space)
 
 A primitive Wannier-basis operator on a [`RealSpaceDomain`](@ref). Coefficients
 use the layout `n_wannier × n_wannier × component_shape... × n_Rvectors`.
+
+# Fields
+$(FIELDS)
 """
 struct RealSpaceOperator{A <: AbstractArray, L <: OperatorLaw}
+    """complex coefficients,
+    `n_wannier × n_wannier × component_shape... × n_Rvectors`"""
     coefficients::A
+
+    """transformation law, whose `component_shape` matches the coefficients"""
     law::L
+
+    """whether the operator is Hermitian"""
     hermitian::Bool
 
     function RealSpaceOperator(
@@ -252,7 +326,15 @@ component_shape(operator::RealSpaceOperator) = Tuple(size(operator.coefficients)
 n_wannier(operator::RealSpaceOperator) = size(operator.coefficients, 1)
 n_Rvectors(operator::RealSpaceOperator) = size(operator.coefficients, ndims(operator.coefficients))
 
+"""
+The Wannier functions spanning the basis of a [`TightBindingModel`](@ref),
+given by their centers.
+
+# Fields
+$(FIELDS)
+"""
 struct WannierBasis{T <: Real}
+    """Wannier centers in fractional coordinates, length-`n_wannier` vector"""
     fractional_centers::Vector{Vec3{T}}
 end
 
@@ -265,12 +347,26 @@ interpolation. All operators share `real_space`, so one Fourier phase block can
 be reused throughout a calculation. Supplying a [`WannierSymmetry`](@ref)
 closes and projects the operators in real space during construction, after
 which ordinary Fourier evaluation is covariant at arbitrary k points.
+
+# Fields
+$(FIELDS)
 """
 struct TightBindingModel{C, B, D, O <: NamedTuple, S}
+    """the crystal structure, whose `lattice` is the real-space lattice"""
     crystal::C
+
+    """the Wannier basis, a [`WannierBasis`](@ref) of the Wannier centers"""
     basis::B
+
+    """the [`RealSpaceDomain`](@ref) shared by all operators"""
     real_space::D
+
+    """named tuple of the primitive [`RealSpaceOperator`](@ref)s, e.g.
+    `:hamiltonian`, all of the same Wannier dimension"""
     operators::O
+
+    """the [`WannierSymmetry`](@ref) the operators were closed and projected
+    with, or `nothing`"""
     symmetry::S
 
     function TightBindingModel(

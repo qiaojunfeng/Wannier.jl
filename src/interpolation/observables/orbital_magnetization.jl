@@ -12,9 +12,16 @@ with shape `3 × 3 × n_kpoints` and units eV Å². The model must contain
 
 `degen_tol` is reserved for the degenerate-perturbation formulation; the
 current recipe follows Wannier90's default non-perturbative branch.
+
+# Fields
+$(FIELDS)
 """
 struct OrbitalMagnetization{E} <: Observable
+    """Fermi energy; bands with eigenvalue `<= fermi_energy` are occupied"""
     fermi_energy::E
+
+    """degeneracy tolerance, reserved for the degenerate-perturbation
+    formulation (unused by the current non-perturbative recipe)"""
     degen_tol::Float64
 end
 
@@ -50,9 +57,25 @@ function _allocate_observable_result(
     return Array{T}(undef, 3, 3, number_kpoints)
 end
 
+"""
+Per-kpoint scratch of [`OrbitalMagnetization`](@ref), filled for one kpoint at
+a time by `_prepare_orbital_magnetization_workspace!`.
+
+# Fields
+$(FIELDS)
+"""
 struct _OrbitalMagnetizationWorkspace{B, T <: Complex}
+    """Berry-curvature workspace (connection, curvature, occupations, and
+    scratch matrices) shared with [`BerryCurvature`](@ref)"""
     berry::B
+
+    """the `:hamiltonian_position` primitive rotated into the Hamiltonian
+    gauge, `n_wannier × n_wannier × 3`"""
     hamiltonian_position::Array{T, 3}
+
+    """`im * (A - A')` rotated into the Hamiltonian gauge, where `A` is the
+    `n_wannier × n_wannier` matrix of the `:position_hamiltonian_position`
+    primitive for one Cartesian pair (α, β); `n_wannier × n_wannier × 3 × 3`"""
     lambda::Array{T, 4}
 end
 

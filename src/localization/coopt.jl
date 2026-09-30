@@ -2,23 +2,33 @@
 # `SpinCoupledVariance` kernels. The `SpinModel` data type lives in
 # src/spin_model.jl.
 
+"""
+    $(TYPEDEF)
+
+Spread of the two spin channels of a [`SpinModel`](@ref) together with their
+↑↓ coupling term, `Ωt = Ω↑ + Ω↓ + λ * Ω↑↓` (see [`SpinCoupledVariance`](@ref)).
+
+# Fields
+$(FIELDS)
+"""
 struct SpreadMag{T <: Real, S <: AbstractSpread} <: AbstractSpread
-    # up spread
+    """spread of the spin-up channel"""
     up::S
 
-    # dn spread
+    """spread of the spin-down channel"""
     dn::S
 
-    # unit Å²
+    """the ↑↓ overlap penalty Ω↑↓, see [`omega_updn`](@ref); dimensionless"""
     Ωupdn::T
 
-    # Total spread Ωt = up.Ω + dn.Ω + λ * Ω↑↓
+    """total spread `Ωt = up.Ω + dn.Ω + λ * Ω↑↓`"""
     Ωt::T
 
-    # overlap matrix between up and down WFs, unit Å², size = (n_wann, n_wann)
+    """squared overlaps between up and down WFs, see [`overlap_updn`](@ref);
+    dimensionless, `n_wann × n_wann` matrix"""
     M::Matrix{T}
 
-    # λ
+    """weight of the ↑↓ overlap penalty Ω↑↓ in `Ωt`, unit Å²"""
     λ::T
 end
 

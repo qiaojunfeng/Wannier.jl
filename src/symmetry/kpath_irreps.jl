@@ -20,11 +20,25 @@ neighbor `kpoint_indices[2]` differ from the labels `found` there, summed over
 the band window `bands` (the smallest window that is a union of multiplets at
 both kpoints). Both are `label => multiplicity` pairs in the labels of the
 neighbor.
+
+# Fields
+$(FIELDS)
 """
 struct CompatibilityViolation
+    """the path indices of the higher-symmetry kpoint and of its path
+    neighbor, in that order"""
     kpoint_indices::Tuple{Int, Int}
+
+    """the band window the irreps are summed over: the smallest window that
+    is a union of multiplets at both kpoints"""
     bands::UnitRange{Int}
+
+    """the irreps obtained by subducing the labels of the higher-symmetry
+    kpoint onto the little group of its neighbor, as `label => multiplicity`
+    pairs in the labels of the neighbor"""
     expected::Vector{Pair{String, Int}}
+
+    """the irreps found at the neighbor, as `label => multiplicity` pairs"""
     found::Vector{Pair{String, Int}}
 end
 
@@ -36,35 +50,44 @@ BCS labels of the standard setting `setting`, returned by
 [`kpath_irreps`](@ref).
 
 # Fields
-- `setting`: the [`StandardSetting`](@ref) that fixes the labels.
-- `time_reversal`: whether the labels are time-reversal coreps.
-- `bands`: the band window that was labeled.
-- `kpoints`: the kpoints of the path, fractional in the user's reciprocal basis.
-- `klabels`: the BCS label of the k manifold of every kpoint: a special
-  point (`"Γ"`, `"X"`), a line (`"Δ"`, `"Λ"`), a plane, or the general
-  position (`"Ω"`, whose only irrep is the trivial `Ω₁`).
-- `free_parameters`: the number of free parameters of that manifold, 0 for a
-  special point, 1 for a line, 2 for a plane, 3 for the general position.
-- `multiplets`: per kpoint, the degenerate multiplets overlapping `bands`
-  with their energies and irreps as `label => multiplicity` pairs. A
-  multiplet whose multiplicities are not integers within `atol_multiplicity`
-  keeps empty `irreps` (unlabeled); its characters are those of a model that
-  breaks the symmetry.
-- `residuals`: per kpoint, the Hamiltonian covariance residual
-  ``\\max_ĥ \\lVert D̃(ĥ,k) H(k) - H(k) D̃(ĥ,k) \\rVert_F`` (eV) over the
-  unitary little group: zero to rounding for a model closed under its
-  symmetry.
-- `violations`: the [`CompatibilityViolation`](@ref)s found along the path.
+$(FIELDS)
 """
 struct KPathIrreps
+    """the [`StandardSetting`](@ref) that fixes the labels"""
     setting::StandardSetting
+
+    """whether the labels are time-reversal coreps"""
     time_reversal::Bool
+
+    """the band window that was labeled"""
     bands::UnitRange{Int}
+
+    """the kpoints of the path, fractional in the user's reciprocal basis"""
     kpoints::Vector{Vec3{Float64}}
+
+    """the BCS label of the k manifold of every kpoint: a special point
+    (`"Γ"`, `"X"`), a line (`"Δ"`, `"Λ"`), a plane, or the general position
+    (`"Ω"`, whose only irrep is the trivial `Ω₁`)"""
     klabels::Vector{String}
+
+    """the number of free parameters of that manifold, 0 for a special point,
+    1 for a line, 2 for a plane, 3 for the general position"""
     free_parameters::Vector{Int}
+
+    """per kpoint, the degenerate multiplets overlapping `bands` with their
+    energies and irreps as `label => multiplicity` pairs. A multiplet whose
+    multiplicities are not integers within `atol_multiplicity` keeps empty
+    `irreps` (unlabeled); its characters are those of a model that breaks
+    the symmetry."""
     multiplets::Vector{Vector{IrrepMultiplet}}
+
+    """per kpoint, the Hamiltonian covariance residual
+    ``\\max_ĥ \\lVert D̃(ĥ,k) H(k) - H(k) D̃(ĥ,k) \\rVert_F`` (eV) over the
+    unitary little group: zero to rounding for a model closed under its
+    symmetry"""
     residuals::Vector{Float64}
+
+    """the [`CompatibilityViolation`](@ref)s found along the path"""
     violations::Vector{CompatibilityViolation}
 end
 

@@ -19,6 +19,7 @@ module WannierCrystallineExt
 #            reciprocal basis)
 
 using Wannier
+using Wannier.DocStringExtensions: FIELDS
 using Wannier: StandardSetting, IrrepMultiplet, MaximalKpointIrreps
 using Wannier: BandRepresentationTerm, BandRepresentationCombination
 using WannierIO: WannierIO, SymOp, HydrogenOrbital, SpinorHydrogenOrbital

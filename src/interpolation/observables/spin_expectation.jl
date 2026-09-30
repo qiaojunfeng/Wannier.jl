@@ -13,9 +13,16 @@ Values have the units of the primitive operator and are dimensionless for a
 Wannier90 `spn` file. At exact degeneracies, individual diagonal expectations
 depend on the eigenvector basis selected within the degenerate subspace. Set
 `truncate = true` to clamp numerical values to `[-1, 1]`.
+
+# Fields
+$(FIELDS)
 """
 struct SpinExpectation{D} <: Observable
+    """normalized Cartesian projection axis, a `Vec3`; `nothing` for all three
+    components"""
     direction::D
+
+    """clamp numerical values to `[-1, 1]`"""
     truncate::Bool
 end
 

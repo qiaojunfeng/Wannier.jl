@@ -18,13 +18,27 @@
 
 """
 Scratch of the ↑↓ coupling term for symmetry-constrained channels: the
-reconstructed full-mesh gauges `Uup`/`Udn` and the IBZ-sized pullback of the
-coupling gradient `Gup`/`Gdn` of each channel.
+reconstructed full-mesh gauges and the IBZ-sized pullback of the coupling
+gradient of each channel.
+
+# Fields
+$(FIELDS)
 """
 struct SymmetricCouplingWorkspace{CT <: Complex} <: Workspace
+    """reconstructed full-mesh gauge of the spin-up channel,
+    `n_bands × n_wannier × n_kpoints` (full mesh)"""
     Uup::Array{CT, 3}
+
+    """reconstructed full-mesh gauge of the spin-down channel,
+    `n_bands × n_wannier × n_kpoints` (full mesh)"""
     Udn::Array{CT, 3}
+
+    """IBZ-sized pullback of the coupling gradient of the spin-up channel,
+    `n_bands × n_wannier × n_kpoints` (IBZ of the spin-up constraint)"""
     Gup::Array{CT, 3}
+
+    """IBZ-sized pullback of the coupling gradient of the spin-down channel,
+    `n_bands × n_wannier × n_kpoints` (IBZ of the spin-down constraint)"""
     Gdn::Array{CT, 3}
 end
 

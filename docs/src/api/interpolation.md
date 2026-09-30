@@ -350,6 +350,7 @@ Pages = [
     "io/w90/hr.jl",
     "io/w90/spn.jl",
     "interpolation/planning.jl",
+    "interpolation/diagonalization.jl",
     "interpolation/observables/band_energy.jl",
     "interpolation/observables/band_velocity.jl",
     "interpolation/observables/spin_expectation.jl",

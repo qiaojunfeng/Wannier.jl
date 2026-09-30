@@ -449,8 +449,13 @@ magnetic-corepresentation classification raise an error at construction; no
 linear-averaging fallback is used to bypass the gauge constraints. Pass
 [`SymmetricXYLayout`](@ref) explicitly to optimize through the covariance
 projector instead.
+
+# Fields
+$(FIELDS)
 """
 struct SchurLayout{T <: Real} <: Layout
+    """the [`SchurBasis`](@ref) of `sm`, built once by
+    [`schur_basis`](@ref) from the constraint and the IBZ frozen mask"""
     basis::SchurBasis{T}
 end
 
@@ -469,9 +474,17 @@ Workspace for the [`SchurLayout`](@ref): the scratch space selected by the
 independent [`SymmetricEvaluation`](@ref), plus a copy of the current parameter
 vector. The latter is stashed by `assemble_gauge!` because the Schur-gradient
 pullback needs the parameters again.
+
+# Fields
+$(FIELDS)
 """
 struct SchurWorkspace{T, W} <: Workspace
+    """the scratch space selected by the [`SymmetricEvaluation`](@ref)
+    (the workspace of [`SymmetricXYLayout`](@ref) for that evaluation)"""
     inner::W
+
+    """copy of the current flat real Schur parameter vector, stashed by
+    `assemble_gauge!` for the Schur-gradient pullback"""
     x::Vector{T}
 end
 

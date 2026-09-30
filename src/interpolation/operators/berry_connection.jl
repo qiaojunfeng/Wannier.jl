@@ -15,9 +15,16 @@ in [`compute_berry_connection_kspace`](@ref).
 
 The connection has an inhomogeneous gauge-transformation law and is therefore
 kept distinct from a pointwise [`BlochOperator`](@ref).
+
+# Fields
+$(FIELDS)
 """
 struct BerryConnection
+    """use the imaginary part of the logarithm for the diagonal elements,
+    MV1997 Eq. 31; wannier90 default is true"""
     imlog_diag::Bool
+
+    """symmetrize the connection to its Hermitian part, `(A + A') / 2`"""
     force_hermiticity::Bool
 end
 

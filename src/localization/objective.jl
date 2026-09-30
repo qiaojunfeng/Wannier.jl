@@ -143,9 +143,15 @@ end
 Marzari-Vanderbilt variance with a per-WF center penalty
 `Ωc = λ · Σₙ |r_n − r0[n]|²`. `r0` is a length-`n_wann` vector of target
 centers (Cartesian, Å); `λ` is the penalty strength.
+
+# Fields
+$(FIELDS)
 """
 struct CenteredVariance{T <: Real} <: Objective
+    """target WF centers, length-`n_wann` vector, Cartesian coordinates in Å"""
     r0::Vector{Vec3{T}}
+
+    """strength of the center penalty `Ωc = λ · Σₙ |r_n − r0[n]|²`"""
     λ::T
 end
 
@@ -182,14 +188,26 @@ Paired workspace for `SpinModel` objectives. Up/down channels get
 independent [`Workspace`](@ref)s; `overlaps_updn` holds the Bloch-basis
 ``\\uparrow\\downarrow`` overlap that the coupling term needs, copied out of
 the `SpinModel` when the workspace is allocated.
+
+# Fields
+$(FIELDS)
 """
 struct SpinWorkspace{T, WU, WD, C} <: Workspace
+    """[`Workspace`](@ref) of the spin-up channel"""
     up::WU
+
+    """[`Workspace`](@ref) of the spin-down channel"""
     dn::WD
+
+    """Bloch-basis ``\\uparrow\\downarrow`` overlap needed by the coupling term,
+    copied out of the `SpinModel` when the workspace is allocated"""
     overlaps_updn::Array{Complex{T}, 3}
-    "number of optimizer parameters of the `up` channel; the `ProductLayout` split"
+
+    """number of optimizer parameters of the `up` channel; the `ProductLayout`
+    split"""
     nparameters_up::Int
-    "extra scratch of the ↑↓ coupling term; `nothing` for full-mesh channels"
+
+    """extra scratch of the ↑↓ coupling term; `nothing` for full-mesh channels"""
     coupling::C
 end
 
@@ -224,8 +242,12 @@ _coupling_workspace(::SpinModel) = nothing
 Co-optimization of two spin channels: `Ω = Ωup + Ωdn + λ_spin · Ωupdn` where
 `Ωupdn = n_wann − tr(|⟨u↑|u↓⟩|²)` is the ↑↓ overlap penalty (see
 `omega_updn`). Operates on a `SpinModel`.
+
+# Fields
+$(FIELDS)
 """
 struct SpinCoupledVariance{T <: Real} <: Objective
+    """weight of the ↑↓ overlap penalty `Ωupdn` in the total spread"""
     λ_spin::T
 end
 
@@ -239,10 +261,19 @@ allocate_workspace(model::SpinModel, ::SpinCoupledVariance, layout::ProductLayou
 
 `SpinCoupledVariance` plus a shared-center penalty applied on both spin
 channels (see `CenteredVariance`).
+
+# Fields
+$(FIELDS)
 """
 struct CenteredSpinCoupledVariance{T <: Real} <: Objective
+    """target WF centers shared by both spin channels, length-`n_wann` vector,
+    Cartesian coordinates in Å"""
     r0::Vector{Vec3{T}}
+
+    """strength of the center penalty, applied on both spin channels"""
     λ::T
+
+    """weight of the ↑↓ overlap penalty `Ωupdn` in the total spread"""
     λ_spin::T
 end
 
@@ -270,12 +301,25 @@ Constructed per optimization run; reused across iterations but discarded once
 the run returns. No solver options live inside: solver
 choice/tolerances/linesearch belong to an
 [`Solver`](@ref) passed separately to [`solve`](@ref).
+
+# Fields
+$(FIELDS)
 """
 struct Problem{M, O <: Objective, L <: Layout, E, W}
+    """the model: a `Model`, `SpinModel` or `SymmetricModel`"""
     model::M
+
+    """the [`Objective`](@ref) minimized on `model`"""
     objective::O
+
+    """the [`Layout`](@ref) implementing the gauge parameterization"""
     layout::L
+
+    """the objective-evaluation strategy; `nothing` for models with only one
+    evaluation strategy"""
     evaluation::E
+
+    """the preallocated [`Workspace`](@ref), reused across iterations"""
     workspace::W
 end
 

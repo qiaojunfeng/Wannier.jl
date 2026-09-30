@@ -1,6 +1,16 @@
 using FastLapackInterface: HermitianEigenWs, decompose!
 
+"""
+Scratch for diagonalizing a batch of `n_wannier × n_wannier` Hermitian
+matrices with LAPACK, reused across the batch.
+
+# Fields
+$(FIELDS)
+"""
 struct _HermitianDiagonalizationWorkspace{W}
+    """FastLapackInterface `HermitianEigenWs` workspace; after each
+    decomposition it holds the eigenvalues in `w` and the eigenvectors in
+    `Z`"""
     lapack::W
 end
 

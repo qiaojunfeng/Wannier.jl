@@ -30,12 +30,19 @@ constructor enforces that they describe the same real-space / reciprocal-space
 system (lattice, atoms, kpoint neighbors); `overlaps_updn` stores the Bloch-basis ↑↓
 overlap `< u_nk^↑ | u_mk^↓ >` read from the coupling amn file,
 `n_bands × n_bands × n_kpoints`.
+
+# Fields
+$(FIELDS)
 """
 struct SpinModel{M, T <: Real}
+    """spin-up channel, a `Model` or `SymmetricModel`"""
     up::M
+
+    """spin-down channel, of the same model type as `up`"""
     dn::M
 
-    "< u_nk^↑ | u_mk^↓ >, size: (n_bands, n_bands, n_kpts)"
+    """Bloch-basis ↑↓ overlap `< u_nk^↑ | u_mk^↓ >` read from the coupling amn
+    file, `n_bands × n_bands × n_kpoints`"""
     overlaps_updn::Array{Complex{T}, 3}
 
     function SpinModel{M, T}(

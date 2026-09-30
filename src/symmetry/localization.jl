@@ -46,15 +46,22 @@ export reconstruct_gauges, extract_ibz_gauges, project_covariant
 Stars of the kpoints: the map between the full-mesh kpoints `kpoints_fbz` and
 the IBZ kpoints. Index maps only; the matrices that carry a gauge along a star
 are the [`KpointStarReps`](@ref).
+
+# Fields
+$(FIELDS)
 """
 struct KpointStars{T <: Real}
-    # the full-mesh kpoints, the index space of `fbz2ibz` and `members`
+    """the full-mesh kpoints, the index space of `fbz2ibz` and `members`"""
     kpoints_fbz::Vector{Vec3{T}}
-    # ikf -> (iki, isym) with kf = g₀(kf) ki, g₀(kf) = symops[isym]
+
+    """`ikf -> (iki, isym)` with `kf = g₀(kf) ki`, `g₀(kf) = symops[isym]`"""
     fbz2ibz::Vector{Tuple{Int, Int}}
-    # iki -> ikf with kpoints_fbz[ikf] == kpoints_ibz[iki] (identity map member)
+
+    """`iki -> ikf` with `kpoints_fbz[ikf] == kpoints_ibz[iki]` (the identity
+    map member)"""
     ibz2fbz::Vector{Int}
-    # iki -> all star members ikf
+
+    """`iki ->` all star members `ikf`"""
     members::Vector{Vector{Int}}
 end
 
@@ -64,24 +71,35 @@ IBZ representative (ki, bi), and for every IBZ pair the IBZ point kb whose
 star reaches ki + bi. Index maps only, in the b order of `kstencil`; the
 matrices are the [`NeighborStarReps`](@ref). The IBZ counterpart of the
 `kpb_k`/`kpb_G` tables of [`KpointNeighbors`](@ref).
+
+`ikpb_fbz` and `minus_b` are the Hermiticity-pair tables for the pass-0
+halving of `_fg_transport_core!`. The partner map they induce,
+`P(iki, ibi) = (ikb[ibi, iki], ibi_of[minus_b[ibi], ikpb_fbz[ibi, iki]])`,
+is generally *not* an involution (P² can land on a little-group-related b at
+ki); `_fg_transport_core!` derives only the 2-cycle pairs of P and needs the
+dagger member to star-map to the stored kb (asserted at build time).
+
+# Fields
+$(FIELDS)
 """
 struct NeighborStars{T <: Real}
-    # the stencil whose b order every table follows
+    """the stencil whose b order every table follows"""
     kstencil::KSpaceStencil{T}
-    # per (ibf, ikf): the b index at the IBZ source, bi = g₀(kf)⁻¹ bf
+
+    """per (ibf, ikf): the b index at the IBZ source, `bi = g₀(kf)⁻¹ bf`"""
     ibi_of::Matrix{Int}
-    # Pass-0 tables, per (ibi, iki): the IBZ point kb whose star member is
-    # ki + bi, U(ki+bi) = 𝒦_ib[U(kb) · Aib]
+
+    """pass-0 table, per (ibi, iki): the IBZ point kb whose star member is
+    ki + bi, `U(ki+bi) = 𝒦_ib[U(kb) · Aib]`"""
     ikb::Matrix{Int}
-    # Hermiticity-pair tables for the pass-0 halving of `_fg_transport_core!`:
-    # `ikpb_fbz[ibi, iki]` is the FBZ index of ki + bi (the base point of the
-    # dagger member (ki+bi, −bi) of the pair (ki, bi)), and `minus_b[ib]` the
-    # index of −b[ib] in the global b shell. The induced partner map
-    # P(iki, ibi) = (ikb[ibi, iki], ibi_of[minus_b[ibi], ikpb_fbz[ibi, iki]])
-    # is generally *not* an involution (P² can land on a little-group-related
-    # b at ki); `_fg_transport_core!` derives only the 2-cycle pairs of P and needs
-    # the dagger member to star-map to the stored kb (asserted at build time).
+
+    """Hermiticity-pair table, per (ibi, iki): `ikpb_fbz[ibi, iki]` is the FBZ
+    index of ki + bi, the base point of the dagger member (ki+bi, −bi) of the
+    pair (ki, bi)"""
     ikpb_fbz::Matrix{Int}
+
+    """Hermiticity-pair table: `minus_b[ib]` is the index of −b[ib] in the
+    global b shell"""
     minus_b::Vector{Int}
 end
 
@@ -89,21 +107,27 @@ end
 The covariance projector ``𝒫`` at the IBZ kpoints: the little-group
 representations and the band mask it averages with, and the fixed number of
 averages it applies ([`project_covariant!`](@ref)).
+
+# Fields
+$(FIELDS)
 """
 struct CovarianceProjector{T <: Real}
-    # per IBZ kpoint: (d̂(ĥ), A(ĥ, ki), trev(ĥ)) for ĥ ∈ G_ki, with d̂ the
-    # little-group matrix masked on symmetry-broken bands. Stored sparse: d̂ is
-    # block-diagonal over degenerate multiplets and A is block monomial, so the
-    # group average costs O(nnz) instead of dense GEMMs.
+    """per IBZ kpoint: `(d̂(ĥ), A(ĥ, ki), trev(ĥ))` for ĥ ∈ G_ki, with d̂ the
+    little-group matrix masked on symmetry-broken bands. Stored sparse: d̂ is
+    block-diagonal over degenerate multiplets and A is block monomial, so the
+    group average costs O(nnz) instead of dense GEMMs."""
     entries::Vector{Vector{Tuple{SparseMatrixCSC{Complex{T}, Int}, SparseMatrixCSC{Complex{T}, Int}, Bool}}}
-    # Bands whose symmetry partners are fully inside the window (per IBZ kpoint).
-    # A covariant gauge cannot carry weight on the others (their little-group
-    # rows/columns are truncated), so the projector masks them out.
+
+    """bands whose symmetry partners are fully inside the window (per IBZ
+    kpoint). A covariant gauge cannot carry weight on the others (their
+    little-group rows/columns are truncated), so the projector masks them
+    out."""
     covariant_bands::Vector{BitVector}
-    # Number of [`group_average!`](@ref) iterations the projector applies. Fixed at build
-    # time (probed to stagnation on a test vector) so that 𝒫 is *exactly*
-    # linear — an input-dependent iteration count would make the objective
-    # composition Ω∘expand∘𝒫 only approximately differentiable.
+
+    """number of [`group_average!`](@ref) iterations the projector applies.
+    Fixed at build time (probed to stagnation on a test vector) so that 𝒫 is
+    *exactly* linear — an input-dependent iteration count would make the
+    objective composition Ω∘expand∘𝒫 only approximately differentiable."""
     iterations::Int
 end
 
@@ -111,12 +135,18 @@ end
 Representations of the star operations at the full-mesh kpoints: the
 phase-dressed orbital representation that carries a gauge from its IBZ
 representative, U(kf) = 𝒦_f[U(ki) · Lmat[ikf]] (C2).
+
+# Fields
+$(FIELDS)
 """
 struct KpointStarReps{T <: Real}
-    # Block monomial (permutation of site blocks × small dense blocks), hence
-    # stored sparse; same for the transports `Rmat` of `NeighborStarReps`.
+    """per full-mesh kpoint ikf: the `n_wann × n_wann` orbital transport 𝓛 of
+    `U(kf) = 𝒦_f[U(ki) · Lmat[ikf]]`. Block monomial (permutation of site
+    blocks × small dense blocks), hence stored sparse; same for the
+    transports `Rmat` of [`NeighborStarReps`](@ref)."""
     Lmat::Vector{SparseMatrixCSC{Complex{T}, Int}}
-    # the conjugation flag 𝒦_f of each star member
+
+    """the conjugation flag 𝒦_f of each star member"""
     trev::BitVector
 end
 
@@ -124,20 +154,33 @@ end
 Representations of the star operations at the full-mesh neighbor pairs: the
 matrices that carry the overlaps and the Wannier-gauge overlaps M̃ along the
 [`NeighborStars`](@ref).
+
+The pass-0 tables `Aib` and `trev_kb` are indexed per (ibi, iki), with
+U(ki+bi) = 𝒦_ib[U(kb) · Aib]; `phase`, `Rmat` and `dmat` per (ibf, ikf).
+
+# Fields
+$(FIELDS)
 """
 struct NeighborStarReps{T <: Real}
-    # Pass-0 tables, per (ibi, iki): U(ki+bi) = 𝒦_ib[U(kb) · Aib]. `trev_kb`
-    # is the conjugation flag of *this* table, i.e. of the operation carrying
-    # the IBZ point kb to ki + bi.
+    """pass-0 table, per (ibi, iki): the expansion matrix of
+    `U(ki+bi) = 𝒦_ib[U(kb) · Aib]`"""
     Aib::Matrix{Matrix{Complex{T}}}
+
+    """pass-0 table, per (ibi, iki): the conjugation flag of *this* table,
+    i.e. of the operation carrying the IBZ point kb to ki + bi"""
     trev_kb::BitMatrix
-    # Per (ibf, ikf): the unfolding phase (± sign of compose_symops folded
-    # in), the orbital transport R, and the band-space d(ĥ, kb), stored
-    # already conjugated when it passes through an antiunitary operation
-    # (needed to reconstruct full M^{(kf,bf)}; IBZ-factorized evaluation
-    # itself only needs R)
+
+    """per (ibf, ikf): the unfolding phase (± sign of `compose_symops` folded
+    in)"""
     phase::Matrix{Complex{T}}
+
+    """per (ibf, ikf): the orbital transport R (𝓡 of the SM), stored sparse
+    like `Lmat` of [`KpointStarReps`](@ref)"""
     Rmat::Matrix{SparseMatrixCSC{Complex{T}, Int}}
+
+    """per (ibf, ikf): the band-space d(ĥ, kb), stored already conjugated when
+    it passes through an antiunitary operation (needed to reconstruct the full
+    M^{(kf,bf)}; the IBZ-factorized evaluation itself only needs R)"""
     dmat::Matrix{Matrix{Complex{T}}}
 end
 
@@ -158,21 +201,47 @@ before it:
 All orbital-space matrices are `n_wann × n_wann`; the band-space little-group
 `d` matrices are stored per (IBZ kpoint, little-group element) for the
 projector, and per (FBZ kpoint, b-vector) for the transport-path seeds.
+
+# Fields
+$(FIELDS)
 """
 struct SymmetryConstraint{T <: Real}
+    """number of full-mesh kpoints"""
     nk_fbz::Int
+
+    """number of IBZ kpoints"""
     nk_ibz::Int
+
+    """number of b-vectors of the stencil"""
     nbvecs::Int
+
+    """number of Wannier functions"""
     nwann::Int
+
+    """number of bands"""
     nbands::Int
 
-    # Wannier-basis symmetry shared with real-space interpolation. Everything
-    # below this field is specific to IBZ-constrained localization.
+    """the [`WannierSymmetry`](@ref) of the Wannier basis (no k), shared with
+    real-space interpolation. Every field below this one is specific to
+    IBZ-constrained localization."""
     wannier_symmetry::WannierSymmetry{T}
+
+    """the star geometry of the kpoints: full-mesh ↔ IBZ index maps"""
     kpoint_stars::KpointStars{T}
+
+    """the star geometry of the neighbor pairs (k, k + b): index maps only"""
     neighbor_stars::NeighborStars{T}
+
+    """the covariance projector 𝒫: the little-group representations at the
+    IBZ kpoints"""
     projector::CovarianceProjector{T}
+
+    """the representations of the star operations at the full-mesh kpoints
+    (the orbital transports 𝓛)"""
     kpoint_star_reps::KpointStarReps{T}
+
+    """the representations of the star operations at the full-mesh neighbor
+    pairs (phases, orbital transports 𝓡 and band-space d)"""
     neighbor_star_reps::NeighborStarReps{T}
 end
 
@@ -685,16 +754,39 @@ Scratch buffers for symmetry-constrained localization. `full` carries the
 standard [`FullMeshWorkspace`](@ref) (its `U`/`GU`/`MU`/`Mt` buffers are
 used by the full-mesh kernels); the `*_ibz` arrays hold the IBZ variables in
 the `(X, Y)` disentanglement layout.
+
+# Fields
+$(FIELDS)
 """
 struct SymmetricFullMeshWorkspace{T} <: Workspace
-    # the full-mesh model the ordinary kernels run on
+    """the full-mesh model the ordinary kernels run on"""
     model::Model{T}
+
+    """the standard [`FullMeshWorkspace`](@ref) of `model`, whose
+    `U`/`GU`/`MU`/`Mt` buffers the full-mesh kernels use"""
     full::FullMeshWorkspace{T}
+
+    """the covariant gauge at the IBZ kpoints,
+    `n_bands × n_wann × n_kpoints_ibz`"""
     U_ibz::Array{Complex{T}, 3}
+
+    """the canonical gradient `dΩ/dU*(ki)` pulled back to the IBZ kpoints,
+    `n_bands × n_wann × n_kpoints_ibz`"""
     G_ibz::Array{Complex{T}, 3}
+
+    """dense scratch of the `X` factor of the `(X, Y)` layout at the IBZ
+    kpoints, `n_wann × n_wann × n_kpoints_ibz`"""
     X_ibz::Array{Complex{T}, 3}
+
+    """dense scratch of the `Y` factor of the `(X, Y)` layout at the IBZ
+    kpoints, `n_bands × n_wann × n_kpoints_ibz`"""
     Y_ibz::Array{Complex{T}, 3}
+
+    """frozen-state mask at the IBZ kpoints, `n_bands × n_kpoints_ibz`"""
     frozen_ibz::BitMatrix
+
+    """static ranges and row maps of the compact `(X, Y)` storage at the IBZ
+    kpoints"""
     xy::_XYStructure
 end
 
@@ -768,27 +860,66 @@ end
 Scratch buffers for the Transport evaluation. All arrays are IBZ-sized except
 the transported diagonals `tdiag`, which live on the full mesh but hold only
 `n_wann` numbers per (kpoint, b-vector).
+
+The pass-0 buffers `Ukb`, `MU`, `Mt` and the seed accumulators `K` are
+indexed per (ibi, iki) in their last two dimensions.
+
+# Fields
+$(FIELDS)
 """
 struct IBZFactorizedWorkspace{T} <: Workspace
+    """the covariant gauge at the IBZ kpoints,
+    `n_bands × n_wann × n_kpoints_ibz`"""
     U_ibz::Array{Complex{T}, 3}
+
+    """the canonical gradient `dΩ/dU*(ki)` at the IBZ kpoints,
+    `n_bands × n_wann × n_kpoints_ibz`"""
     G_ibz::Array{Complex{T}, 3}
+
+    """dense scratch of the `X` factor of the `(X, Y)` layout at the IBZ
+    kpoints, `n_wann × n_wann × n_kpoints_ibz`"""
     X_ibz::Array{Complex{T}, 3}
+
+    """dense scratch of the `Y` factor of the `(X, Y)` layout at the IBZ
+    kpoints, `n_bands × n_wann × n_kpoints_ibz`"""
     Y_ibz::Array{Complex{T}, 3}
+
+    """frozen-state mask at the IBZ kpoints, `n_bands × n_kpoints_ibz`"""
     frozen_ibz::BitMatrix
+
+    """static ranges and row maps of the compact `(X, Y)` storage at the IBZ
+    kpoints"""
     xy::_XYStructure
-    # U(ki+bi), MU_i = M^{(ki,bi)} U(ki+bi), M̃_i = U(ki)† MU_i, per (ibi, iki)
+
+    """U(ki+bi) per (ibi, iki), `n_bands × n_wann × n_bvectors × n_kpoints_ibz`"""
     Ukb::Array{Complex{T}, 4}
+
+    """MU_i = M^{(ki,bi)} U(ki+bi) per (ibi, iki),
+    `n_bands × n_wann × n_bvectors × n_kpoints_ibz`"""
     MU::Array{Complex{T}, 4}
+
+    """M̃_i = U(ki)† MU_i per (ibi, iki),
+    `n_wann × n_wann × n_bvectors × n_kpoints_ibz`"""
     Mt::Array{Complex{T}, 4}
-    # per-(ibi, iki) seed accumulators 𝒦
+
+    """per-(ibi, iki) seed accumulators 𝒦,
+    `n_wann × n_wann × n_bvectors × n_kpoints_ibz`"""
     K::Array{Complex{T}, 4}
-    # transported diagonals t_n^{(kf, bf)} on the full mesh
+
+    """transported diagonals t_n^{(kf, bf)} on the full mesh,
+    `n_wann × n_bvectors × n_kpoints`"""
     tdiag::Array{Complex{T}, 3}
+
+    """WF centers of the last evaluation, Cartesian (Å), length `n_wann`"""
     r::Vector{Vec3{T}}
-    # fixed guiding centers for Im-log branches (zeros = principal branch)
+
+    """fixed guiding centers for Im-log branches (zeros = principal branch)"""
     guiding_centers::Vector{Vec3{T}}
-    # nw×nw scratch
+
+    """`n_wann × n_wann` scratch"""
     tmp1::Matrix{Complex{T}}
+
+    """`n_wann × n_wann` scratch"""
     tmp2::Matrix{Complex{T}}
 end
 
@@ -1157,16 +1288,37 @@ How a Schur block carries the anti-unitary part of the little group
     ANTIUNITARY_WIGNER_QUATERNIONIC
 end
 
-"""One irrep class at one IBZ kpoint: partner-stacked band/orbital bases."""
+"""
+One irrep class at one IBZ kpoint: partner-stacked band/orbital bases.
+
+# Fields
+$(FIELDS)
+"""
 struct SchurBlock{T}
-    dim::Int   # irrep dimension dλ
-    mb::Int    # band multiplicity (frozen copies first)
-    mo::Int    # orbital multiplicity
-    mf::Int    # frozen band multiplicity
-    Bb::Vector{Matrix{Complex{T}}}   # dλ matrices, n_bands × mb
-    Bo::Vector{Matrix{Complex{T}}}   # dλ matrices, n_wann  × mo
-    akind::AntiunitaryKind           # see `AntiunitaryKind`, `_classify_aop`
-    partner::Int   # class index of the pairing partner (pairing kinds), else 0
+    """irrep dimension dλ"""
+    dim::Int
+
+    """band multiplicity (frozen copies first)"""
+    mb::Int
+
+    """orbital multiplicity"""
+    mo::Int
+
+    """frozen band multiplicity"""
+    mf::Int
+
+    """band bases: dλ matrices, `n_bands × mb`"""
+    Bb::Vector{Matrix{Complex{T}}}
+
+    """orbital bases: dλ matrices, `n_wann × mo`"""
+    Bo::Vector{Matrix{Complex{T}}}
+
+    """how the block carries the anti-unitary part of the little group; see
+    `AntiunitaryKind`, `_classify_aop`"""
+    akind::AntiunitaryKind
+
+    """class index of the pairing partner (pairing kinds), else 0"""
+    partner::Int
 end
 
 SchurBlock{T}(dim, mb, mo, mf, Bb, Bo) where {T} =
@@ -1174,11 +1326,16 @@ SchurBlock{T}(dim, mb, mo, mf, Bb, Bo) where {T} =
 
 """
 Schur-adapted bases for all IBZ kpoints. Every magnetic block must have a
-verified corepresentation classification. `nx` counts REAL parameters
-(see `_block_nparams`).
+verified corepresentation classification.
+
+# Fields
+$(FIELDS)
 """
 struct SchurBasis{T}
+    """per IBZ kpoint, the [`SchurBlock`](@ref) of each irrep class"""
     blocks::Vector{Vector{SchurBlock{T}}}
+
+    """number of REAL parameters (see `_block_nparams`)"""
     nx::Int
 end
 
@@ -1640,10 +1797,22 @@ Result of [`feasibility_report`](@ref): one vector of per-irrep entries
 knows them (`nothing` otherwise) and the number of little-group operations at
 each kpoint. [`isfeasible`](@ref) gives the single verdict; `show` prints a
 table.
+
+# Fields
+$(FIELDS)
 """
 struct FeasibilityReport{T <: Real}
+    """per IBZ kpoint, one `(dim, mf, mw, mb, feasible)` entry per irrep: the
+    irrep dimension and its multiplicities in the frozen subspace, the target
+    Wannier representation and the band space (see
+    [`feasibility_report`](@ref))"""
     entries::Vector{Vector{FeasibilityEntry}}
+
+    """the IBZ kpoints in fractional coordinates, when the caller knows them;
+    `nothing` otherwise. Only labels the printed table."""
     kpoints_ibz::Union{Nothing, Vector{Vec3{T}}}
+
+    """number of little-group operations at each IBZ kpoint"""
     n_littlegroup::Vector{Int}
 end
 
@@ -1969,8 +2138,17 @@ function initial_parameters(
     return x
 end
 
-"""Product-of-Stiefel manifold over the per-(kpoint, irrep) Schur blocks."""
+"""
+Product-of-Stiefel manifold over the per-(kpoint, irrep) Schur blocks.
+
+# Fields
+$(FIELDS)
+"""
 struct SchurManifold <: Optim.Manifold
+    """per parameterized block, `(iki, blk, rX, rY)`: the IBZ kpoint index,
+    the [`SchurBlock`](@ref), and the ranges of its `X` and `Y` parameters in
+    the flat REAL parameter vector (from `_schur_ranges`, which skips
+    pairing-derived blocks)"""
     ranges::Vector{Tuple{Int, SchurBlock, UnitRange{Int}, UnitRange{Int}}}
 end
 SchurManifold(sb::SchurBasis) = SchurManifold(_schur_ranges(sb))

@@ -41,23 +41,35 @@ standard (BCS/ITA conventional) setting of its space group, returned by
 `transformation = inv(P_ITA)` and `origin_shift = -inv(P_ITA) * p_ITA`.
 
 # Fields
-- `spacegroup_number`, `international_symbol`: the space group.
-- `transformation`, `origin_shift`: `P` and `p` of the map above.
-- `lattice`: the user's lattice vectors as columns (Å).
-- `atom_positions`, `atom_species`: the user's atoms (fractional).
-- `atom_wyckoff`: the Wyckoff position of every atom in the standard setting,
-  e.g. `"8a"`.
-- `symprec`: the spglib tolerance used.
+$(FIELDS)
 """
 struct StandardSetting
+    """the space-group number"""
     spacegroup_number::Int
+
+    """the international symbol of the space group"""
     international_symbol::String
+
+    """`P` of the map `x_std = P x + p` above"""
     transformation::Mat3{Float64}
+
+    """`p` of the map `x_std = P x + p` above"""
     origin_shift::Vec3{Float64}
+
+    """the user's lattice vectors as columns (Å)"""
     lattice::Mat3{Float64}
+
+    """the user's atom positions (fractional)"""
     atom_positions::Vector{Vec3{Float64}}
+
+    """the user's atom species"""
     atom_species::Vector{String}
+
+    """the Wyckoff position of every atom in the standard setting, e.g.
+    `"8a"`"""
     atom_wyckoff::Vector{String}
+
+    """the spglib tolerance used"""
     symprec::Float64
 end
 
@@ -79,10 +91,18 @@ end
 
 One degenerate multiplet of Bloch bands at a maximal kpoint: its band
 indices, energy, and irrep content as `label => multiplicity` pairs.
+
+# Fields
+$(FIELDS)
 """
 struct IrrepMultiplet
+    """the band indices of the multiplet"""
     bands::UnitRange{Int}
+
+    """the energy of the multiplet (eV), the eigenvalue of its first band"""
     energy::Float64
+
+    """the irrep content as `label => multiplicity` pairs"""
     irreps::Vector{Pair{String, Int}}
 end
 
@@ -98,33 +118,44 @@ elementary band representations; not BCS labels). Returned by
 [`decompose_band_representation`](@ref).
 
 # Fields
-- `setting`: the [`StandardSetting`](@ref) that fixes the labels.
-- `time_reversal`: whether the labels are time-reversal coreps.
-- `spinful`: whether the irreps are double-valued (spinor bands or orbitals).
-- `dimension`: number of bands or orbitals.
-- `klabels`: the maximal kpoints found, e.g. `["Γ", "X", "W", "L"]`.
-- `kpoints`: those kpoints in the user's fractional coordinates.
-- `kpoint_indices`: their IBZ indices in the `.isym` file for Bloch bands;
-  empty for trial orbitals, which need no mesh.
-- `irreps`: irrep content per kpoint as `label => multiplicity` pairs.
-- `multiplets`: per kpoint, the band multiplets with their energies and
-  irreps; empty for trial orbitals.
-- `missing_klabels`: maximal kpoints of the space group absent from the mesh.
-- `symops`: the unitary operations of the constraint group in the input
-  setting, with the SU(2) sign choice of the characters in their `u` field; the
-  spinful labels are defined relative to them.
+$(FIELDS)
 """
 struct MaximalKpointIrreps
+    """the [`StandardSetting`](@ref) that fixes the labels"""
     setting::StandardSetting
+
+    """whether the labels are time-reversal coreps"""
     time_reversal::Bool
+
+    """whether the irreps are double-valued (spinor bands or orbitals)"""
     spinful::Bool
+
+    """number of bands or orbitals"""
     dimension::Int
+
+    """the maximal kpoints found, e.g. `["Γ", "X", "W", "L"]`"""
     klabels::Vector{String}
+
+    """those kpoints in the user's fractional coordinates"""
     kpoints::Vector{Vec3{Float64}}
+
+    """their IBZ indices in the `.isym` file for Bloch bands; empty for trial
+    orbitals, which need no mesh"""
     kpoint_indices::Vector{Int}
+
+    """irrep content per kpoint as `label => multiplicity` pairs"""
     irreps::Vector{Vector{Pair{String, Int}}}
+
+    """per kpoint, the band multiplets with their energies and irreps; empty
+    for trial orbitals"""
     multiplets::Vector{Vector{IrrepMultiplet}}
+
+    """maximal kpoints of the space group absent from the mesh"""
     missing_klabels::Vector{String}
+
+    """the unitary operations of the constraint group in the input setting,
+    with the SU(2) sign choice of the characters in their `u` field; the
+    spinful labels are defined relative to them"""
     symops::Vector{WannierIO.SymOp}
 end
 
@@ -166,18 +197,32 @@ end
 
 One band representation induced from a site irrep at a Wyckoff position,
 with its multiplicity in a [`BandRepresentationCombination`](@ref).
-`dimension` is the number of bands of one copy. `index` is its position in
-Crystalline's `calc_bandreps` list for the space group (spinless site
-irreps, also for the spinful `:projections` basis, whose site
-representation is that irrep ⊗ spin ½), or in the list of numerically
-induced elementary band representations (spinful `:elementary` basis).
+
+# Fields
+$(FIELDS)
 """
 struct BandRepresentationTerm
+    """the Wyckoff position in the standard setting, e.g. `"8a"`"""
     wyckoff::String
+
+    """the site-symmetry point group of the Wyckoff position"""
     site_symmetry::String
+
+    """the label of the site irrep the band representation is induced from"""
     site_irrep::String
+
+    """the multiplicity of the band representation in the
+    [`BandRepresentationCombination`](@ref)"""
     multiplicity::Int
+
+    """the number of bands of one copy"""
     dimension::Int
+
+    """the position of the band representation in Crystalline's
+    `calc_bandreps` list for the space group (spinless site irreps, also for
+    the spinful `:projections` basis, whose site representation is that irrep
+    ⊗ spin ½), or in the list of numerically induced elementary band
+    representations (spinful `:elementary` basis)"""
     index::Int
 end
 
@@ -186,15 +231,32 @@ end
 
 A non-negative integer combination of band representations whose irrep
 content at the maximal kpoints equals that of a set of bands; one solution
-of [`decompose_band_representation`](@ref). `basis` is the set of band
-representations it was drawn from (`:elementary` or `:projections`).
+of [`decompose_band_representation`](@ref).
+
+# Fields
+$(FIELDS)
 """
 struct BandRepresentationCombination
+    """the space-group number"""
     spacegroup_number::Int
+
+    """whether the irreps are time-reversal coreps, as in the decomposed
+    [`MaximalKpointIrreps`](@ref)"""
     time_reversal::Bool
+
+    """whether the irreps are double-valued, as in the decomposed
+    [`MaximalKpointIrreps`](@ref)"""
     spinful::Bool
+
+    """the set of band representations the combination was drawn from
+    (`:elementary` or `:projections`)"""
     basis::Symbol
+
+    """the number of bands of the combination"""
     dimension::Int
+
+    """the band representations of the combination, each with its
+    multiplicity"""
     terms::Vector{BandRepresentationTerm}
 end
 
@@ -216,22 +278,31 @@ end
     SiteIrrepTerm
 
 One site irrep in the harmonics of a [`SiteOrbitalDecomposition`](@ref):
-its label, `dimension`, and `multiplicity` in the shell, and `orbitals`, the
-copies that are a set of w90 real harmonics in one choice of local axes, as
-one vector of `dimension` `HydrogenOrbital`s per copy (all copies in the
-same local axes).
+its label, dimension, and multiplicity in the shell, and the copies that are
+a set of w90 real harmonics in one choice of local axes. The content
+(`site_irrep`, `dimension`, `multiplicity`) is always complete; `orbitals`
+may list fewer copies than `multiplicity`.
 
-`orbitals` lists exactly the copies that can be isolated this way, so
-`length(orbitals) == multiplicity` when all of them can, and fewer, down to
-none, when the remaining copies mix harmonics in every candidate local axes
-(a linear combination of `(l, mr)` would be needed, e.g. the T₁ᵤ f orbitals
-at a cubic site). The content (`site_irrep`, `dimension`, `multiplicity`) is
-always complete.
+# Fields
+$(FIELDS)
 """
 struct SiteIrrepTerm
+    """the label of the site irrep"""
     site_irrep::String
+
+    """the dimension of the site irrep"""
     dimension::Int
+
+    """the multiplicity of the site irrep in the shell"""
     multiplicity::Int
+
+    """the copies that are a set of w90 real harmonics in one choice of local
+    axes, as one vector of `dimension` `HydrogenOrbital`s per copy (all
+    copies in the same local axes). It lists exactly the copies that can be
+    isolated this way, so `length(orbitals) == multiplicity` when all of them
+    can, and fewer, down to none, when the remaining copies mix harmonics in
+    every candidate local axes (a linear combination of `(l, mr)` would be
+    needed, e.g. the T₁ᵤ f orbitals at a cubic site)"""
     orbitals::Vector{Vector{WannierIO.HydrogenOrbital}}
 end
 
@@ -243,19 +314,26 @@ The site irreps carried by the `2l + 1` real harmonics of angular momentum
 [`decompose_site_orbitals`](@ref).
 
 # Fields
-- `spacegroup_number`: the space group.
-- `wyckoff`: the Wyckoff position of the site in the standard setting, e.g. `"1a"`.
-- `site_symmetry`: its site-symmetry point group, e.g. `"m-3m"`.
-- `center`: the site in the user's fractional coordinates.
-- `l`: the angular momentum.
-- `terms`: one [`SiteIrrepTerm`](@ref) per site irrep present.
+$(FIELDS)
 """
 struct SiteOrbitalDecomposition
+    """the space-group number"""
     spacegroup_number::Int
+
+    """the Wyckoff position of the site in the standard setting, e.g.
+    `"1a"`"""
     wyckoff::String
+
+    """its site-symmetry point group, e.g. `"m-3m"`"""
     site_symmetry::String
+
+    """the site in the user's fractional coordinates"""
     center::Vec3{Float64}
+
+    """the angular momentum"""
     l::Int
+
+    """one [`SiteIrrepTerm`](@ref) per site irrep present"""
     terms::Vector{SiteIrrepTerm}
 end
 
@@ -418,33 +496,37 @@ bands at the level of their irreps at the maximal kpoints, and their symmetry
 indicators.
 
 # Fields
-- `kind`: one of
-  - `:band_representation`: a non-negative integer combination of band
-    representations (the necessary condition for symmetric Wannier
-    functions, see [`decompose_band_representation`](@ref));
-  - `:fragile`: an integer combination exists, but only with some negative
-    coefficients;
-  - `:stable`: only a rational combination exists; the symmetry indicators
-    are nonzero;
-  - `:incompatible`: not even a rational combination; the irreps violate the
-    compatibility relations, i.e. the bands are not an isolated group (or the
-    band window cuts one).
-- `indicator_group`: the orders `λ_i > 1` of the indicator group
-  `ℤ_{λ_1} × ℤ_{λ_2} × …` (the nontrivial invariant factors of the Smith
-  normal form of the band-representation matrix); empty when there are no
-  symmetry indicators.
-- `indicators`: the indicators `ν_i ∈ 0:(λ_i - 1)`, all zero unless
-  `kind == :stable`; empty for `:incompatible`. They are coordinates in the
-  basis of the Smith normal form: the group is canonical, the individual
-  values are not the conventionally named indices of the literature (e.g.
-  the `z₄` of inversion-symmetric insulators), only zero versus nonzero is.
-- `missing_klabels`: maximal kpoints absent from the mesh (the classification
-  is then only as strong as the kpoints present).
+$(FIELDS)
 """
 struct BandTopology
+    """the topology class, one of
+    - `:band_representation`: a non-negative integer combination of band
+      representations (the necessary condition for symmetric Wannier
+      functions, see [`decompose_band_representation`](@ref));
+    - `:fragile`: an integer combination exists, but only with some negative
+      coefficients;
+    - `:stable`: only a rational combination exists; the symmetry indicators
+      are nonzero;
+    - `:incompatible`: not even a rational combination; the irreps violate
+      the compatibility relations, i.e. the bands are not an isolated group
+      (or the band window cuts one)."""
     kind::Symbol
+
+    """the orders `λ_i > 1` of the indicator group `ℤ_{λ_1} × ℤ_{λ_2} × …`
+    (the nontrivial invariant factors of the Smith normal form of the
+    band-representation matrix); empty when there are no symmetry
+    indicators"""
     indicator_group::Vector{Int}
+
+    """the indicators `ν_i ∈ 0:(λ_i - 1)`, all zero unless `kind == :stable`;
+    empty for `:incompatible`. They are coordinates in the basis of the Smith
+    normal form: the group is canonical, the individual values are not the
+    conventionally named indices of the literature (e.g. the `z₄` of
+    inversion-symmetric insulators), only zero versus nonzero is."""
     indicators::Vector{Int}
+
+    """maximal kpoints absent from the mesh (the classification is then only
+    as strong as the kpoints present)"""
     missing_klabels::Vector{String}
 end
 

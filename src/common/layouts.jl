@@ -36,9 +36,15 @@ channel layout acting on the channel model and the channel workspace
 (`ws.up`, `ws.dn`). The split point is `ws.nparameters_up`, fixed when the
 workspace is allocated. Factors must pack their parameters as vectors
 (`XYLayout`, `SymmetricXYLayout`, `SchurLayout`); `ULayout` does not qualify.
+
+# Fields
+$(FIELDS)
 """
 struct ProductLayout{L1 <: Layout, L2 <: Layout} <: Layout
+    """layout of the first (spin-up) channel, acting on `x_up`"""
     first::L1
+
+    """layout of the second (spin-down) channel, acting on `x_dn`"""
     second::L2
 end
 
@@ -99,24 +105,52 @@ pullback_gradient!(g::AbstractArray{<:Complex, 3}, model, ::ULayout, ws) =
 
 # ---- XYLayout -------------------------------------------------------------
 
-# Row maps of one kpoint: `frozen` are the frozen states, `nonfrozen` the
-# included but not frozen ones (the active rows of Y); excluded states belong
-# to neither and keep zero rows in U. `frozen_first` marks the common layout
-# `frozen == 1:nfrozen`, `nonfrozen == nfrozen+1:nbands` (nothing excluded),
-# which takes the contiguous fast paths below.
+"""
+Row maps of one kpoint, and the ranges of its blocks in the flat parameter
+vector of an `XYLayout`. Excluded states belong to neither `frozen` nor
+`nonfrozen` and keep zero rows in U.
+
+# Fields
+$(FIELDS)
+"""
 struct _XYBlock
+    """row indices of the frozen states"""
     frozen::Vector{Int}
+
+    """row indices of the included but not frozen states (the active rows of
+    Y)"""
     nonfrozen::Vector{Int}
+
+    """range of the `nwann × nwann` block X in the flat parameter vector"""
     x_range::UnitRange{Int}
+
+    """range of the active part of Y, `length(nonfrozen) × (nwann - nfrozen)`,
+    in the flat parameter vector"""
     y_range::UnitRange{Int}
+
+    """marks the common layout `frozen == 1:nfrozen`,
+    `nonfrozen == nfrozen+1:nbands` (nothing excluded), which takes the
+    contiguous fast paths"""
     frozen_first::Bool
 end
 
-"""Static ranges and row maps for compact `(X,Y)` storage at every kpoint."""
+"""
+Static ranges and row maps for compact `(X,Y)` storage at every kpoint.
+
+# Fields
+$(FIELDS)
+"""
 struct _XYStructure
+    """number of bands"""
     nbands::Int
+
+    """number of Wannier functions"""
     nwann::Int
+
+    """row maps and parameter ranges, length-`n_kpoints` vector"""
     blocks::Vector{_XYBlock}
+
+    """length of the flat parameter vector"""
     nparameters::Int
 end
 
@@ -435,16 +469,39 @@ function manifold(model, ::ULayout)
     return Optim.PowerManifold(Optim.Stiefel_SVD(), (nw, nw), (n_kpoints(model),))
 end
 
+"""
+The two Stiefel factors X and Y of one kpoint of an `XYManifold`, as ranges
+of the flat parameter vector.
+
+# Fields
+$(FIELDS)
+"""
 struct _XYManifoldBlock
+    """range of the `nwann × nwann` block X in the flat parameter vector"""
     x_range::UnitRange{Int}
+
+    """range of the `ynrows × yncols` block Y in the flat parameter vector"""
     y_range::UnitRange{Int}
+
+    """number of Wannier functions, the size of X"""
     nwann::Int
+
+    """number of rows of Y: the included but not frozen states"""
     ynrows::Int
+
+    """number of columns of Y: `nwann` minus the number of frozen states"""
     yncols::Int
 end
 
-"""Product of the variably sized Stiefel factors in a compact `XYLayout`."""
+"""
+Product of the variably sized Stiefel factors in a compact `XYLayout`.
+
+# Fields
+$(FIELDS)
+"""
 struct XYManifold <: Optim.Manifold
+    """one block per kpoint; blocks of several `_XYStructure`s have their
+    ranges shifted onto one flat vector"""
     blocks::Vector{_XYManifoldBlock}
 end
 
@@ -508,10 +565,18 @@ manifold(_model, ::WLayout) = Optim.Stiefel_SVD()
 """
 Product of two Optim manifolds acting on the two halves of one flat vector;
 the manifold of a [`ProductLayout`](@ref).
+
+# Fields
+$(FIELDS)
 """
 struct ProductManifold{M1 <: Optim.Manifold, M2 <: Optim.Manifold} <: Optim.Manifold
+    """manifold of the first half, `x[1:nfirst]`"""
     first::M1
+
+    """manifold of the second half, `x[(nfirst + 1):end]`"""
     second::M2
+
+    """length of the first half"""
     nfirst::Int
 end
 

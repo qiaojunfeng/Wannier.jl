@@ -32,10 +32,19 @@ Action of one symmetry operation on the localized orbital basis:
 `ĝ w_α = Σ_β D[β, α] w_β(r − shifts[β])`, with `D` unitary and `shifts[β]` the
 integer lattice vector of the image cell of orbital `β` (the same for all
 orbitals on one site).
+
+# Fields
+$(FIELDS)
 """
 struct OrbitalAction
+    """unitary matrix part `D(g)`, `ĝ w_α = Σ_β D[β, α] w_β(r − shifts[β])`;
+    antiunitary operations act on coefficient vectors as `D K`"""
     D::Matrix{ComplexF64}
+
+    """integer lattice vector of the image cell of each orbital, one per
+    orbital (the same for all orbitals on one site)"""
     shifts::Vector{Vec3{Int}}
+
     function OrbitalAction(D::AbstractMatrix, shifts::AbstractVector)
         n = size(D, 1)
         size(D) == (n, n) || throw(DimensionMismatch("D must be square"))
@@ -55,9 +64,17 @@ Target Wannier functions that are not basis orbitals: their fractional
 matrix part of the operation acting on them, `ĝ w_n = Σ_{n′} D[n′, n]
 w_{n′}(r − R_{n′})` with the lattice shifts `R_{n′}` deduced from the centers
 (antiunitary operations act as `D K`).
+
+# Fields
+$(FIELDS)
 """
 struct TargetRepresentation{F}
+    """fractional centers of the target Wannier functions, one per Wannier
+    function"""
     centers::Vector{Vec3{Float64}}
+
+    """`matrix(op::SymOp)` returns the unitary matrix part `D` of the operation
+    acting on the target Wannier functions"""
     matrix::F
 end
 export TargetRepresentation

@@ -80,9 +80,18 @@ in the per-kpoint order of wannier90 ([`w90_bvector_order`](@ref)); it is
 matched to the b-vectors of the model's stencil. Supply the recipe as the
 `:position_hamiltonian_position` entry of `TightBindingModel(...;
 operators = ...)`.
+
+# Fields
+$(FIELDS)
 """
 struct PositionHamiltonianPosition{U}
+    """neighbor-pair matrix `read_uHu(path).uHu`: per kpoint, an
+    `n_bvectors × n_bvectors` table of `n_bands × n_bands` matrices, with
+    neighbors in the per-kpoint order of wannier90"""
     uHu::U
+
+    """if set, make the matrix elements Hermitian: each (α, β) block with
+    β ≤ α is overwritten by the adjoint of the (β, α) block"""
     force_hermiticity::Bool
 end
 

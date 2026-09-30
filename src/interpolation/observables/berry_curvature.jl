@@ -44,10 +44,20 @@ The interpolation model must contain a `:berry_connection` primitive, normally
 constructed with [`BerryConnection`](@ref). `degen_tol` is reserved for the
 degenerate-perturbation formulation; the current recipe follows Wannier90's
 default non-perturbative branch.
+
+# Fields
+$(FIELDS)
 """
 struct BerryCurvature{F <: BerryCurvatureAlgorithm, E} <: Observable
+    """the formulation: `WYSV06()`, `WYSV06BandResolved()`, or `LVTS12()`"""
     formulation::F
+
+    """Fermi energy; bands with eigenvalue `<= fermi_energy` are occupied.
+    `nothing` for the band-resolved formulation"""
     fermi_energy::E
+
+    """degeneracy tolerance, reserved for the degenerate-perturbation
+    formulation (unused by the current non-perturbative recipe)"""
     degen_tol::Float64
 end
 
@@ -95,18 +105,61 @@ function _allocate_observable_result(
     return Array{T}(undef, 3, 3, number_kpoints)
 end
 
+"""
+Per-kpoint scratch of [`BerryCurvature`](@ref), filled for one kpoint at a
+time by `_prepare_berry_workspace!` (and `_prepare_lvts_workspace!` for
+`LVTS12`). The Hamiltonian gauge is reached from the Wannier gauge by the
+eigenvectors `V` of the Hamiltonian, `O ↦ V' * O * V`. The index α (β) is the
+first (second) Cartesian component.
+
+# Fields
+$(FIELDS)
+"""
 struct _BerryCurvatureWorkspace{T <: Complex}
+    """Wannier-gauge Hamiltonian gradient rotated into the Hamiltonian gauge,
+    `V' * ∂_α H * V`; `n_wannier × n_wannier × 3`"""
     hamiltonian_gradient::Array{T, 3}
+
+    """Wannier-gauge Berry connection rotated into the Hamiltonian gauge,
+    `V' * A_α * V`; `n_wannier × n_wannier × 3`"""
     connection::Array{T, 3}
+
+    """Wannier-gauge curvature `∂_α A_β - ∂_β A_α` from the gradient of the
+    Berry connection, `n_wannier × n_wannier × 3 × 3`"""
     curvature_wannier::Array{T, 4}
+
+    """`curvature_wannier` in the Hamiltonian gauge,
+    `n_wannier × n_wannier × 3 × 3`"""
     curvature::Array{T, 4}
+
+    """`D_α`: `hamiltonian_gradient[m, n, α] / (ε_n - ε_m)` off the diagonal,
+    zero on it; `n_wannier × n_wannier × 3`"""
     gauge_derivative::Array{T, 3}
+
+    """occupation of each band, `ε_n <= fermi_energy`; length `n_wannier`"""
     occupation::BitVector
+
+    """occupation projector rotated back to the Wannier gauge,
+    `V * Diagonal(occupation) * V'`; `n_wannier × n_wannier`"""
     occupation_wannier::Matrix{T}
+
+    """`im * D_α` rotated back to the Wannier gauge,
+    `n_wannier × n_wannier × 3`"""
     gauge_connection::Array{T, 3}
+
+    """as `gauge_connection`, keeping only the elements with an occupied row
+    and an unoccupied column"""
     gauge_connection_minus::Array{T, 3}
+
+    """as `gauge_connection`, keeping only the elements with an unoccupied row
+    and an occupied column"""
     gauge_connection_plus::Array{T, 3}
+
+    """`n_wannier × n_wannier` scratch holding the matrix being rotated"""
     source::Matrix{T}
+
+    """`n_wannier × n_wannier` scratch for the intermediate product of a
+    rotation"""
     product::Matrix{T}
 end
 

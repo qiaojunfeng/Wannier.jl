@@ -21,13 +21,27 @@
 # with spin) orbitals; `corep` a site representation closed under time
 # reversal; `ebr` an induced band representation with its orbit basis `V`.
 
-"""An operation of the constraint group in the input setting with its SU(2) matrix."""
+"""
+An operation of the constraint group in the input setting with its SU(2) matrix.
+
+# Fields
+$(FIELDS)
+"""
 struct _Operation
+    """rotation matrix acting on fractional real-space coordinates (ITA `W`)"""
     W::SMatrix{3, 3, Int, 9}
+
+    """fractional translation, `ĝ r = W r + v`"""
     v::V3
+
+    """k-space rotation matrix `Wk = transpose(inv(W))`, `k' = Wk k`"""
     Wk::SMatrix{3, 3, Int, 9}
-    R::M3                                 # Cartesian rotation
-    S::SMatrix{2, 2, ComplexF64, 4}       # SU(2) matrix, sign choice of `u` (identity if spinless)
+
+    """Cartesian rotation"""
+    R::M3
+
+    """SU(2) matrix, sign choice of `u` (identity if spinless)"""
+    S::SMatrix{2, 2, ComplexF64, 4}
 end
 
 """Operations of `symops` (unitary part) with the SU(2) matrix of their `u` field."""
@@ -129,13 +143,30 @@ end
 An induced band representation: the site corep `V0` of the `l` shell at the
 site `τ0` of Wyckoff position `wyckoff`, spread over the orbit as the
 orthonormal columns `V` of the full-shell Bloch-sum space.
+
+# Fields
+$(FIELDS)
 """
 struct _InducedRep
+    """label of the Wyckoff position"""
     wyckoff::String
+
+    """the site the corep `V0` lives on (fractional)"""
     τ0::V3
+
+    """the orbit of `τ0`, one site per coset (fractional, reduced to
+    `[0, 1)`)"""
     sites::Vector{V3}
+
+    """the angular momentum of the shell"""
     l::Int
+
+    """orthonormal columns spanning the band representation in the
+    full-shell Bloch-sum space of `sites`"""
     V::Matrix{ComplexF64}
+
+    """characters of the site corep `V0` on the stabilizer of `τ0`, whose
+    first entry is its dimension"""
     site_character::Vector{ComplexF64}
 end
 

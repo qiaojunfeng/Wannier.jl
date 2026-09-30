@@ -155,6 +155,13 @@ function compute_fermi_energy(
     return εF
 end
 
+"""
+One cell of an [`AdaptiveKgrid`](@ref): a kpoint, the extent of the voxel
+around it, and its integration weight.
+
+# Fields
+$(FIELDS)
+"""
 struct Kvoxel{T, VT <: AbstractVector{T}}
     """fractional coordinates of kpoint"""
     point::VT
@@ -166,8 +173,18 @@ struct Kvoxel{T, VT <: AbstractVector{T}}
     weight::T
 end
 
+"""
+A kpoint grid refined adaptively by splitting kvoxels into subvoxels, see
+[`refine!`](@ref), together with the eigenvalues at each kvoxel.
+
+# Fields
+$(FIELDS)
+"""
 struct AdaptiveKgrid{KV <: Kvoxel, VT}
+    """the kvoxels, length-`n_kvoxels` vector"""
     kvoxels::Vector{KV}
+
+    """eigenvalues at the point of each kvoxel, length-`n_kvoxels` vector"""
     vals::Vector{VT}
 end
 

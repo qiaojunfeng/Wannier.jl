@@ -10,14 +10,7 @@ const AbstractArray3{T} = AbstractArray{T, 3} where {T}
 Represents a regular grid of points.
 
 # Fields
-- `basis`: each column is a basis vector of the grid,
-    usually just the lattice vectors.
-- `X`: `nx * ny * nz` array of fractional coordinate w.r.t `basis`,
-    the x coordinate of each point in the grid.
-- `Y`: `nx * ny * nz` array of fractional coordinate w.r.t `basis`,
-    the y coordinate of each point in the grid.
-- `Z`: `nx * ny * nz` array of fractional coordinate w.r.t `basis`,
-    the z coordinate of each point in the grid.
+$(FIELDS)
 
 !!! tip
 
@@ -31,15 +24,20 @@ Represents a regular grid of points.
     which is repeatition of `0.0`.
 """
 struct RGrid{T <: Real, XT <: AbstractArray3, YT <: AbstractArray3, ZT <: AbstractArray3}
-    # spanning vectors, 3 * 3, each column is a spanning vector
+    """spanning vectors, 3 * 3, each column is a basis vector of the grid,
+    usually just the lattice vectors"""
     basis::Mat3{T}
 
-    # usually these are LazyGrids
-    # x fractional coordinate, nx * ny * nz
+    """`nx * ny * nz` array of fractional coordinates w.r.t `basis`, the x
+    coordinate of each point in the grid"""
     X::XT
-    # y fractional coordinate, nx * ny * nz
+
+    """`nx * ny * nz` array of fractional coordinates w.r.t `basis`, the y
+    coordinate of each point in the grid"""
     Y::YT
-    # z fractional coordinate, nx * ny * nz
+
+    """`nx * ny * nz` array of fractional coordinates w.r.t `basis`, the z
+    coordinate of each point in the grid"""
     Z::ZT
 end
 

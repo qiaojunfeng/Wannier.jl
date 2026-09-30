@@ -410,9 +410,18 @@ end
 
 """
 Real space WannierFunction defined on a uniformly (in crystal coordinates) spaced r-grid.
+`N` is the number of spinor components, 1 or 2.
+
+# Fields
+$(FIELDS)
 """
 struct WannierFunction{N, T <: AbstractFloat} <: AbstractArray{SVector{N, Complex{T}}, 3}
+    """Cartesian coordinates of the grid points, `nx × ny × nz` array of
+    `Vec3`"""
     points::Array{Vec3{T}, 3}
+
+    """value at each grid point, `nx × ny × nz` array of length-`N` spinor
+    `SVector`s"""
     values::Array{SVector{N, Complex{T}}, 3}
 end
 

@@ -18,12 +18,25 @@ potential, `H = t Σ c†c + i λ_SO Σ ν c† s_z c + λ_v Σ ξ c†c` (`ξ =
 `−1` on B), embedded in a 3D cell with vacuum axis `c`. Topological (Z₂) for
 `|λ_v| < 3√3 λ_SO`. `TightBindingModel(km)` builds its real-space Hamiltonian;
 [`kane_mele_symmetric_model`](@ref) the symmetry-reduced localization input.
+
+# Fields
+$(FIELDS)
 """
 struct KaneMeleModel{T <: Real}
+    """nearest-neighbor hopping `t`"""
     t::T
+
+    """intrinsic spin-orbit coupling `λ_SO` of the next-nearest-neighbor
+    hopping `i λ_SO ν c† s_z c`"""
     λ_SO::T
+
+    """staggered sublattice potential `λ_v`, `+λ_v` on A and `−λ_v` on B"""
     λ_v::T
+
+    """in-plane lattice constant: `a₁ = a(1, 0, 0)`, `a₂ = a(−1/2, √3/2, 0)`"""
     a::T
+
+    """length of the vacuum axis `a₃ = (0, 0, c)`"""
     c::T
 end
 KaneMeleModel(; t = 1.0, λ_SO = 0.06, λ_v = 0.5, a = 1.0, c = 30.0) =

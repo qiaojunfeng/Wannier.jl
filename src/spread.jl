@@ -45,65 +45,65 @@ const DIAGONAL_OVERLAP_TOL = 1.0e-3
 
 abstract type AbstractSpread end
 
-@doc raw"""
+"""
     struct Spread
 
 The Marzari-Vanderbilt (MV) spread functional.
 
 From MV:
-- ``\Omega = \sum_n \langle r^2 \rangle_n - | \langle r \rangle_n |^2``
-- ``\langle r \rangle_n = -\frac{1}{N} \sum_{\bm{k},\bm{b}} w_{\bm{b}} \bm{b}
-    \Im \log M_{nn}^{\bm{k},\bm{b}}``
-- ``\langle r^2 \rangle_n = \frac{1}{N} \sum_{\bm{k},\bm{b}} w_{\bm{b}} \bm{b}
-    \left[ \left( 1 - | M_{nn}^{\bm{k},\bm{b}} |^2 \right) +
-    \left( \Im \log M_{nn}^{\bm{k},\bm{b}} \right)^2 \right]``
+- ``\\Omega = \\sum_n \\langle r^2 \\rangle_n - | \\langle r \\rangle_n |^2``
+- ``\\langle r \\rangle_n = -\\frac{1}{N} \\sum_{\\bm{k},\\bm{b}} w_{\\bm{b}} \\bm{b}
+    \\Im \\log M_{nn}^{\\bm{k},\\bm{b}}``
+- ``\\langle r^2 \\rangle_n = \\frac{1}{N} \\sum_{\\bm{k},\\bm{b}} w_{\\bm{b}} \\bm{b}
+    \\left[ \\left( 1 - | M_{nn}^{\\bm{k},\\bm{b}} |^2 \\right) +
+    \\left( \\Im \\log M_{nn}^{\\bm{k},\\bm{b}} \\right)^2 \\right]``
+
+The last four fields are the optional center-penalty terms, the additional
+variables of the penalty term; they are `nothing` when no center penalty is
+applied.
 
 # Fields
-- `Ω`: total spread, unit Å²
-- `ΩI`: gauge-invarient part, unit Å²
-- `ΩOD`: off-diagonal part, unit Å²
-- `ΩD`: diagonal part, unit Å²
-- `Ωtilde`: Ωtilde = ΩOD + ΩD, unit Å²
-- `ω`: Ω of each WF, unit Å², `length(ω) = n_wann`
-- `r`: WF center, Cartesian coordinates, unit Å, `3 * n_wann`
+$(FIELDS)
 """
 struct Spread{T <: Real, C <: Union{Nothing, T}, V <: Union{Nothing, Vector{T}}} <: AbstractSpread
-    # Total spread, unit Å², Ω = ΩI + Ωtilde
+    """total spread, unit Å², `Ω = ΩI + Ωtilde`"""
     Ω::T
 
-    # gauge-invarient part, unit Å²
+    """gauge-invariant part, unit Å²"""
     ΩI::T
 
-    # off-diagonal part, unit Å²
+    """off-diagonal part, unit Å²"""
     ΩOD::T
 
-    # diagonal part, unit Å²
+    """diagonal part, unit Å²"""
     ΩD::T
 
-    # Ωtilde = ΩOD + ΩD, unit Å². Spelled `tilde` rather than the combining
-    # character U+0303 (Ω̃), which is neither typeable nor greppable; the
-    # remaining Greek names are the MV paper's own notation (anchor rule).
+    # Spelled `tilde` rather than the combining character U+0303 (Ω̃), which is
+    # neither typeable nor greppable; the remaining Greek names are the MV
+    # paper's own notation (anchor rule).
+    """`Ωtilde = ΩOD + ΩD`, unit Å²"""
     Ωtilde::T
 
-    # Ω of each WF, unit Å², length = n_wann
+    """Ω of each WF, unit Å², length-`n_wann` vector"""
     ω::Vector{T}
 
-    # WF center, Cartesian! coordinates, unit Å, n_wann of Vec3
+    """WF centers, Cartesian coordinates, unit Å, length-`n_wann` vector of
+    `Vec3`"""
     r::Vector{Vec3{T}}
 
-    # Optional center-penalty fields. `nothing` when no center penalty applied.
-    # additional variables for penalty term
-    # Penalty, unit Å²
+    """center penalty, unit Å²; `nothing` when no center penalty is applied"""
     Ωc::C
 
-    # Total spread Ωt = Ω + Ωc
+    """total spread `Ωt = Ω + Ωc`; `nothing` when no center penalty is
+    applied"""
     Ωt::C
 
-    # penalty of each WF, unit Å², length = n_wann
+    """penalty of each WF, unit Å², length-`n_wann` vector; `nothing` when no
+    center penalty is applied"""
     ωc::V
 
-    # total spread of each WF, unit Å², length = n_wann
-    # ωt = ω + ωc
+    """total spread of each WF, `ωt = ω + ωc`, unit Å², length-`n_wann`
+    vector; `nothing` when no center penalty is applied"""
     ωt::V
 end
 
@@ -142,24 +142,50 @@ every kpoint of the mesh.
 `(n_bands, n_wannier, n_kpoints)` at construction and never reassigned;
 sub-functions that need their own gradient accumulator allocate a separate
 buffer and pass it explicitly.
+
+# Fields
+$(FIELDS)
 """
 struct FullMeshWorkspace{T} <: Workspace
+    """dense `X` factor of the [`XYLayout`](@ref) gauge assembly,
+    `n_wannier × n_wannier × n_kpoints`"""
     X::Array{Complex{T}, 3}
-    # Dense gauge-assembly scratch only; `XYLayout` stores just Y's active blocks in x.
+
+    """dense `Y` factor of the [`XYLayout`](@ref) gauge assembly,
+    `n_bands × n_wannier × n_kpoints`. Gauge-assembly scratch only;
+    `XYLayout` stores just Y's active blocks in `x`."""
     Y::Array{Complex{T}, 3}
+
+    """compact `(X, Y)` storage of the `XYLayout` parameters at every kpoint,
+    built from the frozen and included masks"""
     xy::_XYStructure
+
+    """canonical gauge assembled from the optimizer parameters,
+    `n_bands × n_wannier × n_kpoints`"""
     U::Array{Complex{T}, 3}
-    # gradient in canonical coordinates, dΩ/dU*: n_bands x n_wann x n_kpts
+
+    """gradient in canonical coordinates, `dΩ/dU*`,
+    `n_bands × n_wannier × n_kpoints`"""
     GU::Array{Complex{T}, 3}
+
+    """WF centers of the last evaluated gauge, Cartesian coordinates in Å,
+    length-`n_wannier` vector"""
     r::Vector{Vec3{T}}
-    # fixed guiding centers for the Im-log branch choice (see
-    # `imaglog_guided`); zeros = principal branch (the default). Set them
-    # explicitly (e.g. to the trial-orbital centers) when WFs sit far from
-    # the origin — like wannier90's `guiding_centres`, they are constants of
-    # the run, NOT updated from the current iterate (a self-updating guide
-    # would make the objective history-dependent).
+
+    """fixed guiding centers for the Im-log branch choice (see
+    `imaglog_guided`); zeros = principal branch (the default). Set them
+    explicitly (e.g. to the trial-orbital centers) when WFs sit far from
+    the origin — like wannier90's `guiding_centres`, they are constants of
+    the run, NOT updated from the current iterate (a self-updating guide
+    would make the objective history-dependent)."""
     guiding_centers::Vector{Vec3{T}}
+
+    """`Mt` = M̃ = U(k)†·M·U(k+b), the Wannier-gauge overlaps,
+    `n_wannier × n_wannier × n_bvectors × n_kpoints`"""
     Mt::Array{Complex{T}, 4}
+
+    """`MU` = M·U(k+b), the product shared by the spread kernels and `Mt`,
+    `n_bands × n_wannier × n_bvectors × n_kpoints`"""
     MU::Array{Complex{T}, 4}
 end
 

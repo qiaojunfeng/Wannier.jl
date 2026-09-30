@@ -8,31 +8,100 @@ function _allocate_observable_result end
 function _assemble_observable! end
 _allocate_observable_workspace(::TightBindingModel, ::Observable) = nothing
 
+"""
+What one observable recipe needs from a [`TightBindingModel`](@ref), as
+returned by its `requirements` method.
+
+# Fields
+$(FIELDS)
+"""
 struct _ObservableRequirements{P <: Tuple, I <: Tuple}
+    """names of the operators of `tb.operators` to interpolate"""
     primitive_operators::P
+
+    """names of the intermediate quantities to compute, among
+    `:eigensystem`, `:hamiltonian_gradient`, `:berry_connection_gradient`,
+    and `:operator_rotation`"""
     intermediates::I
 end
 
+"""
+The resolved request of one [`interpolate`](@ref) call: the union of the
+requirements of all observables, and the kpoint batch size.
+
+# Fields
+$(FIELDS)
+"""
 struct _InterpolationPlan{M, O <: Tuple, P <: Tuple, D <: Tuple}
+    """the [`TightBindingModel`](@ref) to interpolate"""
     model::M
+
+    """the observable recipes, each requested once"""
     observables::O
+
+    """names of the operators to interpolate, in the order of
+    `model.operators`"""
     primitive_operators::P
+
+    """names of the operators whose k-gradient is needed, in the order of
+    `model.operators`"""
     derivative_operators::D
+
+    """names of the required intermediate quantities"""
     intermediates::Set{Symbol}
+
+    """maximum number of kpoints interpolated at once"""
     batch_size::Int
 end
 
+"""
+Buffers of one kpoint batch of an [`_InterpolationPlan`](@ref), reused across
+batches. The last axis of every per-kpoint buffer has length `batch_size`;
+buffers that the plan does not need are `nothing`.
+
+# Fields
+$(FIELDS)
+"""
 struct _InterpolationWorkspace{P, DP, H, PV, PD, EV, U, B, OP, OW, E}
+    """Fourier phase factors, `n_Rvectors × batch_size`"""
     phase::P
+
+    """Fourier phase factors of the gradient, `n_Rvectors × batch_size`;
+    `nothing` when no derivative is needed"""
     derivative_phase::DP
+
+    """Wannier-gauge Hamiltonian, `n_wannier × n_wannier × batch_size`"""
     hamiltonian::H
+
+    """named tuple of the interpolated operators other than the Hamiltonian;
+    each has the shape of the operator coefficients with the R-vector axis
+    replaced by the kpoint batch"""
     primitive_values::PV
+
+    """named tuple of the k-gradients of the operators in
+    `derivative_operators`; like `primitive_values`, with an extra Cartesian
+    direction axis of length 3 before the kpoint batch"""
     primitive_derivatives::PD
+
+    """eigenvalues of the Hamiltonian, `n_wannier × batch_size`"""
     eigenvalues::EV
+
+    """eigenvectors of the Hamiltonian, `n_wannier × n_wannier × batch_size`"""
     eigenvectors::U
+
+    """scratch of the gradient evaluation, (largest operator component count)
+    × `batch_size`; `nothing` when no derivative is needed"""
     derivative_values::B
+
+    """`n_wannier × n_wannier` scratch of the operator rotations; `nothing`
+    when neither a derivative nor `:operator_rotation` is needed"""
     operator_product::OP
+
+    """named tuple of the observable workspaces, keyed by the result name of
+    each observable"""
     observable_workspaces::OW
+
+    """LAPACK workspace of the batched Hamiltonian diagonalization"""
     diagonalization::E
 end
 
