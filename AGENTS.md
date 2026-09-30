@@ -122,6 +122,14 @@ abbreviations elsewhere in the exported surface.
 - Keep implementations small and type-stable where practical.
 - Prefer explicit, readable linear algebra.
 - Update docstrings and docs pages when changing public APIs in `src/`.
+- Document struct fields with DocStringExtensions.jl (loaded in
+  `src/Wannier.jl`): put a `"""…"""` docstring directly above each field,
+  and `$(FIELDS)` under a `# Fields` heading of the struct's docstring,
+  which renders them in the API docs (see `Model`, `KpointNeighbors`). Do
+  not describe fields in `#` comments, which the docs never show, or in a
+  hand-written `# Fields` list, which drifts from the struct. Field
+  docstrings are ordinary string literals, so LaTeX backslashes are doubled
+  (``` ``\\mathbf{b}`` ```).
 - Add or update tests for behavior changes, including edge cases for dimensions/units/conventions.
 - If a local variable has the same name as a keyword argument, Julia lets you omit the keyword name in the call, for example `foo(x; y)`.
 
