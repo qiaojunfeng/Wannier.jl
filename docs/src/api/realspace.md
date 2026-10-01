@@ -26,7 +26,7 @@ Pages = ["realspace.md"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["common/rgrid.jl"]
+Pages   = ["realspace/rgrid.jl"]
 ```
 
 ## Read/write real-space WFs

@@ -162,21 +162,21 @@ Pages   = ["common/layouts.jl"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["localization/disentangle.jl"]
+Pages   = ["models/disentanglement.jl"]
 ```
 
 ## Co-optimization (SpinModel)
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["spin_model.jl", "localization/coopt.jl", "localization/symmetric/spin.jl"]
+Pages   = ["models/spin_model.jl", "localization/coopt.jl", "localization/symmetric/spin.jl"]
 ```
 
-## Gauge transforms
+## Gauges
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["localization/gauge.jl"]
+Pages   = ["models/gauge.jl"]
 ```
 
 ## Symmetry-adapted localization and parallel transport

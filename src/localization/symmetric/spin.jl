@@ -12,7 +12,7 @@
 # the spread kernels, and stays exact for any pair of constraints — the two
 # channels need not share star expansion matrices.
 #
-# Physics caveat (see src/spin_model.jl): per-channel constraints are valid
+# Physics caveat (see src/models/spin_model.jl): per-channel constraints are valid
 # only when no antiunitary operation couples the channels.
 # -----------------------------------------------------------------------------
 

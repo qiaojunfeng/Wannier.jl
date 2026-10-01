@@ -10,7 +10,7 @@ export SymmetricModel
 # IBZ kpoints only, plus the constraint that relates them to the full mesh. The
 # spin *product* `SpinModel` sits outside it (`SpinModel{SymmetricModel}`, one
 # constraint per channel, per-channel layouts composed by `ProductLayout`),
-# never the other way round — see the header of src/spin_model.jl for the
+# never the other way round — see the header of src/models/spin_model.jl for the
 # composition rule and its physics caveat.
 """
     SymmetricModel(model::Model, constraint)

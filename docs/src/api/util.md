@@ -29,7 +29,7 @@ Modules = [Wannier.Datasets]
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["common/size.jl"]
+Pages   = ["models/sizes.jl"]
 ```
 
 ## Default parameters
@@ -70,7 +70,7 @@ see [`KPath(::Model)`](@ref).
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["utils/center.jl"]
+Pages   = ["utils/neighbors.jl"]
 ```
 
 ## Printing

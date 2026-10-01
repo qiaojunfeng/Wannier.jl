@@ -93,7 +93,7 @@ about channels and hold a tuple of constraints.
 
 ### SpinModel
 
-[`SpinModel`](@ref Wannier.SpinModel) (`src/spin_model.jl`) is a pair of
+[`SpinModel`](@ref Wannier.SpinModel) (`src/models/spin_model.jl`) is a pair of
 channel models plus the Bloch-basis ``\uparrow\downarrow`` overlap used by the
 co-optimization coupling term:
 

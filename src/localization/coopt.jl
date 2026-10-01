@@ -1,6 +1,6 @@
 # Spin co-optimization: the ↑↓ coupling term of the spread and the
 # `SpinCoupledVariance` kernels. The `SpinModel` data type lives in
-# src/spin_model.jl.
+# src/models/spin_model.jl.
 
 """
     $(TYPEDEF)

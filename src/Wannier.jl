@@ -12,15 +12,13 @@ import CrystalBase: n_atoms, n_kpoints, kpoints, real_lattice, reciprocal_lattic
 @reexport using WannierIO
 import WannierIO: n_bvectors, n_bands, n_wannier, n_Rvectors
 
-include("common/const.jl")
-include("common/size.jl")
-include("common/rgrid.jl")
-include("common/kernels.jl")
-include("common/layouts.jl")
-
+include("utils/constants.jl")
 include("utils/printing.jl")
 include("utils/linalg.jl")
-include("utils/center.jl")
+include("utils/neighbors.jl")
+
+include("common/kernels.jl")
+include("common/layouts.jl")
 
 include("defaults.jl")
 
@@ -29,8 +27,13 @@ include("kpoints/kpoint.jl")
 include("kpoints/kstencil_shell.jl")
 include("kpoints/kstencil.jl")
 
-include("model.jl")
-include("spin_model.jl")
+# Models: the data layer
+include("models/sizes.jl")
+include("models/model.jl")
+include("models/spin_model.jl")
+include("models/gauge.jl")
+include("models/disentanglement.jl")
+
 include("spread.jl")
 
 include("io/w90/nnkp.jl")
@@ -45,8 +48,6 @@ include("io/interface/orbital_magnetization.jl")
 include("Datasets.jl")
 
 include("localization/method.jl")
-include("localization/gauge.jl")
-include("localization/disentangle.jl")
 include("localization/parallel_transport/parallel_transport.jl")
 include("localization/split.jl")
 include("localization/coopt.jl")
@@ -54,6 +55,7 @@ include("localization/objective.jl")
 include("localization/solver.jl")
 include("localization/localize.jl")
 
+include("realspace/rgrid.jl")
 include("realspace/wavefunction.jl")
 include("realspace/moment.jl")
 
@@ -92,7 +94,7 @@ include("symmetry/schur_basis.jl")
 include("symmetry/feasibility.jl")
 
 include("interpolation/symmetry.jl")
-include("symmetry/model.jl")
+include("models/symmetric_model.jl")
 include("localization/symmetric/evaluations.jl")
 include("localization/symmetric/layouts.jl")
 include("localization/symmetric/objectives.jl")

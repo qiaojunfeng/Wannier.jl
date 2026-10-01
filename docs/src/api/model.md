@@ -25,7 +25,7 @@ Pages = ["model.md"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["src/model.jl"]  # keep the source path explicit to avoid similarly named files
+Pages   = ["models/model.jl"]
 ```
 
 ## Spread
