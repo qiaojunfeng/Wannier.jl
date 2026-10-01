@@ -17,9 +17,6 @@ include("utils/printing.jl")
 include("utils/linalg.jl")
 include("utils/neighbors.jl")
 
-include("common/kernels.jl")
-include("common/layouts.jl")
-
 include("defaults.jl")
 
 # Wannierization
@@ -34,7 +31,16 @@ include("models/spin_model.jl")
 include("models/gauge.jl")
 include("models/disentanglement.jl")
 
-include("spread.jl")
+# Localization: Objective → Layout → Workspace → Problem/Solver
+include("localization/layouts.jl")
+include("localization/workspaces.jl")
+include("localization/spread.jl")
+include("localization/spin_overlap.jl")
+include("localization/objective.jl")
+include("localization/solver.jl")
+include("localization/localize.jl")
+include("localization/parallel_transport/parallel_transport.jl")
+include("localization/split.jl")
 
 include("io/w90/nnkp.jl")
 include("io/w90/amn.jl")
@@ -46,14 +52,6 @@ include("io/interface/mud.jl")
 include("io/interface/orbital_magnetization.jl")
 
 include("Datasets.jl")
-
-include("localization/method.jl")
-include("localization/parallel_transport/parallel_transport.jl")
-include("localization/split.jl")
-include("localization/coopt.jl")
-include("localization/objective.jl")
-include("localization/solver.jl")
-include("localization/localize.jl")
 
 include("realspace/rgrid.jl")
 include("realspace/wavefunction.jl")

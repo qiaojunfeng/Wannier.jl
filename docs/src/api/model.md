@@ -32,7 +32,7 @@ Pages   = ["models/model.jl"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["spread.jl"]
+Pages   = ["localization/spread.jl", "localization/workspaces.jl"]
 ```
 
 ## Tight-binding input

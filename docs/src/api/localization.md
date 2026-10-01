@@ -130,13 +130,6 @@ localization-ready `SymmetricModel`. Exact centers or fixed frozen-band indices
 can be supplied as keywords when they are more appropriate than the rounded
 projection centers or energy thresholds stored in the interface files.
 
-## Gauge method
-
-```@autodocs
-Modules = [Wannier]
-Pages   = ["localization/method.jl"]
-```
-
 ## Objective
 
 ```@autodocs
@@ -155,7 +148,7 @@ Pages   = ["localization/solver.jl"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["common/layouts.jl"]
+Pages   = ["localization/layouts.jl"]
 ```
 
 ## Disentanglement helpers
@@ -169,7 +162,7 @@ Pages   = ["models/disentanglement.jl"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["models/spin_model.jl", "localization/coopt.jl", "localization/symmetric/spin.jl"]
+Pages   = ["models/spin_model.jl", "localization/spin_overlap.jl", "localization/symmetric/spin.jl"]
 ```
 
 ## Gauges

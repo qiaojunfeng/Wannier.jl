@@ -10,7 +10,7 @@ using Test: Test, @testset
 #   julia --project=test test/runtests.jl
 #   julia --project=test test/runtests.jl --all
 #   julia --project=test test/runtests.jl --plot --doctest
-#   julia --project=test test/runtests.jl spread.jl bvector.jl
+#   julia --project=test test/runtests.jl spread.jl kstencil.jl
 #   julia --project=test test/runtests.jl --jobs=4
 #
 # Every run records the time of each test file in `TIMES_FILE` (git-ignored);

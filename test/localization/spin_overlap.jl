@@ -98,41 +98,6 @@ end
     @test isapprox(G, G_ref; atol = 1.0e-6)
 end
 
-@testitem "ProductLayout is the generic product of its factors" setup = [CooptEnv] begin
-    using Wannier, Random
-    const Optim = Wannier.Optim
-    layout = Wannier.ProductLayout(Wannier.XYLayout(), Wannier.XYLayout())
-    x = Wannier.initial_parameters(model, layout)
-    nup = length(Wannier.initial_parameters(model.up, Wannier.XYLayout()))
-    @test length(x) == nup + length(Wannier.initial_parameters(model.dn, Wannier.XYLayout()))
-
-    prob = Wannier.Problem(model, Wannier.SpinCoupledVariance(λ), layout)
-    @test prob.workspace.nparameters_up == nup
-    @test Wannier.n_real_parameters(prob) == 2 * length(x)
-    @test Wannier.n_real_parameters(model.up, Wannier.ULayout()) ==
-        2 * n_bands(model.up) * n_wannier(model.up) * n_kpoints(model.up)
-    Uup, Udn = Wannier.assemble_gauge!(model, layout, x, prob.workspace)
-    @test Uup ≈ Wannier.assemble_gauge!(model.up, Wannier.XYLayout(), x[1:nup], prob.workspace.up)
-    @test Udn ≈ Wannier.assemble_gauge!(model.dn, Wannier.XYLayout(), x[(nup + 1):end], prob.workspace.dn)
-    @test Wannier.finalize_result(model, layout, x) == (
-        Wannier.finalize_result(model.up, Wannier.XYLayout(), x[1:nup]),
-        Wannier.finalize_result(model.dn, Wannier.XYLayout(), x[(nup + 1):end]),
-    )
-
-    # product manifold agrees with the two-structure XYManifold it replaces
-    M = Wannier.manifold(model, layout)
-    @test M isa Wannier.ProductManifold
-    up = Wannier._xy_structure(model.up.frozen_states, n_wannier(model.up))
-    dn = Wannier._xy_structure(model.dn.frozen_states, n_wannier(model.dn))
-    Mxy = Wannier.XYManifold(up, dn)
-    rng = MersenneTwister(1234)
-    y = x .+ 0.1 .* randn(rng, ComplexF64, length(x))
-    @test Optim.retract!(M, copy(y)) ≈ Optim.retract!(Mxy, copy(y))
-    g = randn(rng, ComplexF64, length(x))
-    xr = Optim.retract!(M, copy(y))
-    @test Optim.project_tangent!(M, copy(g), xr) ≈ Optim.project_tangent!(Mxy, copy(g), xr)
-end
-
 @testitem "coopt show_every progress report" setup = [CooptEnv] begin
     out = mktemp() do path, io
         redirect_stdout(io) do

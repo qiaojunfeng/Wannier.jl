@@ -36,7 +36,7 @@ without changing either interface.
 Finite-difference gradient checks for each subtype live in the test suite:
 `test/localization/disentangle.jl` (Variance),
 `test/localization/constrain_center/disentangle.jl` (CenteredVariance),
-`test/localization/coopt.jl` (SpinCoupledVariance), and
+`test/localization/spin_overlap.jl` (SpinCoupledVariance), and
 `test/localization/constrain_center/coopt.jl` (CenteredSpinCoupledVariance).
 """
 abstract type Objective end
