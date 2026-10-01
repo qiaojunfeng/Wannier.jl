@@ -7,7 +7,7 @@
     using Wannier.AnalyticModels
     using LinearAlgebra
 
-    km = KaneMeleModel(; λ_v = 0.5)
+    km = KaneMele(; sublattice_potential = 0.5)
     tb = TightBindingModel(km)
     symops = Wannier.AnalyticModels.km_symops(:p3m1)
     actions = Wannier.AnalyticModels.km_orbital_actions(symops)
@@ -72,7 +72,12 @@ end
 
     # trivial phase (ξ_A = +1: B-like occupied bands): B feasible everywhere,
     # A infeasible exactly at K
-    model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
+    kane_mele = KaneMele(; sublattice_potential = 0.5)
+    data = tight_binding_symmetry_data(kane_mele, 6; target = :B)
+    sm = SymmetricModel(TightBindingModel(kane_mele), data)
+    model = Wannier.Model(sm)
+    sc = sm.constraint
+    isym = data.isym
     @test all(verdict(Wannier.feasibility_report(sm)))
     U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 500, g_tol = 1.0e-8)
     U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
@@ -80,31 +85,48 @@ end
     Ω = Wannier.spread(model.kneighbors, model.overlaps, U_fbz).Ω
     @test 0 < Ω < 1
 
-    model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v = 0.5, target = :A)
+    kane_mele = KaneMele(; sublattice_potential = 0.5)
+    data = tight_binding_symmetry_data(kane_mele, 6; target = :A)
+    sm = SymmetricModel(TightBindingModel(kane_mele), data)
+    model = Wannier.Model(sm)
+    sc = sm.constraint
+    isym = data.isym
     v = verdict(Wannier.feasibility_report(sm))
     @test all(v[i] == !isK(isym.kpoints_ibz[i]) for i in 1:Wannier.n_kpoints(sc))
 
     # topological phase: neither sublattice pair matches at K
     for target in (:A, :B)
-        model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v = 0.1, target)
+        kane_mele = KaneMele(; sublattice_potential = 0.1)
+        data = tight_binding_symmetry_data(kane_mele, 6; target)
+        sm = SymmetricModel(TightBindingModel(kane_mele), data)
+        model = Wannier.Model(sm)
+        sc = sm.constraint
+        isym = data.isym
         v = verdict(Wannier.feasibility_report(sm))
         @test all(v[i] == !isK(isym.kpoints_ibz[i]) for i in 1:Wannier.n_kpoints(sc))
     end
 
     # λ_v = 0, p6mm × TR: hexagon-center Kramers pair infeasible at Γ, feasible at M
-    model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v = 0.0, target = :center)
+    kane_mele = KaneMele(; sublattice_potential = 0.0)
+    data = tight_binding_symmetry_data(kane_mele, 6; target = :center)
+    sm = SymmetricModel(TightBindingModel(kane_mele), data)
+    model = Wannier.Model(sm)
+    sc = sm.constraint
+    isym = data.isym
     @test length(isym.symops) == 24
     v = verdict(Wannier.feasibility_report(sm))
     @test all(v[i] == !isΓ(isym.kpoints_ibz[i]) for i in 1:Wannier.n_kpoints(sc))
     @test any(isM(isym.kpoints_ibz[i]) && v[i] for i in 1:Wannier.n_kpoints(sc))
-    @test_throws ArgumentError kane_mele_symmetric_model(6; λ_v = 0.0, target = :A)
+    @test_throws ArgumentError SymmetricModel(KaneMele(; sublattice_potential = 0.0), 6; target = :A)
 end
 
 @testitem "Kane-Mele spread growth on K-free meshes" begin
     using Wannier.AnalyticModels
 
     function sawf_spread(N; λ_v, target)
-        model, sm, sc, _ = kane_mele_symmetric_model(N; λ_v, target)
+        sm = SymmetricModel(KaneMele(; sublattice_potential = λ_v), N; target)
+        model = Wannier.Model(sm)
+        sc = sm.constraint
         @test all(c.feasible for k in Wannier.feasibility_report(sm) for c in k)
         U_fbz = Wannier.reconstruct_gauges(Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 1000, g_tol = 1.0e-8), sc)
         return Wannier.spread(model.kneighbors, model.overlaps, U_fbz).Ω
@@ -124,7 +146,9 @@ end
     using Wannier.AnalyticModels
 
     sawf(N; λ_v, group) = begin
-        model, sm, sc, _ = kane_mele_symmetric_model(N; λ_v, target = :B, group)
+        sm = SymmetricModel(KaneMele(; sublattice_potential = λ_v), N; target = :B, group)
+        model = Wannier.Model(sm)
+        sc = sm.constraint
         @test all(c.feasible for k in Wannier.feasibility_report(sm) for c in k)
         U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
         U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
@@ -145,7 +169,7 @@ end
     # a TR-broken smooth start localizes the Z2 phase below the constrained value
     using Random
     Random.seed!(20260916)   # parallel transport / L-BFGS may consume the global RNG
-    model, _, _, _ = kane_mele_symmetric_model(12; λ_v = 0.1, target = :A, group = :p1)
+    model = Wannier.Model(SymmetricModel(KaneMele(; sublattice_potential = 0.1), 12; target = :A, group = :p1))
     U0 = Wannier.localize(model, Wannier.ParallelTransport())
     started = Wannier.Model(model, model.kneighbors, model.overlaps, U0)
     U = Wannier.localize(started; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)

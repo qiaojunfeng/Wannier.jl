@@ -87,7 +87,9 @@ end
     # through a finite step into another basin.
     using LinearAlgebra
     for (λ_v, target) in ((0.5, :B), (0.1, :A))
-        model, sm, sc, _ = kane_mele_symmetric_model(12; λ_v, target, group = :p1)
+        sm = SymmetricModel(KaneMele(; sublattice_potential = λ_v), 12; target, group = :p1)
+        model = Wannier.Model(sm)
+        sc = sm.constraint
         U0 = Wannier.finalize_result(sm, SymmetricXYLayout(), Wannier.initial_parameters(sm, SymmetricXYLayout()))
         U_ibz = localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
         for (U, converged) in ((U0, false), (U_ibz, true))

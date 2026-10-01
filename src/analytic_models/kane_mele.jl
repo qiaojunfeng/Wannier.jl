@@ -1,4 +1,4 @@
-export KaneMeleModel, kane_mele_symmetric_model
+export KaneMele
 
 # Analytic Kane–Mele model on the tight-binding builders: a DFT-free,
 # symmetry-reduced example of the SAWF pipeline (constructive
@@ -9,51 +9,63 @@ export KaneMeleModel, kane_mele_symmetric_model
 # (vacuum axis); A at (1/3, 2/3, 0), B at (2/3, 1/3, 0); basis A↑, A↓, B↑, B↓.
 # Point operations about the hexagon center (0,0,0). Topological (Z₂) for
 # |λ_v| < 3√3 λ_SO. Since ξ_A = +1 the trivial phase has B-like occupied bands.
+#
+# Bridge: the fields of `KaneMele` are `hopping` = t, `spin_orbit` = λ_SO,
+# `sublattice_potential` = λ_v, `lattice_constant` = a and `vacuum` = c; the
+# kernels below bind these short names.
 
 """
-    KaneMeleModel(; t = 1.0, λ_SO = 0.06, λ_v = 0.5, a = 1.0, c = 30.0)
+    KaneMele(; hopping = 1.0, spin_orbit = 0.06, sublattice_potential = 0.5,
+             lattice_constant = 1.0, vacuum = 30.0)
 
 Parameters of the Kane–Mele honeycomb model with a staggered sublattice
 potential, `H = t Σ c†c + i λ_SO Σ ν c† s_z c + λ_v Σ ξ c†c` (`ξ = +1` on A,
-`−1` on B), embedded in a 3D cell with vacuum axis `c`. Topological (Z₂) for
-`|λ_v| < 3√3 λ_SO`. `TightBindingModel(km)` builds its real-space Hamiltonian;
-[`kane_mele_symmetric_model`](@ref) the symmetry-reduced localization input.
+`−1` on B), with `t = hopping`, `λ_SO = spin_orbit` and
+`λ_v = sublattice_potential`, embedded in a 3D cell with a vacuum axis of
+length `vacuum`. Topological (Z₂) for `|λ_v| < 3√3 λ_SO`.
+`TightBindingModel(km)` builds its real-space Hamiltonian,
+[`SymmetricModel(::KaneMele, ::Integer)`](@ref) the symmetry-reduced
+localization input.
 
 # Fields
 $(FIELDS)
 """
-struct KaneMeleModel{T <: Real}
+struct KaneMele{T <: Real}
     """nearest-neighbor hopping `t`"""
-    t::T
+    hopping::T
 
     """intrinsic spin-orbit coupling `λ_SO` of the next-nearest-neighbor
     hopping `i λ_SO ν c† s_z c`"""
-    λ_SO::T
+    spin_orbit::T
 
     """staggered sublattice potential `λ_v`, `+λ_v` on A and `−λ_v` on B"""
-    λ_v::T
+    sublattice_potential::T
 
-    """in-plane lattice constant: `a₁ = a(1, 0, 0)`, `a₂ = a(−1/2, √3/2, 0)`"""
-    a::T
+    """in-plane lattice constant `a`: `a₁ = a(1, 0, 0)`, `a₂ = a(−1/2, √3/2, 0)`"""
+    lattice_constant::T
 
-    """length of the vacuum axis `a₃ = (0, 0, c)`"""
-    c::T
+    """length `c` of the vacuum axis `a₃ = (0, 0, c)`"""
+    vacuum::T
 end
-KaneMeleModel(; t = 1.0, λ_SO = 0.06, λ_v = 0.5, a = 1.0, c = 30.0) =
-    KaneMeleModel(promote(float(t), float(λ_SO), float(λ_v), float(a), float(c))...)
+KaneMele(; hopping = 1.0, spin_orbit = 0.06, sublattice_potential = 0.5, lattice_constant = 1.0, vacuum = 30.0) =
+    KaneMele(promote(float.((hopping, spin_orbit, sublattice_potential, lattice_constant, vacuum))...)...)
 
 const KM_SITES = (Vec3(1 / 3, 2 / 3, 0.0), Vec3(2 / 3, 1 / 3, 0.0))
 const KM_XI = (1, -1)
 const KM_TREV = SMatrix{2, 2, ComplexF64}(0, -1, 1, 0)   # Θ = Trev K, Trev = [0 1; -1 0]
 
-km_lattice(km::KaneMeleModel) = Mat3([km.a -km.a / 2 0; 0 km.a * sqrt(3) / 2 0; 0 0 km.c])
+function km_lattice(km::KaneMele)
+    a, c = km.lattice_constant, km.vacuum
+    return Mat3([a -a / 2 0; 0 a * sqrt(3) / 2 0; 0 0 c])
+end
 km_centers() = [KM_SITES[1], KM_SITES[1], KM_SITES[2], KM_SITES[2]]
 
 """Hopping table `H(R)[α-block, β-block] = ⟨0α|H|Rβ⟩` (2×2 spin blocks)."""
-function km_hoppings(km::KaneMeleModel)
+function km_hoppings(km::KaneMele)
+    t, λ_SO, λ_v, a = km.hopping, km.spin_orbit, km.sublattice_potential, km.lattice_constant
     lat = km_lattice(km)
     cart(α, R) = lat * (KM_SITES[α] + R)
-    dnn = km.a / sqrt(3)
+    dnn = a / sqrt(3)
     id2 = SMatrix{2, 2, ComplexF64}(I)
     sz = SMatrix{2, 2, ComplexF64}(1, 0, 0, -1)
     Rs = [Vec3{Int}(i, j, 0) for i in -2:2 for j in -2:2]
@@ -66,8 +78,8 @@ function km_hoppings(km::KaneMeleModel)
         (α == β && iszero(R)) && continue
         d = cart(β, R) - cart(α, Vec3{Int}(0, 0, 0))
         if α != β && isapprox(norm(d), dnn; atol = 1.0e-8)
-            add!(α, β, R, km.t * id2)
-        elseif α == β && isapprox(norm(d), km.a; atol = 1.0e-8)
+            add!(α, β, R, t * id2)
+        elseif α == β && isapprox(norm(d), a; atol = 1.0e-8)
             γ = 3 - α
             ri = cart(α, Vec3{Int}(0, 0, 0))
             rj = cart(β, R)
@@ -82,16 +94,16 @@ function km_hoppings(km::KaneMeleModel)
                 end
             end
             ν == 0 && error("no common neighbor for next-nearest pair")
-            add!(α, β, R, im * km.λ_SO * ν * sz)
+            add!(α, β, R, im * λ_SO * ν * sz)
         end
     end
     for α in 1:2
-        add!(α, α, Vec3{Int}(0, 0, 0), km.λ_v * KM_XI[α] * id2)
+        add!(α, α, Vec3{Int}(0, 0, 0), λ_v * KM_XI[α] * id2)
     end
     return table
 end
 
-TightBindingModel(km::KaneMeleModel) = TightBindingModel(
+TightBindingModel(km::KaneMele) = TightBindingModel(
     Crystal(km_lattice(km), collect(KM_SITES), ["X1", "X2"]), km_centers(), km_hoppings(km)
 )
 
@@ -181,24 +193,45 @@ function km_target(target::Symbol)
 end
 
 """
-    kane_mele_symmetric_model(N; t, λ_SO, λ_v, a, c, target, group, time_reversal)
+    tight_binding_symmetry_data(km::KaneMele, N; target = :A, group = :auto, time_reversal = true)
 
-Symmetry-reduced in-memory dataset of the [`KaneMeleModel`](@ref) on an
-`N × N × 1` mesh, everything (stencil, IBZ overlaps, projections, little-group
-and orbital representations) generated analytically from the Bloch
-coefficients. Returns `(model, sm, sc, isym)`: the reconstructed full-mesh
-[`Model`](@ref), the [`SymmetricModel`](@ref), its [`SymmetryConstraint`](@ref)
-and the `isym`-style symmetry data.
+Symmetry data of the [`KaneMele`](@ref) model on an `N × N × 1` mesh, the
+input of [`SymmetricModel(::KaneMele, ::Integer)`](@ref) generated
+analytically from the Bloch coefficients: stencil, IBZ overlaps and
+projections, and the `isym`-style little-group and orbital representations
+(`data.isym`).
 
 - `target`: `:A` or `:B`, a Kramers pair of ``p_z`` orbitals on that
   sublattice (Wyckoff `1a`/`1b` of `p3m1`), or `:center`, a Kramers pair at
   the hexagon center (`1a` of `p6mm`).
 - `group`: the constraint group, `:p3m1`, `:p6mm`, `:pm`, `:p1`, or `:auto`
-  (`:p6mm` for `λ_v = 0`, else `:p3m1`); `time_reversal = false` drops Θ.
+  (`:p6mm` for `sublattice_potential = 0`, else `:p3m1`);
+  `time_reversal = false` drops Θ.
+"""
+function tight_binding_symmetry_data(
+        km::KaneMele, N::Integer;
+        target::Symbol = :A, group::Symbol = :auto, time_reversal::Bool = true,
+    )
+    group == :auto && (group = iszero(km.sublattice_potential) ? :p6mm : :p3m1)
+    target in (:A, :B) && group == :p6mm &&
+        throw(ArgumentError("target $target is a single site only without C6; use group = :p3m1, :pm, :p1, or target = :center"))
+    symops = km_symops(group; time_reversal)
+    return kane_mele_symmetry_data(km, N, symops, target)
+end
+
+"""
+    SymmetricModel(km::KaneMele, N; target = :A, group = :auto, time_reversal = true)
+
+Symmetry-reduced in-memory dataset of the [`KaneMele`](@ref) model on an
+`N × N × 1` mesh: the [`SymmetricModel`](@ref) of its
+[`TightBindingModel`](@ref) and of
+[`tight_binding_symmetry_data(::KaneMele, ::Integer)`](@ref), which documents
+the keywords. `Model(sm)` reconstructs the full-mesh model and
+`sm.constraint` is its [`SymmetryConstraint`](@ref).
 
 # Spread landscape of the ``\\mathbb{Z}_2`` phase
 
-For `λ_v = 0.1`, `target = :A`, `group = :p1` (time reversal the only
+For `sublattice_potential = 0.1`, `target = :A`, `group = :p1` (time reversal the only
 constraint), spreads in Å², minimized to a gradient norm below ``10^{-9}``:
 
 | N  | ``Ω_I`` | Θ-symmetric stationary point | Θ-broken minimum             |
@@ -227,22 +260,10 @@ constraint), spreads in Å², minimized to a gradient norm below ``10^{-9}``:
   diagonal overlap (see [`OptimLBFGS`](@ref) and [`ParallelTransport`](@ref)).
   Random unitary starts mostly stop on a vanishing diagonal overlap as well.
 """
-function kane_mele_symmetric_model(
-        N::Integer; t = 1.0, λ_SO = 0.06, λ_v = 0.5, a = 1.0, c = 30.0,
-        target::Symbol = :A, group::Symbol = :auto, time_reversal::Bool = true,
-    )
-    km = KaneMeleModel(; t, λ_SO, λ_v, a, c)
-    group == :auto && (group = iszero(km.λ_v) ? :p6mm : :p3m1)
-    target in (:A, :B) && group == :p6mm &&
-        throw(ArgumentError("target $target is a single site only without C6; use group = :p3m1, :pm, :p1, or target = :center"))
-    tb = TightBindingModel(km)
-    symops = km_symops(group; time_reversal)
-    data = kane_mele_symmetry_data(km, N, symops, target)
-    sm = SymmetricModel(tb, data)
-    return Model(sm), sm, sm.constraint, data.isym
-end
+SymmetricModel(km::KaneMele, N::Integer; kwargs...) =
+    SymmetricModel(TightBindingModel(km), tight_binding_symmetry_data(km, N; kwargs...))
 
-function kane_mele_symmetry_data(km::KaneMeleModel, N::Integer, symops, target::Symbol)
+function kane_mele_symmetry_data(km::KaneMele, N::Integer, symops, target::Symbol)
     tb = TightBindingModel(km)
     tgt = km_target(target)
     return tight_binding_symmetry_data(

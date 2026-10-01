@@ -3,8 +3,11 @@
     using LinearAlgebra, Random
 
     # two identical symmetry-constrained channels; ⟨u↑|u↓⟩ = 1 at every k
-    model_up, sm_up, sc, _ = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
-    model_dn, sm_dn, _, _ = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
+    sm_up = SymmetricModel(KaneMele(; sublattice_potential = 0.5), 6; target = :B)
+    model_up = Wannier.Model(sm_up)
+    sc = sm_up.constraint
+    sm_dn = SymmetricModel(KaneMele(; sublattice_potential = 0.5), 6; target = :B)
+    model_dn = Wannier.Model(sm_dn)
     # the ↑↓ overlaps stay on the full mesh
     nb, nk = Wannier.n_bands(sm_up), Wannier.n_kpoints_fbz(sc)
     M_updn = zeros(ComplexF64, nb, nb, nk)

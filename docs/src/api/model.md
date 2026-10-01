@@ -69,14 +69,15 @@ Filter  = t -> !(t in (
 
 ```@docs
 AnalyticModels
-AnalyticModels.KaneMeleModel
-AnalyticModels.kane_mele_symmetric_model
+AnalyticModels.KaneMele
+SymmetricModel(::AnalyticModels.KaneMele, ::Integer)
+tight_binding_symmetry_data(::AnalyticModels.KaneMele, ::Integer)
 ```
 
 ```@autodocs
 Modules = [Wannier.AnalyticModels]
 Filter  = t -> !(t in (
-    Wannier.AnalyticModels, Wannier.AnalyticModels.KaneMeleModel,
-    Wannier.AnalyticModels.kane_mele_symmetric_model,
+    Wannier.AnalyticModels, Wannier.AnalyticModels.KaneMele,
+    Wannier.SymmetricModel, Wannier.tight_binding_symmetry_data,
 ))
 ```

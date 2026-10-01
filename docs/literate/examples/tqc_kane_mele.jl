@@ -11,7 +11,7 @@ This tutorial reproduces the Kane–Mele rows of the constructive
 band-representation table of the paper on symmetry-adapted Wannier functions
 (SAWF) optimized on the irreducible Brillouin zone. Every number printed below
 is compared with the value shipped in the `reference/` folder of the dataset.
-No DFT data is involved: [`kane_mele_symmetric_model`](@ref Wannier.AnalyticModels.kane_mele_symmetric_model) generates the
+No DFT data is involved: [`SymmetricModel(::KaneMele, ::Integer)`](@ref Wannier.SymmetricModel(::Wannier.AnalyticModels.KaneMele, ::Integer)) generates the
 overlaps, projections and little-group representations analytically from the
 Bloch coefficients, so this page also serves as a DFT-free regression test of
 the whole constrained pipeline.
@@ -43,12 +43,18 @@ size(reference)
 #=
 ## An in-memory symmetric dataset
 
-One call builds the reconstructed full-mesh [`Model`](@ref), the
-[`SymmetricModel`](@ref) with its [`SymmetryConstraint`](@ref) and the
-`isym`-style symmetry data for an ``N \times N`` mesh. Spreads are in units of
-the lattice constant squared.
+[`tight_binding_symmetry_data`](@ref) builds the symmetry data of an
+``N \times N`` mesh, with its `isym`-style representations; the
+[`SymmetricModel`](@ref) of the tight-binding model and those data carries the
+[`SymmetryConstraint`](@ref), and `Model(sm)` reconstructs the full-mesh
+[`Model`](@ref). Spreads are in units of the lattice constant squared.
 =#
-model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
+kane_mele = KaneMele(; sublattice_potential = 0.5)
+data = tight_binding_symmetry_data(kane_mele, 6; target = :B)
+sm = SymmetricModel(TightBindingModel(kane_mele), data)
+model = Wannier.Model(sm)
+sc = sm.constraint
+isym = data.isym
 (n_kpoints(model), n_kpoints(sm), length(isym.symops), isym.header)
 
 #=
@@ -56,7 +62,7 @@ The reconstruction identities hold to floating-point precision; see the
 package tests for the full set. Here, the full-mesh eigenvalues rebuilt from
 the irreducible ones agree with a direct diagonalization.
 =#
-direct = Wannier.Model(TightBindingModel(KaneMeleModel(; λ_v = 0.5)), [6, 6, 1]; bands = 1:2, projections = 3:4)
+direct = Wannier.Model(TightBindingModel(KaneMele(; sublattice_potential = 0.5)), [6, 6, 1]; bands = 1:2, projections = 3:4)
 eigenvalue_mismatch(model, direct)
 
 #=
@@ -90,7 +96,12 @@ end
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function row(λ_v, target, group, N)
     i = findfirst(j -> reference[j, 1] == λ_v && reference[j, 2] == string(target) && reference[j, 3] == string(group) && reference[j, 5] == N, axes(reference, 1))
-    model, sm, sc, isym = kane_mele_symmetric_model(N; λ_v, target, group)
+    kane_mele = KaneMele(; sublattice_potential = λ_v)
+    data = tight_binding_symmetry_data(kane_mele, N; target, group)
+    sm = SymmetricModel(TightBindingModel(kane_mele), data)
+    model = Wannier.Model(sm)
+    sc = sm.constraint
+    isym = data.isym
     report = feasibility_report(sm)
     bad = join(unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)])), ",")
     Ω_sawf = if !isfeasible(report)
@@ -162,7 +173,7 @@ from the transport gauge. Its ``6 \times 6`` entries are not minima: the
 minimization from the transport gauge stops there on a vanishing diagonal
 overlap (see [`OptimLBFGS`](@ref)), and the coarse mesh has several
 time-reversal-breaking minima; see the notes on the spread landscape in
-[`kane_mele_symmetric_model`](@ref Wannier.AnalyticModels.kane_mele_symmetric_model).
+[`SymmetricModel(::KaneMele, ::Integer)`](@ref Wannier.SymmetricModel(::Wannier.AnalyticModels.KaneMele, ::Integer)).
 =#
 @printf("%-4s %-6s %-5s %3s %10s %10s   %s\n", "λ_v", "target", "group", "N", "Ω SAWF", "Ω MLWF", "reference SAWF / MLWF")
 for (λ_v, target, group, meshes) in (
@@ -196,7 +207,12 @@ targets are eigenvalue-detectable.
 =#
 import Crystalline, Spglib
 function band_representations(λ_v, target, group)
-    model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v, target, group)
+    kane_mele = KaneMele(; sublattice_potential = λ_v)
+    data = tight_binding_symmetry_data(kane_mele, 6; target, group)
+    sm = SymmetricModel(TightBindingModel(kane_mele), data)
+    model = Wannier.Model(sm)
+    sc = sm.constraint
+    isym = data.isym
     c = model.crystal
     species = iszero(λ_v) ? fill("X", 2) : c.atom_labels
     setting = standard_setting(c.lattice, c.atom_positions, species; symops = isym.symops)

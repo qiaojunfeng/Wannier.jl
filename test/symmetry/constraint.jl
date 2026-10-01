@@ -199,7 +199,9 @@ end
 
     # trivial phase under C3v × Θ: SAWF maps onto its images under every
     # operation, lattice shifts included; the identity gives the identity
-    model, sm, sc, _ = kane_mele_symmetric_model(12; λ_v = 0.5, target = :B, group = :p3m1)
+    sm = SymmetricModel(KaneMele(; sublattice_potential = 0.5), 12; target = :B, group = :p3m1)
+    model = Wannier.Model(sm)
+    sc = sm.constraint
     Us = solve_sawf(sm)
     ws = sc.wannier_symmetry
     @test norm(symmetry_overlap(Us, sc, 1) - I) < 1.0e-12
@@ -211,7 +213,9 @@ end
     @test all(>(1 - 1.0e-9), kramers_overlap(Um, sc))
 
     # Z2 phase under Θ alone: SAWF is a Kramers pair, the MLWF is not
-    model, sm, sc, _ = kane_mele_symmetric_model(12; λ_v = 0.1, target = :A, group = :p1)
+    sm = SymmetricModel(KaneMele(; sublattice_potential = 0.1), 12; target = :A, group = :p1)
+    model = Wannier.Model(sm)
+    sc = sm.constraint
     @test all(>(1 - 1.0e-9), kramers_overlap(solve_sawf(sm), sc))
     Um = mlwf(model)
     κ = kramers_overlap(Um, sc)

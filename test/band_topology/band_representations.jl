@@ -304,7 +304,12 @@ end
     using Wannier.AnalyticModels
     using Wannier, Crystalline, Spglib
     function decompositions(λ_v, target, group)
-        model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v, target, group)
+        kane_mele = KaneMele(; sublattice_potential = λ_v)
+        data = tight_binding_symmetry_data(kane_mele, 6; target, group)
+        sm = SymmetricModel(TightBindingModel(kane_mele), data)
+        model = Wannier.Model(sm)
+        sc = sm.constraint
+        isym = data.isym
         c = model.crystal
         species = iszero(λ_v) ? fill("X", 2) : c.atom_labels
         # the constraint group, not the crystal's, fixes the setting

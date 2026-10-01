@@ -130,11 +130,11 @@ end
     # the band inversion of the Z2 phase concentrates curvature: more flux than the trivial phase
     Φti = plaquette_flux(bhz3d(; m = -2.0))
     @test 0.2 < maximum(Φti) < 1 && maximum(Φti) > 3 * maximum(plaquette_flux(bhz3d(; m = -4.0)))
-    km, = kane_mele_symmetric_model(6; λ_v = 0.1, target = :A, group = :p1)
+    km = Wannier.Model(SymmetricModel(KaneMele(; sublattice_potential = 0.1), 6; target = :A, group = :p1))
     Φkm = plaquette_flux(km)
     @test all(iszero, Φkm[:, :, :, 1:2]) && 0.5 < maximum(Φkm[:, :, :, 3]) < 1
     # the warning fires when a plaquette exceeds 1 rad
-    coarse = Wannier.Model(TightBindingModel(KaneMeleModel(; λ_v = 0.1)), [3, 3, 1]; bands = 1:2, projections = 3:4)
+    coarse = Wannier.Model(TightBindingModel(KaneMele(; sublattice_potential = 0.1)), [3, 3, 1]; bands = 1:2, projections = 3:4)
     if maximum(plaquette_flux(coarse)) > 1
         @test_logs (:warn, r"Berry flux") match_mode = :any redirect_stdout(devnull) do
             parallel_transport(coarse)
@@ -169,7 +169,7 @@ end
     ml(U) = spread(ti, localize(Wannier.Model(ti, ti.kneighbors, ti.overlaps, U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
     @test ml(U_tree) < 0.44                               # the TR-broken minimum, as from the comb
     # the tree reduces to a 2D construction on a single-plane mesh and stays unitary
-    km, = kane_mele_symmetric_model(4; λ_v = 0.1, target = :A, group = :p1)
+    km = Wannier.Model(SymmetricModel(KaneMele(; sublattice_potential = 0.1), 4; target = :A, group = :p1))
     U_km = quiet(() -> localize(km, ParallelTransport(; use_U = true, tree = :flux_adapted)))
     @test Wannier.isunitary(U_km)
     @test_throws ArgumentError parallel_transport(km; tree = :spiral)
@@ -187,7 +187,9 @@ end
     # to a Θ-broken minimum well below the saddle. The 6×6 mesh has several Θ-broken
     # minima (0.516, 0.565, 0.896, ... Å²) and rounding-level changes of the input
     # select among the lowest two, so only the ordering is asserted.
-    km, sm, sc, _ = kane_mele_symmetric_model(6; λ_v = 0.1, target = :A, group = :p1)
+    sm = SymmetricModel(KaneMele(; sublattice_potential = 0.1), 6; target = :A, group = :p1)
+    km = Wannier.Model(sm)
+    sc = sm.constraint
     quiet(f) = with_logger(NullLogger()) do
         redirect_stdout(f, devnull)
     end
@@ -239,7 +241,7 @@ end
     Ut = quiet(() -> localize(triv, ParallelTransport(; use_U = true, tree = :flux_adapted_3d)))
     @test isapprox(ml(triv, Ut), ml(triv, triv.gauges); atol = 1.0e-6)
     # a single-plane mesh: seam k3 is skipped and the construction is the 2D one
-    km, = kane_mele_symmetric_model(6; λ_v = 0.1, target = :A, group = :p1)
+    km = Wannier.Model(SymmetricModel(KaneMele(; sublattice_potential = 0.1), 6; target = :A, group = :p1))
     U_km = quiet(() -> localize(km, ParallelTransport(; use_U = true, tree = :flux_adapted_3d)))
     @test Wannier.isunitary(U_km)
     U_km_layered = quiet(() -> localize(km, ParallelTransport(; use_U = true, tree = :flux_adapted)))
@@ -332,7 +334,7 @@ end
     @test all(norm(G' * a * G - Diagonal(diag(G' * a * G))) < 1.0e-10 for a in As)
     # Kane-Mele 12x12: the tree gauge is smooth but mixed; the rotation lowers the
     # spread to within 5 % of the iterative WLayout optimum
-    km, = kane_mele_symmetric_model(12; λ_v = 0.1, target = :A, group = :p1)
+    km = Wannier.Model(SymmetricModel(KaneMele(; sublattice_potential = 0.1), 12; target = :A, group = :p1))
     U = quiet(() -> localize(km, ParallelTransport(; use_U = true, tree = :flux_adapted_3d)))
     U = quiet(() -> coulomb_gauge(km, U))
     Gfb = foster_boys_rotation(km, U)

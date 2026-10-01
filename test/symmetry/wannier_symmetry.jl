@@ -52,7 +52,9 @@ end
     using Wannier.AnalyticModels
     using LinearAlgebra
 
-    model, sm, sc, _ = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
+    sm = SymmetricModel(KaneMele(; sublattice_potential = 0.5), 6; target = :B)
+    model = Wannier.Model(sm)
+    sc = sm.constraint
     ws = sc.wannier_symmetry
     orbits = wannier_orbits(ws)
     @test sort!(reduce(vcat, orbits)) == 1:n_wannier(ws)
