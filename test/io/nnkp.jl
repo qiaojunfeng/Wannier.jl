@@ -12,6 +12,9 @@
         (dataset"SnSe2/SnSe2.win", dataset"SnSe2/outputs/SnSe2.nnkp"),
         (dataset"TiO2/TiO2.win", dataset"TiO2/outputs/TiO2.nnkp"),
         (dataset"Fe_soc/Fe.win", dataset"Fe_soc/outputs/Fe.nnkp"),
+        # first written in a global neighbor order, reordered into wannier90's
+        (dataset"Si2_coarse/Si2.win", dataset"Si2_coarse/outputs/Si2.nnkp"),
+        (dataset"Si2_3d/Si2.win", dataset"Si2_3d/outputs/Si2.nnkp"),
     ]
     for (winfile, nnkpfile) in cases
         nnkp = generate_nnkp(read_win(winfile))

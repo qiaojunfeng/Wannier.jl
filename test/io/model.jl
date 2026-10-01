@@ -112,6 +112,27 @@ end
     @test model.kneighbors.kpb_k == model_mmn.kneighbors.kpb_k
     U = WannierIO.gauge_matrices(chk)
     @test transform_gauge(model_mmn.overlaps, kpb_k(model_mmn), U) ≈ model.overlaps
+    @test Wannier.overlap_reciprocity_residual(model.overlaps, model.kneighbors) < 1.0e-10
+end
+
+@testitem "Model from chk: neighbor order" begin
+    using Wannier.Datasets
+    # a disentangled run whose chk overlaps match the rotated mmn
+    chk = read_chk(dataset"Si2_coarse/outputs/Si2.chk")
+    model = Wannier.Model(chk)
+    model_mmn = read_w90(dataset"Si2_coarse/Si2")
+    U = WannierIO.gauge_matrices(chk)
+    @test transform_gauge(model_mmn.overlaps, kpb_k(model_mmn), U) ≈ model.overlaps
+
+    # overlaps in another neighbor order (wannier90 development builds of
+    # 2024-04 to 2025-11 listed them in one global order) are rejected
+    nbvecs, nkpts = n_bvectors(model), n_kpoints(model)
+    order = Wannier.w90_bvector_order(model.kneighbors)
+    shuffled = deepcopy(chk)
+    shuffled.M .= Wannier.permute_bvectors(model.overlaps, repeat(collect(1:nbvecs), 1, nkpts))
+    order == repeat(collect(1:nbvecs), 1, nkpts) && error("the test needs a non-trivial order")
+    @test Wannier.overlap_reciprocity_residual(model.overlaps, model.kneighbors) < 1.0e-10
+    @test_throws ArgumentError Wannier.Model(shuffled)
 end
 
 @testitem "disentanglement_states" begin

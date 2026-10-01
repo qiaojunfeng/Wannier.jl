@@ -39,11 +39,11 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/Cu.tar.gz"
 
 [CuBr2]
-git-tree-sha1 = "576ddcd069f31d62c3b4c55cc17981722f4328fe"
+git-tree-sha1 = "06a3dac1fd1b9f900070abca1b6e0739f3e50069"
 lazy = true
 
     [[CuBr2.download]]
-    sha256 = "d577c8f89e6118f8dfa883110fcf3777559398447d617ae3c146c081b9ed41c3"
+    sha256 = "50e1940a400c04b0ea44bce85ef60679cee1bb2a8c29cba2c2326259345ca356"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/CuBr2.tar.gz"
 
 [Fe_collinear]
@@ -135,19 +135,19 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/Si2.tar.gz"
 
 [Si2_3d]
-git-tree-sha1 = "685cc8155dd50d125ecd1a0a5146c98b0c111ff0"
+git-tree-sha1 = "79b95301af01539974f9b23d4a73cc985b715447"
 lazy = true
 
     [[Si2_3d.download]]
-    sha256 = "a421b18c9315c3ca0c03e54619397c32b7e0a2d15ba0b813f75d865cd5534787"
+    sha256 = "e5b1c534b651b1361669074a53dd88e3a2743275f4644041f6f6e474cd9c157f"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/Si2_3d.tar.gz"
 
 [Si2_coarse]
-git-tree-sha1 = "0e843c7553670d340ffe69765c744ad97af5579f"
+git-tree-sha1 = "f071bbf2ec8b7a05c6adc958a71efe1641a200e7"
 lazy = true
 
     [[Si2_coarse.download]]
-    sha256 = "0ea12d3ffb620efe7b4f4297a397904864d594dec5cc0d82fc4319182ee1e46f"
+    sha256 = "a13543cfc172f8c32931610ec1023ceb5a5bb7ec74743d802e10b80a78892a94"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/Si2_coarse.tar.gz"
 
 [Si2_hse]
@@ -191,11 +191,11 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/SnSe2.tar.gz"
 
 [TiO2]
-git-tree-sha1 = "3d3c25e80ab8c50fa79ab115540b8082a4089475"
+git-tree-sha1 = "e0cfba322d014858235d6dc94ac7b4c17880c8cc"
 lazy = true
 
     [[TiO2.download]]
-    sha256 = "b33d501a002a2bccbc3ddc18b996c92ed4676b1607f8acbe45b90997aeaf24e5"
+    sha256 = "f4345ad6a8a442b5c5d72f8f2648d0d1490fefd7cb2a0fbf3b48222134b63b47"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/TiO2.tar.gz"
 
 [ZrSiS_soc]

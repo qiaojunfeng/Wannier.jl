@@ -104,6 +104,15 @@ Construct a `Model` from a `WannierIO.Chk` struct.
 # Arguments
 - `chk`: a `WannierIO.Chk` struct
 
+# Keyword Arguments
+- `kmesh_tol`: wannier90's `kmesh_tol` of the calculation, to regenerate its
+    b-vectors
+- `atol_reciprocity`: tolerance of the check that the overlaps satisfy
+    ``M(\\mathbf{k}+\\mathbf{b}, -\\mathbf{b}) = M(\\mathbf{k}, \\mathbf{b})^†``
+    ([`overlap_reciprocity_residual`](@ref)); a violation throws an
+    `ArgumentError`, since it means the neighbors of the `chk` are not in
+    the per-kpoint order of released wannier90
+
 !!! warning
 
     The `Chk` struct does not contain eigenvalues, and the `Model.E`
@@ -120,7 +129,9 @@ Construct a `Model` from a `WannierIO.Chk` struct.
     rotation needs to make sure that the rotated Hamiltonian is diagonal
     so that `E` stores the diagonal eigenvalues of the Hamiltonian.
 """
-function Model(chk::WannierIO.Chk; kmesh_tol = default_w90_kmesh_tol())
+function Model(
+        chk::WannierIO.Chk; kmesh_tol = default_w90_kmesh_tol(), atol_reciprocity = 1.0e-6,
+    )
     crystal = Crystal(chk.lattice, Vec3{Float64}[], String[])
     @warn "chk file does not contain info on atom positions and labels, set them to empty"
 
@@ -143,6 +154,15 @@ function Model(chk::WannierIO.Chk; kmesh_tol = default_w90_kmesh_tol())
     # the M in chk is already rotated by the U matrix, and indexes the
     # neighbors in the per-kpoint order of wannier90
     overlaps = invpermute_bvectors(chk.M, w90_bvector_order(kneighbors; atol = kmesh_tol))
+    residual = overlap_reciprocity_residual(overlaps, kneighbors)
+    residual <= atol_reciprocity || throw(
+        ArgumentError(
+            "the chk overlaps violate M(k+b, -b) = M(k, b)' by $residual: they are not " *
+                "in the per-kpoint neighbor order of wannier90, e.g. a chk of a wannier90 " *
+                "development build of 2024-04 to 2025-11, which lists the neighbors in one " *
+                "global order, or one written with a different kmesh_tol",
+        ),
+    )
     # set U matrix as identity
     T = eltype(overlaps)
     gauges = identity_gauge(T, chk.n_wann, chk.n_kpts)
@@ -161,4 +181,24 @@ function Model(chk::WannierIO.Chk; kmesh_tol = default_w90_kmesh_tol())
         eigenvalues,
         frozen_states,
     )
+end
+
+"""
+    overlap_reciprocity_residual(overlaps, kneighbors) -> Real
+
+The largest entry of ``M(\\mathbf{k}+\\mathbf{b}, -\\mathbf{b}) - M(\\mathbf{k}, \\mathbf{b})^†``
+over the overlaps `overlaps[:, :, ib, ik]` in the b-vector order of
+`kneighbors`. It vanishes for any gauge, so a large value means the overlaps
+are not in that order.
+"""
+function overlap_reciprocity_residual(overlaps::AbstractArray{<:Complex, 4}, kneighbors::KpointNeighbors)
+    minus_b = _opposite_bvector_indices(get_bvectors(kneighbors; fractional = true))
+    residual = zero(real(eltype(overlaps)))
+    for ik in axes(overlaps, 4), ib in axes(overlaps, 3)
+        ikb = kneighbors.kpb_k[ib, ik]
+        M = view(overlaps, :, :, ib, ik)
+        Mr = view(overlaps, :, :, minus_b[ib], ikb)
+        residual = max(residual, maximum(abs, Mr - M'))
+    end
+    return residual
 end
