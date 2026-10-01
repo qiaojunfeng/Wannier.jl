@@ -59,7 +59,7 @@ kane_mele_symmetric_model
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["tightbinding/model.jl", "tightbinding/symmetry.jl", "tightbinding/kane_mele.jl"]
+Pages   = ["tightbinding/hoppings.jl", "tightbinding/to_model.jl", "tightbinding/isym.jl", "tightbinding/kane_mele.jl"]
 Filter  = t -> !(t in (
     Wannier.TightBindingModel, Wannier.bloch_hamiltonians, Wannier.Model,
     Wannier.OrbitalAction, Wannier.orbital_actions, Wannier.TargetRepresentation,

@@ -345,7 +345,9 @@ moments are restored.
 ```@autodocs
 Modules = [Wannier]
 Pages = [
-    "interpolation/types.jl",
+    "tightbinding/operator_laws.jl",
+    "tightbinding/real_space_domain.jl",
+    "tightbinding/tightbinding_model.jl",
     "io/w90/interpolation.jl",
     "io/w90/hr.jl",
     "io/w90/spn.jl",
@@ -354,8 +356,8 @@ Pages = [
     "interpolation/observables/band_energy.jl",
     "interpolation/observables/band_velocity.jl",
     "interpolation/observables/spin_expectation.jl",
-    "interpolation/operators/berry_connection.jl",
-    "interpolation/operators/orbital_magnetization.jl",
+    "tightbinding/operators/berry_connection.jl",
+    "tightbinding/operators/orbital_magnetization.jl",
     "interpolation/observables/berry_curvature.jl",
     "interpolation/observables/orbital_magnetization.jl",
     "interpolation/workflows/band_structure.jl",
@@ -374,7 +376,7 @@ Pages = ["interpolation/fermi_energy.jl"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages = ["interpolation/real_space.jl", "interpolation/symmetry.jl"]
+Pages = ["tightbinding/replica_selection.jl", "tightbinding/symmetry_closure.jl"]
 ```
 
 ## Migration status
