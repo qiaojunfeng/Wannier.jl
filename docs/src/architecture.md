@@ -36,6 +36,37 @@ A [`Problem`](@ref Wannier.Problem) is *ephemeral*. It bundles everything one op
 needs, is consumed by [`solve`](@ref Wannier.solve), and is discarded afterwards. It holds
 no solver options — those live on the solver object passed separately.
 
+## Source layout
+
+Each folder of `src/` holds one layer or subsystem, and `src/Wannier.jl`
+includes them in dependency order.
+
+| Folder | Holds |
+|:--|:--|
+| `utils/` | helpers without Wannier types: constants, printing, linear algebra, atomic neighbors |
+| `kpoints/` | kpoint lists, the k-space stencil and its neighbor tables |
+| `models/` | the data layer: `Model`, `SpinModel`, `SymmetricModel`, their sizes, gauges and disentanglement states |
+| `localization/` | the optimization layer: spread, layouts, workspaces, objectives, solvers, `localize`, parallel transport; `symmetric/` holds the evaluations, layouts and objectives of a `SymmetricModel` |
+| `symmetry/` | group theory and IBZ data, with no objective, layout or workspace: operations, the symmetry of the Wannier basis, orbital representations, gauge rotation, the `SymmetryConstraint`, the Schur basis and feasibility |
+| `tightbinding/` | `TightBindingModel`: operator laws, the real-space domain and its replica selection, construction from Bloch data or from hoppings, symmetry closure, and the way back to a `Model` |
+| `interpolation/` | evaluation of a `TightBindingModel` at arbitrary kpoints: Fourier kernel, planning, observables, workflows, Fermi energy |
+| `realspace/` | real-space grids and Wannier functions |
+| `io/` | wannier90 files (`w90/`) and volumetric formats (`volume/`) |
+| `band_topology/` | the types and stubs of the band-representation analysis, filled by the Crystalline extension |
+| `analytic_models/` | the `Wannier.AnalyticModels` submodule of ready-made models |
+| `tools/` | the `Wannier.Tools` submodule |
+
+`Datasets.jl` is the `Wannier.Datasets` submodule and `extensions.jl` holds the
+stubs of the package extensions.
+
+Tests mirror this tree: `test/<folder>/<file>.jl` tests
+`src/<folder>/<file>.jl`, so `runtests.jl test/symmetry/` runs the tests of
+`src/symmetry/`. Whole-workflow localization tests
+(`test/localization/max_localize.jl`, `disentangle.jl`, …) stay one file per
+workflow, end-to-end runs on the datasets live in `test/integration/`, and
+tests that need an extension sit with the code they exercise (`test/plot/`,
+`test/band_topology/`).
+
 ## Data layer
 
 ### Model storage layout
