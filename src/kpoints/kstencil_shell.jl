@@ -46,7 +46,7 @@ n_kpoints(shells::KSpaceStencilShells) = length(shells.kpoints)
 """number of b-vector shells"""
 n_shells(shells::KSpaceStencilShells) = length(shells.n_degens)
 n_bvectors(shells::KSpaceStencilShells) = sum(shells.n_degens)
-CrystalBase.reciprocal_lattice(shells::KSpaceStencilShells) = shells.recip_lattice
+reciprocal_lattice(shells::KSpaceStencilShells) = shells.recip_lattice
 
 """
     $(SIGNATURES)

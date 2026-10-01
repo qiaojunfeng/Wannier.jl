@@ -195,8 +195,8 @@ kgrid(sm::SymmetricModel) = kgrid(sm.constraint.neighbor_stars.kstencil)
 bweights(sm::SymmetricModel) = bweights(sm.constraint.neighbor_stars.kstencil)
 isentangled(sm::SymmetricModel) = n_bands(sm) > n_wannier(sm)
 isisolated(sm::SymmetricModel) = n_bands(sm) == n_wannier(sm)
-CrystalBase.real_lattice(sm::SymmetricModel) = sm.crystal.lattice
-CrystalBase.reciprocal_lattice(sm::SymmetricModel) =
+real_lattice(sm::SymmetricModel) = sm.crystal.lattice
+reciprocal_lattice(sm::SymmetricModel) =
     reciprocal_lattice(sm.constraint.neighbor_stars.kstencil)
 
 _same_system(up::SymmetricModel, dn::SymmetricModel) =

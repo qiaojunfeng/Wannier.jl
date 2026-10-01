@@ -213,13 +213,13 @@ function get_bvectors(kneighbors::KpointNeighbors; fractional::Bool = false)
 end
 
 n_bvectors(kstencil::KSpaceStencil) = length(kstencil.bvectors)
-CrystalBase.reciprocal_lattice(kstencil::KSpaceStencil) = kstencil.recip_lattice
-CrystalBase.real_lattice(kstencil::KSpaceStencil) = real_lattice(kstencil.recip_lattice)
+reciprocal_lattice(kstencil::KSpaceStencil) = kstencil.recip_lattice
+real_lattice(kstencil::KSpaceStencil) = real_lattice(kstencil.recip_lattice)
 
 n_kpoints(kneighbors::KpointNeighbors) = length(kneighbors.kpoints)
 n_bvectors(kneighbors::KpointNeighbors) = n_bvectors(kneighbors.kstencil)
-CrystalBase.reciprocal_lattice(kneighbors::KpointNeighbors) = reciprocal_lattice(kneighbors.kstencil)
-CrystalBase.real_lattice(kneighbors::KpointNeighbors) = real_lattice(kneighbors.kstencil)
+reciprocal_lattice(kneighbors::KpointNeighbors) = reciprocal_lattice(kneighbors.kstencil)
+real_lattice(kneighbors::KpointNeighbors) = real_lattice(kneighbors.kstencil)
 
 const HEADER_BVEC = "[bx, by, bz] (Å⁻¹)"
 const HEADER_NORM = "norm (Å⁻¹)"

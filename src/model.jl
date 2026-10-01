@@ -163,8 +163,8 @@ n_kpoints_fbz(model::Model) = n_kpoints(model)
 n_bvectors(model::Model) = n_bvectors(model.kneighbors)
 n_bands(model::Model) = size(model.gauges, 1)
 n_wannier(model::Model) = size(model.gauges, 2)
-CrystalBase.real_lattice(model::Model) = model.crystal.lattice
-CrystalBase.reciprocal_lattice(model::Model) = reciprocal_lattice(model.kneighbors)
+real_lattice(model::Model) = model.crystal.lattice
+reciprocal_lattice(model::Model) = reciprocal_lattice(model.kneighbors)
 
 """
     kpoints(::Model)
@@ -238,14 +238,13 @@ Read-only accessors every model-like wrapper forwards to its inner `Model`.
 A wrapper (`SpinModel`) forwards this whole list with one `@eval` loop, so the
 accessor surface of `Model` and its wrappers cannot drift apart. A
 [`SymmetricModel`](@ref) is not a wrapper: it defines these accessors for its
-IBZ data, except `kpb_k`/`kpb_G`. `real_lattice` / `reciprocal_lattice` are `CrystalBase` functions and
-are listed by their qualified names.
+IBZ data, except `kpb_k`/`kpb_G`.
 """
 const MODEL_ACCESSORS = (
     :n_atoms, :n_kpoints, :n_bvectors, :n_bands, :n_wannier,
     :kpoints, :kgrid, :kpb_k, :kpb_G, :bweights,
     :isentangled, :isisolated,
-    :(CrystalBase.real_lattice), :(CrystalBase.reciprocal_lattice),
+    :real_lattice, :reciprocal_lattice,
 )
 
 function Base.show(io::IO, ::MIME"text/plain", model::Model{T}) where {T}

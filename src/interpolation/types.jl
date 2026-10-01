@@ -425,8 +425,8 @@ end
 
 n_wannier(tb::TightBindingModel) = n_wannier(first(values(tb.operators)))
 n_Rvectors(tb::TightBindingModel) = length(tb.real_space)
-CrystalBase.real_lattice(tb::TightBindingModel) = tb.crystal.lattice
-CrystalBase.reciprocal_lattice(tb::TightBindingModel) = reciprocal_lattice(real_lattice(tb))
+real_lattice(tb::TightBindingModel) = tb.crystal.lattice
+reciprocal_lattice(tb::TightBindingModel) = reciprocal_lattice(real_lattice(tb))
 
 _parity_label(::Even) = "T-even"
 _parity_label(::Odd) = "T-odd"

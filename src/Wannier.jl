@@ -8,7 +8,7 @@ using DocStringExtensions
 using Reexport: @reexport
 
 @reexport using CrystalBase
-import CrystalBase: n_atoms, n_kpoints, kpoints
+import CrystalBase: n_atoms, n_kpoints, kpoints, real_lattice, reciprocal_lattice
 @reexport using WannierIO
 import WannierIO: n_bvectors, n_bands, n_wannier, n_Rvectors
 
