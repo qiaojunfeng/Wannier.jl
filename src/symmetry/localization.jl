@@ -24,15 +24,17 @@ export reconstruct_gauges, extract_ibz_gauges, project_covariant
 # are supported through explicit conjugation flags; 𝒦_x[A] below denotes
 # conj(A) if flag x is set.
 #
-# Key identities in code objects (A(g,k) is the nw×nw expansion matrix of
-# `rotate_gauge`, i.e. Uf = 𝒦_f[Ui · A(g₀(kf), ki)]):
+# Key identities in code objects. 𝓛_g(k) ≡ D̃(g⁻¹, k) is the nw×nw expansion
+# matrix of `_expansion_matrix(symmetry, g, k)` (SM Eq. (momentum_transport)),
+# with U(gk) = 𝒦_g[U(k) · 𝓛_g(k)]; in particular Uf = 𝒦_f[Ui · L] (SM Eq. (C2)):
 #   M^{(kf,bf)}  = phase · 𝒦_f[ M^{(ki,bi)} · 𝒦_bi[d(ĥ,kb)] ]     (F3)
 #   MU^{(kf,bf)} = phase · 𝒦_f[ MU_i · R ],   MU_i = M^{(ki,bi)} U(ki+bi)
 #   M̃^{(kf,bf)} = phase · 𝒦_f[ L† · M̃_i · R ],  M̃_i = U(ki)† MU_i
-# with L = A(g₀(kf), ki) and
-#   R = 𝒦_bi[ A(g₀(ki+bi), kb)† · 𝒦_h[ A(ĥ, kb)† · A(g₀(kf+bf), kb) ] ].
-# The R identity uses the covariance constraint
-#   U(ki) = d(ĥ,ki) · 𝒦_h[ U(ki) · A(ĥ, ki) ]   ∀ ĥ ∈ G_{ki},
+# with the expansion matrix L = 𝓛(kf) = 𝓛_{g₀(kf)}(ki) and the composite one
+#   R = 𝒦_bi[ 𝓛(ki+bi)† · 𝒦_h[ 𝓛_ĥ(kb)† · 𝓛(kf+bf) ] ]       (SM Eq. (Rdef)),
+# where 𝓛(ki+bi) = 𝓛_{g₀(ki+bi)}(kb) and 𝓛(kf+bf) = 𝓛_{g₀(kf+bf)}(kb).
+# The R identity uses the covariance constraint (SM Eq. (C1))
+#   U(ki) = d(ĥ,ki) · 𝒦_h[ U(ki) · 𝓛_ĥ(ki) ]   ∀ ĥ ∈ G_{ki},
 # whose group average is exactly `project_covariant!`.
 # -----------------------------------------------------------------------------
 
@@ -120,9 +122,10 @@ averages it applies ([`project_covariant!`](@ref)).
 $(FIELDS)
 """
 struct CovarianceProjector{T <: Real}
-    """per IBZ kpoint: `(d̂(ĥ), A(ĥ, ki), trev(ĥ))` for ĥ ∈ G_ki, with d̂ the
-    little-group matrix masked on symmetry-broken bands. Stored sparse: d̂ is
-    block-diagonal over degenerate multiplets and A is block monomial, so the
+    """per IBZ kpoint: `(d̂(ĥ), 𝓛_ĥ(ki), trev(ĥ))` for ĥ ∈ G_ki, with d̂ the
+    little-group matrix masked on symmetry-broken bands and 𝓛_ĥ(ki) = D̃(ĥ⁻¹, ki)
+    the expansion matrix of ĥ. Stored sparse: d̂ is block-diagonal over
+    degenerate multiplets and 𝓛 is block monomial, so the
     group average costs O(nnz) instead of dense GEMMs."""
     entries::Vector{Vector{Tuple{SparseMatrixCSC{Complex{T}, Int}, SparseMatrixCSC{Complex{T}, Int}, Bool}}}
 
@@ -375,8 +378,8 @@ function SymmetryConstraint(
             ih = ikisym2ih[iki][isym]
             isnothing(ih) && continue
             d = Matrix{CT}(littlegroup_reps[ih].d)
-            A = _expansion_matrix(wannier_symmetry, isym, kpts_ibz[iki])
-            push!(entries, (d, A, op.time_reversal))
+            L = _expansion_matrix(wannier_symmetry, isym, kpts_ibz[iki])
+            push!(entries, (d, L, op.time_reversal))
             push!(littlegroup_ops[iki], isym)
         end
         littlegroup_d[iki] = [droptol!(sparse(d), 1.0e-12) for (d, _, _) in entries]
@@ -415,7 +418,7 @@ function SymmetryConstraint(
             V = _invariant_subspace(entries, idx)
             isnothing(V) || push!(subspaces, (collect(idx), V))
         end
-        projector[iki] = map(entries) do (d, A, trev)
+        projector[iki] = map(entries) do (d, L, trev)
             dm = copy(d)
             dm[.!ok, :] .= 0
             dm[:, .!ok] .= 0
@@ -425,7 +428,7 @@ function SymmetryConstraint(
             end
             # entries below the data noise floor of the representation
             # matrices are dropped; they only add cost, not accuracy
-            (droptol!(sparse(dm), 1.0e-8), droptol!(sparse(A), 1.0e-8), trev)
+            (droptol!(sparse(dm), 1.0e-8), droptol!(sparse(L), 1.0e-8), trev)
         end
         covariant_bands[iki] = ok
         covariant_subspaces[iki] = subspaces
@@ -499,12 +502,13 @@ function SymmetryConstraint(
                 θ2 = -θ2
             end
 
-            # composite expansion matrix R = 𝒦_bi[ Aib† · 𝒦_h[ A_h† · A_bf ] ]
-            A_h = _expansion_matrix(wannier_symmetry, isym_h, kb)
-            A_bi = _expansion_matrix(wannier_symmetry, isym_kbi, kb)
-            A_bf = _expansion_matrix(wannier_symmetry, isym_kbf, kb)
-            inner = _kconj(A_h' * A_bf, symops[isym_h].time_reversal)
-            R = _kconj(A_bi' * inner, symops[isym_kbi].time_reversal)
+            # composite expansion matrix R = 𝒦_bi[ L_bi† · 𝒦_h[ L_h† · L_bf ] ]
+            # (SM Eq. (Rdef)): L_bi = 𝓛(ki+bi), L_h = 𝓛_ĥ(kb), L_bf = 𝓛(kf+bf)
+            L_h = _expansion_matrix(wannier_symmetry, isym_h, kb)
+            L_bi = _expansion_matrix(wannier_symmetry, isym_kbi, kb)
+            L_bf = _expansion_matrix(wannier_symmetry, isym_kbf, kb)
+            inner = _kconj(L_h' * L_bf, symops[isym_h].time_reversal)
+            R = _kconj(L_bi' * inner, symops[isym_kbi].time_reversal)
 
             ibi_of[ibf, ikf] = ibi
             Rmat[ibf, ikf] = droptol!(sparse(R), 1.0e-12)
@@ -519,7 +523,7 @@ function SymmetryConstraint(
             # pass-0 tables (fill once per (ibi, iki); star members agree)
             if ikb[ibi, iki] == 0
                 ikb[ibi, iki] = ikbi_ibz
-                Aib[ibi, iki] = A_bi
+                Aib[ibi, iki] = L_bi
                 trev_kb[ibi, iki] = symops[isym_kbi].time_reversal
                 ikpb_fbz[ibi, iki] = ikbi_fbz
             end
@@ -628,7 +632,7 @@ end
     $(SIGNATURES)
 
 One group average of the little-group action,
-`𝒜[U](ki) = (1/N_h) Σ_ĥ d(ĥ) 𝒦_h[U(ki) A(ĥ, ki)]`. For exact
+`𝒜[U](ki) = (1/N_h) Σ_ĥ d(ĥ) 𝒦_h[U(ki) 𝓛_ĥ(ki)]`. For exact
 representation matrices on the masked (covariant) band space it is the
 orthogonal projector onto the covariant gauges, self-adjoint w.r.t. the real
 inner product `Re tr(X†Y)`. With representation noise of size ε it is
@@ -639,15 +643,15 @@ approximate it to O(mε) — see [`project_covariant!`](@ref).
 function _group_average_entries!(U_ibz, projector, nk_ibz)
     nb, nw = size(U_ibz, 1), size(U_ibz, 2)
     Uk = similar(U_ibz, nb, nw)
-    UA = similar(U_ibz, nb, nw)
+    UL = similar(U_ibz, nb, nw)
     acc = similar(U_ibz, nb, nw)
     for iki in 1:nk_ibz
         Uk .= view(U_ibz, :, :, iki)
         fill!(acc, 0)
-        for (d, A, trev) in projector[iki]
-            mul!(UA, Uk, A)
-            trev && (UA .= conj.(UA))
-            mul!(acc, d, UA, true, true)
+        for (d, L, trev) in projector[iki]
+            mul!(UL, Uk, L)
+            trev && (UL .= conj.(UL))
+            mul!(acc, d, UL, true, true)
         end
         view(U_ibz, :, :, iki) .= acc ./ length(projector[iki])
     end
@@ -658,7 +662,7 @@ end
     $(SIGNATURES)
 
 One little-group average of an IBZ gauge,
-`U(ki) ← (1/|G_ki|) Σ_g d(g) 𝒦_g[U(ki) A(g)]` over the entries of
+`U(ki) ← (1/|G_ki|) Σ_g d(g) 𝒦_g[U(ki) 𝓛_g(ki)]` over the entries of
 `sc.projector.entries`. Overwrites `U_ibz`; [`project_covariant!`](@ref) applies it a
 fixed number of times.
 """
@@ -1520,7 +1524,7 @@ end
 # Schur (per-irrep block) parametrization — "Phase B" of the design doc.
 #
 # At each IBZ kpoint the unitary little subgroup acts on the (unmasked) band
-# space by d̂(ĥ) and on the orbital space by W(ĥ) = A(ĥ)†. Simultaneous
+# space by d̂(ĥ) and on the orbital space by W(ĥ) = 𝓛_ĥ(ki)† = D̃(ĥ, ki). Simultaneous
 # block diagonalization (via eigenspaces of a generic commutant element)
 # splits both into irrep copies; aligning every copy to a per-class reference
 # irrep turns the covariance constraint into Schur block form
@@ -2017,7 +2021,7 @@ function _schur_classes(
     entries = sc.projector.entries[iki]
     uidx = findall(e -> !e[3], entries)
 
-    # orbital representation W(ĥ) = A(ĥ)†
+    # orbital representation W(ĥ) = 𝓛_ĥ(ki)† = D̃(ĥ, ki)
     Wo = [Matrix(entries[i][2])' for i in uidx]
     db = [Matrix(entries[i][1]) for i in uidx]
 
