@@ -57,18 +57,18 @@
     end
 
     function make_symmetry(
-            real_space_matrices,
+            direct_matrices,
             representations;
-            antiunitary = falses(length(real_space_matrices)),
+            antiunitary = falses(length(direct_matrices)),
             inverses,
         )
         identity_spin = Matrix{ComplexF64}(I, 2, 2)
-        operations = map(eachindex(real_space_matrices)) do index
-            real_space_matrix = Wannier.Mat3{Int}(real_space_matrices[index])
-            reciprocal_matrix = Wannier.Mat3{Int}(transpose(inv(real_space_matrix)))
+        operations = map(eachindex(direct_matrices)) do index
+            direct_matrix = Wannier.Mat3{Int}(direct_matrices[index])
+            reciprocal_matrix = Wannier.Mat3{Int}(transpose(inv(direct_matrix)))
             WannierIO.SymOp(
                 "synthetic symmetry $index",
-                real_space_matrix,
+                direct_matrix,
                 Vec3(0.0, 0.0, 0.0),
                 reciprocal_matrix,
                 antiunitary[index],
@@ -122,7 +122,7 @@
     )
     graphene_like_model = synthetic_model(hexagonal_lattice, (3, 3, 1))
     graphene_like_interpolation = TightBindingModel(
-        graphene_like_model; real_space = WignerSeitz(), symmetry = d3
+        graphene_like_model; Rspace_scheme = WignerSeitz(), symmetry = d3
     )
     k_corner = Vec3(2 / 3, 1 / 3, 0.0)
     @test all(
@@ -151,7 +151,7 @@
     )
     spinful_model = synthetic_model(Wannier.Mat3{Float64}(I), (3, 3, 3))
     spinful_interpolation = TightBindingModel(
-        spinful_model; real_space = WignerSeitz(), symmetry = kramers_symmetry
+        spinful_model; Rspace_scheme = WignerSeitz(), symmetry = kramers_symmetry
     )
     time_reversal_invariant_momenta = [
         Vec3(i / 2, j / 2, k / 2) for k in 0:1 for j in 0:1 for i in 0:1

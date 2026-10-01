@@ -171,7 +171,7 @@ function read_realspace_wf(
 
     # to fractional coordinates
     Xg, Yg, Zg = ndgrid(X ./ n_gx, Y ./ n_gy, Z ./ n_gz)
-    rgrid = RGrid(lattice, Xg, Yg, Zg)
+    rgrid = RealSpaceGrid(lattice, Xg, Yg, Zg)
 
     X, Y, Z = cartesianize_xyz(rgrid)
 
@@ -216,8 +216,8 @@ end
 
 Read `UNK` files, rotate gauge, and generate real space WFs.
 
-This is a more user-friendly version, which returns a tuple of `(RGrid, W)`,
-where `RGrid` is the grid on which `W` is defined, and `W` is volumetric data for WFs.
+This is a more user-friendly version, which returns a tuple of `(RealSpaceGrid, W)`,
+where `RealSpaceGrid` is the grid on which `W` is defined, and `W` is volumetric data for WFs.
 
 # Arguments
 - `lattice`: each column is a lattice vector
@@ -232,7 +232,7 @@ function read_realspace_wf(
         R::AbstractVector{Int} = [0, 0, 0],
     ) where {T <: Real}
     X, Y, Z, W = read_realspace_wf(U, kpoints, lattice, n_supercells, unkdir; R = R)
-    rgrid = RGrid(lattice, X, Y, Z)
+    rgrid = RealSpaceGrid(lattice, X, Y, Z)
     return rgrid, W
 end
 
@@ -242,8 +242,8 @@ end
 Read `UNK` files, rotate gauge, and generate real space WFs.
 
 This is a most user-friendly version, use `lattice`, `U` and `kpoints` from `model`
-and returns a tuple of `(RGrid, W)`,
-where `RGrid` is the grid on which `W` is defined, and `W` is volumetric data for WFs.
+and returns a tuple of `(RealSpaceGrid, W)`,
+where `RealSpaceGrid` is the grid on which `W` is defined, and `W` is volumetric data for WFs.
 
 # Arguments
 - `model`: a `Model`
@@ -265,8 +265,8 @@ end
 Read `UNK` files, rotate gauge, and generate real space WFs.
 
 This is a most user-friendly version, use `lattice`, `U` and `kpoints` from `model`
-and returns a tuple of `(RGrid, W)`,
-where `RGrid` is the grid on which `W` is defined, and `W` is volumetric data for WFs.
+and returns a tuple of `(RealSpaceGrid, W)`,
+where `RealSpaceGrid` is the grid on which `W` is defined, and `W` is volumetric data for WFs.
 
 # Arguments
 - `model`: a `Model`

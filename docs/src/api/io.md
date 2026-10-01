@@ -9,7 +9,7 @@ The reading and writing functions are implemented in the
 package. However, here are also some convenience functions which
 wrap the corresponding functions in `WannierIO.jl`, to utilize the
 `struct`s defined in `Wannier90.jl`, e.g. [`KpointNeighbors`](@ref),
-[`RGrid`](@ref), etc.
+[`RealSpaceGrid`](@ref), etc.
 
 !!! tip
 
@@ -84,7 +84,6 @@ Pages   = ["io/truncate.jl"]
 Modules = [Wannier]
 Pages   = [
     "io/volume/xsf.jl",
-    "io/volume/bxsf.jl",
     "io/volume/cube.jl",
 ]
 ```

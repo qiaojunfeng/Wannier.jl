@@ -9,9 +9,9 @@ module BenchInterpolationConstruction
     model = read_w90(dataset"Si2_valence/Si2_valence")
 
     SUITE["Wigner-Seitz"] =
-        @benchmarkable InterpolationModel($model; real_space = WignerSeitz())
+        @benchmarkable InterpolationModel($model; Rspace_scheme = WignerSeitz())
     SUITE["minimum distance"] =
-        @benchmarkable InterpolationModel($model; real_space = MinimumDistance())
+        @benchmarkable InterpolationModel($model; Rspace_scheme = MinimumDistance())
 
 end  # module
 

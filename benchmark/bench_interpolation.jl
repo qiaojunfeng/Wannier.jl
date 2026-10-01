@@ -9,8 +9,8 @@ module BenchInterpolation
     model = read_w90(dataset"Si2_valence/Si2_valence")
     kpoints = Wannier.kpoints(model)
 
-    wigner_seitz_model = InterpolationModel(model; real_space = WignerSeitz())
-    minimum_distance_model = InterpolationModel(model; real_space = MinimumDistance())
+    wigner_seitz_model = InterpolationModel(model; Rspace_scheme = WignerSeitz())
+    minimum_distance_model = InterpolationModel(model; Rspace_scheme = MinimumDistance())
 
     # Warm up the complete public path before BenchmarkTools measures it.
     interpolate(wigner_seitz_model, BandEnergy(), kpoints)
@@ -57,19 +57,19 @@ module BenchInterpolation
     stage_eigenvalues = view(stage_workspace.eigenvalues, :, stage_indices)
     stage_eigenvectors = view(stage_workspace.eigenvectors, :, :, stage_indices)
     Wannier._fourier_phase_block!(
-        stage_phase, minimum_distance_model.real_space, kpoints
+        stage_phase, minimum_distance_model.Rspace, kpoints
     )
-    Wannier._evaluate_real_space_operator!(
+    Wannier._evaluate_wannier_operator!(
         stage_hamiltonian,
         minimum_distance_model.operators.hamiltonian,
         stage_phase,
     )
 
     SUITE["band-energy stages"]["phase"] = @benchmarkable Wannier._fourier_phase_block!(
-        $stage_phase, $(minimum_distance_model.real_space), $kpoints
+        $stage_phase, $(minimum_distance_model.Rspace), $kpoints
     )
     SUITE["band-energy stages"]["Hamiltonian Fourier sum"] =
-        @benchmarkable Wannier._evaluate_real_space_operator!(
+        @benchmarkable Wannier._evaluate_wannier_operator!(
         $stage_hamiltonian,
         $(minimum_distance_model.operators.hamiltonian),
         $stage_phase,

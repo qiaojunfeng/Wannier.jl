@@ -70,9 +70,9 @@
     # frozen states survive in the SAWF subspace, through the gauge and through
     # the interpolation models built from it
     @test Wannier.frozen_eigenvalue_residual(model, U_fbz) < 1.0e-8
-    tb_raw = TightBindingModel(model, U_fbz; real_space = WignerSeitz())
+    tb_raw = TightBindingModel(model, U_fbz; Rspace_scheme = WignerSeitz())
     @test Wannier.frozen_eigenvalue_residual(model, tb_raw) < 1.0e-8
-    tb_closed = TightBindingModel(sm, U_ibz; real_space = WignerSeitz(), atol = 1.0e-3)
+    tb_closed = TightBindingModel(sm, U_ibz; Rspace_scheme = WignerSeitz(), atol = 1.0e-3)
     @test Wannier.frozen_eigenvalue_residual(model, tb_closed) < 1.0e-2
     @test_throws DimensionMismatch Wannier.frozen_eigenvalue_residual(model, U_ibz)
     # a random gauge does not keep the frozen states

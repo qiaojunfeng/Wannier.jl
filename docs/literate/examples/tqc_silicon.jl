@@ -192,9 +192,9 @@ inv_lattice = inv(real_lattice(sm10))
 [round.(inv_lattice * r; digits = 8) for r in results[(10, "16c")].sp.r]
 
 #=
-## Real-space hopping decay
+## R-space hopping decay
 
-The symmetrized real-space Hamiltonian on the ``9^3`` mesh makes the
+The symmetrized R-space Hamiltonian on the ``9^3`` mesh makes the
 difference between a converged and an obstructed target explicit. The
 largest hopping per distance shell decays faster for `16c` than for `16d`
 (whose Hamiltonian comes from the stopped gauge): at 20–25 Å it is about
@@ -206,7 +206,7 @@ for target in ("16c", "16d")
     r = results[(9, target)]
     tb = TightBindingModel(r.sm, r.U_ibz; centers = :target)
     H = tb.operators.hamiltonian.coefficients
-    R = norm.(tb.real_space.cartesian_vectors)
+    R = norm.(tb.Rspace.cartesian_vectors)
     for (lo, hi) in ((0, 5), (5, 10), (10, 15), (15, 20), (20, 25))
         idx = findall(x -> lo <= x < hi, R)
         isempty(idx) && continue
@@ -293,6 +293,6 @@ fig
 - A target whose induced band representation differs from the bands at a
   maximal k-point is rejected there, provided the mesh samples that point.
 - On meshes that miss the decisive point the pointwise test passes, but the
-  constrained spread grows with refinement and the real-space Hamiltonian
+  constrained spread grows with refinement and the R-space Hamiltonian
   decays slowly: the mesh-refinement test catches what the eigenvalues cannot.
 =#

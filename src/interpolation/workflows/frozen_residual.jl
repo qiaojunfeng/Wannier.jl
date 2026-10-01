@@ -15,7 +15,7 @@ With a [`TightBindingModel`](@ref) instead of a gauge, the projected
 Hamiltonian is replaced by the model's interpolated band energies at the
 kpoints of `model`. For a model built from the same gauge without symmetry
 closure this reproduces the gauge value up to Fourier round-off; with
-closure, it measures how much the real-space symmetrization moved the frozen
+closure, it measures how much the R-space symmetrization moved the frozen
 eigenvalues.
 """
 function frozen_eigenvalue_residual(model::Model, U::AbstractArray{<:Complex, 3})

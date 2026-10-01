@@ -232,7 +232,7 @@ Here we draw a slice through the plane of the Mo atoms. Read the WF back and
 convert the fractional grid to Cartesian coordinates,
 =#
 xsf = read_xsf("wjl_00001.xsf");
-X, Y, Z = Wannier.cartesianize_xyz(RGrid(xsf));
+X, Y, Z = Wannier.cartesianize_xyz(RealSpaceGrid(xsf));
 iMo = findfirst(==("42"), xsf.atoms)  # Mo, atomic number 42
 z_Mo = xsf.atom_positions[iMo][3]
 iz = argmin(abs.(Z[1, 1, :] .- z_Mo))
@@ -243,7 +243,7 @@ w_max = maximum(abs, w)
 a1, a2 = xsf.primvec[:, 1], xsf.primvec[:, 2]
 atoms = [xsf.atom_positions[iMo] + i * a1 + j * a2 for i in -3:3 for j in -3:3]
 ## keep the atoms inside the (parallelogram) grid, using fractional coordinates
-g = RGrid(xsf)
+g = RealSpaceGrid(xsf)
 filter!(atoms) do pos
     f = g.basis \ pos
     return minimum(g.X) <= f[1] <= maximum(g.X) && minimum(g.Y) <= f[2] <= maximum(g.Y)

@@ -1,19 +1,28 @@
 export TightBindingModel
 
-# `TightBindingModel`: persistent real-space operators on one common domain,
+# `TightBindingModel`: persistent Wannier operators on one common R-space domain,
 # in a Wannier basis. It is built from Bloch data (`construction.jl`), from
 # hoppings (`hoppings.jl`) or read from w90 files (`io/w90/`).
+#
+# A lattice-periodic operator Ô has two representations: `BlochOperator` is
+# O(k) on k-space, `WannierOperator` is O(R) = ⟨0m|Ô|Rn⟩ on an `RSpaceDomain`
+# (docs/src/theory/fourier.md, "Dual spaces"). "Wannier" names the basis, not
+# the gauge: an O(k) in the Wannier gauge is still a `BlochOperator`.
 
 """
-    RealSpaceOperator(coefficients, law, real_space; hermitian)
+    WannierOperator(coefficients, law, Rspace; hermitian)
 
-A primitive Wannier-basis operator on a [`RealSpaceDomain`](@ref). Coefficients
-use the layout `n_wannier × n_wannier × component_shape... × n_Rvectors`.
+A primitive operator in the Wannier basis, ``O_{mn}(\\mathbf{R}) = ⟨0m|Ô|\\mathbf{R}n⟩``,
+on an [`RSpaceDomain`](@ref): the R-space representation of a lattice-periodic
+operator whose k-space representation is a [`BlochOperator`](@ref).
+"Wannier" names the basis, not the gauge: an operator sampled at k in the
+Wannier gauge is still a `BlochOperator`. Coefficients use the layout
+`n_wannier × n_wannier × component_shape... × n_Rvectors`.
 
 # Fields
 $(FIELDS)
 """
-struct RealSpaceOperator{A <: AbstractArray, L <: OperatorLaw}
+struct WannierOperator{A <: AbstractArray, L <: OperatorLaw}
     """complex coefficients,
     `n_wannier × n_wannier × component_shape... × n_Rvectors`"""
     coefficients::A
@@ -24,7 +33,7 @@ struct RealSpaceOperator{A <: AbstractArray, L <: OperatorLaw}
     """whether the operator is Hermitian"""
     hermitian::Bool
 
-    function RealSpaceOperator(
+    function WannierOperator(
             coefficients::A,
             law::L,
             hermitian::Bool,
@@ -34,19 +43,19 @@ struct RealSpaceOperator{A <: AbstractArray, L <: OperatorLaw}
     end
 end
 
-function RealSpaceOperator(
+function WannierOperator(
         coefficients::AbstractArray{<:Number},
         law::OperatorLaw,
-        real_space::RealSpaceDomain,
+        Rspace::RSpaceDomain,
         ;
         hermitian::Bool,
     )
     ndims(coefficients) >= 3 ||
-        throw(ArgumentError("real-space coefficients must have at least three dimensions"))
+        throw(ArgumentError("Wannier-operator coefficients must have at least three dimensions"))
     size(coefficients, 1) == size(coefficients, 2) ||
         throw(ArgumentError("the two Wannier matrix dimensions must be equal"))
-    size(coefficients, ndims(coefficients)) == length(real_space) ||
-        throw(ArgumentError("the final coefficient axis must match the real-space domain"))
+    size(coefficients, ndims(coefficients)) == length(Rspace) ||
+        throw(ArgumentError("the final coefficient axis must match the R-space domain"))
 
     actual_shape = Tuple(size(coefficients)[3:(end - 1)])
     expected_shape = component_shape(law)
@@ -60,12 +69,12 @@ function RealSpaceOperator(
     else
         complex.(coefficients)
     end
-    return RealSpaceOperator(stored_coefficients, law, hermitian, Val(:validated))
+    return WannierOperator(stored_coefficients, law, hermitian, Val(:validated))
 end
 
-component_shape(operator::RealSpaceOperator) = Tuple(size(operator.coefficients)[3:(end - 1)])
-n_wannier(operator::RealSpaceOperator) = size(operator.coefficients, 1)
-n_Rvectors(operator::RealSpaceOperator) = size(operator.coefficients, ndims(operator.coefficients))
+component_shape(operator::WannierOperator) = Tuple(size(operator.coefficients)[3:(end - 1)])
+n_wannier(operator::WannierOperator) = size(operator.coefficients, 1)
+n_Rvectors(operator::WannierOperator) = size(operator.coefficients, ndims(operator.coefficients))
 
 """
 The Wannier functions spanning the basis of a [`TightBindingModel`](@ref),
@@ -80,29 +89,29 @@ struct WannierBasis{T <: Real}
 end
 
 """
-    TightBindingModel(model; operators = (;), real_space = MinimumDistance(),
+    TightBindingModel(model; operators = (;), Rspace_scheme = MinimumDistance(),
                        symmetry = nothing)
 
-A persistent set of primitive real-space operators ready for Wannier
-interpolation. All operators share `real_space`, so one Fourier phase block can
-be reused throughout a calculation. Supplying a [`WannierSymmetry`](@ref)
-closes and projects the operators in real space during construction, after
+A persistent set of primitive Wannier operators ready for Wannier
+interpolation. All operators share the R-space domain `Rspace`, so one Fourier
+phase block can be reused throughout a calculation. Supplying a [`WannierSymmetry`](@ref)
+closes and projects the operators in R-space during construction, after
 which ordinary Fourier evaluation is covariant at arbitrary k points.
 
 # Fields
 $(FIELDS)
 """
 struct TightBindingModel{C, B, D, O <: NamedTuple, S}
-    """the crystal structure, whose `lattice` is the real-space lattice"""
+    """the crystal structure, whose `lattice` is the direct lattice"""
     crystal::C
 
     """the Wannier basis, a [`WannierBasis`](@ref) of the Wannier centers"""
     basis::B
 
-    """the [`RealSpaceDomain`](@ref) shared by all operators"""
-    real_space::D
+    """the [`RSpaceDomain`](@ref) shared by all operators"""
+    Rspace::D
 
-    """named tuple of the primitive [`RealSpaceOperator`](@ref)s, e.g.
+    """named tuple of the primitive [`WannierOperator`](@ref)s, e.g.
     `:hamiltonian`, all of the same Wannier dimension"""
     operators::O
 
@@ -113,33 +122,33 @@ struct TightBindingModel{C, B, D, O <: NamedTuple, S}
     function TightBindingModel(
             crystal::C,
             basis::B,
-            real_space::D,
+            Rspace::D,
             operators::O,
             symmetry::S,
             ::Val{:validated},
         ) where {C, B, D, O <: NamedTuple, S}
-        return new{C, B, D, O, S}(crystal, basis, real_space, operators, symmetry)
+        return new{C, B, D, O, S}(crystal, basis, Rspace, operators, symmetry)
     end
 end
 
 function TightBindingModel(
         crystal,
         basis,
-        real_space::RealSpaceDomain,
+        Rspace::RSpaceDomain,
         operators::NamedTuple,
         symmetry,
     )
     isempty(operators) && throw(ArgumentError("an interpolation model needs an operator"))
-    all(operator -> operator isa RealSpaceOperator, values(operators)) ||
-        throw(ArgumentError("all interpolation-model operators must be RealSpaceOperator values"))
+    all(operator -> operator isa WannierOperator, values(operators)) ||
+        throw(ArgumentError("all interpolation-model operators must be WannierOperator values"))
 
     first_operator = first(values(operators))
     nwann = n_wannier(first_operator)
     for (name, operator) in pairs(operators)
         n_wannier(operator) == nwann ||
             throw(ArgumentError("operator :$name has a different Wannier dimension"))
-        n_Rvectors(operator) == length(real_space) ||
-            throw(ArgumentError("operator :$name does not use the common real-space domain"))
+        n_Rvectors(operator) == length(Rspace) ||
+            throw(ArgumentError("operator :$name does not use the common R-space domain"))
     end
     if !isnothing(symmetry)
         symmetry isa WannierSymmetry ||
@@ -160,12 +169,12 @@ function TightBindingModel(
         end
     end
     return TightBindingModel(
-        crystal, basis, real_space, operators, symmetry, Val(:validated)
+        crystal, basis, Rspace, operators, symmetry, Val(:validated)
     )
 end
 
 n_wannier(tb::TightBindingModel) = n_wannier(first(values(tb.operators)))
-n_Rvectors(tb::TightBindingModel) = length(tb.real_space)
+n_Rvectors(tb::TightBindingModel) = length(tb.Rspace)
 real_lattice(tb::TightBindingModel) = tb.crystal.lattice
 reciprocal_lattice(tb::TightBindingModel) = reciprocal_lattice(real_lattice(tb))
 

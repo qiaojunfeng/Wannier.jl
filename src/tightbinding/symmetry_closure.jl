@@ -1,11 +1,11 @@
-function _real_space_dictionary(
+function _wannier_operator_dictionary(
         coefficients::AbstractArray,
         vectors::AbstractVector,
     )
     ndims(coefficients) >= 3 ||
-        throw(ArgumentError("real-space operator coefficients need two matrix axes"))
+        throw(ArgumentError("Wannier-operator coefficients need two matrix axes"))
     size(coefficients, ndims(coefficients)) == length(vectors) ||
-        throw(DimensionMismatch("coefficient and real-space-vector counts differ"))
+        throw(DimensionMismatch("coefficient and R-vector counts differ"))
     number_wannier = size(coefficients, 1)
     number_components = prod(size(coefficients)[3:(end - 1)]; init = 1)
     packed = reshape(
@@ -17,14 +17,14 @@ function _real_space_dictionary(
     )
 end
 
-function _zero_real_space_matrix(realization::AbstractDict)
+function _zero_wannier_matrix(realization::AbstractDict)
     first_matrix = first(values(realization))
     return zeros(eltype(first_matrix), size(first_matrix))
 end
 
-function _hermitian_real_space_projection(realization::AbstractDict)
+function _hermitian_wannier_projection(realization::AbstractDict)
     vectors = union(collect(keys(realization)), [-vector for vector in keys(realization)])
-    zero_matrix = _zero_real_space_matrix(realization)
+    zero_matrix = _zero_wannier_matrix(realization)
     projected = empty(realization)
     for vector in vectors
         forward = get(realization, vector, zero_matrix)
@@ -59,7 +59,7 @@ function _shift_position_center!(
     )
     origin = Vec3(0, 0, 0)
     origin_matrix = get!(realization, origin) do
-        _zero_real_space_matrix(realization)
+        _zero_wannier_matrix(realization)
     end
     cartesian_centers = map(center -> lattice * center, symmetry.centers)
     for band_index in eachindex(cartesian_centers), component_index in 1:3
@@ -75,7 +75,7 @@ function _close_centered_position(
         symmetry::WannierSymmetry,
         lattice::AbstractMatrix,
     )
-    realization = _real_space_dictionary(coefficients, vectors)
+    realization = _wannier_operator_dictionary(coefficients, vectors)
     _shift_position_center!(realization, symmetry, lattice, -1)
     projected = _close_homogeneous_realization(
         realization,
@@ -95,9 +95,9 @@ function _close_homogeneous_realization(
         symmetry::WannierSymmetry,
         lattice::AbstractMatrix,
     )
-    hermitian && (realization = _hermitian_real_space_projection(realization))
-    projected = _symmetry_project_real_space(realization, law, symmetry, lattice)
-    hermitian && (projected = _hermitian_real_space_projection(projected))
+    hermitian && (realization = _hermitian_wannier_projection(realization))
+    projected = _symmetry_project_wannier(realization, law, symmetry, lattice)
+    hermitian && (projected = _hermitian_wannier_projection(projected))
     return projected
 end
 
@@ -155,7 +155,7 @@ function _component_representation(
     return representation
 end
 
-function _symmetry_project_real_space(
+function _symmetry_project_wannier(
         realization::AbstractDict,
         law::OperatorLaw,
         symmetry::WannierSymmetry,
@@ -211,7 +211,7 @@ function _symmetry_project_real_space(
     return projected
 end
 
-function _close_real_space_operator(
+function _close_wannier_operator(
         vectors::AbstractVector,
         description,
         coefficients::AbstractArray,
@@ -232,7 +232,7 @@ function _close_real_space_operator(
         DimensionMismatch("operator and Wannier symmetry have different basis sizes"),
     )
 
-    realization = _real_space_dictionary(coefficients, vectors)
+    realization = _wannier_operator_dictionary(coefficients, vectors)
     return _close_homogeneous_realization(
         realization,
         description.law,
@@ -258,8 +258,8 @@ function _center_hamiltonian_position(
         lattice::AbstractMatrix,
     )
     cartesian_centers = map(center -> lattice * center, symmetry.centers)
-    zero_hamiltonian = _zero_real_space_matrix(hamiltonian)
-    zero_position = _zero_real_space_matrix(hamiltonian_position)
+    zero_hamiltonian = _zero_wannier_matrix(hamiltonian)
+    zero_position = _zero_wannier_matrix(hamiltonian_position)
     centered = empty(hamiltonian_position)
     for vector in _realization_vector_union(hamiltonian, hamiltonian_position)
         hamiltonian_matrix = get(hamiltonian, vector, zero_hamiltonian)
@@ -282,8 +282,8 @@ function _restore_hamiltonian_position(
         lattice::AbstractMatrix,
     )
     cartesian_centers = map(center -> lattice * center, symmetry.centers)
-    zero_hamiltonian = _zero_real_space_matrix(hamiltonian)
-    zero_position = _zero_real_space_matrix(centered_position)
+    zero_hamiltonian = _zero_wannier_matrix(hamiltonian)
+    zero_position = _zero_wannier_matrix(centered_position)
     restored = empty(centered_position)
     for vector in _realization_vector_union(hamiltonian, centered_position)
         hamiltonian_matrix = get(hamiltonian, vector, zero_hamiltonian)
@@ -310,9 +310,9 @@ function _center_position_hamiltonian_position(
         lattice::AbstractMatrix,
     )
     cartesian_centers = map(center -> lattice * center, symmetry.centers)
-    zero_hamiltonian = _zero_real_space_matrix(hamiltonian)
-    zero_position = _zero_real_space_matrix(hamiltonian_position)
-    zero_second_moment = _zero_real_space_matrix(position_hamiltonian_position)
+    zero_hamiltonian = _zero_wannier_matrix(hamiltonian)
+    zero_position = _zero_wannier_matrix(hamiltonian_position)
+    zero_second_moment = _zero_wannier_matrix(position_hamiltonian_position)
     centered = empty(position_hamiltonian_position)
     vectors = _realization_vector_union(
         hamiltonian,
@@ -362,9 +362,9 @@ function _restore_position_hamiltonian_position(
         lattice::AbstractMatrix,
     )
     cartesian_centers = map(center -> lattice * center, symmetry.centers)
-    zero_hamiltonian = _zero_real_space_matrix(hamiltonian)
-    zero_position = _zero_real_space_matrix(centered_hamiltonian_position)
-    zero_second_moment = _zero_real_space_matrix(centered_second_moment)
+    zero_hamiltonian = _zero_wannier_matrix(hamiltonian)
+    zero_position = _zero_wannier_matrix(centered_hamiltonian_position)
+    zero_second_moment = _zero_wannier_matrix(centered_second_moment)
     restored = empty(centered_second_moment)
     vectors = _realization_vector_union(
         hamiltonian,
@@ -410,7 +410,7 @@ end
 
 function _second_moment_hermitian_projection(realization::AbstractDict)
     vectors = _realization_vector_union(realization; hermitian = true)
-    zero_matrix = _zero_real_space_matrix(realization)
+    zero_matrix = _zero_wannier_matrix(realization)
     projected = empty(realization)
     for vector in vectors
         forward = get(realization, vector, zero_matrix)
@@ -458,7 +458,7 @@ function _pack_real_space_dictionary(
     )
 end
 
-function _close_real_space_operators(
+function _close_wannier_operators(
         lattice::AbstractMatrix,
         vectors::AbstractVector,
         descriptions::NamedTuple,
@@ -468,14 +468,14 @@ function _close_real_space_operators(
     names = keys(descriptions)
     coefficient_tuple = NamedTuple{names}(coefficients)
     raw_realizations = NamedTuple{names}(
-        map(values -> _real_space_dictionary(values, vectors), coefficient_tuple)
+        map(values -> _wannier_operator_dictionary(values, vectors), coefficient_tuple)
     )
     closed_by_name = Dict{Symbol, Any}()
     for name in names
         description = getproperty(descriptions, name)
         description.law isa _HamiltonianPositionLaw && continue
         description.law isa _PositionHamiltonianPositionLaw && continue
-        closed_by_name[name] = _close_real_space_operator(
+        closed_by_name[name] = _close_wannier_operator(
             vectors,
             description,
             getproperty(coefficient_tuple, name),
@@ -526,7 +526,7 @@ function _close_real_space_operators(
         centered_second_moment = _second_moment_hermitian_projection(
             centered_second_moment
         )
-        centered_second_moment = _symmetry_project_real_space(
+        centered_second_moment = _symmetry_project_wannier(
             centered_second_moment,
             CartesianTensor(2; time_reversal = Even()),
             symmetry,
@@ -563,12 +563,12 @@ end
 
 """
 Independent query-point Reynolds projection for lattice-periodic operators.
-This is a reference implementation for validating one-shot real-space closure;
+This is a reference implementation for validating one-shot R-space closure;
 production interpolation evaluates the already-closed coefficients directly.
 """
 function _project_operator_at_kpoint(
-        operator::RealSpaceOperator,
-        real_space::RealSpaceDomain,
+        operator::WannierOperator,
+        Rspace::RSpaceDomain,
         lattice::AbstractMatrix,
         symmetry::WannierSymmetry,
         kpoint::AbstractVector,
@@ -584,8 +584,8 @@ function _project_operator_at_kpoint(
     for (symmetry_index, operation) in enumerate(symmetry.symops)
         inverse_operation = symmetry.symops[operation.isym_inv]
         source_kpoint = rotate_kpoint(kpoint, inverse_operation)
-        source_logical = _evaluate_real_space_operator(
-            operator, real_space, [source_kpoint], Base.OneTo(1)
+        source_logical = _evaluate_wannier_operator(
+            operator, Rspace, [source_kpoint], Base.OneTo(1)
         )
         source = reshape(source_logical, number_wannier, number_wannier, number_components)
         L = _expansion_matrix(symmetry, symmetry_index, source_kpoint)
@@ -624,14 +624,14 @@ function _symmetry_covariance_residual(
     worst_symmetry = 0
 
     for (kpoint_index, kpoint) in enumerate(kpoints)
-        source_logical = _evaluate_real_space_operator(
-            operator, tb.real_space, [kpoint], Base.OneTo(1)
+        source_logical = _evaluate_wannier_operator(
+            operator, tb.Rspace, [kpoint], Base.OneTo(1)
         )
         source = reshape(source_logical, number_wannier, number_wannier, number_components)
         for (symmetry_index, operation) in enumerate(tb.symmetry.symops)
             target_kpoint = rotate_kpoint(kpoint, operation)
-            target_logical = _evaluate_real_space_operator(
-                operator, tb.real_space, [target_kpoint], Base.OneTo(1)
+            target_logical = _evaluate_wannier_operator(
+                operator, tb.Rspace, [target_kpoint], Base.OneTo(1)
             )
             target = reshape(
                 target_logical, number_wannier, number_wannier, number_components

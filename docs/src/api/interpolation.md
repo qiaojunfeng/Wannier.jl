@@ -10,7 +10,7 @@ Wannier interpolation starts by constructing one persistent
 ```julia
 tb = TightBindingModel(
     model;
-    real_space = MinimumDistance(),
+    Rspace_scheme = MinimumDistance(),
 )
 
 result = interpolate(tb, BandEnergy(), kpoints)
@@ -28,8 +28,8 @@ evaluation:
 
 | Task | Interface |
 |:-----|:----------|
-| Construct from a Wannier model | `TightBindingModel(model; operators, real_space, symmetry)` |
-| Construct from Wannier90 real-space data | `read_w90_hr`, `read_w90_tb`, or `read_w90_tb_chk_spn` |
+| Construct from a Wannier model | `TightBindingModel(model; operators, Rspace_scheme, symmetry)` |
+| Construct from Wannier90 R-space data | `read_w90_hr`, `read_w90_tb`, or `read_w90_tb_chk_spn` |
 | Evaluate one or several observables | `interpolate(tb, observable_or_tuple, kpoints)` |
 | Retain labeled path metadata | `band_structure(tb, kpath)` |
 | Compute a Fermi energy | `compute_fermi_energy(tb, n_electrons, kBT, smearing, grid_size)` |
@@ -102,13 +102,18 @@ derivatives, and eigensolver workspaces are reused one batch at a time. A
 multi-observable request also shares those intermediates, so it should be
 preferred to separate calls when observables are needed at the same points.
 
-## Real-space scheme
+## R-space scheme
 
 [`MinimumDistance`](@ref) is the default and selects the nearest periodic image
 for each pair of Wannier orbitals. [`WignerSeitz`](@ref) instead uses one common
 Wigner--Seitz selection. Scheme-specific degeneracies and replica translations
 are absorbed during construction; evaluation uses one ordinary Fourier sum on
-the resulting [`RealSpaceDomain`](@ref).
+the resulting [`RSpaceDomain`](@ref).
+
+```@docs
+WignerSeitz
+MinimumDistance
+```
 
 Every primitive operator in an `TightBindingModel` uses the same domain. Its
 coefficients have the layout
@@ -130,12 +135,12 @@ constructor:
 symmetry = WannierSymmetry(isym, fractional_centers)
 tb = TightBindingModel(
     model;
-    real_space = MinimumDistance(),
+    Rspace_scheme = MinimumDistance(),
     symmetry,
 )
 ```
 
-Construction completes the real-space support under unitary, antiunitary, and
+Construction completes the R-space support under unitary, antiunitary, and
 Hermitian partners and applies the symmetry projector once. Subsequent queries
 remain ordinary Fourier sums while satisfying off-mesh covariance. Scalar,
 polar-vector, axial-vector, and general Cartesian-tensor laws are supported;
@@ -150,7 +155,7 @@ specific to the IBZ optimization.
 Wannier.WannierSymmetry
 ```
 
-## Wannier90 real-space data
+## Wannier90 R-space data
 
 Already constructed Wannier90 operators enter the same model without a legacy
 tight-binding wrapper. The high-level readers absorb the optional `wsvec.dat`
@@ -170,7 +175,7 @@ hamiltonian_model = read_w90_hr(
 infer fractional Wannier centers from the diagonal `R = 0` position elements.
 `hr.dat` contains no position data, so its reader requires explicit centers.
 The file degeneracies and minimum-distance translations are absorbed directly
-into the common `RealSpaceDomain` representation during construction. The
+into the common `RSpaceDomain` representation during construction. The
 lower-level `TightBindingModel(::HrDat, ...)` and
 `TightBindingModel(::TbDat, ...)` adapters remain available when the data
 have already been parsed.
@@ -184,7 +189,7 @@ write_w90_tb(prefix, tb)
 
 They write the already-expanded packed domain with unit degeneracies and an
 optional non-MDRS `wsvec.dat`, so reading the result does not reconstruct a
-second real-space representation. `read_w90_tb_chk_spn` similarly combines
+second R-space representation. `read_w90_tb_chk_spn` similarly combines
 `tb.dat`, `chk`, and `spn` directly into a model with a shared `:spin`
 primitive.
 
@@ -202,7 +207,7 @@ spin = BlochOperator(
 tb = TightBindingModel(
     model;
     operators = (; spin),
-    real_space = MinimumDistance(),
+    Rspace_scheme = MinimumDistance(),
 )
 ```
 
@@ -273,7 +278,7 @@ tb = TightBindingModel(
     operators = (;
         berry_connection = BerryConnection(; imlog_diag = false),
     ),
-    real_space = MinimumDistance(),
+    Rspace_scheme = MinimumDistance(),
 )
 ```
 
@@ -323,7 +328,7 @@ tb = TightBindingModel(
         hamiltonian_position = HamiltonianPosition(),
         position_hamiltonian_position = PositionHamiltonianPosition(uHu),
     ),
-    real_space = MinimumDistance(),
+    Rspace_scheme = MinimumDistance(),
 )
 
 result = interpolate(
@@ -346,7 +351,7 @@ moments are restored.
 Modules = [Wannier]
 Pages = [
     "tightbinding/operator_laws.jl",
-    "tightbinding/real_space_domain.jl",
+    "tightbinding/Rspace_domain.jl",
     "tightbinding/tightbinding_model.jl",
     "io/w90/interpolation.jl",
     "io/w90/hr.jl",
@@ -376,11 +381,12 @@ Pages = ["interpolation/fermi_energy.jl"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages = ["tightbinding/replica_selection.jl", "tightbinding/symmetry_closure.jl"]
+Pages = ["tightbinding/Rspace_scheme.jl", "tightbinding/symmetry_closure.jl"]
+Public = false
 ```
 
 ## Migration status
 
-The former operator-specific real-space containers and interpolator wrappers
+The former operator-specific R-space containers and interpolator wrappers
 have been removed. All supported pointwise physical quantities use
 `TightBindingModel`, observable recipes, and `interpolate`.

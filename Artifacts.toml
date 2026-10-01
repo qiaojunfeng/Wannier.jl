@@ -223,11 +223,11 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/graphene_coarse.tar.gz"
 
 [graphene_sawf]
-git-tree-sha1 = "668d0c7913d45d5742b447101a486ad49cf2061f"
+git-tree-sha1 = "42ec64a9918d7e0c3dded833321ff5d839c2358f"
 lazy = true
 
     [[graphene_sawf.download]]
-    sha256 = "58e86fc518eedcc90219f7ff591d3c10df6180da31619397c40800b9c16ab68b"
+    sha256 = "d9e3fd6ac6dca840535c969b971a35eea5911a534ccba526a989b92eb3141312"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/graphene_sawf.tar.gz"
 
 [graphene_soc]

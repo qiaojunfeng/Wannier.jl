@@ -1,17 +1,17 @@
 # Cube format
 # Specification from http://paulbourke.net/dataformats/cube/
 
-# Methods of the `WannierIO` functions dispatch on `RGrid`; reading returns a
-# `WannierIO.Cube`, whose grid is `RGrid(cube)`.
+# Methods of the `WannierIO` functions dispatch on `RealSpaceGrid`; reading returns a
+# `WannierIO.Cube`, whose grid is `RealSpaceGrid(cube)`.
 import WannierIO: write_cube
 
 """
-    RGrid(cube::WannierIO.Cube)
+    RealSpaceGrid(cube::WannierIO.Cube)
 
 The grid of a `cube` file read by [`WannierIO.read_cube`](@ref), on which
 `cube.W` is defined, in Cartesian coordinates, Å unit.
 """
-RGrid(cube::WannierIO.Cube) = RGrid(cube.voxel_vectors, cube.origin, cube.X, cube.Y, cube.Z)
+RealSpaceGrid(cube::WannierIO.Cube) = RealSpaceGrid(cube.voxel_vectors, cube.origin, cube.X, cube.Y, cube.Z)
 
 """
     write_cube(filename, lattice, atom_positions, atom_numbers, wf_center, rgrid, W; radius=4.0)
@@ -23,7 +23,7 @@ Write `cube` file for WF.
 - `atom_positions`: `3 * n_atoms`, fractional coordinates
 - `atom_numbers`: `n_atoms`, atomic numbers
 - `wf_centers`: `3`, fractional coordinates w.r.t. lattice
-- `rgrid`: `RGrid`
+- `rgrid`: `RealSpaceGrid`
 - `W`: `nx * ny * nz`, volumetric data
 
 # Keyword arguments
@@ -39,7 +39,7 @@ function write_cube(
         atom_positions::AbstractMatrix{T},
         atom_numbers::AbstractVector{Int},
         wf_centers::AbstractVector{T},
-        rgrid::RGrid,
+        rgrid::RealSpaceGrid,
         W::AbstractArray{T, 3};
         radius::T = 4.0,
     ) where {T <: Real}
@@ -86,7 +86,7 @@ function write_cube(
         filename::AbstractString,
         crystal::Crystal{T},
         wf_center::AbstractVector,
-        rgrid::RGrid,
+        rgrid::RealSpaceGrid,
         W::AbstractArray{<:Real, 3};
         kwargs...,
     ) where {T <: Real}

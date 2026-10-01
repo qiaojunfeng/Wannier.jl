@@ -34,7 +34,7 @@ end
     write_w90_tb(prefix, tb; write_wsvec=true)
 
 Write the Hamiltonian and Berry-connection primitives of an
-[`TightBindingModel`](@ref) to `prefix_tb.dat`. The packed real-space domain
+[`TightBindingModel`](@ref) to `prefix_tb.dat`. The packed R-space domain
 is written with unit degeneracies. By default a matching non-MDRS
 `prefix_wsvec.dat` records that already-expanded domain.
 """
@@ -59,7 +59,7 @@ function write_w90_tb(
     complex_type = Complex{T}
     hamiltonian_coefficients = Array{complex_type}(hamiltonian.coefficients)
     position_coefficients = Array{complex_type}(position.coefficients)
-    vectors = tb.real_space.vectors
+    vectors = tb.Rspace.vectors
     degeneracies = ones(Int, length(vectors))
     tbdat = WannierIO.TbDat(
         "Written by Wannier.jl",

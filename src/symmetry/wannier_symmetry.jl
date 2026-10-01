@@ -7,7 +7,7 @@ export WannierSymmetry, wannier_orbits, center_covariance_residual
 """
     $(SIGNATURES)
 
-Find the real-space translation vectors ``R_{n^\\prime}`` for each symmetry
+Find the R-vectors ``R_{n^\\prime}`` for each symmetry
 operation ``\\hat{g}``.
 
 The WFs are transformed according to the ``D`` matrices (around CPC Eq. 9):

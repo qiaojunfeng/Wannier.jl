@@ -23,7 +23,7 @@ potential, `H = t Σ c†c + i λ_SO Σ ν c† s_z c + λ_v Σ ξ c†c` (`ξ =
 `−1` on B), with `t = hopping`, `λ_SO = spin_orbit` and
 `λ_v = sublattice_potential`, embedded in a 3D cell with a vacuum axis of
 length `vacuum`. Topological (Z₂) for `|λ_v| < 3√3 λ_SO`.
-`TightBindingModel(km)` builds its real-space Hamiltonian,
+`TightBindingModel(km)` builds its R-space Hamiltonian,
 [`SymmetricModel(::KaneMele, ::Integer)`](@ref) the symmetry-reduced
 localization input.
 

@@ -8,11 +8,11 @@
         operators = (;
             berry_connection = BerryConnection(; force_hermiticity = false),
         ),
-        real_space = WignerSeitz(),
+        Rspace_scheme = WignerSeitz(),
     )
-    connection = Wannier._evaluate_real_space_operator(
+    connection = Wannier._evaluate_wannier_operator(
         tb.operators.berry_connection,
-        tb.real_space,
+        tb.Rspace,
         model.kneighbors.kpoints,
         eachindex(model.kneighbors.kpoints),
     )

@@ -7,7 +7,7 @@ export read_w90_tb_chk_spn
 Read Wannier90 `tb.dat`, optional `wsvec.dat`, `chk`, and `spn` data directly
 into one [`TightBindingModel`](@ref). The returned model contains
 `:hamiltonian`, `:berry_connection`, and `:spin` primitives on a common packed
-real-space domain.
+R-space domain.
 """
 function read_w90_tb_chk_spn(
         prefix::AbstractString;

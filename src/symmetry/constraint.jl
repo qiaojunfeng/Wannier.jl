@@ -227,7 +227,7 @@ $(FIELDS)
 """
 struct SymmetryConstraint{T <: Real}
     """the [`WannierSymmetry`](@ref) of the Wannier basis (no k), shared with
-    real-space interpolation. Every field below this one is specific to
+    R-space interpolation. Every field below this one is specific to
     IBZ-constrained localization."""
     wannier_symmetry::WannierSymmetry{T}
 

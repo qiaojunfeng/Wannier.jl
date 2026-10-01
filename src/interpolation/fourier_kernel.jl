@@ -32,14 +32,14 @@ end
 
 function _fourier_phase_block!(
         phase::AbstractMatrix{T},
-        real_space::RealSpaceDomain,
+        Rspace::RSpaceDomain,
         kpoints::AbstractVector,
     ) where {T <: Complex}
-    size(phase) == (length(real_space), length(kpoints)) ||
+    size(phase) == (length(Rspace), length(kpoints)) ||
         throw(DimensionMismatch("phase block has the wrong shape"))
     for (batch_index, kpoint) in enumerate(kpoints)
         length(kpoint) == 3 || throw(ArgumentError("each k point must have length three"))
-        for (vector_index, vector) in enumerate(real_space.vectors)
+        for (vector_index, vector) in enumerate(Rspace.vectors)
             phase[vector_index, batch_index] = cis(2π * dot(kpoint, vector))
         end
     end
@@ -47,18 +47,18 @@ function _fourier_phase_block!(
 end
 
 function _fourier_phase_block(
-        real_space::RealSpaceDomain,
+        Rspace::RSpaceDomain,
         kpoints::AbstractVector,
         kpoint_range::AbstractUnitRange,
         ::Type{T},
     ) where {T <: Complex}
-    phase = Matrix{T}(undef, length(real_space), length(kpoint_range))
-    return _fourier_phase_block!(phase, real_space, view(kpoints, kpoint_range))
+    phase = Matrix{T}(undef, length(Rspace), length(kpoint_range))
+    return _fourier_phase_block!(phase, Rspace, view(kpoints, kpoint_range))
 end
 
-function _evaluate_real_space_operator!(
+function _evaluate_wannier_operator!(
         destination::AbstractArray,
-        operator::RealSpaceOperator,
+        operator::WannierOperator,
         phase::AbstractMatrix,
     )
     coefficients = operator.coefficients
@@ -76,25 +76,25 @@ function _evaluate_real_space_operator!(
     return destination
 end
 
-function _evaluate_real_space_operator(
-        operator::RealSpaceOperator,
-        real_space::RealSpaceDomain,
+function _evaluate_wannier_operator(
+        operator::WannierOperator,
+        Rspace::RSpaceDomain,
         kpoints::AbstractVector,
         kpoint_range::AbstractUnitRange,
     )
     coefficients = operator.coefficients
     T = eltype(coefficients)
-    phase = _fourier_phase_block(real_space, kpoints, kpoint_range, T)
+    phase = _fourier_phase_block(Rspace, kpoints, kpoint_range, T)
     values = Array{T}(
         undef, size(coefficients)[1:(end - 1)]..., length(kpoint_range)
     )
-    return _evaluate_real_space_operator!(values, operator, phase)
+    return _evaluate_wannier_operator!(values, operator, phase)
 end
 
-function _evaluate_real_space_operator_gradient!(
+function _evaluate_wannier_operator_gradient!(
         destination::AbstractArray,
-        operator::RealSpaceOperator,
-        real_space::RealSpaceDomain,
+        operator::WannierOperator,
+        Rspace::RSpaceDomain,
         phase::AbstractMatrix,
         derivative_phase::AbstractMatrix,
         derivative_values::AbstractMatrix,
@@ -118,7 +118,7 @@ function _evaluate_real_space_operator_gradient!(
     for cartesian_component in 1:3
         for kpoint_index in 1:number_kpoints, vector_index in 1:number_vectors
             derivative_phase[vector_index, kpoint_index] =
-                im * real_space.cartesian_vectors[vector_index][cartesian_component] *
+                im * Rspace.cartesian_vectors[vector_index][cartesian_component] *
                 phase[vector_index, kpoint_index]
         end
         mul!(
@@ -140,18 +140,18 @@ end
 
 function _evaluate_hamiltonian_gradient!(
         destination::AbstractArray{<:Complex, 4},
-        operator::RealSpaceOperator,
-        real_space::RealSpaceDomain,
+        operator::WannierOperator,
+        Rspace::RSpaceDomain,
         phase::AbstractMatrix,
         derivative_phase::AbstractMatrix,
         derivative_values::AbstractMatrix,
     )
     component_shape(operator) == () ||
         throw(ArgumentError("Hamiltonian derivatives require a scalar operator"))
-    return _evaluate_real_space_operator_gradient!(
+    return _evaluate_wannier_operator_gradient!(
         destination,
         operator,
-        real_space,
+        Rspace,
         phase,
         derivative_phase,
         derivative_values,

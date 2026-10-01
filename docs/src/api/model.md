@@ -37,7 +37,7 @@ Pages   = ["localization/spread.jl", "localization/workspaces.jl"]
 
 ## Tight-binding input
 
-A [`TightBindingModel`](@ref) (real-space operators in a localized orthonormal
+A [`TightBindingModel`](@ref) (Wannier operators in a localized orthonormal
 basis, analytic or read from `tb.dat`/`hr.dat`) can be turned into a `Model`
 on a Γ-centered mesh, and into a `SymmetricModel` for symmetry-constrained
 localization.

@@ -17,7 +17,7 @@ boundary that the nonsymmorphic symmetry protects: at X, M, R and A the
 spin–orbit-coupled bands come in fourfold degenerate quartets. A Wannier
 interpolation from an ordinary MLWF gauge splits them by tens of meV, because
 none of these points lies on the coarse mesh the Wannier functions are built
-on. The symmetry-adapted gauge with one-shot real-space closure keeps every
+on. The symmetry-adapted gauge with one-shot R-space closure keeps every
 quartet exactly degenerate.
 
 The dataset is the 5 × 5 × 3 comparison mesh of the Supplementary Material
@@ -253,7 +253,7 @@ end
 The MLWF interpolants split the protected quartets by 10 to 230 meV. The
 closed SAWF interpolant keeps them degenerate to ``10^{-11}`` meV; the raw
 Fourier interpolant of the same gauge is off by up to a few µeV, so the
-exactness is a property of the real-space closure, not of the gauge alone.
+exactness is a property of the R-space closure, not of the gauge alone.
 
 ## Figure
 
@@ -300,5 +300,5 @@ fig
   DFT.
 - It buys exact nonsymmorphic degeneracies off the mesh: quartet widths of
   ``10^{-11}`` meV against tens of meV for either MLWF, once the interpolant
-  is closed under the symmetry in real space.
+  is closed under the symmetry in R-space.
 =#

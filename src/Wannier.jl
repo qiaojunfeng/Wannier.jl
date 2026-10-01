@@ -58,13 +58,12 @@ include("realspace/mud.jl")
 
 include("io/volume/xsf.jl")
 include("io/volume/cube.jl")
-include("io/volume/bxsf.jl")
 
-# Tight-binding models: real-space operators on one common domain
+# Tight-binding models: Wannier operators on one common R-space domain
 include("tightbinding/operator_laws.jl")
-include("tightbinding/real_space_domain.jl")
+include("tightbinding/Rspace_domain.jl")
 include("tightbinding/tightbinding_model.jl")
-include("tightbinding/replica_selection.jl")
+include("tightbinding/Rspace_scheme.jl")
 include("tightbinding/operators/berry_connection.jl")
 include("tightbinding/operators/uhu.jl")
 include("tightbinding/operators/orbital_magnetization.jl")

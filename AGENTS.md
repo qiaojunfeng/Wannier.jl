@@ -96,10 +96,27 @@ package's only solver hierarchy.
   `d(ĥ, k) = ⟨ψ_m|ĥ ψ_n⟩` (`littlegroup_reps`)
 - `a2b` — a mapping from index space `a` to index space `b`, indexed by
   `a` (`fbz2ibz`, `ibz2fbz`, `b2b`, `ikisym2ih`); read it as "a to b"
-- `tb` — a `TightBindingModel`: persistent real-space operators on one
-  common domain (also the w90 `_tb.dat` stem it is read from and written to)
+- `tb` — a `TightBindingModel`: persistent Wannier operators on one
+  common R-space domain (also the w90 `_tb.dat` stem it is read from and
+  written to)
+- `Rspace` / `Rvector` / real space — two spaces, told apart by case
+  (`docs/src/theory/fourier.md`, "Dual spaces"). A capital `R` is R-space,
+  the Bravais translations, Fourier dual of k-space (`KSpaceStencil`):
+  `RSpaceDomain` (the finite set of R-vectors in `tb.Rspace`),
+  `RSpaceScheme` (the `Rspace_scheme` keyword), `n_Rvectors`; an `Rvector`
+  is one point of it. Real space, the continuous positions r dual to the
+  plane waves G, is always spelled out (`RealSpaceGrid`, `realspace_wf`;
+  `rgrid` is a `RealSpaceGrid`). Lowercase `rspace` is never used, and
+  "lattice" alone means the cell basis (`real_lattice`), never a set of
+  R-vectors. A symop matrix acting on fractional positions is `direct`, its
+  inverse transpose acting on kpoints `reciprocal`
+- `WannierOperator` — O(R) = ⟨0m|Ô|Rn⟩ on an `RSpaceDomain`, the R-space
+  partner of the k-space `BlochOperator` O(k). "Wannier" names the basis,
+  not the gauge: an O(k) in the Wannier gauge is still a `BlochOperator`.
+  Helpers acting on O(R) say `wannier` (`_evaluate_wannier_operator`,
+  `_zero_wannier_matrix`)
 - `WS` / `MDRS` — Wigner--Seitz and minimum-distance replica selection,
-  exposed as the `WignerSeitz()` and `MinimumDistance()` construction schemes
+  exposed as the `WignerSeitz()` and `MinimumDistance()` R-space schemes
 - `residual` / `mismatch` — the two diagnostic suffixes. A `residual` says
   how far one object is from satisfying a constraint or equation, and is 0
   exactly when it holds (`covariance_residual`, `frozen_eigenvalue_residual`);

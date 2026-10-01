@@ -33,7 +33,7 @@ model = read_w90(dataset"Si2/Si2"; chk = dataset"Si2/outputs/Si2.chk")
 spread(model)
 
 # Construct the persistent interpolation model. This transforms the Hamiltonian
-# into a compact real-space representation once; subsequent observable requests
+# into a compact R-space representation once; subsequent observable requests
 # reuse it.
 tb = TightBindingModel(model)
 
@@ -41,8 +41,8 @@ tb = TightBindingModel(model)
 !!! tip
 
     `Model` stores the sampled quantities needed for Wannierization, whereas
-    `TightBindingModel` stores the resulting real-space operators. Additional
-    physical operators can be constructed on the same real-space domain and
+    `TightBindingModel` stores the resulting Wannier operators. Additional
+    physical operators can be constructed on the same R-space domain and
     evaluated together without changing either data model.
 
 ## Band-structure kpoint path

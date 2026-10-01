@@ -1,21 +1,21 @@
 # XSF format
 # Specification from http://www.xcrysden.org/doc/XSF.html
 
-# Methods of the `WannierIO` functions dispatch on `RGrid`; reading returns a
-# `WannierIO.Xsf`, whose grid is `RGrid(xsf)`.
+# Methods of the `WannierIO` functions dispatch on `RealSpaceGrid`; reading returns a
+# `WannierIO.Xsf`, whose grid is `RealSpaceGrid(xsf)`.
 import WannierIO: write_xsf
 
 """
-    RGrid(xsf::WannierIO.Xsf)
+    RealSpaceGrid(xsf::WannierIO.Xsf)
 
 The grid of the `BLOCK_DATAGRID_3D` of a `xsf` file read by
 [`WannierIO.read_xsf`](@ref), on which `xsf.W` is defined.
 """
-RGrid(xsf::WannierIO.Xsf) = RGrid(xsf.span_vectors, xsf.origin, xsf.X, xsf.Y, xsf.Z)
+RealSpaceGrid(xsf::WannierIO.Xsf) = RealSpaceGrid(xsf.span_vectors, xsf.origin, xsf.X, xsf.Y, xsf.Z)
 
 # The `WannierIO.Xsf` of `crystal` with the volumetric data `W` on `rgrid`.
 # The atoms are labeled by atomic number.
-function _xsf(crystal::Crystal, rgrid::RGrid, W::AbstractArray{<:Real, 3})
+function _xsf(crystal::Crystal, rgrid::RealSpaceGrid, W::AbstractArray{<:Real, 3})
     lattice, atom_positions = crystal.lattice, crystal.atom_positions
     atoms = string.(crystal.atom_numbers)
 
@@ -51,7 +51,7 @@ Write `xsf` file for the [`Crystal`](@ref) `crystal`, with the volumetric
 data `W` on `rgrid`. See also [`WannierIO.write_xsf`](@ref).
 """
 function write_xsf(
-        filename::AbstractString, crystal::Crystal, rgrid::RGrid, W::AbstractArray{<:Real, 3}
+        filename::AbstractString, crystal::Crystal, rgrid::RealSpaceGrid, W::AbstractArray{<:Real, 3}
     )
     return WannierIO.write_xsf(filename, _xsf(crystal, rgrid, W))
 end

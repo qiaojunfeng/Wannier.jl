@@ -56,8 +56,8 @@ Number of Wannier functions.
 function n_wannier end
 
 """
-    n_Rvectors(::RealSpaceDomain)
-    n_Rvectors(::RealSpaceOperator)
+    n_Rvectors(::RSpaceDomain)
+    n_Rvectors(::WannierOperator)
     n_Rvectors(::TightBindingModel)
 
 Number of ``\\mathbf{R}``-vectors.

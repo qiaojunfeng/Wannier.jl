@@ -48,7 +48,7 @@ includes them in dependency order.
 | `models/` | the data layer: `Model`, `SpinModel`, `SymmetricModel`, their sizes, gauges and disentanglement states |
 | `localization/` | the optimization layer: spread, layouts, workspaces, objectives, solvers, `localize`, parallel transport; `symmetric/` holds the evaluations, layouts and objectives of a `SymmetricModel` |
 | `symmetry/` | group theory and IBZ data, with no objective, layout or workspace: operations, the symmetry of the Wannier basis, orbital representations, gauge rotation, the `SymmetryConstraint`, the Schur basis and feasibility |
-| `tightbinding/` | `TightBindingModel`: operator laws, the real-space domain and its replica selection, construction from Bloch data or from hoppings, symmetry closure, and the way back to a `Model` |
+| `tightbinding/` | `TightBindingModel`: operator laws, the R-space domain and its scheme, construction from Bloch data or from hoppings, symmetry closure, and the way back to a `Model` |
 | `interpolation/` | evaluation of a `TightBindingModel` at arbitrary kpoints: Fourier kernel, planning, observables, workflows, Fermi energy |
 | `realspace/` | real-space grids and Wannier functions |
 | `io/` | wannier90 files (`w90/`) and volumetric formats (`volume/`) |
@@ -145,8 +145,8 @@ overlap arrays.
 ### TightBindingModel
 
 [`TightBindingModel`](@ref Wannier.TightBindingModel) is the long-lived data model
-for real-space operators in a localized orthonormal basis. Its primitive
-operators are a typed named collection on one common real-space domain; the
+for Wannier operators in a localized orthonormal basis. Its primitive
+operators are a typed named collection on one common R-space domain; the
 Hamiltonian is the `:hamiltonian` entry rather than a special storage type.
 Construction from a `Model`, `HrDat`, or `TbDat` absorbs Wigner--Seitz or
 minimum-distance weights before evaluation; construction from a hopping
@@ -167,7 +167,7 @@ the whole constrained pipeline without any DFT input (see
 The external seam stays small:
 
 ```julia
-tb = TightBindingModel(model; real_space = MinimumDistance())
+tb = TightBindingModel(model; Rspace_scheme = MinimumDistance())
 result = interpolate(
     tb, (BandEnergy(), BandVelocity()), kpoints
 )
@@ -186,7 +186,7 @@ For example, `BandEnergy`, `BandVelocity`, `SpinExpectation`, and
 evaluation of the `:spin` primitive on the already-computed Fourier phase
 block. Berry curvature adds a finite-difference `:berry_connection` primitive
 and requests first derivatives of both that connection and the Hamiltonian;
-these derivatives are generated from real-space-vector factors rather than
+these derivatives are generated from R-vector factors rather than
 stored as separate persistent operators. Observable-specific scratch is owned
 by the plan workspace and reused for each k-point batch.
 
@@ -198,7 +198,7 @@ an incorrect symmetry promise. `HamiltonianPosition` and
 `PositionHamiltonianPosition` follow the same recipe seam for the additional
 moments consumed by `OrbitalMagnetization`; the latter owns the external `uHu`
 neighbor-pair data while `TightBindingModel` stores only its packed
-real-space result. Symmetry construction centers these affine moments on their
+R-space result. Symmetry construction centers these affine moments on their
 adjacent Wannier functions, applies the ordinary homogeneous polar-vector or
 rank-two-tensor projector, and restores the uncentered representation. This
 keeps the general `OperatorLaw` interface homogeneous while implementing the
@@ -207,7 +207,7 @@ coupled affine laws in one construction adapter.
 When symmetry is supplied, [`WannierSymmetry`](@ref Wannier.WannierSymmetry)
 is the shared basis-level object: it owns space-group operations, prescribed
 Wannier centers, orbital representations, and orbital cell shifts. Construction
-uses it to close and project the real-space coefficient orbits once. The hot
+uses it to close and project the R-space coefficient orbits once. The hot
 interpolation path is unchanged and needs no per-query group average.
 `SymmetryConstraint` contains the same object but separately owns the
 IBZ/FBZ, little-group, overlap-reconstruction, and parameterization tables needed by
@@ -433,7 +433,7 @@ spin-space-group constraint on the composite gauge.
 
 Interpolating a symmetry-constrained gauge needs no separate symmetry
 argument: `TightBindingModel(sm, U_ibz)` expands the gauge, builds the
-real-space domain around the computed WF centers (`centers = :gauge`, the
+R-space domain around the computed WF centers (`centers = :gauge`, the
 default, or `:target` for the prescribed ones) and closes the operators under
 the constraint's own `WannierSymmetry`. `TightBindingModel(model, U)` is the
 unconstrained counterpart for a re-gauged `Model`.

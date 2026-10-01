@@ -1,13 +1,14 @@
 using LazyGrids: ndgrid
 
-export RGrid
+export RealSpaceGrid
 
 const AbstractArray3{T} = AbstractArray{T, 3} where {T}
 
 """
-    struct RGrid(basis, X, Y, Z)
+    struct RealSpaceGrid(basis, X, Y, Z)
 
-Represents a regular grid of points.
+A regular grid of real-space points r, on which real-space Wannier functions
+and other volumetric data (`xsf`, `cube`) are defined.
 
 # Fields
 $(FIELDS)
@@ -23,7 +24,7 @@ $(FIELDS)
     e.g., the x coordinate can be `[0.0, 0.25, 0.5, 0.75]` without `1.0`
     which is repeatition of `0.0`.
 """
-struct RGrid{T <: Real, XT <: AbstractArray3, YT <: AbstractArray3, ZT <: AbstractArray3}
+struct RealSpaceGrid{T <: Real, XT <: AbstractArray3, YT <: AbstractArray3, ZT <: AbstractArray3}
     """spanning vectors, 3 * 3, each column is a basis vector of the grid,
     usually just the lattice vectors"""
     basis::Mat3{T}
@@ -41,15 +42,15 @@ struct RGrid{T <: Real, XT <: AbstractArray3, YT <: AbstractArray3, ZT <: Abstra
     Z::ZT
 end
 
-function RGrid(
+function RealSpaceGrid(
         basis::AbstractMatrix, X::AbstractArray3, Y::AbstractArray3, Z::AbstractArray3
     )
     size(X) == size(Y) == size(Z) || error("X, Y, Z must have the same size")
-    return RGrid(Mat3(basis), X, Y, Z)
+    return RealSpaceGrid(Mat3(basis), X, Y, Z)
 end
 
 """
-    RGrid(basis, origin, X, Y, Z)
+    RealSpaceGrid(basis, origin, X, Y, Z)
 
 Construct a regular grid of points.
 
@@ -64,7 +65,7 @@ Construct a regular grid of points.
 - `Z`: `nz` vector of fractional coordinate w.r.t `basis`,
     the z coordinate of each point in the grid.
 """
-function RGrid(
+function RealSpaceGrid(
         basis::AbstractMatrix,
         origin::AbstractVector,
         X::AbstractVector,
@@ -79,26 +80,26 @@ function RGrid(
     Y1 = Y .+ O[2]
     Z1 = Z .+ O[3]
     Xg, Yg, Zg = ndgrid(X1, Y1, Z1)
-    rgrid = RGrid(basis, Xg, Yg, Zg)
+    rgrid = RealSpaceGrid(basis, Xg, Yg, Zg)
 
     return rgrid
 end
 
 """
-    origin(rgrid::RGrid)
+    origin(rgrid::RealSpaceGrid)
 
-Get the origin in cartesian coordinates, i.e. the 1st point, of the `RGrid`.
+Get the origin in cartesian coordinates, i.e. the 1st point, of the `RealSpaceGrid`.
 """
-function origin(rgrid::RGrid)
+function origin(rgrid::RealSpaceGrid)
     O = [rgrid.X[1, 1, 1], rgrid.Y[1, 1, 1], rgrid.Z[1, 1, 1]]
     origin = rgrid.basis * O
     return origin
 end
 
 """
-    span_vectors(rgrid::RGrid)
+    span_vectors(rgrid::RealSpaceGrid)
 
-Get the spanning vectors of the `RGrid`.
+Get the spanning vectors of the `RealSpaceGrid`.
 
 Each column in the returned matrix is a spanning vector.
 
@@ -108,7 +109,7 @@ Each column in the returned matrix is a spanning vector.
     so the spanning vectors are not necessarily the basis vectors,
     they can be fractional of the basis vectors, or multiple times of that.
 """
-function span_vectors(rgrid::RGrid)
+function span_vectors(rgrid::RealSpaceGrid)
     O = [rgrid.X[1, 1, 1], rgrid.Y[1, 1, 1], rgrid.Z[1, 1, 1]]
     v1 = [rgrid.X[end, 1, 1], rgrid.Y[end, 1, 1], rgrid.Z[end, 1, 1]] - O
     v2 = [rgrid.X[1, end, 1], rgrid.Y[1, end, 1], rgrid.Z[1, end, 1]] - O
@@ -123,13 +124,13 @@ function span_vectors(rgrid::RGrid)
 end
 
 """
-    cartesianize_xyz(rgrid::RGrid)
+    cartesianize_xyz(rgrid::RealSpaceGrid)
 
 Return `X`, `Y`, `Z` in cartesian coordinates.
 
 The size of the returned `X`, `Y`, and `Z` are `nx * ny * nz`.
 """
-function cartesianize_xyz(rgrid::RGrid)
+function cartesianize_xyz(rgrid::RealSpaceGrid)
     XYZ = vcat(reshape(rgrid.X, :)', reshape(rgrid.Y, :)', reshape(rgrid.Z, :)')
     XYZᶜ = rgrid.basis * XYZ
     Xᶜ = reshape(XYZᶜ[1, :], size(rgrid.X)...)

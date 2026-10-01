@@ -243,15 +243,15 @@ feasibility_report(sm::SymmetricModel, isym::WannierIO.Isym, projections; kwargs
 )
 
 """
-    TightBindingModel(sm::SymmetricModel, U_ibz; real_space = MinimumDistance(),
+    TightBindingModel(sm::SymmetricModel, U_ibz; Rspace_scheme = MinimumDistance(),
                       centers = :gauge, atol = 1e-4, operators = (;))
 
 Tight-binding model of the symmetry-constrained IBZ gauge `U_ibz`, expanded
 with [`reconstruct_gauges`](@ref) on the full mesh of [`Model(sm)`](@ref), with
-one-shot real-space symmetry closure under the constraint's own
+one-shot R-space symmetry closure under the constraint's own
 [`WannierSymmetry`](@ref); no separate symmetry argument.
 
-`centers` selects the Wannier centers that define the real-space replica
+`centers` selects the Wannier centers that define the R-space replica
 selection and the closure mapping. `:gauge` (default) computes them from the
 gauged model, so the domain is built around where the WFs actually are, as
 the plain `TightBindingModel(::Model)` does; the symmetry translations are
@@ -264,7 +264,7 @@ covariant gauge may place a center anywhere along the free direction and
 """
 function TightBindingModel(
         sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3};
-        real_space::RealSpaceScheme = MinimumDistance(),
+        Rspace_scheme::RSpaceScheme = MinimumDistance(),
         centers::Symbol = :gauge,
         atol::Real = 1.0e-4,
         operators::NamedTuple = (;),
@@ -283,7 +283,7 @@ function TightBindingModel(
     elseif centers !== :target
         throw(ArgumentError("centers must be :gauge or :target, got :$centers"))
     end
-    return TightBindingModel(gauged; real_space, symmetry, operators)
+    return TightBindingModel(gauged; Rspace_scheme, symmetry, operators)
 end
 
 """

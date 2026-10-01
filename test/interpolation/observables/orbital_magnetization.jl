@@ -32,7 +32,7 @@
             hamiltonian_position = HamiltonianPosition(),
             position_hamiltonian_position = PositionHamiltonianPosition(uHu),
         ),
-        real_space = MinimumDistance(),
+        Rspace_scheme = MinimumDistance(),
     )
     result = interpolate(
         tb,

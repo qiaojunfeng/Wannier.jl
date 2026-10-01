@@ -4,7 +4,7 @@ Space-group operations on k-points and gauges: the map between the full and
 irreducible Brillouin zones, the unfolding of IBZ quantities to the full mesh,
 and the orbital representations of the operations on the Wannier basis.
 `WannierSymmetry` is documented with the [interpolation](interpolation.md)
-API, where it closes the real-space operators.
+API, where it closes the Wannier operators.
 
 ```@meta
 CurrentModule = Wannier

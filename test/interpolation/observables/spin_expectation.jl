@@ -22,7 +22,7 @@
     tb = TightBindingModel(
         model;
         operators = (; spin = spin_operator),
-        real_space = MinimumDistance(),
+        Rspace_scheme = MinimumDistance(),
     )
     combined = interpolate(
         tb,

@@ -1,7 +1,7 @@
 # -----------------------------------------------------------------------------
 # Tight-binding models as Wannierization inputs.
 #
-# A `TightBindingModel` holds real-space operators in a localized orthonormal
+# A `TightBindingModel` holds Wannier operators in a localized orthonormal
 # basis; this file turns one into a full-mesh `Model` (eigenvalues, overlaps,
 # projections) so that the localization machinery can be applied to analytic
 # or numerical (`tb.dat`/`hr.dat`) tight-binding Hamiltonians.
@@ -28,7 +28,7 @@ export bloch_hamiltonians
 """
 function bloch_hamiltonians(tb::TightBindingModel, kpoints::AbstractVector)
     kpts = [Vec3{Float64}(k) for k in kpoints]
-    return _evaluate_real_space_operator(tb.operators.hamiltonian, tb.real_space, kpts, 1:length(kpts))
+    return _evaluate_wannier_operator(tb.operators.hamiltonian, tb.Rspace, kpts, 1:length(kpts))
 end
 
 """
@@ -68,7 +68,7 @@ function _tb_shift_matrix(tb::TightBindingModel, position::Symbol, k::AbstractVe
             throw(ArgumentError("position = :operator requires a :position operator in the model"))
         recip = reciprocal_lattice(tb.crystal.lattice)
         bcart = recip * Vec3{Float64}(b)
-        rk = _evaluate_real_space_operator(tb.operators.position, tb.real_space, [Vec3{Float64}(k)], 1:1)
+        rk = _evaluate_wannier_operator(tb.operators.position, tb.Rspace, [Vec3{Float64}(k)], 1:1)
         rb = Hermitian(sum(bcart[i] * rk[:, :, i, 1] for i in 1:3))
         F = eigen(rb)
         return F.vectors * Diagonal(exp.(-im .* F.values)) * F.vectors'

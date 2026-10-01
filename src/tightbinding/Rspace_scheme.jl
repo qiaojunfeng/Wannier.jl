@@ -1,9 +1,72 @@
 using NearestNeighbors: KDTree, knn
 
-# Internal adapters for the real-space-scheme seam. Both own the quotient-cell
-# weights and expose the same three operations to construction.jl:
-# `_quotient_vectors`, `_representative_vectors`, and
-# `_apply_real_space_selection`. Legacy R-space types are deliberately absent.
+export WignerSeitz, MinimumDistance
+
+# R-space schemes of a `TightBindingModel`: an `RSpaceScheme` (WS or MDRS)
+# chooses the R-vector representatives of each quotient vector of the kpoint
+# grid, and its internal selection adapter owns the quotient-cell weights. Both
+# adapters expose the same three operations to construction.jl:
+# `_quotient_vectors`, `_representative_vectors`, and `_apply_Rspace_selection`.
+
+abstract type RSpaceScheme end
+
+"""
+Select R-vector representatives in the Wigner--Seitz cell.
+
+# Fields
+$(FIELDS)
+"""
+struct WignerSeitz{T <: Real} <: RSpaceScheme
+    """distance tolerance for equidistant representatives, in Å (wannier90
+    `ws_distance_tol`)"""
+    atol::T
+
+    """search size: supercell translations up to `max_cell` in each direction
+    are searched, nonnegative (wannier90 `ws_search_size`)"""
+    max_cell::Int
+
+    function WignerSeitz(atol::T, max_cell::Integer) where {T <: Real}
+        max_cell >= 0 || throw(ArgumentError("max_cell must be nonnegative"))
+        return new{T}(atol, Int(max_cell))
+    end
+end
+
+function WignerSeitz(
+        ;
+        atol::Real = default_w90_ws_distance_tol(),
+        max_cell::Integer = default_w90_ws_search_size(),
+    )
+    return WignerSeitz(float(atol), Int(max_cell))
+end
+
+"""
+Select the nearest R-vector representatives for each Wannier-orbital pair.
+
+# Fields
+$(FIELDS)
+"""
+struct MinimumDistance{T <: Real} <: RSpaceScheme
+    """distance tolerance for equidistant representatives, in Å (wannier90
+    `ws_distance_tol`)"""
+    atol::T
+
+    """search size: supercell translations up to `max_cell` in each direction
+    are searched, nonnegative (wannier90 `ws_search_size`)"""
+    max_cell::Int
+
+    function MinimumDistance(atol::T, max_cell::Integer) where {T <: Real}
+        max_cell >= 0 || throw(ArgumentError("max_cell must be nonnegative"))
+        return new{T}(atol, Int(max_cell))
+    end
+end
+
+function MinimumDistance(
+        ;
+        atol::Real = default_w90_ws_distance_tol(),
+        max_cell::Integer = default_w90_ws_search_size(),
+    )
+    return MinimumDistance(float(atol), Int(max_cell))
+end
 
 """
 Wigner--Seitz selection of the R-vectors of a kpoint grid (the
@@ -85,7 +148,7 @@ _representative_vectors(selection::_WignerSeitzSelection) = selection.quotient_v
 _representative_vectors(selection::_MinimumDistanceSelection) =
     selection.representative_vectors
 
-function _validate_real_space_inputs(lattice, grid_size)
+function _validate_Rspace_inputs(lattice, grid_size)
     size(lattice) == (3, 3) || throw(ArgumentError("lattice must be a 3 × 3 matrix"))
     length(grid_size) == 3 || throw(ArgumentError("k-point grid size must have length three"))
     all(>(0), grid_size) || throw(ArgumentError("k-point grid sizes must be positive"))
@@ -98,7 +161,7 @@ function _wigner_seitz_selection(
         atol::Real,
         max_cell::Integer,
     )
-    _validate_real_space_inputs(lattice, grid_size)
+    _validate_Rspace_inputs(lattice, grid_size)
 
     origin = Vec3(0, 0, 0)
     quotient_cell, _ = make_supercell(
@@ -118,7 +181,7 @@ function _wigner_seitz_selection(
         tree, candidate_cartesian, number_neighbors, true
     )
     origin_index = findfirst(==(origin), translations)
-    isnothing(origin_index) && error("real-space search does not contain the origin")
+    isnothing(origin_index) && error("R-space search does not contain the origin")
 
     quotient_vectors = Vec3{Int}[]
     degeneracies = Int[]
@@ -303,7 +366,7 @@ function _minimum_distance_selection(
     )
 end
 
-function _real_space_selection(
+function _Rspace_selection(
         lattice,
         grid_size,
         fractional_centers,
@@ -314,7 +377,7 @@ function _real_space_selection(
     return _wigner_seitz_selection(lattice, grid_size; atol, max_cell)
 end
 
-function _real_space_selection(
+function _Rspace_selection(
         lattice,
         grid_size,
         fractional_centers,
@@ -337,7 +400,7 @@ function _real_space_selection(
     )
 end
 
-function _apply_real_space_selection(
+function _apply_Rspace_selection(
         selection::_WignerSeitzSelection,
         quotient_coefficients::AbstractArray,
     )
@@ -353,7 +416,7 @@ function _apply_real_space_selection(
     return selected
 end
 
-function _apply_real_space_selection(
+function _apply_Rspace_selection(
         selection::_MinimumDistanceSelection,
         quotient_coefficients::AbstractArray,
     )

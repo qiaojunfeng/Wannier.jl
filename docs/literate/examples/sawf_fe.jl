@@ -20,7 +20,7 @@ antiunitary (a rotation combined with time reversal). The Berry curvature
 under every one of them: ``\Omega(g\mathbf k) = \pm R_g\,\Omega(\mathbf k)``,
 with the minus sign for the antiunitary operations. An ordinary MLWF
 interpolation violates this by O(1) at generic k-points; the symmetry-adapted
-gauge with one-shot real-space closure restores it to ``10^{-11}`` Å².
+gauge with one-shot R-space closure restores it to ``10^{-11}`` Å².
 
 We will
 
@@ -110,7 +110,7 @@ symmetry_residual(U_recon, sm)
 ## Tight-binding models with the Berry connection
 
 Besides the Hamiltonian, the Berry curvature needs the position operator in
-the Wannier basis. The models below carry it as an extra real-space operator
+the Wannier basis. The models below carry it as an extra Wannier operator
 (`BerryConnection`); the SAWF closure symmetrizes it together with the
 Hamiltonian, around the prescribed centers (`centers = :target`, all at the
 origin here).
@@ -207,7 +207,7 @@ end
 #=
 The raw Fourier interpolant of the SAWF gauge is already covariant to
 ``10^{-7}`` Å², because the gauge itself is covariant on the mesh; the
-real-space closure removes the remaining off-mesh residual down to
+R-space closure removes the remaining off-mesh residual down to
 ``10^{-11}`` Å². Both MLWF interpolants break the symmetry at the level of
 the curvature itself.
 

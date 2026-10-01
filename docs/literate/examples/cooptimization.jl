@@ -196,7 +196,7 @@ Note we just run 100 iterations here, this only converge to the order of
 U_up_mlwf = localize(model_up; show_every = 100);
 
 # For band interpolation, place the optimized gauge on a copy of the sampled
-# model and construct its real-space operators.
+# model and construct its Wannier operators.
 model_up_mlwf = deepcopy(model_up)
 model_up_mlwf.gauges .= U_up_mlwf
 tb_up_mlwf = TightBindingModel(model_up_mlwf)

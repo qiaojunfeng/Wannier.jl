@@ -16,7 +16,7 @@
         operators = (;
             spin = BlochOperator(read_spn(dataset"Fe_soc_coarse/Fe.spn")),
         ),
-        real_space = MinimumDistance(),
+        Rspace_scheme = MinimumDistance(),
     )
     kpoints = [Vec3(0.13, 0.21, -0.07), Vec3(-0.19, 0.04, 0.31)]
     spin = interpolate(model, SpinExpectation(), kpoints).spin_expectation

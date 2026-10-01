@@ -5,7 +5,7 @@
     TightBindingModel(crystal, centers, hoppings; position)
     TightBindingModel(lattice, centers, hoppings; position)
 
-Analytic tight-binding model from a table of real-space hoppings
+Analytic tight-binding model from a table of R-space hoppings
 `hoppings[R] = H(R)` with `H(R)_{mn} = ⟨w_{m0}|Ĥ|w_{nR}⟩` (`R` an integer
 lattice vector, `H(R)` an `n × n` matrix). Missing `-R` partners are completed
 by Hermiticity. `centers` are the fractional orbital centers. The structure is
@@ -45,12 +45,12 @@ function TightBindingModel(
     end
     Rs = collect(keys(table))
     isnothing(position) || union!(Rs, Vec3{Int}.(keys(position)))
-    domain = RealSpaceDomain(lattice, Rs)
+    domain = RSpaceDomain(lattice, Rs)
     coefficients = zeros(ComplexF64, n, n, length(domain))
     for (iR, R) in enumerate(domain.vectors)
         haskey(table, R) && (coefficients[:, :, iR] .= table[R])
     end
-    hamiltonian = RealSpaceOperator(
+    hamiltonian = WannierOperator(
         coefficients, Scalar(; time_reversal = Even()), domain; hermitian = true
     )
     operators = (; hamiltonian)
@@ -62,7 +62,7 @@ function TightBindingModel(
         end
         operators = merge(
             operators,
-            (; position = RealSpaceOperator(rcoef, PolarVector(; time_reversal = Even()), domain; hermitian = true)),
+            (; position = WannierOperator(rcoef, PolarVector(; time_reversal = Even()), domain; hermitian = true)),
         )
     end
     basis = _wannier_basis(centers, n, eltype(lattice))

@@ -4,18 +4,18 @@
     model = read_w90(
         dataset"Si2_valence/Si2_valence"; chk = dataset"Si2_valence/outputs/Si2_valence.chk.fmt"
     )
-    tb = TightBindingModel(model; real_space = WignerSeitz())
+    tb = TightBindingModel(model; Rspace_scheme = WignerSeitz())
 
     @test keys(tb.operators) == (:hamiltonian,)
-    @test issorted(tb.real_space.vectors; by = Tuple)
-    @test length(tb.real_space.vector_index) == n_Rvectors(tb)
+    @test issorted(tb.Rspace.vectors; by = Tuple)
+    @test length(tb.Rspace.vector_index) == n_Rvectors(tb)
     @test size(tb.operators.hamiltonian.coefficients) ==
         (n_wannier(model), n_wannier(model), n_Rvectors(tb))
     @test tb.operators.hamiltonian.hermitian
 
-    hamiltonian_on_mesh = Wannier._evaluate_real_space_operator(
+    hamiltonian_on_mesh = Wannier._evaluate_wannier_operator(
         tb.operators.hamiltonian,
-        tb.real_space,
+        tb.Rspace,
         model.kneighbors.kpoints,
         eachindex(model.kneighbors.kpoints),
     )
@@ -60,7 +60,7 @@ end
         vector_values; law = PolarVector(time_reversal = Even()), hermitian = true
     )
     tb = TightBindingModel(
-        model; operators = (; test_vector), real_space = MinimumDistance()
+        model; operators = (; test_vector), Rspace_scheme = MinimumDistance()
     )
 
     @test keys(tb.operators) == (:hamiltonian, :test_vector)
@@ -82,9 +82,9 @@ end
     @test sprint(show, tb) ==
         "TightBindingModel(4 WFs, $(n_Rvectors(tb)) R-vectors, hamiltonian, test_vector)"
 
-    evaluated_vector = Wannier._evaluate_real_space_operator(
+    evaluated_vector = Wannier._evaluate_wannier_operator(
         tb.operators.test_vector,
-        tb.real_space,
+        tb.Rspace,
         model.kneighbors.kpoints,
         1:3,
     )
@@ -120,7 +120,7 @@ end
     tb = TightBindingModel(
         model;
         operators = (; explicit_hamiltonian),
-        real_space = WignerSeitz(),
+        Rspace_scheme = WignerSeitz(),
     )
     @test tb.operators.hamiltonian.coefficients ==
         tb.operators.explicit_hamiltonian.coefficients
@@ -212,7 +212,7 @@ end
         from_hr = TightBindingModel(
             hrdat, real_lattice(source_model); fractional_centers, wsvec
         )
-        @test from_tb.real_space.vectors == from_hr.real_space.vectors
+        @test from_tb.Rspace.vectors == from_hr.Rspace.vectors
         @test maximum(
             abs,
             from_tb.operators.hamiltonian.coefficients -

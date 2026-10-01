@@ -108,7 +108,7 @@ end
     @test gap(E_sawf) < 1.0e-9
     @test gap(E_raw) > 100 * gap(E_sawf)
     # the interpolated bands reproduce the reference table
-    for (E, name) in ((E_direct, "direct"), (E_recon, "reconstructed"), (E_raw, "raw_sawf"), (E_sawf, "realspace_sawf"))
+    for (E, name) in ((E_direct, "direct"), (E_recon, "reconstructed"), (E_raw, "raw_sawf"), (E_sawf, "Rspace_sawf"))
         reference = permutedims(table[:, [column("$(name)_band$(i)_eV") for i in 1:5]])
         @test maximum(abs, E - reference) < 1.0e-8
     end

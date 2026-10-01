@@ -279,16 +279,16 @@ function _interpolation_intermediates!(
         throw(DimensionMismatch("k-point batch exceeds the planned batch size"))
 
     phase = view(workspace.phase, :, 1:number_kpoints)
-    _fourier_phase_block!(phase, plan.model.real_space, kpoint_batch)
+    _fourier_phase_block!(phase, plan.model.Rspace, kpoint_batch)
     hamiltonian = view(workspace.hamiltonian, :, :, 1:number_kpoints)
-    _evaluate_real_space_operator!(
+    _evaluate_wannier_operator!(
         hamiltonian, plan.model.operators.hamiltonian, phase
     )
     primitive_values = map(workspace.primitive_values) do buffer
         _last_axis_view(buffer, 1:number_kpoints)
     end
     for operator_name in keys(primitive_values)
-        _evaluate_real_space_operator!(
+        _evaluate_wannier_operator!(
             getproperty(primitive_values, operator_name),
             getproperty(plan.model.operators, operator_name),
             phase,
@@ -302,10 +302,10 @@ function _interpolation_intermediates!(
         derivative_phase = view(workspace.derivative_phase, :, 1:number_kpoints)
         derivative_values = view(workspace.derivative_values, :, 1:number_kpoints)
         for operator_name in keys(primitive_derivatives)
-            _evaluate_real_space_operator_gradient!(
+            _evaluate_wannier_operator_gradient!(
                 getproperty(primitive_derivatives, operator_name),
                 getproperty(plan.model.operators, operator_name),
-                plan.model.real_space,
+                plan.model.Rspace,
                 phase,
                 derivative_phase,
                 derivative_values,

@@ -17,7 +17,7 @@ record.
 
 Graphene has a Dirac point at K. On a 7 × 7 × 1 mesh K is *not* a mesh point,
 so an ordinary MLWF interpolation is free to open a small gap there. The
-symmetry-constrained gauge, together with a one-shot real-space symmetry
+symmetry-constrained gauge, together with a one-shot R-space symmetry
 closure of the interpolant, keeps the degeneracy exact.
 
 We will
@@ -205,9 +205,9 @@ length(points), ticks(kpath).labels
 #=
 Four tight-binding models. The first two are ordinary Fourier interpolants
 of the two MLWF gauges. The third is the raw Fourier interpolant of the SAWF
-gauge, and the fourth closes it under the crystal symmetry in real space:
+gauge, and the fourth closes it under the crystal symmetry in R-space:
 [`TightBindingModel`](@ref) of a `SymmetricModel` takes the symmetry from the
-constraint and, by default, builds the real-space domain around the
+constraint and, by default, builds the R-space domain around the
 computed Wannier centers (`centers = :gauge`), so the closed and unclosed
 interpolants share one replica selection.
 =#
@@ -238,13 +238,13 @@ gap(E) = E[5, iK] - E[4, iK]
 @printf("%-20s %14.6e %14.6e\n", "direct MLWF", gap(bands.direct), metrics[1, end])
 @printf("%-20s %14.6e %14.6e\n", "reconstructed MLWF", gap(bands.reconstructed), metrics[2, end])
 @printf("%-20s %14.6e %14.6e\n", "raw SAWF", gap(bands.raw_sawf), reference_summary["raw_sawf_fourier_dirac_gap_eV"])
-@printf("%-20s %14.6e %14.6e\n", "closed SAWF", gap(bands.sawf), reference_summary["realspace_projected_sawf_dirac_gap_eV"])
+@printf("%-20s %14.6e %14.6e\n", "closed SAWF", gap(bands.sawf), reference_summary["Rspace_projected_sawf_dirac_gap_eV"])
 
 # The interpolated bands themselves agree with the reference table to
 # floating-point precision:
 reference_bands, header = readdlm(joinpath(reference_dir, "bands.csv"), ','; header = true)
 column(name) = findfirst(==(name), vec(header))
-reference_sawf = permutedims(reference_bands[:, [column("realspace_sawf_band$(i)_eV") for i in 1:5]])
+reference_sawf = permutedims(reference_bands[:, [column("Rspace_sawf_band$(i)_eV") for i in 1:5]])
 maximum(abs, bands.sawf - reference_sawf)
 
 #=
@@ -266,7 +266,7 @@ rms_reference(method) = table[findfirst(==(method), String.(table[:, 1])), 4]
 for (name, E, method) in (
         ("direct MLWF", bands.direct, "direct_fbz_mlwf"),
         ("reconstructed MLWF", bands.reconstructed, "ibz_reconstructed_mlwf"),
-        ("closed SAWF", bands.sawf, "realspace_sawf"),
+        ("closed SAWF", bands.sawf, "Rspace_sawf"),
     )
     @printf("%-20s frozen-band RMS = %.4f meV   reference %.4f\n", name, rms_meV(E), rms_reference(method))
 end

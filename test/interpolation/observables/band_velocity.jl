@@ -3,7 +3,7 @@
 
     model = read_w90(dataset"Si2_valence/Si2_valence")
     tb = TightBindingModel(
-        model; real_space = MinimumDistance()
+        model; Rspace_scheme = MinimumDistance()
     )
     kpoints = [Vec3(0.1, 0.2, 0.3), Vec3(0.17, -0.08, 0.23)]
 
@@ -60,7 +60,7 @@
     no_hamiltonian = TightBindingModel(
         tb.crystal,
         tb.basis,
-        tb.real_space,
+        tb.Rspace,
         (; test_operator = tb.operators.hamiltonian),
         nothing,
     )

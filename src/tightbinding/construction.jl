@@ -123,11 +123,11 @@ function _quotient_fourier_coefficients(values::AbstractArray, phase::AbstractMa
     return reshape(packed_coefficients, size(values)[1:(end - 1)]..., size(phase, 2))
 end
 
-function _canonical_vector_order(real_space::RealSpaceDomain, vectors::AbstractVector)
+function _canonical_vector_order(Rspace::RSpaceDomain, vectors::AbstractVector)
     input_index = Dict(Vec3{Int}(vector) => index for (index, vector) in enumerate(vectors))
-    return map(real_space.vectors) do vector
+    return map(Rspace.vectors) do vector
         get(input_index, vector) do
-            error("canonical real-space vector is absent from its source domain")
+            error("canonical R-vector is absent from its source domain")
         end
     end
 end
@@ -137,19 +137,19 @@ function _reorder_vector_axis(coefficients::AbstractArray, order::AbstractVector
     return coefficients[indices...]
 end
 
-function _pack_real_space_operators(
+function _pack_wannier_operators(
         lattice,
         representative_vectors,
         operator_descriptions::NamedTuple,
         selected_coefficients,
     )
-    domain = RealSpaceDomain(lattice, representative_vectors)
+    domain = RSpaceDomain(lattice, representative_vectors)
     order = _canonical_vector_order(domain, representative_vectors)
     real_space_operators = map(
         selected_coefficients, values(operator_descriptions)
     ) do coefficients, description
         sorted_coefficients = _reorder_vector_axis(coefficients, order)
-        RealSpaceOperator(
+        WannierOperator(
             sorted_coefficients,
             description.law,
             domain;
@@ -183,7 +183,7 @@ TightBindingModel(model::Model, gauge::AbstractArray{<:Complex, 3}; kwargs...) =
 function TightBindingModel(
         model::Model;
         operators::NamedTuple = (;),
-        real_space::RealSpaceScheme = MinimumDistance(),
+        Rspace_scheme::RSpaceScheme = MinimumDistance(),
         symmetry = nothing,
     )
     isnothing(symmetry) || symmetry isa WannierSymmetry ||
@@ -221,8 +221,8 @@ function TightBindingModel(
         )
         symmetry.centers
     end
-    selection = _real_space_selection(
-        real_lattice(model), kgrid(model), fractional_centers, real_space
+    selection = _Rspace_selection(
+        real_lattice(model), kgrid(model), fractional_centers, Rspace_scheme
     )
 
     transformed_operators = map(values(operator_inputs)) do operator
@@ -234,12 +234,12 @@ function TightBindingModel(
     )
     selected_coefficients = map(transformed_operators) do values
         quotient_coefficients = _quotient_fourier_coefficients(values, phase)
-        _apply_real_space_selection(selection, quotient_coefficients)
+        _apply_Rspace_selection(selection, quotient_coefficients)
     end
 
     representative_vectors = _representative_vectors(selection)
     if !isnothing(symmetry)
-        representative_vectors, selected_coefficients = _close_real_space_operators(
+        representative_vectors, selected_coefficients = _close_wannier_operators(
             real_lattice(model),
             representative_vectors,
             operator_descriptions,
@@ -248,7 +248,7 @@ function TightBindingModel(
         )
     end
 
-    domain, operator_tuple = _pack_real_space_operators(
+    domain, operator_tuple = _pack_wannier_operators(
         real_lattice(model),
         representative_vectors,
         operator_descriptions,

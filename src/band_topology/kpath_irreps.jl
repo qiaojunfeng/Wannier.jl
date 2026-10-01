@@ -160,7 +160,7 @@ outside it.
 The orbital representation comes from `symmetry`, a
 [`WannierSymmetry`](@ref); `tb` carries it when built from a symmetric model,
 `TightBindingModel(sm::SymmetricModel, U)`. The labels are exact for such a
-symmetry-adapted (SAWF) model, whose real-space operators are closed under
+symmetry-adapted (SAWF) model, whose Wannier operators are closed under
 the group, so that ``D̃ H D̃^† = H`` at every k (see `residuals`). For another
 model, e.g. of maximally localized Wannier functions, pass
 `symmetry = sm.constraint.wannier_symmetry` explicitly: the characters are

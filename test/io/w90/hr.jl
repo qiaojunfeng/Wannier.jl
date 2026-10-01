@@ -43,7 +43,7 @@ end
         real_lattice(reference);
         fractional_centers = reference.basis.fractional_centers,
     )
-    @test model.real_space.vectors == reference.real_space.vectors
+    @test model.Rspace.vectors == reference.Rspace.vectors
     @test maximum(
         abs,
         reference.operators.hamiltonian.coefficients -

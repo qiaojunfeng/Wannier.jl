@@ -6,7 +6,7 @@ The core redesign is complete; its current interface is documented in the
 [interpolation API](../docs/src/api/interpolation.md) and
 [Fourier-interpolation theory](../docs/src/theory/fourier.md). This follow-on
 adds regular-grid, streaming, and FFT capabilities to the implemented
-`InterpolationModel`, common `RealSpaceDomain`, observable recipes, and
+`InterpolationModel`, common `RSpaceDomain`, observable recipes, and
 batch-oriented primitive/assembly flow.
 
 The core redesign deliberately keeps dense-grid concerns out of its public
@@ -34,7 +34,7 @@ meshes containing approximately one million or more k points.
 
 ## Non-goals
 
-- Change `InterpolationModel`, `RealSpaceDomain`, `RealSpaceOperator`, or the
+- Change `InterpolationModel`, `RSpaceDomain`, `WannierOperator`, or the
   observable recipe Interface established by the core redesign.
 - Implement a general distributed-memory or multi-node execution system.
 - Implement out-of-core multidimensional FFTs in the first version.
@@ -158,7 +158,7 @@ Every implementation follows the same flow:
 
 ```text
 k-point source range
-    -> primitive real-space operator evaluation
+    -> primitive Wannier operator evaluation
     -> shared derivatives and eigensystem
     -> observable assembly
     -> output sink or reduction accumulator
@@ -232,7 +232,7 @@ workspace. Output ranges are disjoint.
 
 The blocked direct implementation remains the universal fallback:
 
-1. generate one phase matrix for the common `RealSpaceDomain` and current k-point
+1. generate one phase matrix for the common `RSpaceDomain` and current k-point
    batch;
 2. reshape each required operator/derivative coefficient block to two dimensions
    without copying;
@@ -282,7 +282,7 @@ For grid dimensions `N`, each integer R vector maps to a periodic FFT index
 at one FFT index and their coefficient contributions must be summed. A shifted
 query grid contributes the corresponding shift phase before the transform.
 
-This mapping makes no assumption that `RealSpaceDomain` is a Wigner--Seitz cell,
+This mapping makes no assumption that `RSpaceDomain` is a Wigner--Seitz cell,
 rectangular grid, or subset of the source-grid representatives.
 
 For derivatives, multiply coefficients by the actual Cartesian R components

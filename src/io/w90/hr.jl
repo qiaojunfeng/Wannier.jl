@@ -29,7 +29,7 @@ end
     write_w90_hr(prefix, tb; write_wsvec=true)
 
 Write the Hamiltonian primitive of an [`TightBindingModel`](@ref) to
-`prefix_hr.dat`. The packed real-space domain is written with unit
+`prefix_hr.dat`. The packed R-space domain is written with unit
 degeneracies. By default a matching non-MDRS `prefix_wsvec.dat` records that
 already-expanded domain.
 """
@@ -46,7 +46,7 @@ function write_w90_hr(
 
     T = eltype(real_lattice(tb))
     coefficients = Array{Complex{T}}(hamiltonian.coefficients)
-    vectors = tb.real_space.vectors
+    vectors = tb.Rspace.vectors
     hrdat = WannierIO.HrDat(
         "Written by Wannier.jl",
         vectors,

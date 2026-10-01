@@ -29,7 +29,7 @@
         operators = (;
             berry_connection = BerryConnection(; imlog_diag = false),
         ),
-        real_space = MinimumDistance(),
+        Rspace_scheme = MinimumDistance(),
     )
     combined = interpolate(
         tb,

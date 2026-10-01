@@ -62,18 +62,18 @@ function _tb_from_w90_operators(
         )
     end
     selected_coefficients = map(operator_coefficients) do coefficients
-        _apply_real_space_selection(selection, coefficients)
+        _apply_Rspace_selection(selection, coefficients)
     end
     representative_vectors = _representative_vectors(selection)
     if !isnothing(symmetry)
         n_wannier(symmetry) == number_wannier || throw(
             DimensionMismatch("Hamiltonian and Wannier symmetry have different basis sizes"),
         )
-        representative_vectors, selected_coefficients = _close_real_space_operators(
+        representative_vectors, selected_coefficients = _close_wannier_operators(
             lattice, representative_vectors, descriptions, selected_coefficients, symmetry
         )
     end
-    domain, operators = _pack_real_space_operators(
+    domain, operators = _pack_wannier_operators(
         lattice, representative_vectors, descriptions, selected_coefficients
     )
     crystal = _w90_crystal(lattice, crystal)
