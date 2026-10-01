@@ -17,7 +17,7 @@ Pages = ["symmetry.md"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["symmetry/constraint.jl", "symmetry/schur_basis.jl", "symmetry/feasibility.jl", "symmetry/model.jl", "symmetry/localization.jl"]
+Pages   = ["symmetry/constraint.jl", "symmetry/schur_basis.jl", "symmetry/feasibility.jl", "symmetry/model.jl", "localization/symmetric/evaluations.jl", "localization/symmetric/layouts.jl", "localization/symmetric/objectives.jl", "localization/symmetric/constraint_release.jl"]
 ```
 
 The symmetry operations, the IBZ unfolding, and the orbital representations

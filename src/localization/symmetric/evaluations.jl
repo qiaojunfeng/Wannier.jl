@@ -1,3 +1,38 @@
+export SymmetricEvaluation, FullMeshEvaluation, IBZFactorizedEvaluation
+
+# Evaluation strategies of the symmetry-constrained spread on a
+# `SymmetricModel`: `FullMeshEvaluation` expands the IBZ gauge to the full mesh,
+# runs the standard kernels and pulls the gradient back to the IBZ;
+# `IBZFactorizedEvaluation` keeps every band-dimension product on the IBZ. The
+# identities they implement are listed in the header of `symmetry/constraint.jl`.
+
+"""
+Evaluation strategy for a symmetry-constrained localization problem.
+
+The strategy is independent of the gauge [`Layout`](@ref): it changes how the
+objective and canonical gauge gradient are evaluated, without changing the
+optimizer variables or the map from those variables to the IBZ gauge.
+"""
+abstract type SymmetricEvaluation end
+
+"""
+    FullMeshEvaluation()
+
+Reference evaluation that reconstructs the gauge on the full Brillouin-zone
+mesh, applies the ordinary full-mesh objective, and pulls its canonical gauge
+gradient back to the irreducible mesh.
+"""
+struct FullMeshEvaluation <: SymmetricEvaluation end
+
+"""
+    IBZFactorizedEvaluation()
+
+Production evaluation that keeps every band-dimensional product on the
+irreducible mesh and evaluates full-mesh star contributions through the
+symmetry-reconstruction identities.
+"""
+struct IBZFactorizedEvaluation <: SymmetricEvaluation end
+
 # -----------------------------------------------------------------------------
 # Full-mesh evaluation: reconstruct the IBZ gauge on the full mesh, run the standard
 # full-mesh spread/gradient kernels, and pull the gradient back to the IBZ.
@@ -526,213 +561,4 @@ function _symmetric_part(
         )
     end
     return reconstruct_gauges(gi, sc)
-end
-
-# iterate the flat REAL parameter vector over the parameter-bearing blocks:
-# yields (iki, blk, Xrange, Yrange)
-function _schur_ranges(sb::SchurBasis)
-    out = Tuple{Int, SchurBlock, UnitRange{Int}, UnitRange{Int}}[]
-    off = 0
-    for (iki, blks) in enumerate(sb.blocks), blk in blks
-        blk.akind == ANTIUNITARY_PAIRING_DERIVED && continue
-        nX, nY = _block_nparams(blk)
-        push!(out, (iki, blk, (off + 1):(off + nX), (off + nX + 1):(off + nX + nY)))
-        off += nX + nY
-    end
-    return out
-end
-
-_blockC(blk, X, Y) = vcat(X[1:blk.mf, :], Y * X[(blk.mf + 1):end, :])
-
-# materialize / store the (X, Y) block matrices from / into the flat REAL
-# parameter vector, per `AntiunitaryKind` storage layout. `grad = true` applies the
-# gradient convention: real-type gradients are Re-projected, quaternionic
-# component gradients carry the factor 2 from the two copies of each
-# component in the structured matrix.
-function _schur_getM(x::AbstractVector{T}, blk, r, m1::Int, m2::Int) where {T}
-    if blk.akind == ANTIUNITARY_WIGNER_REAL
-        return Matrix(reshape(view(x, r), m1, m2))
-    elseif blk.akind == ANTIUNITARY_WIGNER_QUATERNIONIC
-        v = reinterpret(Complex{T}, view(x, r))
-        h = (m1 ÷ 2) * (m2 ÷ 2)
-        return _quat_assemble(
-            reshape(v[1:h], m1 ÷ 2, m2 ÷ 2), reshape(v[(h + 1):end], m1 ÷ 2, m2 ÷ 2)
-        )
-    else
-        return Matrix(reshape(reinterpret(Complex{T}, view(x, r)), m1, m2))
-    end
-end
-
-function _schur_setM!(x::AbstractVector{T}, blk, r, M; grad::Bool = false) where {T}
-    if blk.akind == ANTIUNITARY_WIGNER_REAL
-        reshape(view(x, r), size(M)) .= real.(M)
-    elseif blk.akind == ANTIUNITARY_WIGNER_QUATERNIONIC
-        A, B = _quat_extract(M)
-        grad && (A .*= 2; B .*= 2)
-        v = reinterpret(Complex{T}, view(x, r))
-        h = length(A)
-        v[1:h] .= vec(A)
-        v[(h + 1):end] .= vec(B)
-    else
-        reshape(reinterpret(Complex{T}, view(x, r)), size(M)) .= M
-    end
-    return x
-end
-
-_schur_getX(x, blk, rX) = _schur_getM(x, blk, rX, blk.mo, blk.mo)
-_schur_getY(x, blk, rY) = _schur_getM(x, blk, rY, blk.mb - blk.mf, blk.mo - blk.mf)
-
-"""
-    $(SIGNATURES)
-
-Assemble the covariant IBZ gauge `U_ibz` from the real Schur parameters `x`.
-"""
-function assemble_gauge!(
-        U_ibz::AbstractArray{<:Complex, 3}, sb::SchurBasis, x::AbstractVector{<:Real}
-    )
-    fill!(U_ibz, 0)
-    for (iki, blk, rX, rY) in _schur_ranges(sb)
-        X = _schur_getX(x, blk, rX)
-        Y = _schur_getY(x, blk, rY)
-        C = _blockC(blk, X, Y)
-        for j in 1:blk.dim
-            mul!(view(U_ibz, :, :, iki), blk.Bb[j] * C, blk.Bo[j]', true, true)
-        end
-        if blk.akind == ANTIUNITARY_PAIRING_SOURCE
-            pb = sb.blocks[iki][blk.partner]
-            Cc = conj.(C)
-            for j in 1:pb.dim
-                mul!(view(U_ibz, :, :, iki), pb.Bb[j] * Cc, pb.Bo[j]', true, true)
-            end
-        end
-    end
-    return U_ibz
-end
-
-"""
-    $(SIGNATURES)
-
-Pull the canonical IBZ gradient `G_ibz = dΩ/dU*` back to the Schur parameter
-gradient `g` (the layout of `x`).
-"""
-function pullback_gradient!(
-        g::AbstractVector{<:Real}, sb::SchurBasis,
-        x::AbstractVector{<:Real}, G_ibz::AbstractArray{<:Complex, 3},
-    )
-    for (iki, blk, rX, rY) in _schur_ranges(sb)
-        X = _schur_getX(x, blk, rX)
-        Y = _schur_getY(x, blk, rY)
-        GC = zeros(eltype(G_ibz), blk.mb, blk.mo)
-        for j in 1:blk.dim
-            mul!(GC, blk.Bb[j]', view(G_ibz, :, :, iki) * blk.Bo[j], true, true)
-        end
-        if blk.akind == ANTIUNITARY_PAIRING_SOURCE
-            pb = sb.blocks[iki][blk.partner]
-            GCp = zeros(eltype(G_ibz), blk.mb, blk.mo)
-            for j in 1:pb.dim
-                mul!(GCp, pb.Bb[j]', view(G_ibz, :, :, iki) * pb.Bo[j], true, true)
-            end
-            GC .+= conj.(GCp)
-        end
-        # C = J(Y) X: GX = J† GC ; GY = (GC X†) bottom-right block
-        GX = vcat(GC[1:blk.mf, :], Y' * GC[(blk.mf + 1):end, :])
-        GCXt = GC * X'
-        GY = GCXt[(blk.mf + 1):end, (blk.mf + 1):end]
-        _schur_setM!(g, blk, rX, GX; grad = true)
-        _schur_setM!(g, blk, rY, GY; grad = true)
-    end
-    return g
-end
-
-"""
-    $(SIGNATURES)
-
-Construct initial Schur parameters from an IBZ gauge (its covariant block content).
-"""
-function initial_parameters(
-        U_ibz::AbstractArray{CT, 3}, sb::SchurBasis{T}
-    ) where {CT <: Complex, T}
-    x = zeros(T, sb.nx)
-    for (iki, blk, rX, rY) in _schur_ranges(sb)
-        C = zeros(CT, blk.mb, blk.mo)
-        for j in 1:blk.dim
-            mul!(C, blk.Bb[j]', view(U_ibz, :, :, iki) * blk.Bo[j], true, true)
-        end
-        C ./= blk.dim
-        # direct (empty-shape-safe) construction of the per-block (X, Y):
-        # Y spans the dominant non-frozen row space of C, X aligns J(Y)† C;
-        # for constrained blocks C is first projected onto the structure and
-        # Y is built structure-preserving (real / Kramers-paired columns)
-        mf, mo, mb = blk.mf, blk.mo, blk.mb
-        if blk.akind == ANTIUNITARY_WIGNER_REAL
-            Cs = real.(C)
-            Y = zeros(T, mb - mf, mo - mf)
-            if mo > mf && mb > mf
-                Cr = Cs[(mf + 1):end, :]
-                E, V = eigen(Symmetric(Cr * transpose(Cr)))
-                Y .= V[:, (end - (mo - mf) + 1):end]
-            end
-        elseif blk.akind == ANTIUNITARY_WIGNER_QUATERNIONIC
-            Jb = cat(_jmat(CT, mf), _jmat(CT, mb - mf); dims = (1, 2))
-            Cs = (C .+ Jb * conj.(C) * transpose(_jmat(CT, mo))) ./ 2
-            Y = zeros(CT, mb - mf, mo - mf)
-            if mo > mf && mb > mf
-                Y .= _quat_range(Cs[(mf + 1):end, :], mo - mf)
-            end
-        else
-            Cs = C
-            Y = zeros(CT, mb - mf, mo - mf)
-            if mo > mf && mb > mf
-                Cr = Cs[(mf + 1):end, :]
-                E, V = eigen(Hermitian(Cr * Cr'))
-                Y .= V[:, (end - (mo - mf) + 1):end]
-            end
-        end
-        JtC = vcat(Cs[1:mf, :], Y' * Cs[(mf + 1):end, :])
-        X = lowdin_orthonormalize(JtC)
-        _schur_setM!(x, blk, rX, X)
-        _schur_setM!(x, blk, rY, Y)
-    end
-    return x
-end
-
-"""
-Product-of-Stiefel manifold over the per-(kpoint, irrep) Schur blocks.
-
-# Fields
-$(FIELDS)
-"""
-struct SchurManifold <: Optim.Manifold
-    """per parameterized block, `(iki, blk, rX, rY)`: the IBZ kpoint index,
-    the [`SchurBlock`](@ref), and the ranges of its `X` and `Y` parameters in
-    the flat REAL parameter vector (from `_schur_ranges`, which skips
-    pairing-derived blocks)"""
-    ranges::Vector{Tuple{Int, SchurBlock, UnitRange{Int}, UnitRange{Int}}}
-end
-SchurManifold(sb::SchurBasis) = SchurManifold(_schur_ranges(sb))
-
-function Optim.retract!(M::SchurManifold, x)
-    for (_, blk, rX, rY) in M.ranges
-        _schur_setM!(x, blk, rX, lowdin_orthonormalize(_schur_getX(x, blk, rX)))
-        if !isempty(rY)
-            _schur_setM!(x, blk, rY, lowdin_orthonormalize(_schur_getY(x, blk, rY)))
-        end
-    end
-    return x
-end
-
-function Optim.project_tangent!(M::SchurManifold, g, x)
-    for (_, blk, rX, rY) in M.ranges
-        X = _schur_getX(x, blk, rX)
-        GX = _schur_getX(g, blk, rX)
-        GX .-= X * ((X' * GX .+ GX' * X) ./ 2)
-        _schur_setM!(g, blk, rX, GX)
-        if !isempty(rY)
-            Y = _schur_getY(x, blk, rY)
-            GY = _schur_getY(g, blk, rY)
-            GY .-= Y * ((Y' * GY .+ GY' * Y) ./ 2)
-            _schur_setM!(g, blk, rY, GY)
-        end
-    end
-    return g
 end

@@ -92,9 +92,12 @@ include("symmetry/schur_basis.jl")
 include("symmetry/feasibility.jl")
 
 include("interpolation/symmetry.jl")
-include("symmetry/localization.jl")
 include("symmetry/model.jl")
-include("symmetry/spin.jl")
+include("localization/symmetric/evaluations.jl")
+include("localization/symmetric/layouts.jl")
+include("localization/symmetric/objectives.jl")
+include("localization/symmetric/constraint_release.jl")
+include("localization/symmetric/spin.jl")
 include("io/w90/symmetry.jl")
 
 # Band topology: stubs filled by the Crystalline extension

@@ -169,7 +169,7 @@ Pages   = ["localization/disentangle.jl"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["spin_model.jl", "localization/coopt.jl", "symmetry/spin.jl"]
+Pages   = ["spin_model.jl", "localization/coopt.jl", "localization/symmetric/spin.jl"]
 ```
 
 ## Gauge transforms

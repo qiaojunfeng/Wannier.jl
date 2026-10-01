@@ -233,7 +233,7 @@ function SpinWorkspace(model::SpinModel, layout::ProductLayout)
 end
 
 # Full-mesh channels evaluate the ↑↓ term directly on the canonical gauges;
-# symmetry-constrained channels add a method in src/symmetry/spin.jl.
+# symmetry-constrained channels add a method in src/localization/symmetric/spin.jl.
 _coupling_workspace(::SpinModel) = nothing
 
 """

@@ -388,7 +388,7 @@ layouts (the default), one
 channel's own spread kernel. The ``\uparrow\downarrow`` coupling
 ``\Omega_{\uparrow\downarrow}`` is a plain k sum without b-vectors, so it is
 evaluated on the reconstructed full-mesh gauges and its gradient pulled back to
-the IBZ with the adjoint of the reconstruction (`src/symmetry/spin.jl`); this
+the IBZ with the adjoint of the reconstruction (`src/localization/symmetric/spin.jl`); this
 is cheap next to the spread kernels and exact for any pair of constraints.
 
 ```julia
