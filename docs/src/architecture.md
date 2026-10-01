@@ -179,7 +179,7 @@ Wannier centers, orbital representations, and orbital cell shifts. Construction
 uses it to close and project the real-space coefficient orbits once. The hot
 interpolation path is unchanged and needs no per-query group average.
 `SymmetryConstraint` contains the same object but separately owns the
-IBZ/FBZ, little-group, overlap-transport, and parameterization tables needed by
+IBZ/FBZ, little-group, overlap-reconstruction, and parameterization tables needed by
 localization.
 
 ## Localization layer

@@ -71,7 +71,9 @@ package's only solver hierarchy.
 - `Mt`, `Dt` — M̃ = U(k)†·M·U(k+b) (Wannier-gauge overlaps), D̃
   (phase-dressed orbital rep). A `t` suffix always means tilde, never
   adjoint or transpose
-- `Lmat`, `Rmat` — the 𝓛/𝓡 orbital transports of the SM
+- `Lmat`, `Rmat` — the star expansion matrices of the SM: the expansion
+  matrix 𝓛 of Eq. (C2), `U(kf) = 𝒦_f[U(ki) 𝓛(kf)]`, and the composite
+  expansion matrix 𝓡 of Eq. (Rdef) for the neighbor link
 - `trev` — time-reversal (antiunitary) flag; `trev_x` is the conjugation
   flag of table `x`, i.e. `𝒦_x[A] = conj(A)` when it is set
 - `wf` — Wannier function (`n_wann`, `mrwf`, `write_realspace_wf`)

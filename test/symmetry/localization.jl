@@ -135,18 +135,18 @@ end
     @test minus_b[minus_b] == eachindex(bvecs)
 end
 
-@testitem "spinor transport sign is carried once" begin
+@testitem "spinor sign of the factorized seed is carried once" begin
     d = ComplexF64[1 + 2im 3 + 4im; 5 + 6im 7 + 8im]
     factor = -1
     θ1, θ2 = 1 / 8, -1 / 4
     phase_ref = factor * exp(-im * 2π * (θ1 + θ2))
 
-    phase, dmat = Wannier._overlap_transport_seed(factor, θ1, θ2, d, false)
+    phase, dmat = Wannier._overlap_factorized_seed(factor, θ1, θ2, d, false)
     @test phase ≈ phase_ref
     @test dmat == d
     @test phase .* dmat ≈ phase_ref .* d
 
-    phase_trev, dmat_trev = Wannier._overlap_transport_seed(factor, θ1, θ2, d, true)
+    phase_trev, dmat_trev = Wannier._overlap_factorized_seed(factor, θ1, θ2, d, true)
     @test phase_trev ≈ phase_ref
     @test dmat_trev == conj.(d)
     @test phase_trev .* dmat_trev ≈ phase_ref .* conj.(d)
@@ -212,7 +212,7 @@ end
     end
 end
 
-@testitem "transport equals fullmesh" begin
+@testitem "factorized equals fullmesh" begin
     using WannierIO, LinearAlgebra
     using Wannier.Datasets
 
@@ -255,7 +255,7 @@ end
     Ω1 = fg1!(1.0, G1, x)
     Ω2 = fg2!(1.0, G2, x)
 
-    # The transport theorem is exact for a covariant gauge; the agreement is
+    # The factorization identity is exact for a covariant gauge; the agreement is
     # limited only by the projector's data-precision fixed point. With
     # `clean_littlegroup_reps!` the d matrices are exact (raw Si2_hse noise
     # ~1e-5 would floor the agreement at ~1e-7 / ~1e-8).
@@ -282,7 +282,7 @@ end
     @test isapprox(ΩS1, ΩS2; atol = 2.0e-7)
     @test norm(GS1 - GS2) / norm(GS1) < 3.0e-8
 
-    # transport identity for the Wannier-gauge overlaps themselves:
+    # factorization identity for the Wannier-gauge overlaps themselves:
     # M̃(kf, bf) = phase · K_f[L† M̃_i R] versus the full-mesh product
     U_ibz = Wannier.finalize_result(sm, prob2.layout, x)
     U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
@@ -301,7 +301,7 @@ end
     end
 end
 
-@testitem "hermiticity-pair transport" begin
+@testitem "hermiticity-pair identity" begin
     using WannierIO, LinearAlgebra
     using Wannier.Datasets
 
@@ -326,10 +326,10 @@ end
         @test sc.kpoint_stars.fbz2ibz[sc.neighbor_stars.ikpb_fbz[ibi, iki]][1] == sc.neighbor_stars.ikb[ibi, iki]
     end
 
-    # partner-transport identity at a covariant gauge: with p = P(q) the
+    # Hermiticity-pair identity at a covariant gauge: with p = P(q) the
     # Hermiticity pair of q = (iki, ibi),
     #   M̃_q = conj(phase2) · 𝒦_2[ R2† · M̃_p† · L2 ]
-    # (the relation `_fg_transport_core!` uses in its loop C). For the 2-cycle pairs
+    # (the relation `_fg_factorized_core!` uses in its loop C). For the 2-cycle pairs
     # of P — the only ones the halving derives — the stored overlaps are
     # Hermiticity-consistent and the identity is machine-exact even on this
     # noisy dataset (max ~5e-12; tested at 1e-4 for margin). Along P-chains
@@ -414,7 +414,7 @@ end
     )
 
     # assembly of the initial parameters: covariant (to the isym data noise),
-    # semi-unitary, and consistent with the transport-path value at the same gauge
+    # semi-unitary, and consistent with the IBZ-factorized value at the same gauge
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     U0 = Wannier.project_covariant(Ai, sc)
     x0 = Wannier.initial_parameters(U0, sb)
@@ -434,7 +434,7 @@ end
     ws2 = Wannier.IBZFactorizedWorkspace(frozen[:, sc.kpoint_stars.ibz2fbz], sc)
     fg! = function (F, G, x)
         Wannier.assemble_gauge!(ws2.U_ibz, sb, x)
-        Ω = Wannier._fg_transport_core!(F, G === nothing ? nothing : ws2.G_ibz, mmn_i.M, sc, ws2)
+        Ω = Wannier._fg_factorized_core!(F, G === nothing ? nothing : ws2.G_ibz, mmn_i.M, sc, ws2)
         G === nothing || Wannier.pullback_gradient!(G, sb, x, ws2.G_ibz)
         return Ω
     end
@@ -833,7 +833,7 @@ end
 
     # the IBZ spread is the full-mesh spread of the reconstructed gauge, up to
     # the representation noise of the isym data (as for the objective, cf.
-    # "transport equals fullmesh")
+    # "factorized equals fullmesh")
     U_ibz = Wannier.project_covariant(Ai, sc)
     Ω_ibz = spread(sm, U_ibz)
     Ω_fbz = spread(model, Wannier.reconstruct_gauges(U_ibz, sc))
@@ -916,7 +916,7 @@ end
     @test isapprox(Ω2, Ω1; atol = 1.0e-6)
     @test norm(g1 - g2) / norm(g1) < 1.0e-4
 
-    # directional FD of the penalized transport-path objective (rtol limited by
+    # directional FD of the penalized IBZ-factorized objective (rtol limited by
     # this dataset's overlap inconsistency from loosely converged empty bands,
     # see the "fullmesh symmetric fg" item, which the center penalty
     # amplifies; cf. the 1e-3 of the Schur FD test)

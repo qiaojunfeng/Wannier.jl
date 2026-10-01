@@ -17,7 +17,7 @@ export reconstruct_gauges, extract_ibz_gauges, project_covariant
 # gauge to the full mesh, running the standard kernels, and pulling the gradient
 # back to the IBZ—or by `IBZFactorizedEvaluation`, which keeps every
 # band-dimensional product on the IBZ and reaches star members through
-# precomputed nw×nw orbital transports (`Rmat`, `Lmat`) and phases.
+# precomputed nw×nw star expansion matrices (`Lmat`, `Rmat`) and phases.
 #
 # Conventions follow src/symmetry/operations.jl (standard Seitz; `rotate_gauge`,
 # `reconstruct_overlaps`, `compose_symops`). Time-reversal (antiunitary) operations
@@ -41,7 +41,8 @@ export reconstruct_gauges, extract_ibz_gauges, project_covariant
 # kpoints and of the neighbor pairs (k, k + b) (index maps only, no Wannier
 # basis), then the representation matrices at the IBZ kpoints (the little-group
 # projector), at the star members kf and at the star members (kf, bf). The
-# star reps are the orbital transports 𝓛 (`Lmat`) and 𝓡 (`Rmat`) of the SM.
+# star reps are the expansion matrix 𝓛 (`Lmat`, SM Eq. (C2)) and the composite
+# expansion matrix 𝓡 (`Rmat`, SM Eq. (Rdef)), together the star expansion matrices.
 
 """
 Stars of the kpoints: the full-mesh kpoints `kpoints_fbz`, their IBZ
@@ -80,10 +81,10 @@ matrices are the [`NeighborStarReps`](@ref). The IBZ counterpart of the
 `kpb_k`/`kpb_G` tables of [`KpointNeighbors`](@ref).
 
 `ikpb_fbz` and `minus_b` are the Hermiticity-pair tables for the pass-0
-halving of `_fg_transport_core!`. The partner map they induce,
+halving of `_fg_factorized_core!`. The partner map they induce,
 `P(iki, ibi) = (ikb[ibi, iki], ibi_of[minus_b[ibi], ikpb_fbz[ibi, iki]])`,
 is generally *not* an involution (P² can land on a little-group-related b at
-ki); `_fg_transport_core!` derives only the 2-cycle pairs of P and needs the
+ki); `_fg_factorized_core!` derives only the 2-cycle pairs of P and needs the
 dagger member to star-map to the stored kb (asserted at build time).
 
 # Fields
@@ -163,10 +164,10 @@ representative, U(kf) = 𝒦_f[U(ki) · Lmat[ikf]] (C2).
 $(FIELDS)
 """
 struct KpointStarReps{T <: Real}
-    """per full-mesh kpoint ikf: the `n_wann × n_wann` orbital transport 𝓛 of
+    """per full-mesh kpoint ikf: the `n_wann × n_wann` expansion matrix 𝓛 of
     `U(kf) = 𝒦_f[U(ki) · Lmat[ikf]]`. Block monomial (permutation of site
     blocks × small dense blocks), hence stored sparse; same for the
-    transports `Rmat` of [`NeighborStarReps`](@ref)."""
+    composite expansion matrices `Rmat` of [`NeighborStarReps`](@ref)."""
     Lmat::Vector{SparseMatrixCSC{Complex{T}, Int}}
 
     """the conjugation flag 𝒦_f of each star member"""
@@ -197,7 +198,7 @@ struct NeighborStarReps{T <: Real}
     in)"""
     phase::Matrix{Complex{T}}
 
-    """per (ibf, ikf): the orbital transport R (𝓡 of the SM), stored sparse
+    """per (ibf, ikf): the composite expansion matrix R (𝓡 of the SM), stored sparse
     like `Lmat` of [`KpointStarReps`](@ref)"""
     Rmat::Matrix{SparseMatrixCSC{Complex{T}, Int}}
 
@@ -211,7 +212,7 @@ end
 Precomputed symmetry tables for IBZ-constrained localization.
 
 Built once by the `SymmetryConstraint(kneighbors, isym, centers)` constructor
-below; consumed by the full-mesh/transport objective evaluations and by
+below; consumed by the full-mesh/IBZ-factorized objective evaluations and by
 [`project_covariant!`](@ref). The components, each depending only on those
 before it:
 - `wannier_symmetry`: the [`WannierSymmetry`](@ref) of the Wannier basis, no k;
@@ -223,7 +224,7 @@ before it:
   operations at the full-mesh kpoints and neighbor pairs.
 All orbital-space matrices are `n_wann × n_wann`; the band-space little-group
 `d` matrices are stored per (IBZ kpoint, little-group element) for the
-projector, and per (FBZ kpoint, b-vector) for the transport-path seeds.
+projector, and per (FBZ kpoint, b-vector) for the IBZ-factorized seeds.
 The sizes are read off these tables: `n_kpoints` (IBZ), [`n_kpoints_fbz`](@ref),
 `n_bvectors`, `n_bands` and `n_wannier`.
 
@@ -247,11 +248,11 @@ struct SymmetryConstraint{T <: Real}
     projector::CovarianceProjector{T}
 
     """the representations of the star operations at the full-mesh kpoints
-    (the orbital transports 𝓛)"""
+    (the expansion matrices 𝓛)"""
     kpoint_star_reps::KpointStarReps{T}
 
     """the representations of the star operations at the full-mesh neighbor
-    pairs (phases, orbital transports 𝓡 and band-space d)"""
+    pairs (phases, composite expansion matrices 𝓡 and band-space d)"""
     neighbor_star_reps::NeighborStarReps{T}
 end
 
@@ -281,7 +282,7 @@ function _opposite_bvector_indices(bvecs_frac)
     return minus_b
 end
 
-function _overlap_transport_seed(factor, θ1, θ2, d, trev)
+function _overlap_factorized_seed(factor, θ1, θ2, d, trev)
     # The double-group composition sign is part of the scalar unfolding phase.
     # Keep the little-group matrix free of that factor so it enters exactly once.
     phase = factor * exp(-im * 2π * (θ1 + θ2))
@@ -498,7 +499,7 @@ function SymmetryConstraint(
                 θ2 = -θ2
             end
 
-            # orbital transport R = 𝒦_bi[ Aib† · 𝒦_h[ A_h† · A_bf ] ]
+            # composite expansion matrix R = 𝒦_bi[ Aib† · 𝒦_h[ A_h† · A_bf ] ]
             A_h = _expansion_matrix(wannier_symmetry, isym_h, kb)
             A_bi = _expansion_matrix(wannier_symmetry, isym_kbi, kb)
             A_bf = _expansion_matrix(wannier_symmetry, isym_kbf, kb)
@@ -507,7 +508,7 @@ function SymmetryConstraint(
 
             ibi_of[ibf, ikf] = ibi
             Rmat[ibf, ikf] = droptol!(sparse(R), 1.0e-12)
-            phase[ibf, ikf], dmat[ibf, ikf] = _overlap_transport_seed(
+            phase[ibf, ikf], dmat[ibf, ikf] = _overlap_factorized_seed(
                 factor,
                 θ1,
                 θ2,
@@ -527,7 +528,7 @@ function SymmetryConstraint(
     any(iszero, ikb) && error("Some (ibi, iki) pass-0 entries were never filled")
     # Hermiticity-pair consistency: the dagger member (ki+bi, −bi) of the
     # pair (ki, bi) must star-map to the same IBZ point kb as the pass-0
-    # tables (so `_fg_transport_core!` can read the partner M̃ at (kb, ibi2)).
+    # tables (so `_fg_factorized_core!` can read the partner M̃ at (kb, ibi2)).
     for iki in 1:nk_ibz, ibi in 1:nbvecs
         fbz2ibz[ikpb_fbz[ibi, iki]][1] == ikb[ibi, iki] ||
             error("Hermiticity-pair map inconsistent at (ibi = $ibi, iki = $iki)")
@@ -1067,7 +1068,7 @@ end
 Full-mesh-path core: value and (unprojected) canonical gradient `dΩ/dU*(ki)` for the
 covariant gauge already stored in `ws.U_ibz` — reconstruct it on the full mesh, run
 the standard full-mesh kernels, pull the gradient back to the IBZ. Writes the
-gradient into `G_ibz` when given. Counterpart of [`_fg_transport_core!`](@ref).
+gradient into `G_ibz` when given. Counterpart of [`_fg_factorized_core!`](@ref).
 """
 _fg_fullmesh_core!(F, G_ibz, model::Model, sc::SymmetryConstraint, ws::SymmetricFullMeshWorkspace) =
     _fg_fullmesh_core!(F, G_ibz, (r, _) -> r, model, sc, ws)
@@ -1093,8 +1094,9 @@ function _fg_fullmesh_core!(
 end
 
 # -----------------------------------------------------------------------------
-# Transport evaluation: all band-dimension products stay on the IBZ; star
-# members are reached through the nw×nw orbital transports (transport theorem)
+# IBZ-factorized evaluation: all band-dimension products stay on the IBZ; star
+# members are reached through the nw×nw star expansion matrices (factorization
+# identity, SM Theorem "overlap reconstruction")
 #   M̃^{(kf,bf)} = phase · 𝒦_f[ L† M̃_i R ],
 # and the gradient seeds are accumulated back onto the IBZ pairs,
 #   𝒦^{(ki,bi)} = Σ_{kf ∈ star} (4 w_b/N_k) 𝒦_f[phase] · R 𝒦_f[diag T] L†,
@@ -1102,8 +1104,8 @@ end
 # -----------------------------------------------------------------------------
 
 """
-Scratch buffers for the Transport evaluation. All arrays are IBZ-sized except
-the transported diagonals `tdiag`, which live on the full mesh but hold only
+Scratch buffers for the IBZ-factorized evaluation. All arrays are IBZ-sized except
+the reconstructed diagonals `tdiag`, which live on the full mesh but hold only
 `n_wann` numbers per (kpoint, b-vector).
 
 The pass-0 buffers `Ukb`, `MU`, `Mt` and the seed accumulators `K` are
@@ -1151,7 +1153,7 @@ struct IBZFactorizedWorkspace{T} <: Workspace
     `n_wann × n_wann × n_bvectors × n_kpoints_ibz`"""
     K::Array{Complex{T}, 4}
 
-    """transported diagonals t_n^{(kf, bf)} on the full mesh,
+    """reconstructed diagonals t_n^{(kf, bf)} on the full mesh,
     `n_wann × n_bvectors × n_kpoints`"""
     tdiag::Array{Complex{T}, 3}
 
@@ -1168,7 +1170,7 @@ struct IBZFactorizedWorkspace{T} <: Workspace
     tmp2::Matrix{Complex{T}}
 end
 
-# the transported full-mesh diagonals of the last evaluation
+# the reconstructed full-mesh diagonals of the last evaluation
 _smallest_diagonal_overlap(ws::IBZFactorizedWorkspace) = minimum(abs, ws.tdiag)
 
 # `frozen_ibz` and `included_ibz` are the masks at the IBZ kpoints
@@ -1197,20 +1199,20 @@ function IBZFactorizedWorkspace(
 end
 
 """
-Transport-path core: value and (unprojected) canonical gradient `dΩ/dU*(ki)` for the
+IBZ-factorized core: value and (unprojected) canonical gradient `dΩ/dU*(ki)` for the
 covariant gauge already stored in `ws.U_ibz`. Writes the gradient into
 `G_ibz` when given. The `penalty` function hooks a WF-center penalty into the
 gradient seeds' `q_n`, exactly as in the penalty-aware `omega_grad!` of
 src/spread.jl (the value of the penalty term is the objective's to add; the
 WF centers are left in `ws.r` for it). The identity default is a no-op.
 """
-_fg_transport_core!(
+_fg_factorized_core!(
     F, G_ibz,
     M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint,
     ws::IBZFactorizedWorkspace,
-) = _fg_transport_core!(F, G_ibz, (r, _) -> r, M_ibz, sc, ws)
+) = _fg_factorized_core!(F, G_ibz, (r, _) -> r, M_ibz, sc, ws)
 
-function _fg_transport_core!(
+function _fg_factorized_core!(
         F, G_ibz, penalty::Function,
         M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint{T},
         ws::IBZFactorizedWorkspace{T},
@@ -1244,7 +1246,7 @@ function _fg_transport_core!(
     # on Si2_hse). Only 2-cycle pairs are therefore *derived* (the member
     # with the larger linear key (iki−1)·nbv + ibi); everything else —
     # including self-paired pairs — is *canonical* and computed directly,
-    # which keeps the transport-path value/gradient identical to the full-mesh path instead of
+    # which keeps the IBZ-factorized value/gradient identical to the full-mesh path instead of
     # only data-noise-close.
     pair_key(jki, jbi) = (jki - 1) * nbv + jbi
     partner_of(jki, jbi) =
@@ -1281,8 +1283,8 @@ function _fg_transport_core!(
         end
         mul!(view(ws.Mt, :, :, ibi, iki), view(ws.U_ibz, :, :, iki)', MUv)
     end
-    # Loop C (derived pairs): M̃ from the canonical partner via the transport
-    # (HP) — no band-dimension GEMM. The partner of a derived pair is the
+    # Loop C (derived pairs): M̃ from the canonical partner via the
+    # Hermiticity-pair identity (HP) — no band-dimension GEMM. The partner of a derived pair is the
     # smaller-key member of a 2-cycle, hence canonical and already computed.
     for iki in 1:nki, ibi in 1:nbv
         pair_derived(iki, ibi) || continue
@@ -1297,7 +1299,7 @@ function _fg_transport_core!(
         Mq .*= conj(phase[ib2, ikpb])
     end
 
-    # Sweep 1 (light, full mesh): transported diagonals and centers.
+    # Sweep 1 (light, full mesh): reconstructed diagonals and centers.
     # `ws.guiding_centers` fixes the Im-log branches (cf. spread.jl; zeros by default).
     rg = ws.guiding_centers
     fill!(ws.r, zero(Vec3{T}))
@@ -1313,7 +1315,7 @@ function _fg_transport_core!(
             ph = phase[ibf, ikf]
             trev = trev_f[ikf]
             # t_n = (L e_n)† M̃_i (R e_n): O(s²) per diagonal via the sparse
-            # columns of the block-monomial transports
+            # columns of the block-monomial expansion matrices
             @inbounds for n in 1:nw
                 t = zero(Complex{T})
                 for iL in nzrange(L, n), iR in nzrange(R, n)
@@ -1396,12 +1398,12 @@ end
     spread_ibz(M_ibz, U_ibz, sc) -> Spread
 
 The full-mesh MV spread of the covariant IBZ gauge `U_ibz`, evaluated on the
-IBZ: the value sweep of [`_fg_transport_core!`](@ref) followed by the
+IBZ: the value sweep of [`_fg_factorized_core!`](@ref) followed by the
 decomposition of `omega!` (src/spread.jl). The full-mesh overlaps
 `M̃^{(kf,bf)} = phase · 𝒦_f[L† M̃_i R]` have the Frobenius norm of their IBZ
-source `M̃_i`, since the transports `L`, `R` are unitary and `|phase| = 1`; so
+source `M̃_i`, since the expansion matrices `L`, `R` are unitary and `|phase| = 1`; so
 ΩI and the off-diagonal sum come from the IBZ `M̃`, and the diagonal parts
-from the transported diagonals `t_n^{(kf,bf)}` of the sweep.
+from the reconstructed diagonals `t_n^{(kf,bf)}` of the sweep.
 """
 function spread_ibz(
         M_ibz::AbstractArray{<:Complex, 4}, U_ibz::AbstractArray{<:Complex, 3},
@@ -1414,8 +1416,8 @@ function spread_ibz(
     # the masks only shape the gradient layout, not the value
     ws = IBZFactorizedWorkspace(falses(nb, nki), sc)
     copyto!(ws.U_ibz, U_ibz)
-    # the sweep fills `ws.Mt`, the transported diagonals `ws.tdiag` and the centers
-    _fg_transport_core!(nothing, nothing, M_ibz, sc, ws)
+    # the sweep fills `ws.Mt`, the reconstructed diagonals `ws.tdiag` and the centers
+    _fg_factorized_core!(nothing, nothing, M_ibz, sc, ws)
 
     wb, rg, r = sc.neighbor_stars.kstencil.bweights, ws.guiding_centers, copy(ws.r)
     frobenius = [sum(abs2, view(ws.Mt, :, :, ibi, iki)) for ibi in 1:nbv, iki in 1:nki]
@@ -1462,7 +1464,7 @@ function symmetry_breaking_force!(
         ws::IBZFactorizedWorkspace,
     )
     ws.U_ibz .= U_ibz
-    _fg_transport_core!(nothing, ws.G_ibz, M_ibz, sc, ws)
+    _fg_factorized_core!(nothing, ws.G_ibz, M_ibz, sc, ws)
     G = copy(ws.G_ibz)
     P = project_covariant(G, sc)
     return norm(G - P) / norm(G)

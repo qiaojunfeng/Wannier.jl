@@ -107,8 +107,8 @@ nfall = sum(
     count(b -> b.akind == 2, allblk), count(b -> b.akind == 3, allblk),
     count(b -> b.akind == 4, allblk), nfall,
 )
-# Hermiticity-pair halving coverage of the transport-path pass 0 (only the 2-cycle
-# pairs of the partner map are derived; see `_fg_transport_core!`)
+# Hermiticity-pair halving coverage of the IBZ-factorized pass 0 (only the 2-cycle
+# pairs of the partner map are derived; see `_fg_factorized_core!`)
 pkey(iki, ibi) = (iki - 1) * sc.nbvecs + ibi
 pof(iki, ibi) = (sc.ikb[ibi, iki], sc.ibi_of[sc.minus_b[ibi], sc.ikpb_fbz[ibi, iki]])
 nderived = count(
@@ -116,7 +116,7 @@ nderived = count(
     ((iki, ibi) for iki in 1:sc.nk_ibz, ibi in 1:sc.nbvecs),
 )
 @printf(
-    "  transport-path pass 0: %d of %d IBZ pairs derived via Hermiticity pairs\n\n",
+    "  IBZ-factorized pass 0: %d of %d IBZ pairs derived via Hermiticity pairs\n\n",
     nderived, sc.nbvecs * sc.nk_ibz,
 )
 

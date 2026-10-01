@@ -588,14 +588,14 @@ function _project_operator_at_kpoint(
             operator, real_space, [source_kpoint], Base.OneTo(1)
         )
         source = reshape(source_logical, number_wannier, number_wannier, number_components)
-        transport = _expansion_matrix(symmetry, symmetry_index, source_kpoint)
+        A = _expansion_matrix(symmetry, symmetry_index, source_kpoint)
         component_representation = _component_representation(
             operator.law, operation, lattice
         )
         parity = operation.time_reversal ?
             _time_reversal_sign(_time_reversal_parity(operator.law)) : 1
         for input_component in 1:number_components
-            transformed = transport' * view(source, :, :, input_component) * transport
+            transformed = A' * view(source, :, :, input_component) * A
             operation.time_reversal && (transformed = conj.(transformed))
             for output_component in 1:number_components
                 view(result, :, :, output_component) .+=
@@ -636,7 +636,7 @@ function _symmetry_covariance_residual(
             target = reshape(
                 target_logical, number_wannier, number_wannier, number_components
             )
-            transport = _expansion_matrix(tb.symmetry, symmetry_index, kpoint)
+            A = _expansion_matrix(tb.symmetry, symmetry_index, kpoint)
             component_representation = _component_representation(
                 operator.law, operation, tb.crystal.lattice
             )
@@ -644,7 +644,7 @@ function _symmetry_covariance_residual(
                 _time_reversal_sign(_time_reversal_parity(operator.law)) : 1
             expected = zeros(eltype(source), size(source))
             for input_component in 1:number_components
-                transformed = transport' * view(source, :, :, input_component) * transport
+                transformed = A' * view(source, :, :, input_component) * A
                 operation.time_reversal && (transformed = conj.(transformed))
                 for output_component in 1:number_components
                     view(expected, :, :, output_component) .+=

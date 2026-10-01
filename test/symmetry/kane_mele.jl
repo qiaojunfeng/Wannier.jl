@@ -53,7 +53,7 @@
     @test isapprox(spd.ΩI, spr.ΩI; atol = 1.0e-10)
     @test isapprox(spd.Ω, spr.Ω; atol = 1.0e-8)
 
-    # the transport (IBZ-factorized) objective equals the full-mesh spread
+    # the IBZ-factorized objective equals the full-mesh spread
     prob = Wannier.Problem(sm, Wannier.Variance(), Wannier.SchurLayout(sm))
     x = Wannier.initial_parameters(sm, prob.layout)
     Ω = Wannier._optimizer_callback(prob)(1.0, zero(x), x)

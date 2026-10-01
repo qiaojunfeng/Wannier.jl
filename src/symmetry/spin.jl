@@ -3,14 +3,14 @@
 # channels.
 #
 # The canonical gauge is the pair of IBZ gauges `(U↑_ibz, U↓_ibz)`; each channel
-# spread is evaluated by that channel's own `Variance` kernel (transport or
+# spread is evaluated by that channel's own `Variance` kernel (IBZ-factorized or
 # full-mesh, chosen by its evaluation), with its own `SymmetryConstraint`. The
 # ↑↓ coupling Ω↑↓ (QPPM Eq. 8, `omega_updn`) is a plain k sum without
 # b-vectors, so it is evaluated on the reconstructed full-mesh gauges
 # `U(kf) = 𝒦_f[U(ki) Lmat(kf)]` and its gradient pulled back to the IBZ with
 # the adjoint `pullback_gauges!`. This costs O(N_k n_b n_w²), small next to
 # the spread kernels, and stays exact for any pair of constraints — the two
-# channels need not share orbital transports.
+# channels need not share star expansion matrices.
 #
 # Physics caveat (see src/spin_model.jl): per-channel constraints are valid
 # only when no antiunitary operation couples the channels.

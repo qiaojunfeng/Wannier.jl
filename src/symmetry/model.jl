@@ -716,7 +716,7 @@ function fg!(
         ws::IBZFactorizedWorkspace,
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
-    return _fg_transport_core!(F, G_ibz, sm.overlaps, sm.constraint, ws)
+    return _fg_factorized_core!(F, G_ibz, sm.overlaps, sm.constraint, ws)
 end
 
 fg!(
@@ -750,7 +750,7 @@ function fg!(
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
     pen = center_penalty(obj.r0, obj.λ)
-    Ω = _fg_transport_core!(F, G_ibz, pen, sm.overlaps, sm.constraint, ws)
+    Ω = _fg_factorized_core!(F, G_ibz, pen, sm.overlaps, sm.constraint, ws)
     F === nothing && return nothing
     return Ω + _omega_center_value(ws.r, obj.r0, obj.λ)
 end

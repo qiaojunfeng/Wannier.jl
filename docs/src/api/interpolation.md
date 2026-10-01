@@ -140,7 +140,7 @@ Hermitian partners and applies the symmetry projector once. Subsequent queries
 remain ordinary Fourier sums while satisfying off-mesh covariance. Scalar,
 polar-vector, axial-vector, and general Cartesian-tensor laws are supported;
 their time-reversal parity is part of the operator law. Minimum-distance ties
-are transported with their orbital-pair-dependent cell shifts and weights.
+are mapped together with their orbital-pair-dependent cell shifts and weights.
 
 `SymmetryConstraint` used by SAWF localization contains this same
 `WannierSymmetry` as `constraint.wannier_symmetry`; its remaining tables are
