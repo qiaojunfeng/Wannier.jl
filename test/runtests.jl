@@ -18,10 +18,17 @@ const has_selected_names = !run_all && !isempty(selected_names)
 
 function is_plot_test(test_item)
     return occursin("/test/plot/", test_item.filename) ||
-           occursin("\\test\\plot\\", test_item.filename)
+        occursin("\\test\\plot\\", test_item.filename)
 end
 
+# TestItemRunner collects test items from every file under the package root,
+# which includes the git worktrees under `.claude/worktrees/`; run only the
+# items of this `test/` directory, so that a worktree's copies are not run
+# against this checkout.
+is_own_test(test_item) = startswith(test_item.filename, joinpath(@__DIR__, ""))
+
 function filter_tests(test_item)
+    is_own_test(test_item) || return false
     if has_selected_names
         return any(selected_names) do sel
             if isdir(sel)
