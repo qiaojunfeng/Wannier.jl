@@ -204,9 +204,6 @@ isisolated(sm::SymmetricModel) = n_bands(sm) == n_wannier(sm)
 CrystalBase.real_lattice(sm::SymmetricModel) = sm.crystal.lattice
 CrystalBase.reciprocal_lattice(sm::SymmetricModel) = reciprocal_lattice(sm.kstencil)
 
-# the ↑↓ overlaps of a `SpinModel` stay on the full mesh
-_n_kpoints_mesh(sm::SymmetricModel) = n_kpoints_fbz(sm)
-
 _same_system(up::SymmetricModel, dn::SymmetricModel) =
     isapprox(up.crystal, dn.crystal) &&
     isapprox(up.kstencil, dn.kstencil) &&

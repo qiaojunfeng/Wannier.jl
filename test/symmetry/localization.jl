@@ -814,6 +814,7 @@ end
     # the full-mesh model and its restriction to the IBZ
     model = Wannier.Model(sm)
     @test Wannier.n_kpoints(model) == Wannier.n_kpoints_fbz(sc)
+    @test Wannier.n_kpoints_fbz(model) == Wannier.n_kpoints_fbz(sm)
     @test model.overlaps ≈ Wannier.reconstruct_overlaps(Mi, sc)
     @test model.gauges ≈ Wannier.reconstruct_gauges(Ai, sc)
     @test all(model.frozen_states[:, ikf] == frozen[:, first(sc.kpoint_stars.fbz2ibz[ikf])] for ikf in 1:Wannier.n_kpoints_fbz(sc))

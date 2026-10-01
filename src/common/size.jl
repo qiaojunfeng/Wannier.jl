@@ -12,11 +12,14 @@ export n_atoms, n_kpoints, n_kpoints_fbz, n_bvectors, n_bands, n_wannier, n_Rvec
 # `n_kpoints` is the IBZ count; `n_kpoints_fbz` is the full mesh they unfold to.
 
 """
-    n_kpoints_fbz(::SymmetryConstraint)
+    n_kpoints_fbz(::Model)
     n_kpoints_fbz(::SymmetricModel)
+    n_kpoints_fbz(::SymmetryConstraint)
 
-Number of kpoints of the full mesh (full Brillouin zone) that an IBZ object
-unfolds to. On these objects `n_kpoints` counts the IBZ kpoints.
+Number of kpoints of the full mesh (full Brillouin zone). On the IBZ objects
+it is the mesh they unfold to, while `n_kpoints` counts the IBZ kpoints; on a
+full-mesh `Model` the two agree. Quantities that stay on the full mesh, such
+as the ↑↓ overlaps of a `SpinModel`, are sized by it.
 """
 function n_kpoints_fbz end
 

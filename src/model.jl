@@ -159,6 +159,7 @@ end
 
 n_atoms(model::Model) = n_atoms(model.crystal)
 n_kpoints(model::Model) = n_kpoints(model.kneighbors)
+n_kpoints_fbz(model::Model) = n_kpoints(model)
 n_bvectors(model::Model) = n_bvectors(model.kneighbors)
 n_bands(model::Model) = size(model.gauges, 1)
 n_wannier(model::Model) = size(model.gauges, 2)
