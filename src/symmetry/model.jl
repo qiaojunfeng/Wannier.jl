@@ -25,8 +25,8 @@ Input of symmetry-constrained (SAWF) localization: the Bloch data of a
 [`Model`](@ref) at the IBZ kpoints only, together with the
 [`SymmetryConstraint`](@ref) that relates them to the full mesh.
 
-Every array field is indexed by the IBZ kpoints `kpoints`, in the order of
-`constraint.kpoint_stars.ibz2fbz`, and the b-vectors follow the global order of
+Every array field is indexed by the IBZ kpoints `kpoints(sm)` (stored in
+`constraint.kpoint_stars`), in the order of `constraint.kpoint_stars.ibz2fbz`, and the b-vectors follow the global order of
 the stencil `kstencil`, the same [`KSpaceStencil`](@ref) as that of the
 full-mesh [`Model`](@ref). The accessors ([`n_kpoints`](@ref),
 [`kpoints`](@ref), ...) describe the IBZ as well; `kgrid`, `n_bvectors` and
@@ -53,9 +53,6 @@ struct SymmetricModel{T <: Real}
     """finite-difference stencil, the b-vectors and weights of the full mesh,
     see [`KSpaceStencil`](@ref)"""
     kstencil::KSpaceStencil{T}
-
-    """fractional coordinates of the IBZ kpoints"""
-    kpoints::Vector{Vec3{T}}
 
     """overlap matrices ``M_{\\bm{k},\\bm{b}}`` at the IBZ kpoints (the `.immn`
     data), `n_bands × n_bands × n_bvectors × n_kpoints`"""
@@ -107,9 +104,8 @@ struct SymmetricModel{T <: Real}
         _check_included_multiplets(included_states, sc)
         # as the Model constructor: every state of an isolated manifold is frozen
         frozen = nb == nw ? trues(size(frozen_states)) : BitMatrix(frozen_states)
-        kpts = sc.kpoint_stars.kpoints_fbz[sc.kpoint_stars.ibz2fbz]
         return new{T}(
-            Crystal{T}(crystal), kstencil, kpts, Array{Complex{T}, 4}(overlaps),
+            Crystal{T}(crystal), kstencil, Array{Complex{T}, 4}(overlaps),
             Array{Complex{T}, 3}(gauges), Matrix{T}(eigenvalues), frozen,
             BitMatrix(included_states), sc,
         )
@@ -196,7 +192,7 @@ n_kpoints_fbz(sm::SymmetricModel) = n_kpoints_fbz(sm.constraint)
 n_bvectors(sm::SymmetricModel) = n_bvectors(sm.constraint)
 n_bands(sm::SymmetricModel) = n_bands(sm.constraint)
 n_wannier(sm::SymmetricModel) = n_wannier(sm.constraint)
-kpoints(sm::SymmetricModel) = sm.kpoints
+kpoints(sm::SymmetricModel) = kpoints(sm.constraint)
 kgrid(sm::SymmetricModel) = kgrid(sm.kstencil)
 bweights(sm::SymmetricModel) = bweights(sm.kstencil)
 isentangled(sm::SymmetricModel) = n_bands(sm) > n_wannier(sm)

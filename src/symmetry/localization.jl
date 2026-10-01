@@ -44,9 +44,9 @@ export reconstruct_gauges, extract_ibz_gauges, project_covariant
 # star reps are the orbital transports 𝓛 (`Lmat`) and 𝓡 (`Rmat`) of the SM.
 
 """
-Stars of the kpoints: the map between the full-mesh kpoints `kpoints_fbz` and
-the IBZ kpoints. Index maps only; the matrices that carry a gauge along a star
-are the [`KpointStarReps`](@ref).
+Stars of the kpoints: the full-mesh kpoints `kpoints_fbz`, their IBZ
+representatives `kpoints_ibz`, and the index maps between them. The matrices
+that carry a gauge along a star are the [`KpointStarReps`](@ref).
 
 # Fields
 $(FIELDS)
@@ -54,6 +54,12 @@ $(FIELDS)
 struct KpointStars{T <: Real}
     """the full-mesh kpoints, the index space of `fbz2ibz` and `members`"""
     kpoints_fbz::Vector{Vec3{T}}
+
+    """the IBZ kpoints as full-mesh kpoints, `kpoints_fbz[ibz2fbz]`, the index
+    space of `ibz2fbz` and `members`. They may differ from the `.isym` IBZ list
+    by a reciprocal lattice vector, which leaves every ``e^{-2πi k·T}`` with
+    integer ``T`` unchanged."""
+    kpoints_ibz::Vector{Vec3{T}}
 
     """`ikf -> (iki, isym)` with `kf = g₀(kf) ki`, `g₀(kf) = symops[isym]`"""
     fbz2ibz::Vector{Tuple{Int, Int}}
@@ -252,11 +258,12 @@ end
 # The sizes are read off the tables rather than stored beside them, so they
 # cannot disagree with them. `n_kpoints` is the IBZ count, the mesh the gauge
 # of a symmetric model lives on.
-n_kpoints(sc::SymmetryConstraint) = length(sc.kpoint_stars.ibz2fbz)
+n_kpoints(sc::SymmetryConstraint) = length(sc.kpoint_stars.kpoints_ibz)
 n_kpoints_fbz(sc::SymmetryConstraint) = length(sc.kpoint_stars.kpoints_fbz)
 n_bvectors(sc::SymmetryConstraint) = n_bvectors(sc.neighbor_stars.kstencil)
 n_bands(sc::SymmetryConstraint) = length(first(sc.projector.covariant_bands))
 n_wannier(sc::SymmetryConstraint) = n_wannier(sc.wannier_symmetry)
+kpoints(sc::SymmetryConstraint) = sc.kpoint_stars.kpoints_ibz
 
 _kconj(A::AbstractArray, trev::Bool) = trev ? conj.(A) : A
 _kconj(a::Number, trev::Bool) = trev ? conj(a) : a
@@ -528,7 +535,7 @@ function SymmetryConstraint(
 
     return SymmetryConstraint{T}(
         wannier_symmetry,
-        KpointStars{T}(kpts_fbz, fbz2ibz, ibz2fbz, stars),
+        KpointStars{T}(kpts_fbz, kpts_fbz[ibz2fbz], fbz2ibz, ibz2fbz, stars),
         NeighborStars{T}(kneighbors.kstencil, ibi_of, ikb, ikpb_fbz, minus_b),
         CovarianceProjector{T}(
             projector, covariant_bands, covariant_subspaces, littlegroup_ops,
@@ -782,7 +789,7 @@ function symmetry_overlap(
     size(U_fbz, 1) == n_bands(sc) && size(U_fbz, 2) == n_wannier(sc) ||
         throw(DimensionMismatch("gauge is not n_bands × n_wannier"))
     (; symops, orbital_reps, translations) = sc.wannier_symmetry
-    (; kpoints_fbz, kpoints_ibz, fbz2ibz) = _star_tables(sc)
+    (; kpoints_fbz, kpoints_ibz, fbz2ibz) = sc.kpoint_stars
     op = symops[isym]
     nw = n_wannier(sc)
     # R_m of every row m: the image cell prescribed by the target
@@ -872,15 +879,6 @@ function _orbital_blocks(D::AbstractMatrix; atol::Real = 1.0e-8)
     end
     return blocks
 end
-
-# the IBZ representatives as full-mesh kpoints: they may differ from the IBZ
-# list by a reciprocal lattice vector, which leaves every e^{-2πi k·T} with
-# integer T unchanged
-_star_tables(sc::SymmetryConstraint) = (;
-    kpoints_fbz = sc.kpoint_stars.kpoints_fbz,
-    kpoints_ibz = sc.kpoint_stars.kpoints_fbz[sc.kpoint_stars.ibz2fbz],
-    fbz2ibz = sc.kpoint_stars.fbz2ibz,
-)
 
 """
     $(SIGNATURES)

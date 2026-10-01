@@ -25,6 +25,8 @@
     @test Wannier.n_bvectors(sc) == Wannier.n_bvectors(kneighbors)
     @test Wannier.n_bands(sc) == size(isym.littlegroup_reps[1].d, 1)
     @test Wannier.n_wannier(sc) == length(centers)
+    @test Wannier.kpoints(sc) == sc.kpoint_stars.kpoints_fbz[sc.kpoint_stars.ibz2fbz]
+    @test all(Wannier.isequivalent.(Wannier.kpoints(sc), isym.kpoints_ibz))
 
     # stars partition the FBZ mesh
     @test sort(vcat(sc.kpoint_stars.members...)) == 1:Wannier.n_kpoints_fbz(sc)
@@ -819,9 +821,10 @@ end
     @test model.gauges ≈ Wannier.reconstruct_gauges(Ai, sc)
     @test all(model.frozen_states[:, ikf] == frozen[:, first(sc.kpoint_stars.fbz2ibz[ikf])] for ikf in 1:Wannier.n_kpoints_fbz(sc))
     back = SymmetricModel(model, sc)
-    for f in (:overlaps, :gauges, :eigenvalues, :frozen_states, :included_states, :kpoints)
+    for f in (:overlaps, :gauges, :eigenvalues, :frozen_states, :included_states)
         @test getfield(back, f) ≈ getfield(sm, f)
     end
+    @test Wannier.kpoints(back) == Wannier.kpoints(sm)
     @test_throws DimensionMismatch SymmetricModel(crystal, kneighbors.kstencil, Mi, Ai, Ei[:, 1:(end - 1)], frozen, trues(size(frozen)), sc)
     # a stencil the constraint was not built on is refused
     other = KSpaceStencil(reciprocal_lattice(kneighbors), kgrid(kneighbors), kneighbors.kstencil.bvectors[end:-1:1], kneighbors.kstencil.bweights)

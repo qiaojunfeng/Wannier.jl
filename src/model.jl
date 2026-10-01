@@ -169,8 +169,11 @@ CrystalBase.reciprocal_lattice(model::Model) = reciprocal_lattice(model.kneighbo
 """
     kpoints(::Model)
     kpoints(::KpointNeighbors)
+    kpoints(::SymmetricModel)
+    kpoints(::SymmetryConstraint)
 
-Fractional coordinates of the kpoint grid.
+Fractional coordinates of the kpoint grid; on the IBZ objects, of the IBZ
+kpoints (as full-mesh kpoints, see [`n_kpoints_fbz`](@ref) for the full mesh).
 """
 kpoints(model::Model) = kpoints(model.kneighbors)
 kpoints(kneighbors::KpointNeighbors) = kneighbors.kpoints
