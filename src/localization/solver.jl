@@ -54,6 +54,18 @@ struct LocalizationResult{S, T <: Real}
     """number of iterations taken"""
     iterations::Int
 
+    """number of objective evaluations the optimizer requested. With
+    `OptimLBFGS` a fused value-and-gradient call counts as one objective and
+    one gradient evaluation, so this differs from `gradient_calls` only by
+    the line-search evaluations that ask for one of the two alone; the
+    evaluation `solve` makes before handing over to the optimizer, which sets
+    the vanishing-overlap threshold, is not counted"""
+    objective_calls::Int
+
+    """number of gradient evaluations the optimizer requested, counted as
+    `objective_calls` is"""
+    gradient_calls::Int
+
     """whether the run converged; a run that hit the iteration cap, a failed
     line search, or a vanishing overlap is not converged"""
     converged::Bool
@@ -78,6 +90,8 @@ function Base.show(io::IO, ::MIME"text/plain", result::LocalizationResult)
     println(io, "  objective_value     = ", result.objective_value)
     println(io, "  gradient_norm       = ", result.gradient_norm)
     println(io, "  iterations          = ", result.iterations)
+    println(io, "  objective_calls     = ", result.objective_calls)
+    println(io, "  gradient_calls      = ", result.gradient_calls)
     println(io, "  elapsed_seconds     = ", result.elapsed_seconds)
     return print(io, "  trace entries       = ", length(result.trace))
 end
@@ -720,6 +734,8 @@ function solve(prob::Problem, solver::OptimLBFGS)
         Float64(Optim.minimum(opt)),
         Float64(Optim.g_residual(opt)),
         Optim.iterations(opt),
+        Optim.f_calls(opt),
+        Optim.g_calls(opt),
         reason in (:spread_tolerance, :gradient_tolerance),
         reason,
         elapsed_seconds,

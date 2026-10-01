@@ -59,6 +59,9 @@ end
     @test result.objective_value isa Float64
     @test result.gradient_norm >= 0
     @test result.iterations <= 2
+    # at least one evaluation per iteration, and every fused call counts in both
+    @test result.objective_calls >= result.iterations
+    @test result.gradient_calls >= result.iterations
     @test result.termination_reason in (
         :gradient_tolerance,
         :objective_tolerance,
@@ -75,6 +78,7 @@ end
 
     rendered = sprint(show, MIME"text/plain"(), result)
     @test occursin("termination_reason", rendered)
+    @test occursin("objective_calls", rendered)
 end
 
 @testitem "solver display" begin

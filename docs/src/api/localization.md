@@ -77,8 +77,11 @@ instead. Since `localize` returns only the solution, it reports a run that
 stopped without converging (e.g. at `max_iter`) with `@warn`; `solve` stays
 silent and returns `converged` and `termination_reason` in the result.
 `store_trace` controls whether scalar trace entries are retained,
-independently of printing. `result.elapsed_seconds` includes compilation in a
-fresh session; benchmark with BenchmarkTools.jl instead (see `benchmark/`).
+independently of printing. `result.objective_calls` and
+`result.gradient_calls` count the evaluations the optimizer requested, which
+the line search makes more numerous than the iterations.
+`result.elapsed_seconds` includes compilation in a fresh session; benchmark
+with BenchmarkTools.jl instead (see `benchmark/`).
 
 `ParallelTransport` calls expand to [`parallel_transport`](@ref) directly.
 

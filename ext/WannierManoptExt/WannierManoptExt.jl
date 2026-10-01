@@ -45,12 +45,18 @@ function Wannier.solve(
         return U3
     end
 
+    # evaluations Manopt requests, for `objective_calls` / `gradient_calls`
+    objective_calls = Ref(0)
+    gradient_calls = Ref(0)
+
     cost(::AbstractManifold, p) = begin
+        objective_calls[] += 1
         _pack!(U3, p)
         fg!(true, nothing, U3)::Float64
     end
 
     grad(Mp::AbstractManifold, p) = begin
+        gradient_calls[] += 1
         _pack!(U3, p)
         fg!(nothing, G3, U3)
         # Project Euclidean gradient onto tangent space of Stiefel at each k.
@@ -88,6 +94,8 @@ function Wannier.solve(
         return_state = true,
     )
     elapsed_seconds = (time_ns() - start_time) / 1.0e9
+    # read before the evaluations below, which are not the optimizer's
+    ncost, ngrad = objective_calls[], gradient_calls[]
     pmin = get_solver_result(state)
 
     Umin = zeros(T, nb, nw, nk)
@@ -112,6 +120,8 @@ function Wannier.solve(
         objective_value,
         gradient_norm,
         iterations,
+        ncost,
+        ngrad,
         converged,
         termination_reason,
         elapsed_seconds,

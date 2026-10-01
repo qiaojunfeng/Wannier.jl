@@ -21,6 +21,8 @@
     @test result.converged
     @test result.termination_reason == :gradient_tolerance
     @test !isempty(result.trace)
+    @test result.objective_calls >= result.iterations
+    @test result.gradient_calls >= result.iterations
 end
 
 @testitem "ManoptLBFGS errors on unsupported variants" begin
