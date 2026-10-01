@@ -10,6 +10,7 @@ using Reexport: @reexport
 @reexport using CrystalBase
 import CrystalBase: n_atoms, n_kpoints, kpoints
 @reexport using WannierIO
+import WannierIO: n_bvectors, n_bands, n_wannier, n_Rvectors
 
 include("common/const.jl")
 include("common/size.jl")
