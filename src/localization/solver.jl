@@ -363,20 +363,20 @@ function (report::ProgressReport)(states)
     return false
 end
 
-"""Print the initial spread (and that of the input gauge, if different) and the table header."""
+"""Print the spread of the input gauge (if different from the initial one), the initial spread and the table header."""
 function _progress_header(io::IO, prob::Problem, Ω, value)
     columns = _progress_columns(Ω, value)
     if !isnothing(Ω)
-        println(io, "Initial spread:")
-        show(io, MIME"text/plain"(), Ω)
-        println(io)
         Ω_input = _input_spread(prob)
         if !isnothing(Ω_input)
             label, initial = first(columns)
             input = last(first(_progress_columns(Ω_input, value)))
             isapprox(input, initial; rtol = 1.0e-10) ||
-                @printf(io, "Input gauge: %s = %.8f, before imposing the constraints\n", label, input)
+                @printf(io, "Input gauge: %s = %.8f (before imposing the constraints)\n", label, input)
         end
+        println(io, "Initial spread:")
+        show(io, MIME"text/plain"(), Ω)
+        println(io)
         println(io)
     end
     labels = (first.(columns)..., "Δ")

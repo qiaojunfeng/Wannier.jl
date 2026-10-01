@@ -150,7 +150,7 @@ end
     # frozen states move the initial gauge away from the input one
     entangled = read_w90(dataset"Si2_coarse/Si2")
     out = captured(() -> solve(Wannier.Problem(entangled, Wannier.Variance()); max_iter = 1, show_every = 1))
-    input = match(r"Input gauge: Ω = (\S+), before imposing the constraints", out)
+    input = match(r"^Input gauge: Ω = (\S+) \(before imposing the constraints\)\nInitial spread:", out)
     @test !isnothing(input)
     @test parse(Float64, input[1]) ≈ spread(entangled).Ω atol = 1.0e-7
 
