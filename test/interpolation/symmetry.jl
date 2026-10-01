@@ -148,7 +148,7 @@
             new_index, isym.orbital_reps[source_index].D
         )
     end
-    subgroup = WannierSymmetry(subgroup_operations, subgroup_representations, centers)
+    subgroup = WannierSymmetry(subgroup_operations, subgroup_representations, centers; isym.spinors)
     vectors = [Vec3(-1, 0, 0), Vec3(0, 0, 0), Vec3(1, 0, 0)]
     domain = Wannier.RealSpaceDomain(real_lattice(model), vectors)
     Random.seed!(1234)

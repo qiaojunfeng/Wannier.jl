@@ -21,11 +21,12 @@
         symmetric_model.frozen_states .= false
         symmetric_model.frozen_states[1:4, :] .= true
         constraint = symmetric_model.constraint
-        @test n_kpoints(symmetric_model) == constraint.nk_ibz
-        @test n_kpoints(Wannier.Model(symmetric_model)) == constraint.nk_fbz
+        @test n_kpoints(symmetric_model) == Wannier.n_kpoints(constraint)
+        @test n_kpoints(Wannier.Model(symmetric_model)) == Wannier.n_kpoints_fbz(constraint)
+        @test Wannier.n_kpoints_fbz(symmetric_model) == Wannier.n_kpoints_fbz(constraint)
         @test all(symmetric_model.frozen_states[1:4, :])
         @test !any(symmetric_model.frozen_states[5:end, :])
-        @test size(symmetric_model.overlaps, 4) == constraint.nk_ibz
+        @test size(symmetric_model.overlaps, 4) == Wannier.n_kpoints(constraint)
         gauge_ibz = symmetric_model.gauges
         @test maximum(
             opnorm(gauge_ibz[:, :, k]' * gauge_ibz[:, :, k] - I)

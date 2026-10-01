@@ -88,7 +88,7 @@ struct SymmetricModel{T <: Real}
         isapprox(kstencil, sc.neighbor_stars.kstencil) || throw(
             ArgumentError("the stencil is not the one the symmetry constraint was built on")
         )
-        nb, nw, nki, nbv = sc.nbands, sc.nwann, sc.nk_ibz, sc.nbvecs
+        nb, nw, nki, nbv = n_bands(sc), n_wannier(sc), n_kpoints(sc), n_bvectors(sc)
         size(overlaps) == (nb, nb, nbv, nki) || throw(
             DimensionMismatch("overlaps must have size ($nb, $nb, $nbv, $nki), got $(size(overlaps))")
         )
@@ -136,7 +136,7 @@ SymmetricModel(
 # each star representative to the identity, so the IBZ data are index slices
 function SymmetricModel(model::Model, constraint::SymmetryConstraint)
     sc = constraint
-    n_kpoints(model) == sc.nk_fbz ||
+    n_kpoints(model) == n_kpoints_fbz(sc) ||
         error("model must live on the full mesh of the symmetry constraint")
     isapprox(kpoints(model), sc.kpoint_stars.kpoints_fbz) ||
         error("model and symmetry constraint have different kpoints")
@@ -174,7 +174,7 @@ end
 # otherwise projecting a gauge refills the rows of the excluded states.
 function _check_included_multiplets(included_ibz::AbstractMatrix{Bool}, sc::SymmetryConstraint)
     all(included_ibz) && return nothing
-    for iki in 1:sc.nk_ibz
+    for iki in 1:n_kpoints(sc)
         inc = included_ibz[:, iki]
         exc = .!inc
         any(exc) || continue
@@ -191,10 +191,11 @@ function _check_included_multiplets(included_ibz::AbstractMatrix{Bool}, sc::Symm
 end
 
 n_atoms(sm::SymmetricModel) = n_atoms(sm.crystal)
-n_kpoints(sm::SymmetricModel) = sm.constraint.nk_ibz
-n_bvectors(sm::SymmetricModel) = sm.constraint.nbvecs
-n_bands(sm::SymmetricModel) = sm.constraint.nbands
-n_wannier(sm::SymmetricModel) = sm.constraint.nwann
+n_kpoints(sm::SymmetricModel) = n_kpoints(sm.constraint)
+n_kpoints_fbz(sm::SymmetricModel) = n_kpoints_fbz(sm.constraint)
+n_bvectors(sm::SymmetricModel) = n_bvectors(sm.constraint)
+n_bands(sm::SymmetricModel) = n_bands(sm.constraint)
+n_wannier(sm::SymmetricModel) = n_wannier(sm.constraint)
 kpoints(sm::SymmetricModel) = sm.kpoints
 kgrid(sm::SymmetricModel) = kgrid(sm.kstencil)
 bweights(sm::SymmetricModel) = bweights(sm.kstencil)
@@ -204,7 +205,7 @@ CrystalBase.real_lattice(sm::SymmetricModel) = sm.crystal.lattice
 CrystalBase.reciprocal_lattice(sm::SymmetricModel) = reciprocal_lattice(sm.kstencil)
 
 # the ↑↓ overlaps of a `SpinModel` stay on the full mesh
-_n_kpoints_mesh(sm::SymmetricModel) = sm.constraint.nk_fbz
+_n_kpoints_mesh(sm::SymmetricModel) = n_kpoints_fbz(sm)
 
 _same_system(up::SymmetricModel, dn::SymmetricModel) =
     isapprox(up.crystal, dn.crystal) &&
@@ -283,8 +284,8 @@ function TightBindingModel(
         operators::NamedTuple = (;),
     )
     sc = sm.constraint
-    size(U_ibz, 3) == sc.nk_ibz || throw(
-        DimensionMismatch("gauge has $(size(U_ibz, 3)) kpoints; expected the $(sc.nk_ibz) IBZ kpoints")
+    size(U_ibz, 3) == n_kpoints(sc) || throw(
+        DimensionMismatch("gauge has $(size(U_ibz, 3)) kpoints; expected the $(n_kpoints(sc)) IBZ kpoints")
     )
     full = Model(sm)
     gauged = Model(full, full.kneighbors, full.overlaps, reconstruct_gauges(U_ibz, sc))
@@ -292,7 +293,7 @@ function TightBindingModel(
     if centers === :gauge
         inverse_lattice = inv(real_lattice(gauged))
         fractional = [Vec3(inverse_lattice * c) for c in center(gauged)]
-        symmetry = WannierSymmetry(symmetry.symops, symmetry.orbital_reps, fractional; atol)
+        symmetry = WannierSymmetry(symmetry.symops, symmetry.orbital_reps, fractional; symmetry.spinors, atol)
     elseif centers !== :target
         throw(ArgumentError("centers must be :gauge or :target, got :$centers"))
     end
@@ -395,8 +396,8 @@ function constraint_release(
         sm::SymmetricModel{T}, U_ibz::AbstractArray{<:Complex, 3}; max_step::Real = 1.0,
     ) where {T}
     sc = sm.constraint
-    size(U_ibz) == (sc.nbands, sc.nwann, sc.nk_ibz) || throw(
-        DimensionMismatch("gauge has size $(size(U_ibz)); expected $((sc.nbands, sc.nwann, sc.nk_ibz))")
+    size(U_ibz) == (n_bands(sc), n_wannier(sc), n_kpoints(sc)) || throw(
+        DimensionMismatch("gauge has size $(size(U_ibz)); expected $((n_bands(sc), n_wannier(sc), n_kpoints(sc)))")
     )
     model = Model(sm)
     U = reconstruct_gauges(U_ibz, sc)
@@ -456,7 +457,7 @@ end
 function Base.show(io::IO, ::MIME"text/plain", sm::SymmetricModel{T}) where {T}
     println(
         io, "SymmetricModel{", T, "}: ", formula_prefix(sm.crystal), n_bands(sm), " bands → ",
-        n_wannier(sm), " WFs, ", n_kpoints(sm), " of ", sm.constraint.nk_fbz,
+        n_wannier(sm), " WFs, ", n_kpoints(sm), " of ", n_kpoints_fbz(sm),
         " kpoints in the IBZ (", join(kgrid(sm), " × "), "), ", n_bvectors(sm), " b-vectors",
     )
     show_nested(io, sm.crystal)
@@ -474,7 +475,7 @@ end
 function Base.show(io::IO, sm::SymmetricModel)
     return print(
         io, "SymmetricModel(", formula_prefix(sm.crystal), n_bands(sm), " bands, ",
-        n_wannier(sm), " WFs, ", n_kpoints(sm), "/", sm.constraint.nk_fbz, " kpoints)",
+        n_wannier(sm), " WFs, ", n_kpoints(sm), "/", n_kpoints_fbz(sm), " kpoints)",
     )
 end
 
@@ -556,10 +557,10 @@ end
 
 function finalize_result(sm::SymmetricModel, ::SymmetricXYLayout, x)
     sc = sm.constraint
-    xy = _xy_structure(sm.frozen_states, sc.nwann, sm.included_states)
+    xy = _xy_structure(sm.frozen_states, n_wannier(sc), sm.included_states)
     T = eltype(x)
-    X = zeros(T, sc.nwann, sc.nwann, sc.nk_ibz)
-    Y = zeros(T, sc.nbands, sc.nwann, sc.nk_ibz)
+    X = zeros(T, n_wannier(sc), n_wannier(sc), n_kpoints(sc))
+    Y = zeros(T, n_bands(sc), n_wannier(sc), n_kpoints(sc))
     U_ibz = similar(Y)
     _initialize_compact_y!(Y, xy)
     assemble_gauge!(U_ibz, X, Y, xy, x)
@@ -646,7 +647,7 @@ pullback_gradient!(
 
 function finalize_result(sm::SymmetricModel{T}, layout::SchurLayout, x) where {T}
     sc = sm.constraint
-    U_ibz = zeros(Complex{T}, sc.nbands, sc.nwann, sc.nk_ibz)
+    U_ibz = zeros(Complex{T}, n_bands(sc), n_wannier(sc), n_kpoints(sc))
     return assemble_gauge!(U_ibz, layout.basis, x)
 end
 

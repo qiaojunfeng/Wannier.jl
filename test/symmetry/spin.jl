@@ -5,14 +5,14 @@
     model_up, sm_up, sc, _ = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
     model_dn, sm_dn, _, _ = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
     # the ↑↓ overlaps stay on the full mesh
-    nb, nk = Wannier.n_bands(sm_up), sc.nk_fbz
+    nb, nk = Wannier.n_bands(sm_up), Wannier.n_kpoints_fbz(sc)
     M_updn = zeros(ComplexF64, nb, nb, nk)
     for ik in 1:nk
         M_updn[:, :, ik] .= Matrix{ComplexF64}(I, nb, nb)
     end
     spin = Wannier.SpinModel(sm_up, sm_dn, M_updn)
     @test spin isa Wannier.SpinModel{<:Wannier.SymmetricModel}
-    @test Wannier.n_kpoints(spin) == sc.nk_ibz
+    @test Wannier.n_kpoints(spin) == Wannier.n_kpoints(sc)
 
     λ = 0.7
     obj = Wannier.SpinCoupledVariance(λ)

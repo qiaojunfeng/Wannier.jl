@@ -81,7 +81,7 @@
             WannierIO.OrbitalRep(index, representations[index])
         end
         centers = [Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0)]
-        return WannierSymmetry(operations, orbital_representations, centers)
+        return WannierSymmetry(operations, orbital_representations, centers; spinors = false)
     end
 
     identity_2 = [1 0; 0 1]

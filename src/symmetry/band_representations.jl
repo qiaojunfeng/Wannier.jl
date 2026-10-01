@@ -698,6 +698,6 @@ function feasibility_report(
         Vector(reps),
     )
     sc = SymmetryConstraint(kneighbors, candidate, [p.center for p in projections])
-    frozen = isnothing(frozen_ibz) ? falses(sc.nbands, sc.nk_ibz) : frozen_ibz
+    frozen = isnothing(frozen_ibz) ? falses(n_bands(sc), n_kpoints(sc)) : frozen_ibz
     return feasibility_report(sc, frozen; kpoints_ibz = isym.kpoints_ibz, kwargs...)
 end

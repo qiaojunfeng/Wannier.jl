@@ -218,29 +218,13 @@ before it:
 All orbital-space matrices are `n_wann × n_wann`; the band-space little-group
 `d` matrices are stored per (IBZ kpoint, little-group element) for the
 projector, and per (FBZ kpoint, b-vector) for the transport-path seeds.
+The sizes are read off these tables: `n_kpoints` (IBZ), [`n_kpoints_fbz`](@ref),
+`n_bvectors`, `n_bands` and `n_wannier`.
 
 # Fields
 $(FIELDS)
 """
 struct SymmetryConstraint{T <: Real}
-    """number of full-mesh kpoints"""
-    nk_fbz::Int
-
-    """number of IBZ kpoints"""
-    nk_ibz::Int
-
-    """number of b-vectors of the stencil"""
-    nbvecs::Int
-
-    """number of Wannier functions"""
-    nwann::Int
-
-    """number of bands"""
-    nbands::Int
-
-    """whether the bands are spinors (fixes the double-group composition signs)"""
-    spinors::Bool
-
     """the [`WannierSymmetry`](@ref) of the Wannier basis (no k), shared with
     real-space interpolation. Every field below this one is specific to
     IBZ-constrained localization."""
@@ -264,6 +248,15 @@ struct SymmetryConstraint{T <: Real}
     pairs (phases, orbital transports 𝓡 and band-space d)"""
     neighbor_star_reps::NeighborStarReps{T}
 end
+
+# The sizes are read off the tables rather than stored beside them, so they
+# cannot disagree with them. `n_kpoints` is the IBZ count, the mesh the gauge
+# of a symmetric model lives on.
+n_kpoints(sc::SymmetryConstraint) = length(sc.kpoint_stars.ibz2fbz)
+n_kpoints_fbz(sc::SymmetryConstraint) = length(sc.kpoint_stars.kpoints_fbz)
+n_bvectors(sc::SymmetryConstraint) = n_bvectors(sc.neighbor_stars.kstencil)
+n_bands(sc::SymmetryConstraint) = length(first(sc.projector.covariant_bands))
+n_wannier(sc::SymmetryConstraint) = n_wannier(sc.wannier_symmetry)
 
 _kconj(A::AbstractArray, trev::Bool) = trev ? conj.(A) : A
 _kconj(a::Number, trev::Bool) = trev ? conj(a) : a
@@ -316,13 +309,12 @@ function SymmetryConstraint(
     symops = wannier_symmetry.symops
     kpts_ibz = isym.kpoints_ibz
     kpts_fbz = kneighbors.kpoints
-    orbital_reps = wannier_symmetry.orbital_reps
     littlegroup_reps = isym.littlegroup_reps
-    spinors = isym.spinors
+    spinors = wannier_symmetry.spinors
 
     nk_fbz = length(kpts_fbz)
     nk_ibz = length(kpts_ibz)
-    nwann = size(orbital_reps[1].D, 1)
+    nwann = n_wannier(wannier_symmetry)
     nbands = size(littlegroup_reps[1].d, 1)
 
     Rs = wannier_symmetry.translations
@@ -535,7 +527,6 @@ function SymmetryConstraint(
     end
 
     return SymmetryConstraint{T}(
-        nk_fbz, nk_ibz, nbvecs, nwann, nbands, spinors,
         wannier_symmetry,
         KpointStars{T}(kpts_fbz, fbz2ibz, ibz2fbz, stars),
         NeighborStars{T}(kneighbors.kstencil, ibi_of, ikb, ikpb_fbz, minus_b),
@@ -664,7 +655,7 @@ One little-group average of an IBZ gauge,
 fixed number of times.
 """
 group_average!(U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint) =
-    _group_average_entries!(U_ibz, sc.projector.entries, sc.nk_ibz)
+    _group_average_entries!(U_ibz, sc.projector.entries, n_kpoints(sc))
 
 """
     $(SIGNATURES)
@@ -682,7 +673,7 @@ function project_covariant!(
         U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint;
         niter::Integer = sc.projector.iterations,
     )
-    for iki in 1:sc.nk_ibz
+    for iki in 1:n_kpoints(sc)
         _mask_bands!(
             view(U_ibz, :, :, iki), sc.projector.covariant_bands[iki],
             sc.projector.covariant_subspaces[iki],
@@ -705,7 +696,7 @@ covariance (0 for a symmetry-adapted gauge).
 """
 function covariance_residual(U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint)
     P = project_covariant(U_ibz, sc)
-    return maximum(norm(view(U_ibz, :, :, ik) - view(P, :, :, ik)) for ik in 1:sc.nk_ibz)
+    return maximum(norm(view(U_ibz, :, :, ik) - view(P, :, :, ik)) for ik in 1:n_kpoints(sc))
 end
 
 """
@@ -719,11 +710,11 @@ function reconstruction_residual(
         U_fbz::AbstractArray{<:Complex, 3}, U_ibz::AbstractArray{<:Complex, 3},
         sc::SymmetryConstraint,
     )
-    size(U_fbz, 3) == sc.nk_fbz && size(U_ibz, 3) == sc.nk_ibz ||
+    size(U_fbz, 3) == n_kpoints_fbz(sc) && size(U_ibz, 3) == n_kpoints(sc) ||
         throw(DimensionMismatch("reconstruction_residual expects a full-mesh and an IBZ gauge"))
     reconstructed = reconstruct_gauges(U_ibz, sc)
     return maximum(
-        norm(view(U_fbz, :, :, ik) - view(reconstructed, :, :, ik)) for ik in 1:sc.nk_fbz
+        norm(view(U_fbz, :, :, ik) - view(reconstructed, :, :, ik)) for ik in 1:n_kpoints_fbz(sc)
     )
 end
 
@@ -750,14 +741,14 @@ block singular values of [`symmetry_overlap`](@ref) for a convention-free
 measure.
 """
 function symmetry_residual(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint)
-    size(U_fbz, 3) == sc.nk_fbz ||
-        throw(DimensionMismatch("symmetry_residual expects a full-mesh gauge with $(sc.nk_fbz) kpoints"))
+    size(U_fbz, 3) == n_kpoints_fbz(sc) ||
+        throw(DimensionMismatch("symmetry_residual expects a full-mesh gauge with $(n_kpoints_fbz(sc)) kpoints"))
     representative = extract_ibz_gauges(U_fbz, sc)
     projected = project_covariant(representative, sc)
     # covariance_residual(representative, sc), inlined to reuse `projected`
     # below instead of projecting twice
     covariance = maximum(
-        norm(view(representative, :, :, ik) - view(projected, :, :, ik)) for ik in 1:sc.nk_ibz
+        norm(view(representative, :, :, ik) - view(projected, :, :, ik)) for ik in 1:n_kpoints(sc)
     )
     reconstruction = reconstruction_residual(U_fbz, projected, sc)
     return (; covariance, reconstruction)
@@ -786,14 +777,14 @@ for a band space cut through a multiplet, `O` is the overlap with the part of
 function symmetry_overlap(
         U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint{T}, isym::Integer,
     ) where {T}
-    size(U_fbz, 3) == sc.nk_fbz ||
-        throw(DimensionMismatch("symmetry_overlap expects a full-mesh gauge with $(sc.nk_fbz) kpoints"))
-    size(U_fbz, 1) == sc.nbands && size(U_fbz, 2) == sc.nwann ||
+    size(U_fbz, 3) == n_kpoints_fbz(sc) ||
+        throw(DimensionMismatch("symmetry_overlap expects a full-mesh gauge with $(n_kpoints_fbz(sc)) kpoints"))
+    size(U_fbz, 1) == n_bands(sc) && size(U_fbz, 2) == n_wannier(sc) ||
         throw(DimensionMismatch("gauge is not n_bands × n_wannier"))
     (; symops, orbital_reps, translations) = sc.wannier_symmetry
     (; kpoints_fbz, kpoints_ibz, fbz2ibz) = _star_tables(sc)
     op = symops[isym]
-    nw = sc.nwann
+    nw = n_wannier(sc)
     # R_m of every row m: the image cell prescribed by the target
     D = orbital_reps[isym].D
     Rrow = zeros(Vec3{Int}, nw)
@@ -810,7 +801,7 @@ function symmetry_overlap(
         isym_k2 = fbz2ibz[ik2][2]
         # ĝ ĝ₀(k) = ĝ₀(ĝk) ∘ (factor · ĥ ∘ t_T),  ĥ ∈ G_ki
         isym_h, factor, T_lat = compose_symops(
-            sc.spinors, symops, [isym_k2, isym, isym_k], [true, false, false]
+            sc.wannier_symmetry.spinors, symops, [isym_k2, isym, isym_k], [true, false, false]
         )
         ih = findfirst(==(isym_h), sc.projector.littlegroup_ops[iki])
         isnothing(ih) && error("ĥ is not in the little group of IBZ kpoint $iki")
@@ -823,7 +814,7 @@ function symmetry_overlap(
         phases = [cis(2π * dot(k2, R)) for R in Rrow]
         O .+= Diagonal(phases) * (view(U_fbz, :, :, ik2)' * (B * Uk))
     end
-    return O ./ sc.nk_fbz
+    return O ./ n_kpoints_fbz(sc)
 end
 
 """
@@ -849,7 +840,7 @@ function kramers_overlap(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConstra
     isnothing(iθ) && throw(ArgumentError("the symmetry operations contain no pure time reversal"))
     O = symmetry_overlap(U_fbz, sc, iθ)
     D = sc.wannier_symmetry.orbital_reps[iθ].D
-    overlap = zeros(real(eltype(O)), sc.nwann)
+    overlap = zeros(real(eltype(O)), n_wannier(sc))
     for (rows, cols) in _orbital_blocks(D)
         overlap[cols] .= minimum(svdvals(O[rows, cols]))
     end
@@ -905,7 +896,7 @@ function reconstruct_gauges!(
     (; fbz2ibz) = sc.kpoint_stars
     (; Lmat) = sc.kpoint_star_reps
     trev_f = sc.kpoint_star_reps.trev
-    for ikf in 1:sc.nk_fbz
+    for ikf in 1:n_kpoints_fbz(sc)
         iki = fbz2ibz[ikf][1]
         Uf = view(U_fbz, :, :, ikf)
         mul!(Uf, view(U_ibz, :, :, iki), Lmat[ikf])
@@ -922,7 +913,7 @@ Allocating version of [`reconstruct_gauges!`](@ref): the full-mesh gauge
 """
 reconstruct_gauges(U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint) =
     reconstruct_gauges!(
-    similar(U_ibz, size(U_ibz, 1), size(U_ibz, 2), sc.nk_fbz), U_ibz, sc
+    similar(U_ibz, size(U_ibz, 1), size(U_ibz, 2), n_kpoints_fbz(sc)), U_ibz, sc
 )
 
 """
@@ -950,7 +941,7 @@ function pullback_gauges!(
     (; fbz2ibz) = sc.kpoint_stars
     (; Lmat) = sc.kpoint_star_reps
     trev_f = sc.kpoint_star_reps.trev
-    for ikf in 1:sc.nk_fbz
+    for ikf in 1:n_kpoints_fbz(sc)
         iki = fbz2ibz[ikf][1]
         Gf = _kconj(view(G_fbz, :, :, ikf), trev_f[ikf])
         mul!(view(G_ibz, :, :, iki), Gf, Lmat[ikf]', true, true)
@@ -986,10 +977,10 @@ function reconstruct_overlaps(
     (; ibi_of) = sc.neighbor_stars
     trev_f = sc.kpoint_star_reps.trev
     (; phase, dmat) = sc.neighbor_star_reps
-    Mf = zeros_overlap(eltype(M_ibz), nb, sc.nbvecs, sc.nk_fbz)
-    for ikf in 1:sc.nk_fbz
+    Mf = zeros_overlap(eltype(M_ibz), nb, n_bvectors(sc), n_kpoints_fbz(sc))
+    for ikf in 1:n_kpoints_fbz(sc)
         iki = fbz2ibz[ikf][1]
-        for ibf in 1:sc.nbvecs
+        for ibf in 1:n_bvectors(sc)
             ibi = ibi_of[ibf, ikf]
             Mv = view(Mf, :, :, ibf, ikf)
             mul!(Mv, view(M_ibz, :, :, ibi, iki), dmat[ibf, ikf])
@@ -1057,15 +1048,15 @@ _smallest_diagonal_overlap(ws::SymmetricFullMeshWorkspace) = _smallest_diagonal_
 # `SymmetricModel`.
 function SymmetricFullMeshWorkspace(model::Model{T}, sc::SymmetryConstraint{T}) where {T}
     nb, nw = n_bands(model), n_wannier(model)
-    nb == sc.nbands && nw == sc.nwann ||
+    nb == n_bands(sc) && nw == n_wannier(sc) ||
         error("model and symmetry constraint sizes do not match")
-    n_kpoints(model) == sc.nk_fbz ||
+    n_kpoints(model) == n_kpoints_fbz(sc) ||
         error("model must live on the full mesh of the symmetry constraint")
     full = FullMeshWorkspace(model)
-    U_ibz = zeros(Complex{T}, nb, nw, sc.nk_ibz)
-    G_ibz = zeros(Complex{T}, nb, nw, sc.nk_ibz)
-    X_ibz = zeros(Complex{T}, nw, nw, sc.nk_ibz)
-    Y_ibz = zeros(Complex{T}, nb, nw, sc.nk_ibz)
+    U_ibz = zeros(Complex{T}, nb, nw, n_kpoints(sc))
+    G_ibz = zeros(Complex{T}, nb, nw, n_kpoints(sc))
+    X_ibz = zeros(Complex{T}, nw, nw, n_kpoints(sc))
+    Y_ibz = zeros(Complex{T}, nb, nw, n_kpoints(sc))
     frozen_ibz = model.frozen_states[:, sc.kpoint_stars.ibz2fbz]
     included_ibz = model.included_states[:, sc.kpoint_stars.ibz2fbz]
     _check_included_multiplets(included_ibz, sc)
@@ -1187,7 +1178,7 @@ function IBZFactorizedWorkspace(
         frozen_ibz::AbstractMatrix{Bool}, sc::SymmetryConstraint{T},
         included_ibz::AbstractMatrix{Bool} = trues(size(frozen_ibz)),
     ) where {T}
-    nb, nw, nki, nkf, nbv = sc.nbands, sc.nwann, sc.nk_ibz, sc.nk_fbz, sc.nbvecs
+    nb, nw, nki, nkf, nbv = n_bands(sc), n_wannier(sc), n_kpoints(sc), n_kpoints_fbz(sc), n_bvectors(sc)
     size(frozen_ibz) == size(included_ibz) == (nb, nki) || throw(
         DimensionMismatch("masks must have size ($nb, $nki), got $(size(frozen_ibz))")
     )
@@ -1226,7 +1217,7 @@ function _fg_transport_core!(
         M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint{T},
         ws::IBZFactorizedWorkspace{T},
     ) where {T}
-    nw, nki, nkf, nbv = sc.nwann, sc.nk_ibz, sc.nk_fbz, sc.nbvecs
+    nw, nki, nkf, nbv = n_wannier(sc), n_kpoints(sc), n_kpoints_fbz(sc), n_bvectors(sc)
     (; fbz2ibz) = sc.kpoint_stars
     (; ibi_of, ikb, ikpb_fbz, minus_b) = sc.neighbor_stars
     (; Lmat) = sc.kpoint_star_reps
@@ -1418,7 +1409,7 @@ function spread_ibz(
         M_ibz::AbstractArray{<:Complex, 4}, U_ibz::AbstractArray{<:Complex, 3},
         sc::SymmetryConstraint{T},
     ) where {T}
-    nb, nw, nki, nkf, nbv = sc.nbands, sc.nwann, sc.nk_ibz, sc.nk_fbz, sc.nbvecs
+    nb, nw, nki, nkf, nbv = n_bands(sc), n_wannier(sc), n_kpoints(sc), n_kpoints_fbz(sc), n_bvectors(sc)
     (; fbz2ibz) = sc.kpoint_stars
     (; ibi_of) = sc.neighbor_stars
     bvecs = sc.neighbor_stars.kstencil.bvectors
@@ -1512,11 +1503,11 @@ function _symmetric_part(
         frozen_ibz::AbstractMatrix{Bool}, included_ibz::AbstractMatrix{Bool},
     )
     gi = pullback_gauges!(similar(U_ibz), g, sc)
-    for iki in 1:sc.nk_ibz
+    for iki in 1:n_kpoints(sc)
         view(gi, :, :, iki) ./= length(sc.kpoint_stars.members[iki])
     end
     project_covariant!(gi, sc)
-    for iki in 1:sc.nk_ibz
+    for iki in 1:n_kpoints(sc)
         view(gi, :, :, iki) .= _admissible_tangent(
             view(U_ibz, :, :, iki), view(gi, :, :, iki),
             view(frozen_ibz, :, iki), view(included_ibz, :, iki),
@@ -2022,7 +2013,7 @@ function _schur_classes(
         rtol::Real = 1.0e-3, included_ibz::AbstractMatrix{Bool} = trues(size(frozen_ibz)),
     ) where {T}
     CT = Complex{T}
-    nb = sc.nbands
+    nb = n_bands(sc)
     entries = sc.projector.entries[iki]
     uidx = findall(e -> !e[3], entries)
 
@@ -2193,8 +2184,8 @@ function feasibility_report(
         rtol::Real = 1.0e-3, kpoints_ibz = nothing,
     ) where {T}
     rng = MersenneTwister(20260819)
-    entries = Vector{Vector{FeasibilityEntry}}(undef, sc.nk_ibz)
-    for iki in 1:sc.nk_ibz
+    entries = Vector{Vector{FeasibilityEntry}}(undef, n_kpoints(sc))
+    for iki in 1:n_kpoints(sc)
         classes, band_only = _schur_classes(sc, frozen_ibz, iki, rng; rtol)
         rows = FeasibilityEntry[]
         for (ρref, Qos, Qbs, nf) in vcat(classes, band_only)
@@ -2204,7 +2195,7 @@ function feasibility_report(
         entries[iki] = rows
     end
     kpts = isnothing(kpoints_ibz) ? nothing : Vector{Vec3{T}}(collect(kpoints_ibz))
-    return FeasibilityReport{T}(entries, kpts, [length(sc.projector.entries[iki]) for iki in 1:sc.nk_ibz])
+    return FeasibilityReport{T}(entries, kpts, [length(sc.projector.entries[iki]) for iki in 1:n_kpoints(sc)])
 end
 
 """
@@ -2227,10 +2218,10 @@ function schur_basis(
     CT = Complex{T}
     rng = MersenneTwister(20260819)
     arng = MersenneTwister(20260820)   # separate stream: keep `rng` draws stable
-    nb, nw = sc.nbands, sc.nwann
-    blocks = Vector{Vector{SchurBlock{T}}}(undef, sc.nk_ibz)
+    nb, nw = n_bands(sc), n_wannier(sc)
+    blocks = Vector{Vector{SchurBlock{T}}}(undef, n_kpoints(sc))
 
-    for iki in 1:sc.nk_ibz
+    for iki in 1:n_kpoints(sc)
         classes, _ = _schur_classes(sc, frozen_ibz, iki, rng; rtol, included_ibz)
         entries = sc.projector.entries[iki]
         aidx = findall(e -> e[3], entries)

@@ -299,11 +299,14 @@ end
 
 """
     WannierSymmetry(isym, centers)
+    WannierSymmetry(symops, orbital_reps, centers; spinors)
 
 Symmetry data intrinsic to a Wannier basis. `centers` are the prescribed
 Wannier centers in fractional crystal coordinates. The object stores the
-space-group operations, their Wannier-orbital representations, and the
-integer cell shifts induced on the orbitals.
+space-group operations, whether they act on spinors, their Wannier-orbital
+representations, and the integer cell shifts induced on the orbitals. The
+`isym` form takes the operations, orbital representations and `spinors` flag
+of a `WannierIO.read_isym` result.
 
 Unlike [`SymmetryConstraint`](@ref), this object contains no k-mesh,
 little-group, overlap, or localization-parameterization tables, so it can be
@@ -322,6 +325,10 @@ struct WannierSymmetry{T <: Real}
     (ITA) Seitz convention in fractional coordinates,
     ``\\hat{g} \\mathbf{r} = W \\mathbf{r} + \\mathbf{v}``"""
     symops::Vector{SymOp}
+
+    """whether the Wannier functions are spinors, so that `symops` act through
+    the double group (fixes the signs of [`compose_symops`](@ref))"""
+    spinors::Bool
 
     """orbital representations, length `n_symops`, stored in `isym` order.
     `orbital_reps[i].D` is the `n_wannier × n_wannier` matrix
@@ -346,6 +353,7 @@ function WannierSymmetry(
         symops::AbstractVector{SymOp},
         orbital_reps::AbstractVector{<:OrbitalRep},
         centers::AbstractVector;
+        spinors::Bool,
         atol::Real = 1.0e-4,
     )
     isempty(symops) && throw(ArgumentError("Wannier symmetry needs at least one operation"))
@@ -371,12 +379,12 @@ function WannierSymmetry(
         stored_symops, stored_representations, stored_centers; atol
     )
     return WannierSymmetry{T}(
-        stored_symops, stored_representations, stored_centers, translations
+        stored_symops, spinors, stored_representations, stored_centers, translations
     )
 end
 
 WannierSymmetry(isym, centers::AbstractVector; atol::Real = 1.0e-4) =
-    WannierSymmetry(isym.symops, isym.orbital_reps, centers; atol)
+    WannierSymmetry(isym.symops, isym.orbital_reps, centers; isym.spinors, atol)
 
 n_wannier(symmetry::WannierSymmetry) = length(symmetry.centers)
 

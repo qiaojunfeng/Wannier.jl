@@ -11,24 +11,24 @@
     Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eig_ibz)
     centers = [p.center for p in nnkp.projections]
     sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
-    frozen = falses(sc.nbands, sc.nk_ibz)
+    frozen = falses(Wannier.n_bands(sc), Wannier.n_kpoints(sc))
 
     report = Wannier.feasibility_report(sc, frozen)
     @test report isa Wannier.FeasibilityReport
-    @test length(report) == sc.nk_ibz
+    @test length(report) == Wannier.n_kpoints(sc)
     @test Wannier.isfeasible(report)
-    @test all(Wannier.isfeasible(report, iki) for iki in 1:sc.nk_ibz)
+    @test all(Wannier.isfeasible(report, iki) for iki in 1:Wannier.n_kpoints(sc))
     @test isempty(Wannier.infeasible_kpoints(report))
     @test report[1] == first(report)
     @test isnothing(report.kpoints_ibz)
     shown = sprint(show, MIME"text/plain"(), report)
     @test occursin("feasible everywhere", shown)
     @test !occursin("✗", join(split(shown, "\n")[3:end]))   # legend line aside
-    @test count("\n", shown) == sc.nk_ibz + 1
+    @test count("\n", shown) == Wannier.n_kpoints(sc) + 1
     # the target s+p set embeds into the 16-band window at every kpoint
     @test all(c.feasible for rows in report for c in rows)
     # target dimension is recovered from the classes present in the target
-    @test all(sum(c.dim * c.mw for c in rows) == sc.nwann for rows in report)
+    @test all(sum(c.dim * c.mw for c in rows) == Wannier.n_wannier(sc) for rows in report)
     # band-space dimension counts every covariant band, including irreps
     # absent from the target (listed with mw = 0)
     @test all(
@@ -46,7 +46,7 @@
     # an infeasible target: keep only the first Wannier column's worth of
     # centers by pretending the frozen subspace is the whole band space, so
     # m_f > m_w for irreps with more band than target copies
-    all_frozen = trues(sc.nbands, sc.nk_ibz)
+    all_frozen = trues(Wannier.n_bands(sc), Wannier.n_kpoints(sc))
     report_frozen = Wannier.feasibility_report(sc, all_frozen; kpoints_ibz = isym.kpoints_ibz)
     @test !all(c.feasible for rows in report_frozen for c in rows)
     @test !Wannier.isfeasible(report_frozen)

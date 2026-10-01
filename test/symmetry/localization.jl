@@ -17,10 +17,18 @@
     @test sc.wannier_symmetry isa WannierSymmetry
     @test sc.wannier_symmetry.centers == centers
     @test sc.wannier_symmetry.symops == isym.symops
+    @test sc.wannier_symmetry.spinors == isym.spinors == false
+
+    # sizes are read off the tables
+    @test Wannier.n_kpoints(sc) == length(isym.kpoints_ibz)
+    @test Wannier.n_kpoints_fbz(sc) == length(kneighbors.kpoints)
+    @test Wannier.n_bvectors(sc) == Wannier.n_bvectors(kneighbors)
+    @test Wannier.n_bands(sc) == size(isym.littlegroup_reps[1].d, 1)
+    @test Wannier.n_wannier(sc) == length(centers)
 
     # stars partition the FBZ mesh
-    @test sort(vcat(sc.kpoint_stars.members...)) == 1:sc.nk_fbz
-    @test all(iki -> sc.kpoint_stars.fbz2ibz[sc.kpoint_stars.ibz2fbz[iki]][1] == iki, 1:sc.nk_ibz)
+    @test sort(vcat(sc.kpoint_stars.members...)) == 1:Wannier.n_kpoints_fbz(sc)
+    @test all(iki -> sc.kpoint_stars.fbz2ibz[sc.kpoint_stars.ibz2fbz[iki]][1] == iki, 1:Wannier.n_kpoints(sc))
 
     # table-driven gauge reconstruction reproduces the symop-driven one
     Rs = Wannier.orbital_translations(isym.symops, isym.orbital_reps, centers)
@@ -41,8 +49,8 @@
     @test Wannier.reconstruct_overlaps(mmn_i.M, sc) ≈ Mf_ref
 
     # pullback is the adjoint of the expansion: Re⟨G, expand(U)⟩ = Re⟨pullback(G), U⟩
-    U = randn(ComplexF64, sc.nbands, sc.nwann, sc.nk_ibz)
-    G = randn(ComplexF64, sc.nbands, sc.nwann, sc.nk_fbz)
+    U = randn(ComplexF64, Wannier.n_bands(sc), Wannier.n_wannier(sc), Wannier.n_kpoints(sc))
+    G = randn(ComplexF64, Wannier.n_bands(sc), Wannier.n_wannier(sc), Wannier.n_kpoints_fbz(sc))
     Gi = similar(U)
     Wannier.pullback_gauges!(Gi, G, sc)
     ip(a, b) = real(sum(conj.(a) .* b))
@@ -63,7 +71,7 @@ end
     centers = [p.center for p in nnkp.projections]
     sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
 
-    X = randn(ComplexF64, sc.nbands, sc.nwann, sc.nk_ibz)
+    X = randn(ComplexF64, Wannier.n_bands(sc), Wannier.n_wannier(sc), Wannier.n_kpoints(sc))
     PX = Wannier.project_covariant(X, sc)
     PPX = Wannier.project_covariant(PX, sc)
     # Idempotence and single-average fixedness are limited by the numerical
@@ -79,8 +87,8 @@ end
     @test abs(ip(Y, PX) - ip(PY, X)) < 1.0e-10
 
     # covariant gauges carry no weight on symmetry-broken bands
-    @test any(iki -> !all(sc.projector.covariant_bands[iki]), 1:sc.nk_ibz)  # Si2_hse has some
-    for iki in 1:sc.nk_ibz
+    @test any(iki -> !all(sc.projector.covariant_bands[iki]), 1:Wannier.n_kpoints(sc))  # Si2_hse has some
+    for iki in 1:Wannier.n_kpoints(sc)
         @test norm(PX[.!sc.projector.covariant_bands[iki], :, iki]) < 1.0e-8
     end
 end
@@ -278,7 +286,7 @@ end
     U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
     ikf = sc.kpoint_stars.members[2][end]   # a star member away from its IBZ representative
     iki = sc.kpoint_stars.fbz2ibz[ikf][1]
-    for ibf in 1:sc.nbvecs
+    for ibf in 1:Wannier.n_bvectors(sc)
         ikpb = kneighbors.kpb_k[ibf, ikf]
         Mt_direct = U_fbz[:, :, ikf]' * Mf[:, :, ibf, ikf] * U_fbz[:, :, ikpb]
         ibi = sc.neighbor_stars.ibi_of[ibf, ikf]
@@ -307,9 +315,9 @@ end
     # table consistency: minus_b is the −b involution, ikpb_fbz points at ki+bi,
     # and the dagger member star-maps to the pass-0 IBZ point kb
     bvecs = get_bvectors(kneighbors; fractional = true)
-    @test all(ib -> Wannier.isequivalent(bvecs[sc.neighbor_stars.minus_b[ib]], -bvecs[ib]), 1:sc.nbvecs)
-    @test sc.neighbor_stars.minus_b[sc.neighbor_stars.minus_b] == 1:sc.nbvecs
-    for iki in 1:sc.nk_ibz, ibi in 1:sc.nbvecs
+    @test all(ib -> Wannier.isequivalent(bvecs[sc.neighbor_stars.minus_b[ib]], -bvecs[ib]), 1:Wannier.n_bvectors(sc))
+    @test sc.neighbor_stars.minus_b[sc.neighbor_stars.minus_b] == 1:Wannier.n_bvectors(sc)
+    for iki in 1:Wannier.n_kpoints(sc), ibi in 1:Wannier.n_bvectors(sc)
         @test Wannier.isequivalent(
             kneighbors.kpoints[sc.neighbor_stars.ikpb_fbz[ibi, iki]], isym.kpoints_ibz[iki] + bvecs[ibi]
         )
@@ -329,7 +337,7 @@ end
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     U_i = Wannier.project_covariant(Wannier.lowdin_orthonormalize(Ai), sc)
-    nw, nbv, nki = sc.nwann, sc.nbvecs, sc.nk_ibz
+    nw, nbv, nki = Wannier.n_wannier(sc), Wannier.n_bvectors(sc), Wannier.n_kpoints(sc)
     Mt = zeros(ComplexF64, nw, nw, nbv, nki)
     for iki in 1:nki, ibi in 1:nbv
         kb = sc.neighbor_stars.ikb[ibi, iki]
@@ -376,7 +384,7 @@ end
     sb = Wannier.schur_basis(sc, frozen_ibz)
     # parameter reduction and feasibility (schur_basis errors when infeasible);
     # nx counts REAL parameters, the XY reference is complex
-    @test 0 < sb.nx < 2 * (sc.nwann^2 + sc.nbands * sc.nwann) * sc.nk_ibz
+    @test 0 < sb.nx < 2 * (Wannier.n_wannier(sc)^2 + Wannier.n_bands(sc) * Wannier.n_wannier(sc)) * Wannier.n_kpoints(sc)
 
     # anti-unitary metadata: pairing partner links are symmetric, derived
     # blocks carry no parameters, block shapes match across a pair, and
@@ -409,13 +417,13 @@ end
     U0 = Wannier.project_covariant(Ai, sc)
     x0 = Wannier.initial_parameters(U0, sb)
     @test eltype(x0) <: Real   # re/im pairs; real/quaternion components
-    Ud = zeros(ComplexF64, sc.nbands, sc.nwann, sc.nk_ibz)
+    Ud = zeros(ComplexF64, Wannier.n_bands(sc), Wannier.n_wannier(sc), Wannier.n_kpoints(sc))
     Wannier.assemble_gauge!(Ud, sb, x0)
     @test Wannier.covariance_residual(Ud, sc) < 1.0e-3
     # Representation noise limits covariance, but cannot authorize a linear
     # average that leaves the semiunitary/frozen manifold.
-    @test maximum(opnorm(Ud[:, :, k]'Ud[:, :, k] - I) for k in 1:sc.nk_ibz) < 1.0e-9
-    for k in 1:sc.nk_ibz
+    @test maximum(opnorm(Ud[:, :, k]'Ud[:, :, k] - I) for k in 1:Wannier.n_kpoints(sc)) < 1.0e-9
+    for k in 1:Wannier.n_kpoints(sc)
         Uf = Ud[frozen_ibz[:, k], :, k]
         @test norm(Uf * Uf' - I) < 1.0e-9
     end
@@ -534,10 +542,10 @@ end
     sc = Wannier.SymmetryConstraint(kneighbors, isym, centers; eig_ibz = Ei)
     # energy-based masking can only extend the d-norm-based mask, and it
     # masks whole degenerate clusters
-    for iki in 1:sc.nk_ibz
+    for iki in 1:Wannier.n_kpoints(sc)
         @test all(sc.projector.covariant_bands[iki] .<= sc0.projector.covariant_bands[iki])
         E = Ei[:, iki]
-        for n in 1:(sc.nbands - 1)
+        for n in 1:(Wannier.n_bands(sc) - 1)
             if E[n + 1] - E[n] <= 1.0e-4
                 @test sc.projector.covariant_bands[iki][n] == sc.projector.covariant_bands[iki][n + 1]
             end
@@ -628,12 +636,12 @@ end
     sc_raw = Wannier.SymmetryConstraint(kneighbors, isym_raw, centers)
     sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
     @test sc.projector.covariant_bands == sc_raw.projector.covariant_bands
-    @test any(iki -> !all(sc.projector.covariant_bands[iki]), 1:sc.nk_ibz)
+    @test any(iki -> !all(sc.projector.covariant_bands[iki]), 1:Wannier.n_kpoints(sc))
 
     # cleaning lowers the data-noise floors by ~100x (Si2_hse raw d noise is
     # ~1e-5): projector idempotence and the covariance residual of the
     # projected .iamn drop well below the raw floors
-    X = randn(ComplexF64, sc.nbands, sc.nwann, sc.nk_ibz)
+    X = randn(ComplexF64, Wannier.n_bands(sc), Wannier.n_wannier(sc), Wannier.n_kpoints(sc))
     PX_raw = Wannier.project_covariant(X, sc_raw)
     PX = Wannier.project_covariant(X, sc)
     @test norm(Wannier.project_covariant(PX_raw, sc_raw) - PX_raw) > 1.0e-6
@@ -672,7 +680,7 @@ end
     sm = SymmetricModel(model, sc)
     @test Wannier.n_bands(sm) == Wannier.n_bands(model)
     @test Wannier.n_wannier(sm) == Wannier.n_wannier(model)
-    @test Wannier.n_kpoints(sm) == sc.nk_ibz
+    @test Wannier.n_kpoints(sm) == Wannier.n_kpoints(sc)
     @test Wannier.kpoints(sm) == kneighbors.kpoints[sc.kpoint_stars.ibz2fbz]
     @test Wannier.kgrid(sm) == Wannier.kgrid(model)
     @test !applicable(Wannier.kpb_k, sm)
@@ -749,7 +757,7 @@ end
     # SAWF improves on covariance-projected input and stays a semi-unitary gauge
     @test Ω < Wannier.spread(model.kneighbors, model.overlaps, model.gauges).Ω
     @test maximum(
-        opnorm(U_ibz[:, :, k]' * U_ibz[:, :, k] - I) for k in 1:sc.nk_ibz
+        opnorm(U_ibz[:, :, k]' * U_ibz[:, :, k] - I) for k in 1:Wannier.n_kpoints(sc)
     ) < 1.0e-4
 
     # Schur layout (the default) through the explicit Problem + solve route
@@ -805,10 +813,10 @@ end
 
     # the full-mesh model and its restriction to the IBZ
     model = Wannier.Model(sm)
-    @test Wannier.n_kpoints(model) == sc.nk_fbz
+    @test Wannier.n_kpoints(model) == Wannier.n_kpoints_fbz(sc)
     @test model.overlaps ≈ Wannier.reconstruct_overlaps(Mi, sc)
     @test model.gauges ≈ Wannier.reconstruct_gauges(Ai, sc)
-    @test all(model.frozen_states[:, ikf] == frozen[:, first(sc.kpoint_stars.fbz2ibz[ikf])] for ikf in 1:sc.nk_fbz)
+    @test all(model.frozen_states[:, ikf] == frozen[:, first(sc.kpoint_stars.fbz2ibz[ikf])] for ikf in 1:Wannier.n_kpoints_fbz(sc))
     back = SymmetricModel(model, sc)
     for f in (:overlaps, :gauges, :eigenvalues, :frozen_states, :included_states, :kpoints)
         @test getfield(back, f) ≈ getfield(sm, f)
@@ -838,7 +846,7 @@ end
 
     # and it is what `localize` reports
     U_opt = localize(sm; max_iter = 3)
-    @test size(U_opt) == (sc.nbands, sc.nwann, sc.nk_ibz)
+    @test size(U_opt) == (Wannier.n_bands(sc), Wannier.n_wannier(sc), Wannier.n_kpoints(sc))
     @test isapprox(
         spread(sm, U_opt).Ω, spread(model, Wannier.reconstruct_gauges(U_opt, sc)).Ω; rtol = 1.0e-6
     )
@@ -975,7 +983,7 @@ end
             Wannier.SymmetryConstraint(kneighbors, isym, centers),
             Wannier.SymmetryConstraint(kneighbors, isym, centers; eig_ibz = Ei),
         )
-        @test any(iki -> !all(sc.projector.covariant_bands[iki]), 1:sc.nk_ibz)
+        @test any(iki -> !all(sc.projector.covariant_bands[iki]), 1:Wannier.n_kpoints(sc))
         @test all(isempty, sc.projector.covariant_subspaces)
     end
 end
@@ -1053,7 +1061,7 @@ end
     # covariant tangent vectors, so it fixes them
     rng = MersenneTwister(7)
     X = Wannier.project_covariant(randn(rng, ComplexF64, size(U0)), sc)
-    for iki in 1:sc.nk_ibz
+    for iki in 1:Wannier.n_kpoints(sc)
         view(X, :, :, iki) .= Wannier._admissible_tangent(
             view(U0, :, :, iki), view(X, :, :, iki), view(sm.frozen_states, :, iki), view(sm.included_states, :, iki)
         )

@@ -15,9 +15,10 @@
     model, sc, isym = Wannier.Model(sm), sm.constraint, data.isym
 
     @test isym.spinors
+    @test sc.wannier_symmetry.spinors
     @test length(isym.symops) == 12
-    @test sc.nk_ibz == 7
-    @test sc.nk_fbz == 36
+    @test Wannier.n_kpoints(sc) == 7
+    @test Wannier.n_kpoints_fbz(sc) == 36
     @test Wannier.n_bands(model) == 2 && Wannier.n_wannier(model) == 2
 
     # the orbital actions are symmetries of the Bloch Hamiltonian:
@@ -79,21 +80,21 @@ end
 
     model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v = 0.5, target = :A)
     v = verdict(Wannier.feasibility_report(sm))
-    @test all(v[i] == !isK(isym.kpoints_ibz[i]) for i in 1:sc.nk_ibz)
+    @test all(v[i] == !isK(isym.kpoints_ibz[i]) for i in 1:Wannier.n_kpoints(sc))
 
     # topological phase: neither sublattice pair matches at K
     for target in (:A, :B)
         model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v = 0.1, target)
         v = verdict(Wannier.feasibility_report(sm))
-        @test all(v[i] == !isK(isym.kpoints_ibz[i]) for i in 1:sc.nk_ibz)
+        @test all(v[i] == !isK(isym.kpoints_ibz[i]) for i in 1:Wannier.n_kpoints(sc))
     end
 
     # λ_v = 0, p6mm × TR: hexagon-center Kramers pair infeasible at Γ, feasible at M
     model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v = 0.0, target = :center)
     @test length(isym.symops) == 24
     v = verdict(Wannier.feasibility_report(sm))
-    @test all(v[i] == !isΓ(isym.kpoints_ibz[i]) for i in 1:sc.nk_ibz)
-    @test any(isM(isym.kpoints_ibz[i]) && v[i] for i in 1:sc.nk_ibz)
+    @test all(v[i] == !isΓ(isym.kpoints_ibz[i]) for i in 1:Wannier.n_kpoints(sc))
+    @test any(isM(isym.kpoints_ibz[i]) && v[i] for i in 1:Wannier.n_kpoints(sc))
     @test_throws ArgumentError kane_mele_symmetric_model(6; λ_v = 0.0, target = :A)
 end
 
