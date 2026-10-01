@@ -317,11 +317,7 @@ function Base.show(io::IO, ::MIME"text/plain", sm::SymmetricModel{T}) where {T}
     println(io)
     show_nested(io, sm.constraint.neighbor_stars.kstencil)
     println(io)
-
-    symops = sm.constraint.wannier_symmetry.symops
-    n_antiunitary = count(op -> op.time_reversal, symops)
-    print(io, "  symmetry: ", length(symops), " operations")
-    n_antiunitary > 0 && print(io, ", ", n_antiunitary, " with time reversal")
+    _show_constraint_body(io, sm.constraint)
     return nothing
 end
 

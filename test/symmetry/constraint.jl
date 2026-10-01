@@ -95,6 +95,59 @@ end
     end
 end
 
+@testitem "SymmetryConstraint display" begin
+    using WannierIO
+    using Wannier.Datasets
+
+    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
+    kneighbors = Wannier.KpointNeighbors(
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
+    )
+    isym = read_isym(dataset"Si2_hse/Si2.isym")
+    clean_littlegroup_reps!(isym.littlegroup_reps, read_eig(dataset"Si2_hse/Si2.ieig"))
+    sc = Wannier.SymmetryConstraint(kneighbors, isym, [p.center for p in nnkp.projections])
+
+    shown = sprint(show, MIME"text/plain"(), sc)
+    lines = split(shown, '\n')
+    @test lines[1] == "SymmetryConstraint{Float64}: 16 bands → 8 WFs, 29 of 512 kpoints in the IBZ (8 × 8 × 8), 8 b-vectors"
+    # the nested Wannier symmetry, as it displays on its own
+    @test occursin("\n" * sprint(Wannier.show_nested, sc.wannier_symmetry) * "\n", shown)
+
+    # one row per IBZ kpoint, whose star sizes add up to the full mesh
+    i_header = findfirst(==("  IBZ kpoints:"), lines)
+    rows = lines[(i_header + 2):(end - 1)]
+    @test length(rows) == Wannier.n_kpoints(sc)
+    @test occursin("masked", lines[i_header + 1])
+    @test sum(row -> parse(Int, split(row)[5]), rows) == Wannier.n_kpoints_fbz(sc)
+    @test occursin(r"^\s+1\s+0\.0\s+0\.0\s+0\.0\s+1\s+96\s+1$", rows[1])
+    # the masked column is blank where the window keeps every multiplet
+    cut = findall(iki -> !all(sc.projector.covariant_bands[iki]), 1:Wannier.n_kpoints(sc))
+    @test !isempty(cut)
+    @test all(iki -> (iki in cut) == (length(split(rows[iki])) == 7), eachindex(rows))
+    @test lines[end] == "  projector: $(sc.projector.iterations) group-average iterations, " *
+        "window cuts multiplets at $(length(cut)) of 29 IBZ kpoints $(cut)"
+    @test !endswith(shown, "\n")
+
+    # a limited display keeps the first and last rows of the kpoint table
+    limited = split(sprint(show, MIME"text/plain"(), sc; context = :limit => true), '\n')
+    @test length(limited) == length(lines) - Wannier.n_kpoints(sc) + 10 + 1 + 5
+    @test strip(limited[i_header + 12]) == "⋮"
+    @test limited[end] == lines[end]
+
+    @test repr(sc) == "SymmetryConstraint(96 symops, 16 bands, 8 WFs, 29/512 kpoints)"
+    # the components display on one line only
+    for name in fieldnames(typeof(sc))
+        component = getfield(sc, name)
+        name == :wannier_symmetry && continue
+        @test !occursin('\n', sprint(show, MIME"text/plain"(), component))
+    end
+    @test repr(sc.kpoint_stars) == "KpointStars(29 IBZ of 512 kpoints)"
+    @test repr(sc.neighbor_stars) == "NeighborStars(512 kpoints × 8 b-vectors)"
+    @test repr(sc.projector) == "CovarianceProjector(29 IBZ kpoints, 16 bands, $(sc.projector.iterations) iterations)"
+    @test repr(sc.kpoint_star_reps) == "KpointStarReps(512 kpoints, 8 × 8)"
+    @test repr(sc.neighbor_star_reps) == "NeighborStarReps(512 kpoints × 8 b-vectors)"
+end
+
 @testitem "opposite b vectors on a singleton mesh axis" begin
     # Along a singleton mesh axis, +G and -G are equivalent k-point shifts but
     # remain distinct displacement vectors in the finite-difference shell.

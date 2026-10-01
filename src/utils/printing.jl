@@ -76,3 +76,22 @@ end
 # of a model display, or nothing for a crystal without atoms (e.g. the lattice
 # of a `_tb.dat`).
 formula_prefix(crystal::Crystal) = n_atoms(crystal) == 0 ? "" : formula(crystal) * ", "
+
+"""
+    $(SIGNATURES)
+
+Shorten a table printed by [`show_indexed_table`](@ref) to its header, its
+first `head` and last `tail` rows, with a `⋮` row between them, when it has
+more than `head + tail` rows; otherwise return it unchanged.
+
+The `⋮` sits in the index column, so the kept rows keep their own numbers.
+"""
+function truncate_table_rows(table::AbstractString; head::Integer = 10, tail::Integer = 5)
+    lines = split(rstrip(table, '\n'), '\n')
+    n_rows = length(lines) - 1
+    n_rows > head + tail || return table
+    index = match(r"^\s*\d+", lines[end]).match
+    gap = lpad("⋮", textwidth(index))
+    kept = [lines[1:(1 + head)]; gap; lines[(end - tail + 1):end]]
+    return join(kept, '\n') * '\n'
+end

@@ -260,6 +260,99 @@ n_bands(sc::SymmetryConstraint) = length(first(sc.projector.covariant_bands))
 n_wannier(sc::SymmetryConstraint) = n_wannier(sc.wannier_symmetry)
 kpoints(sc::SymmetryConstraint) = sc.kpoint_stars.kpoints_ibz
 
+# The components have only a one-line form, which the REPL also uses as their
+# `text/plain` display: their tables are plumbing, read through `sc`'s display.
+function Base.show(io::IO, stars::KpointStars)
+    return print(
+        io, "KpointStars(", length(stars.kpoints_ibz), " IBZ of ",
+        length(stars.kpoints_fbz), " kpoints)",
+    )
+end
+
+function Base.show(io::IO, stars::NeighborStars)
+    n_bvecs, n_kpts = size(stars.ibi_of)
+    return print(io, "NeighborStars(", n_kpts, " kpoints × ", n_bvecs, " b-vectors)")
+end
+
+function Base.show(io::IO, projector::CovarianceProjector)
+    return print(
+        io, "CovarianceProjector(", length(projector.entries), " IBZ kpoints, ",
+        length(first(projector.covariant_bands)), " bands, ", projector.iterations,
+        projector.iterations == 1 ? " iteration)" : " iterations)",
+    )
+end
+
+function Base.show(io::IO, reps::KpointStarReps)
+    n_wann = size(first(reps.Lmat), 1)
+    return print(io, "KpointStarReps(", length(reps.Lmat), " kpoints, ", n_wann, " × ", n_wann, ")")
+end
+
+function Base.show(io::IO, reps::NeighborStarReps)
+    n_bvecs, n_kpts = size(reps.phase)
+    return print(io, "NeighborStarReps(", n_kpts, " kpoints × ", n_bvecs, " b-vectors)")
+end
+
+function Base.show(io::IO, ::MIME"text/plain", sc::SymmetryConstraint{T}) where {T}
+    println(
+        io, "SymmetryConstraint{", T, "}: ", n_bands(sc), " bands → ", n_wannier(sc),
+        " WFs, ", n_kpoints(sc), " of ", n_kpoints_fbz(sc), " kpoints in the IBZ (",
+        join(sc.neighbor_stars.kstencil.kgrid, " × "), "), ", n_bvectors(sc), " b-vectors",
+    )
+    _show_constraint_body(io, sc)
+    return nothing
+end
+
+function Base.show(io::IO, sc::SymmetryConstraint)
+    return print(
+        io, "SymmetryConstraint(", length(sc.wannier_symmetry.symops), " symops, ",
+        n_bands(sc), " bands, ", n_wannier(sc), " WFs, ", n_kpoints(sc), "/",
+        n_kpoints_fbz(sc), " kpoints)",
+    )
+end
+
+# The sections of `sc`'s display below its summary line, shared with the
+# display of a `SymmetricModel`: the Wannier symmetry, one row per IBZ kpoint
+# (its star size, little-group order and, if any, the number of bands the
+# projector masks because the window cuts their multiplet), and the projector.
+function _show_constraint_body(io::IO, sc::SymmetryConstraint)
+    stars, projector = sc.kpoint_stars, sc.projector
+    show_nested(io, sc.wannier_symmetry)
+    println(io)
+
+    n_masked = [n_bands(sc) - count(bands) for bands in projector.covariant_bands]
+    header = ["k (frac)", "star", "|G_k|"]
+    columns = [
+        fmt_vec3_column(stars.kpoints_ibz),
+        string.(length.(stars.members)),
+        string.(length.(projector.littlegroup_ops)),
+    ]
+    if any(!iszero, n_masked)
+        push!(header, "masked")
+        push!(columns, [iszero(n) ? "" : string(n) for n in n_masked])
+    end
+    table = sprint() do table_io
+        show_indexed_table(table_io, header, columns; indent = "    ")
+    end
+    get(io, :limit, false) && (table = truncate_table_rows(table))
+    println(io, "  IBZ kpoints:")
+    println(io, rstrip(table))
+
+    n_iterations = projector.iterations
+    print(
+        io, "  projector: ", n_iterations,
+        n_iterations == 1 ? " group-average iteration" : " group-average iterations",
+    )
+    # the cut kpoints are listed, as a truncated table may hide their rows
+    cut = findall(!iszero, n_masked)
+    if !isempty(cut)
+        print(io, ", window cuts multiplets at ", length(cut), " of ", n_kpoints(sc), " IBZ kpoints")
+        length(cut) <= 10 && print(io, " ", cut)
+        n_subspaces = sum(length, projector.covariant_subspaces)
+        n_subspaces > 0 && print(io, " (", n_subspaces, " invariant subspaces kept)")
+    end
+    return nothing
+end
+
 _kconj(A::AbstractArray, trev::Bool) = trev ? conj.(A) : A
 _kconj(a::Number, trev::Bool) = trev ? conj(a) : a
 

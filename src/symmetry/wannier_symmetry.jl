@@ -159,6 +159,47 @@ WannierSymmetry(isym, centers::AbstractVector; atol::Real = 1.0e-4) =
 
 n_wannier(symmetry::WannierSymmetry) = length(symmetry.centers)
 
+# The Wannier centers grouped into sites, in order of first appearance: one
+# `(center, number of WFs)` per distinct center.
+function _wannier_sites(symmetry::WannierSymmetry; atol::Real = 1.0e-6)
+    sites = Tuple{eltype(symmetry.centers), Int}[]
+    for center in symmetry.centers
+        i = findfirst(site -> isapprox(first(site), center; atol), sites)
+        if isnothing(i)
+            push!(sites, (center, 1))
+        else
+            sites[i] = (sites[i][1], sites[i][2] + 1)
+        end
+    end
+    return sites
+end
+
+function Base.show(io::IO, ::MIME"text/plain", symmetry::WannierSymmetry{T}) where {T}
+    sites = _wannier_sites(symmetry)
+    n_antiunitary = count(op -> op.time_reversal, symmetry.symops)
+    print(io, "WannierSymmetry{", T, "}: ", length(symmetry.symops), " operations")
+    n_antiunitary > 0 && print(io, ", ", n_antiunitary, " with time reversal")
+    println(
+        io, ", ", n_wannier(symmetry), symmetry.spinors ? " spinor" : "", " WFs on ",
+        length(sites), length(sites) == 1 ? " site" : " sites",
+    )
+    table = sprint() do table_io
+        show_indexed_table(
+            table_io, ["center (frac)", "WFs"],
+            [fmt_vec3_column(first.(sites)), string.(last.(sites))]; index_header = "site",
+        )
+    end
+    print(io, rstrip(table))
+    return nothing
+end
+
+function Base.show(io::IO, symmetry::WannierSymmetry)
+    return print(
+        io, "WannierSymmetry(", length(symmetry.symops), " symops, ",
+        n_wannier(symmetry), " WFs)",
+    )
+end
+
 """
     wannier_orbits(symmetry::WannierSymmetry; atol = 1e-6) -> Vector{Vector{Int}}
 

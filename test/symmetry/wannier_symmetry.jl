@@ -48,6 +48,24 @@ end
     )
 end
 
+@testitem "WannierSymmetry display" begin
+    using WannierIO, Wannier.Datasets
+
+    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
+    isym = read_isym(dataset"Si2_hse/Si2.isym")
+    symmetry = WannierSymmetry(isym, [p.center for p in nnkp.projections])
+
+    shown = sprint(show, MIME"text/plain"(), symmetry)
+    lines = split(shown, '\n')
+    @test lines[1] == "WannierSymmetry{Float64}: 96 operations, 48 with time reversal, 8 WFs on 2 sites"
+    # one row per distinct center, with the number of WFs on it
+    @test length(lines) == 1 + 1 + 2
+    @test occursin(r"^\s+1\s+0\.0\s+0\.0\s+0\.0\s+4$", lines[3])
+    @test occursin(r"^\s+2\s+0\.25\s+0\.25\s+0\.25\s+4$", lines[4])
+    @test !endswith(shown, "\n")
+    @test repr(symmetry) == "WannierSymmetry(96 symops, 8 WFs)"
+end
+
 @testitem "wannier_orbits and center_covariance_residual" begin
     using Wannier.AnalyticModels
     using LinearAlgebra

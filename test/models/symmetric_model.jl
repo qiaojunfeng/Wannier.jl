@@ -132,7 +132,10 @@ end
     # the same nested crystal and full-mesh stencil sections as the reconstructed Model
     sections(text) = split(text, '\n'; limit = 2)[2]
     @test startswith(sections(shown), sections(model_shown))
-    @test endswith(shown, "\n  symmetry: 48 operations, 24 with time reversal")
+    # then the sections of the constraint's display below its summary line
+    sc_shown = sprint(show, MIME"text/plain"(), sm.constraint)
+    @test endswith(shown, "\n" * sections(sc_shown))
+    @test occursin("\n  WannierSymmetry{Float64}: 48 operations, 24 with time reversal, 5 WFs on 5 sites\n", shown)
     # the one-line form, as inside a container
     @test repr(sm) == "SymmetricModel(C2, 20 bands, 5 WFs, 8/49 kpoints)"
     @test repr(Wannier.Model(sm)) == "Model(C2, 20 bands, 5 WFs, 49 kpoints)"
