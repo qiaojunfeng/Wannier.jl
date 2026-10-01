@@ -82,15 +82,24 @@ include("interpolation/workflows/band_structure.jl")
 include("interpolation/workflows/frozen_residual.jl")
 include("interpolation/fermi_energy.jl")
 
-include("symmetry/operations.jl")
+# Symmetry: group operations and IBZ data, no objective, layout or workspace
+include("symmetry/symops.jl")
+include("symmetry/wannier_symmetry.jl")
 include("symmetry/orbital_reps.jl")
+include("symmetry/gauge_rotation.jl")
+include("symmetry/constraint.jl")
+include("symmetry/schur_basis.jl")
+include("symmetry/feasibility.jl")
+
 include("interpolation/symmetry.jl")
 include("symmetry/localization.jl")
 include("symmetry/model.jl")
 include("symmetry/spin.jl")
-include("symmetry/band_representations.jl")
-include("symmetry/kpath_irreps.jl")
 include("io/w90/symmetry.jl")
+
+# Band topology: stubs filled by the Crystalline extension
+include("band_topology/band_representations.jl")
+include("band_topology/kpath_irreps.jl")
 
 # Some convenience functions for users
 include("tightbinding/model.jl")

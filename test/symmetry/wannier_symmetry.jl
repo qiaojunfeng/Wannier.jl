@@ -1,0 +1,82 @@
+@testitem "orbital_translations" begin
+    using WannierIO, Wannier.Datasets
+    using DelimitedFiles
+
+    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
+    isym = read_isym(dataset"Si2_hse/Si2.isym")
+
+    centers = [p.center for p in nnkp.projections]
+    Rs = Wannier.orbital_translations(isym.symops, isym.orbital_reps, centers)
+
+    ref, header = readdlm(
+        dataset"Si2_hse/outputs/test/R_translations.txt",
+        ' ',
+        Int;
+        comments = true,
+        header = true,
+    )
+    nsym, nwann = parse.(Int, header[1, 1:2])
+    # Reshape ref into ref[isym][iwf][1:3]
+    ref = [eachrow(ref[((is - 1) * nwann + 1):(is * nwann), :]) for is in 1:nsym]
+
+    # The reference file stores the translations of the *exact inverse*
+    # operations indexed by the forward operation (the historical
+    # convention): ref[is] = R(g_is^{-1}). In the standard convention
+    # `Rs[j] = R(g_j)` of the operation itself, related by
+    # Rs[invs(is)] = ref[is] + L(is), where g_is^{-1} = t_{-L} ∘ g_{invs(is)}.
+    for is in 1:nsym
+        isinv = isym.symops[is].isym_inv
+        L = Wannier.stored_inverse_shift(isym.symops, is)
+        @test all(Rs[isinv][iw] == ref[is][iw] + L for iw in 1:nwann)
+    end
+end
+
+@testitem "WannierSymmetry owns basis-intrinsic data" begin
+    using WannierIO, Wannier.Datasets
+
+    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
+    isym = read_isym(dataset"Si2_hse/Si2.isym")
+    centers = [projection.center for projection in nnkp.projections]
+    symmetry = WannierSymmetry(isym, centers)
+
+    @test Wannier.n_wannier(symmetry) == length(centers)
+    @test symmetry.centers == centers
+    @test symmetry.symops == isym.symops
+    @test symmetry.orbital_reps == isym.orbital_reps
+    @test symmetry.translations == Wannier.orbital_translations(
+        isym.symops, isym.orbital_reps, centers
+    )
+end
+
+@testitem "wannier_orbits and center_covariance_residual" begin
+    using LinearAlgebra
+
+    model, sm, sc, _ = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)
+    ws = sc.wannier_symmetry
+    orbits = wannier_orbits(ws)
+    @test sort!(reduce(vcat, orbits)) == 1:n_wannier(ws)
+    @test all(issorted, orbits) && issorted(first.(orbits))
+    @test length(orbits) >= 1
+
+    # centers of a covariant gauge sit on symmetry-related positions
+    U_fbz = Wannier.reconstruct_gauges(localize(sm; max_iter = 300, g_tol = 1.0e-9), sc)
+    centers_sawf = Wannier.center(model, U_fbz)
+    lattice = real_lattice(model)
+    res = center_covariance_residual(centers_sawf, ws, lattice)
+    @test length(res) == n_wannier(ws)
+    monomial = .!isnan.(res)
+    @test any(monomial)
+    @test maximum(res[monomial]) < 1.0e-6
+
+    # displacing one center off its Wyckoff position breaks the covariance
+    displaced = copy(centers_sawf)
+    n1 = findfirst(monomial)
+    displaced[n1] = displaced[n1] + lattice * [0.01, 0.02, 0.0]
+    res_displaced = center_covariance_residual(displaced, ws, lattice)
+    @test res_displaced[n1] > 1.0e-3
+
+    # a center shifted by a lattice vector is the same center
+    shifted = [c + lattice * [1, -1, 0] for c in centers_sawf]
+    @test isapprox(center_covariance_residual(shifted, ws, lattice), res; atol = 1.0e-12, nans = true)
+    @test_throws DimensionMismatch center_covariance_residual(centers_sawf[1:1], ws, lattice)
+end

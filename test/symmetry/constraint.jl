@@ -1,0 +1,226 @@
+# Shared setup for the SymmetryConstraint tests: Si2_hse has a 16-band window
+# that cuts degenerate multiplets at several IBZ kpoints (nonsymmorphic group
+# with time-reversal), which exercises the band-masking path of the projector.
+@testitem "SymmetryConstraint tables" begin
+    using WannierIO, LinearAlgebra
+    using Wannier.Datasets
+
+    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
+    kneighbors = Wannier.KpointNeighbors(
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
+    )
+    isym = read_isym(dataset"Si2_hse/Si2.isym")
+    Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
+    centers = [p.center for p in nnkp.projections]
+    sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
+
+    @test sc.wannier_symmetry isa WannierSymmetry
+    @test sc.wannier_symmetry.centers == centers
+    @test sc.wannier_symmetry.symops == isym.symops
+    @test sc.wannier_symmetry.spinors == isym.spinors == false
+
+    # sizes are read off the tables
+    @test Wannier.n_kpoints(sc) == length(isym.kpoints_ibz)
+    @test Wannier.n_kpoints_fbz(sc) == length(kneighbors.kpoints)
+    @test Wannier.n_bvectors(sc) == Wannier.n_bvectors(kneighbors)
+    @test Wannier.n_bands(sc) == size(isym.littlegroup_reps[1].d, 1)
+    @test Wannier.n_wannier(sc) == length(centers)
+    @test Wannier.kpoints(sc) == sc.kpoint_stars.kpoints_fbz[sc.kpoint_stars.ibz2fbz]
+    @test all(Wannier.isequivalent.(Wannier.kpoints(sc), isym.kpoints_ibz))
+
+    # stars partition the FBZ mesh
+    @test sort(vcat(sc.kpoint_stars.members...)) == 1:Wannier.n_kpoints_fbz(sc)
+    @test all(iki -> sc.kpoint_stars.fbz2ibz[sc.kpoint_stars.ibz2fbz[iki]][1] == iki, 1:Wannier.n_kpoints(sc))
+
+    # table-driven gauge reconstruction reproduces the symop-driven one
+    Rs = Wannier.orbital_translations(isym.symops, isym.orbital_reps, centers)
+    f2i = map_fbz_to_ibz(kneighbors.kpoints, isym.kpoints_ibz, isym.symops)
+    Ai = read_amn(dataset"Si2_hse/outputs/test/symmetrized.iamn").A
+    Af_ref = Wannier.reconstruct_gauges(
+        Ai, isym.kpoints_ibz, f2i, isym.symops, isym.orbital_reps, Rs
+    )
+    @test Wannier.reconstruct_gauges(Ai, sc) ≈ Af_ref
+
+    # cached overlap reconstruction reproduces reconstruct_overlaps
+    mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
+    bvecs = get_bvectors(kneighbors; fractional = true)
+    Mf_ref = Wannier.reconstruct_overlaps(
+        mmn_i.M, mmn_i.kpb_k, mmn_i.kpb_G, isym.kpoints_ibz, bvecs,
+        kneighbors.kpoints, f2i, isym.spinors, isym.symops, isym.littlegroup_reps,
+    )
+    @test Wannier.reconstruct_overlaps(mmn_i.M, sc) ≈ Mf_ref
+
+    # pullback is the adjoint of the expansion: Re⟨G, expand(U)⟩ = Re⟨pullback(G), U⟩
+    U = randn(ComplexF64, Wannier.n_bands(sc), Wannier.n_wannier(sc), Wannier.n_kpoints(sc))
+    G = randn(ComplexF64, Wannier.n_bands(sc), Wannier.n_wannier(sc), Wannier.n_kpoints_fbz(sc))
+    Gi = similar(U)
+    Wannier.pullback_gauges!(Gi, G, sc)
+    ip(a, b) = real(sum(conj.(a) .* b))
+    @test isapprox(ip(G, Wannier.reconstruct_gauges(U, sc)), ip(Gi, U); rtol = 1.0e-12)
+end
+
+@testitem "covariance projector" begin
+    using WannierIO, LinearAlgebra
+    using Wannier.Datasets
+
+    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
+    kneighbors = Wannier.KpointNeighbors(
+        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
+    )
+    isym = read_isym(dataset"Si2_hse/Si2.isym")
+    Ei = read_eig(dataset"Si2_hse/Si2.ieig")
+    clean_littlegroup_reps!(isym.littlegroup_reps, Ei)
+    centers = [p.center for p in nnkp.projections]
+    sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
+
+    X = randn(ComplexF64, Wannier.n_bands(sc), Wannier.n_wannier(sc), Wannier.n_kpoints(sc))
+    PX = Wannier.project_covariant(X, sc)
+    PPX = Wannier.project_covariant(PX, sc)
+    # Idempotence and single-average fixedness are limited by the numerical
+    # quality of the d matrices (raw Si2_hse carries ~1e-5 noise; cleaning
+    # lowers the floor to ~1e-7, limited by the masked broken multiplets).
+    @test norm(PPX - PX) < 1.0e-5
+    @test norm(Wannier.group_average!(copy(PX), sc) - PX) < 1.0e-5
+
+    # self-adjointness w.r.t. the real inner product (exact property)
+    Y = randn(ComplexF64, size(X))
+    PY = Wannier.project_covariant(Y, sc)
+    ip(a, b) = real(sum(conj.(a) .* b))
+    @test abs(ip(Y, PX) - ip(PY, X)) < 1.0e-10
+
+    # covariant gauges carry no weight on symmetry-broken bands
+    @test any(iki -> !all(sc.projector.covariant_bands[iki]), 1:Wannier.n_kpoints(sc))  # Si2_hse has some
+    for iki in 1:Wannier.n_kpoints(sc)
+        @test norm(PX[.!sc.projector.covariant_bands[iki], :, iki]) < 1.0e-8
+    end
+end
+
+@testitem "opposite b vectors on a singleton mesh axis" begin
+    # Along a singleton mesh axis, +G and -G are equivalent k-point shifts but
+    # remain distinct displacement vectors in the finite-difference shell.
+    bvecs = [
+        [0.0, 0.0, 1.0],
+        [0.0, 0.0, -1.0],
+        [1 / 7, 0.0, 0.0],
+        [-1 / 7, 0.0, 0.0],
+    ]
+    minus_b = Wannier._opposite_bvector_indices(bvecs)
+    @test minus_b == [2, 1, 4, 3]
+    @test minus_b[minus_b] == eachindex(bvecs)
+end
+
+@testitem "spinor sign of the factorized seed is carried once" begin
+    d = ComplexF64[1 + 2im 3 + 4im; 5 + 6im 7 + 8im]
+    factor = -1
+    θ1, θ2 = 1 / 8, -1 / 4
+    phase_ref = factor * exp(-im * 2π * (θ1 + θ2))
+
+    phase, dmat = Wannier._overlap_factorized_seed(factor, θ1, θ2, d, false)
+    @test phase ≈ phase_ref
+    @test dmat == d
+    @test phase .* dmat ≈ phase_ref .* d
+
+    phase_trev, dmat_trev = Wannier._overlap_factorized_seed(factor, θ1, θ2, d, true)
+    @test phase_trev ≈ phase_ref
+    @test dmat_trev == conj.(d)
+    @test phase_trev .* dmat_trev ≈ phase_ref .* conj.(d)
+end
+
+# A window that cuts an accidental degeneracy of inequivalent irreps: the
+# retained states need not be aligned with the irreps, so every row of d(s)
+# fails the unit-norm test although an invariant direction survives.
+@testitem "invariant subspace of a cut accidental degeneracy" begin
+    using LinearAlgebra
+    using Wannier.Datasets
+    using WannierIO
+
+    # full space: d(s) = diag(1, 1, -1); retained: (e1 ± v)/√2, v = (e2 + e3)/√2
+    v = [0, 1, 1] / sqrt(2)
+    B = hcat(([1, 0, 0] + v) / sqrt(2), ([1, 0, 0] - v) / sqrt(2))
+    ds = ComplexF64.(B' * Diagonal([1, 1, -1]) * B)
+    @test ds ≈ fill(0.5, 2, 2)
+    entries = [(Matrix{ComplexF64}(I, 2, 2), zeros(ComplexF64, 1, 1), false), (ds, zeros(ComplexF64, 1, 1), false)]
+    V = Wannier._invariant_subspace(entries, [1, 2])
+    @test size(V) == (2, 1)
+    @test abs(abs(dot(V[:, 1], [1, 1] / sqrt(2))) - 1) < 1.0e-12
+    @test norm(ds * V - V) < 1.0e-12
+    # antiunitary entries act on conj(V); a real invariant vector survives them
+    entries_trev = [entries[1], (ds, zeros(ComplexF64, 1, 1), true)]
+    @test size(Wannier._invariant_subspace(entries_trev, [1, 2])) == (2, 1)
+
+    # a strict contraction (single irrep cut) or an ill-separated spectrum
+    # leaves the multiplet masked in full
+    @test isnothing(Wannier._invariant_subspace([entries[1], (0.5 * ds, zeros(ComplexF64, 1, 1), false)], [1, 2]))
+    R = [1 1; 1 -1] / sqrt(2)
+    dambiguous = ComplexF64.(R * Diagonal([1, sqrt(0.9)]) * R')   # Q spectrum {1, 0.95}
+    @test isnothing(Wannier._invariant_subspace([entries[1], (dambiguous, zeros(ComplexF64, 1, 1), false)], [1, 2]))
+
+    # both rows are flagged and coupled: one multiplet without eigenvalues
+    @test Wannier._coupling_clusters(entries, 2) == [[1, 2]]
+
+    # masking keeps the invariant direction, drops the rest
+    U = ComplexF64[1 0; 0 1; 1 1]
+    Um = Wannier._mask_bands!(copy(U), BitVector([false, false, true]), [([1, 2], V)])
+    @test Um[1:2, :] ≈ V * (V' * U[1:2, :])
+    @test Um[3, :] == U[3, :]
+
+    # real data: Si2_hse cuts only irreducible multiplets, so the subspace
+    # path is never taken and the band mask is the coordinate mask
+    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
+    kneighbors = Wannier.KpointNeighbors(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
+    isym = read_isym(dataset"Si2_hse/Si2.isym")
+    Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
+    centers = [p.center for p in nnkp.projections]
+    Ei = read_eig(dataset"Si2_hse/Si2.ieig")
+    for sc in (
+            Wannier.SymmetryConstraint(kneighbors, isym, centers),
+            Wannier.SymmetryConstraint(kneighbors, isym, centers; eig_ibz = Ei),
+        )
+        @test any(iki -> !all(sc.projector.covariant_bands[iki]), 1:Wannier.n_kpoints(sc))
+        @test all(isempty, sc.projector.covariant_subspaces)
+    end
+end
+
+@testitem "symmetry_overlap and kramers_overlap" begin
+    using LinearAlgebra, Random
+
+    iθ(sc) = findfirst(op -> op.time_reversal && op.W == I, sc.wannier_symmetry.symops)
+    blockmin(O, D) = minimum(minimum(svdvals(O[r, c])) for (r, c) in Wannier._orbital_blocks(D))
+    solve_sawf(sm) = reconstruct_gauges(
+        solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)).solution,
+        sm.constraint,
+    )
+    function mlwf(model)
+        Random.seed!(20260916)
+        U0 = localize(model, ParallelTransport())
+        return localize(Wannier.Model(model, model.kneighbors, model.overlaps, U0); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
+    end
+
+    # trivial phase under C3v × Θ: SAWF maps onto its images under every
+    # operation, lattice shifts included; the identity gives the identity
+    model, sm, sc, _ = kane_mele_symmetric_model(12; λ_v = 0.5, target = :B, group = :p3m1)
+    Us = solve_sawf(sm)
+    ws = sc.wannier_symmetry
+    @test norm(symmetry_overlap(Us, sc, 1) - I) < 1.0e-12
+    @test all(i -> blockmin(symmetry_overlap(Us, sc, i), ws.orbital_reps[i].D) > 1 - 1.0e-9, eachindex(ws.symops))
+    # the trivial-phase MLWF is a time-reversal pair although its covariance
+    # defect is ~√2 (a phase convention)
+    Um = mlwf(model)
+    @test symmetry_residual(Um, sc).covariance > 1.3
+    @test all(>(1 - 1.0e-9), kramers_overlap(Um, sc))
+
+    # Z2 phase under Θ alone: SAWF is a Kramers pair, the MLWF is not
+    model, sm, sc, _ = kane_mele_symmetric_model(12; λ_v = 0.1, target = :A, group = :p1)
+    @test all(>(1 - 1.0e-9), kramers_overlap(solve_sawf(sm), sc))
+    Um = mlwf(model)
+    κ = kramers_overlap(Um, sc)
+    @test length(κ) == 2 && κ[1] ≈ κ[2]
+    @test 0.4 < κ[1] < 0.6
+    # spin-1/2: ⟨w_m|θ w_n⟩ is antisymmetric; phase and pair-rotation invariance
+    O = symmetry_overlap(Um, sc, iθ(sc))
+    @test norm(O + transpose(O)) < 1.0e-12
+    @test kramers_overlap(im .* Um, sc) ≈ κ
+    Λ = Diagonal(cis.([0.3, -1.1]))
+    @test kramers_overlap(stack(Um[:, :, k] * Λ for k in axes(Um, 3)), sc) ≈ κ
+    @test kramers_overlap(Um, sm) == κ
+end

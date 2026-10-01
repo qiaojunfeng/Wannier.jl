@@ -6,7 +6,7 @@ export KPathIrreps, CompatibilityViolation, kpath_irreps
 # Result types and the documented entry point; the method lives in the
 # `WannierCrystallineExt` package extension (ext/WannierCrystallineExt/
 # kpath_irreps.jl, whose header derives the Bloch-sum phase convention). The
-# setting convention is that of src/symmetry/band_representations.jl:
+# setting convention is that of src/band_topology/band_representations.jl:
 # x_std = P x + p, k_user = Pᵀ k_std. Multiplets reuse [`IrrepMultiplet`](@ref).
 # -----------------------------------------------------------------------------
 

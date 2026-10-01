@@ -1,0 +1,346 @@
+using LinearAlgebra
+using WannierIO: SymOp, OrbitalRep, LittleGroupRep
+
+export clean_littlegroup_reps!, map_fbz_to_ibz
+
+# All symmetry operations are in the standard (ITA) Seitz convention as
+# returned by `WannierIO.read_isym` (see `WannierIO.standardize`):
+# - real space (fractional): ĝ r = W r + v
+# - kpoints (fractional): k′ = Wk k, with Wk = transpose(inv(W));
+#   for antiunitary (time-reversal) operations k′ = -Wk k
+# - `littlegroup_reps` store d(ĥ, k) = ⟨ψ_m|ĥ ψ_n⟩ (column = original state)
+# - `orbital_reps[isym]` store D(ĝ_isym): ĝ w_n = Σ_{n′} D_{n′n} w_{n′}(r - R_{n′})
+
+"""
+    normalize_diagonal_littlegroup_reps!(reps)
+
+Normalize isolated diagonal rows of little-group representations in place.
+
+When a row is diagonal to numerical precision, preserve the phase of its
+diagonal entry while rounding its magnitude to the nearest nonzero integer.
+This is the legacy normalization required by some `.isym` data. It is not
+energy aware; callers that have IBZ eigenvalues should normally use
+[`clean_littlegroup_reps!`](@ref), which includes this stage.
+"""
+function normalize_diagonal_littlegroup_reps!(reps::AbstractVector{<:LittleGroupRep})
+    for rep in reps, n in axes(rep.d, 1)
+        a = abs(rep.d[n, n])
+        s = sum(abs, @view rep.d[n, :])
+        if abs(s - a) < 1.0e-8 && round(a) != 0
+            rep.d[n, n] *= round(a) / a
+        end
+    end
+    return reps
+end
+
+"""
+    $(SIGNATURES)
+
+Remove the numerical noise from little-group representation matrices.
+
+Cleaning first applies the phase-preserving diagonal normalization of
+`normalize_diagonal_littlegroup_reps!`, then uses `eig_ibz` to enforce the
+energy-block structure described below. Thus callers need only this one
+function; a separate normalization call is unnecessary.
+
+For energy multiplets fully inside a symmetry-closed window, the matrices
+`d(ĥ, k)` are *exactly* block-diagonal over degenerate multiplets (`ĥ`
+commutes with the Hamiltonian) and *exactly* unitary within each block; the
+`.isym` data carries them only to the accuracy of the generating DFT run
+(~1e-5 entry noise is common), and that noise floors every downstream
+symmetry tolerance. Most of it comes from loosely converged empty bands:
+Quantum ESPRESSO converges unoccupied states to a looser threshold unless
+`diago_full_acc = .true.`, and the highest computed bands are the least
+accurate. Setting it, or computing a few more bands than the window keeps,
+removes the noise at the source (Si2_hse: from 2e-5 to 3e-10). This function enforces both exact properties: the bands
+at each rep's IBZ kpoint are clustered by energy gaps larger than
+`atol_degeneracy` (the same rule as the energy-multiplet masking of
+[`SymmetryConstraint`](@ref)), all cross-cluster entries are zeroed, and
+each within-cluster block is replaced by its closest unitary (polar factor,
+`lowdin_orthonormalize`).
+
+A block is unitarized only when it is already unitary to within
+`atol_unitary` (measured as `opnorm(B'B - I)`). Blocks with a larger deficit
+belong to multiplets the window genuinely truncates (or that the data
+genuinely breaks): their `d` entries are contractions, not noisy unitaries,
+and they are left untouched after diagonal normalization so the
+symmetry-broken-band masking of
+[`SymmetryConstraint`](@ref) still detects them.
+
+`eig_ibz` are the IBZ eigenvalues (`n_bands × n_kpoints_ibz`, the `.ieig`
+data, ascending per kpoint). Cleaning is strictly opt-in: it moves quantities
+reconstructed through the reps (e.g.
+`reconstruct_overlaps`) by the size of the removed noise, so data cleaned
+here no longer reproduces reference files generated with the raw reps to
+better than that noise.
+"""
+function clean_littlegroup_reps!(
+        reps::AbstractVector{<:LittleGroupRep},
+        eig_ibz::AbstractMatrix{<:Real};
+        atol_degeneracy::Real = 1.0e-4,
+        atol_unitary::Real = 0.01,
+    )
+    isempty(reps) && return reps
+    nbnd = size(reps[1].d, 1)
+    size(eig_ibz, 1) == nbnd ||
+        error("eig_ibz must have n_bands = $nbnd rows, got $(size(eig_ibz, 1))")
+    normalize_diagonal_littlegroup_reps!(reps)
+    return reps .= map(reps) do rep
+        E = view(eig_ibz, :, rep.ik_ibz)
+        d0 = Matrix(rep.d)
+        d = zeros(eltype(d0), nbnd, nbnd)
+        lo = 1
+        for n in 1:nbnd
+            if n == nbnd || E[n + 1] - E[n] > atol_degeneracy
+                blk = lo:n
+                B = d0[blk, blk]
+                if opnorm(B' * B - I) <= atol_unitary
+                    B = lowdin_orthonormalize(B)
+                end
+                d[blk, blk] = B
+                lo = n + 1
+            end
+        end
+        LittleGroupRep(rep.ik_ibz, rep.isym, d)
+    end
+end
+
+function rotate_kpoint(k::AbstractVector, symop::SymOp)
+    Rk = symop.Wk * k
+    if symop.time_reversal
+        Rk = -Rk
+    end
+    return Rk
+end
+
+"""
+    $(SIGNATURES)
+
+Find the index mappings from kpoint in FBZ to kpoint in IBZ.
+
+# Arguments
+- `kpoints_fbz`: vector of fractional coordinates in full Brillouin zone.
+- `kpoints_ibz`: vector of fractional coordinates in irreducible Brillouin zone.
+- `symops`: vector of symmetry operations.
+
+# Keyword Arguments
+- `check`: whether to check the completeness and uniqueness of the mapping.
+
+# Return
+- `fbz2ibz`: a length-`nk_fbz` vector, where the `ik_fbz`-th element is a vector
+    of `fbz2ibz[ik_fbz] = [ik_ibz, isym]` pairs, indicating that applying the
+    `isym`-th symmetry operation to the `ik_ibz`-th kpoint in IBZ brings it to
+    the `ik_fbz`-th kpoint in FBZ.
+"""
+function map_fbz_to_ibz(
+        kpoints_fbz::AbstractVector,
+        kpoints_ibz::AbstractVector,
+        symops::AbstractVector{SymOp};
+        check::Bool = true,
+    )
+    # For each FBZ kpoint, store a [ik_ibz, isym] pair
+    fbz2ibz = [[0, 0] for _ in 1:length(kpoints_fbz)]
+
+    # kf: FBZ kpoint
+    for (ikf, kf) in enumerate(kpoints_fbz)
+        # ki: IBZ kpoint
+        for (iki, ki) in enumerate(kpoints_ibz)
+            for (is, S) in enumerate(symops)
+                Sk = rotate_kpoint(ki, S)
+                if isequivalent(Sk, kf)
+                    j = fbz2ibz[ikf][1]
+                    if j == 0
+                        fbz2ibz[ikf] = [iki, is]
+                    elseif j == iki
+                        continue
+                    else
+                        error(
+                            "Multiple IBZ kpoints map to the same FBZ kpoint ($ikf, $iki, $is)",
+                        )
+                    end
+                end
+            end
+        end
+    end
+
+    check || return fbz2ibz
+
+    idxs = first.(fbz2ibz)
+    if 0 in idxs
+        error("Some FBZ kpoints cannot be mapped to IBZ kpoints")
+    end
+    if sort(unique(idxs)) != collect(1:length(kpoints_ibz))
+        error("Some IBZ kpoints are not mapped from any FBZ kpoints")
+    end
+    return fbz2ibz
+end
+
+"""
+    $(SIGNATURES)
+
+Permutation of the b-vector stencil induced by each symmetry operation:
+`b2b[ib, isym]` is the index `ib′` with
+`symops[isym] * bvectors[ib′] == bvectors[ib]`, where an operation acts on
+reciprocal vectors as `b ↦ Wk * b` (`-Wk * b` if antiunitary), see the
+convention at the top of this file.
+
+Vectors are compared strictly, without reduction modulo reciprocal lattice
+vectors, so `bvectors` must be closed under the point group as plain vectors
+(the b-vector stencil is; a k-point mesh is not).
+
+# Arguments
+- `bvectors`: vector of b-vectors in fractional coordinates.
+- `symops`: vector of symmetry operations.
+
+# Return
+- `b2b`: `n_bvectors × n_symops` matrix of b-vector indices.
+"""
+function bvector_permutations(bvectors::AbstractVector, symops::AbstractVector{SymOp})
+    b2b = zeros(Int, length(bvectors), length(symops))
+
+    # bf: final b-vector
+    for (ibf, bf) in enumerate(bvectors)
+        # bi: initial b-vector
+        for (ibi, bi) in enumerate(bvectors)
+            for (is, S) in enumerate(symops)
+                if isapprox(rotate_kpoint(bi, S), bf)
+                    b2b[ibf, is] = ibi
+                end
+            end
+        end
+    end
+    if any(iszero, b2b)
+        error("Some b-vectors are not mapped onto the stencil by every symmetry operation")
+    end
+    return b2b
+end
+
+"""
+    $(SIGNATURES)
+
+Lattice translation ``L`` such that
+``\\hat{g}_{isym\\_inv} \\circ \\hat{g}_{isym} = t_L``, i.e. the *stored*
+inverse element differs from the exact inverse by a lattice translation:
+``\\hat{g}_{isym}^{-1} = t_{-L} \\circ \\hat{g}_{isym\\_inv}``.
+
+For symmorphic groups ``L = 0``; for nonsymmorphic groups it is generally
+nonzero and must be accounted for whenever the *exact* inverse operator is
+required (e.g. the translation vectors ``R_{n^\\prime}(g_0^{-1})`` in the
+gauge unfolding).
+"""
+function stored_inverse_shift(symops::AbstractVector{SymOp}, isym::Integer)
+    op = symops[isym]
+    opinv = symops[op.isym_inv]
+    L = opinv.v + opinv.W * op.v
+    Li = round.(Int, L)
+    isapprox(L, Li; atol = 1.0e-6) ||
+        error("stored inverse is not the inverse modulo a lattice translation for isym = $isym")
+    return Vec3{Int}(Li)
+end
+
+"""
+    $(SIGNATURES)
+
+Get the equivalent symmetry operation of the merged operations.
+
+This is used for CPC Eq. 19.
+```math
+\\hat{h} = \\hat{g}_0^{-1}(k_i + b_i) * \\hat{g}_0^{-1}(k_f) * \\hat{g}_0(k_f + b_f)
+```
+The list is composed as an operator product with the *rightmost* element
+applied first, i.e. `ops = [i₁, i₂, i₃]` with `invs = [true, true, false]`
+yields ``\\hat{h} = \\hat{g}_{i_1}^{-1} \\hat{g}_{i_2}^{-1} \\hat{g}_{i_3}``.
+
+# Arguments
+- `spinors`: whether spinors symmetry operations are used.
+- `symops`: vector of all the symmetry operations.
+- `ops`: list of operations to be merged, each element is a `isym`,
+    the index of symmetry operation in `symops`.
+- `invs`: list of whether to take inverse of each operation, each element is a bool,
+    `true` means take inverse.
+
+# Return
+- `isym_h`: index of the equivalent symmetry operation in `symops`.
+- `factor`: ±1 sign relating the composed SU(2) matrix to the stored one
+    (double-group sign; always `1` for `spinors = false`).
+- `T`: integer lattice translation such that the composed operation equals
+    ``\\hat{g}_{isym_h} \\circ t_T``, i.e. ``r \\mapsto \\hat{g}_{isym_h}(r + T)``.
+"""
+function compose_symops(
+        spinors::Bool,
+        symops::AbstractVector{SymOp},
+        ops::AbstractVector{<:Integer},
+        invs::AbstractVector{Bool},
+    )
+    # Accumulate the operator product h = f₁ ∘ f₂ ∘ ... (rightmost applied
+    # first): appending the next factor f gives acc ∘ f, i.e.
+    # {W₀|v₀} ∘ {W₁|v₁} = {W₀W₁ | v₀ + W₀v₁}.
+    W0 = Mat3{Int}(I)
+    v0 = zeros(3)
+    u0 = Matrix{ComplexF64}(I, 2, 2)
+    t_rev = false
+
+    # -i * σ_y, also need conjugate
+    Trev = [0 1; -1 0]
+    # (-i σ_y)^-1
+    Trev_inv = [0 -1; 1 0]
+
+    for (isym, inv_op) in zip(ops, invs)
+        op = symops[isym]
+        if inv_op
+            # {W|v}⁻¹ = {W⁻¹ | -W⁻¹v}; W⁻¹ is the (exact, integer) rotation
+            # of the stored inverse element.
+            W1 = symops[op.isym_inv].W
+            v1 = -(W1 * op.v)
+            u1 = op.u'
+            if op.time_reversal
+                u1 = u1 * Trev_inv
+            end
+        else
+            W1 = op.W
+            v1 = op.v
+            u1 = op.u
+            if op.time_reversal
+                u1 = Trev * conj.(u1)
+            end
+        end
+
+        # Spatial composition acc ∘ f (θ̂ commutes with spatial operations)
+        v0 = v0 + W0 * v1
+        W0 = W0 * W1
+        # SU(2) composition with the magnetic-group rule
+        # u(acc ∘ f) = u_acc ⋅ K_acc(u_f)
+        if t_rev
+            u1 = conj.(u1)
+        end
+        u0 *= u1
+        t_rev = xor(t_rev, op.time_reversal)
+    end
+
+    # Find the stored operation: the composite equals ĝ_isym ∘ t_T with
+    # T = W_isym⁻¹ (v₀ - v_isym) an integer lattice vector.
+    for (isym, op) in enumerate(symops)
+        op.time_reversal == t_rev || continue
+        W0 == op.W || continue
+        T = symops[op.isym_inv].W * (v0 - op.v)
+        isapprox(T, round.(T); atol = 1.0e-6) || continue
+        T = Int.(round.(T))
+        if spinors
+            if t_rev
+                us = Trev * conj.(op.u)
+            else
+                us = op.u
+            end
+            if isapprox(u0, us; atol = 1.0e-5)
+                return isym, 1, T
+            elseif isapprox(u0, -us; atol = 1.0e-5)
+                return isym, -1, T
+            else
+                error("u does not match")
+            end
+        else
+            return isym, 1, T
+        end
+    end
+    return error("No equivalent symmetry operation found")
+end

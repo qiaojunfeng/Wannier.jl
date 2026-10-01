@@ -9,7 +9,7 @@ export orbital_reps, orbital_reps_mismatch, snap_centers
 # `.isym`) without its 32-point angular quadrature, which is exact only for
 # operations that map the quadrature grid onto itself. Conventions, all in the
 # standard Seitz form of `WannierIO.standardize` (see the header of
-# `operations.jl`):
+# `symops.jl`):
 # - ĝ r = W r + v in fractional coordinates; its Cartesian rotation is
 #   R = A W A⁻¹ (A: lattice vectors as columns), re-orthogonalized because the
 #   `.nnkp` lattice carries few digits.

@@ -9,7 +9,7 @@
 - From the repo root, instantiate once with `julia --project -e 'using Pkg; Pkg.instantiate()'`.
 - After dependency changes, keep the environment in sync with `julia --project -e 'using Pkg; Pkg.resolve(); Pkg.instantiate()'`.
 - While iterating, run focused tests with `julia --project=test test/runtests.jl <test file name>...`.
-  - Example: `julia --project=test test/runtests.jl test/symmetry/operations.jl`.
+  - Example: `julia --project=test test/runtests.jl test/symmetry/symops.jl`.
 - This repo uses separate projects for `test` and `docs`; use the matching `--project` flag when needed.
 
 ## Testing

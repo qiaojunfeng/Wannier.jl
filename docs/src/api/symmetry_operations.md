@@ -16,6 +16,6 @@ Pages = ["symmetry_operations.md"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["symmetry/operations.jl", "symmetry/orbital_reps.jl"]
+Pages   = ["symmetry/symops.jl", "symmetry/wannier_symmetry.jl", "symmetry/orbital_reps.jl", "symmetry/gauge_rotation.jl"]
 Filter  = t -> t !== Wannier.WannierSymmetry
 ```

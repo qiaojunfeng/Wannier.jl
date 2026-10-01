@@ -2,7 +2,7 @@ module WannierCrystallineExt
 
 # Band representations of Bloch bands and trial orbitals in BCS labels; the
 # documented entry points and result types live in
-# src/symmetry/band_representations.jl, whose header fixes the setting
+# src/band_topology/band_representations.jl, whose header fixes the setting
 # convention (x_std = P x + p, k_user = Pᵀ k_std).
 #
 # Glossary (tier-2 names of this extension):
