@@ -49,6 +49,7 @@ end
 end
 
 @testitem "wannier_orbits and center_covariance_residual" begin
+    using Wannier.AnalyticModels
     using LinearAlgebra
 
     model, sm, sc, _ = kane_mele_symmetric_model(6; λ_v = 0.5, target = :B)

@@ -113,6 +113,7 @@ end
 end
 
 @testitem "plaquette_flux: gauge invariant, small for Si, large for the 3D BHZ insulator" setup = [BHZ3D] begin
+    using Wannier.AnalyticModels
     using Wannier.Datasets, LinearAlgebra, Logging, Random
     model = read_w90(dataset"Si2_valence_coarse/Si2")
     Φ = plaquette_flux(model)
@@ -142,6 +143,7 @@ end
 end
 
 @testitem "parallel_transport: flux-adapted tree removes tears of the comb" setup = [BHZ3D] begin
+    using Wannier.AnalyticModels
     using LinearAlgebra, Logging
     # bonds whose rotation has an eigenphase above 2 rad
     function torn(model, U)
@@ -174,6 +176,7 @@ end
 end
 
 @testitem "parallel_transport: transport start leaves the symmetric saddle on a Z2 mesh" begin
+    using Wannier.AnalyticModels
     using LinearAlgebra, Logging
     # Kane-Mele Z2 phase, time reversal the only constraint. The projection start is
     # Θ-symmetric, and localization converges to the symmetric saddle, the spread of
@@ -211,6 +214,7 @@ end
 end
 
 @testitem "parallel_transport: 3D flux-adapted tree with three seam 2-homotopies" setup = [BHZ3D] begin
+    using Wannier.AnalyticModels
     using LinearAlgebra, Logging
     torn(model, U) = Wannier.bond_eigenphases(model, U)[2]
     quiet(f) = with_logger(NullLogger()) do
@@ -311,6 +315,7 @@ end
 end
 
 @testitem "foster_boys_rotation: closed-form constant rotation of a transport gauge" setup = [BHZ3D] begin
+    using Wannier.AnalyticModels
     using LinearAlgebra, Logging
     quiet(f) = with_logger(NullLogger()) do
         redirect_stdout(f, devnull)

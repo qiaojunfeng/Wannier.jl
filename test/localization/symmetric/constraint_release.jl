@@ -77,6 +77,7 @@
 end
 
 @testitem "constraint_release on Kane-Mele" begin
+    using Wannier.AnalyticModels
     # Θ-only constraint on a Kramers pair: D̃(Θ) only swaps the two partners,
     # so the spread is invariant under the symmetry action on the free gauge
     # manifold, and by symmetric criticality its gradient at a covariant gauge

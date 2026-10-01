@@ -11,7 +11,7 @@ This tutorial reproduces the Kane–Mele rows of the constructive
 band-representation table of the paper on symmetry-adapted Wannier functions
 (SAWF) optimized on the irreducible Brillouin zone. Every number printed below
 is compared with the value shipped in the `reference/` folder of the dataset.
-No DFT data is involved: [`kane_mele_symmetric_model`](@ref) generates the
+No DFT data is involved: [`kane_mele_symmetric_model`](@ref Wannier.AnalyticModels.kane_mele_symmetric_model) generates the
 overlaps, projections and little-group representations analytically from the
 Bloch coefficients, so this page also serves as a DFT-free regression test of
 the whole constrained pipeline.
@@ -31,6 +31,7 @@ eigenvalue-invisible one when only time reversal is imposed.
 # ## Preparation
 using Wannier
 using Wannier.Datasets
+using Wannier.AnalyticModels
 using LinearAlgebra
 using Printf
 using Random
@@ -161,7 +162,7 @@ from the transport gauge. Its ``6 \times 6`` entries are not minima: the
 minimization from the transport gauge stops there on a vanishing diagonal
 overlap (see [`OptimLBFGS`](@ref)), and the coarse mesh has several
 time-reversal-breaking minima; see the notes on the spread landscape in
-[`kane_mele_symmetric_model`](@ref).
+[`kane_mele_symmetric_model`](@ref Wannier.AnalyticModels.kane_mele_symmetric_model).
 =#
 @printf("%-4s %-6s %-5s %3s %10s %10s   %s\n", "λ_v", "target", "group", "N", "Ω SAWF", "Ω MLWF", "reference SAWF / MLWF")
 for (λ_v, target, group, meshes) in (

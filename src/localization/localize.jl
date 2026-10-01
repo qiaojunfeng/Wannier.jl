@@ -29,7 +29,7 @@ routes to the underlying [`parallel_transport`](@ref) algorithm.
     stops (`:vanishing_overlap`, see [`OptimLBFGS`](@ref)) before reaching a
     minimum. One [`coulomb_gauge`](@ref) step lifts such overlaps; localize
     from `coulomb_gauge(model, U)`. For the Kane-Mele ``\\mathbb{Z}_2``
-    phase on a 6 × 6 mesh (see [`kane_mele_symmetric_model`](@ref)) the
+    phase on a 6 × 6 mesh (see [`kane_mele_symmetric_model`](@ref Wannier.AnalyticModels.kane_mele_symmetric_model)) the
     smallest diagonal overlap rises from 0.07 to 0.27, and the localization
     converges instead of stopping after nine iterations.
 """

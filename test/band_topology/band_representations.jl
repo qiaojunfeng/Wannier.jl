@@ -301,6 +301,7 @@ end
 end
 
 @testitem "spinful band representations: Kane-Mele (subgroup constraints)" begin
+    using Wannier.AnalyticModels
     using Wannier, Crystalline, Spglib
     function decompositions(λ_v, target, group)
         model, sm, sc, isym = kane_mele_symmetric_model(6; λ_v, target, group)

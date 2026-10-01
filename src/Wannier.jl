@@ -111,8 +111,8 @@ include("io/w90/ibz.jl")
 include("band_topology/band_representations.jl")
 include("band_topology/kpath_irreps.jl")
 
-# Some convenience functions for users
-include("tightbinding/kane_mele.jl")
+# Analytic models and tools, as submodules
+include("analytic_models/AnalyticModels.jl")
 include("tools/Tools.jl")
 
 # Stubs of the package extensions and their error hints

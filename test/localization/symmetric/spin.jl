@@ -1,4 +1,5 @@
 @testitem "SpinModel of two SymmetricModels" begin
+    using Wannier.AnalyticModels
     using LinearAlgebra, Random
 
     # two identical symmetry-constrained channels; ⟨u↑|u↓⟩ = 1 at every k

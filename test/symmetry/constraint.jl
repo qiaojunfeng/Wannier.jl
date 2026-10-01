@@ -182,6 +182,7 @@ end
 end
 
 @testitem "symmetry_overlap and kramers_overlap" begin
+    using Wannier.AnalyticModels
     using LinearAlgebra, Random
 
     iθ(sc) = findfirst(op -> op.time_reversal && op.W == I, sc.wannier_symmetry.symops)
