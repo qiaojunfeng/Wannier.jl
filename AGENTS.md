@@ -35,7 +35,7 @@ structure of the mathematics stays visible. Three tiers:
    plumbing): concise domain abbreviations are welcome when they are either
    community-standard (`mmn`, `amn`, `kpb`, `ibz`, `fbz`, `nnkp`) or defined
    in the glossary below / the file-header comment of the module that owns
-   them (`sc`, `ws`, `Lmat`, `ikb`). An abbreviation that is neither is a
+   them (`sc`, `ws`, `Lmat`, `ikpb_fbz`). An abbreviation that is neither is a
    bug: spell it out or add it to the glossary.
 3. **Mathematical kernels** (function bodies, hot loops, derivation-heavy
    code): very short names, including Unicode, are preferred when they

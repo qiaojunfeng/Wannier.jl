@@ -101,7 +101,8 @@ function read_w90_ibz(
     # the stencil. Its headers name only the IBZ representative of k + b, which
     # does not identify b, so the order cannot be recovered from them: check it.
     immn = read_mmn("$prefix.immn")
-    immn.kpb_k == constraint.neighbor_stars.ikb || error(
+    (; ikpb_fbz) = constraint.neighbor_stars
+    immn.kpb_k == [first(constraint.kpoint_stars.fbz2ibz[ikf]) for ikf in ikpb_fbz] || error(
         "$prefix.immn does not list the neighbors in the b-vector order of $prefix.nnkp " *
             "at its first kpoint"
     )

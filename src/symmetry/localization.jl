@@ -77,17 +77,20 @@ end
 
 """
 Stars of the neighbor pairs (k, k + b): for every full-mesh pair (kf, bf) its
-IBZ representative (ki, bi), and for every IBZ pair the IBZ point kb whose
-star reaches ki + bi. Index maps only, in the b order of `kstencil`; the
-matrices are the [`NeighborStarReps`](@ref). The IBZ counterpart of the
-`kpb_k`/`kpb_G` tables of [`KpointNeighbors`](@ref).
+IBZ representative (ki, bi), and for every IBZ pair the full-mesh point
+ki + bi. Index maps only, in the b order of `kstencil`; the matrices are the
+[`NeighborStarReps`](@ref). The IBZ counterpart of the `kpb_k`/`kpb_G` tables
+of [`KpointNeighbors`](@ref).
 
-`ikpb_fbz` and `minus_b` are the Hermiticity-pair tables for the pass-0
-halving of `_fg_factorized_core!`. The partner map they induce,
-`P(iki, ibi) = (ikb[ibi, iki], ibi_of[minus_b[ibi], ikpb_fbz[ibi, iki]])`,
-is generally *not* an involution (P² can land on a little-group-related b at
-ki); `_fg_factorized_core!` derives only the 2-cycle pairs of P and needs the
-dagger member to star-map to the stored kb (asserted at build time).
+The gauge at ki + bi is that of any full-mesh point, read through the
+[`KpointStars`](@ref) and [`KpointStarReps`](@ref) of `ikf = ikpb_fbz[ibi, iki]`:
+`U(ki+bi) = 𝒦_f[U(kb) · Lmat[ikf]]` with `kb = first(fbz2ibz[ikf])` and the flag
+`trev[ikf]`. `ikpb_fbz` and `minus_b` are also the Hermiticity-pair tables for
+the pass-0 halving of `_fg_factorized_core!`: the dagger member of the pair
+(ki, bi) is (ki+bi, −bi). The partner map they induce,
+`P(iki, ibi) = (first(fbz2ibz[ikf]), ibi_of[minus_b[ibi], ikf])`, is generally
+*not* an involution (P² can land on a little-group-related b at ki);
+`_fg_factorized_core!` derives only the 2-cycle pairs of P.
 
 # Fields
 $(FIELDS)
@@ -99,12 +102,8 @@ struct NeighborStars{T <: Real}
     """per (ibf, ikf): the b index at the IBZ source, `bi = g₀(kf)⁻¹ bf`"""
     ibi_of::Matrix{Int}
 
-    """pass-0 table, per (ibi, iki): the IBZ point kb whose star member is
-    ki + bi, `U(ki+bi) = 𝒦_ib[U(kb) · Aib]`"""
-    ikb::Matrix{Int}
-
-    """Hermiticity-pair table, per (ibi, iki): `ikpb_fbz[ibi, iki]` is the FBZ
-    index of ki + bi, the base point of the dagger member (ki+bi, −bi) of the
+    """per (ibi, iki): the full-mesh index of ki + bi, the neighbor whose gauge
+    pass 0 needs and the base point of the dagger member (ki+bi, −bi) of the
     pair (ki, bi)"""
     ikpb_fbz::Matrix{Int}
 
@@ -182,21 +181,13 @@ Representations of the star operations at the full-mesh neighbor pairs: the
 matrices that carry the overlaps and the Wannier-gauge overlaps M̃ along the
 [`NeighborStars`](@ref).
 
-The pass-0 tables `Aib` and `trev_kb` are indexed per (ibi, iki), with
-U(ki+bi) = 𝒦_ib[U(kb) · Aib]; `phase`, `Rmat` and `dmat` per (ibf, ikf).
+All tables are indexed per (ibf, ikf); the expansion matrix of the pass-0
+neighbor ki + bi is that of its full-mesh point, see [`NeighborStars`](@ref).
 
 # Fields
 $(FIELDS)
 """
 struct NeighborStarReps{T <: Real}
-    """pass-0 table, per (ibi, iki): the expansion matrix of
-    `U(ki+bi) = 𝒦_ib[U(kb) · Aib]`"""
-    Aib::Matrix{Matrix{Complex{T}}}
-
-    """pass-0 table, per (ibi, iki): the conjugation flag of *this* table,
-    i.e. of the operation carrying the IBZ point kb to ki + bi"""
-    trev_kb::BitMatrix
-
     """per (ibf, ikf): the unfolding phase (± sign of `compose_symops` folded
     in)"""
     phase::Matrix{Complex{T}}
@@ -465,9 +456,6 @@ function SymmetryConstraint(
 
     # per-(ibf, ikf) star tables and per-(ibi, iki) pass-0 tables
     b2b = bvector_permutations(bvecs_frac, symops)
-    ikb = zeros(Int, nbvecs, nk_ibz)
-    Aib = Matrix{Matrix{CT}}(undef, nbvecs, nk_ibz)
-    trev_kb = falses(nbvecs, nk_ibz)
     ikpb_fbz = zeros(Int, nbvecs, nk_ibz)
     minus_b = _opposite_bvector_indices(bvecs_frac)
     ibi_of = zeros(Int, nbvecs, nk_fbz)
@@ -520,34 +508,22 @@ function SymmetryConstraint(
                 symops[isym_kbi].time_reversal,
             )
 
-            # pass-0 tables (fill once per (ibi, iki); star members agree)
-            if ikb[ibi, iki] == 0
-                ikb[ibi, iki] = ikbi_ibz
-                Aib[ibi, iki] = L_bi
-                trev_kb[ibi, iki] = symops[isym_kbi].time_reversal
-                ikpb_fbz[ibi, iki] = ikbi_fbz
-            end
+            # every star member of (ki, bi) reaches the same point ki + bi
+            ikpb_fbz[ibi, iki] = ikbi_fbz
         end
     end
-    any(iszero, ikb) && error("Some (ibi, iki) pass-0 entries were never filled")
-    # Hermiticity-pair consistency: the dagger member (ki+bi, −bi) of the
-    # pair (ki, bi) must star-map to the same IBZ point kb as the pass-0
-    # tables (so `_fg_factorized_core!` can read the partner M̃ at (kb, ibi2)).
-    for iki in 1:nk_ibz, ibi in 1:nbvecs
-        fbz2ibz[ikpb_fbz[ibi, iki]][1] == ikb[ibi, iki] ||
-            error("Hermiticity-pair map inconsistent at (ibi = $ibi, iki = $iki)")
-    end
+    any(iszero, ikpb_fbz) && error("Some (ibi, iki) pass-0 entries were never filled")
 
     return SymmetryConstraint{T}(
         wannier_symmetry,
         KpointStars{T}(kpts_fbz, kpts_fbz[ibz2fbz], fbz2ibz, ibz2fbz, stars),
-        NeighborStars{T}(kneighbors.kstencil, ibi_of, ikb, ikpb_fbz, minus_b),
+        NeighborStars{T}(kneighbors.kstencil, ibi_of, ikpb_fbz, minus_b),
         CovarianceProjector{T}(
             projector, covariant_bands, covariant_subspaces, littlegroup_ops,
             littlegroup_d, projector_iterations,
         ),
         KpointStarReps{T}(Lmat, trev_f),
-        NeighborStarReps{T}(Aib, trev_kb, phase, Rmat, dmat),
+        NeighborStarReps{T}(phase, Rmat, dmat),
     )
 end
 
@@ -1223,10 +1199,10 @@ function _fg_factorized_core!(
     ) where {T}
     nw, nki, nkf, nbv = n_wannier(sc), n_kpoints(sc), n_kpoints_fbz(sc), n_bvectors(sc)
     (; fbz2ibz) = sc.kpoint_stars
-    (; ibi_of, ikb, ikpb_fbz, minus_b) = sc.neighbor_stars
+    (; ibi_of, ikpb_fbz, minus_b) = sc.neighbor_stars
     (; Lmat) = sc.kpoint_star_reps
     trev_f = sc.kpoint_star_reps.trev
-    (; Aib, trev_kb, phase, Rmat) = sc.neighbor_star_reps
+    (; phase, Rmat) = sc.neighbor_star_reps
     bvecs, wb = sc.neighbor_stars.kstencil.bvectors, sc.neighbor_stars.kstencil.bweights
 
     # Pass 0 (heavy, IBZ only): U(ki+bi), MU_i, M̃_i — with Hermiticity-pair
@@ -1234,7 +1210,7 @@ function _fg_factorized_core!(
     # member at the FBZ point ikpb = ikpb_fbz[ibi, iki] with b-vector −bi:
     # in the fixed gauge M̃^{(ikpb, −bi)} = (M̃_i^{(iki,ibi)})† exactly. The
     # star tables at (ib2, ikpb), ib2 = minus_b[ibi], map that same object
-    # to the IBZ pair p = (kb, ibi2) = (ikb[ibi,iki], ibi_of[ib2,ikpb]):
+    # to the IBZ pair p = (kb, ibi2) = (first(fbz2ibz[ikpb]), ibi_of[ib2,ikpb]):
     #   (M̃_q)† = phase2 · 𝒦_2[ L2† · M̃_p · R2 ],   q = (iki, ibi),
     # with phase2 = phase[ib2,ikpb], L2 = Lmat[ikpb],
     # R2 = Rmat[ib2,ikpb], 𝒦_2 flag trev_f[ikpb]. Solving (L2, R2
@@ -1253,8 +1229,10 @@ function _fg_factorized_core!(
     # which keeps the IBZ-factorized value/gradient identical to the full-mesh path instead of
     # only data-noise-close.
     pair_key(jki, jbi) = (jki - 1) * nbv + jbi
-    partner_of(jki, jbi) =
-        (ikb[jbi, jki], ibi_of[minus_b[jbi], ikpb_fbz[jbi, jki]])
+    function partner_of(jki, jbi)
+        ikpb = ikpb_fbz[jbi, jki]
+        return (first(fbz2ibz[ikpb]), ibi_of[minus_b[jbi], ikpb])
+    end
     function pair_derived(jki, jbi)
         kb, jbi2 = partner_of(jki, jbi)
         return pair_key(kb, jbi2) < pair_key(jki, jbi) &&
@@ -1268,10 +1246,12 @@ function _fg_factorized_core!(
     # lives.
     for iki in 1:nki, ibi in 1:nbv
         G_ibz === nothing && pair_derived(iki, ibi) && continue
-        kb = ikb[ibi, iki]
+        # U(ki+bi) = 𝒦_f[U(kb) · 𝓛(ki+bi)], the gauge of the full-mesh point
+        ikpb = ikpb_fbz[ibi, iki]
+        kb = first(fbz2ibz[ikpb])
         Uk = view(ws.Ukb, :, :, ibi, iki)
-        mul!(Uk, view(ws.U_ibz, :, :, kb), Aib[ibi, iki])
-        trev_kb[ibi, iki] && (Uk .= conj.(Uk))
+        mul!(Uk, view(ws.U_ibz, :, :, kb), Lmat[ikpb])
+        trev_f[ikpb] && (Uk .= conj.(Uk))
         if G_ibz !== nothing
             mul!(view(ws.MU, :, :, ibi, iki), view(M_ibz, :, :, ibi, iki), Uk)
         end

@@ -292,8 +292,9 @@ end
         ikpb = kneighbors.kpb_k[ibf, ikf]
         Mt_direct = U_fbz[:, :, ikf]' * Mf[:, :, ibf, ikf] * U_fbz[:, :, ikpb]
         ibi = sc.neighbor_stars.ibi_of[ibf, ikf]
-        ikb = sc.neighbor_stars.ikb[ibi, iki]
-        Ukb = Wannier._kconj(U_ibz[:, :, ikb] * sc.neighbor_star_reps.Aib[ibi, iki], sc.neighbor_star_reps.trev_kb[ibi, iki])
+        ikpb = sc.neighbor_stars.ikpb_fbz[ibi, iki]
+        ikb = first(sc.kpoint_stars.fbz2ibz[ikpb])
+        Ukb = Wannier._kconj(U_ibz[:, :, ikb] * sc.kpoint_star_reps.Lmat[ikpb], sc.kpoint_star_reps.trev[ikpb])
         Mt_i = U_ibz[:, :, iki]' * mmn_i.M[:, :, ibi, iki] * Ukb
         Mt_trans = sc.neighbor_star_reps.phase[ibf, ikf] .*
             Wannier._kconj(Matrix(sc.kpoint_star_reps.Lmat[ikf])' * Mt_i * Matrix(sc.neighbor_star_reps.Rmat[ibf, ikf]), sc.kpoint_star_reps.trev[ikf])
@@ -314,8 +315,7 @@ end
     centers = [p.center for p in nnkp.projections]
     sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
 
-    # table consistency: minus_b is the −b involution, ikpb_fbz points at ki+bi,
-    # and the dagger member star-maps to the pass-0 IBZ point kb
+    # table consistency: minus_b is the −b involution, ikpb_fbz points at ki+bi
     bvecs = get_bvectors(kneighbors; fractional = true)
     @test all(ib -> Wannier.isequivalent(bvecs[sc.neighbor_stars.minus_b[ib]], -bvecs[ib]), 1:Wannier.n_bvectors(sc))
     @test sc.neighbor_stars.minus_b[sc.neighbor_stars.minus_b] == 1:Wannier.n_bvectors(sc)
@@ -323,7 +323,6 @@ end
         @test Wannier.isequivalent(
             kneighbors.kpoints[sc.neighbor_stars.ikpb_fbz[ibi, iki]], isym.kpoints_ibz[iki] + bvecs[ibi]
         )
-        @test sc.kpoint_stars.fbz2ibz[sc.neighbor_stars.ikpb_fbz[ibi, iki]][1] == sc.neighbor_stars.ikb[ibi, iki]
     end
 
     # Hermiticity-pair identity at a covariant gauge: with p = P(q) the
@@ -342,11 +341,12 @@ end
     nw, nbv, nki = Wannier.n_wannier(sc), Wannier.n_bvectors(sc), Wannier.n_kpoints(sc)
     Mt = zeros(ComplexF64, nw, nw, nbv, nki)
     for iki in 1:nki, ibi in 1:nbv
-        kb = sc.neighbor_stars.ikb[ibi, iki]
-        Ukb = Wannier._kconj(U_i[:, :, kb] * sc.neighbor_star_reps.Aib[ibi, iki], sc.neighbor_star_reps.trev_kb[ibi, iki])
+        ikpb = sc.neighbor_stars.ikpb_fbz[ibi, iki]
+        kb = first(sc.kpoint_stars.fbz2ibz[ikpb])
+        Ukb = Wannier._kconj(U_i[:, :, kb] * sc.kpoint_star_reps.Lmat[ikpb], sc.kpoint_star_reps.trev[ikpb])
         Mt[:, :, ibi, iki] = U_i[:, :, iki]' * mmn_i.M[:, :, ibi, iki] * Ukb
     end
-    partner(iki, ibi) = (sc.neighbor_stars.ikb[ibi, iki], sc.neighbor_stars.ibi_of[sc.neighbor_stars.minus_b[ibi], sc.neighbor_stars.ikpb_fbz[ibi, iki]])
+    partner(iki, ibi) = (first(sc.kpoint_stars.fbz2ibz[sc.neighbor_stars.ikpb_fbz[ibi, iki]]), sc.neighbor_stars.ibi_of[sc.neighbor_stars.minus_b[ibi], sc.neighbor_stars.ikpb_fbz[ibi, iki]])
     n2cycle = 0
     for iki in 1:nki, ibi in 1:nbv
         kb, ibi2 = partner(iki, ibi)
