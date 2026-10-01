@@ -87,7 +87,7 @@ read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
 model = Wannier.Model(sm)
 
 U_recon, U_sawf_ibz = if get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
-    solver = (; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0, spread_tol = 0)
+    solver = (; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0, spread_tol = 0, show_every = 0)
     localize(model; solver...), localize(sm; solver...)
 else
     read_gauge("reconstructed_mlwf_u.mat"), read_gauge("sawf_u_ibz.mat")

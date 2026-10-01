@@ -42,7 +42,7 @@ end
 
 """
     localize(model, obj=default_objective(model), layout=default_layout(model, obj);
-             evaluation=default_evaluation(model, obj, layout), kwargs...)
+             evaluation=default_evaluation(model, obj, layout), show_every=10, kwargs...)
     localize(sm::SpinModel; λ_spin=1.0, kwargs...)
     localize(model, pt::ParallelTransport)
 
@@ -69,9 +69,12 @@ the covariant IBZ gauge `U_ibz` (expand it with [`reconstruct_gauges`](@ref));
 its `evaluation` keyword independently selects
 [`IBZFactorizedEvaluation`](@ref) or [`FullMeshEvaluation`](@ref).
 
-The optimizer is quiet by default. Pass `show_every = n` to print the spread
-every `n` iterations and at the last one, bracketed by the full spread of the
-initial gauge and of the solution; see [`OptimLBFGS`](@ref) for this and the other solver keywords.
+Since a run can take minutes, `localize` reports its progress by default: the
+full spread of the initial gauge, the spread every `show_every = 10` iterations
+and at the last one, and the full spread of the solution. Pass `show_every = 0`
+to keep it quiet, e.g. when calling it from library code; [`OptimLBFGS`](@ref),
+and hence [`solve`](@ref), is quiet by default. See [`OptimLBFGS`](@ref) for the
+other solver keywords.
 A run that stops without converging (e.g. at `max_iter`) is reported with
 `@warn`, since `localize` returns only the gauge; use [`solve`](@ref) to get
 the full [`LocalizationResult`](@ref).
@@ -81,10 +84,11 @@ function localize(
         obj::Objective = default_objective(model),
         layout::Layout = default_layout(model, obj);
         evaluation = default_evaluation(model, obj, layout),
+        show_every::Integer = 10,
         kwargs...,
     )
     problem = Problem(model, obj, layout; evaluation)
-    return _checked_solution(solve(problem, OptimLBFGS(; kwargs...)))
+    return _checked_solution(solve(problem, OptimLBFGS(; show_every, kwargs...)))
 end
 
 localize(sm::SpinModel; λ_spin::Real = 1.0, kwargs...) =

@@ -247,7 +247,7 @@ end
     function mlwf(model)
         Random.seed!(20260916)
         U0 = localize(model, ParallelTransport())
-        return localize(Wannier.Model(model, model.kneighbors, model.overlaps, U0); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
+        return localize(Wannier.Model(model, model.kneighbors, model.overlaps, U0); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
     end
 
     # trivial phase under C3v × Θ: SAWF maps onto its images under every

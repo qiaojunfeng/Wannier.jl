@@ -36,10 +36,10 @@ model = read_w90(dataset"Si2/Si2")
 ## Disentanglement and maximal localization
 
 The [`localize`](@ref) function disentangles and maximally localizes the spread
-functional, and returns the final gauge matrices `U`. With `show_every = 10` it
-prints the spread every 10 iterations and at the last one,
+functional, and returns the final gauge matrices `U`. It prints the spread every
+10 iterations and at the last one,
 =#
-U = localize(model; show_every = 10);
+U = localize(model);
 
 #=
 It seems contradictory that the final spread is larger than the spread of the

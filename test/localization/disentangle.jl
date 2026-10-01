@@ -24,7 +24,7 @@ end
     @test isapprox(G, G_ref; atol = 1.0e-6)
 
     # Test 2nd iteration
-    U1 = Wannier.localize(model; max_iter = 1)
+    U1 = Wannier.localize(model; max_iter = 1, show_every = 0)
     model1 = deepcopy(model)
     model1.gauges .= U1
     XY = Wannier.initial_parameters(model1, layout)
@@ -36,7 +36,7 @@ end
 end
 
 @testitem "disentangle" setup = [DisentangleEnv] begin
-    Umin = Wannier.localize(model; max_iter = 4)
+    Umin = Wannier.localize(model; max_iter = 4, show_every = 0)
     Ω = Wannier.spread(model.kneighbors, model.overlaps, Umin)
 
     # display(Ω)
@@ -100,7 +100,7 @@ end
     d = OnceDifferentiable(z -> fg!(1.0, nothing, z), x, zero(real(eltype(x))))
     @test isapprox(G, NLSolversBase.gradient!(d, x); atol = 1.0e-6)
 
-    U = localize(model; max_iter = 50)
+    U = localize(model; max_iter = 50, show_every = 0)
     @test isunitary(U; atol = 1.0e-8)
     for ik in 1:n_kpoints(model)
         @test all(iszero, U[.!model.included_states[:, ik], :, ik])

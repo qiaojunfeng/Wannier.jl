@@ -79,7 +79,7 @@ end
     sc = sm.constraint
     isym = data.isym
     @test all(verdict(Wannier.feasibility_report(sm)))
-    U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 500, g_tol = 1.0e-8)
+    U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 500, g_tol = 1.0e-8, show_every = 0)
     U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
     @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-10
     Ω = Wannier.spread(model.kneighbors, model.overlaps, U_fbz).Ω
@@ -128,7 +128,7 @@ end
         model = Wannier.Model(sm)
         sc = sm.constraint
         @test all(c.feasible for k in Wannier.feasibility_report(sm) for c in k)
-        U_fbz = Wannier.reconstruct_gauges(Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 1000, g_tol = 1.0e-8), sc)
+        U_fbz = Wannier.reconstruct_gauges(Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 1000, g_tol = 1.0e-8, show_every = 0), sc)
         return Wannier.spread(model.kneighbors, model.overlaps, U_fbz).Ω
     end
 
@@ -150,7 +150,7 @@ end
         model = Wannier.Model(sm)
         sc = sm.constraint
         @test all(c.feasible for k in Wannier.feasibility_report(sm) for c in k)
-        U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
+        U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
         U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
         @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-10
         Wannier.spread(model.kneighbors, model.overlaps, U_fbz).Ω
@@ -172,6 +172,6 @@ end
     model = Wannier.Model(SymmetricModel(KaneMele(; sublattice_potential = 0.1), 12; target = :A, group = :p1))
     U0 = Wannier.localize(model, Wannier.ParallelTransport())
     started = Wannier.Model(model, model.kneighbors, model.overlaps, U0)
-    U = Wannier.localize(started; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
+    U = Wannier.localize(started; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
     @test Wannier.spread(model.kneighbors, model.overlaps, U).Ω < 0.8 * Ωtopo[2]
 end

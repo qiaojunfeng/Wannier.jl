@@ -84,6 +84,6 @@
     Gc = zero(xc)
     Ωc = Wannier._optimizer_callback(cprob)(1.0, Gc, xc)
     @test isfinite(Ωc) && all(isfinite, Gc)
-    Wi_up, _ = Wannier.localize(spin; λ_spin = λ, max_iter = 20)
+    Wi_up, _ = Wannier.localize(spin; λ_spin = λ, max_iter = 20, show_every = 0)
     @test size(Wi_up) == size(sm_up.gauges)
 end

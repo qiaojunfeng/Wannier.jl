@@ -79,7 +79,7 @@ end
     @test reconstruction_residual(gauges.sawf, gauges.sawf_ibz, sm) < 1.0e-12
     @test frozen_eigenvalue_residual(reconstructed, gauges.sawf) < 1.0e-10
     # a short optimization from the projection start heads towards the reference spread
-    U5 = localize(sm; max_iter = 5)
+    U5 = localize(sm; max_iter = 5, show_every = 0)
     @test spread(sm).Ω > spread(sm, U5).Ω > metrics["ibz_sawf"].omega - 1.0e-6
 end
 

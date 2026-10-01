@@ -205,10 +205,11 @@ model.gauges .= U
 
 ## Putting it together
 
-`localize` is exactly the composition of the above:
+`localize` is exactly the composition of the above, except that it reports
+its progress by default (`show_every = 10`) while `OptimLBFGS` is quiet:
 
 ```julia
-localize(model, obj; kwargs...)  ==  solve(Problem(model, obj), OptimLBFGS(; kwargs...)).solution
+localize(model, obj; kwargs...)  ==  solve(Problem(model, obj), OptimLBFGS(; show_every = 10, kwargs...)).solution
 ```
 
 so these two are the same computation:

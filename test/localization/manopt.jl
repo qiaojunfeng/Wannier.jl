@@ -4,7 +4,7 @@
 
     model = read_w90(dataset"Si2_valence/Si2_valence")
 
-    U_optim = localize(model, Wannier.Variance(); g_tol = 1.0e-8, max_iter = 500)
+    U_optim = localize(model, Wannier.Variance(); g_tol = 1.0e-8, max_iter = 500, show_every = 0)
     prob = Wannier.Problem(model, Wannier.Variance())
     result = solve(
         prob,

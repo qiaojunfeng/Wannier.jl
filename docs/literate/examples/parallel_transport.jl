@@ -55,7 +55,7 @@ the valence + conduction manifolds of MoS2.
 Since we are focusing on the isolated manifolds of MoS2,
 we only need to run [`localize`](@ref) function,
 =#
-U = localize(model; show_every = 10);
+U = localize(model);
 
 #=
 !!! note

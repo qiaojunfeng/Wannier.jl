@@ -34,7 +34,7 @@ end
     @test isapprox(G, G_ref; atol = 1.0e-6)
 
     # Test 2nd iteration
-    U1 = Wannier.localize(model, obj; max_iter = 1)
+    U1 = Wannier.localize(model, obj; max_iter = 1, show_every = 0)
     model1 = deepcopy(model)
     model1.gauges .= U1
     XY = Wannier.initial_parameters(model1, Wannier.XYLayout())
@@ -48,7 +48,7 @@ end
 @testitem "constraint center disentangle" setup = [DisCenterEnv] begin
     using Wannier: Vec3
 
-    Umin = Wannier.localize(model, obj; max_iter = 4)
+    Umin = Wannier.localize(model, obj; max_iter = 4, show_every = 0)
     Ω = Wannier.spread(model, obj, Umin)
 
     @test Ω.Ω ≈ Ω.ΩI + Ω.Ωtilde

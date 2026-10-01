@@ -67,11 +67,12 @@ using Manopt, Manifolds        # activates the WannierManoptExt extension
 manopt_result = solve(prob, ManoptLBFGS(; g_tol = 1e-8, max_iter = 500))
 ```
 
-`show_every=0` keeps a solver quiet. With `OptimLBFGS`, `show_every = n`
-prints the spread of the initial gauge, one line of spread components every
-`n` iterations and at the last one, and the spread of the solution; since `localize` forwards its
-keywords to the solver, `localize(model; show_every = 10)` is the usual way to
-watch a run. `ManoptLBFGS` prints Manopt's own cost and gradient-norm line
+`show_every=0` keeps a solver quiet, and is the default of the solvers. With
+`OptimLBFGS`, `show_every = n` prints the spread of the initial gauge, one line
+of spread components every `n` iterations and at the last one, and the spread
+of the solution. Since a run can take minutes, `localize` defaults to
+`show_every = 10`; pass `show_every = 0` to call it quietly, e.g. from library
+code. `ManoptLBFGS` prints Manopt's own cost and gradient-norm line
 instead. Since `localize` returns only the solution, it reports a run that
 stopped without converging (e.g. at `max_iter`) with `@warn`; `solve` stays
 silent and returns `converged` and `termination_reason` in the result.

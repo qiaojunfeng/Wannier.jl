@@ -85,7 +85,7 @@ end
     @test isapprox(G, G_ref; atol = 1.0e-6)
 
     # Test 2nd iteration
-    Uup, Udn = Wannier.localize(model; λ_spin = λ, max_iter = 1)
+    Uup, Udn = Wannier.localize(model; λ_spin = λ, max_iter = 1, show_every = 0)
     model1 = deepcopy(model)
     model1.up.gauges .= Uup
     model1.dn.gauges .= Udn

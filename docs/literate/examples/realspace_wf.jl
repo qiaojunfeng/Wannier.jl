@@ -34,7 +34,7 @@ model = read_w90(dataset"graphene_coarse/graphene")
 The [`localize`](@ref) function disentangles and maximally localizes the spread
 functional, and returns the gauge matrices `U`,
 =#
-U = localize(model; show_every = 10);
+U = localize(model);
 
 #=
 ## Write real space WFs

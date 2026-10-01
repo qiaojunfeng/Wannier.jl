@@ -80,7 +80,7 @@ end
     @test length(orbits) >= 1
 
     # centers of a covariant gauge sit on symmetry-related positions
-    U_fbz = Wannier.reconstruct_gauges(localize(sm; max_iter = 300, g_tol = 1.0e-9), sc)
+    U_fbz = Wannier.reconstruct_gauges(localize(sm; max_iter = 300, g_tol = 1.0e-9, show_every = 0), sc)
     centers_sawf = Wannier.center(model, U_fbz)
     lattice = real_lattice(model)
     res = center_covariance_residual(centers_sawf, ws, lattice)

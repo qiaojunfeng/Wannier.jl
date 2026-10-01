@@ -58,7 +58,7 @@
     )
 
     # and it is what `localize` reports
-    U_opt = localize(sm; max_iter = 3)
+    U_opt = localize(sm; max_iter = 3, show_every = 0)
     @test size(U_opt) == (Wannier.n_bands(sc), Wannier.n_wannier(sc), Wannier.n_kpoints(sc))
     @test isapprox(
         spread(sm, U_opt).Ω, spread(model, Wannier.reconstruct_gauges(U_opt, sc)).Ω; rtol = 1.0e-6

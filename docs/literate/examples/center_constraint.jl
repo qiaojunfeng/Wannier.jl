@@ -48,7 +48,7 @@ model = read_w90(dataset"Si2/Si2")
 First let's localize the valence + conduction manifold, without any WF
 center penalty.
 =#
-U = localize(model; show_every = 10);
+U = localize(model);
 # Now we arrive at `s, p` WFs centered at atom centers.
 
 #=

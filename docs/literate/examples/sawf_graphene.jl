@@ -106,7 +106,7 @@ read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
 
 if get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
     ## stop on the gradient alone, as for the shipped gauges
-    solver = (; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0, spread_tol = 0)
+    solver = (; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0, spread_tol = 0, show_every = 0)
     U_mlwf = localize(model; solver...)
     U_recon = localize(reconstructed; solver...)
     U_sawf_ibz = localize(sm; solver...)

@@ -50,10 +50,10 @@ model = read_w90(dataset"Cu/Cu")
 
 The [`localize`](@ref) function
 will disentangle and maximally localize the spread
-functional, and returns the gauge matrices `U`; `show_every = 10` prints the
-spread every 10 iterations and at the last one,
+functional, and returns the gauge matrices `U`; it prints the spread every 10
+iterations and at the last one,
 =#
-U = localize(model; show_every = 10);
+U = localize(model);
 
 # save the new gauge to the model
 model.gauges .= U;

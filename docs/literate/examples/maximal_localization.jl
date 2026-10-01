@@ -102,9 +102,10 @@ stores the matrices and parameters of the Wannierization.
 
 Maximal localization can be easily achieved by calling the
 [`localize`](@ref) function, which returns the maximally-localized gauge
-matrices `U`. The optimizer is quiet by default; `show_every = 2` prints the
-spread every 2 iterations and at the last one, bracketed by the full spread of
-the initial gauge and of the solution,
+matrices `U`. It prints the spread every 10 iterations and at the last one,
+bracketed by the full spread of the initial gauge and of the solution;
+`show_every = 2` prints every 2 iterations instead (and `show_every = 0`
+nothing),
 =#
 U = localize(model; show_every = 2);
 #=

@@ -91,7 +91,7 @@ end
         model = Wannier.Model(sm)
         sc = sm.constraint
         U0 = Wannier.finalize_result(sm, SymmetricXYLayout(), Wannier.initial_parameters(sm, SymmetricXYLayout()))
-        U_ibz = localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
+        U_ibz = localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
         for (U, converged) in ((U0, false), (U_ibz, true))
             r = constraint_release(sm, U)
             @test r.omega ≈ spread(model, reconstruct_gauges(U, sc)).Ω

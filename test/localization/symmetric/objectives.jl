@@ -40,7 +40,7 @@
     # framework path (Problem + solve under the hood), a few LBFGS iterations,
     # through the covariance projector
     niter = 5
-    U_ibz = localize(sm, Variance(), SymmetricXYLayout(); max_iter = niter)
+    U_ibz = localize(sm, Variance(), SymmetricXYLayout(); max_iter = niter, show_every = 0)
     # the optimized gauge is covariant to the data floor
     @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-3
     U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
@@ -57,7 +57,7 @@
     @test res.covariance < 1.0e-3 && res.reconstruction < 1.0e-3
     @test Wannier.symmetry_residual(U_fbz, sm) == res
     @test Wannier.covariance_residual(U_ibz, sm) == Wannier.covariance_residual(U_ibz, sc)
-    U_plain = Wannier.localize(model; max_iter = 5)
+    U_plain = Wannier.localize(model; max_iter = 5, show_every = 0)
     res_plain = Wannier.symmetry_residual(U_plain, sc)
     @test res_plain.reconstruction > 1.0e-2
     @test res_plain.reconstruction >= res_plain.covariance
@@ -119,14 +119,14 @@
     Ωs = Wannier.spread(model.kneighbors, model.overlaps, Us_fbz).Ω
     @test isapprox(Ωs, 22.07929818239718; atol = 1.0e-7)
     # and the same through the no-layout `localize`
-    Ud_fbz = Wannier.reconstruct_gauges(localize(sm; max_iter = niter), sc)
+    Ud_fbz = Wannier.reconstruct_gauges(localize(sm; max_iter = niter, show_every = 0), sc)
     @test isapprox(Wannier.spread(model.kneighbors, model.overlaps, Ud_fbz).Ω, Ωs; atol = 1.0e-7)
 
     # Full-mesh evaluation with the same layout: same variables and optimum as
     # the default IBZ-factorized evaluation.
     U1_ibz = localize(
         sm, Variance(), SymmetricXYLayout();
-        evaluation = FullMeshEvaluation(), max_iter = niter,
+        evaluation = FullMeshEvaluation(), max_iter = niter, show_every = 0,
     )
     U1_fbz = Wannier.reconstruct_gauges(U1_ibz, sc)
     Ω1 = Wannier.spread(model.kneighbors, model.overlaps, U1_fbz).Ω
@@ -203,7 +203,7 @@ end
     end
 
     # a few localize iterations stay covariant and beat the starting value
-    Uc_ibz = localize(sm, obj; max_iter = 3)
+    Uc_ibz = localize(sm, obj; max_iter = 3, show_every = 0)
     Uc_fbz = Wannier.reconstruct_gauges(Uc_ibz, sc)
     @test Wannier.covariance_residual(Uc_ibz, sc) < 1.0e-3
     Ωc = spread(model, CenteredVariance(r0, λ), Uc_fbz).Ωt

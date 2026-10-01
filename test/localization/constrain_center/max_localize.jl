@@ -28,7 +28,7 @@ end
     @test isapprox(G, G_ref; atol = 1.0e-6)
 
     # Test 2nd iteration
-    U1 = Wannier.localize(model, obj; max_iter = 1)
+    U1 = Wannier.localize(model, obj; max_iter = 1, show_every = 0)
 
     fg!(nothing, G, U1)
     d = OnceDifferentiable(x -> fg!(1.0, nothing, x), U1, zero(eltype(real(U1))))
@@ -38,7 +38,7 @@ end
 
 @testitem "constraint center maxloc valence" setup = [MaxlocCenterEnv] begin
     using LinearAlgebra
-    Umin = Wannier.localize(model, obj)
+    Umin = Wannier.localize(model, obj; show_every = 0)
     Ω = Wannier.spread(model, obj, Umin)
 
     # Compare the converged minimum, not a trajectory: a fixed low-iteration
