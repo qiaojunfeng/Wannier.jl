@@ -24,3 +24,6 @@ docs/site/
 Manifest.toml
 
 .vscode
+
+# test-file times recorded by test/runtests.jl
+test/.testitem_times.tsv

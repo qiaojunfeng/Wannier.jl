@@ -14,6 +14,7 @@
 
 ## Testing
 - Run the full package test suite from the repo root with `julia --project=test test/runtests.jl`.
+  - Add `--jobs=N` to split the test files over `N` worker processes (about 4 min with `--jobs=4`, against 8 serially). The split balances the per-file times every run records in the git-ignored `test/.testitem_times.tsv`, so it needs no list of groups; each worker takes up to about 4 GB.
 - If you change docs content or public APIs, also verify the docs build with `julia --project=docs docs/make.jl`.
   - To execute only some examples, list their file stems in `DOCS_EXAMPLES`, e.g. `DOCS_EXAMPLES=sawf_fe,tqc_gaas julia --project=docs docs/make.jl`; the rest build in draft mode (`DOCS_EXAMPLES=none` executes none).
 - In tests, call non-exported APIs with module qualification, for example `Wannier.project_covariant!(...)`.
