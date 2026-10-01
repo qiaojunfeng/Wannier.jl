@@ -207,3 +207,13 @@ end
     v = [1.0 2.0; 2.0 4.0; 4.0 6.0; 8.0 8.0]
     @test Wannier._multiplet_average(v, E) == [1.0 2.0; 3.0 4.0; 3.0 7.0; 8.0 7.0]
 end
+
+@testitem "no methods on WannierIO functions over foreign types" begin
+    # loading Wannier must not change what these WannierIO calls do
+    @test !hasmethod(WannierIO.read_nnkp, Tuple{String, Nothing})
+    @test !hasmethod(WannierIO.read_nnkp, Tuple{String, Vector{Float64}})
+    @test !hasmethod(
+        WannierIO.write_mmn,
+        Tuple{String, Array{ComplexF64, 4}, Matrix{Int}, Matrix{Wannier.Vec3{Int}}},
+    )
+end

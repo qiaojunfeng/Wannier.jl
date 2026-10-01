@@ -17,7 +17,7 @@ include("utils/printing.jl")
 include("utils/linalg.jl")
 include("utils/neighbors.jl")
 
-include("defaults.jl")
+include("io/w90/defaults.jl")
 
 # Wannierization
 include("kpoints/kpoint.jl")
@@ -48,14 +48,13 @@ include("io/w90/mmn.jl")
 include("io/w90/chk.jl")
 include("io/w90/model.jl")
 include("io/truncate.jl")
-include("io/interface/mud.jl")
-include("io/interface/orbital_magnetization.jl")
 
 include("Datasets.jl")
 
 include("realspace/rgrid.jl")
 include("realspace/wavefunction.jl")
 include("realspace/moment.jl")
+include("realspace/mud.jl")
 
 include("io/volume/xsf.jl")
 include("io/volume/cube.jl")
@@ -67,6 +66,7 @@ include("tightbinding/real_space_domain.jl")
 include("tightbinding/tightbinding_model.jl")
 include("tightbinding/replica_selection.jl")
 include("tightbinding/operators/berry_connection.jl")
+include("tightbinding/operators/uhu.jl")
 include("tightbinding/operators/orbital_magnetization.jl")
 include("tightbinding/construction.jl")
 include("tightbinding/hoppings.jl")
@@ -105,7 +105,7 @@ include("localization/symmetric/layouts.jl")
 include("localization/symmetric/objectives.jl")
 include("localization/symmetric/constraint_release.jl")
 include("localization/symmetric/spin.jl")
-include("io/w90/symmetry.jl")
+include("io/w90/ibz.jl")
 
 # Band topology: stubs filled by the Crystalline extension
 include("band_topology/band_representations.jl")
@@ -115,26 +115,7 @@ include("band_topology/kpath_irreps.jl")
 include("tightbinding/kane_mele.jl")
 include("tools/Tools.jl")
 
-# Plotting functions, requires Makie
-include("plot.jl")
-
-function __init__()
-    return Base.Experimental.register_error_hint(MethodError) do io, exc, argtypes, kwargs
-        if exc.f in [bandplot, bandplot!, get_bandplot, projbandplot, projbandplot!, get_projbandplot]
-            if isempty(methods(exc.f))
-                print(io, "\n$(exc.f) has no methods, yet. Makie has to be loaded for the plotting extension to be activated. Run `using Makie`, `using CairoMakie`, `using GLMakie` or any other package that also loads Makie.")
-            end
-        end
-        band_representation_functions = [
-            standard_setting, maximal_kpoint_irreps, decompose_band_representation, classify_band_topology,
-            decompose_site_orbitals, suggest_projections, projection_options, kpath_irreps,
-        ]
-        if exc.f in band_representation_functions
-            if isempty(methods(exc.f))
-                print(io, "\n$(exc.f) has no methods, yet. Run `using Crystalline, Spglib` to activate the band-representation extension.")
-            end
-        end
-    end
-end
+# Stubs of the package extensions and their error hints
+include("extensions.jl")
 
 end

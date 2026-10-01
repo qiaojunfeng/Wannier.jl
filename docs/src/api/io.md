@@ -59,7 +59,7 @@ Pages   = [
     "io/w90/mmn.jl",
     "io/w90/model.jl",
     "io/w90/nnkp.jl",
-    "io/w90/symmetry.jl",
+    "io/w90/ibz.jl",
     "io/w90/tb.jl",
 ]
 ```
@@ -94,7 +94,7 @@ Pages   = [
 ```@autodocs
 Modules = [Wannier]
 Pages   = [
-    "io/interface/mud.jl",
-    "io/interface/orbital_magnetization.jl",
+    "realspace/mud.jl",
+    "tightbinding/operators/uhu.jl",
 ]
 ```

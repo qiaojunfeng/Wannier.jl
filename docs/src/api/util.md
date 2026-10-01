@@ -36,7 +36,7 @@ Pages   = ["models/sizes.jl"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["src/defaults.jl"]
+Pages   = ["io/w90/defaults.jl"]
 ```
 
 ## Structure
@@ -87,5 +87,5 @@ The plotting functions are defined when a Makie backend is loaded, e.g.,
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["src/plot.jl"]
+Pages   = ["src/extensions.jl"]
 ```
