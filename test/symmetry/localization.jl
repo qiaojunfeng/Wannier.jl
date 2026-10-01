@@ -809,8 +809,8 @@ end
     win = read_win(dataset"Si2_hse/Si2.win")
     frozen = first(Wannier.disentanglement_states(Ei; dis_froz_max = get(win, "dis_froz_max", -Inf)))
     crystal = Crystal(win["unit_cell_cart"], win["atoms_frac"])
-    sm = SymmetricModel(crystal, kneighbors.kstencil, Mi, Ai, Ei, frozen, trues(size(frozen)), sc)
-    @test sm.kstencil === kneighbors.kstencil
+    sm = SymmetricModel(crystal, sc, Mi, Ai, Ei, frozen, trues(size(frozen)))
+    @test sm.constraint.neighbor_stars.kstencil === kneighbors.kstencil
     @test sc.kpoint_stars.kpoints_fbz == kneighbors.kpoints
 
     # the full-mesh model and its restriction to the IBZ
@@ -825,10 +825,11 @@ end
         @test getfield(back, f) ≈ getfield(sm, f)
     end
     @test Wannier.kpoints(back) == Wannier.kpoints(sm)
-    @test_throws DimensionMismatch SymmetricModel(crystal, kneighbors.kstencil, Mi, Ai, Ei[:, 1:(end - 1)], frozen, trues(size(frozen)), sc)
-    # a stencil the constraint was not built on is refused
+    @test_throws DimensionMismatch SymmetricModel(crystal, sc, Mi, Ai, Ei[:, 1:(end - 1)], frozen, trues(size(frozen)))
+    # a model on a stencil the constraint was not built on is refused
     other = KSpaceStencil(reciprocal_lattice(kneighbors), kgrid(kneighbors), kneighbors.kstencil.bvectors[end:-1:1], kneighbors.kstencil.bweights)
-    @test_throws ArgumentError SymmetricModel(crystal, other, Mi, Ai, Ei, frozen, trues(size(frozen)), sc)
+    other_model = Wannier.Model(model, KpointNeighbors(other, kneighbors.kpoints), model.overlaps)
+    @test_throws ArgumentError SymmetricModel(other_model, sc)
 
     # the IBZ spread is the full-mesh spread of the reconstructed gauge, up to
     # the representation noise of the isym data (as for the objective, cf.
@@ -856,7 +857,7 @@ end
     )
 
     # disentanglement states selected on the IBZ
-    sm2 = SymmetricModel(crystal, kneighbors.kstencil, Mi, Ai, Ei, falses(size(frozen)), trues(size(frozen)), sc)
+    sm2 = SymmetricModel(crystal, sc, Mi, Ai, Ei, falses(size(frozen)), trues(size(frozen)))
     Wannier.set_disentanglement_states!(sm2; dis_froz_max = get(win, "dis_froz_max", -Inf))
     @test sm2.frozen_states == frozen
 end

@@ -141,5 +141,5 @@ end
     # the one-line form, as inside a container
     @test repr(sm) == "SymmetricModel(C2, 20 bands, 5 WFs, 8/49 kpoints)"
     @test repr(Wannier.Model(sm)) == "Model(C2, 20 bands, 5 WFs, 49 kpoints)"
-    @test length(repr(sm.kstencil)) < 100
+    @test length(repr(sm.constraint.neighbor_stars.kstencil)) < 100
 end

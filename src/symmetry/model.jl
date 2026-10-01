@@ -25,10 +25,12 @@ Input of symmetry-constrained (SAWF) localization: the Bloch data of a
 [`Model`](@ref) at the IBZ kpoints only, together with the
 [`SymmetryConstraint`](@ref) that relates them to the full mesh.
 
-Every array field is indexed by the IBZ kpoints `kpoints(sm)` (stored in
-`constraint.kpoint_stars`), in the order of `constraint.kpoint_stars.ibz2fbz`, and the b-vectors follow the global order of
-the stencil `kstencil`, the same [`KSpaceStencil`](@ref) as that of the
-full-mesh [`Model`](@ref). The accessors ([`n_kpoints`](@ref),
+The `constraint` takes the place of the `kneighbors` of a [`Model`](@ref): it
+holds the kpoints of the IBZ and of the full mesh (`constraint.kpoint_stars`)
+and the [`KSpaceStencil`](@ref) of the full mesh
+(`constraint.neighbor_stars.kstencil`). Every array field is indexed by the IBZ
+kpoints `kpoints(sm)`, in the order of `constraint.kpoint_stars.ibz2fbz`, and
+the b-vectors follow the global order of the stencil. The accessors ([`n_kpoints`](@ref),
 [`kpoints`](@ref), ...) describe the IBZ as well; `kgrid`, `n_bvectors` and
 `bweights` describe the mesh and its b shell. There is no `kpb_k`/`kpb_G`: the
 neighbor `k + b` of an IBZ kpoint is in general outside the IBZ, and the
@@ -50,9 +52,9 @@ struct SymmetricModel{T <: Real}
     """crystal structure, see [`Crystal`](@ref)"""
     crystal::Crystal{T}
 
-    """finite-difference stencil, the b-vectors and weights of the full mesh,
-    see [`KSpaceStencil`](@ref)"""
-    kstencil::KSpaceStencil{T}
+    """the symmetry tables relating the IBZ to the full mesh, with the kpoints
+    and the stencil, see [`SymmetryConstraint`](@ref)"""
+    constraint::SymmetryConstraint{T}
 
     """overlap matrices ``M_{\\bm{k},\\bm{b}}`` at the IBZ kpoints (the `.immn`
     data), `n_bands × n_bands × n_bvectors × n_kpoints`"""
@@ -71,20 +73,13 @@ struct SymmetricModel{T <: Real}
     kpoints, see [`Model`](@ref)"""
     included_states::BitMatrix
 
-    """the symmetry tables relating the IBZ to the full mesh, see
-    [`SymmetryConstraint`](@ref)"""
-    constraint::SymmetryConstraint{T}
-
     function SymmetricModel{T}(
-            crystal::Crystal, kstencil::KSpaceStencil{T}, overlaps::AbstractArray{<:Complex, 4},
-            gauges::AbstractArray{<:Complex, 3}, eigenvalues::AbstractMatrix{<:Real},
-            frozen_states::AbstractMatrix{Bool}, included_states::AbstractMatrix{Bool},
-            constraint::SymmetryConstraint{T},
+            crystal::Crystal, constraint::SymmetryConstraint{T},
+            overlaps::AbstractArray{<:Complex, 4}, gauges::AbstractArray{<:Complex, 3},
+            eigenvalues::AbstractMatrix{<:Real}, frozen_states::AbstractMatrix{Bool},
+            included_states::AbstractMatrix{Bool},
         ) where {T <: Real}
         sc = constraint
-        isapprox(kstencil, sc.neighbor_stars.kstencil) || throw(
-            ArgumentError("the stencil is not the one the symmetry constraint was built on")
-        )
         nb, nw, nki, nbv = n_bands(sc), n_wannier(sc), n_kpoints(sc), n_bvectors(sc)
         size(overlaps) == (nb, nb, nbv, nki) || throw(
             DimensionMismatch("overlaps must have size ($nb, $nb, $nbv, $nki), got $(size(overlaps))")
@@ -105,27 +100,28 @@ struct SymmetricModel{T <: Real}
         # as the Model constructor: every state of an isolated manifold is frozen
         frozen = nb == nw ? trues(size(frozen_states)) : BitMatrix(frozen_states)
         return new{T}(
-            Crystal{T}(crystal), kstencil, Array{Complex{T}, 4}(overlaps),
+            Crystal{T}(crystal), sc, Array{Complex{T}, 4}(overlaps),
             Array{Complex{T}, 3}(gauges), Matrix{T}(eigenvalues), frozen,
-            BitMatrix(included_states), sc,
+            BitMatrix(included_states),
         )
     end
 end
 
 """
-    SymmetricModel(crystal, kstencil, overlaps, gauges, eigenvalues, frozen_states,
-                   included_states, constraint)
+    SymmetricModel(crystal, constraint, overlaps, gauges, eigenvalues, frozen_states,
+                   included_states)
 
-A `SymmetricModel` from its IBZ arrays, see [`SymmetricModel`](@ref).
-`kstencil` must be the stencil `constraint` was built on.
+A `SymmetricModel` from its IBZ arrays, see [`SymmetricModel`](@ref). The
+arguments mirror those of [`Model`](@ref), with `constraint` in place of
+`kneighbors`.
 """
 SymmetricModel(
-    crystal::Crystal, kstencil::KSpaceStencil, overlaps::AbstractArray{<:Complex, 4},
-    gauges::AbstractArray{<:Complex, 3}, eigenvalues::AbstractMatrix{<:Real},
-    frozen_states::AbstractMatrix{Bool}, included_states::AbstractMatrix{Bool},
-    constraint::SymmetryConstraint{T},
+    crystal::Crystal, constraint::SymmetryConstraint{T},
+    overlaps::AbstractArray{<:Complex, 4}, gauges::AbstractArray{<:Complex, 3},
+    eigenvalues::AbstractMatrix{<:Real}, frozen_states::AbstractMatrix{Bool},
+    included_states::AbstractMatrix{Bool},
 ) where {T} = SymmetricModel{T}(
-    crystal, kstencil, overlaps, gauges, eigenvalues, frozen_states, included_states, constraint
+    crystal, constraint, overlaps, gauges, eigenvalues, frozen_states, included_states
 )
 
 # restriction of a full-mesh model to the IBZ: the constraint pins the operation of
@@ -136,12 +132,14 @@ function SymmetricModel(model::Model, constraint::SymmetryConstraint)
         error("model must live on the full mesh of the symmetry constraint")
     isapprox(kpoints(model), sc.kpoint_stars.kpoints_fbz) ||
         error("model and symmetry constraint have different kpoints")
+    isapprox(model.kneighbors.kstencil, sc.neighbor_stars.kstencil) || throw(
+        ArgumentError("the stencil is not the one the symmetry constraint was built on")
+    )
     iks = sc.kpoint_stars.ibz2fbz
     return SymmetricModel(
-        model.crystal, model.kneighbors.kstencil,
-        model.overlaps[:, :, :, iks], model.gauges[:, :, iks],
+        model.crystal, sc, model.overlaps[:, :, :, iks], model.gauges[:, :, iks],
         model.eigenvalues[:, iks], model.frozen_states[:, iks],
-        model.included_states[:, iks], sc,
+        model.included_states[:, iks],
     )
 end
 
@@ -156,7 +154,7 @@ eigenvalues and masks copied along each star. The inverse of
 function Model(sm::SymmetricModel)
     sc = sm.constraint
     iki = [first(pair) for pair in sc.kpoint_stars.fbz2ibz]
-    kneighbors = KpointNeighbors(sm.kstencil, sc.kpoint_stars.kpoints_fbz)
+    kneighbors = KpointNeighbors(sc.neighbor_stars.kstencil, sc.kpoint_stars.kpoints_fbz)
     return Model(
         sm.crystal, kneighbors,
         reconstruct_overlaps(sm.overlaps, sc), reconstruct_gauges(sm.gauges, sc),
@@ -193,16 +191,17 @@ n_bvectors(sm::SymmetricModel) = n_bvectors(sm.constraint)
 n_bands(sm::SymmetricModel) = n_bands(sm.constraint)
 n_wannier(sm::SymmetricModel) = n_wannier(sm.constraint)
 kpoints(sm::SymmetricModel) = kpoints(sm.constraint)
-kgrid(sm::SymmetricModel) = kgrid(sm.kstencil)
-bweights(sm::SymmetricModel) = bweights(sm.kstencil)
+kgrid(sm::SymmetricModel) = kgrid(sm.constraint.neighbor_stars.kstencil)
+bweights(sm::SymmetricModel) = bweights(sm.constraint.neighbor_stars.kstencil)
 isentangled(sm::SymmetricModel) = n_bands(sm) > n_wannier(sm)
 isisolated(sm::SymmetricModel) = n_bands(sm) == n_wannier(sm)
 CrystalBase.real_lattice(sm::SymmetricModel) = sm.crystal.lattice
-CrystalBase.reciprocal_lattice(sm::SymmetricModel) = reciprocal_lattice(sm.kstencil)
+CrystalBase.reciprocal_lattice(sm::SymmetricModel) =
+    reciprocal_lattice(sm.constraint.neighbor_stars.kstencil)
 
 _same_system(up::SymmetricModel, dn::SymmetricModel) =
     isapprox(up.crystal, dn.crystal) &&
-    isapprox(up.kstencil, dn.kstencil) &&
+    isapprox(up.constraint.neighbor_stars.kstencil, dn.constraint.neighbor_stars.kstencil) &&
     isapprox(up.constraint.kpoint_stars.kpoints_fbz, dn.constraint.kpoint_stars.kpoints_fbz) &&
     up.constraint.kpoint_stars.ibz2fbz == dn.constraint.kpoint_stars.ibz2fbz
 
@@ -245,7 +244,7 @@ of the candidate `projections` on the full mesh and the lattice of `sm`.
 """
 feasibility_report(sm::SymmetricModel, isym::WannierIO.Isym, projections; kwargs...) =
     feasibility_report(
-    KpointNeighbors(sm.kstencil, sm.constraint.kpoint_stars.kpoints_fbz), isym, projections,
+    KpointNeighbors(sm.constraint.neighbor_stars.kstencil, sm.constraint.kpoint_stars.kpoints_fbz), isym, projections,
     real_lattice(sm); kwargs...,
 )
 
@@ -455,7 +454,7 @@ function Base.show(io::IO, ::MIME"text/plain", sm::SymmetricModel{T}) where {T}
     )
     show_nested(io, sm.crystal)
     println(io)
-    show_nested(io, sm.kstencil)
+    show_nested(io, sm.constraint.neighbor_stars.kstencil)
     println(io)
 
     symops = sm.constraint.wannier_symmetry.symops

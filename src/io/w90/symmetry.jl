@@ -123,8 +123,8 @@ function read_w90_ibz(
     )
 
     return SymmetricModel(
-        Crystal(win["unit_cell_cart"], win["atoms_frac"]), kneighbors.kstencil,
-        immn.M, projections_ibz, eigenvalues_ibz, frozen, included, constraint,
+        Crystal(win["unit_cell_cart"], win["atoms_frac"]), constraint,
+        immn.M, projections_ibz, eigenvalues_ibz, frozen, included,
     )
 end
 

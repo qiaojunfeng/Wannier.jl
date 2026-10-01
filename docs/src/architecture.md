@@ -409,14 +409,15 @@ unconstrained counterpart for a re-gauged `Model`.
 
 A `SymmetricModel` stores the Bloch data on the IBZ only (the `.immn`
 overlaps, the `.ieig` eigenvalues, the initial gauge and the masks) and the
-`KSpaceStencil` it shares with the full-mesh `Model`, which has no kpoint
-index, next to the `SymmetryConstraint`. The constraint is assembled from
-components, each depending only on those before it:
+`SymmetryConstraint` in the place of the `kneighbors` of a `Model`: the
+constraint holds the IBZ and full-mesh kpoints and the `KSpaceStencil` shared
+with the full-mesh `Model`. The constraint is assembled from components, each
+depending only on those before it:
 
 ```
 SymmetryConstraint
    wannier_symmetry     :: WannierSymmetry      orbital reps, no k
-   kpoint_stars         :: KpointStars          ki ↔ kf index maps
+   kpoint_stars         :: KpointStars          ki, kf and their index maps
    neighbor_stars       :: NeighborStars        (ki, bi) ↔ (kf, bf) index maps
    projector            :: CovarianceProjector  little-group reps at ki
    kpoint_star_reps     :: KpointStarReps       star reps at kf       (𝓛, `Lmat`)
