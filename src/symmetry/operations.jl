@@ -49,7 +49,11 @@ For energy multiplets fully inside a symmetry-closed window, the matrices
 commutes with the Hamiltonian) and *exactly* unitary within each block; the
 `.isym` data carries them only to the accuracy of the generating DFT run
 (~1e-5 entry noise is common), and that noise floors every downstream
-symmetry tolerance. This function enforces both exact properties: the bands
+symmetry tolerance. Most of it comes from loosely converged empty bands:
+Quantum ESPRESSO converges unoccupied states to a looser threshold unless
+`diago_full_acc = .true.`, and the highest computed bands are the least
+accurate. Setting it, or computing a few more bands than the window keeps,
+removes the noise at the source (Si2_hse: from 2e-5 to 3e-10). This function enforces both exact properties: the bands
 at each rep's IBZ kpoint are clustered by energy gaps larger than
 `atol_degeneracy` (the same rule as the energy-multiplet masking of
 [`SymmetryConstraint`](@ref)), all cross-cluster entries are zeroed, and

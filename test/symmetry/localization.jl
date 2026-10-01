@@ -185,8 +185,11 @@ end
 
     # Directional finite-difference gradient check. The compact XY layout does
     # not store the entries fixed by the frozen subspace. The rtol is limited
-    # by FD truncation of the Si2_hse point (near-branch-point
-    # Im-log diagonals); the same check on clean data (Ge4Ru4) passes at 1e-9.
+    # by the data, not by FD truncation (the error does not shrink with ε):
+    # the empty bands 15-16 of the Si2_hse scf are loosely converged, so its
+    # reconstructed overlaps violate M(k+b, -b) = M(k, b)', which the gradient
+    # assumes, by up to 4e-3. With diago_full_acc = .true. the same check
+    # passes at ~1e-8; on Ge4Ru4 at 1e-9.
     f = x -> fg!(1.0, nothing, x)
     rng = MersenneTwister(1234)
     for _ in 1:2
@@ -900,9 +903,10 @@ end
     @test isapprox(Ω2, Ω1; atol = 1.0e-6)
     @test norm(g1 - g2) / norm(g1) < 1.0e-4
 
-    # directional FD of the penalized transport-path objective (rtol limited by FD
-    # truncation at this dataset's near-branch-point Im-log diagonals, which
-    # the center penalty amplifies; cf. the 1e-3 of the Schur FD test)
+    # directional FD of the penalized transport-path objective (rtol limited by
+    # this dataset's overlap inconsistency from loosely converged empty bands,
+    # see the "fullmesh symmetric fg" item, which the center penalty
+    # amplifies; cf. the 1e-3 of the Schur FD test)
     rng = MersenneTwister(1234)
     for _ in 1:2
         dx = randn(rng, ComplexF64, size(x))
@@ -1081,8 +1085,9 @@ end
     # the directional derivative along the allowed direction is −residual:
     # checks the frozen-aware tangent projection, the metric, and the
     # retraction to first order. (The escape direction is checked on the
-    # analytic Kane-Mele model below: the Si2_hse overlaps are Hermitian only to
-    # ~4e-3, which limits a derivative check of the small escape force.)
+    # analytic Kane-Mele model below: the loosely converged empty bands of the
+    # Si2_hse scf leave its reconstructed overlaps Hermitian only to ~4e-3,
+    # which limits a derivative check of the small escape force.)
     xy = Wannier._xy_structure(full.frozen_states, Wannier.n_wannier(full), included)
     Ω(V) = Wannier.spread(full, Wannier._xy_retract(V, full.frozen_states, xy)).Ω
     @test Wannier._xy_retract(U, full.frozen_states, xy) ≈ U
