@@ -1,4 +1,4 @@
-@testitem "write_nnkp_cubic" begin
+@testitem "generate_nnkp cubic" begin
     using Wannier.Datasets
     using WannierIO: read_nnkp
 
@@ -6,9 +6,12 @@
     # reason the manifold-remixing workflow writes a dedicated `nnkp`
     @test Wannier.has_cubic_neighbors(dataset"TiO2/outputs/TiO2.nnkp") == false
 
+    win = read_win(dataset"TiO2/TiO2.win")
     f = joinpath(mktempdir(), "TiO2_cubic.nnkp")
-    Wannier.write_nnkp_cubic(f, dataset"TiO2/TiO2.win")
+    write_nnkp(f, generate_nnkp(win, Wannier.CubicNearestKSpaceStencil()))
     @test Wannier.has_cubic_neighbors(f) == true
+    # pw2wannier90 must compute the same bands as for the default stencil
+    @test read_nnkp(f).exclude_bands == win["exclude_bands"]
 
     # the b-vectors are incomplete, so the stencil is built with zero weights
     kneighbors = KpointNeighbors(read_nnkp(f), zeros(6))

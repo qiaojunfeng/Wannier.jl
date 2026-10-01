@@ -2,7 +2,7 @@ export StandardSetting, IrrepMultiplet, MaximalKpointIrreps
 export BandRepresentationTerm, BandRepresentationCombination, BandTopology
 export SiteIrrepTerm, SiteOrbitalDecomposition
 export standard_setting, maximal_kpoint_irreps, decompose_band_representation, classify_band_topology
-export decompose_site_orbitals, suggest_projections, projection_options, format_projections
+export decompose_site_orbitals, suggest_projections, projection_options
 
 # -----------------------------------------------------------------------------
 # Topological-quantum-chemistry (TQC) band representations of Bloch bands and
@@ -641,8 +641,6 @@ Requires `using Crystalline, Spglib` (package extension).
 """
 function suggest_projections end
 
-_format_vector(v) = join([@sprintf("%.10f", abs(x) < 1.0e-12 ? 0.0 : x) for x in v], ",")
-_format_orbital(o) = "f=$(_format_vector(o.center)):l=$(o.l),mr=$(o.m):z=$(_format_vector(o.zaxis)):x=$(_format_vector(o.xaxis))"
 
 """
     projection_options(combination, setting; orbitals = Dict(), max_options = 100)
@@ -675,41 +673,6 @@ combinations give sets of `SpinorHydrogenOrbital`s, as in
 Requires `using Crystalline, Spglib` (package extension).
 """
 function projection_options end
-
-"""
-    format_projections(projections) -> String
-
-The `begin projections ... end projections` block of a `.win` file for the
-`HydrogenOrbital`s `projections`, one `f=…:l=…,mr=…:z=…:x=…` line per
-orbital (fractional centers, Cartesian axes). For `SpinorHydrogenOrbital`s
-(which need `spinors = .true.`), consecutive spin-up and spin-down copies of
-one orbital with a common quantization axis are written as one line with
-`(u,d)[…]`, single ones with `(u)[…]` or `(d)[…]`.
-"""
-function format_projections(projections::AbstractVector{WannierIO.HydrogenOrbital})
-    lines = [_format_orbital(o) for o in projections]
-    return join(["begin projections"; lines; "end projections"], "\n") * "\n"
-end
-
-function format_projections(projections::AbstractVector{WannierIO.SpinorHydrogenOrbital})
-    lines = String[]
-    i = 1
-    while i <= length(projections)
-        o = projections[i]
-        spins = o.spin > 0 ? "u" : "d"
-        if i < length(projections)
-            n = projections[i + 1]
-            same = (n.center, n.l, n.m, n.zaxis, n.xaxis, n.spin_qaxis) == (o.center, o.l, o.m, o.zaxis, o.xaxis, o.spin_qaxis)
-            if same && o.spin > 0 && n.spin < 0
-                spins = "u,d"
-                i += 1
-            end
-        end
-        push!(lines, "$(_format_orbital(o))($spins)[$(_format_vector(o.spin_qaxis))]")
-        i += 1
-    end
-    return join(["begin projections"; lines; "end projections"], "\n") * "\n"
-end
 
 """
     feasibility_report(kneighbors, isym, projections, lattice; frozen_ibz = nothing, rtol = 1e-3)

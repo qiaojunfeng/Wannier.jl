@@ -1,0 +1,63 @@
+@testitem "generate_nnkp matches wannier90" begin
+    using Wannier.Datasets
+
+    # (win, nnkp of `wannier90.x -pp`): spinless and spinor projections, an
+    # explicit kmesh_tol, auto_projections with and without an empty
+    # projections block, and exclude_bands
+    cases = [
+        (dataset"Si2_valence/Si2_valence.win", dataset"Si2_valence/outputs/Si2_valence.nnkp"),
+        (dataset"graphene/graphene.win", dataset"graphene/outputs/graphene.nnkp"),
+        (dataset"GaAs/GaAs.win", dataset"GaAs/outputs/GaAs.nnkp"),
+        (dataset"CuBr2/CuBr2.win", dataset"CuBr2/outputs/CuBr2.nnkp"),
+        (dataset"SnSe2/SnSe2.win", dataset"SnSe2/outputs/SnSe2.nnkp"),
+        (dataset"TiO2/TiO2.win", dataset"TiO2/outputs/TiO2.nnkp"),
+        (dataset"Fe_soc/Fe.win", dataset"Fe_soc/outputs/Fe.nnkp"),
+    ]
+    for (winfile, nnkpfile) in cases
+        nnkp = generate_nnkp(read_win(winfile))
+        ref = read_nnkp(nnkpfile)
+        @test (nnkp.kpb_k, nnkp.kpb_G) == (ref.kpb_k, ref.kpb_G)
+        @test nnkp.lattice ≈ ref.lattice atol = 1.0e-6
+        @test nnkp.recip_lattice ≈ ref.recip_lattice atol = 1.0e-6
+        @test nnkp.kpoints ≈ ref.kpoints atol = 1.0e-7
+        @test nnkp.exclude_bands == ref.exclude_bands
+        @test nnkp.auto_projections == ref.auto_projections
+        @test isnothing(nnkp.projections) == isnothing(ref.projections)
+        @test isnothing(nnkp.spinor_projections) == isnothing(ref.spinor_projections)
+        projections = something(nnkp.projections, nnkp.spinor_projections)
+        ref_projections = something(ref.projections, ref.spinor_projections)
+        @test length(projections) == length(ref_projections)
+        for (p, q) in zip(projections, ref_projections)
+            @test (p.n, p.l, p.m) == (q.n, q.l, q.m)
+            # the nnkp prints 5 decimals for the centers and 2 for α
+            @test p.center ≈ q.center atol = 1.0e-5
+            @test p.α ≈ q.α atol = 1.0e-2
+            @test p.zaxis ≈ q.zaxis && p.xaxis ≈ q.xaxis
+        end
+    end
+    @test !isempty(read_win(dataset"SnSe2/SnSe2.win")["exclude_bands"])
+    @test generate_nnkp(read_win(dataset"Fe_soc/Fe.win")).spinor_projections isa
+        Vector{WannierIO.SpinorHydrogenOrbital}
+
+    # the written file reads back as the same stencil
+    nnkp = generate_nnkp(read_win(dataset"Si2_valence/Si2_valence.win"))
+    file = joinpath(mktempdir(), "Si2_valence.nnkp")
+    write_nnkp(file, nnkp)
+    nnkp2 = read_nnkp(file)
+    @test (nnkp2.kpb_k, nnkp2.kpb_G) == (nnkp.kpb_k, nnkp.kpb_G)
+    @test length(nnkp2.projections) == length(nnkp.projections)
+end
+
+@testitem "generate_nnkp unsupported options" begin
+    using Wannier.Datasets
+    win = read_win(dataset"Si2_valence/Si2_valence.win")
+    for (key, value) in ("shell_list" => "1", "higher_order_n" => "2", "gamma_only" => true)
+        @test_throws ArgumentError generate_nnkp(merge(win, Dict(key => value)))
+    end
+    # wannier90's defaults are accepted
+    nnkp = generate_nnkp(win)
+    for (key, value) in ("higher_order_n" => "1", "gamma_only" => false)
+        @test generate_nnkp(merge(win, Dict(key => value))) == nnkp
+    end
+    @test_throws ArgumentError generate_nnkp(merge(win, Dict("auto_projections" => true)))
+end

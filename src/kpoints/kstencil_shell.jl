@@ -66,9 +66,10 @@ end
 function KSpaceStencilShells(
         recip_lattice, kgrid, kpoints;
         atol = default_w90_kmesh_tol(),
+        max_shells = default_w90_bvectors_search_shells(),
     )
     # find shells
-    shells = search_shells(recip_lattice, kgrid, kpoints; atol)
+    shells = search_shells(recip_lattice, kgrid, kpoints; atol, max_shells)
     keep_shells = check_parallel(shells)
     shells = delete_shells(shells, keep_shells)
 

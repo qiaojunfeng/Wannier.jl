@@ -89,11 +89,13 @@ Wannier.has_cubic_neighbors(model.kneighbors)
 
 #=
 Thus we need a different set of b-vectors, which simply includes the 6 cubic
-nearest neighbors. The following function reads the `win` file and writes a
-`nnkp` file containing them; the `exclude_bands` of the `win` file is copied
-to the `nnkp` file, so that `pw2wannier90.x` computes the same bands,
+nearest neighbors. [`generate_nnkp`](@ref) builds the `nnkp` of the `win`
+file with them instead of the default stencil; the `exclude_bands` of the
+`win` file is copied to the `nnkp` file, so that `pw2wannier90.x` computes
+the same bands,
 =#
-Wannier.write_nnkp_cubic("CuBr2_nn.nnkp", dataset"CuBr2/CuBr2.win")
+win = read_win(dataset"CuBr2/CuBr2.win")
+write_nnkp("CuBr2_nn.nnkp", generate_nnkp(win, Wannier.CubicNearestKSpaceStencil()))
 
 #=
 Now we can run `pw2wannier90.x` to generate a new `mmn` file.

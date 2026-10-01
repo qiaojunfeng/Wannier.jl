@@ -61,10 +61,11 @@ Therefore, we need to generate a special `nnkp` file containing those 6 neighbor
 run `pw2wannier90.x` to generate another `mmn` file, and feed that to the
 parallel transport algorithm.
 
-The following function reads a `win` file and write a `nnkp` file containing 6
-cubic neighbors.
+[`generate_nnkp`](@ref) builds the `nnkp` of a `win` file with the 6 cubic
+neighbors instead of the default stencil, and `write_nnkp` writes it.
 =#
-Wannier.write_nnkp_cubic("TiO2_cubic.nnkp", dataset"TiO2/TiO2.win")
+win = read_win(dataset"TiO2/TiO2.win")
+write_nnkp("TiO2_cubic.nnkp", generate_nnkp(win, Wannier.CubicNearestKSpaceStencil()))
 
 #=
 Since the 6 neighbors are not complete bvectors, we won't be able to compute a

@@ -705,6 +705,7 @@ wannier90 at `kpoints[1]`; apply the stencil to them with
 
 # Keyword Arguments
 - `atol`: floating point tolerance
+- `max_shells`: the number of shells searched for b-vectors (`FirstOrderKSpaceStencil`)
 
 # Return
 - a [`KSpaceStencil`](@ref) struct
@@ -716,6 +717,8 @@ wannier90 at `kpoints[1]`; apply the stencil to them with
     [`w90_bvector_order`](@ref) for the other kpoints).
     To fully reproduce wannier90's behavior,
     - `atol` should be set to wannier90's input parameter `kmesh_tol`
+    - `max_shells` should be set to wannier90's input parameter `search_shells`
+    [`generate_nnkp`](@ref) does both.
 
     The `CubicNearestKSpaceStencil` generates bvectors containing only 6 nearest
     neighbors (cubic case). This is useful for [`parallel_transport`](@ref),
@@ -730,8 +733,9 @@ function generate_kspace_stencil(
         kpoints::AbstractVector,
         ::FirstOrderKSpaceStencil;
         atol = default_w90_kmesh_tol(),
+        max_shells = default_w90_bvectors_search_shells(),
     )
-    shells = KSpaceStencilShells(recip_lattice, kgrid, kpoints; atol)
+    shells = KSpaceStencilShells(recip_lattice, kgrid, kpoints; atol, max_shells)
     # generate bvectors for each kpoint
     return sort_bvectors(shells; atol)
 end
