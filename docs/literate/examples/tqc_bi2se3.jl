@@ -91,7 +91,8 @@ among bands, trial orbitals and decompositions.
 =#
 import Crystalline, Spglib
 prefix6 = joinpath(root, "k6", "Bi2Se3")
-setting = standard_setting(read_win(prefix6 * ".win"))
+win = read_win(prefix6 * ".win")
+setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
 bands = maximal_kpoint_irreps(read_isym(prefix6 * ".isym"), read_eig(prefix6 * ".ieig"), setting)
 
 # The Se-``p`` target, Kramers pairs from the `.nnkp` spinor projections,

@@ -11,7 +11,8 @@
     reference_dir = joinpath(root, "reference")
     prefix(mesh, target) = joinpath(root, "k$mesh", target, "SrVO3")
     build(mesh, target) = read_w90_ibz(prefix(mesh, target))
-    setting = standard_setting(read_win(prefix(4, "t2g") * ".win"))
+    win = read_win(prefix(4, "t2g") * ".win")
+    setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
 
     irreps_table = readdlm(joinpath(reference_dir, "irreps.csv"), ','; skipstart = 1)

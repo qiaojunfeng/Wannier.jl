@@ -5,7 +5,8 @@
     sm = read_w90_ibz(joinpath(root, "k8", "16c", "Si2"))
     U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k8_16c_u_ibz.mat")).U
     tb = TightBindingModel(sm, U_ibz; centers = :target)
-    setting = standard_setting(read_win(joinpath(root, "k8", "16c", "Si2.win")))
+    win = read_win(joinpath(root, "k8", "16c", "Si2.win"))
+    setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     corners = [transpose(setting.transformation) * k for k in ([0, 0, 0], [0, 1, 0], [0.5, 1, 0], [0.5, 0.5, 0.5], [0, 0, 0])]
     kpath = KPath(reciprocal_lattice(real_lattice(sm)), [Subpath(corners, ["Γ", "X", "W", "L", "Γ"]; divisions = 10)])
     irreps = kpath_irreps(tb, setting, kpath)

@@ -7,7 +7,7 @@
 
     root = dataset"Si2_wyckoff"
     win = read_win(joinpath(root, "k8", "16c", "Si2.win"))
-    setting = standard_setting(win)
+    setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     isym = read_isym(joinpath(root, "k8", "16c", "Si2.isym"))
     eigenvalues = read_eig(joinpath(root, "k8", "Si2.ieig"))
     nnkp = read_nnkp(joinpath(root, "k8", "16c", "Si2.nnkp"))
@@ -37,10 +37,6 @@ end
         )
         @test shifted.atom_wyckoff == ["8a", "8a"]
     end
-
-    from_crystal = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
-    @test from_crystal.transformation == P && from_crystal.origin_shift == p
-    @test from_crystal.atom_wyckoff == setting.atom_wyckoff
 end
 
 @testitem "maximal_kpoint_irreps: Si valence bands and trial orbitals" setup = [BandRepresentationSi] begin
@@ -162,7 +158,7 @@ end
     using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
     prefix = dataset"Ge4Ru4/Ge4Ru4"
     win = read_win(prefix * ".win")
-    setting = standard_setting(win)
+    setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     @test setting.spacegroup_number == 198
     @test all(==("4a"), setting.atom_wyckoff)
     isym = read_isym(prefix * ".isym")
@@ -200,7 +196,8 @@ end
     # spinful data are labeled numerically; this mesh misses most maximal
     # kpoints, so the decomposition is refused unless explicitly allowed
     prefix = joinpath(dataset"ZrSiS_soc", "ZrSiS")
-    setting = standard_setting(read_win(prefix * ".win"))
+    win = read_win(prefix * ".win")
+    setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     @test setting.spacegroup_number == 129
     isym, eig = read_isym(prefix * ".isym"), read_eig(prefix * ".ieig")
     # band 80, the last of the file, is half of a multiplet at Γ
@@ -243,7 +240,8 @@ end
 @testitem "spinful band representations: Bi2Se3 (strong Z2)" begin
     using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
     prefix = joinpath(dataset"Bi2Se3_soc", "k6", "Bi2Se3")
-    setting = standard_setting(read_win(prefix * ".win"))
+    win = read_win(prefix * ".win")
+    setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     @test setting.spacegroup_number == 166
     bands = maximal_kpoint_irreps(read_isym(prefix * ".isym"), read_eig(prefix * ".ieig"), setting)
     @test bands.spinful && bands.time_reversal && isempty(bands.missing_klabels)
@@ -267,7 +265,8 @@ end
     using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
     root = joinpath(dataset"CsAu3S2_soc", "k6")
     load(target) = joinpath(root, target, "CsAu3S2")
-    setting = standard_setting(read_win(load("frag_S_pz") * ".win"))
+    win = read_win(load("frag_S_pz") * ".win")
+    setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     @test setting.spacegroup_number == 164
     irreps(target) = maximal_kpoint_irreps(read_isym(load(target) * ".isym"), read_eig(load(target) * ".ieig"), setting)
     differs(bands, target) = [
@@ -418,7 +417,7 @@ end
     using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
     prefix = dataset"Ge4Ru4/Ge4Ru4"
     win = read_win(prefix * ".win")
-    setting = standard_setting(win)
+    setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     isym = read_isym(prefix * ".isym")
     eigenvalues = read_eig(prefix * ".ieig")
     bands = maximal_kpoint_irreps(isym, eigenvalues, setting; bands = 1:24)
@@ -478,7 +477,8 @@ end
 @testitem "projection_options: orbital preferences that cannot work" begin
     using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
     prefix = dataset"Ge4Ru4/Ge4Ru4"
-    setting = standard_setting(read_win(prefix * ".win"))
+    win = read_win(prefix * ".win")
+    setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     bands = maximal_kpoint_irreps(read_isym(prefix * ".isym"), read_eig(prefix * ".ieig"), setting; bands = 1:24)
     c = only(decompose_band_representation(bands))
     message(orbitals) =

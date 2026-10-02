@@ -388,15 +388,14 @@ end
 """
     standard_setting(lattice, positions, species; symprec = 1e-5, symops = nothing) -> StandardSetting
     standard_setting(crystal::Crystal; symprec = 1e-5, symops = nothing)
-    standard_setting(win; symprec = 1e-5, symops = nothing)
 
 Find the space group of the crystal and the transformation of the user's
 cell to the standard setting of the Bilbao Crystallographic Server (the ITA
 conventional setting, origin choice 2), in which Wyckoff letters and irrep
 labels are defined. `lattice` has the lattice vectors as columns, `positions`
 are fractional, and atoms are told apart by `species` (for a `crystal`, by
-its `atom_labels`, so `Fe1`/`Fe2` count as distinct); `win` is the
-dictionary of `read_win`.
+its `atom_labels`, so `Fe1`/`Fe2` count as distinct). From a `.win` file,
+pass `Crystal(win["unit_cell_cart"], win["atoms_frac"])`.
 
 `symops` restricts the group to a subgroup of the crystal's, e.g. the
 operations of a `.isym` file built for a constraint group smaller than the

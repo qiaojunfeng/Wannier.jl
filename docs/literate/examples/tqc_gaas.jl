@@ -52,7 +52,8 @@ The Si valence bands on the ``8^3`` mesh of the `Si2_wyckoff` dataset, which
 contains every maximal kpoint, have exactly one decomposition:
 =#
 si_root = dataset"Si2_wyckoff"
-si_setting = standard_setting(read_win(joinpath(si_root, "k8", "16c", "Si2.win")))
+si_win = read_win(joinpath(si_root, "k8", "16c", "Si2.win"))
+si_setting = standard_setting(Crystal(si_win["unit_cell_cart"], si_win["atoms_frac"]))
 si_bands = maximal_kpoint_irreps(
     read_isym(joinpath(si_root, "k8", "16c", "Si2.isym")), read_eig(joinpath(si_root, "k8", "Si2.ieig")), si_setting
 )
@@ -73,7 +74,8 @@ representation data depend on the target (`kN/<target>/`).
 build(mesh, target) = read_w90_ibz(
     joinpath(root, "k$mesh", target, "GaAs")
 )
-setting = standard_setting(read_win(joinpath(root, "k4", "4c", "GaAs.win")))
+win = read_win(joinpath(root, "k4", "4c", "GaAs.win"))
+setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
 
 # The valence irreps on the ``4^3`` mesh, the only one of the two that
 # contains W:

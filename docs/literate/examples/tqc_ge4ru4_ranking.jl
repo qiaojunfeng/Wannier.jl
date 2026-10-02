@@ -51,7 +51,8 @@ per target (`kN/<target>/`).
 build(mesh, target) = read_w90_ibz(
     joinpath(root, "k$mesh", target, "Ge4Ru4")
 )
-setting = standard_setting(read_win(joinpath(root, "k4", "s_pperp", "Ge4Ru4.win")))
+win = read_win(joinpath(root, "k4", "s_pperp", "Ge4Ru4.win"))
+setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
 
 #=
 ## One band representation

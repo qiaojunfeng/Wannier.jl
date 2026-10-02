@@ -59,7 +59,8 @@ extension (`import`, not `using`, to avoid name clashes).
 to the conventional one of the Bilbao Crystallographic Server (BCS).
 =#
 import Crystalline, Spglib
-setting = standard_setting(read_win(prefix(4, "t2g") * ".win"))
+win = read_win(prefix(4, "t2g") * ".win")
+setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
 
 #=
 The input files put V at the origin; the standard setting shifts the origin

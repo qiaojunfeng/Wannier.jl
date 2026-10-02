@@ -121,7 +121,8 @@ the one with the atoms on the lowest Wyckoff letters, so the Si atoms are on
 8a and the bond centers on 16c, as in the tables above.
 =#
 import Crystalline, Spglib
-setting = standard_setting(read_win(joinpath(root, "k8", "16c", "Si2.win")))
+win = read_win(joinpath(root, "k8", "16c", "Si2.win"))
+setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
 
 # The four valence bands on the ``8^3`` mesh, which contains every maximal
 # kpoint, multiplet by multiplet:

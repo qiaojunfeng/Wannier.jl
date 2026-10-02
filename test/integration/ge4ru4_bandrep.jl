@@ -14,7 +14,8 @@
     build(mesh, target) = read_w90_ibz(
         joinpath(root, "k$mesh", target, "Ge4Ru4")
     )
-    setting = standard_setting(read_win(joinpath(root, "k4", "s_pperp", "Ge4Ru4.win")))
+    win = read_win(joinpath(root, "k4", "s_pperp", "Ge4Ru4.win"))
+    setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     isym(mesh) = read_isym(joinpath(root, "k$mesh", "s_pperp", "Ge4Ru4.isym"))
     band_irreps(mesh) = maximal_kpoint_irreps(isym(mesh), read_eig(joinpath(root, "k$mesh", "Ge4Ru4.ieig")), setting)
     irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")

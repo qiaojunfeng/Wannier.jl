@@ -10,7 +10,8 @@
     U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k8_16c_u_ibz.mat")).U
     U_fbz = reconstruct_gauges(U_ibz, sm.constraint)
     tb = TightBindingModel(sm, U_ibz; centers = :target)
-    setting = standard_setting(read_win(joinpath(root, "k8", "16c", "Si2.win")))
+    win = read_win(joinpath(root, "k8", "16c", "Si2.win"))
+    setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     isym = read_isym(joinpath(root, "k8", "16c", "Si2.isym"))
     eigenvalues = read_eig(joinpath(root, "k8", "Si2.ieig"))
     Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues)
@@ -100,7 +101,8 @@ end
 @testitem "kpath_irreps: Ge4Ru4 (P2₁3) frozen bands and compatibility violations" begin
     using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
     prefix = dataset"Ge4Ru4/Ge4Ru4"
-    setting = standard_setting(read_win(prefix * ".win"))
+    win = read_win(prefix * ".win")
+    setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     sm = read_w90_ibz(prefix)
     U_ibz = WannierIO.read_u_mat(joinpath(dataset"Ge4Ru4/gauges", "sawf_schur_converged_u_ibz.mat")).U
     tb = TightBindingModel(sm, U_ibz; centers = :target)

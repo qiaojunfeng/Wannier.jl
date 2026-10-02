@@ -14,7 +14,8 @@
     build(mesh, target) = read_w90_ibz(
         joinpath(root, "k$mesh", target, "GaAs")
     )
-    setting = standard_setting(read_win(joinpath(root, "k4", "4c", "GaAs.win")))
+    win = read_win(joinpath(root, "k4", "4c", "GaAs.win"))
+    setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     valence(mesh) = maximal_kpoint_irreps(
         read_isym(joinpath(root, "k$mesh", "4c", "GaAs.isym")), read_eig(joinpath(root, "k$mesh", "GaAs.ieig")), setting
     )

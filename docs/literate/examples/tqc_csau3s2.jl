@@ -106,7 +106,8 @@ complex-conjugate irreps. The ``6^3`` mesh contains every maximal kpoint.
 =#
 import Crystalline, Spglib
 path(target) = joinpath(root, "k6", target, "CsAu3S2")
-setting = standard_setting(read_win(path("frag_S_pz") * ".win"))
+win = read_win(path("frag_S_pz") * ".win")
+setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
 irreps(target) = maximal_kpoint_irreps(read_isym(path(target) * ".isym"), read_eig(path(target) * ".ieig"), setting)
 quartet = irreps("frag_S_pz")
 
