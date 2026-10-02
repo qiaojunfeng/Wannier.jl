@@ -107,10 +107,79 @@ Base.show(io::IO, layout::SchurLayout) =
     print(io, "SchurLayout(", layout.basis.nx, " parameters)")
 
 """
+Scratch of one parameterized block of the Schur maps (`assemble_gauge!`,
+`pullback_gradient!` of a [`SchurBasis`](@ref)), so that neither allocates.
+`X`, `Y` and `C` hold the parameter field of the block: real for
+`ANTIUNITARY_WIGNER_REAL`, complex otherwise.
+
+# Fields
+$(FIELDS)
+"""
+struct SchurBlockWorkspace{S, T}
+    """IBZ kpoint index of the block"""
+    iki::Int
+
+    """the [`SchurBlock`](@ref)"""
+    blk::SchurBlock{T}
+
+    """range of its `X` parameters in the flat REAL parameter vector"""
+    rX::UnitRange{Int}
+
+    """range of its `Y` parameters in the flat REAL parameter vector"""
+    rY::UnitRange{Int}
+
+    """the `mo × mo` block `X`"""
+    X::Matrix{S}
+
+    """the `(mb - mf) × (mo - mf)` block `Y`"""
+    Y::Matrix{S}
+
+    """the `mb × mo` block coefficient `C = J(Y) X`"""
+    C::Matrix{S}
+
+    """`n_bands × mo`: `Bb[j] C` in the assembly, `G Bo[j]` in the pullback"""
+    BC::Matrix{Complex{T}}
+
+    """the `mb × mo` gradient of `C`"""
+    GC::Matrix{Complex{T}}
+
+    """the `mb × mo` gradient of the conjugated `C` of the pairing partner"""
+    GCp::Matrix{Complex{T}}
+
+    """the `mo × mo` gradient of `X`"""
+    GX::Matrix{Complex{T}}
+
+    """the `(mb - mf) × (mo - mf)` gradient of `Y`"""
+    GY::Matrix{Complex{T}}
+end
+
+const SchurBlockWorkspaces{T} =
+    Vector{Union{SchurBlockWorkspace{T, T}, SchurBlockWorkspace{Complex{T}, T}}}
+
+function _schur_block_workspaces(sb::SchurBasis{T}) where {T}
+    CT = Complex{T}
+    out = SchurBlockWorkspaces{T}()
+    for (iki, blk, rX, rY) in _schur_ranges(sb)
+        S = blk.akind == ANTIUNITARY_WIGNER_REAL ? T : CT
+        nb, mb, mo, mf = size(blk.Bb[1], 1), blk.mb, blk.mo, blk.mf
+        push!(
+            out, SchurBlockWorkspace{S, T}(
+                iki, blk, rX, rY,
+                zeros(S, mo, mo), zeros(S, mb - mf, mo - mf), zeros(S, mb, mo),
+                zeros(CT, nb, mo), zeros(CT, mb, mo), zeros(CT, mb, mo),
+                zeros(CT, mo, mo), zeros(CT, mb - mf, mo - mf),
+            )
+        )
+    end
+    return out
+end
+
+"""
 Workspace for the [`SchurLayout`](@ref): the scratch space selected by the
-independent [`SymmetricEvaluation`](@ref), plus a copy of the current parameter
-vector. The latter is stashed by `assemble_gauge!` because the Schur-gradient
-pullback needs the parameters again.
+independent [`SymmetricEvaluation`](@ref), a copy of the current parameter
+vector, and the per-block scratch of the Schur maps. The parameter copy is
+stashed by `assemble_gauge!` because the Schur-gradient pullback needs the
+parameters again.
 
 # Fields
 $(FIELDS)
@@ -123,7 +192,13 @@ struct SchurWorkspace{T, W} <: Workspace
     """copy of the current flat real Schur parameter vector, stashed by
     `assemble_gauge!` for the Schur-gradient pullback"""
     x::Vector{T}
+
+    """one [`SchurBlockWorkspace`](@ref) per parameterized block"""
+    blocks::SchurBlockWorkspaces{T}
 end
+
+SchurWorkspace(inner, sb::SchurBasis{T}) where {T} =
+    SchurWorkspace(inner, zeros(T, sb.nx), _schur_block_workspaces(sb))
 
 _smallest_diagonal_overlap(ws::SchurWorkspace) = _smallest_diagonal_overlap(ws.inner)
 
@@ -134,12 +209,12 @@ function assemble_gauge!(
         sm::SymmetricModel, layout::SchurLayout, x::AbstractVector, ws::SchurWorkspace
     )
     copyto!(ws.x, x)
-    return assemble_gauge!(ws.inner.U_ibz, layout.basis, x)
+    return assemble_gauge!(ws.inner.U_ibz, layout.basis, x, ws.blocks)
 end
 
 pullback_gradient!(
     g::AbstractVector, sm::SymmetricModel, layout::SchurLayout, ws::SchurWorkspace
-) = pullback_gradient!(g, layout.basis, ws.x, ws.inner.G_ibz)
+) = pullback_gradient!(g, layout.basis, ws.x, ws.inner.G_ibz, ws.blocks)
 
 function finalize_result(sm::SymmetricModel{T}, layout::SchurLayout, x) where {T}
     sc = sm.constraint
@@ -163,41 +238,54 @@ function _schur_ranges(sb::SchurBasis)
     return out
 end
 
-_blockC(blk, X, Y) = vcat(X[1:blk.mf, :], Y * X[(blk.mf + 1):end, :])
+# C = J(Y) X: the frozen rows of X, then Y times its remaining rows
+function _blockC!(C, blk, X, Y)
+    mf = blk.mf
+    C[1:mf, :] .= view(X, 1:mf, :)
+    mul!(view(C, (mf + 1):blk.mb, :), Y, view(X, (mf + 1):blk.mo, :))
+    return C
+end
 
 # materialize / store the (X, Y) block matrices from / into the flat REAL
 # parameter vector, per `AntiunitaryKind` storage layout. `grad = true` applies the
 # gradient convention: real-type gradients are Re-projected, quaternionic
 # component gradients carry the factor 2 from the two copies of each
 # component in the structured matrix.
-function _schur_getM(x::AbstractVector{T}, blk, r, m1::Int, m2::Int) where {T}
+function _schur_getM!(M::AbstractMatrix, x::AbstractVector{T}, blk, r) where {T}
     if blk.akind == ANTIUNITARY_WIGNER_REAL
-        return Matrix(reshape(view(x, r), m1, m2))
+        copyto!(M, view(x, r))
     elseif blk.akind == ANTIUNITARY_WIGNER_QUATERNIONIC
-        v = reinterpret(Complex{T}, view(x, r))
-        h = (m1 ÷ 2) * (m2 ÷ 2)
-        return _quat_assemble(
-            reshape(v[1:h], m1 ÷ 2, m2 ÷ 2), reshape(v[(h + 1):end], m1 ÷ 2, m2 ÷ 2)
-        )
+        A, B = _quat_components(x, r, size(M))
+        _quat_assemble!(M, A, B)
     else
-        return Matrix(reshape(reinterpret(Complex{T}, view(x, r)), m1, m2))
+        copyto!(M, reinterpret(Complex{T}, view(x, r)))
     end
+    return M
+end
+
+function _schur_getM(x::AbstractVector{T}, blk, r, m1::Int, m2::Int) where {T}
+    S = blk.akind == ANTIUNITARY_WIGNER_REAL ? T : Complex{T}
+    return _schur_getM!(Matrix{S}(undef, m1, m2), x, blk, r)
 end
 
 function _schur_setM!(x::AbstractVector{T}, blk, r, M; grad::Bool = false) where {T}
     if blk.akind == ANTIUNITARY_WIGNER_REAL
         reshape(view(x, r), size(M)) .= real.(M)
     elseif blk.akind == ANTIUNITARY_WIGNER_QUATERNIONIC
-        A, B = _quat_extract(M)
-        grad && (A .*= 2; B .*= 2)
-        v = reinterpret(Complex{T}, view(x, r))
-        h = length(A)
-        v[1:h] .= vec(A)
-        v[(h + 1):end] .= vec(B)
+        A, B = _quat_components(x, r, size(M))
+        _quat_extract!(A, B, M, grad ? 2 : 1)
     else
         reshape(reinterpret(Complex{T}, view(x, r)), size(M)) .= M
     end
     return x
+end
+
+# the two (m1/2)×(m2/2) quaternion components stored in `x[r]`, as views
+function _quat_components(x::AbstractVector{T}, r, (m1, m2)) where {T}
+    v = reinterpret(Complex{T}, view(x, r))
+    p, q = m1 ÷ 2, m2 ÷ 2
+    h = p * q
+    return reshape(view(v, 1:h), p, q), reshape(view(v, (h + 1):(2h)), p, q)
 end
 
 _schur_getX(x, blk, rX) = _schur_getM(x, blk, rX, blk.mo, blk.mo)
@@ -206,63 +294,89 @@ _schur_getY(x, blk, rY) = _schur_getM(x, blk, rY, blk.mb - blk.mf, blk.mo - blk.
 """
     $(SIGNATURES)
 
-Assemble the covariant IBZ gauge `U_ibz` from the real Schur parameters `x`.
+Assemble the covariant IBZ gauge `U_ibz` from the real Schur parameters `x`,
+in the per-block scratch `ws` (allocated when omitted).
 """
 function assemble_gauge!(
-        U_ibz::AbstractArray{<:Complex, 3}, sb::SchurBasis, x::AbstractVector{<:Real}
+        U_ibz::AbstractArray{<:Complex, 3}, sb::SchurBasis, x::AbstractVector{<:Real},
+        ws::AbstractVector{<:SchurBlockWorkspace} = _schur_block_workspaces(sb),
     )
     fill!(U_ibz, 0)
-    for (iki, blk, rX, rY) in _schur_ranges(sb)
-        X = _schur_getX(x, blk, rX)
-        Y = _schur_getY(x, blk, rY)
-        C = _blockC(blk, X, Y)
-        for j in 1:blk.dim
-            mul!(view(U_ibz, :, :, iki), blk.Bb[j] * C, blk.Bo[j]', true, true)
-        end
-        if blk.akind == ANTIUNITARY_PAIRING_SOURCE
-            pb = sb.blocks[iki][blk.partner]
-            Cc = conj.(C)
-            for j in 1:pb.dim
-                mul!(view(U_ibz, :, :, iki), pb.Bb[j] * Cc, pb.Bo[j]', true, true)
-            end
-        end
+    for bw in ws
+        _assemble_block!(U_ibz, sb, x, bw)
     end
     return U_ibz
+end
+
+# U(ki) += Σⱼ Bb[j] C Bo[j]†, plus the conjugate copy on the pairing partner
+function _assemble_block!(U_ibz, sb::SchurBasis, x, bw::SchurBlockWorkspace)
+    (; iki, blk, rX, rY, X, Y, C, BC) = bw
+    _schur_getM!(X, x, blk, rX)
+    _schur_getM!(Y, x, blk, rY)
+    _blockC!(C, blk, X, Y)
+    Uk = view(U_ibz, :, :, iki)
+    _add_block_copies!(Uk, blk, C, BC)
+    if blk.akind == ANTIUNITARY_PAIRING_SOURCE
+        C .= conj.(C)
+        _add_block_copies!(Uk, sb.blocks[iki][blk.partner], C, BC)
+    end
+    return U_ibz
+end
+
+function _add_block_copies!(Uk, blk, C, BC)
+    for j in 1:blk.dim
+        mul!(BC, blk.Bb[j], C)
+        mul!(Uk, BC, blk.Bo[j]', true, true)
+    end
+    return Uk
 end
 
 """
     $(SIGNATURES)
 
 Pull the canonical IBZ gradient `G_ibz = dΩ/dU*` back to the Schur parameter
-gradient `g` (the layout of `x`).
+gradient `g` (the layout of `x`), in the per-block scratch `ws` (allocated
+when omitted).
 """
 function pullback_gradient!(
         g::AbstractVector{<:Real}, sb::SchurBasis,
         x::AbstractVector{<:Real}, G_ibz::AbstractArray{<:Complex, 3},
+        ws::AbstractVector{<:SchurBlockWorkspace} = _schur_block_workspaces(sb),
     )
-    for (iki, blk, rX, rY) in _schur_ranges(sb)
-        X = _schur_getX(x, blk, rX)
-        Y = _schur_getY(x, blk, rY)
-        GC = zeros(eltype(G_ibz), blk.mb, blk.mo)
-        for j in 1:blk.dim
-            mul!(GC, blk.Bb[j]', view(G_ibz, :, :, iki) * blk.Bo[j], true, true)
-        end
-        if blk.akind == ANTIUNITARY_PAIRING_SOURCE
-            pb = sb.blocks[iki][blk.partner]
-            GCp = zeros(eltype(G_ibz), blk.mb, blk.mo)
-            for j in 1:pb.dim
-                mul!(GCp, pb.Bb[j]', view(G_ibz, :, :, iki) * pb.Bo[j], true, true)
-            end
-            GC .+= conj.(GCp)
-        end
-        # C = J(Y) X: GX = J† GC ; GY = (GC X†) bottom-right block
-        GX = vcat(GC[1:blk.mf, :], Y' * GC[(blk.mf + 1):end, :])
-        GCXt = GC * X'
-        GY = GCXt[(blk.mf + 1):end, (blk.mf + 1):end]
-        _schur_setM!(g, blk, rX, GX; grad = true)
-        _schur_setM!(g, blk, rY, GY; grad = true)
+    for bw in ws
+        _pullback_block!(g, sb, x, G_ibz, bw)
     end
     return g
+end
+
+function _pullback_block!(g, sb::SchurBasis, x, G_ibz, bw::SchurBlockWorkspace)
+    (; iki, blk, rX, rY, X, Y, BC, GC, GCp, GX, GY) = bw
+    mf, mb, mo = blk.mf, blk.mb, blk.mo
+    _schur_getM!(X, x, blk, rX)
+    _schur_getM!(Y, x, blk, rY)
+    Gk = view(G_ibz, :, :, iki)
+    _pullback_block_copies!(GC, blk, Gk, BC)
+    if blk.akind == ANTIUNITARY_PAIRING_SOURCE
+        _pullback_block_copies!(GCp, sb.blocks[iki][blk.partner], Gk, BC)
+        GC .+= conj.(GCp)
+    end
+    # C = J(Y) X: GX = J† GC ; GY = (GC X†) bottom-right block
+    GX[1:mf, :] .= view(GC, 1:mf, :)
+    mul!(view(GX, (mf + 1):mo, :), Y', view(GC, (mf + 1):mb, :))
+    mul!(GY, view(GC, (mf + 1):mb, :), view(X, (mf + 1):mo, :)')
+    _schur_setM!(g, blk, rX, GX; grad = true)
+    _schur_setM!(g, blk, rY, GY; grad = true)
+    return g
+end
+
+# GC = Σⱼ Bb[j]† G Bo[j], the adjoint of `_add_block_copies!`
+function _pullback_block_copies!(GC, blk, Gk, GB)
+    fill!(GC, 0)
+    for j in 1:blk.dim
+        mul!(GB, Gk, blk.Bo[j])
+        mul!(GC, blk.Bb[j]', GB, true, true)
+    end
+    return GC
 end
 
 """

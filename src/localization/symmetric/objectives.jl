@@ -56,11 +56,11 @@ function allocate_workspace(
 end
 
 function allocate_workspace(
-        sm::SymmetricModel{T}, obj::Union{Variance, CenteredVariance},
+        sm::SymmetricModel, obj::Union{Variance, CenteredVariance},
         layout::SchurLayout, evaluation::SymmetricEvaluation; backend = CPU(),
-    ) where {T}
+    )
     inner = allocate_workspace(sm, obj, SymmetricXYLayout(), evaluation; backend)
-    return SchurWorkspace(inner, zeros(T, layout.basis.nx))
+    return SchurWorkspace(inner, layout.basis)
 end
 
 # `U_ibz` is the covariant IBZ gauge assembled by the layout (normally aliasing the

@@ -266,9 +266,8 @@ end
 
 # quaternion-structured (2p)×(2q) matrix M (conj(M) = J M J† in the
 # interleaved convention) from its quaternion components q = [a b; -b̄ ā]
-function _quat_assemble(A::AbstractMatrix{CT}, B::AbstractMatrix{CT}) where {CT}
+function _quat_assemble!(M::AbstractMatrix, A::AbstractMatrix, B::AbstractMatrix)
     p, q = size(A)
-    M = zeros(CT, 2p, 2q)
     for k in 1:q, i in 1:p
         M[2i - 1, 2k - 1] = A[i, k]
         M[2i - 1, 2k] = B[i, k]
@@ -278,11 +277,17 @@ function _quat_assemble(A::AbstractMatrix{CT}, B::AbstractMatrix{CT}) where {CT}
     return M
 end
 
-# inverse of `_quat_assemble` (with symmetrization = structure projection)
-function _quat_extract(M::AbstractMatrix)
-    p, q = size(M, 1) ÷ 2, size(M, 2) ÷ 2
-    A = [(M[2i - 1, 2k - 1] + conj(M[2i, 2k])) / 2 for i in 1:p, k in 1:q]
-    B = [(M[2i - 1, 2k] - conj(M[2i, 2k - 1])) / 2 for i in 1:p, k in 1:q]
+_quat_assemble(A::AbstractMatrix{CT}, B::AbstractMatrix{CT}) where {CT} =
+    _quat_assemble!(zeros(CT, 2 .* size(A)), A, B)
+
+# inverse of `_quat_assemble` (with symmetrization = structure projection),
+# the components scaled by `s`
+function _quat_extract!(A::AbstractMatrix, B::AbstractMatrix, M::AbstractMatrix, s = 1)
+    p, q = size(A)
+    for k in 1:q, i in 1:p
+        A[i, k] = s * ((M[2i - 1, 2k - 1] + conj(M[2i, 2k])) / 2)
+        B[i, k] = s * ((M[2i - 1, 2k] - conj(M[2i, 2k - 1])) / 2)
+    end
     return A, B
 end
 
