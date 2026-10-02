@@ -173,6 +173,10 @@ function Wannier.standard_setting(
     )
 end
 
+Wannier.standard_setting(crystal::Crystal; kwargs...) = Wannier.standard_setting(
+    crystal.lattice, crystal.atom_positions, crystal.atom_labels; kwargs...
+)
+
 Wannier.standard_setting(win::AbstractDict; kwargs...) = Wannier.standard_setting(
     win["unit_cell_cart"], last.(win["atoms_frac"]), first.(win["atoms_frac"]); kwargs...
 )

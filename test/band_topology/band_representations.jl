@@ -37,6 +37,10 @@ end
         )
         @test shifted.atom_wyckoff == ["8a", "8a"]
     end
+
+    from_crystal = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
+    @test from_crystal.transformation == P && from_crystal.origin_shift == p
+    @test from_crystal.atom_wyckoff == setting.atom_wyckoff
 end
 
 @testitem "maximal_kpoint_irreps: Si valence bands and trial orbitals" setup = [BandRepresentationSi] begin
