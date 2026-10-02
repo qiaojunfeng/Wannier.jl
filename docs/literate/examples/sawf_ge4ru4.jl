@@ -56,12 +56,12 @@ model = Wannier.Model(sm)
 
 #=
 [`wannier_orbits`](@ref) groups the 40 Wannier functions into the orbits of
-the symmetry group: Ge s (4), Ge p (12), Ru s (4), Ru d(E) (8), Ru d(T) (12).
+the symmetry group: Ge s (4), Ge p (12), Ru s (4), Ru d(eg) (8), Ru d(t2g) (12).
 Members of one orbit are related by symmetry, so in a symmetry-adapted gauge
 they must have identical spreads and symmetry-related centers.
 =#
 orbits = wannier_orbits(sm.constraint.wannier_symmetry)
-orbit_labels = ["Ge s", "Ge p", "Ru s", "Ru d(E)", "Ru d(T)"]
+orbit_labels = ["Ge s", "Ge p", "Ru s", "Ru d(eg)", "Ru d(t2g)"]
 [label => orbit for (label, orbit) in zip(orbit_labels, orbits)]
 
 # The constraint is feasible everywhere: every irrep of the frozen space fits
@@ -194,7 +194,7 @@ applies every symmetry operation to every Wannier center and measures the
 distance to the center of the partner function the operation maps it to,
 modulo lattice translations. This is the geometric test of the paper's
 center tables; it is defined for the 32 functions on which every operation
-acts as a permutation (the Ru d(E) sector mixes its members and is marked
+acts as a permutation (the Ru d(eg) sector mixes its members and is marked
 `NaN`).
 =#
 geometry = readdlm(joinpath(reference_dir, "table_center_geometry.csv"), ','; skipstart = 1)

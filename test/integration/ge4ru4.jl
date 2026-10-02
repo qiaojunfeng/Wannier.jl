@@ -93,13 +93,14 @@ end
     @test isapprox(maximum(spread_range(spreads.mlwf_converged, o) for o in orbits), converged[2, 6]; rtol = 1.0e-6)
 
     # centers: geometric covariance test of the 32 permutation-related functions
+    # sector keys of the reference CSVs; d(E), d(T) are the Ru d(eg), d(t2g) orbits
     labels = ["Ge s", "Ge p", "Ru s", "Ru d(E)", "Ru d(T)"]
     lattice = real_lattice(model)
     ws = sm.constraint.wannier_symmetry
     for key in (:sawf_schur, :mlwf, :sawf_reference, :sawf_factorized)
         method = String(key)
         residual = center_covariance_residual(getproperty(spreads, key).r, ws, lattice)
-        @test count(isnan, residual) == 8                       # the mixed Ru d(E) sector
+        @test count(isnan, residual) == 8                       # the mixed Ru d(eg) sector
         @test all(isnan, residual[orbits[4]])
         for (label, orbit) in zip(labels, orbits)
             label == "Ru d(E)" && continue
