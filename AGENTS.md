@@ -88,6 +88,16 @@ package's only solver hierarchy.
 - `up` / `dn` / `updn` — spin-up channel, spin-down channel, and the
   cross-channel ↑↓ quantity (`overlaps_updn`, `omega_updn`)
 - `symop` — one Seitz symmetry operation `{W|v}` (`WannierIO.SymOp`)
+- element / label / species — the three words of atom identity, as fixed
+  in the "Naming" section of CrystalBase's AGENTS.md. The **element** is
+  stored as its atomic number (`atom_numbers`) and written as its symbol
+  (`atom_symbols`: `"Fe"`); "symbol" applied to an atom means only that.
+  A **label** is the per-site string (`Fe1`, `X1`); per-site data is always
+  `atom_labels` (`labels` locally), in `Crystal` and `StandardSetting`
+  alike. A **species** is one distinct label as a member of the set of
+  them (`unique_species`); use it only at that level, for indices, counts
+  and keys (the `orbitals` preferences are keyed per species). `name`
+  never refers to atoms
 - `L` (and `L_bi`, `L_h`, ...) — an expansion matrix 𝓛_g(k) ≡ D̃(g⁻¹, k)
   (SM Eq. (momentum_transport), `_expansion_matrix`), the n_wann × n_wann
   matrix with `U(gk) = 𝒦_g[U(k) · 𝓛_g(k)]`. `A` is never an expansion

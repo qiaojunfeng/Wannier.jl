@@ -21,7 +21,7 @@
     irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
     # an orbital set by species, e.g. "Ge s,pz,px,py + Ru dx2-y2,dxy"
     const HARMONICS = (("s",), ("pz", "px", "py"), ("dz2", "dxz", "dyz", "dx2-y2", "dxy"))
-    species_of(center) = setting.atom_species[argmin([norm((center - x) .- round.(center - x)) for x in setting.atom_positions])]
+    species_of(center) = setting.atom_labels[argmin([norm((center - x) .- round.(center - x)) for x in setting.atom_positions])]
     function describe(projections)
         orbitals = Dict{String, Vector{String}}()
         for p in projections

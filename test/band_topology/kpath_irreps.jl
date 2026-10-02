@@ -93,7 +93,7 @@ end
     # Fd-3m without the d-glide translations
     other = StandardSetting(
         225, "Fm-3m", setting.transformation, setting.origin_shift, setting.lattice,
-        setting.atom_positions, setting.atom_species, setting.atom_wyckoff, setting.symprec,
+        setting.atom_positions, setting.atom_labels, setting.atom_wyckoff, setting.symprec,
     )
     @test_throws ArgumentError kpath_irreps(tb, other, kpath)
 end

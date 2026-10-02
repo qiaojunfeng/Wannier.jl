@@ -314,9 +314,9 @@ end
         sc = sm.constraint
         isym = data.isym
         c = model.crystal
-        species = iszero(λ_v) ? fill("X", 2) : c.atom_labels
+        labels = iszero(λ_v) ? fill("X", 2) : c.atom_labels
         # the constraint group, not the crystal's, fixes the setting
-        setting = standard_setting(c.lattice, c.atom_positions, species; symops = isym.symops)
+        setting = standard_setting(c.lattice, c.atom_positions, labels; symops = isym.symops)
         eig = reduce(hcat, [model.eigenvalues[:, sc.kpoint_stars.ibz2fbz[i]] for i in 1:Wannier.n_kpoints(sc)])
         irreps = maximal_kpoint_irreps(isym, eig, setting)
         # a 2D model: the kz = π maximal kpoints are not on the N×N×1 mesh

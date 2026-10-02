@@ -33,11 +33,11 @@ function _user_operations(sg, P, p)
     return ops
 end
 
-function _check_atoms(ops, positions, species; atol)
+function _check_atoms(ops, positions, labels; atol)
     for (W, v) in ops, (i, x) in enumerate(positions)
         image = W * x + v
-        any(j -> species[j] == species[i] && _isint(image - positions[j]; atol), eachindex(positions)) ||
-            error("symmetry operation (W = $W, v = $v) maps atom $i onto no atom of the same species: the standard setting does not describe the crystal")
+        any(j -> labels[j] == labels[i] && _isint(image - positions[j]; atol), eachindex(positions)) ||
+            error("symmetry operation (W = $W, v = $v) maps atom $i onto no atom with the same label: the standard setting does not describe the crystal")
     end
     return nothing
 end
@@ -112,12 +112,12 @@ end
 const _MARKER_POINT = V3(0.1123, 0.2711, 0.3917)
 
 function Wannier.standard_setting(
-        lattice::AbstractMatrix, positions::AbstractVector, species::AbstractVector;
+        lattice::AbstractMatrix, positions::AbstractVector, atom_labels::AbstractVector;
         symprec::Real = 1.0e-5, symops = nothing,
     )
     A = M3(lattice)
     xs = [V3(x) for x in positions]
-    names = string.(species)
+    labels = string.(atom_labels)
     # a constraint group smaller than the crystal's (e.g. the operations of a
     # `.isym` built for a subgroup): the orbit of a generic point under it
     # breaks every other operation, so spglib standardizes that group
@@ -130,7 +130,7 @@ function Wannier.standard_setting(
         end
     end
     cell = Spglib.Cell(
-        Matrix(A), [Vector(x) for x in vcat(xs, marker)], vcat(names, fill("constraint group marker", length(marker))),
+        Matrix(A), [Vector(x) for x in vcat(xs, marker)], vcat(labels, fill("constraint group marker", length(marker))),
     )
     dataset = get_dataset(cell, symprec)
     sgnum = dataset.spacegroup_number
@@ -143,7 +143,7 @@ function Wannier.standard_setting(
 
     sg = _spacegroup(sgnum)
     atol = max(1.0e-4, 10 * symprec)
-    _check_atoms(_user_operations(sg, P, p), xs, names; atol)
+    _check_atoms(_user_operations(sg, P, p), xs, labels; atol)
 
     # canonical setting: atoms on the lowest Wyckoff letters
     wps = wyckoffs(sgnum, Val(3))
@@ -165,11 +165,11 @@ function Wannier.standard_setting(
         P, p = best
     end
     p = V3(mod.(p .+ 1.0e-10, 1) .- 1.0e-10)
-    _check_atoms(_user_operations(sg, P, p), xs, names; atol)
+    _check_atoms(_user_operations(sg, P, p), xs, labels; atol)
     wyckoff = [_wyckoff_label(_wyckoff_position(sg, wps, orbits, P * x + p)) for x in xs]
     return StandardSetting(
         sgnum, dataset.international_symbol, P, p, A, [Wannier.Vec3{Float64}(x) for x in xs],
-        names, wyckoff, Float64(symprec),
+        labels, wyckoff, Float64(symprec),
     )
 end
 

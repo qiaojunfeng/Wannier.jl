@@ -268,11 +268,11 @@ function _orbital_preferences(orbitals::AbstractDict, setting::StandardSetting)
     preferences = Dict{String, Vector{Int}}()
     for (key, ls) in orbitals
         key = string(key)
-        if !(key in setting.atom_species)
+        if !(key in setting.atom_labels)
             key in wyckoffs_sg || throw(
-                ArgumentError("orbitals: $key is neither an atom species ($(join(unique(setting.atom_species), ", "))) nor a Wyckoff position of space group $(setting.spacegroup_number)")
+                ArgumentError("orbitals: $key is neither an atom species ($(join(unique(setting.atom_labels), ", "))) nor a Wyckoff position of space group $(setting.spacegroup_number)")
             )
-            occupants = unique(setting.atom_species[setting.atom_wyckoff .== key])
+            occupants = unique(setting.atom_labels[setting.atom_wyckoff .== key])
             isempty(occupants) || throw(
                 ArgumentError("orbitals: Wyckoff position $key is occupied by $(join(occupants, ", ")); key its orbitals by species")
             )
@@ -293,11 +293,11 @@ that applies to it (the species of the atoms on it, else the Wyckoff label).
 function _term_sites(sg, wp, setting::StandardSetting, wyckoff)
     if iszero(parent(wp).free)
         i = findfirst(==(wyckoff), setting.atom_wyckoff)
-        return [(V3(parent(wp).cnst), isnothing(i) ? wyckoff : setting.atom_species[i])]
+        return [(V3(parent(wp).cnst), isnothing(i) ? wyckoff : setting.atom_labels[i])]
     end
     # with free parameters, the orbits of the atoms on this Wyckoff position
     atoms = _atom_orbit_representatives(sg, wp, setting, wyckoff)
-    isempty(atoms) || return [(r, setting.atom_species[i]) for (r, i) in atoms]
+    isempty(atoms) || return [(r, setting.atom_labels[i]) for (r, i) in atoms]
     @warn "Wyckoff position $wyckoff has free parameters and no atoms; they are set to zero, move the centers to the physical sites"
     return [(V3(parent(wp).cnst), wyckoff)]
 end

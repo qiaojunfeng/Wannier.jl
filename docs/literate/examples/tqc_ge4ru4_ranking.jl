@@ -95,7 +95,7 @@ perpendicular to it): s → A₁, p → A₁ + ¹E²E (``p_z`` and ``p_x, p_y``
 with the local z along the axis), d → A₁ + 2 ¹E²E (``d_{z^2}``, and the
 pairs ``d_{xz}, d_{yz}`` and ``d_{x^2-y^2}, d_{xy}``):
 =#
-Ru = findfirst(==("Ru"), setting.atom_species)
+Ru = findfirst(==("Ru"), setting.atom_labels)
 decompose_site_orbitals(setting, Ru, 2)
 
 #=
@@ -111,7 +111,7 @@ length(options)
 const HARMONICS = (("s",), ("pz", "px", "py"), ("dz2", "dxz", "dyz", "dx2-y2", "dxy"))
 function species_of(center)
     distances = [norm((center - x) .- round.(center - x)) for x in setting.atom_positions]
-    return setting.atom_species[argmin(distances)]
+    return setting.atom_labels[argmin(distances)]
 end
 function describe(projections)
     orbitals = Dict{String, Vector{String}}()

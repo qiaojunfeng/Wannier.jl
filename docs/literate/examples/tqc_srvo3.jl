@@ -81,8 +81,8 @@ site (``m\bar 3m``) the d shell splits into ``E_g + T_{2g}``: ``d_{z^2},
 d_{x^2-y^2}`` point at the O neighbors, ``d_{xz}, d_{yz}, d_{xy}`` between
 them.
 =#
-V = findfirst(==("V"), setting.atom_species)
-O = findfirst(==("O"), setting.atom_species)
+V = findfirst(==("V"), setting.atom_labels)
+O = findfirst(==("O"), setting.atom_labels)
 decompose_site_orbitals(setting, V, 2)
 
 # The O site (`3c`, ``4/mmm``) has a lower symmetry, with its fourfold axis
@@ -171,7 +171,7 @@ change, while Γ, which is invariant under the origin shift, keeps
 =#
 v_origin = StandardSetting(
     setting.spacegroup_number, setting.international_symbol, setting.transformation,
-    zero(setting.origin_shift), setting.lattice, setting.atom_positions, setting.atom_species,
+    zero(setting.origin_shift), setting.lattice, setting.atom_positions, setting.atom_labels,
     ["1a", "1b", "3d", "3d", "3d"], setting.symprec,
 )
 bands_v_origin = maximal_kpoint_irreps(read_isym(prefix(6, "t2g") * ".isym"), read_eig(prefix(6, "t2g") * ".ieig"), v_origin)

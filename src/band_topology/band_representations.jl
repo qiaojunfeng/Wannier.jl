@@ -62,8 +62,8 @@ struct StandardSetting
     """the user's atom positions (fractional)"""
     atom_positions::Vector{Vec3{Float64}}
 
-    """the user's atom species"""
-    atom_species::Vector{String}
+    """the user's atom labels, one per atom, as in `Crystal`"""
+    atom_labels::Vector{String}
 
     """the Wyckoff position of every atom in the standard setting, e.g.
     `"8a"`"""
@@ -80,8 +80,8 @@ function Base.show(io::IO, ::MIME"text/plain", s::StandardSetting)
         @printf(io, "    P[%d,:] = %8.4f %8.4f %8.4f    p[%d] = %8.4f\n", i, s.transformation[i, :]..., i, s.origin_shift[i])
     end
     print(io, "  atoms:")
-    for (species, x, w) in zip(s.atom_species, s.atom_positions, s.atom_wyckoff)
-        @printf(io, "\n    %-4s %8.5f %8.5f %8.5f  %s", species, x..., w)
+    for (label, x, w) in zip(s.atom_labels, s.atom_positions, s.atom_wyckoff)
+        @printf(io, "\n    %-4s %8.5f %8.5f %8.5f  %s", label, x..., w)
     end
     return nothing
 end
@@ -386,16 +386,17 @@ function Base.show(io::IO, ::MIME"text/plain", d::SiteOrbitalDecomposition)
 end
 
 """
-    standard_setting(lattice, positions, species; symprec = 1e-5, symops = nothing) -> StandardSetting
+    standard_setting(lattice, positions, atom_labels; symprec = 1e-5, symops = nothing) -> StandardSetting
     standard_setting(crystal::Crystal; symprec = 1e-5, symops = nothing)
 
 Find the space group of the crystal and the transformation of the user's
 cell to the standard setting of the Bilbao Crystallographic Server (the ITA
 conventional setting, origin choice 2), in which Wyckoff letters and irrep
 labels are defined. `lattice` has the lattice vectors as columns, `positions`
-are fractional, and atoms are told apart by `species` (for a `crystal`, by
-its `atom_labels`, so `Fe1`/`Fe2` count as distinct). From a `.win` file,
-pass `Crystal(win["unit_cell_cart"], win["atoms_frac"])`.
+are fractional, and atoms are told apart by `atom_labels` (so `Fe1`/`Fe2`
+count as distinct; any strings work, e.g. `"X"` for every site of a model).
+A `crystal` passes its own `atom_labels`; from a `.win` file, pass
+`Crystal(win["unit_cell_cart"], win["atoms_frac"])`.
 
 `symops` restricts the group to a subgroup of the crystal's, e.g. the
 operations of a `.isym` file built for a constraint group smaller than the
@@ -405,7 +406,7 @@ Two settings related by an element of the Euclidean normalizer of the space
 group are equally standard but label Wyckoff positions and irreps
 differently; among them the setting putting the atoms on the lowest Wyckoff
 letters is returned (ties keep spglib's setting). Every operation of the space
-group is checked to map the atoms onto atoms of the same species.
+group is checked to map every atom onto an atom with the same label.
 
 Requires `using Crystalline, Spglib` (package extension).
 """
@@ -663,8 +664,8 @@ their orbitals, then by the choices of the earlier terms; the first is
 [`suggest_projections`](@ref). Each is checked by induction at the maximal
 kpoints.
 
-`orbitals` maps an atom species, or the Wyckoff label of a position that no
-atom occupies, to its allowed angular momenta (`0 ≤ l ≤ 3`, so f orbitals
+`orbitals` maps an atom species (a label in `setting.atom_labels`), or the
+Wyckoff label of a position that no atom occupies, to its allowed angular momenta (`0 ≤ l ≤ 3`, so f orbitals
 must be asked for), e.g. `Dict("Ru" => [2], "Ge" => [0, 1])`; sites without
 an entry allow s, p and d. Throws an `ArgumentError` for an unknown key, or
 when the allowed orbitals cannot realize a term. At most `max_options` sets
