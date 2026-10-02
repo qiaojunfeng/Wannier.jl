@@ -110,12 +110,15 @@ end
     shown = sprint(show, MIME"text/plain"(), sc)
     lines = split(shown, '\n')
     @test lines[1] == "SymmetryConstraint{Float64}: 16 bands → 8 WFs, 29 of 512 kpoints in the IBZ (8 × 8 × 8), 8 b-vectors"
-    # the nested Wannier symmetry, as it displays on its own
+    # the nested stencil and Wannier symmetry, as they display on their own
+    @test occursin("\n" * sprint(Wannier.show_nested, sc.neighbor_stars.kstencil) * "\n", shown)
     @test occursin("\n" * sprint(Wannier.show_nested, sc.wannier_symmetry) * "\n", shown)
 
     # one row per IBZ kpoint, whose star sizes add up to the full mesh
     i_header = findfirst(==("  IBZ kpoints:"), lines)
-    rows = lines[(i_header + 2):(end - 1)]
+    # followed by the stencil the neighbor stars apply to the full mesh
+    i_stencil = findfirst(startswith("  KSpaceStencil"), lines)
+    rows = lines[(i_header + 2):(i_stencil - 1)]
     @test length(rows) == Wannier.n_kpoints(sc)
     @test occursin("masked", lines[i_header + 1])
     @test sum(row -> parse(Int, split(row)[5]), rows) == Wannier.n_kpoints_fbz(sc)

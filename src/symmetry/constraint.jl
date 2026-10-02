@@ -311,9 +311,11 @@ function Base.show(io::IO, sc::SymmetryConstraint)
 end
 
 # The sections of `sc`'s display below its summary line, shared with the
-# display of a `SymmetricModel`: the Wannier symmetry, one row per IBZ kpoint
-# (its star size, little-group order and, if any, the number of bands the
-# projector masks because the window cuts their multiplet), and the projector.
+# display of a `SymmetricModel`, in the order of `sc`'s fields: the Wannier
+# symmetry, one row per IBZ kpoint (its star size, little-group order and, if
+# any, the number of bands the projector masks because the window cuts their
+# multiplet), the full-mesh k-space stencil of the neighbor stars, and the
+# projector.
 function _show_constraint_body(io::IO, sc::SymmetryConstraint)
     stars, projector = sc.kpoint_stars, sc.projector
     show_nested(io, sc.wannier_symmetry)
@@ -336,6 +338,8 @@ function _show_constraint_body(io::IO, sc::SymmetryConstraint)
     get(io, :limit, false) && (table = truncate_table_rows(table))
     println(io, "  IBZ kpoints:")
     println(io, rstrip(table))
+    show_nested(io, sc.neighbor_stars.kstencil)
+    println(io)
 
     n_iterations = projector.iterations
     print(

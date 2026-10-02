@@ -315,8 +315,6 @@ function Base.show(io::IO, ::MIME"text/plain", sm::SymmetricModel{T}) where {T}
     )
     show_nested(io, sm.crystal)
     println(io)
-    show_nested(io, sm.constraint.neighbor_stars.kstencil)
-    println(io)
     _show_constraint_body(io, sm.constraint)
     return nothing
 end
