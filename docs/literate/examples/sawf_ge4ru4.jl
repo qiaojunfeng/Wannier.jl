@@ -22,11 +22,11 @@ in spread and in position?
 
 We will
 
-1. read the IBZ files and look at the symmetry orbits of the
+1. read the IBZ files and look at the symmetry sectors of the
    Wannier functions
 2. load the shipped gauges of the four localization paths (or re-optimize)
 3. compare spreads, real parameter counts and symmetry residuals
-4. test the spread and center uniformity within each orbit
+4. test the spread and center uniformity within each sector
 5. draw the convergence traces
 =#
 
@@ -43,7 +43,7 @@ gauges_dir = dataset"Ge4Ru4/gauges"
 readdir(dataset"Ge4Ru4")
 
 #=
-## The IBZ files and their symmetry orbits
+## The IBZ files and their symmetry sectors
 
 The dataset ships only the IBZ files (`.iamn`, `.immn`, `.ieig`, `.isym`), no
 full-mesh ones: everything is reconstructed from the 11 irreducible k-points.
@@ -55,14 +55,21 @@ sm = read_w90_ibz(prefix)
 model = Wannier.Model(sm)
 
 #=
-[`wannier_orbits`](@ref) groups the 40 Wannier functions into the orbits of
-the symmetry group: Ge s (4), Ge p (12), Ru s (4), Ru d(eg) (8), Ru d(t2g) (12).
-Members of one orbit are related by symmetry, so in a symmetry-adapted gauge
-they must have identical spreads and symmetry-related centers.
+[`symmetry_sectors`](@ref) groups the 40 Wannier functions into the sets that
+no symmetry operation couples to each other: Ge s (4), Ge p (12), Ru s (4),
+Ru d(eg) (8), Ru d(t2g) (12). The Ru d shell, projected along the cubic axes,
+splits into the cubic ``e_g`` and ``t_{2g}`` harmonics, which the point group
+`23` does not mix. These are not the site irreps of Ru: the site group `3`
+gives ``d = A_1 + 2\,{}^1E{}^2E``, with ``t_{2g} → A_1 ⊕ {}^1E{}^2E``, so the
+partition depends on the projection basis (see the docstring). Here every
+operation permutes the functions of each sector, except on Ru d(eg), where it
+mixes the two functions on one site irreducibly. Either way, a
+symmetry-adapted gauge must give the members of one sector identical spreads,
+and the permuted ones symmetry-related centers.
 =#
-orbits = wannier_orbits(sm.constraint.wannier_symmetry)
-orbit_labels = ["Ge s", "Ge p", "Ru s", "Ru d(eg)", "Ru d(t2g)"]
-[label => orbit for (label, orbit) in zip(orbit_labels, orbits)]
+sectors = symmetry_sectors(sm.constraint.wannier_symmetry)
+sector_labels = ["Ge s", "Ge p", "Ru s", "Ru d(eg)", "Ru d(t2g)"]
+[label => sector for (label, sector) in zip(sector_labels, sectors)]
 
 # The constraint is feasible everywhere: every irrep of the frozen space fits
 # into the target representation, which fits into the band space.
@@ -155,7 +162,7 @@ end
 
 Unlike graphene, where the unconstrained optimum happened to be nearly
 symmetric, the ordinary MLWF gauge of Ge₄Ru₄ is far from covariant: 40
-functions in five orbits leave the optimizer many symmetry-breaking
+functions in five sectors leave the optimizer many symmetry-breaking
 directions, and after 100 iterations it has used them. Both residuals of
 [`symmetry_residual`](@ref) are O(0.1). The SAWF gauges are covariant to
 the noise of the representation matrices, and their full mesh is exactly the
@@ -170,21 +177,21 @@ map(
 )
 
 #=
-## Uniformity within each orbit
+## Uniformity within each sector
 
-If the gauge is symmetry-adapted, all members of an orbit have the same
-spread. The range of spreads within an orbit is therefore a direct measure of
+If the gauge is symmetry-adapted, all members of a sector have the same
+spread. The range of spreads within a sector is therefore a direct measure of
 symmetry breaking. The MLWF spreads differ by up to ``4 \times 10^{-3}``
-Å² within an orbit; the SAWF spreads by ``10^{-9}`` to ``10^{-7}`` Å², the
+Å² within a sector; the SAWF spreads by ``10^{-9}`` to ``10^{-7}`` Å², the
 noise floor of the representation data.
 =#
 uniformity = readdlm(joinpath(reference_dir, "table_uniformity.csv"), ','; skipstart = 1)
-spread_range(s, orbit) = maximum(s.ω[orbit]) - minimum(s.ω[orbit])
+spread_range(s, sector) = maximum(s.ω[sector]) - minimum(s.ω[sector])
 @printf("%-8s %-4s %14s %14s %14s\n", "sector", "size", "Δω MLWF", "Δω SAWF Schur", "reference")
-for (i, (label, orbit)) in enumerate(zip(orbit_labels, orbits))
+for (i, (label, sector)) in enumerate(zip(sector_labels, sectors))
     @printf(
-        "%-8s %-4d %14.3e %14.3e %14.3e\n", label, length(orbit),
-        spread_range(spreads.mlwf, orbit), spread_range(spreads.sawf_schur, orbit), uniformity[i, 6]
+        "%-8s %-4d %14.3e %14.3e %14.3e\n", label, length(sector),
+        spread_range(spreads.mlwf, sector), spread_range(spreads.sawf_schur, sector), uniformity[i, 6]
     )
 end
 
@@ -201,12 +208,12 @@ geometry = readdlm(joinpath(reference_dir, "table_center_geometry.csv"), ','; sk
 lattice = real_lattice(model)
 center_residuals = map(s -> center_covariance_residual(s.r, sm.constraint.wannier_symmetry, lattice), spreads)
 @printf("%-8s %14s %14s %14s\n", "sector", "Δr MLWF (Å)", "Δr SAWF (Å)", "reference SAWF")
-for (label, orbit) in zip(orbit_labels, orbits)
-    any(isnan, center_residuals.sawf_schur[orbit]) && continue
+for (label, sector) in zip(sector_labels, sectors)
+    any(isnan, center_residuals.sawf_schur[sector]) && continue
     row = findfirst(i -> geometry[i, 1] == "sawf_schur" && geometry[i, 2] == label, axes(geometry, 1))
     @printf(
         "%-8s %14.3e %14.3e %14.3e\n", label,
-        maximum(center_residuals.mlwf[orbit]), maximum(center_residuals.sawf_schur[orbit]), geometry[row, 5]
+        maximum(center_residuals.mlwf[sector]), maximum(center_residuals.sawf_schur[sector]), geometry[row, 5]
     )
 end
 
@@ -215,15 +222,15 @@ end
 
 Run to a gradient tolerance of ``10^{-7}``, the SAWF spread ends
 ``7 \times 10^{-4}`` Å² above the MLWF one: the symmetry constraint costs
-almost nothing in localization, while the orbit spread mismatch stays at
+almost nothing in localization, while the sector spread mismatch stays at
 ``3 \times 10^{-7}`` Å² against ``7 \times 10^{-3}`` Å² for the MLWF.
 =#
 converged = readdlm(joinpath(reference_dir, "table_converged.csv"), ','; skipstart = 1)
 for (key, row) in ((:sawf_schur_converged, 1), (:mlwf_converged, 2))
     s = getproperty(spreads, key)
     @printf(
-        "%-22s Ω = %.9f Å² (reference %.9f)   max orbit Δω = %.3e (reference %.3e)\n",
-        key, s.Ω, converged[row, 2], maximum(spread_range(s, o) for o in orbits), converged[row, 6]
+        "%-22s Ω = %.9f Å² (reference %.9f)   max sector Δω = %.3e (reference %.3e)\n",
+        key, s.Ω, converged[row, 2], maximum(spread_range(s, o) for o in sectors), converged[row, 6]
     )
 end
 
@@ -260,6 +267,6 @@ fig
   iterations, with 285 582, 49 188, 49 188 and 11 905 real parameters.
 - Only the SAWF gauges make symmetry-related Wannier functions identical:
   spread ranges of ``10^{-9}`` Å² and center mismatches of ``10^{-7}`` Å
-  within each orbit, against ``10^{-3}`` Å² and ``10^{-2}`` Å for the MLWF.
+  within each sector, against ``10^{-3}`` Å² and ``10^{-2}`` Å for the MLWF.
 - Converged, the constraint costs ``7 \times 10^{-4}`` Å² of spread.
 =#

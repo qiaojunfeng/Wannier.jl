@@ -3,7 +3,7 @@
     # the tutorial docs/literate/examples/sawf_ge4ru4.jl shows the same
     # quantities with prose. Both must agree with reference/ in the artifact.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
-    export sm, model, gauges, spreads, orbits, reference_dir, benchmark, uniformity, geometry, converged
+    export sm, model, gauges, spreads, sectors, reference_dir, benchmark, uniformity, geometry, converged
 
     prefix = dataset"Ge4Ru4/Ge4Ru4"
     reference_dir = dataset"Ge4Ru4/reference"
@@ -11,7 +11,7 @@
 
     sm = read_w90_ibz(prefix)
     model = Wannier.Model(sm)
-    orbits = wannier_orbits(sm.constraint.wannier_symmetry)
+    sectors = symmetry_sectors(sm.constraint.wannier_symmetry)
 
     read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
     expand(U_ibz) = reconstruct_gauges(U_ibz, sm.constraint)
@@ -29,18 +29,18 @@
     benchmark = table("table_benchmark.csv")          # method, omega, real_parameters, iterations
     uniformity = table("table_uniformity.csv")        # sector, members, size, schur_mean, factorized_delta, schur_delta, mlwf_delta
     geometry = table("table_center_geometry.csv")     # method, sector, nwann, noperations, max_center_mismatch
-    converged = table("table_converged.csv")          # method, omega, iterations, termination_reason, covariance, max_orbit_difference, transverse_force
+    converged = table("table_converged.csv")          # method, omega, iterations, termination_reason, covariance, max_sector_difference, transverse_force
 end
 
-@testitem "Ge4Ru4 SAWF: orbits and parameter counts" setup = [Ge4Ru4SAWF] begin
+@testitem "Ge4Ru4 SAWF: sectors and parameter counts" setup = [Ge4Ru4SAWF] begin
     @test n_bands(model) == 80 && n_wannier(model) == 40
     @test n_kpoints(model) == 64 && n_kpoints(sm) == 11
     @test length(sm.constraint.wannier_symmetry.symops) == 24
     @test isfeasible(feasibility_report(sm))
-    # the five target orbits of the paper, as listed in the reference table
-    @test length(orbits) == 5
-    @test [join(o, ';') for o in orbits] == String.(uniformity[:, 2])
-    @test length.(orbits) == Int.(uniformity[:, 3])
+    # the five target sectors of the paper, as listed in the reference table
+    @test length(sectors) == 5
+    @test [join(o, ';') for o in sectors] == String.(uniformity[:, 2])
+    @test length.(sectors) == Int.(uniformity[:, 3])
     # real parameter counts of the four benchmarked problems
     problems = (
         Problem(model, Variance()),
@@ -78,19 +78,19 @@ end
     )
 end
 
-@testitem "Ge4Ru4 SAWF: uniformity within symmetry orbits" setup = [Ge4Ru4SAWF] begin
-    spread_range(s, orbit) = maximum(s.ω[orbit]) - minimum(s.ω[orbit])
-    for (i, orbit) in enumerate(orbits)
-        @test isapprox(sum(spreads.sawf_schur.ω[orbit]) / length(orbit), uniformity[i, 4]; atol = 1.0e-9)
-        @test isapprox(spread_range(spreads.sawf_factorized, orbit), uniformity[i, 5]; atol = 1.0e-11)
-        @test isapprox(spread_range(spreads.sawf_schur, orbit), uniformity[i, 6]; atol = 1.0e-11)
-        @test isapprox(spread_range(spreads.mlwf, orbit), uniformity[i, 7]; atol = 1.0e-9)
+@testitem "Ge4Ru4 SAWF: uniformity within symmetry sectors" setup = [Ge4Ru4SAWF] begin
+    spread_range(s, sector) = maximum(s.ω[sector]) - minimum(s.ω[sector])
+    for (i, sector) in enumerate(sectors)
+        @test isapprox(sum(spreads.sawf_schur.ω[sector]) / length(sector), uniformity[i, 4]; atol = 1.0e-9)
+        @test isapprox(spread_range(spreads.sawf_factorized, sector), uniformity[i, 5]; atol = 1.0e-11)
+        @test isapprox(spread_range(spreads.sawf_schur, sector), uniformity[i, 6]; atol = 1.0e-11)
+        @test isapprox(spread_range(spreads.mlwf, sector), uniformity[i, 7]; atol = 1.0e-9)
         # symmetry-adapted: 1e-9..1e-7 Å²; ordinary MLWF: up to 4e-3 Å²
-        @test spread_range(spreads.sawf_schur, orbit) < 1.0e-6
+        @test spread_range(spreads.sawf_schur, sector) < 1.0e-6
     end
-    @test maximum(spread_range(spreads.mlwf, o) for o in orbits) > 1.0e-3
-    @test isapprox(maximum(spread_range(spreads.sawf_schur_converged, o) for o in orbits), converged[1, 6]; rtol = 1.0e-6)
-    @test isapprox(maximum(spread_range(spreads.mlwf_converged, o) for o in orbits), converged[2, 6]; rtol = 1.0e-6)
+    @test maximum(spread_range(spreads.mlwf, o) for o in sectors) > 1.0e-3
+    @test isapprox(maximum(spread_range(spreads.sawf_schur_converged, o) for o in sectors), converged[1, 6]; rtol = 1.0e-6)
+    @test isapprox(maximum(spread_range(spreads.mlwf_converged, o) for o in sectors), converged[2, 6]; rtol = 1.0e-6)
 
     # centers: geometric covariance test of the 32 permutation-related functions
     labels = ["Ge s", "Ge p", "Ru s", "Ru d(eg)", "Ru d(t2g)"]
@@ -100,12 +100,12 @@ end
         method = String(key)
         residual = center_covariance_residual(getproperty(spreads, key).r, ws, lattice)
         @test count(isnan, residual) == 8                       # the mixed Ru d(eg) sector
-        @test all(isnan, residual[orbits[4]])
-        for (label, orbit) in zip(labels, orbits)
+        @test all(isnan, residual[sectors[4]])
+        for (label, sector) in zip(labels, sectors)
             label == "Ru d(eg)" && continue
             row = findfirst(i -> geometry[i, 1] == method && geometry[i, 2] == label, axes(geometry, 1))
             # reference centers were written with 12 significant digits
-            @test isapprox(maximum(residual[orbit]), geometry[row, 5]; atol = 1.0e-11, rtol = 1.0e-4)
+            @test isapprox(maximum(residual[sector]), geometry[row, 5]; atol = 1.0e-11, rtol = 1.0e-4)
         end
         all_row = findfirst(i -> geometry[i, 1] == method && geometry[i, 2] == "all permutation sectors", axes(geometry, 1))
         @test isapprox(maximum(filter(!isnan, residual)), geometry[all_row, 5]; atol = 1.0e-11, rtol = 1.0e-4)

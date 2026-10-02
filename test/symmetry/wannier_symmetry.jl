@@ -66,7 +66,7 @@ end
     @test repr(symmetry) == "WannierSymmetry(96 symops, 8 WFs)"
 end
 
-@testitem "wannier_orbits and center_covariance_residual" begin
+@testitem "symmetry_sectors and center_covariance_residual" begin
     using Wannier.AnalyticModels
     using LinearAlgebra
 
@@ -74,10 +74,10 @@ end
     model = Wannier.Model(sm)
     sc = sm.constraint
     ws = sc.wannier_symmetry
-    orbits = wannier_orbits(ws)
-    @test sort!(reduce(vcat, orbits)) == 1:n_wannier(ws)
-    @test all(issorted, orbits) && issorted(first.(orbits))
-    @test length(orbits) >= 1
+    sectors = symmetry_sectors(ws)
+    @test sort!(reduce(vcat, sectors)) == 1:n_wannier(ws)
+    @test all(issorted, sectors) && issorted(first.(sectors))
+    @test length(sectors) >= 1
 
     # centers of a covariant gauge sit on symmetry-related positions
     U_fbz = Wannier.reconstruct_gauges(localize(sm; max_iter = 300, g_tol = 1.0e-9, show_every = 0), sc)

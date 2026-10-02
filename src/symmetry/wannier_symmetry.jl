@@ -1,4 +1,4 @@
-export WannierSymmetry, wannier_orbits, center_covariance_residual
+export WannierSymmetry, symmetry_sectors, center_covariance_residual
 
 # Symmetry of the Wannier basis: the operations, the orbital representations
 # D(ĝ) and the orbital translations of the target centers, independent of any
@@ -201,16 +201,52 @@ function Base.show(io::IO, symmetry::WannierSymmetry)
 end
 
 """
-    wannier_orbits(symmetry::WannierSymmetry; atol = 1e-6) -> Vector{Vector{Int}}
+    symmetry_sectors(symmetry::WannierSymmetry; atol = 1e-6) -> Vector{Vector{Int}}
 
-Partition of the Wannier functions into orbits of the symmetry group: two
-functions belong to one orbit when some operation's orbital representation
-`D` couples them (`|D[m, n]| > atol`). Orbits are sorted by their smallest
-member. Members of one orbit share every symmetry-invariant property of a
-covariant gauge, such as the spread, so the spread range within an orbit
-measures how far a gauge is from symmetry-adapted.
+Partition the Wannier functions into symmetry sectors. A symmetry sector is a
+minimal set of Wannier functions that no operation couples to the others: `m`
+and `n` share a sector when `|D[m, n]| > atol` for the orbital representation
+`D` of some operation, and sectors are the connected components of that
+relation. Every `D(g)` is then block diagonal over the sectors, so each sector
+spans an invariant subspace of the target representation. Sectors are sorted
+by their smallest member.
+
+# The partition depends on the trial-orbital basis
+
+The sectors are read off the sparsity pattern of `D` in the basis of the
+trial orbitals (the `.win` projections, or the `.isym` representation), not
+off the representation itself. Two consequences:
+- A sector need not be irreducible, and two sectors may carry the same irrep.
+- Another basis of the same orbitals, for example other local axes, can split
+  or merge sectors.
+
+Example: Ru on the `4a` sites (site symmetry `3`) of cubic Ge₄Ru₄ (`P2₁3`),
+with `Ru: d` projected along the cubic axes. The point group `23` never mixes
+the cubic ``e_g`` and ``t_{2g}`` harmonics, so the 20 Ru d functions form two
+sectors, ``d(e_g)`` (8) and ``d(t_{2g})`` (12). The site irreps are
+``e_g → {}^1E{}^2E`` and ``t_{2g} → A_1 ⊕ {}^1E{}^2E``
+([`decompose_site_orbitals`](@ref) gives ``d = A_1 + 2\\,{}^1E{}^2E``). The
+``t_{2g}`` sector is therefore reducible, yet one sector, because every
+operation permutes the cubic ``t_{2g}`` harmonics. With the local ``z`` axis
+along each site's threefold axis, and the local axes of the four sites related
+by symmetry, the same shell splits into three sectors instead: ``A_1`` (4) and
+two ``{}^1E{}^2E`` sectors (8 each).
+
+# What a sector guarantees
+
+In a covariant gauge, the members of a sector have equal spreads and
+symmetry-related centers when every `D(g)` acts on the sector as a
+permutation up to phases (a monomial action, as in the ``d(t_{2g})``
+sector above). When some `D(g)` mixes members, as on the ``d(e_g)`` sector,
+equal spreads also follow if the members on each site carry a single
+irreducible site corep, such as one ``{}^1E{}^2E`` pair. A sector whose mixing is reducible on one site,
+e.g. from local axes that are not adapted to the site symmetry, implies no
+equality of individual spreads. [`center_covariance_residual`](@ref) tests the
+centers only for the monomial members. To get sectors that follow the site
+irreps, take the trial orbitals from [`decompose_site_orbitals`](@ref) or
+[`suggest_projections`](@ref).
 """
-function wannier_orbits(symmetry::WannierSymmetry; atol::Real = 1.0e-6)
+function symmetry_sectors(symmetry::WannierSymmetry; atol::Real = 1.0e-6)
     n = n_wannier(symmetry)
     parent = collect(1:n)
     function root(i)
