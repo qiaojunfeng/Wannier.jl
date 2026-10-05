@@ -51,6 +51,17 @@ in the header comment of the owning file (e.g. "`ws.Mt` = M̃, the
 Wannier-gauge overlap of SM Eq. (S21) = what the user-facing docs call the
 projected overlap matrix"). Renames of public names require prior approval.
 
+Values carry notation; calls carry words. A result type is named after the
+function that returns it (`spread` → `Spread`, `symmetry_cost` →
+`SymmetryCost`, as `eigen` → `Eigen` in LinearAlgebra). A field or variable
+holding a quantity that has a standard symbol in a cited formula uses that
+symbol, under the anchor rule (`Spread.Ω`, `ΩI`, `ω`, as `SVD.U`, `S`); a
+quantity without one uses a word (`force`, `gain`, `step`). Every function
+name is ASCII and spells a symbol out (`omega_grad`, `omega_updn`), since
+call sites must be typed and grepped. So the Marzari-Vanderbilt spread is
+`spread` in the API and in prose, `Ω` as a value, and `omega` in a function
+name.
+
 Abstract types take the bare noun (`Objective`, `Layout`, `Solver`,
 `Observable`, `SmearingFunction`); the `Abstract` prefix is reserved for when
 a concrete type already owns that noun (`AbstractSpread` beside `Spread`),
