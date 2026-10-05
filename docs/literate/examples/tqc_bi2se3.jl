@@ -102,12 +102,10 @@ setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
 bands = maximal_kpoint_irreps(sm, setting)
 
 # The Se-``p`` target, Kramers pairs from the `.nnkp` spinor projections,
-# induces the same irreps as the bands at T, L and F, and differs at Γ only:
+# induces the same irreps as the bands at T, L and F, and differs at Γ only
+# ([`irreps_mismatch`](@ref) lists the kpoints where two irrep tables differ):
 target = maximal_kpoint_irreps(read_nnkp(prefix6 * ".nnkp").spinor_projections, setting)
-for (k, content) in zip(bands.klabels, bands.irreps)
-    other = target.irreps[findfirst(==(k), target.klabels)]
-    @printf("%-2s bands %-44s Se p %-44s %s\n", k, Wannier._irrep_string(content), Wannier._irrep_string(other), Dict(content) == Dict(other) ? "" : "differ")
-end
+irreps_mismatch(bands, target)
 
 # No combination of elementary band representations reproduces the band
 # irreps: the 18 bands are not a band representation, the strong

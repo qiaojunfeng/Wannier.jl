@@ -116,12 +116,9 @@ classify_band_topology(quartet)
 
 # The two four-dimensional targets differ from it at the maximal kpoints
 # where the feasibility test rejects them (Γ, A, M, L; the Cs pairs also at K
-# and H):
-function differing(bands, target)
-    induced = maximal_kpoint_irreps(read_nnkp(path(target) * ".nnkp").spinor_projections, setting)
-    return [k for (k, a) in zip(bands.klabels, bands.irreps) if Dict(a) != Dict(induced.irreps[findfirst(==(k), induced.klabels)])]
-end
-[target => differing(quartet, target) for target in ("frag_S_pz", "frag_Cs_spz")]
+# and H), as [`irreps_mismatch`](@ref) lists:
+induced(target) = maximal_kpoint_irreps(read_nnkp(path(target) * ".nnkp").spinor_projections, setting)
+[target => [m.klabel for m in irreps_mismatch(quartet, induced(target))] for target in ("frag_S_pz", "frag_Cs_spz")]
 
 #=
 ## An irrep-feasible composite that does not localize
@@ -184,7 +181,7 @@ end
 # the irreps of the 42 bands at every maximal kpoint, and the block
 # decomposes into elementary band representations.
 block = irreps("comp_AuS_dp")
-differing(block, "comp_AuS_dp")
+irreps_mismatch(block, induced("comp_AuS_dp"))
 
 #
 decompose_band_representation(block)

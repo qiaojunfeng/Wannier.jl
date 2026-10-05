@@ -62,6 +62,25 @@ end
     @test wyckoff_position(setting, x .+ 1.0e-3; atol = 1.0e-2) == "16c"
 end
 
+@testitem "irreps_mismatch: Si valence bands against the three targets" setup = [BandRepresentationSi] begin
+    bands = maximal_kpoint_irreps(isym, eigenvalues, setting)
+    target(name) = maximal_kpoint_irreps(target_projections(name), setting)
+    @test isempty(irreps_mismatch(bands, target("16c")))
+    @test [m.klabel for m in irreps_mismatch(bands, target("16d"))] == ["L"]   # L₃⁻ against L₃⁺
+    @test "Γ" in [m.klabel for m in irreps_mismatch(bands, target("8a"))]
+    # an odd mesh misses L (and X), so nothing tells 16d from the bands there
+    sm5 = read_w90_ibz(joinpath(root, "k5", "16d", "Si2"))
+    bands5 = maximal_kpoint_irreps(sm5, setting)
+    @test "L" in bands5.missing_klabels
+    @test isempty(irreps_mismatch(bands5, target("16d")))
+    # labels of another setting (the origin moved) are not comparable
+    shifted = standard_setting(
+        win["unit_cell_cart"], [x + [0.125, 0.3, -0.2] for x in last.(win["atoms_frac"])], first.(win["atoms_frac"])
+    )
+    @test shifted.origin_shift != setting.origin_shift
+    @test_throws ArgumentError irreps_mismatch(bands, maximal_kpoint_irreps(target_projections("16c"), shifted))
+end
+
 @testitem "maximal_kpoint_irreps: a SymmetricModel labels as its .isym" setup = [BandRepresentationSi] begin
     using Wannier.Datasets
     # spinless Si on a mesh with every maximal kpoint
@@ -299,7 +318,11 @@ end
     @test sort(bands.klabels) == sort(["Γ", "T", "L", "F"])
     # the Se p ⊗ ½ target differs from the bands at Γ only (the Fu–Kane parity pair)
     target = maximal_kpoint_irreps(read_nnkp(prefix * ".nnkp").spinor_projections, setting)
-    @test [k for (k, a) in zip(bands.klabels, bands.irreps) if Dict(a) != Dict(target.irreps[findfirst(==(k), target.klabels)])] == ["Γ"]
+    mismatches = irreps_mismatch(bands, target)
+    @test [m.klabel for m in mismatches] == ["Γ"]
+    @test only(mismatches) isa IrrepsMismatch && startswith(sprint(show, only(mismatches)), "Γ: ")
+    @test [m.klabel for m in irreps_mismatch(target, bands)] == ["Γ"]   # symmetric
+    @test isempty(irreps_mismatch(bands, bands))
     # no band representation at all: a strong topological insulator
     @test isempty(decompose_band_representation(bands))
     @test isempty(decompose_band_representation(bands; basis = :projections))
@@ -320,10 +343,7 @@ end
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     @test setting.spacegroup_number == 164
     irreps(target) = maximal_kpoint_irreps(read_isym(load(target) * ".isym"), read_eig(load(target) * ".ieig"), setting)
-    differs(bands, target) = [
-        k for (k, a) in zip(bands.klabels, bands.irreps)
-            if Dict(a) != Dict(target.irreps[findfirst(==(k), target.klabels)])
-    ]
+    differs(bands, target) = [m.klabel for m in irreps_mismatch(bands, target)]
     # the quartet: fragile, no non-negative decomposition; the S p_z pairs miss
     # it at Γ, A, M, L
     quartet = irreps("frag_S_pz")

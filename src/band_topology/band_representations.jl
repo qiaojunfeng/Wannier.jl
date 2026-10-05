@@ -1,8 +1,8 @@
-export StandardSetting, IrrepMultiplet, MaximalKpointIrreps
+export StandardSetting, IrrepMultiplet, MaximalKpointIrreps, IrrepsMismatch
 export BandRepresentationTerm, BandRepresentationCombination, BandTopology
 export SiteIrrepTerm, SiteOrbitalDecomposition
 export standard_setting, wyckoff_position, maximal_kpoint_irreps, decompose_band_representation, classify_band_topology
-export decompose_site_orbitals, suggest_projections, projection_options
+export decompose_site_orbitals, suggest_projections, projection_options, irreps_mismatch
 
 # -----------------------------------------------------------------------------
 # Topological-quantum-chemistry (TQC) band representations of Bloch bands and
@@ -190,6 +190,66 @@ function Base.show(io::IO, ::MIME"text/plain", r::MaximalKpointIrreps)
     end
     isempty(r.missing_klabels) || print(io, "\n  not on the mesh: ", join(r.missing_klabels, ", "))
     return nothing
+end
+
+"""
+    IrrepsMismatch
+
+A maximal kpoint where two [`MaximalKpointIrreps`](@ref) differ, returned by
+[`irreps_mismatch`](@ref).
+
+# Fields
+$(FIELDS)
+"""
+struct IrrepsMismatch
+    """the BCS label of the kpoint"""
+    klabel::String
+
+    """the irrep content of the first argument, `label => multiplicity`"""
+    irreps_a::Vector{Pair{String, Int}}
+
+    """the irrep content of the second argument"""
+    irreps_b::Vector{Pair{String, Int}}
+end
+
+Base.show(io::IO, m::IrrepsMismatch) =
+    print(io, m.klabel, ": ", _irrep_string(m.irreps_a), " ≠ ", _irrep_string(m.irreps_b))
+
+"""
+    irreps_mismatch(a::MaximalKpointIrreps, b::MaximalKpointIrreps) -> Vector{IrrepsMismatch}
+
+The maximal kpoints where `a` and `b` carry different irreps, e.g. the
+Bloch bands (`maximal_kpoint_irreps(sm, setting)`) against the band
+representation induced by trial orbitals
+(`maximal_kpoint_irreps(projections, setting)`). Empty when they agree at
+every maximal kpoint both contain; a kpoint missing from either (see
+`missing_klabels`) is not compared.
+
+This compares labels at the maximal kpoints only, the view of topological
+quantum chemistry. Whether a constraint can be satisfied is decided by the
+pointwise test at every kpoint of the mesh, [`feasibility_report`](@ref),
+which also accounts for the frozen states.
+
+Throws when `a` and `b` were labeled in different standard settings, or
+when one is spinful and the other not: their labels would not mean the same
+irreps.
+"""
+function irreps_mismatch(a::MaximalKpointIrreps, b::MaximalKpointIrreps)
+    sa, sb = a.setting, b.setting
+    same_setting = sa.spacegroup_number == sb.spacegroup_number &&
+        isapprox(sa.transformation, sb.transformation; atol = 1.0e-8) &&
+        isapprox(sa.origin_shift, sb.origin_shift; atol = 1.0e-8)
+    same_setting || throw(ArgumentError("the two irrep tables are labeled in different standard settings"))
+    a.spinful == b.spinful || throw(ArgumentError("cannot compare spinful with spinless irreps"))
+    a.time_reversal == b.time_reversal ||
+        throw(ArgumentError("cannot compare time-reversal coreps with irreps without time reversal"))
+    mismatches = IrrepsMismatch[]
+    for (klabel, irreps) in zip(a.klabels, a.irreps)
+        j = findfirst(==(klabel), b.klabels)
+        isnothing(j) && continue
+        Dict(irreps) == Dict(b.irreps[j]) || push!(mismatches, IrrepsMismatch(klabel, irreps, b.irreps[j]))
+    end
+    return mismatches
 end
 
 """
