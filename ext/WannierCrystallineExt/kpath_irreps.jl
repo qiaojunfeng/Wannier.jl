@@ -24,28 +24,34 @@
 # non-periodic sums at ĥk = k + G: dropping that factor is the classic source
 # of wrong characters at the zone boundary, and the reason H(k) is used here.
 #
-# Labels. Every kpoint k (user basis) is matched to a k manifold of
+# Labels. Every kpoint k (user basis) is matched to a kpoint locus of
 # Crystalline (`lgirreps`, lines and planes with free parameters αβγ, the
 # general position Ω): k ≡ ±Pᵀ Wk(g) kv(αβγ) with kv(αβγ) = c + F αβγ in the
 # conventional reciprocal basis, the negative only through time reversal,
-# and the little-group order equal to that of the manifold. The irreps are
+# and the little-group order equal to that of the locus. The irreps are
 # evaluated at that αβγ (`lgir(αβγ)`) and realified with time reversal.
 #
-# Names (tier 2): `manifold` a `_KManifold`; `hs` the unitary little-group
+# A kpoint locus, the set of kpoints c + F αβγ sharing one little group, is
+# the "k-vector type" of the BCS Brillouin-zone database (Wintgen's
+# classification, the k-space analog of a Wyckoff position) and the "k
+# manifold" of ISOTROPY and Crystalline; "manifold" is kept for the gauge
+# manifolds of the optimization.
+#
+# Names (tier 2): `locus` a `_KpointLocus`; `hs` the unitary little-group
 # operations of a kpoint as indices into `symmetry.symops`; `ref[α, c]` the
 # physical characters of irrep α on `hs[c]`; `M` the map ±Pᵀ Wk(g) from the
-# conventional reciprocal basis of the manifold to the user basis.
+# conventional reciprocal basis of the locus to the user basis.
 
 """
-A k manifold of Crystalline's little-group tables: `kv(αβγ) = c + F αβγ`
+A kpoint locus of Crystalline's little-group tables: `kv(αβγ) = c + F αβγ`
 (conventional reciprocal basis), its irreps (realified with time reversal),
 the order of its little group and its number of free parameters.
 
 # Fields
 $(FIELDS)
 """
-struct _KManifold
-    """the BCS label of the manifold"""
+struct _KpointLocus
+    """the BCS label of the locus"""
     klabel::String
 
     """its little-group irreps, realified with time reversal"""
@@ -65,25 +71,25 @@ struct _KManifold
     nfree::Int
 end
 
-function _kmanifolds(sgnum, time_reversal)
-    manifolds = _KManifold[]
+function _kpoint_loci(sgnum, time_reversal)
+    loci = _KpointLocus[]
     for (klab, lgirs) in Crystalline.lgirreps(sgnum, Val(3))
         irs = Vector{LGIrrep{3}}(collect(time_reversal ? realify(lgirs) : lgirs))
         lg = group(first(lgirs))
         kv = Crystalline.position(lg)
         F = M3(kv.free)
-        push!(manifolds, _KManifold(klab, irs, V3(kv.cnst), F, length(operations(lg)), rank(Matrix(F))))
+        push!(loci, _KpointLocus(klab, irs, V3(kv.cnst), F, length(operations(lg)), rank(Matrix(F))))
     end
     # special points first: a point on a line at a special αβγ is that point
-    return sort!(manifolds; by = m -> (m.nfree, m.klabel))
+    return sort!(loci; by = m -> (m.nfree, m.klabel))
 end
 
 """
 Per-kpoint data of the labeling that the compatibility check needs again:
-the unitary little group `hs`, the matched manifold, the standard-setting
+the unitary little group `hs`, the matched locus, the standard-setting
 operation `g` of the star member, the free parameters `αβγ`, whether the
 kpoint was reached through time reversal, the map `M`, and the physical
-characters `ref` of the manifold's irreps on `hs`.
+characters `ref` of the locus's irreps on `hs`.
 
 # Fields
 $(FIELDS)
@@ -92,38 +98,38 @@ struct _PathPoint
     """the unitary little group, as indices into `symmetry.symops`"""
     hs::Vector{Int}
 
-    """the matched manifold"""
-    manifold::_KManifold
+    """the matched locus"""
+    locus::_KpointLocus
 
     """the standard-setting operation of the star member, a `(W, w)` seitz
     pair"""
     g::Tuple{M3, V3}
 
-    """the free parameters of the manifold at the kpoint"""
+    """the free parameters of the locus at the kpoint"""
     αβγ::V3
 
     """whether the kpoint was reached through time reversal"""
     via_tr::Bool
 
     """the map `±Pᵀ Wk(g)` from the conventional reciprocal basis of the
-    manifold to the user basis"""
+    locus to the user basis"""
     M::M3
 
-    """the physical characters `ref[α, c]` of irrep α of the manifold on
+    """the physical characters `ref[α, c]` of irrep α of the locus on
     `hs[c]`"""
     ref::Matrix{ComplexF64}
 end
 
-# reciprocal lattice vectors (user basis) tried when matching a kpoint to a manifold
+# reciprocal lattice vectors (user basis) tried when matching a kpoint to a locus
 const _RECIPROCAL_SHIFTS = vec([V3(n) for n in Iterators.product(-2:2, -2:2, -2:2)])
 
 """
-The manifold, operation `g`, free parameters and TR flag of the kpoint `k`
+The locus, operation `g`, free parameters and TR flag of the kpoint `k`
 (user basis) with a unitary little group of order `order`; `nothing` if no
-manifold of that order contains the star of `k`.
+locus of that order contains the star of `k`.
 """
-function _match_kmanifold(manifolds, rotations, P, k, order, time_reversal; atol = 1.0e-6)
-    for m in manifolds
+function _match_kpoint_locus(loci, rotations, P, k, order, time_reversal; atol = 1.0e-6)
+    for m in loci
         m.order == order || continue
         for via_tr in (time_reversal ? (false, true) : (false,)), (g, Wk) in rotations
             M = (via_tr ? -1 : 1) * transpose(P) * Wk
@@ -145,7 +151,7 @@ function _match_kmanifold(manifolds, rotations, P, k, order, time_reversal; atol
 end
 
 # one operation `g` of `sg` per rotation, with `Wk = W⁻ᵀ` acting on kpoints
-# (standard setting), as `_match_kmanifold` takes them
+# (standard setting), as `_match_kpoint_locus` takes them
 function _kspace_rotations(sg)
     rotations = Tuple{Tuple{M3, V3}, M3}[]
     for op in sg
@@ -163,10 +169,10 @@ function Wannier.kpoint_label(setting::StandardSetting, k::AbstractVector; atol:
     order = count(((W, _),) -> _isint(transpose(inv(W)) * kv - kv; atol), _user_operations(sg, P, p))
     # without time reversal: Crystalline lists k and −k apart when no
     # operation relates them (K and KA of P3)
-    manifolds = _kmanifolds(setting.spacegroup_number, false)
-    found = _match_kmanifold(manifolds, _kspace_rotations(sg), P, kv, order, false; atol)
+    loci = _kpoint_loci(setting.spacegroup_number, false)
+    found = _match_kpoint_locus(loci, _kspace_rotations(sg), P, kv, order, false; atol)
     isnothing(found) && error(
-        "kpoint $k with a little group of order $order is on no k manifold of " *
+        "kpoint $k with a little group of order $order is on no kpoint locus of " *
             "space group $(setting.spacegroup_number) in Crystalline's tables"
     )
     return first(found).klabel
@@ -216,13 +222,13 @@ function _kpath_irreps(tb, setting, kpoints, breaks; atol_multiplicity::Real = 1
     labeled = _label_kpoints(tb, setting, kpts; atol_multiplicity, kwargs...)
     violations = _compatibility_violations(labeled, kpts, breaks; atol_multiplicity)
     return KPathIrreps(
-        setting, labeled.time_reversal, labeled.bands, kpts, [pt.manifold.klabel for pt in labeled.points],
-        [pt.manifold.nfree for pt in labeled.points], labeled.multiplets, labeled.residuals, violations,
+        setting, labeled.time_reversal, labeled.bands, kpts, [pt.locus.klabel for pt in labeled.points],
+        [pt.locus.nfree for pt in labeled.points], labeled.multiplets, labeled.residuals, violations,
     )
 end
 
 """
-Match every kpoint of `kpts` to its k manifold and label its multiplets;
+Match every kpoint of `kpts` to its kpoint locus and label its multiplets;
 the named tuple also carries what `_compatibility_violations` needs.
 """
 function _label_kpoints(
@@ -251,7 +257,7 @@ function _label_kpoints(
     sg = _spacegroup(setting.spacegroup_number)
     time_reversal = _time_reversal(symops)
     _check_symops(sg, P, p, symops)
-    manifolds = _kmanifolds(setting.spacegroup_number, time_reversal)
+    loci = _kpoint_loci(setting.spacegroup_number, time_reversal)
     rotations = _kspace_rotations(sg)
     unitary = [i for (i, op) in enumerate(symops) if !op.time_reversal]
 
@@ -262,16 +268,16 @@ function _label_kpoints(
     unlabeled = 0
     for (ik, k) in enumerate(kpts)
         hs = [i for i in unitary if _isint(symops[i].Wk * k - k)]
-        found = _match_kmanifold(manifolds, rotations, P, V3(k), length(hs), time_reversal)
+        found = _match_kpoint_locus(loci, rotations, P, V3(k), length(hs), time_reversal)
         isnothing(found) && error(
-            "kpoint $ik ($k) with a little group of order $(length(hs)) is on no k manifold of " *
+            "kpoint $ik ($k) with a little group of order $(length(hs)) is on no kpoint locus of " *
                 "space group $(setting.spacegroup_number) in Crystalline's tables"
         )
-        manifold, g, αβγ, via_tr, M = found
+        locus, g, αβγ, via_tr, M = found
         ops = [(M3(symops[i].W), V3(symops[i].v)) for i in hs]
-        bcs = _bcs_characters(manifold.lgirs, g, P, p, ops, αβγ)
+        bcs = _bcs_characters(locus.lgirs, g, P, p, ops, αβγ)
         ref = via_tr ? bcs : conj.(bcs)
-        push!(points, _PathPoint(hs, manifold, g, αβγ, via_tr, M, ref))
+        push!(points, _PathPoint(hs, locus, g, αβγ, via_tr, M, ref))
 
         H = Hk[:, :, ik]
         Dts = [_phase_dressed_rep(symmetry, i, k) for i in hs]
@@ -282,7 +288,7 @@ function _label_kpoints(
             multiplets, map(groups) do r
                 V = F.vectors[:, r]
                 χ = [tr(V' * Dt * V) for Dt in Dts]
-                irreps, deviation = _kpath_multiplicities(ref, χ, manifold.lgirs)
+                irreps, deviation = _kpath_multiplicities(ref, χ, locus.lgirs)
                 deviation > atol_multiplicity && (unlabeled += 1; irreps = Pair{String, Int}[])
                 IrrepMultiplet(r, F.values[first(r)], irreps)
             end
@@ -325,7 +331,7 @@ end
 
 """
 Compatibility relations between path neighbors `a`, `b` where the little
-group of `b` is a proper subgroup of that of `a` and `a` lies on the manifold
+group of `b` is a proper subgroup of that of `a` and `a` lies on the locus
 of `b`: the labels of `a`, subduced onto the irreps of `b` evaluated at the
 free parameters that reach `a`, must equal the labels of `b`, window by
 window.
@@ -338,15 +344,15 @@ function _compatibility_violations(labeled, kpts, breaks; atol_multiplicity)
         for (a, b) in ((i, i + 1), (i + 1, i))
             pa, pb = points[a], points[b]
             length(pb.hs) < length(pa.hs) && issubset(pb.hs, pa.hs) || continue
-            B = pb.M * pb.manifold.F
+            B = pb.M * pb.locus.F
             δ = V3(kpts[a] - kpts[b])
             Δ = M3(pinv(Matrix(B))) * δ
             norm(B * Δ - δ) < 1.0e-6 || continue
             ops = [(M3(symops[j].W), V3(symops[j].v)) for j in pb.hs]
-            bcs = _bcs_characters(pb.manifold.lgirs, pb.g, P, p, ops, pb.αβγ + Δ)
+            bcs = _bcs_characters(pb.locus.lgirs, pb.g, P, p, ops, pb.αβγ + Δ)
             ref_b = pb.via_tr ? bcs : conj.(bcs)
             columns = [findfirst(==(j), pa.hs) for j in pb.hs]
-            rows = Dict(Crystalline.label(ir) => r for (r, ir) in enumerate(pa.manifold.lgirs))
+            rows = Dict(Crystalline.label(ir) => r for (r, ir) in enumerate(pa.locus.lgirs))
             for w in _common_windows(multiplets[a], multiplets[b])
                 ma = [m for m in multiplets[a] if issubset(m.bands, w)]
                 mb = [m for m in multiplets[b] if issubset(m.bands, w)]
@@ -355,8 +361,8 @@ function _compatibility_violations(labeled, kpts, breaks; atol_multiplicity)
                 for m in ma, (label, k) in m.irreps
                     χ .+= k .* view(pa.ref, rows[label], columns)
                 end
-                expected, deviation = _kpath_multiplicities(ref_b, χ, pb.manifold.lgirs)
-                found = _content(mb, pb.manifold.lgirs)
+                expected, deviation = _kpath_multiplicities(ref_b, χ, pb.locus.lgirs)
+                found = _content(mb, pb.locus.lgirs)
                 if deviation > atol_multiplicity || Dict(expected) != Dict(found)
                     push!(violations, CompatibilityViolation((a, b), w, expected, found))
                 end

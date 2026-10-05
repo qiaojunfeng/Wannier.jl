@@ -65,12 +65,12 @@ struct KPathIrreps
     """the kpoints of the path, fractional in the user's reciprocal basis"""
     kpoints::Vector{Vec3{Float64}}
 
-    """the BCS label of the k manifold of every kpoint: a special point
+    """the BCS label of the kpoint locus of every kpoint: a special point
     (`"Γ"`, `"X"`), a line (`"Δ"`, `"Λ"`), a plane, or the general position
     (`"Ω"`, whose only irrep is the trivial `Ω₁`)"""
     klabels::Vector{String}
 
-    """the number of free parameters of that manifold, 0 for a special point,
+    """the number of free parameters of that locus, 0 for a special point,
     1 for a line, 2 for a plane, 3 for the general position"""
     free_parameters::Vector{Int}
 
@@ -107,7 +107,7 @@ function Base.show(io::IO, ::MIME"text/plain", r::KPathIrreps)
         r.setting.spacegroup_number, " (", r.setting.international_symbol, ")",
         r.time_reversal ? ", time-reversal coreps" : ""
     )
-    # runs of consecutive kpoints with the same manifold and label sequence
+    # runs of consecutive kpoints with the same locus and label sequence
     i = 1
     while i <= length(r.kpoints)
         row = join(_multiplet_string.(r.multiplets[i]), " ")
@@ -193,12 +193,12 @@ function kpath_irreps end
 """
     kpoint_label(setting, k; atol = 1e-6) -> String
 
-The BCS label, e.g. `"Γ"`, `"X"`, `"Δ"`, of the k manifold that contains the
+The BCS label, e.g. `"Γ"`, `"X"`, `"Δ"`, of the kpoint locus that contains the
 kpoint `k`, in the standard setting of the crystal
 ([`standard_setting`](@ref)). `k` is fractional in the user's reciprocal
 basis, as the kpoints of a `.win` or `.isym` file and of
 [`kpath_irreps`](@ref). Maximal kpoints, lines, planes and the general
-position (`"Ω"`) are all labeled, with the k manifolds of Crystalline
+position (`"Ω"`) are all labeled, with the kpoint loci of Crystalline
 (`lgirreps`); a kpoint at a special value of the free parameters of a line
 takes the label of that point, while a kpoint with the same little group as
 a line, such as K on the Σ line of an fcc lattice, takes the line's label.
