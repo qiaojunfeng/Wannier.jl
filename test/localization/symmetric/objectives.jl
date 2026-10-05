@@ -96,7 +96,13 @@
     schur = SchurLayout(sm)
     @test Wannier.n_real_variables(sm, schur) == length(Wannier.initial_variables(sm, schur))
     xy = Wannier.SymmetricXYLayout()
-    @test Wannier.n_real_variables(sm, xy) == 2 * length(Wannier.initial_variables(sm, xy))
+    # one X-Y block per IBZ kpoint, as on the full mesh (SI Eq. eq:XYcount)
+    nw = Wannier.n_wannier(sm)
+    nf_ibz = count.(eachcol(sm.frozen_states))
+    ni_ibz = count.(eachcol(sm.included_states))
+    @test length(unique(nf_ibz)) > 1
+    @test Wannier.n_real_variables(sm, xy) ==
+        sum(2 * (nw^2 + (ni - nf) * (nw - nf)) for (nf, ni) in zip(nf_ibz, ni_ibz))
     @test Wannier.n_real_variables(sm, schur) < Wannier.n_real_variables(sm, xy)
     @test Wannier.n_real_variables(Problem(sm, Variance())) == Wannier.n_real_variables(sm, schur)
 

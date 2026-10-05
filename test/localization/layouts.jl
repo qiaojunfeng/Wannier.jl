@@ -47,11 +47,15 @@ end
     U1 = Wannier.finalize_result(model1, layout, x1)
     @test isapprox(U0, U1; atol = 1.0e-6)
 
+    # X(k) is N_W × N_W and Y(k) is (N_i − N_f) × (N_W − N_f), both complex
     expected = sum(1:n_kpoints(model)) do ik
         nf = count(view(model.frozen_states, :, ik))
-        n_wannier(model)^2 + (n_bands(model) - nf) * (n_wannier(model) - nf)
+        ni = count(view(model.included_states, :, ik))
+        n_wannier(model)^2 + (ni - nf) * (n_wannier(model) - nf)
     end
+    @test length(unique(count.(eachcol(model.frozen_states)))) > 1
     @test length(x) == expected
+    @test Wannier.n_real_variables(model, layout) == 2 * expected
 end
 
 @testitem "compact XY with arbitrary frozen rows" begin
