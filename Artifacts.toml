@@ -103,11 +103,11 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/GaAs_coarse.tar.gz"
 
 [Ge4Ru4]
-git-tree-sha1 = "c033fef7accb427bf657c50767560e64a64936a0"
+git-tree-sha1 = "22a4d1db9dc00b16a987fdba1757d65e992fdc93"
 lazy = true
 
     [[Ge4Ru4.download]]
-    sha256 = "9d6715d8494d2a90271f2b4d248167680a23c0f63af7fca328a33e8701538f4b"
+    sha256 = "0ba3b1ff99509486e27ee740d295ec89cdde77536b79bd7db58fed048560ff06"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/Ge4Ru4.tar.gz"
 
 [KaneMele_model]
