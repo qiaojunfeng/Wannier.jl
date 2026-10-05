@@ -25,7 +25,7 @@ The cast:
 | [`Model`](@ref Wannier.Model) | *what system?* — lattice, overlaps, gauges, eigenvalues |
 | `Objective` | *what is minimized?* — a scalar functional and its gradient |
 | [`Problem`](@ref Wannier.Problem) | *this run* — wraps objective + model, and derives the next three |
-| `Layout` | *over what parameters?* — how the gauge is packed for the optimizer |
+| `Layout` | *over what variables?* — how the gauge is packed for the optimizer |
 | [`SymmetricEvaluation`](@ref Wannier.SymmetricEvaluation) | *evaluated how?* — IBZ-factorized or full-mesh spread of a [`SymmetricModel`](@ref Wannier.SymmetricModel); `nothing` otherwise |
 | `Workspace` | *with which scratch?* — buffers the kernels reuse across iterations |
 | `Solver` | *by which optimizer?* — backend, tolerances, linesearch |
@@ -108,8 +108,8 @@ The rest of this section goes through its derived fields.
 The gauge `U` is not always the thing handed to the optimizer. A `Layout`
 owns the packing, and which one an objective needs depends on the manifold.
 `Problem` asks [`default_layout`](@ref Wannier.default_layout): for an isolated manifold the
-parameters are the gauge itself (`ULayout`, above). For an entangled manifold
-the disentanglement introduces a second block, and the parameters become a
+variables are the gauge itself (`ULayout`, above). For an entangled manifold
+the disentanglement introduces a second block, and the variables become a
 compact vector of full `X` and active `Y` blocks (`XYLayout`):
 =#
 model_entangled = read_w90(dataset"Si2/Si2")

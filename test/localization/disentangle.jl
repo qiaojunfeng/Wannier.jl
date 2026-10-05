@@ -13,7 +13,7 @@ end
 
     # analytical gradient
     layout = Wannier.XYLayout()
-    XY = Wannier.initial_parameters(model, layout)
+    XY = Wannier.initial_variables(model, layout)
     G = similar(XY)
     objective_and_gradient!(G, prob, XY)
 
@@ -27,7 +27,7 @@ end
     U1 = Wannier.localize(model; max_iter = 1, show_every = 0)
     model1 = deepcopy(model)
     model1.gauges .= U1
-    XY = Wannier.initial_parameters(model1, layout)
+    XY = Wannier.initial_variables(model1, layout)
 
     objective_and_gradient!(G, prob, XY)
     d = OnceDifferentiable(x -> objective_and_gradient!(nothing, prob, x), XY, zero(eltype(real(XY))))
@@ -94,7 +94,7 @@ end
 
     layout = Wannier.XYLayout()
     prob = Wannier.Problem(model, Wannier.Variance(), layout)
-    x = Wannier.initial_parameters(model, layout)
+    x = Wannier.initial_variables(model, layout)
     G = similar(x)
     objective_and_gradient!(G, prob, x)
     d = OnceDifferentiable(z -> objective_and_gradient!(nothing, prob, z), x, zero(real(eltype(x))))

@@ -2,7 +2,7 @@
 
 `localize(...)` has two independent dispatch paths that share no supertype:
 
-- **Gradient-based** — pass a concrete [`Objective`](@ref) (`Variance`, `CenteredVariance`, `SpinCoupledVariance`, `CenteredSpinCoupledVariance`). `Objective` is a scalar functional (mathematical); the call bundles `(objective, model, layout, evaluation, workspace)` into a [`Problem`](@ref) and hands it to [`solve`](@ref) with an [`Solver`](@ref Wannier.Solver) backend (`OptimLBFGS` by default; additional backends like `Manopt.jl` plug in here). `Layout` (`ULayout`, `XYLayout`, `ProductLayout`, `WLayout`) implements the gauge parameterization and parameter packing. For a `SymmetricModel`, `evaluation` independently selects full-mesh or IBZ-factorized objective evaluation.
+- **Gradient-based** — pass a concrete [`Objective`](@ref) (`Variance`, `CenteredVariance`, `SpinCoupledVariance`, `CenteredSpinCoupledVariance`). `Objective` is a scalar functional (mathematical); the call bundles `(objective, model, layout, evaluation, workspace)` into a [`Problem`](@ref) and hands it to [`solve`](@ref) with an [`Solver`](@ref Wannier.Solver) backend (`OptimLBFGS` by default; additional backends like `Manopt.jl` plug in here). `Layout` (`ULayout`, `XYLayout`, `ProductLayout`, `WLayout`) implements the gauge parameterization and variable packing. For a `SymmetricModel`, `evaluation` independently selects full-mesh or IBZ-factorized objective evaluation.
 - **Closed-form** — pass a [`ParallelTransport`](@ref). This routes through [`parallel_transport`](@ref) directly; there is no functional, no `Problem`, no solver.
 
 `Objective` and `ParallelTransport` live at different abstraction levels (a scalar functional versus a whole gauge-construction recipe), so there is no common ancestor. `localize` just dispatches on whichever the caller hands in.
@@ -68,13 +68,13 @@ manopt_result = solve(prob, ManoptLBFGS(; g_tol = 1e-8, max_iter = 500))
 ```
 
 To benchmark the objective, compare evaluation strategies, or drive another
-optimizer, evaluate it directly at the optimizer parameters with
-[`objective_and_gradient!`](@ref). The parameters `x` are in the native format
-of the layout, so build them with [`initial_parameters`](@ref) and use them
+optimizer, evaluate it directly at the optimizer variables with
+[`objective_and_gradient!`](@ref). The variables `x` are in the native format
+of the layout, so build them with [`initial_variables`](@ref) and use them
 only with the `Problem` they came from:
 
 ```julia
-x = initial_parameters(prob)
+x = initial_variables(prob)
 G = similar(x)
 Ω = objective_and_gradient!(G, prob, x)          # value, gradient into G
 Ω = objective_and_gradient!(nothing, prob, x)    # value only

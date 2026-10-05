@@ -26,7 +26,7 @@
     @test prob.workspace.coupling isa Wannier.SymmetricCouplingWorkspace
 
     # move the two channels apart so the coupling term is nonzero
-    x0 = Wannier.initial_parameters(spin, layout)
+    x0 = Wannier.initial_variables(spin, layout)
     rng = MersenneTwister(1234)
     x = x0 .+ 0.2 .* randn(rng, length(x0))
     Wannier.Optim.retract!(Wannier.manifold(spin, layout), x)
@@ -55,7 +55,7 @@
     Ω0 = objective_and_gradient!(nothing, prob0, x)
     @test isapprox(Ω0, Ω_up + Ω_dn; atol = 1.0e-8)
 
-    # directional finite differences of the real Schur parameters
+    # directional finite differences of the real Schur variables
     f = x -> objective_and_gradient!(nothing, prob, x)
     for _ in 1:3
         dx = randn(rng, length(x))
@@ -79,7 +79,7 @@
     r0 = Wannier.spread(model_up.kneighbors, model_up.overlaps, model_up.gauges).r
     cobj = Wannier.CenteredSpinCoupledVariance(r0, 0.5, λ)
     cprob = Wannier.Problem(spin, cobj)
-    xc = Wannier.initial_parameters(spin, cprob.layout)
+    xc = Wannier.initial_variables(spin, cprob.layout)
     Gc = zero(xc)
     Ωc = objective_and_gradient!(Gc, cprob, xc)
     @test isfinite(Ωc) && all(isfinite, Gc)

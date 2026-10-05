@@ -21,7 +21,7 @@
     )
     sm = Wannier.SymmetricModel(model, sc)
     layout = Wannier.SymmetricXYLayout()
-    U0 = Wannier.finalize_result(sm, layout, Wannier.initial_parameters(sm, layout))
+    U0 = Wannier.finalize_result(sm, layout, Wannier.initial_variables(sm, layout))
 
     # the symmetric split is the orthogonal projector onto the expansions of
     # covariant tangent vectors, so it fixes them
@@ -90,7 +90,7 @@ end
         sm = SymmetricModel(KaneMele(; sublattice_potential = λ_v), 12; target, group = :p1)
         model = Wannier.Model(sm)
         sc = sm.constraint
-        U0 = Wannier.finalize_result(sm, SymmetricXYLayout(), Wannier.initial_parameters(sm, SymmetricXYLayout()))
+        U0 = Wannier.finalize_result(sm, SymmetricXYLayout(), Wannier.initial_variables(sm, SymmetricXYLayout()))
         U_ibz = localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
         for (U, converged) in ((U0, false), (U_ibz, true))
             r = symmetry_cost(sm, U)

@@ -56,7 +56,7 @@
 
     # the IBZ-factorized objective equals the full-mesh spread
     prob = Wannier.Problem(sm, Wannier.Variance(), Wannier.SchurLayout(sm))
-    x = Wannier.initial_parameters(sm, prob.layout)
+    x = Wannier.initial_variables(sm, prob.layout)
     Ω = objective_and_gradient!(zero(x), prob, x)
     Ufull = Wannier.reconstruct_gauges(Wannier.finalize_result(sm, prob.layout, x), sc)
     @test isapprox(Ω, Wannier.spread(model.kneighbors, model.overlaps, Ufull).Ω; atol = 1.0e-10)

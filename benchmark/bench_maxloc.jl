@@ -11,14 +11,11 @@ module BenchMaxloc
     # just run 10 iterations (ULayout path — isolated bands)
     SUITE["localize"] = @benchmarkable localize($model, max_iter = 10)
 
-    # fused fg! closure, one call
-    # Note: `_optimizer_callback` is private (for internal use) but exposed here for
-    # low-level micro-benchmarking the kernel. Public API routes through localize().
+    # one objective-and-gradient evaluation, as the solver calls it
     prob = Wannier.Problem(model, Wannier.Variance())
-    fg! = Wannier._optimizer_callback(prob)
-    U = copy(model.gauges)
+    U = initial_variables(prob)
     G = similar(U)
-    SUITE["fg!"] = @benchmarkable $fg!(1.0, $G, $U)
+    SUITE["fg!"] = @benchmarkable objective_and_gradient!($G, $prob, $U)
 
 end  # module
 

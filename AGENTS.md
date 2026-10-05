@@ -223,7 +223,7 @@ cfg)`) and the optimizer callback, which closes over everything but `x`.
   same order (`sort`/`sort!`, `permutedims(A, perm)`):
   `project_covariant(U, sc)`, `project_covariant!(U, sc)`,
   `transform_gauge(O, U)` (transforms `O` by `U`),
-  `initial_parameters(U_ibz, sb)`.
+  `initial_variables(U_ibz, sb)`.
 - **Exceptions.** Function arguments go first (do-block syntax); IO streams
   and filenames go first (`write(io, x)`, `read_mmn(filename)`); `a2b`-style
   names take arguments in name order (`map_fbz_to_ibz(kpoints_fbz,

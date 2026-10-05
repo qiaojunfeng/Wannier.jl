@@ -21,7 +21,7 @@ Wannier.jl separates *physics data* from *optimization machinery*.
 │  eigenvalues           │        └────────────────────┬───────────────────┘
 │  frozen_states         │        ┌────────────────────▼───────────────────┐
 │  included_states       │        │ solve(problem, solver)                 │
-└────────────────────────┘        │   initial parameters → optimize        │
+└────────────────────────┘        │   initial variables → optimize        │
                                   │   assemble → fg! → pullback            │
                                   │   solver :: Solver                     │
                                   └────────────────────────────────────────┘
@@ -249,21 +249,21 @@ repeating that work.
 
 ### Layout — how gauges are parameterized
 
-A [`Layout`](@ref Wannier.Layout) owns the map from the optimizer's parameter
+A [`Layout`](@ref Wannier.Layout) owns the map from the optimizer's variable
 container `x` to the canonical gauge array `U`, the corresponding gradient
 pullback, and the manifold on which `x` lives.
 
-| Layout | Parameter `x` | Used for |
+| Layout | Variable `x` | Used for |
 |---|---|---|
 | [`ULayout`](@ref Wannier.ULayout) | `U` itself, `(n_bands, n_wannier, n_kpoints)` | isolated manifold |
 | [`XYLayout`](@ref Wannier.XYLayout) | flat vector of full `X` and active `(n_bands-n_frozen) × (n_wannier-n_frozen)` `Y` blocks | entangled manifold |
 | [`ProductLayout`](@ref Wannier.ProductLayout) | two layouts side by side | `SpinModel` |
 | [`WLayout`](@ref Wannier.WLayout) | a single rotation matrix `W` | rotation-only refinement |
 | [`SymmetricXYLayout`](@ref Wannier.SymmetricXYLayout) | the same compact `XY` vector at IBZ kpoints only | `SymmetricModel` |
-| [`SchurLayout`](@ref Wannier.SchurLayout) | flat real per-irrep Schur block parameters | `SymmetricModel` |
+| [`SchurLayout`](@ref Wannier.SchurLayout) | flat real per-irrep Schur block variables | `SymmetricModel` |
 
 ```julia
-initial_parameters(model, layout)          # model.gauges → starting x
+initial_variables(model, layout)          # model.gauges → starting x
 assemble_gauge!(model, layout, x, ws)      # x → canonical U; cache intermediates
 pullback_gradient!(g, model, layout, ws)   # ws.GU → layout-native gradient
 finalize_result(model, layout, x)           # final x → caller-facing result
@@ -390,7 +390,7 @@ the parameterization and constraint handling:
 covariance projector (and pulls the gradient back through its adjoint), while
 [`SchurLayout`](@ref Wannier.SchurLayout), the default, parameterizes the
 covariant gauges exactly by their per-irrep Schur blocks — fewer real
-parameters, no projector calls. The layout owns the Schur basis, built once
+variables, no projector calls. The layout owns the Schur basis, built once
 from the model at `SchurLayout(sm)`.
 Its setup extracts irrep copies using a random Hermitian commutant, but
 matches them deterministically: character inner products identify equivalent
@@ -496,7 +496,7 @@ elementwise against finite differences of the same value function.
 | You want to… | Do this |
 |---|---|
 | add a new functional (symmetry, custom penalty, …) | define a new `Objective` subtype with one `fg!` method plus `default_layout`, `default_evaluation`, and `allocate_workspace`. It then works with every compatible layout, evaluation, and solver backend |
-| add a new parameterization | define a new `Layout` with `initial_parameters` / `assemble_gauge!` / `pullback_gradient!` / `finalize_result` / `manifold`. It then works with every objective |
+| add a new parameterization | define a new `Layout` with `initial_variables` / `assemble_gauge!` / `pullback_gradient!` / `finalize_result` / `manifold`. It then works with every objective |
 | add a symmetry evaluation strategy | define a `SymmetricEvaluation` subtype and its `allocate_workspace` methods; layouts and solvers remain unchanged |
 | add a new optimizer backend | define `S <: Solver` and `solve(::Problem, ::S)` returning `LocalizationResult` |
 | run on a device (GPU) | dispatch `allocate_workspace(model, obj, layout, evaluation; backend)` to return device arrays |

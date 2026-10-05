@@ -23,7 +23,7 @@ end
     using NLSolversBase
 
     # analytical gradient
-    XY = Wannier.initial_parameters(model, Wannier.XYLayout())
+    XY = Wannier.initial_variables(model, Wannier.XYLayout())
     G = similar(XY)
     objective_and_gradient!(G, prob, XY)
 
@@ -37,7 +37,7 @@ end
     U1 = Wannier.localize(model, obj; max_iter = 1, show_every = 0)
     model1 = deepcopy(model)
     model1.gauges .= U1
-    XY = Wannier.initial_parameters(model1, Wannier.XYLayout())
+    XY = Wannier.initial_variables(model1, Wannier.XYLayout())
 
     objective_and_gradient!(G, prob, XY)
     d = OnceDifferentiable(x -> objective_and_gradient!(nothing, prob, x), XY, zero(eltype(real(XY))))

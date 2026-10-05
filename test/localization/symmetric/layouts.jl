@@ -18,12 +18,12 @@
     frozen_ibz = frozen[:, sc.kpoint_stars.ibz2fbz]
 
     sb = Wannier.schur_basis(sc, frozen_ibz)
-    # parameter reduction and feasibility (schur_basis errors when infeasible);
-    # nx counts REAL parameters, the XY reference is complex
+    # variable reduction and feasibility (schur_basis errors when infeasible);
+    # nx counts REAL variables, the XY reference is complex
     @test 0 < sb.nx < 2 * (Wannier.n_wannier(sc)^2 + Wannier.n_bands(sc) * Wannier.n_wannier(sc)) * Wannier.n_kpoints(sc)
 
     # anti-unitary metadata: pairing partner links are symmetric, derived
-    # blocks carry no parameters, block shapes match across a pair, and
+    # blocks carry no variables, block shapes match across a pair, and
     # quaternionic blocks have even multiplicities
     for (iki, blks) in enumerate(sb.blocks), (ic, b) in enumerate(blks)
         if b.akind == Wannier.ANTIUNITARY_PAIRING_SOURCE
@@ -47,11 +47,11 @@
             for blks in sb.blocks for b in blks
     )
 
-    # assembly of the initial parameters: covariant (to the isym data noise),
+    # assembly of the initial variables: covariant (to the isym data noise),
     # semi-unitary, and consistent with the IBZ-factorized value at the same gauge
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     U0 = Wannier.project_covariant(Ai, sc)
-    x0 = Wannier.initial_parameters(U0, sb)
+    x0 = Wannier.initial_variables(U0, sb)
     @test eltype(x0) <: Real   # re/im pairs; real/quaternion components
     Ud = zeros(ComplexF64, Wannier.n_bands(sc), Wannier.n_wannier(sc), Wannier.n_kpoints(sc))
     Wannier.assemble_gauge!(Ud, sb, x0)

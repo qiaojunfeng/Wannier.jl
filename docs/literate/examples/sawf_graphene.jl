@@ -128,7 +128,7 @@ to the full mesh.
 
 To see the optimizer at work without waiting, run a handful of iterations of
 the symmetric problem from the projection start. The default layout is
-[`SchurLayout`](@ref), whose real parameters enforce the little-group
+[`SchurLayout`](@ref), whose real variables enforce the little-group
 covariance exactly.
 =#
 Ω0 = spread(sm).Ω

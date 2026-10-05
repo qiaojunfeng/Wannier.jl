@@ -1,6 +1,6 @@
 using Optim: Optim
 
-export ULayout, XYLayout, WLayout, ProductLayout, n_real_parameters, initial_parameters
+export ULayout, XYLayout, WLayout, ProductLayout, n_real_variables, initial_variables
 
 """
 Layout is an abstract interface for parameterizing the canonical gauge array
@@ -15,7 +15,7 @@ Four concrete types are used by the rewrite:
 - [`WLayout`](@ref) — single rotation matrix `W` in `opt_rotate`.
 
 Every concrete `Layout` implements the small core interface
-[`initial_parameters`](@ref), [`assemble_gauge!`](@ref),
+[`initial_variables`](@ref), [`assemble_gauge!`](@ref),
 [`pullback_gradient!`](@ref), [`finalize_result`](@ref), and
 [`manifold`](@ref).
 """
@@ -33,8 +33,8 @@ struct XYLayout <: Layout end
 Product of two vector-valued layouts, one per channel of a [`SpinModel`](@ref):
 `x = vcat(x_up, x_dn)`, and every interface method forwards each half to the
 channel layout acting on the channel model and the channel workspace
-(`ws.up`, `ws.dn`). The split point is `ws.nparameters_up`, fixed when the
-workspace is allocated. Factors must pack their parameters as vectors
+(`ws.up`, `ws.dn`). The split point is `ws.nvariables_up`, fixed when the
+workspace is allocated. Factors must pack their variables as vectors
 (`XYLayout`, `SymmetricXYLayout`, `SchurLayout`); `ULayout` does not qualify.
 
 # Fields
@@ -52,16 +52,16 @@ end
 struct WLayout <: Layout end
 
 """
-    initial_parameters(model, layout) -> x
+    initial_variables(model, layout) -> x
 
-Build the starting parameter container for `layout` out of `model.gauges`.
+Build the starting variable container for `layout` out of `model.gauges`.
 """
-function initial_parameters end
+function initial_variables end
 
 """
     assemble_gauge!(model, layout, x, ws) -> U
 
-Convert the layout-native parameters `x` into the canonical gauge that
+Convert the layout-native variables `x` into the canonical gauge that
 objectives consume: an `(n_bands, n_wannier, n_kpoints)` array, or the
 `(up, dn)` pair for a [`ProductLayout`](@ref). Intermediates that the gradient
 pullback needs again---the `X`/`Y` blocks and assembled `U`---are stashed in
@@ -80,22 +80,22 @@ the frozen subspace, so only active derivatives are stored.
 function pullback_gradient! end
 
 """
-    n_real_parameters(model, layout) -> Int
+    n_real_variables(model, layout) -> Int
 
 Number of real optimizer coordinates of `layout` on `model`: the length of
-the parameter container, doubled when it is complex. This counts the ambient
+the variable container, doubled when it is complex. This counts the ambient
 coordinates the optimizer moves, not the dimension of the constrained
-manifold; it is the parameter count that compares layouts (`XYLayout` versus
+manifold; it is the variable count that compares layouts (`XYLayout` versus
 `SchurLayout`, say) on equal footing.
 """
-function n_real_parameters(model, layout::Layout)
-    x = initial_parameters(model, layout)
+function n_real_variables(model, layout::Layout)
+    x = initial_variables(model, layout)
     return length(x) * (eltype(x) <: Complex ? 2 : 1)
 end
 
 # ---- ULayout --------------------------------------------------------------
 
-initial_parameters(model, ::ULayout) = copy(model.gauges)
+initial_variables(model, ::ULayout) = copy(model.gauges)
 
 # x ≡ U, so assembly is the identity — no copy, the objective reads `x` directly.
 assemble_gauge!(model, ::ULayout, x::AbstractArray{<:Complex, 3}, ws) = x
@@ -106,7 +106,7 @@ pullback_gradient!(g::AbstractArray{<:Complex, 3}, model, ::ULayout, ws) =
 # ---- XYLayout -------------------------------------------------------------
 
 """
-Row maps of one kpoint, and the ranges of its blocks in the flat parameter
+Row maps of one kpoint, and the ranges of its blocks in the flat variable
 vector of an `XYLayout`. Excluded states belong to neither `frozen` nor
 `nonfrozen` and keep zero rows in U.
 
@@ -121,11 +121,11 @@ struct _XYBlock
     Y)"""
     nonfrozen::Vector{Int}
 
-    """range of the `nwann × nwann` block X in the flat parameter vector"""
+    """range of the `nwann × nwann` block X in the flat variable vector"""
     x_range::UnitRange{Int}
 
     """range of the active part of Y, `length(nonfrozen) × (nwann - nfrozen)`,
-    in the flat parameter vector"""
+    in the flat variable vector"""
     y_range::UnitRange{Int}
 
     """marks the common layout `frozen == 1:nfrozen`,
@@ -147,11 +147,11 @@ struct _XYStructure
     """number of Wannier functions"""
     nwann::Int
 
-    """row maps and parameter ranges, length-`n_kpoints` vector"""
+    """row maps and variable ranges, length-`n_kpoints` vector"""
     blocks::Vector{_XYBlock}
 
-    """length of the flat parameter vector"""
-    nparameters::Int
+    """length of the flat variable vector"""
+    nvariables::Int
 end
 
 function _xy_structure(
@@ -195,7 +195,7 @@ end
 # Excluded states are projected out first (their rows zeroed), as the
 # `dis_project` of Wannier90 restricts the initial projections to the states
 # inside the outer window.
-function _initial_xy_parameters(
+function _initial_xy_variables(
         U::AbstractArray{T, 3}, frozen::AbstractMatrix{Bool}, xy::_XYStructure
     ) where {T <: Complex}
     nkpts = length(xy.blocks)
@@ -210,7 +210,7 @@ function _initial_xy_parameters(
         )
     )
 
-    x = zeros(T, xy.nparameters)
+    x = zeros(T, xy.nvariables)
     nwann = xy.nwann
     Uk = zeros(T, xy.nbands, nwann)
     @inbounds for (ik, block) in enumerate(xy.blocks)
@@ -240,9 +240,9 @@ function _initial_xy_parameters(
 end
 
 function _unpack_xy!(X::AbstractArray, Y::AbstractArray, xy::_XYStructure, x::AbstractVector)
-    length(x) == xy.nparameters || throw(
+    length(x) == xy.nvariables || throw(
         DimensionMismatch(
-            "compact XY vector has length $(length(x)); expected $(xy.nparameters)"
+            "compact XY vector has length $(length(x)); expected $(xy.nvariables)"
         )
     )
     nwann = xy.nwann
@@ -312,9 +312,9 @@ function pullback_gradient!(
         g::AbstractVector, xy::_XYStructure, X::AbstractArray, Y::AbstractArray,
         GU::AbstractArray,
     )
-    length(g) == xy.nparameters || throw(
+    length(g) == xy.nvariables || throw(
         DimensionMismatch(
-            "compact XY gradient has length $(length(g)); expected $(xy.nparameters)"
+            "compact XY gradient has length $(length(g)); expected $(xy.nvariables)"
         )
     )
     nwann = xy.nwann
@@ -362,9 +362,9 @@ function pullback_gradient!(
     return g
 end
 
-function initial_parameters(model, ::XYLayout)
+function initial_variables(model, ::XYLayout)
     xy = _xy_structure(model.frozen_states, n_wannier(model), model.included_states)
-    return _initial_xy_parameters(model.gauges, model.frozen_states, xy)
+    return _initial_xy_variables(model.gauges, model.frozen_states, xy)
 end
 
 function assemble_gauge!(model, ::XYLayout, x::AbstractVector, ws)
@@ -379,15 +379,15 @@ pullback_gradient!(g::AbstractVector, model, ::XYLayout, ws) =
 _split_halves(x::AbstractVector, nfirst::Int) =
     (view(x, 1:nfirst), view(x, (nfirst + 1):length(x)))
 
-function initial_parameters(model, layout::ProductLayout)
+function initial_variables(model, layout::ProductLayout)
     return vcat(
-        initial_parameters(model.up, layout.first),
-        initial_parameters(model.dn, layout.second),
+        initial_variables(model.up, layout.first),
+        initial_variables(model.dn, layout.second),
     )
 end
 
 function assemble_gauge!(model, layout::ProductLayout, x::AbstractVector, ws)
-    xu, xd = _split_halves(x, ws.nparameters_up)
+    xu, xd = _split_halves(x, ws.nvariables_up)
     return (
         assemble_gauge!(model.up, layout.first, xu, ws.up),
         assemble_gauge!(model.dn, layout.second, xd, ws.dn),
@@ -395,7 +395,7 @@ function assemble_gauge!(model, layout::ProductLayout, x::AbstractVector, ws)
 end
 
 function pullback_gradient!(g::AbstractVector, model, layout::ProductLayout, ws)
-    gu, gd = _split_halves(g, ws.nparameters_up)
+    gu, gd = _split_halves(g, ws.nvariables_up)
     pullback_gradient!(gu, model.up, layout.first, ws.up)
     pullback_gradient!(gd, model.dn, layout.second, ws.dn)
     return g
@@ -404,7 +404,7 @@ end
 # ---- WLayout -------------------------------------------------------------
 
 # A single rotation shared by all kpoints; the starting point is the identity.
-initial_parameters(model, ::WLayout) =
+initial_variables(model, ::WLayout) =
     Matrix{eltype(model.gauges)}(I, n_wannier(model), n_wannier(model))
 
 # The canonical gauge is the same rotation applied at every kpoint: UW_k = U_k W.
@@ -427,7 +427,7 @@ end
 """
     finalize_result(model, layout, x)
 
-Convert the final optimizer parameters `x` into the caller-facing result. Gauge
+Convert the final optimizer variables `x` into the caller-facing result. Gauge
 layouts return canonical gauges with no aliasing of workspace buffers;
 [`WLayout`](@ref) returns its optimized rotation matrix directly.
 """
@@ -448,11 +448,11 @@ end
 
 # Map a trial gauge onto the admissible gauges of `xy` (orthonormal, frozen
 # states inside the range, excluded states outside) by the frozen-subspace
-# repair of `initial_parameters(model, XYLayout())`. Admissible gauges are fixed
+# repair of `initial_variables(model, XYLayout())`. Admissible gauges are fixed
 # points, and the map agrees with the identity to first order along tangent
 # directions, so it serves as a retraction.
 function _xy_retract(U::AbstractArray{T, 3}, frozen::AbstractMatrix{Bool}, xy::_XYStructure) where {T <: Complex}
-    x = _initial_xy_parameters(U, frozen, xy)
+    x = _initial_xy_variables(U, frozen, xy)
     nk = length(xy.blocks)
     X = zeros(T, xy.nwann, xy.nwann, nk)
     Y = zeros(T, xy.nbands, xy.nwann, nk)
@@ -461,7 +461,7 @@ function _xy_retract(U::AbstractArray{T, 3}, frozen::AbstractMatrix{Bool}, xy::_
 end
 
 function finalize_result(model, layout::ProductLayout, x)
-    nup = length(initial_parameters(model.up, layout.first))
+    nup = length(initial_variables(model.up, layout.first))
     xu, xd = _split_halves(x, nup)
     return finalize_result(model.up, layout.first, xu),
         finalize_result(model.dn, layout.second, xd)
@@ -485,16 +485,16 @@ end
 
 """
 The two Stiefel factors X and Y of one kpoint of an `XYManifold`, as ranges
-of the flat parameter vector.
+of the flat variable vector.
 
 # Fields
 $(FIELDS)
 """
 struct _XYManifoldBlock
-    """range of the `nwann × nwann` block X in the flat parameter vector"""
+    """range of the `nwann × nwann` block X in the flat variable vector"""
     x_range::UnitRange{Int}
 
-    """range of the `ynrows × yncols` block Y in the flat parameter vector"""
+    """range of the `ynrows × yncols` block Y in the flat variable vector"""
     y_range::UnitRange{Int}
 
     """number of Wannier functions, the size of X"""
@@ -539,7 +539,7 @@ function XYManifold(structures::_XYStructure...)
                 ),
             )
         end
-        offset += xy.nparameters
+        offset += xy.nvariables
     end
     return XYManifold(blocks)
 end
@@ -610,7 +610,7 @@ function Optim.project_tangent!(M::ProductManifold, g, x)
 end
 
 function manifold(model, layout::ProductLayout)
-    nup = length(initial_parameters(model.up, layout.first))
+    nup = length(initial_variables(model.up, layout.first))
     return ProductManifold(
         manifold(model.up, layout.first), manifold(model.dn, layout.second), nup
     )

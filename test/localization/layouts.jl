@@ -2,14 +2,14 @@
     using Wannier, Random
     const Optim = Wannier.Optim
     layout = Wannier.ProductLayout(Wannier.XYLayout(), Wannier.XYLayout())
-    x = Wannier.initial_parameters(model, layout)
-    nup = length(Wannier.initial_parameters(model.up, Wannier.XYLayout()))
-    @test length(x) == nup + length(Wannier.initial_parameters(model.dn, Wannier.XYLayout()))
+    x = Wannier.initial_variables(model, layout)
+    nup = length(Wannier.initial_variables(model.up, Wannier.XYLayout()))
+    @test length(x) == nup + length(Wannier.initial_variables(model.dn, Wannier.XYLayout()))
 
     prob = Wannier.Problem(model, Wannier.SpinCoupledVariance(λ), layout)
-    @test prob.workspace.nparameters_up == nup
-    @test Wannier.n_real_parameters(prob) == 2 * length(x)
-    @test Wannier.n_real_parameters(model.up, Wannier.ULayout()) ==
+    @test prob.workspace.nvariables_up == nup
+    @test Wannier.n_real_variables(prob) == 2 * length(x)
+    @test Wannier.n_real_variables(model.up, Wannier.ULayout()) ==
         2 * n_bands(model.up) * n_wannier(model.up) * n_kpoints(model.up)
     Uup, Udn = Wannier.assemble_gauge!(model, layout, x, prob.workspace)
     @test Uup ≈ Wannier.assemble_gauge!(model.up, Wannier.XYLayout(), x[1:nup], prob.workspace.up)
@@ -36,14 +36,14 @@ end
 @testitem "compact XY layout" setup = [DisentangleEnv] begin
     layout = Wannier.XYLayout()
     @test Wannier.Problem(model, Wannier.Variance(), layout).evaluation === nothing
-    x = Wannier.initial_parameters(model, layout)
+    x = Wannier.initial_variables(model, layout)
     U0 = Wannier.finalize_result(model, layout, x)
 
     # Initialization is stable at the canonical-gauge interface even though
     # the internal X/Y factorization is nonunique.
     model1 = deepcopy(model)
     model1.gauges .= U0
-    x1 = Wannier.initial_parameters(model1, layout)
+    x1 = Wannier.initial_variables(model1, layout)
     U1 = Wannier.finalize_result(model1, layout, x1)
     @test isapprox(U0, U1; atol = 1.0e-6)
 
@@ -66,7 +66,7 @@ end
     frozen[1:3, 4] .= true
     xy = Wannier._xy_structure(frozen, nwann)
 
-    x = zeros(ComplexF64, xy.nparameters)
+    x = zeros(ComplexF64, xy.nvariables)
     for block in xy.blocks
         X = reshape(view(x, block.x_range), nwann, nwann)
         X .= Matrix(qr(randn(rng, ComplexF64, nwann, nwann)).Q)
@@ -148,12 +148,12 @@ end
     for (ik, block) in enumerate(xy.blocks)
         @test block.nonfrozen == findall(included[:, ik] .& .!frozen[:, ik])
     end
-    @test xy.nparameters == sum(
+    @test xy.nvariables == sum(
         nwann^2 + count(included[:, ik] .& .!frozen[:, ik]) * (nwann - count(frozen[:, ik]))
             for ik in 1:nkpts
     )
 
-    x = zeros(ComplexF64, xy.nparameters)
+    x = zeros(ComplexF64, xy.nvariables)
     for block in xy.blocks
         X = reshape(view(x, block.x_range), nwann, nwann)
         X .= Matrix(qr(randn(rng, ComplexF64, nwann, nwann)).Q)
@@ -189,7 +189,7 @@ end
 
     # the initial factorization projects the excluded states out
     U0 = randn(rng, ComplexF64, nbands, nwann, nkpts)
-    x0 = Wannier._initial_xy_parameters(U0, frozen, xy)
+    x0 = Wannier._initial_xy_variables(U0, frozen, xy)
     Wannier.assemble_gauge!(U, X, Y, xy, x0)
     for ik in 1:nkpts
         @test all(iszero, U[.!included[:, ik], :, ik])
@@ -213,8 +213,8 @@ end
     @test Wannier.orthonormalize_frozen(U0, trues(size(U0, 1))) ≈ Wannier.lowdin_orthonormalize(U0)
 
     u, xy = Wannier.ULayout(), Wannier.XYLayout()
-    xu = Wannier.initial_parameters(model, u)
-    xx = Wannier.initial_parameters(frozen_model, xy)
+    xu = Wannier.initial_variables(model, u)
+    xx = Wannier.initial_variables(frozen_model, xy)
     @test length(xx) == length(xu)
     @test Wannier.finalize_result(frozen_model, xy, xx) ≈ Wannier.finalize_result(model, u, xu)
 

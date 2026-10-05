@@ -78,7 +78,7 @@ end
     using NLSolversBase
 
     layout = Wannier.ProductLayout(Wannier.XYLayout(), Wannier.XYLayout())
-    XY0 = Wannier.initial_parameters(model, layout)
+    XY0 = Wannier.initial_variables(model, layout)
 
     G = similar(XY0)
     g!(G, XY0)
@@ -92,7 +92,7 @@ end
     model1 = deepcopy(model)
     model1.up.gauges .= Uup
     model1.dn.gauges .= Udn
-    XY0 = Wannier.initial_parameters(model1, layout)
+    XY0 = Wannier.initial_variables(model1, layout)
 
     g!(G, XY0)
     d = OnceDifferentiable(f, XY0, zero(real(eltype(XY0))))

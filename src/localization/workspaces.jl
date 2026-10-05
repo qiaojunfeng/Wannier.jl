@@ -42,11 +42,11 @@ struct FullMeshWorkspace{T} <: Workspace
     `XYLayout` stores just Y's active blocks in `x`."""
     Y::Array{Complex{T}, 3}
 
-    """compact `(X, Y)` storage of the `XYLayout` parameters at every kpoint,
+    """compact `(X, Y)` storage of the `XYLayout` variables at every kpoint,
     built from the frozen and included masks"""
     xy::_XYStructure
 
-    """canonical gauge assembled from the optimizer parameters,
+    """canonical gauge assembled from the optimizer variables,
     `n_bands × n_wannier × n_kpoints`"""
     U::Array{Complex{T}, 3}
 

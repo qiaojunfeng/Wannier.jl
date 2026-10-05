@@ -110,13 +110,13 @@ end
 
 @testitem "Si2_wyckoff: isolated Schur blocks carry only the rotation" setup = [Si2Wyckoff] begin
     # an isolated manifold has every state frozen, so each Schur block is a
-    # unitary C = X with no Y parameters; the SAWF still converges to the
+    # unitary C = X with no Y variables; the SAWF still converges to the
     # reference spread
     sm = build(8, "16c")
     @test all(sm.frozen_states)
     layout = SchurLayout(sm)
-    @test all(blk -> last(Wannier._block_nparams(blk)) == 0, (blk for blks in layout.basis.blocks for blk in blks))
-    @test Wannier.n_real_parameters(sm, layout) == 209
+    @test all(blk -> last(Wannier._block_nvariables(blk)) == 0, (blk for blks in layout.basis.blocks for blk in blks))
+    @test Wannier.n_real_variables(sm, layout) == 209
     result = solve(Problem(sm, Variance(), layout), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
     @test result.converged
     row = findfirst(i -> spreads[i, 1] == 8 && spreads[i, 2] == "16c", axes(spreads, 1))

@@ -21,10 +21,10 @@
     # masks edited in place are checked when localization builds its parametrization
     edited = deepcopy(model)
     edited.included_states[findfirst(frozen[:, 1]), 1] = false
-    @test_throws ArgumentError Wannier.initial_parameters(edited, Wannier.XYLayout())
+    @test_throws ArgumentError Wannier.initial_variables(edited, Wannier.XYLayout())
     edited = deepcopy(model)
     edited.frozen_states[:, 1] .= true
-    @test_throws ErrorException Wannier.initial_parameters(edited, Wannier.XYLayout())
+    @test_throws ErrorException Wannier.initial_variables(edited, Wannier.XYLayout())
 
     # an outer window below the frozen states is rejected, and leaves the model intact
     @test_throws ArgumentError Wannier.set_disentanglement_states!(

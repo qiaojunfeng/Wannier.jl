@@ -56,7 +56,7 @@ orthonormalized unless `orthonormalize_projections = false`; both steps
 preserve covariance. With `false`, `sm.gauges` is generally not semi-unitary,
 so quantities evaluated on it, such as [`spread`](@ref), are meaningless; it
 serves only as a starting point for [`localize`](@ref), whose layouts
-orthonormalize it (and enforce the frozen states) in `initial_parameters`.
+orthonormalize it (and enforce the frozen states) in `initial_variables`.
 The two choices then give different starting points whenever there are
 frozen states.
 """

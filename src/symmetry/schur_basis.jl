@@ -19,16 +19,16 @@
 # intertwiners, by Schur's lemma — such that
 #   C_{λ′} = S_b · conj(C_λ) · S_o†.
 # Pairing type (λ′ ≠ λ): C_{λ′} is derived from C_λ during gauge assembly (S_b/S_o
-# absorbed into the λ′ bases), halving those parameters. Self-paired classes
+# absorbed into the λ′ bases), halving those variables. Self-paired classes
 # (λ′ = λ) satisfy an antilinear block involution K[C] = S_b conj(C) S_o†
 # with K² = ω = ±1 (Wigner type, S conj(S) = ω·1 with consistent signs):
 #   real type (ω = +1): Takagi-factorize S = W Wᵀ and absorb W into the
-#     bases — the block becomes conj(C̃) = C̃, i.e. REAL (X, Y) parameters;
+#     bases — the block becomes conj(C̃) = C̃, i.e. REAL (X, Y) variables;
 #   quaternionic type (ω = −1): Youla-factorize S = W J Wᵀ (J the standard
 #     interleaved symplectic form) and absorb W — the block becomes
 #     conj(C̃) = J_b C̃ J_o†, i.e. quaternion-structured (X, Y) stored by
 #     their independent quaternion components.
-# The flat parameter vector `x` is therefore REAL: unconstrained blocks
+# The flat variable vector `x` is therefore REAL: unconstrained blocks
 # store re/im pairs, real-type blocks store real entries, quaternionic
 # blocks store the (a, b) components of q = [a b; -conj(b) conj(a)].
 # Anti-unitary covariance is encoded in the classified blocks. Failed
@@ -45,8 +45,8 @@ How a Schur block carries the anti-unitary part of the little group
 - `ANTIUNITARY_NONE`: purely unitary little group, or an unclassified
   intermediate block (rejected for magnetic little groups).
 - `ANTIUNITARY_PAIRING_SOURCE`: pairing source — the block keeps its free
-  parameters and its partner class is derived from them.
-- `ANTIUNITARY_PAIRING_DERIVED`: pairing derived — no parameters of its own
+  variables and its partner class is derived from them.
+- `ANTIUNITARY_PAIRING_DERIVED`: pairing derived — no variables of its own
   (S_b/S_o are absorbed into `Bb`/`Bo`), the block value is `conj(C)` of the
   source block named by `partner`.
 - `ANTIUNITARY_WIGNER_REAL`: self-paired, Wigner real type (ω = +1); the
@@ -110,7 +110,7 @@ struct SchurBasis{T}
     """per IBZ kpoint, the [`SchurBlock`](@ref) of each irrep class"""
     blocks::Vector{Vector{SchurBlock{T}}}
 
-    """number of REAL parameters (see `_block_nparams`)"""
+    """number of REAL variables (see `_block_nvariables`)"""
     nx::Int
 end
 
@@ -335,7 +335,7 @@ end
 # U = ρ(â₀)[U] then reads block-wise C_{c′} = S_b · conj(C_c) · S_o†.
 #
 # Pairing type (c′ ≠ c): the lower-index class of the pair keeps its free
-# parameters (`ANTIUNITARY_PAIRING_SOURCE`); the partner block becomes
+# variables (`ANTIUNITARY_PAIRING_SOURCE`); the partner block becomes
 # derived (`ANTIUNITARY_PAIRING_DERIVED`) with S_b/S_o absorbed into its
 # bases, so its assembly is simply Σ_j Bb′[j] · conj(C_c) · Bo′[j]†.
 #
@@ -635,15 +635,15 @@ function schur_basis(
         blocks[iki] = blks
     end
 
-    nx = sum(sum(_block_nparams(blk)) for blks in blocks for blk in blks)
+    nx = sum(sum(_block_nvariables(blk)) for blks in blocks for blk in blks)
     return SchurBasis{T}(blocks, nx)
 end
 
-# REAL parameter counts (nX, nY) of a block: complex entries as re/im pairs
+# REAL variable counts (nX, nY) of a block: complex entries as re/im pairs
 # for unconstrained/pairing-source blocks, one real per entry for real-type
 # blocks, 4 reals per quaternion (= one real per complex entry) for
 # quaternionic blocks; derived pairing partners carry none
-function _block_nparams(blk::SchurBlock)
+function _block_nvariables(blk::SchurBlock)
     blk.akind == ANTIUNITARY_PAIRING_DERIVED && return (0, 0)
     nX = blk.mo^2
     nY = (blk.mb - blk.mf) * (blk.mo - blk.mf)

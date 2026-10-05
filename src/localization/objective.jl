@@ -28,7 +28,7 @@ result of the previous one:
     allocate_workspace(model, obj, layout, evaluation) :: Workspace
 
 `fg!` works in **canonical coordinates** — it never sees the layout. Pulling
-the gradient back to layout-native parameters is [`pullback_gradient!`](@ref)'s job,
+the gradient back to layout-native variables is [`pullback_gradient!`](@ref)'s job,
 which keeps the objective and layout axes independent. An evaluation strategy,
 when a model provides more than one, selects the corresponding workspace
 without changing either interface.
@@ -69,7 +69,7 @@ default_objective(::SpinModel) = SpinCoupledVariance(1.0)
 """
     default_layout(model, obj)
 
-Return the [`Layout`](@ref) that `obj` expects the parameter array to use
+Return the [`Layout`](@ref) that `obj` expects the variable array to use
 for this `model`. For `Variance` / `CenteredVariance` this is `ULayout()`
 when the manifold is isolated and `XYLayout()` when entangled.
 """
@@ -203,9 +203,9 @@ struct SpinWorkspace{T, WU, WD, C} <: Workspace
     copied out of the `SpinModel` when the workspace is allocated"""
     overlaps_updn::Array{Complex{T}, 3}
 
-    """number of optimizer parameters of the `up` channel; the `ProductLayout`
+    """number of optimizer variables of the `up` channel; the `ProductLayout`
     split"""
-    nparameters_up::Int
+    nvariables_up::Int
 
     """extra scratch of the ↑↓ coupling term; `nothing` for full-mesh channels"""
     coupling::C
@@ -225,7 +225,7 @@ function SpinWorkspace(model::SpinModel, layout::ProductLayout)
         model.dn, Variance(), layout.second,
         default_evaluation(model.dn, Variance(), layout.second),
     )
-    nup = length(initial_parameters(model.up, layout.first))
+    nup = length(initial_variables(model.up, layout.first))
     T = real(eltype(model.overlaps_updn))
     return SpinWorkspace(
         up, dn, Array{Complex{T}, 3}(model.overlaps_updn), nup, _coupling_workspace(model)
@@ -353,17 +353,17 @@ function Problem(
     return Problem(rotated, objective, layout, evaluation, ws)
 end
 
-"""Real optimizer coordinates of `prob.layout` on `prob.model`; see [`n_real_parameters`](@ref)."""
-n_real_parameters(prob::Problem) = n_real_parameters(prob.model, prob.layout)
+"""Real optimizer coordinates of `prob.layout` on `prob.model`; see [`n_real_variables`](@ref)."""
+n_real_variables(prob::Problem) = n_real_variables(prob.model, prob.layout)
 
 """
-    initial_parameters(prob) -> x
+    initial_variables(prob) -> x
 
-Starting optimizer parameters of `prob`, in the native format of
+Starting optimizer variables of `prob`, in the native format of
 `prob.layout`, built from the gauge of `prob.model`; the point at which
 [`objective_and_gradient!`](@ref) is evaluated first.
 """
-initial_parameters(prob::Problem) = initial_parameters(prob.model, prob.layout)
+initial_variables(prob::Problem) = initial_variables(prob.model, prob.layout)
 
 function Base.show(io::IO, ::MIME"text/plain", prob::Problem)
     println(io, "Problem:")
@@ -374,7 +374,7 @@ function Base.show(io::IO, ::MIME"text/plain", prob::Problem)
     )
     println(io, "  layout     =  ", prob.layout)
     isnothing(prob.evaluation) || println(io, "  evaluation =  ", prob.evaluation)
-    println(io, "  parameters =  ", n_real_parameters(prob), " real")
+    println(io, "  variables  =  ", n_real_variables(prob), " real")
     return print(io, "  workspace  =  ", prob.workspace)
 end
 

@@ -30,7 +30,7 @@
         sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
         evaluation = Wannier.FullMeshEvaluation(),
     )
-    x = Wannier.initial_parameters(sm, prob.layout)
+    x = Wannier.initial_variables(sm, prob.layout)
     G = zero(x)
     Ω = objective_and_gradient!(G, prob, x)
 
@@ -93,7 +93,7 @@ end
         sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
         evaluation = Wannier.IBZFactorizedEvaluation(),
     )
-    x = Wannier.initial_parameters(sm, prob2.layout)
+    x = Wannier.initial_variables(sm, prob2.layout)
     G1, G2 = zero(x), zero(x)
     Ω1 = objective_and_gradient!(G1, prob1, x)
     Ω2 = objective_and_gradient!(G2, prob2, x)
@@ -116,7 +116,7 @@ end
         sm, Wannier.Variance(), schur_layout;
         evaluation = Wannier.IBZFactorizedEvaluation(),
     )
-    xs = Wannier.initial_parameters(sm, schur2.layout)
+    xs = Wannier.initial_variables(sm, schur2.layout)
     GS1, GS2 = zero(xs), zero(xs)
     ΩS1 = objective_and_gradient!(GS1, schur1, xs)
     ΩS2 = objective_and_gradient!(GS2, schur2, xs)

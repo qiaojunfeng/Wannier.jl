@@ -92,13 +92,13 @@
         model.eigenvalues[:, end:-1:1] .+ 0.25, model.frozen_states[:, end:-1:1],
     )
     @test Wannier.eigenvalue_mismatch(model, shuffled) ≈ 0.25
-    # real parameter counts of the two layouts
+    # real variable counts of the two layouts
     schur = SchurLayout(sm)
-    @test Wannier.n_real_parameters(sm, schur) == length(Wannier.initial_parameters(sm, schur))
+    @test Wannier.n_real_variables(sm, schur) == length(Wannier.initial_variables(sm, schur))
     xy = Wannier.SymmetricXYLayout()
-    @test Wannier.n_real_parameters(sm, xy) == 2 * length(Wannier.initial_parameters(sm, xy))
-    @test Wannier.n_real_parameters(sm, schur) < Wannier.n_real_parameters(sm, xy)
-    @test Wannier.n_real_parameters(Problem(sm, Variance())) == Wannier.n_real_parameters(sm, schur)
+    @test Wannier.n_real_variables(sm, xy) == 2 * length(Wannier.initial_variables(sm, xy))
+    @test Wannier.n_real_variables(sm, schur) < Wannier.n_real_variables(sm, xy)
+    @test Wannier.n_real_variables(Problem(sm, Variance())) == Wannier.n_real_variables(sm, schur)
 
     # SAWF improves on covariance-projected input and stays a semi-unitary gauge
     @test Ω < Wannier.spread(model.kneighbors, model.overlaps, model.gauges).Ω
@@ -172,7 +172,7 @@ end
     prob1 = Problem(
         sm, obj, SymmetricXYLayout(); evaluation = FullMeshEvaluation()
     )
-    x = Wannier.initial_parameters(sm, prob2.layout)
+    x = Wannier.initial_variables(sm, prob2.layout)
     g1, g2 = zero(x), zero(x)
     Ω1 = objective_and_gradient!(g1, prob1, x)
     Ω2 = objective_and_gradient!(g2, prob2, x)

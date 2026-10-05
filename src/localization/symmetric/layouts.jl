@@ -2,7 +2,7 @@ export SymmetricXYLayout, SchurLayout
 
 # Layouts of the covariant IBZ gauges of a `SymmetricModel`: `SymmetricXYLayout`
 # optimizes the (X, Y) blocks through the covariance projector, `SchurLayout`
-# the flat REAL parameters of the blocks of a `SchurBasis`
+# the flat REAL variables of the blocks of a `SchurBasis`
 # (`symmetry/schur_basis.jl`).
 
 # -----------------------------------------------------------------------------
@@ -31,10 +31,10 @@ function SymmetricXYLayout(path::Symbol)
     )
 end
 
-function initial_parameters(sm::SymmetricModel, ::SymmetricXYLayout)
+function initial_variables(sm::SymmetricModel, ::SymmetricXYLayout)
     frozen = sm.frozen_states
     xy = _xy_structure(frozen, n_wannier(sm), sm.included_states)
-    return _initial_xy_parameters(_initial_U_ibz(sm), frozen, xy)
+    return _initial_xy_variables(_initial_U_ibz(sm), frozen, xy)
 end
 
 # Both symmetric workspaces expose the same `U_ibz`/`G_ibz`/`X_ibz`/`Y_ibz`/
@@ -68,17 +68,17 @@ function manifold(sm::SymmetricModel, ::SymmetricXYLayout)
 end
 
 # -----------------------------------------------------------------------------
-# SchurLayout — flat real Schur-block parameter vector
+# SchurLayout — flat real Schur-block variable vector
 # -----------------------------------------------------------------------------
 
 """
     SchurLayout(sm::SymmetricModel; rtol = 1e-3)
 
 [`Layout`](@ref) for [`SymmetricModel`](@ref), and its default: `x` is the
-flat REAL vector of per-(IBZ kpoint, irrep class) Schur block parameters. The
+flat REAL vector of per-(IBZ kpoint, irrep class) Schur block variables. The
 layout owns the [`SchurBasis`](@ref) of `sm`, built once by
 [`schur_basis`](@ref) from the constraint and the IBZ frozen mask. Fewer
-parameters than [`SymmetricXYLayout`](@ref), no projector calls, and exact
+variables than [`SymmetricXYLayout`](@ref), no projector calls, and exact
 little-group covariance (including anti-unitary elements) by construction;
 optimized on the [`SchurManifold`](@ref). Irrep matching is deterministic.
 An infeasible constraint, inconsistent representation data or a failed
@@ -104,12 +104,12 @@ SchurLayout(sm::SymmetricModel; rtol::Real = 1.0e-3) =
 )
 
 Base.show(io::IO, layout::SchurLayout) =
-    print(io, "SchurLayout(", layout.basis.nx, " parameters)")
+    print(io, "SchurLayout(", layout.basis.nx, " variables)")
 
 """
 Scratch of one parameterized block of the Schur maps (`assemble_gauge!`,
 `pullback_gradient!` of a [`SchurBasis`](@ref)), so that neither allocates.
-`X`, `Y` and `C` hold the parameter field of the block: real for
+`X`, `Y` and `C` hold the variable field of the block: real for
 `ANTIUNITARY_WIGNER_REAL`, complex otherwise.
 
 # Fields
@@ -122,10 +122,10 @@ struct SchurBlockWorkspace{S, T}
     """the [`SchurBlock`](@ref)"""
     blk::SchurBlock{T}
 
-    """range of its `X` parameters in the flat REAL parameter vector"""
+    """range of its `X` variables in the flat REAL variable vector"""
     rX::UnitRange{Int}
 
-    """range of its `Y` parameters in the flat REAL parameter vector"""
+    """range of its `Y` variables in the flat REAL variable vector"""
     rY::UnitRange{Int}
 
     """the `mo × mo` block `X`"""
@@ -176,10 +176,10 @@ end
 
 """
 Workspace for the [`SchurLayout`](@ref): the scratch space selected by the
-independent [`SymmetricEvaluation`](@ref), a copy of the current parameter
-vector, and the per-block scratch of the Schur maps. The parameter copy is
+independent [`SymmetricEvaluation`](@ref), a copy of the current variable
+vector, and the per-block scratch of the Schur maps. The variable copy is
 stashed by `assemble_gauge!` because the Schur-gradient pullback needs the
-parameters again.
+variables again.
 
 # Fields
 $(FIELDS)
@@ -189,7 +189,7 @@ struct SchurWorkspace{T, W} <: Workspace
     (the workspace of [`SymmetricXYLayout`](@ref) for that evaluation)"""
     inner::W
 
-    """copy of the current flat real Schur parameter vector, stashed by
+    """copy of the current flat real Schur variable vector, stashed by
     `assemble_gauge!` for the Schur-gradient pullback"""
     x::Vector{T}
 
@@ -202,8 +202,8 @@ SchurWorkspace(inner, sb::SchurBasis{T}) where {T} =
 
 _smallest_diagonal_overlap(ws::SchurWorkspace) = _smallest_diagonal_overlap(ws.inner)
 
-initial_parameters(sm::SymmetricModel, layout::SchurLayout) =
-    initial_parameters(_initial_U_ibz(sm), layout.basis)
+initial_variables(sm::SymmetricModel, layout::SchurLayout) =
+    initial_variables(_initial_U_ibz(sm), layout.basis)
 
 function assemble_gauge!(
         sm::SymmetricModel, layout::SchurLayout, x::AbstractVector, ws::SchurWorkspace
@@ -224,14 +224,14 @@ end
 
 manifold(sm::SymmetricModel, layout::SchurLayout) = SchurManifold(layout.basis)
 
-# iterate the flat REAL parameter vector over the parameter-bearing blocks:
+# iterate the flat REAL variable vector over the variable-bearing blocks:
 # yields (iki, blk, Xrange, Yrange)
 function _schur_ranges(sb::SchurBasis)
     out = Tuple{Int, SchurBlock, UnitRange{Int}, UnitRange{Int}}[]
     off = 0
     for (iki, blks) in enumerate(sb.blocks), blk in blks
         blk.akind == ANTIUNITARY_PAIRING_DERIVED && continue
-        nX, nY = _block_nparams(blk)
+        nX, nY = _block_nvariables(blk)
         push!(out, (iki, blk, (off + 1):(off + nX), (off + nX + 1):(off + nX + nY)))
         off += nX + nY
     end
@@ -247,7 +247,7 @@ function _blockC!(C, blk, X, Y)
 end
 
 # materialize / store the (X, Y) block matrices from / into the flat REAL
-# parameter vector, per `AntiunitaryKind` storage layout. `grad = true` applies the
+# variable vector, per `AntiunitaryKind` storage layout. `grad = true` applies the
 # gradient convention: real-type gradients are Re-projected, quaternionic
 # component gradients carry the factor 2 from the two copies of each
 # component in the structured matrix.
@@ -294,7 +294,7 @@ _schur_getY(x, blk, rY) = _schur_getM(x, blk, rY, blk.mb - blk.mf, blk.mo - blk.
 """
     $(SIGNATURES)
 
-Assemble the covariant IBZ gauge `U_ibz` from the real Schur parameters `x`,
+Assemble the covariant IBZ gauge `U_ibz` from the real Schur variables `x`,
 in the per-block scratch `ws` (allocated when omitted).
 """
 function assemble_gauge!(
@@ -334,7 +334,7 @@ end
 """
     $(SIGNATURES)
 
-Pull the canonical IBZ gradient `G_ibz = dΩ/dU*` back to the Schur parameter
+Pull the canonical IBZ gradient `G_ibz = dΩ/dU*` back to the Schur variable
 gradient `g` (the layout of `x`), in the per-block scratch `ws` (allocated
 when omitted).
 """
@@ -382,9 +382,9 @@ end
 """
     $(SIGNATURES)
 
-Construct initial Schur parameters from an IBZ gauge (its covariant block content).
+Construct initial Schur variables from an IBZ gauge (its covariant block content).
 """
-function initial_parameters(
+function initial_variables(
         U_ibz::AbstractArray{CT, 3}, sb::SchurBasis{T}
     ) where {CT <: Complex, T}
     x = zeros(T, sb.nx)
@@ -439,8 +439,8 @@ $(FIELDS)
 """
 struct SchurManifold <: Optim.Manifold
     """per parameterized block, `(iki, blk, rX, rY)`: the IBZ kpoint index,
-    the [`SchurBlock`](@ref), and the ranges of its `X` and `Y` parameters in
-    the flat REAL parameter vector (from `_schur_ranges`, which skips
+    the [`SchurBlock`](@ref), and the ranges of its `X` and `Y` variables in
+    the flat REAL variable vector (from `_schur_ranges`, which skips
     pairing-derived blocks)"""
     ranges::Vector{Tuple{Int, SchurBlock, UnitRange{Int}, UnitRange{Int}}}
 end

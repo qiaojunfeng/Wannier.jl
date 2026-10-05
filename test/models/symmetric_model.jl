@@ -115,7 +115,7 @@ end
         @test !all(included)
         sm2 = Wannier.SymmetricModel(with_mask(included), sc)
         layout = Wannier.SymmetricXYLayout()
-        U_ibz = Wannier.finalize_result(sm2, layout, Wannier.initial_parameters(sm2, layout))
+        U_ibz = Wannier.finalize_result(sm2, layout, Wannier.initial_variables(sm2, layout))
         inc_ibz = sm2.included_states
         @test all(k -> all(iszero, U_ibz[.!inc_ibz[:, k], :, k]), axes(U_ibz, 3))
     end

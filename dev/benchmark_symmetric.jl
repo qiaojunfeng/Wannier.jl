@@ -2,9 +2,9 @@
 # localization on Ge4Ru4: the unconstrained full mesh versus the full-mesh
 # reference evaluation, the IBZ-factorized evaluation, and the Schur layout.
 #
-# Every timing goes through `_optimizer_callback`, the fused
-# assemble → fg! → pullback closure the solver iterates, so it covers the whole
-# per-iteration chain. The spreads and parameter counts of these problems are
+# Every timing goes through `objective_and_gradient!`, the fused
+# assemble → fg! → pullback chain the solver iterates, so it covers the whole
+# per-iteration chain. The spreads and variable counts of these problems are
 # tested in test/datasets/ge4ru4.jl.
 #
 #   julia --project=test dev/benchmark_symmetric.jl
@@ -37,14 +37,13 @@ mintime(f, n = 20) = minimum((f(); @elapsed f()) for _ in 1:n)
 
 println("per-evaluation wall time (min of 20):")
 times = map(problems) do (name, prob)
-    fg = Wannier._optimizer_callback(prob)
-    x = Wannier.initial_parameters(prob.model, prob.layout)
+    x = initial_variables(prob)
     G = zero(x)
-    t_fg = mintime(() -> fg(1.0, G, x))
-    t_f = mintime(() -> fg(1.0, nothing, x))
+    t_fg = mintime(() -> objective_and_gradient!(G, prob, x))
+    t_f = mintime(() -> objective_and_gradient!(nothing, prob, x))
     @printf(
-        "  %-28s %8.1f ms   value-only %8.1f ms   %7d real parameters\n",
-        name, 1.0e3 * t_fg, 1.0e3 * t_f, n_real_parameters(prob),
+        "  %-28s %8.1f ms   value-only %8.1f ms   %7d real variables\n",
+        name, 1.0e3 * t_fg, 1.0e3 * t_f, n_real_variables(prob),
     )
     t_fg
 end
@@ -55,12 +54,10 @@ end
 @printf("  Schur speedup: %.2fx vs full mesh\n\n", times[1] / times[4])
 
 # the two evaluations of the same XY problem agree at the starting point
-fg_full = Wannier._optimizer_callback(last(problems[2]))
-fg_fact = Wannier._optimizer_callback(last(problems[3]))
-x = Wannier.initial_parameters(sm, last(problems[3]).layout)
+x = initial_variables(last(problems[3]))
 G_full, G_fact = zero(x), zero(x)
-Ω_full = fg_full(1.0, G_full, x)
-Ω_fact = fg_fact(1.0, G_fact, x)
+Ω_full = objective_and_gradient!(G_full, last(problems[2]), x)
+Ω_fact = objective_and_gradient!(G_fact, last(problems[3]), x)
 @printf(
     "full-mesh vs IBZ-factorized: |ΔΩ| = %.2e, relative gradient difference = %.2e\n",
     abs(Ω_full - Ω_fact), norm(G_full - G_fact) / norm(G_full),

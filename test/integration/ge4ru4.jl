@@ -26,13 +26,13 @@
     spreads = map(U -> spread(model, U), gauges)
 
     table(name) = readdlm(joinpath(reference_dir, name), ','; skipstart = 1)
-    benchmark = table("table_benchmark.csv")          # method, omega, real_parameters, iterations
+    benchmark = table("table_benchmark.csv")          # method, omega, real_variables, iterations
     uniformity = table("table_uniformity.csv")        # sector, members, size, schur_mean, factorized_delta, schur_delta, mlwf_delta
     geometry = table("table_center_geometry.csv")     # method, sector, nwann, noperations, max_center_mismatch
     converged = table("table_converged.csv")          # method, omega, iterations, termination_reason, covariance, max_sector_difference, transverse_force
 end
 
-@testitem "Ge4Ru4 SAWF: sectors and parameter counts" setup = [Ge4Ru4SAWF] begin
+@testitem "Ge4Ru4 SAWF: sectors and variable counts" setup = [Ge4Ru4SAWF] begin
     @test n_bands(model) == 80 && n_wannier(model) == 40
     @test n_kpoints(model) == 64 && n_kpoints(sm) == 11
     @test length(sm.constraint.wannier_symmetry.symops) == 24
@@ -41,14 +41,14 @@ end
     @test length(sectors) == 5
     @test [join(o, ';') for o in sectors] == String.(uniformity[:, 2])
     @test length.(sectors) == Int.(uniformity[:, 3])
-    # real parameter counts of the four benchmarked problems
+    # real variable counts of the four benchmarked problems
     problems = (
         Problem(model, Variance()),
         Problem(sm, Variance(), SymmetricXYLayout(); evaluation = FullMeshEvaluation()),
         Problem(sm, Variance(), SymmetricXYLayout(); evaluation = IBZFactorizedEvaluation()),
         Problem(sm, Variance(), SchurLayout(sm)),
     )
-    @test [n_real_parameters(p) for p in problems] == Int.(benchmark[:, 3]) == [285582, 49188, 49188, 11905]
+    @test [n_real_variables(p) for p in problems] == Int.(benchmark[:, 3]) == [285582, 49188, 49188, 11905]
 end
 
 @testitem "Ge4Ru4 SAWF: spreads and symmetry residuals of the published gauges" setup = [Ge4Ru4SAWF] begin

@@ -25,7 +25,7 @@ We will
 1. read the IBZ files and look at the symmetry sectors of the
    Wannier functions
 2. load the shipped gauges of the four localization paths (or re-optimize)
-3. compare spreads, real parameter counts and symmetry residuals
+3. compare spreads, real variable counts and symmetry residuals
 4. test the spread and center uniformity within each sector
 5. draw the convergence traces
 =#
@@ -87,7 +87,7 @@ isfeasible(feasibility_report(sm))
 
 All four are stopped after exactly 100 L-BFGS iterations, every other
 stopping rule disabled, which is the benchmark of the paper. The [`Problem`](@ref) objects below are exactly those; their
-[`n_real_parameters`](@ref) are the parameter counts of the paper's table.
+[`n_real_variables`](@ref) are the variable counts of the paper's table.
 =#
 problems = (;
     mlwf = Problem(model, Variance()),
@@ -100,11 +100,11 @@ problems = (;
     sawf_schur = Problem(sm, Variance(), SchurLayout(sm)),
 )
 benchmark = readdlm(joinpath(reference_dir, "table_benchmark.csv"), ','; skipstart = 1)
-reference_parameters = Dict(String(benchmark[i, 1]) => Int(benchmark[i, 3]) for i in axes(benchmark, 1))
+reference_variables = Dict(String(benchmark[i, 1]) => Int(benchmark[i, 3]) for i in axes(benchmark, 1))
 for key in keys(problems)
     @printf(
-        "%-16s %8d real parameters   reference %8d\n", key,
-        n_real_parameters(getproperty(problems, key)), reference_parameters[String(key)]
+        "%-16s %8d real variables   reference %8d\n", key,
+        n_real_variables(getproperty(problems, key)), reference_variables[String(key)]
     )
 end
 
@@ -148,7 +148,7 @@ map(size, gauges)
 ## Spreads after 100 iterations
 
 The three SAWF paths reach the same spread; the Schur parameterization has
-one quarter of the parameters of the projector layouts and one twenty-fourth
+one quarter of the variables of the projector layouts and one twenty-fourth
 of the full-mesh MLWF. The wall times of the paper's table depend on the
 machine and are not part of this record.
 =#
@@ -264,7 +264,7 @@ fig
 ## What to take away
 
 - The four paths reach the same spread to ``6 \times 10^{-3}`` Å² in 100
-  iterations, with 285 582, 49 188, 49 188 and 11 905 real parameters.
+  iterations, with 285 582, 49 188, 49 188 and 11 905 real variables.
 - Only the SAWF gauges make symmetry-related Wannier functions identical:
   spread ranges of ``10^{-9}`` Å² and center mismatches of ``10^{-7}`` Å
   within each sector, against ``10^{-3}`` Å² and ``10^{-2}`` Å for the MLWF.

@@ -34,7 +34,7 @@ end
 end
 
 @testitem "objective_and_gradient! and the Optim adapter" setup = [MaxlocEnv] begin
-    x = initial_parameters(prob)
+    x = initial_variables(prob)
     @test x == model.gauges && x !== model.gauges
     G = similar(x)
     Ω = objective_and_gradient!(G, prob, x)
@@ -196,7 +196,7 @@ end
     @test isapprox(spread(model, a.solution).Ω, spread(model, c.solution).Ω; atol = 1.0e-6)
     @test isapprox(spread(model, a.solution).Ω, spread(model, solve(prob, OptimLBFGS(; g_tol = 1.0e-8)).solution).Ω; atol = 1.0e-6)
 
-    # the perturbation stays on the parameter manifold: a Schur run stays covariant
+    # the perturbation stays on the optimization manifold: a Schur run stays covariant
     sm = read_w90_ibz(joinpath(dataset"Si2_wyckoff", "k4", "16c", "Si2"))
     r = solve(Problem(sm, Variance()), OptimLBFGS(; perturbation = 1.0e-8, max_iter = 3))
     @test covariance_residual(r.solution, sm) < 1.0e-8

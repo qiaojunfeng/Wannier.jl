@@ -172,8 +172,8 @@ parameter `α`, whose default is `10 Ω₀ / n_wann` with `Ω₀` the spread of 
 starting gauge.
 
 `perturbation > 0` adds a random perturbation of that size to the starting
-parameters, drawn from the random-number generator `Xoshiro(seed)`, and
-retracts it back onto the parameter manifold. A starting gauge that is exactly
+variables, drawn from the random-number generator `Xoshiro(seed)`, and
+retracts it back onto the optimization manifold. A starting gauge that is exactly
 symmetric, such as a covariant projection, leaves the directions that break the
 symmetry to roundoff: an unconstrained localization then leaves the symmetric
 point in a direction set by roundoff, and the minimum it reaches can change with
@@ -231,7 +231,7 @@ struct OptimLBFGS{LS} <: Solver
     Wannier90's `10 Ω₀ / n_wann`, with `Ω₀` the spread of the starting gauge"""
     precondition_alpha::Float64
 
-    """size of the random perturbation added to the starting parameters; `0`
+    """size of the random perturbation added to the starting variables; `0`
     adds none"""
     perturbation::Float64
 
@@ -307,7 +307,7 @@ objective), in which case only the objective value is reported.
 _progress_spread(prob::Problem, solution) = _spread_or_nothing(prob.model, prob.objective, solution)
 
 """
-Spread of the gauge stored in `prob.model`, before [`initial_parameters`](@ref)
+Spread of the gauge stored in `prob.model`, before [`initial_variables`](@ref)
 projects it onto the constraints of the layout (frozen and included states,
 symmetry); `nothing` when [`_progress_spread`](@ref) reports none.
 """
@@ -607,20 +607,20 @@ BenchmarkTools.jl on the `solve` call for timings (see `benchmark/`).
 function solve end
 
 # -------------------------------------------------------------------------
-# Objective value and gradient at a parameter point
+# Objective value and gradient at a point
 # -------------------------------------------------------------------------
 
 """
     objective_and_gradient!(G, prob, x) -> Ω
 
-Evaluate the objective of `prob` at the optimizer parameters `x`, return its
+Evaluate the objective of `prob` at the optimizer variables `x`, return its
 value Ω, and write the gradient with respect to `x` into `G`; pass
 `G = nothing` to compute Ω alone. This is the function every solver
 minimizes, so it is the one to benchmark, to compare evaluation strategies
 on, or to hand to another optimizer.
 
-`x` and `G` are in the native parameter format of `prob.layout`: start from
-[`initial_parameters(prob)`](@ref initial_parameters) and allocate `G` with
+`x` and `G` are in the native format of `prob.layout`: start from
+[`initial_variables(prob)`](@ref initial_variables) and allocate `G` with
 `similar(x)`. Their contents are specific to the layout (the gauge array for
 [`ULayout`](@ref), a packed vector for [`XYLayout`](@ref) and the symmetric
 layouts), so use them only with the `prob` they came from. The gradient is
@@ -632,7 +632,7 @@ from several tasks at once.
 
 ```julia
 prob = Problem(model, Variance())
-x = initial_parameters(prob)
+x = initial_variables(prob)
 G = similar(x)
 Ω = objective_and_gradient!(G, prob, x)
 Ω = objective_and_gradient!(nothing, prob, x)   # value only
@@ -716,7 +716,7 @@ function _optim_trace(opt, store_trace)
 end
 
 """
-Seeded perturbation of the starting parameters `x` on the manifold `M`, so that
+Seeded perturbation of the starting variables `x` on the manifold `M`, so that
 `seed`, not roundoff, picks the direction in which an exactly symmetric start
 is left; see `perturbation` of [`OptimLBFGS`](@ref).
 """
@@ -729,7 +729,7 @@ end
 function solve(prob::Problem, solver::OptimLBFGS)
     model, layout = prob.model, prob.layout
     unguarded = _optimizer_callback(prob)
-    initial = initial_parameters(model, layout)
+    initial = initial_variables(model, layout)
     M = manifold(model, layout)
     solver.perturbation > 0 && _perturb_start!(initial, M, solver.perturbation, solver.seed)
     # the starting gauge fixes the vanishing-overlap threshold
