@@ -57,6 +57,9 @@ end
     @test wyckoff_position(setting, x + [1, -2, 0]) == "16c"
     @test wyckoff_position(setting, round.(x .+ 0.123456789; digits = 5) .- 0.123456789) == "16c"
     @test wyckoff_position(setting, inv(setting.lattice) * (setting.lattice * x)) == "16c"
+    # a point 1e-3 off the bond center needs a looser tolerance
+    @test wyckoff_position(setting, x .+ 1.0e-3) == "32e"
+    @test wyckoff_position(setting, x .+ 1.0e-3; atol = 1.0e-2) == "16c"
 end
 
 @testitem "maximal_kpoint_irreps: Si valence bands and trial orbitals" setup = [BandRepresentationSi] begin

@@ -42,7 +42,14 @@ function _check_atoms(ops, positions, labels; atol)
     return nothing
 end
 
-# tolerance on fractional positions for a spglib tolerance `symprec`
+# Tolerance on fractional positions for a spglib tolerance `symprec`, a
+# safety margin rather than a bound. spglib accepts each atom within
+# `symprec` (Cartesian, Å) of its symmetric position, so a symmetry residual
+# `W x + v − x′` sums the noise of several coordinates (integer rows of `W`,
+# plus the noisy target `x′`): a few `symprec`, hence the factor 10. Reading
+# that Cartesian tolerance as a fractional one is already looser than spglib
+# for any cell edge above 1 Å. The floor admits five-decimal `.nnkp` centers,
+# whose rounding (5e-6 per coordinate) grows to ~1.5e-5 through `P`.
 _position_atol(symprec) = max(1.0e-4, 10 * symprec)
 
 # Wyckoff position of the standard-setting point `x`: the lowest letter whose
@@ -180,11 +187,12 @@ Wannier.standard_setting(crystal::Crystal; kwargs...) = Wannier.standard_setting
     crystal.lattice, crystal.atom_positions, crystal.atom_labels; kwargs...
 )
 
-function Wannier.wyckoff_position(setting::StandardSetting, x::AbstractVector)
+function Wannier.wyckoff_position(
+        setting::StandardSetting, x::AbstractVector; atol::Real = _position_atol(setting.symprec),
+    )
     sgnum = setting.spacegroup_number
     sg = _spacegroup(sgnum)
     wps = wyckoffs(sgnum, Val(3))
     x_std = V3(mod.(setting.transformation * V3(x) + setting.origin_shift, 1))
-    atol = _position_atol(setting.symprec)
     return _wyckoff_label(_wyckoff_position(sg, wps, [orbit(sg, wp) for wp in wps], x_std; atol))
 end

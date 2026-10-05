@@ -413,7 +413,7 @@ Requires `using Crystalline, Spglib` (package extension).
 function standard_setting end
 
 """
-    wyckoff_position(setting, x) -> String
+    wyckoff_position(setting, x; atol = max(1e-4, 10 * setting.symprec)) -> String
 
 The Wyckoff position, e.g. `"16c"`, of the point `x` in the standard setting
 of the crystal ([`standard_setting`](@ref)). `x` is fractional in the input
@@ -423,8 +423,11 @@ position, not the more general ones with free parameters that also contain
 it; `wyckoff_position(setting, setting.atom_positions[i]) ==
 setting.atom_wyckoff[i]`.
 
-The tolerance on `x` follows `setting.symprec` (`max(1e-4, 10 symprec)` in
-fractional coordinates), so five-decimal `.nnkp` centers are recognized.
+`atol` is the tolerance on fractional coordinates, both for the operations
+that fix `x` and for its distance to a Wyckoff position. The default, the one
+[`standard_setting`](@ref) uses for the atoms, admits the rounding of
+five-decimal `.nnkp` centers; loosen it for noisier points, such as the
+centers of converged Wannier functions.
 
 Requires `using Crystalline, Spglib` (package extension).
 """
