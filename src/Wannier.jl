@@ -102,7 +102,7 @@ include("tightbinding/isym.jl")
 include("localization/symmetric/evaluations.jl")
 include("localization/symmetric/layouts.jl")
 include("localization/symmetric/objectives.jl")
-include("localization/symmetric/constraint_release.jl")
+include("localization/symmetric/symmetry_cost.jl")
 include("localization/symmetric/spin.jl")
 include("io/w90/ibz.jl")
 

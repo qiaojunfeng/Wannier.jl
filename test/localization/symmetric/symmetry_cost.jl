@@ -1,4 +1,4 @@
-@testitem "constraint_release" begin
+@testitem "symmetry_cost" begin
     using WannierIO, LinearAlgebra, Random
     using Wannier.Datasets
 
@@ -69,20 +69,20 @@
     ε = 1.0e-5
     @test isapprox((Ω(U .+ ε .* d) - Ω(U .- ε .* d)) / (2ε), rms(allowed); rtol = 1.0e-4)
 
-    r0 = constraint_release(sm, U0)
+    r0 = symmetry_cost(sm, U0)
     @test r0.force ≈ rms(escape)
     @test r0.residual ≈ rms(allowed)
     @test r0.omega ≈ Wannier.spread(full, U).Ω
     @test occursin("escape force", sprint(show, MIME"text/plain"(), r0))
 end
 
-@testitem "constraint_release on Kane-Mele" begin
+@testitem "symmetry_cost on Kane-Mele" begin
     using Wannier.AnalyticModels
     # Θ-only constraint on a Kramers pair: D̃(Θ) only swaps the two partners,
     # so the spread is invariant under the symmetry action on the free gauge
     # manifold, and by symmetric criticality its gradient at a covariant gauge
     # is itself covariant. The escape force then vanishes identically, in the
-    # trivial phase and also in the Z2 phase, where releasing Θ lowers the
+    # trivial phase and also in the Z2 phase, where lifting Θ lowers the
     # spread (tqc_table: 1.0495 constrained, 0.6259 free at N = 12) only
     # through a finite step into another basin.
     using LinearAlgebra
@@ -93,7 +93,7 @@ end
         U0 = Wannier.finalize_result(sm, SymmetricXYLayout(), Wannier.initial_parameters(sm, SymmetricXYLayout()))
         U_ibz = localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
         for (U, converged) in ((U0, false), (U_ibz, true))
-            r = constraint_release(sm, U)
+            r = symmetry_cost(sm, U)
             @test r.omega ≈ spread(model, reconstruct_gauges(U, sc)).Ω
             @test r.force < 1.0e-10
             @test r.gain == 0

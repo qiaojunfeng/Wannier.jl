@@ -501,7 +501,7 @@ covariance projector. An implementation diagnostic: `G` includes the
 component normal to the orthonormal manifold, which depends on how the spread
 formula extends off that manifold and which no admissible update can follow,
 so the ratio is not an intrinsic measure of how strongly the gauge wants to
-break the symmetry. Use [`constraint_release`](@ref) for that. Overwrites the
+break the symmetry. Use [`symmetry_cost`](@ref) for that. Overwrites the
 scratch buffers `ws.U_ibz` and `ws.G_ibz`.
 """
 function symmetry_breaking_force!(
