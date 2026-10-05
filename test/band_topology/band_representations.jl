@@ -39,6 +39,26 @@ end
     end
 end
 
+@testitem "wyckoff_position: special and general positions of Fd-3m" setup = [BandRepresentationSi] begin
+    using LinearAlgebra
+    @test [wyckoff_position(setting, x) for x in setting.atom_positions] == setting.atom_wyckoff
+    # points given in the standard setting (origin choice 2), mapped to the input setting
+    P, p = setting.transformation, setting.origin_shift
+    to_user(x_std) = inv(P) * (x_std - p)
+    for (x_std, label) in (
+            ([1, 1, 1] / 8, "8a"), ([3, 3, 3] / 8, "8b"), ([0, 0, 0], "16c"),
+            ([1, 1, 1] / 2, "16d"), ([0.3, 0.3, 0.3], "32e"), ([0.3, 1 / 8, 1 / 8], "48f"),
+            ([0.3, 0.3, 0.1], "96g"), ([0, 0.3, -0.3], "96h"), ([0.1123, 0.2711, 0.3917], "192i"),
+        )
+        @test wyckoff_position(setting, to_user(x_std)) == label
+    end
+    # lattice translations, five-decimal noise and Cartesian input
+    x = to_user([0, 0, 0])
+    @test wyckoff_position(setting, x + [1, -2, 0]) == "16c"
+    @test wyckoff_position(setting, round.(x .+ 0.123456789; digits = 5) .- 0.123456789) == "16c"
+    @test wyckoff_position(setting, inv(setting.lattice) * (setting.lattice * x)) == "16c"
+end
+
 @testitem "maximal_kpoint_irreps: Si valence bands and trial orbitals" setup = [BandRepresentationSi] begin
     bands = maximal_kpoint_irreps(isym, eigenvalues, setting)
     @test bands.klabels == ["Γ", "X", "W", "L"]

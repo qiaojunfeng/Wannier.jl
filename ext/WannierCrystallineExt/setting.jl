@@ -42,27 +42,30 @@ function _check_atoms(ops, positions, labels; atol)
     return nothing
 end
 
+# tolerance on fractional positions for a spglib tolerance `symprec`
+_position_atol(symprec) = max(1.0e-4, 10 * symprec)
+
 # Wyckoff position of the standard-setting point `x`: the lowest letter whose
 # orbit contains it (a point on a special position also lies on the more
 # general ones with free parameters).
-function _wyckoff_position(sg, wps, orbits, x)
-    stabilizer = count(g -> _isint(M3(rotation(g)) * x + V3(translation(g)) - x), sg)
+function _wyckoff_position(sg, wps, orbits, x; atol)
+    stabilizer = count(g -> _isint(M3(rotation(g)) * x + V3(translation(g)) - x; atol), sg)
     mult = length(sg) ÷ stabilizer
     for (wp, orb) in zip(Iterators.reverse(wps), Iterators.reverse(orbits))
         multiplicity(wp) == mult || continue
-        any(r -> _on_orbit_member(r, x), orb) && return wp
+        any(r -> _on_orbit_member(r, x; atol), orb) && return wp
     end
     return error("no Wyckoff position of space group $(Crystalline.num(sg)) contains $x")
 end
 
-function _on_orbit_member(r, x)
+function _on_orbit_member(r, x; atol)
     c, F = V3(parent(r).cnst), M3(parent(r).free)
     δ = x - c
-    iszero(F) && return _isint(δ)
+    iszero(F) && return _isint(δ; atol)
     # x = c + F α + n for some real α and integer n: the part of x − c − n
     # outside the span of the free directions must vanish
     Π = M3(I - F * pinv(Matrix(F)))
-    return any(n -> norm(Π * (δ - V3(n))) < 1.0e-5, Iterators.product(-2:2, -2:2, -2:2))
+    return any(n -> norm(Π * (δ - V3(n))) < atol, Iterators.product(-2:2, -2:2, -2:2))
 end
 
 _wyckoff_label(wp) = string(multiplicity(wp), wp.letter)
@@ -142,13 +145,13 @@ function Wannier.standard_setting(
     p = V3(dataset.origin_shift)
 
     sg = _spacegroup(sgnum)
-    atol = max(1.0e-4, 10 * symprec)
+    atol = _position_atol(symprec)
     _check_atoms(_user_operations(sg, P, p), xs, labels; atol)
 
     # canonical setting: atoms on the lowest Wyckoff letters
     wps = wyckoffs(sgnum, Val(3))
     orbits = [orbit(sg, wp) for wp in wps]
-    letters(P, p) = [_wyckoff_position(sg, wps, orbits, P * x + p).letter for x in xs]
+    letters(P, p) = [_wyckoff_position(sg, wps, orbits, P * x + p; atol).letter for x in xs]
     # Letters can only change between Wyckoff positions of equal multiplicity
     if length(unique(multiplicity.(wps))) < length(wps)
         Aconv = A * inv(P)
@@ -166,7 +169,7 @@ function Wannier.standard_setting(
     end
     p = V3(mod.(p .+ 1.0e-10, 1) .- 1.0e-10)
     _check_atoms(_user_operations(sg, P, p), xs, labels; atol)
-    wyckoff = [_wyckoff_label(_wyckoff_position(sg, wps, orbits, P * x + p)) for x in xs]
+    wyckoff = [_wyckoff_label(_wyckoff_position(sg, wps, orbits, P * x + p; atol)) for x in xs]
     return StandardSetting(
         sgnum, dataset.international_symbol, P, p, A, [Wannier.Vec3{Float64}(x) for x in xs],
         labels, wyckoff, Float64(symprec),
@@ -176,3 +179,12 @@ end
 Wannier.standard_setting(crystal::Crystal; kwargs...) = Wannier.standard_setting(
     crystal.lattice, crystal.atom_positions, crystal.atom_labels; kwargs...
 )
+
+function Wannier.wyckoff_position(setting::StandardSetting, x::AbstractVector)
+    sgnum = setting.spacegroup_number
+    sg = _spacegroup(sgnum)
+    wps = wyckoffs(sgnum, Val(3))
+    x_std = V3(mod.(setting.transformation * V3(x) + setting.origin_shift, 1))
+    atol = _position_atol(setting.symprec)
+    return _wyckoff_label(_wyckoff_position(sg, wps, [orbit(sg, wp) for wp in wps], x_std; atol))
+end

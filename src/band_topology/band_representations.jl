@@ -1,7 +1,7 @@
 export StandardSetting, IrrepMultiplet, MaximalKpointIrreps
 export BandRepresentationTerm, BandRepresentationCombination, BandTopology
 export SiteIrrepTerm, SiteOrbitalDecomposition
-export standard_setting, maximal_kpoint_irreps, decompose_band_representation, classify_band_topology
+export standard_setting, wyckoff_position, maximal_kpoint_irreps, decompose_band_representation, classify_band_topology
 export decompose_site_orbitals, suggest_projections, projection_options
 
 # -----------------------------------------------------------------------------
@@ -411,6 +411,24 @@ group is checked to map every atom onto an atom with the same label.
 Requires `using Crystalline, Spglib` (package extension).
 """
 function standard_setting end
+
+"""
+    wyckoff_position(setting, x) -> String
+
+The Wyckoff position, e.g. `"16c"`, of the point `x` in the standard setting
+of the crystal ([`standard_setting`](@ref)). `x` is fractional in the input
+setting, as `setting.atom_positions`; a Cartesian position `r` (Å) enters as
+`inv(setting.lattice) * r`. A point on a special position is assigned that
+position, not the more general ones with free parameters that also contain
+it; `wyckoff_position(setting, setting.atom_positions[i]) ==
+setting.atom_wyckoff[i]`.
+
+The tolerance on `x` follows `setting.symprec` (`max(1e-4, 10 symprec)` in
+fractional coordinates), so five-decimal `.nnkp` centers are recognized.
+
+Requires `using Crystalline, Spglib` (package extension).
+"""
+function wyckoff_position end
 
 """
     maximal_kpoint_irreps(isym, eigenvalues_ibz, setting; bands = 1:isym.n_bands,
