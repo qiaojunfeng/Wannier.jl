@@ -77,10 +77,7 @@ function _tb_from_w90_operators(
         lattice, representative_vectors, descriptions, selected_coefficients
     )
     crystal = _w90_crystal(lattice, crystal)
-    basis = _wannier_basis(
-        fractional_centers, number_wannier, eltype(crystal.lattice)
-    )
-    return TightBindingModel(crystal, basis, domain, operators, symmetry)
+    return TightBindingModel(crystal, fractional_centers, domain, operators, symmetry)
 end
 
 # The crystal structure of a Wannier90 operator file: the file lattice with

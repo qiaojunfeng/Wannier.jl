@@ -245,7 +245,7 @@ function tight_binding_symmetry_data(
     for (iki, k) in enumerate(kpts_ibz)
         A_ibz[:, :, iki] .= C[ibz2fbz[iki]]' * _tb_trial_matrix(projections, n, k)
     end
-    centers = target isa AbstractVector ? [Vec3{Float64}(tb.basis.fractional_centers[α]) for α in target] :
+    centers = target isa AbstractVector ? [Vec3{Float64}(tb.centers[α]) for α in target] :
         [Vec3{Float64}(c) for c in target.centers]
 
     return (; isym, kneighbors, kpts, kpts_ibz, ibz2fbz, fbz2ibz, eig_ibz, M_ibz, A_ibz, centers, C, Csym, E)

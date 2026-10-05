@@ -159,16 +159,6 @@ function _pack_wannier_operators(
     return domain, NamedTuple{keys(operator_descriptions)}(real_space_operators)
 end
 
-function _wannier_basis(fractional_centers, number_wannier::Integer, ::Type{T}) where {T}
-    length(fractional_centers) == number_wannier || throw(
-        DimensionMismatch(
-            "expected $number_wannier fractional Wannier centers, " *
-                "got $(length(fractional_centers))",
-        ),
-    )
-    return WannierBasis{T}(Vector{Vec3{T}}(fractional_centers))
-end
-
 """
     TightBindingModel(model::Model, gauge; kwargs...)
 
@@ -254,8 +244,7 @@ function TightBindingModel(
         operator_descriptions,
         selected_coefficients,
     )
-    basis = _wannier_basis(
-        fractional_centers, n_wannier(model), eltype(model.crystal.lattice)
+    return TightBindingModel(
+        model.crystal, fractional_centers, domain, operator_tuple, symmetry
     )
-    return TightBindingModel(model.crystal, basis, domain, operator_tuple, symmetry)
 end

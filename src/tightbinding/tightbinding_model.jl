@@ -77,18 +77,6 @@ n_wannier(operator::WannierOperator) = size(operator.coefficients, 1)
 n_Rvectors(operator::WannierOperator) = size(operator.coefficients, ndims(operator.coefficients))
 
 """
-The Wannier functions spanning the basis of a [`TightBindingModel`](@ref),
-given by their centers.
-
-# Fields
-$(FIELDS)
-"""
-struct WannierBasis{T <: Real}
-    """Wannier centers in fractional coordinates, length-`n_wannier` vector"""
-    fractional_centers::Vector{Vec3{T}}
-end
-
-"""
     TightBindingModel(model; operators = (;), Rspace_scheme = MinimumDistance(),
                        symmetry = nothing)
 
@@ -107,8 +95,9 @@ struct TightBindingModel{
     """the crystal structure, whose `lattice` is the direct lattice"""
     crystal::Crystal{T}
 
-    """the Wannier basis, a [`WannierBasis`](@ref) of the Wannier centers"""
-    basis::WannierBasis{T}
+    """Wannier centers ``\\tau_n`` in fractional coordinates, length
+    `n_wannier`"""
+    centers::Vector{Vec3{T}}
 
     """the [`RSpaceDomain`](@ref) shared by all operators"""
     Rspace::RSpaceDomain{T}
@@ -123,23 +112,23 @@ struct TightBindingModel{
 
     function TightBindingModel(
             crystal::Crystal{T},
-            basis::WannierBasis{T},
+            centers::Vector{Vec3{T}},
             Rspace::RSpaceDomain{T},
             operators::O,
             symmetry::S,
             ::Val{:validated},
         ) where {T <: Real, O <: NamedTuple, S <: Union{Nothing, WannierSymmetry{T}}}
-        return new{T, O, S}(crystal, basis, Rspace, operators, symmetry)
+        return new{T, O, S}(crystal, centers, Rspace, operators, symmetry)
     end
 end
 
 function TightBindingModel(
-        crystal::Crystal,
-        basis::WannierBasis,
+        crystal::Crystal{T},
+        centers::AbstractVector,
         Rspace::RSpaceDomain,
         operators::NamedTuple,
         symmetry::Union{Nothing, WannierSymmetry},
-    )
+    ) where {T}
     isempty(operators) && throw(ArgumentError("an interpolation model needs an operator"))
     all(operator -> operator isa WannierOperator, values(operators)) ||
         throw(ArgumentError("all interpolation-model operators must be WannierOperator values"))
@@ -152,13 +141,17 @@ function TightBindingModel(
         n_Rvectors(operator) == length(Rspace) ||
             throw(ArgumentError("operator :$name does not use the common R-space domain"))
     end
+    length(centers) == nwann || throw(
+        DimensionMismatch("expected $nwann Wannier centers, got $(length(centers))"),
+    )
+    stored_centers = Vector{Vec3{T}}(centers)
     if !isnothing(symmetry)
         n_wannier(symmetry) == nwann || throw(
             DimensionMismatch("operators and Wannier symmetry have different basis sizes"),
         )
         all(
             isapprox(center - prescribed, round.(center - prescribed); atol = 1.0e-8)
-                for (center, prescribed) in zip(basis.fractional_centers, symmetry.centers)
+                for (center, prescribed) in zip(stored_centers, symmetry.centers)
         ) || throw(
             ArgumentError(
                 "interpolation-basis centers do not match the Wannier symmetry centers",
@@ -166,7 +159,7 @@ function TightBindingModel(
         )
     end
     return TightBindingModel(
-        crystal, basis, Rspace, operators, symmetry, Val(:validated)
+        crystal, stored_centers, Rspace, operators, symmetry, Val(:validated)
     )
 end
 
@@ -194,16 +187,14 @@ function Base.show(io::IO, ::MIME"text/plain", tb::TightBindingModel)
     show_nested(io, tb.crystal)
     println(io)
 
-    if tb.basis isa WannierBasis
-        println(io, "  Wannier centers (fractional):")
-        table = sprint() do table_io
-            show_indexed_table(
-                table_io, ["fractional center"], [fmt_vec3_column(tb.basis.fractional_centers)];
-                indent = "    ", index_header = "WF",
-            )
-        end
-        println(io, rstrip(table))
+    println(io, "  Wannier centers (fractional):")
+    table = sprint() do table_io
+        show_indexed_table(
+            table_io, ["fractional center"], [fmt_vec3_column(tb.centers)];
+            indent = "    ", index_header = "WF",
+        )
     end
+    println(io, rstrip(table))
 
     println(io, "  operators:")
     width = maximum(name -> textwidth(string(name)), keys(tb.operators))

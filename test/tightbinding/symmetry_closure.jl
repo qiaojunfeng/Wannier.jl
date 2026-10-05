@@ -39,7 +39,7 @@
         symmetry = constraint.wannier_symmetry,
     )
     @test closed_model.symmetry === constraint.wannier_symmetry
-    @test closed_model.basis.fractional_centers == centers
+    @test closed_model.centers == centers
     @test Wannier.n_Rvectors(closed_model) > Wannier.n_Rvectors(raw_model)
 
     # the same models through the gauge-taking constructors
@@ -62,7 +62,7 @@
     @test from_gauge.symmetry !== constraint.wannier_symmetry
     @test from_gauge.symmetry.translations == constraint.wannier_symmetry.translations
     @test maximum(
-        norm(c - t) for (c, t) in zip(from_gauge.basis.fractional_centers, centers)
+        norm(c - t) for (c, t) in zip(from_gauge.centers, centers)
     ) < 1.0e-3
     @test from_gauge.operators.hamiltonian.coefficients ≈
         from_target.operators.hamiltonian.coefficients atol = 1.0e-6
@@ -223,7 +223,7 @@
     )
     centered_connection_model = TightBindingModel(
         closed_connection_model.crystal,
-        closed_connection_model.basis,
+        closed_connection_model.centers,
         closed_connection_model.Rspace,
         (; berry_connection = closed_centered_connection),
         subgroup,
@@ -316,7 +316,7 @@
         )
         component_model = TightBindingModel(
             closed_model.crystal,
-            closed_model.basis,
+            closed_model.centers,
             component_domain,
             (; test_operator = closed_operator),
             subgroup,
@@ -445,7 +445,7 @@
         )
         moment_model = TightBindingModel(
             closed_model.crystal,
-            closed_model.basis,
+            closed_model.centers,
             closed_domain,
             NamedTuple{(name,)}((operator,)),
             subgroup,

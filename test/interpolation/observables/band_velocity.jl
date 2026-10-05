@@ -59,7 +59,7 @@
 
     no_hamiltonian = TightBindingModel(
         tb.crystal,
-        tb.basis,
+        tb.centers,
         tb.Rspace,
         (; test_operator = tb.operators.hamiltonian),
         nothing,

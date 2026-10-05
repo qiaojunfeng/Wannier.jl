@@ -62,7 +62,7 @@ exponential of the position operator `r̂(k) = Σ_R e^{ik·R} r(R)`.
 """
 function _tb_shift_matrix(tb::TightBindingModel, position::Symbol, k::AbstractVector, b::AbstractVector)
     if position == :centers
-        return Diagonal([exp(-2π * im * dot(b, τ)) for τ in tb.basis.fractional_centers])
+        return Diagonal([exp(-2π * im * dot(b, τ)) for τ in tb.centers])
     elseif position == :operator
         haskey(tb.operators, :position) ||
             throw(ArgumentError("position = :operator requires a :position operator in the model"))

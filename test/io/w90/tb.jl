@@ -42,7 +42,7 @@ end
 
     model2 = read_w90_tb(outprefix)
     @test model.Rspace.vectors == model2.Rspace.vectors
-    @test model.basis.fractional_centers ≈ model2.basis.fractional_centers
+    @test model.centers ≈ model2.centers
     @test model.operators.hamiltonian.coefficients ≈
         model2.operators.hamiltonian.coefficients
     @test model.operators.berry_connection.coefficients ≈

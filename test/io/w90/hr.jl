@@ -4,7 +4,7 @@
     model = read_w90_hr(
         dataset"Si2_valence/outputs/WS/Si2_valence",
         real_lattice(reference);
-        fractional_centers = reference.basis.fractional_centers,
+        fractional_centers = reference.centers,
     )
     kpoints = [Vec3(0.13, 0.21, -0.07), Vec3(-0.19, 0.04, 0.31)]
     energy = interpolate(model, BandEnergy(), kpoints).band_energy
@@ -20,7 +20,7 @@ end
     model = read_w90_hr(
         dataset"Si2_valence/outputs/MDRS/Si2_valence",
         real_lattice(reference);
-        fractional_centers = reference.basis.fractional_centers,
+        fractional_centers = reference.centers,
     )
     kpoints = [Vec3(0.13, 0.21, -0.07), Vec3(-0.19, 0.04, 0.31)]
     energy = interpolate(model, BandEnergy(), kpoints).band_energy
@@ -41,7 +41,7 @@ end
     model = read_w90_hr(
         outprefix,
         real_lattice(reference);
-        fractional_centers = reference.basis.fractional_centers,
+        fractional_centers = reference.centers,
     )
     @test model.Rspace.vectors == reference.Rspace.vectors
     @test maximum(

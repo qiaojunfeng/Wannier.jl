@@ -65,6 +65,5 @@ function TightBindingModel(
             (; position = WannierOperator(rcoef, PolarVector(; time_reversal = Even()), domain; hermitian = true)),
         )
     end
-    basis = _wannier_basis(centers, n, eltype(lattice))
-    return TightBindingModel(crystal, basis, domain, operators, nothing)
+    return TightBindingModel(crystal, centers, domain, operators, nothing)
 end
