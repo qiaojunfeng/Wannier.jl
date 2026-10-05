@@ -37,8 +37,13 @@ using Printf
 using Random
 using DelimitedFiles
 
-reference = readdlm(joinpath(dataset"KaneMele_model", "reference", "tqc_table.csv"), ','; skipstart = 1)
-size(reference)
+## a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, ','; header = true)
+    return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
+reference = read_table(joinpath(dataset"KaneMele_model", "reference", "tqc_table.csv"))
+keys(reference)
 
 #=
 ## An in-memory symmetric dataset
@@ -95,7 +100,8 @@ end
 
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function row(λ_v, target, group, N)
-    i = findfirst(j -> reference[j, 1] == λ_v && reference[j, 2] == string(target) && reference[j, 3] == string(group) && reference[j, 5] == N, axes(reference, 1))
+    t = reference
+    i = findfirst(j -> t.lambda_v[j] == λ_v && t.target[j] == string(target) && t.group[j] == string(group) && t.N[j] == N, eachindex(t.N))
     kane_mele = KaneMele(; sublattice_potential = λ_v)
     data = tight_binding_symmetry_data(kane_mele, N; target, group)
     sm = SymmetricModel(TightBindingModel(kane_mele), data)
@@ -109,10 +115,10 @@ function row(λ_v, target, group, N)
     elseif optimize
         spread(sm, localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, perturbation = 1.0e-8, seed = 1, show_every = 0)).Ω
     else
-        reference[i, 10]
+        t.omega_sawf[i]
     end
-    Ω_mlwf = optimize ? mlwf_spread(model) : reference[i, 14]
-    return (; feasible = isfeasible(report), bad, Ω_sawf, Ω_mlwf, ref_feasible = reference[i, 8], ref_bad = reference[i, 9], ref_sawf = reference[i, 10], ref_mlwf = reference[i, 14])
+    Ω_mlwf = optimize ? mlwf_spread(model) : t.omega_mlwf[i]
+    return (; feasible = isfeasible(report), bad, Ω_sawf, Ω_mlwf, ref_feasible = t.feasible[i], ref_bad = t.infeasible_kpoints[i], ref_sawf = t.omega_sawf[i], ref_mlwf = t.omega_mlwf[i])
 end
 
 @printf("%-4s %-6s %-5s %3s  %-14s %10s %10s   %s\n", "λ_v", "target", "group", "N", "feasible", "Ω SAWF", "Ω MLWF", "reference")
@@ -246,11 +252,11 @@ for (λ_v, target, group, label, color) in (
         (0.5, "B", "p1", "λ_v = 0.5, B, Θ only", :seagreen),
         (0.5, "B", "p3m1", "λ_v = 0.5, B, C₃ᵥ × Θ", :steelblue),
     )
-    rows = [i for i in axes(reference, 1) if reference[i, 1] == λ_v && reference[i, 2] == target && reference[i, 3] == group]
-    scatterlines!(ax, Int.(reference[rows, 5]), Float64.(reference[rows, 10]); label, color, markersize = 10)
+    rows = [i for i in eachindex(reference.N) if reference.lambda_v[i] == λ_v && reference.target[i] == target && reference.group[i] == group]
+    scatterlines!(ax, Int.(reference.N[rows]), Float64.(reference.omega_sawf[rows]); label, color, markersize = 10)
 end
-mlwf_rows = [i for i in axes(reference, 1) if reference[i, 1] == 0.1 && reference[i, 2] == "A" && reference[i, 3] == "p1"]
-hlines!(ax, [Float64(reference[last(mlwf_rows), 14])]; color = :black, linestyle = :dash, label = "TR-broken MLWF, λ_v = 0.1")
+mlwf_rows = [i for i in eachindex(reference.N) if reference.lambda_v[i] == 0.1 && reference.target[i] == "A" && reference.group[i] == "p1"]
+hlines!(ax, [Float64(reference.omega_mlwf[last(mlwf_rows)])]; color = :black, linestyle = :dash, label = "TR-broken MLWF, λ_v = 0.1")
 axislegend(ax; position = :lt)
 fig
 

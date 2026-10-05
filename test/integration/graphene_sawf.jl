@@ -3,7 +3,7 @@
     # the tutorial docs/literate/examples/sawf_graphene.jl shows the same
     # quantities with prose. Both must agree with reference/ in the artifact.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles, TOML
-    export prefix, model, sm, reconstructed, gauges, reference_dir, metrics, reference_summary
+    export prefix, model, sm, reconstructed, gauges, reference_dir, metrics, reference_summary, read_table
 
     prefix = dataset"graphene_sawf/graphene_sawf"
     reference_dir = dataset"graphene_sawf/reference"
@@ -25,12 +25,17 @@
         sawf_ibz = read_gauge("sawf_u_ibz.mat"),
     )
 
-    raw = readdlm(joinpath(reference_dir, "method_metrics.csv"), ','; skipstart = 1)
+    # a reference table as a named tuple of its columns, keyed by the CSV header
+    function read_table(path)
+        data, header = readdlm(path, ','; header = true)
+        return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+    end
+    raw = read_table(joinpath(reference_dir, "method_metrics.csv"))
     metrics = Dict(
-        String(raw[i, 1]) => (;
-            omega = raw[i, 2], iterations = Int(raw[i, 3]), covariance = raw[i, 5],
-            reconstruction = raw[i, 6], dirac_gap = raw[i, 7],
-        ) for i in axes(raw, 1)
+        String(raw.method[i]) => (;
+            omega = raw.omega_A2[i], iterations = Int(raw.iterations[i]), covariance = raw.little_group_residual[i],
+            reconstruction = raw.full_constraint_residual[i], dirac_gap = raw.dirac_gap_eV[i],
+        ) for i in eachindex(raw.method)
     )
     reference_summary = TOML.parsefile(joinpath(reference_dir, "summary.toml"))
 end
@@ -84,13 +89,11 @@ end
 end
 
 @testitem "graphene SAWF: Dirac point and published bands" setup = [GrapheneSAWF] begin
-    using DelimitedFiles
     # the reference path: the 594 kpoints of reference/bands.csv
-    table, header = readdlm(joinpath(reference_dir, "bands.csv"), ','; header = true)
-    column(name) = findfirst(==(name), vec(header))
-    points = [Wannier.Vec3(table[i, column("kx")], table[i, column("ky")], table[i, column("kz")]) for i in axes(table, 1)]
-    tick_table = readdlm(joinpath(reference_dir, "path_ticks.csv"), ','; skipstart = 1)
-    iK = Int(tick_table[findfirst(==("K"), String.(tick_table[:, 1])), 2])
+    table = read_table(joinpath(reference_dir, "bands.csv"))
+    points = Wannier.Vec3.(table.kx, table.ky, table.kz)
+    tick_table = read_table(joinpath(reference_dir, "path_ticks.csv"))
+    iK = Int(tick_table.index[findfirst(==("K"), tick_table.label)])
 
     tb_direct = TightBindingModel(model, gauges.mlwf)
     tb_recon = TightBindingModel(reconstructed, gauges.reconstructed_mlwf)
@@ -109,7 +112,7 @@ end
     @test gap(E_raw) > 100 * gap(E_sawf)
     # the interpolated bands reproduce the reference table
     for (E, name) in ((E_direct, "direct"), (E_recon, "reconstructed"), (E_raw, "raw_sawf"), (E_sawf, "Rspace_sawf"))
-        reference = permutedims(table[:, [column("$(name)_band$(i)_eV") for i in 1:5]])
+        reference = permutedims(reduce(hcat, [getproperty(table, Symbol("$(name)_band$(i)_eV")) for i in 1:5]))
         @test maximum(abs, E - reference) < 1.0e-8
     end
     # Dirac energy of the closed interpolant

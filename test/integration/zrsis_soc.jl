@@ -4,7 +4,7 @@
     # same quantities with prose. Both must agree with reference/ in the artifact.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
     export sm, model, U_recon, U_sawf, U_sawf_ibz, reference_dir, win, metrics, points, kpath, E_dft,
-        E_direct, reference_bands, tick_index, ordered_assignment
+        E_direct, reference_bands, tick_index, ordered_assignment, read_table
 
     dataset_dir = dataset"ZrSiS_soc"
     prefix = joinpath(dataset_dir, "ZrSiS")
@@ -19,7 +19,12 @@
     U_sawf_ibz = read_gauge("sawf_u_ibz.mat")
     U_sawf = reconstruct_gauges(U_sawf_ibz, sm.constraint)
 
-    metrics = readdlm(joinpath(reference_dir, "method_metrics.csv"), ','; skipstart = 1)
+    # a reference table as a named tuple of its columns, keyed by the CSV header
+    function read_table(path)
+        data, header = readdlm(path, ','; header = true)
+        return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+    end
+    metrics = read_table(joinpath(reference_dir, "method_metrics.csv"))
 
     # the excluded bands, the frozen window and the Fermi energy
     win = read_win("$prefix.win")
@@ -31,15 +36,14 @@
     gnu = read(joinpath(reference_dir, "ZrSiS_bands.dat.gnu"), String)
     E_dft = permutedims(reduce(hcat, [readdlm(IOBuffer(b))[:, 2] for b in split(strip(gnu), "\n\n")]))
 
-    table, header = readdlm(joinpath(reference_dir, "bands.csv"), ','; header = true)
-    column(name) = findfirst(==(name), vec(header))
+    table = read_table(joinpath(reference_dir, "bands.csv"))
     reference_bands = Dict(
-        key => permutedims(table[:, [column("$(key)_band$(i)_eV") for i in 1:56]])
+        key => permutedims(reduce(hcat, [getproperty(table, Symbol("$(key)_band$(i)_eV")) for i in 1:56]))
             for key in ("direct", "reconstructed", "raw_sawf", "sawf")
     )
     E_direct = reference_bands["direct"]
     # the reference path is the one generated above
-    @assert maximum(maximum(abs, table[i, 3:5] - points[i]) for i in axes(table, 1)) < 1.0e-13
+    @assert maximum(maximum(abs, Wannier.Vec3(table.kx[i], table.ky[i], table.kz[i]) - points[i]) for i in eachindex(table.kx)) < 1.0e-13
 
     # order-preserving minimum-squared-error assignment of reference states (paper rule)
     function ordered_assignment(values, reference)
@@ -78,33 +82,32 @@ end
     @test model.frozen_states == (model.eigenvalues .<= summary["frozen_energy_max_eV"])
     @test isfeasible(feasibility_report(sm))
 
-    row(name) = metrics[findfirst(==(name), String.(metrics[:, 1])), :]
+    row(name) = map(column -> column[findfirst(==(name), metrics.method)], metrics)
     for U in (U_recon, U_sawf)
         @test maximum(opnorm(U[:, :, k]' * U[:, :, k] - I) for k in axes(U, 3)) < 1.0e-11
     end
-    @test isapprox(spread(model, U_recon).Ω, row("ibz_reconstructed_mlwf")[2]; atol = 1.0e-8)
-    @test isapprox(spread(model, U_sawf).Ω, row("ibz_sawf")[2]; atol = 1.0e-6)   # IBZ objective vs full-mesh spread
+    @test isapprox(spread(model, U_recon).Ω, row("ibz_reconstructed_mlwf").omega_A2; atol = 1.0e-8)
+    @test isapprox(spread(model, U_sawf).Ω, row("ibz_sawf").omega_A2; atol = 1.0e-6)   # IBZ objective vs full-mesh spread
     res = symmetry_residual(U_recon, sm)
-    @test isapprox(res.covariance, row("ibz_reconstructed_mlwf")[5]; rtol = 1.0e-6)
-    @test isapprox(res.reconstruction, row("ibz_reconstructed_mlwf")[6]; rtol = 1.0e-6)
-    @test isapprox(covariance_residual(U_sawf_ibz, sm), row("ibz_sawf")[5]; rtol = 1.0e-6)
+    @test isapprox(res.covariance, row("ibz_reconstructed_mlwf").little_group_residual; rtol = 1.0e-6)
+    @test isapprox(res.reconstruction, row("ibz_reconstructed_mlwf").full_constraint_residual; rtol = 1.0e-6)
+    @test isapprox(covariance_residual(U_sawf_ibz, sm), row("ibz_sawf").little_group_residual; rtol = 1.0e-6)
     @test reconstruction_residual(U_sawf, U_sawf_ibz, sm) < 1.0e-13
 end
 
 @testitem "ZrSiS SOC: interpolation, frozen states, quartets and doublets" setup = [ZrSiSSOC] begin
-    using DelimitedFiles
     tb_recon = TightBindingModel(model, U_recon)
     tb_raw = TightBindingModel(model, U_sawf)
     tb_sawf = TightBindingModel(sm, U_sawf_ibz; atol = 1.0e-6)
     @test n_Rvectors(tb_sawf) > n_Rvectors(tb_raw)
 
     # frozen states survive: gauge, raw Fourier, closed Fourier (mesh_validation.csv)
-    mesh_validation = readdlm(joinpath(reference_dir, "mesh_validation.csv"), ','; skipstart = 1)
-    validation(name) = mesh_validation[findfirst(==(name), String.(mesh_validation[:, 1])), :]
+    mesh_validation = read_table(joinpath(reference_dir, "mesh_validation.csv"))
+    validation(name) = map(column -> column[findfirst(==(name), mesh_validation.method)], mesh_validation)
     @test frozen_eigenvalue_residual(model, U_sawf) < 1.0e-11
-    @test isapprox(frozen_eigenvalue_residual(model, tb_raw), validation("sawf")[3]; rtol = 1.0e-4)
-    @test isapprox(frozen_eigenvalue_residual(model, tb_sawf), validation("sawf")[4]; rtol = 1.0e-4)
-    @test isapprox(frozen_eigenvalue_residual(model, tb_recon), validation("reconstructed")[3]; rtol = 1.0e-4)
+    @test isapprox(frozen_eigenvalue_residual(model, tb_raw), validation("sawf").raw_fourier_frozen_max_error_eV; rtol = 1.0e-4)
+    @test isapprox(frozen_eigenvalue_residual(model, tb_sawf), validation("sawf").closed_fourier_frozen_max_error_eV; rtol = 1.0e-4)
+    @test isapprox(frozen_eigenvalue_residual(model, tb_recon), validation("reconstructed").raw_fourier_frozen_max_error_eV; rtol = 1.0e-4)
 
     bands = Dict(
         "reconstructed" => interpolate(tb_recon, BandEnergy(), points).band_energy,
@@ -124,8 +127,8 @@ end
         mask = reference[1:n, :] .<= energy_max
         return 1000 * sqrt(sum(abs2, (E[1:n, :] - reference[1:n, :])[mask]) / count(mask))
     end
-    interpolation = readdlm(joinpath(reference_dir, "table_interpolation.csv"), ','; skipstart = 1)
-    rms(name) = interpolation[findfirst(==(name), String.(interpolation[:, 1])), 3]
+    interpolation = read_table(joinpath(reference_dir, "table_interpolation.csv"))
+    rms(name) = interpolation.frozen_rms_meV[findfirst(==(name), interpolation.method)]
     @test isapprox(frozen_rms_meV(E_direct), rms("direct_fbz_mlwf"); rtol = 1.0e-8)
     @test isapprox(frozen_rms_meV(bands["reconstructed"]), rms("ibz_reconstructed_mlwf"); rtol = 1.0e-6)
     @test isapprox(frozen_rms_meV(bands["sawf"]), rms("ibz_sawf"); rtol = 1.0e-6)
@@ -133,17 +136,16 @@ end
 
     # nonsymmorphic quartets at X, M, R, A (table_degeneracies.csv)
     selected = 37:48   # the DFT bands of the three quartets
-    degeneracies = readdlm(joinpath(reference_dir, "table_degeneracies.csv"), ','; skipstart = 1)
+    degeneracies = read_table(joinpath(reference_dir, "table_degeneracies.csv"))
     width(E, ik, idx) = 1000 * (maximum(E[idx, ik]) - minimum(E[idx, ik]))
-    columns = Dict("direct" => 6, "reconstructed" => 8, "sawf" => 10, "raw_sawf" => 12)
     for point in ("X", "M", "R", "A"), quartet in (37:40, 41:44, 45:48)
         ik = tick_index[point]
         @test width(E_dft, ik, quartet) < 1.0e-9                      # exactly degenerate in DFT
-        row = findfirst(i -> degeneracies[i, 1] == point && degeneracies[i, 2] == "$(first(quartet))-$(last(quartet))", axes(degeneracies, 1))
+        row = findfirst(i -> degeneracies.point[i] == point && degeneracies.bands[i] == "$(first(quartet))-$(last(quartet))", eachindex(degeneracies.point))
         for (key, E) in (("direct", E_direct), ("reconstructed", bands["reconstructed"]), ("sawf", bands["sawf"]), ("raw_sawf", bands["raw_sawf"]))
             matched = ordered_assignment(E[:, ik], E_dft[selected, ik])
             w = width(E, ik, matched[indexin(quartet, selected)])
-            @test isapprox(w, degeneracies[row, columns[key]]; atol = 1.0e-9, rtol = 1.0e-6)
+            @test isapprox(w, getproperty(degeneracies, Symbol("$(key)_gap_meV"))[row]; atol = 1.0e-9, rtol = 1.0e-6)
             key == "sawf" && @test w < 1.0e-9
             key in ("direct", "reconstructed") && @test w > 5
         end
@@ -151,14 +153,14 @@ end
 
     # Kramers doublets at Z: split by the MLWF interpolants, exact after closure
     iz = tick_index["Z"]
-    doublets = readdlm(joinpath(reference_dir, "table_Z_doublets.csv"), ','; skipstart = 1)
+    doublets = read_table(joinpath(reference_dir, "table_Z_doublets.csv"))
     for (key, E) in (("reconstructed", bands["reconstructed"]), ("sawf", bands["sawf"]), ("raw_sawf", bands["raw_sawf"]))
         matched = ordered_assignment(E[:, iz], E_dft[selected, iz])
         for pair in (45:46, 47:48)
             idx = matched[indexin(pair, selected)]
             splitting = width(E, iz, idx)
-            row = findfirst(i -> doublets[i, 1] == key && doublets[i, 2] == "$(first(pair))-$(last(pair))", axes(doublets, 1))
-            @test isapprox(splitting, doublets[row, 6]; atol = 1.0e-9, rtol = 1.0e-6)
+            row = findfirst(i -> doublets.method[i] == key && doublets.qe_doublet[i] == "$(first(pair))-$(last(pair))", eachindex(doublets.method))
+            @test isapprox(splitting, doublets.splitting_meV[row]; atol = 1.0e-9, rtol = 1.0e-6)
             key == "sawf" && @test splitting < 1.0e-9
         end
     end

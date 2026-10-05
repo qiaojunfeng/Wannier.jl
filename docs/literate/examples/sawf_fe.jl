@@ -84,21 +84,26 @@ U_recon = read_gauge("reconstructed_mlwf_u.mat")
 U_sawf_ibz = read_gauge("sawf_u_ibz.mat")
 U_sawf = reconstruct_gauges(U_sawf_ibz, sm.constraint)
 
-optimization = readdlm(joinpath(reference_dir, "optimization.csv"), ','; skipstart = 1)
-row(name) = optimization[findfirst(==(name), String.(optimization[:, 1])), :]
+## a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, ','; header = true)
+    return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
+optimization = read_table(joinpath(reference_dir, "optimization.csv"))
+row(name) = map(column -> column[findfirst(==(name), optimization.method)], optimization)
 @printf(
     "%-20s Ω = %.9f Å²   reference %.9f (%d iterations)\n", "reconstructed MLWF",
-    spread(model, U_recon).Ω, row("ibz_reconstructed_mlwf")[2], row("ibz_reconstructed_mlwf")[3]
+    spread(model, U_recon).Ω, row("ibz_reconstructed_mlwf").omega_A2, row("ibz_reconstructed_mlwf").iterations
 )
 @printf(
     "%-20s Ω = %.9f Å²   reference %.9f (%d iterations)\n", "SAWF",
-    spread(model, U_sawf).Ω, row("ibz_sawf")[2], row("ibz_sawf")[3]
+    spread(model, U_sawf).Ω, row("ibz_sawf").omega_A2, row("ibz_sawf").iterations
 )
-@printf("%-20s Ω = %.9f Å²   (reference, full-mesh files not shipped)\n", "direct MLWF", row("direct_fbz_mlwf")[2])
+@printf("%-20s Ω = %.9f Å²   (reference, full-mesh files not shipped)\n", "direct MLWF", row("direct_fbz_mlwf").omega_A2)
 
 # The SAWF gauge is covariant to the noise of the spinor representations.
-metrics = readdlm(joinpath(reference_dir, "gauge_and_input_metrics.csv"), ','; skipstart = 1)
-metric(name) = metrics[findfirst(==(name), String.(metrics[:, 1])), 2]
+metrics = read_table(joinpath(reference_dir, "gauge_and_input_metrics.csv"))
+metric(name) = metrics.value[findfirst(==(name), metrics.quantity)]
 @printf(
     "SAWF little-group residual %.4e (reference %.4e), reconstruction %.1e\n",
     covariance_residual(U_sawf_ibz, sm), metric("sawf_little_group_residual"),
@@ -130,9 +135,9 @@ comparing energy-ordered eigenvalues directly, once up to the Fermi level and
 once up to the frozen-window edge.
 =#
 using QuantumEspressoIO
-path = readdlm(joinpath(reference_dir, "path.csv"), ','; skipstart = 1)
-points = [Wannier.Vec3(path[i, 3], path[i, 4], path[i, 5]) for i in axes(path, 1)]
-distance = path[:, 2]
+path = read_table(joinpath(reference_dir, "path.csv"))
+points = Wannier.Vec3.(path.kx, path.ky, path.kz)
+distance = path.distance_Ainv
 qe = QuantumEspressoIO.read_pw_xml(joinpath(reference_dir, "dft.xml"))
 E_dft = qe.eigenvalues
 size(E_dft)
@@ -150,8 +155,8 @@ function rms_meV(E, cutoff)
     mask = reference[1:n, :] .<= cutoff
     return 1000 * sqrt(sum(abs2, (E[1:n, :] - reference[1:n, :])[mask]) / count(mask)), count(mask)
 end
-rms = readdlm(joinpath(reference_dir, "bands", "rms.csv"), ','; skipstart = 1)
-rms_reference(name, cutoff) = rms[findfirst(i -> rms[i, 1] == name && rms[i, 2] == cutoff, axes(rms, 1)), 3]
+rms = read_table(joinpath(reference_dir, "bands", "rms.csv"))
+rms_reference(name, cutoff) = rms.rms_meV[findfirst(i -> rms.method[i] == name && rms.cutoff_eV[i] == cutoff, eachindex(rms.method))]
 for cutoff in (E_F, win["dis_froz_max"]), key in keys(bands)
     value, n = rms_meV(getproperty(bands, key), cutoff)
     @printf(
@@ -194,15 +199,15 @@ function covariance_residuals(tb, kpoints)
         global_relative = sqrt(sum(abs2, absolute) / sum(abs2, scale)),
     )
 end
-summary_reference = readdlm(joinpath(reference_dir, "berry_covariance_summary.csv"), ','; skipstart = 1)
-reference_residual(name) = summary_reference[findfirst(==(name), String.(summary_reference[:, 1])), :]
+summary_reference = read_table(joinpath(reference_dir, "berry_covariance_summary.csv"))
+reference_residual(name) = map(column -> column[findfirst(==(name), summary_reference.method)], summary_reference)
 @printf("%-20s %12s %12s %12s   %s\n", "model", "max (Å²)", "RMS (Å²)", "relative", "reference max / relative")
 for (name, tb) in (("reconstructed_mlwf", tb_recon), ("sawf_raw", tb_raw), ("sawf_closed", tb_sawf))
     d = covariance_residuals(tb, test_kpoints)
     r = reference_residual(name)
-    @printf("%-20s %12.3e %12.3e %12.3e   %.3e / %.3e\n", name, d.maximum, d.rms, d.global_relative, r[2], r[4])
+    @printf("%-20s %12.3e %12.3e %12.3e   %.3e / %.3e\n", name, d.maximum, d.rms, d.global_relative, r.max_absolute_A2, r.global_relative)
 end
-@printf("%-20s %12.3e %12s %12.3e   (reference)\n", "direct_mlwf", reference_residual("direct_mlwf")[2], "", reference_residual("direct_mlwf")[4])
+@printf("%-20s %12.3e %12s %12.3e   (reference)\n", "direct_mlwf", reference_residual("direct_mlwf").max_absolute_A2, "", reference_residual("direct_mlwf").global_relative)
 
 #=
 The raw Fourier interpolant of the SAWF gauge is already covariant to
@@ -223,7 +228,7 @@ N = 200
 first_vector, second_vector = Wannier.vec3([0.5, -0.5, -0.5]), Wannier.vec3([0.5, 0.5, 0.5])
 uv = [((i + 0.5) / N, (j + 0.5) / N) for j in 0:(N - 1) for i in 0:(N - 1)]
 slice_kpoints = [u * first_vector + v * second_vector for (u, v) in uv]
-slice_reference = readdlm(joinpath(reference_dir, "berry_slice.csv"), ','; skipstart = 1)
+slice_reference = read_table(joinpath(reference_dir, "berry_slice.csv"))
 berry_summary = TOML.parsefile(joinpath(reference_dir, "berry_summary.toml"))
 worst = sm.constraint.wannier_symmetry.symops[berry_summary["slice_operation_index"]]
 worst.comment
@@ -240,11 +245,9 @@ slices = map((; reconstructed_mlwf = tb_recon, sawf_raw = tb_raw, sawf_closed = 
     (; axial, residual)
 end
 # agreement with the reference slice, for the closed SAWF model
-rows = findall(==("sawf_closed"), String.(slice_reference[:, 1]))
-maximum(
-    abs, [norm(slices.sawf_closed.axial[i]) for i in eachindex(slice_kpoints)] .-
-        [norm(slice_reference[r, 9:11]) for r in rows]
-)
+rows = findall(==("sawf_closed"), slice_reference.method)
+reference_norm = hypot.(slice_reference.omega_x_A2[rows], slice_reference.omega_y_A2[rows], slice_reference.omega_z_A2[rows])
+maximum(abs, [norm(slices.sawf_closed.axial[i]) for i in eachindex(slice_kpoints)] .- reference_norm)
 
 #=
 ## Figure

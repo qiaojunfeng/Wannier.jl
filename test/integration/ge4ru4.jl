@@ -25,11 +25,16 @@
     )
     spreads = map(U -> spread(model, U), gauges)
 
-    table(name) = readdlm(joinpath(reference_dir, name), ','; skipstart = 1)
-    benchmark = table("table_benchmark.csv")          # method, omega, real_variables, iterations
-    uniformity = table("table_uniformity.csv")        # sector, members, size, schur_mean, factorized_delta, schur_delta, mlwf_delta
-    geometry = table("table_center_geometry.csv")     # method, sector, nwann, noperations, max_center_mismatch
-    converged = table("table_converged.csv")          # method, omega, iterations, termination_reason, covariance, max_sector_difference, transverse_force
+    # a reference table as a named tuple of its columns, keyed by the CSV header
+    function read_table(path)
+        data, header = readdlm(path, ','; header = true)
+        return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+    end
+    table(name) = read_table(joinpath(reference_dir, name))
+    benchmark = table("table_benchmark.csv")
+    uniformity = table("table_uniformity.csv")
+    geometry = table("table_center_geometry.csv")
+    converged = table("table_converged.csv")
 end
 
 @testitem "Ge4Ru4 SAWF: sectors and variable counts" setup = [Ge4Ru4SAWF] begin
@@ -39,8 +44,8 @@ end
     @test isfeasible(feasibility_report(sm))
     # the five target sectors of the paper, as listed in the reference table
     @test length(sectors) == 5
-    @test [join(o, ';') for o in sectors] == String.(uniformity[:, 2])
-    @test length.(sectors) == Int.(uniformity[:, 3])
+    @test [join(o, ';') for o in sectors] == String.(uniformity.members)
+    @test length.(sectors) == Int.(uniformity.size)
     # real variable counts of the four benchmarked problems
     problems = (
         Problem(model, Variance()),
@@ -48,7 +53,7 @@ end
         Problem(sm, Variance(), SymmetricXYLayout(); evaluation = IBZFactorizedEvaluation()),
         Problem(sm, Variance(), SchurLayout(sm)),
     )
-    @test [n_real_variables(p) for p in problems] == Int.(benchmark[:, 3]) == [285582, 49188, 49188, 11905]
+    @test [n_real_variables(p) for p in problems] == Int.(benchmark.real_variables) == [285582, 49188, 49188, 11905]
 end
 
 @testitem "Ge4Ru4 SAWF: spreads and symmetry residuals of the published gauges" setup = [Ge4Ru4SAWF] begin
@@ -56,10 +61,10 @@ end
     for (i, key) in enumerate((:mlwf, :sawf_reference, :sawf_factorized, :sawf_schur))
         U = getproperty(gauges, key)
         @test maximum(opnorm(U[:, :, k]' * U[:, :, k] - I) for k in axes(U, 3)) < 1.0e-11
-        @test isapprox(getproperty(spreads, key).Ω, benchmark[i, 2]; atol = 1.0e-9)
+        @test isapprox(getproperty(spreads, key).Ω, benchmark.omega_A2[i]; atol = 1.0e-9)
     end
-    @test isapprox(spreads.sawf_schur_converged.Ω, converged[1, 2]; atol = 1.0e-9)
-    @test isapprox(spreads.mlwf_converged.Ω, converged[2, 2]; atol = 1.0e-9)
+    @test isapprox(spreads.sawf_schur_converged.Ω, converged.omega_A2[1]; atol = 1.0e-9)
+    @test isapprox(spreads.mlwf_converged.Ω, converged.omega_A2[2]; atol = 1.0e-9)
     # the constraint costs 7e-4 Å² at convergence
     @test 0 < spreads.sawf_schur_converged.Ω - spreads.mlwf_converged.Ω < 1.0e-3
     # the MLWF gauge is far from covariant, both at the representatives and on the mesh
@@ -74,23 +79,23 @@ end
     end
     @test isapprox(
         covariance_residual(extract_ibz_gauges(gauges.sawf_schur_converged, sm.constraint), sm),
-        converged[1, 5]; rtol = 1.0e-3,
+        converged.covariance_residual[1]; rtol = 1.0e-3,
     )
 end
 
 @testitem "Ge4Ru4 SAWF: uniformity within symmetry sectors" setup = [Ge4Ru4SAWF] begin
     spread_range(s, sector) = maximum(s.ω[sector]) - minimum(s.ω[sector])
     for (i, sector) in enumerate(sectors)
-        @test isapprox(sum(spreads.sawf_schur.ω[sector]) / length(sector), uniformity[i, 4]; atol = 1.0e-9)
-        @test isapprox(spread_range(spreads.sawf_factorized, sector), uniformity[i, 5]; atol = 1.0e-11)
-        @test isapprox(spread_range(spreads.sawf_schur, sector), uniformity[i, 6]; atol = 1.0e-11)
-        @test isapprox(spread_range(spreads.mlwf, sector), uniformity[i, 7]; atol = 1.0e-9)
+        @test isapprox(sum(spreads.sawf_schur.ω[sector]) / length(sector), uniformity.sawf_schur_mean_A2[i]; atol = 1.0e-9)
+        @test isapprox(spread_range(spreads.sawf_factorized, sector), uniformity.sawf_factorized_delta_A2[i]; atol = 1.0e-11)
+        @test isapprox(spread_range(spreads.sawf_schur, sector), uniformity.sawf_schur_delta_A2[i]; atol = 1.0e-11)
+        @test isapprox(spread_range(spreads.mlwf, sector), uniformity.mlwf_delta_A2[i]; atol = 1.0e-9)
         # symmetry-adapted: 1e-9..1e-7 Å²; ordinary MLWF: up to 4e-3 Å²
         @test spread_range(spreads.sawf_schur, sector) < 1.0e-6
     end
     @test maximum(spread_range(spreads.mlwf, o) for o in sectors) > 1.0e-3
-    @test isapprox(maximum(spread_range(spreads.sawf_schur_converged, o) for o in sectors), converged[1, 6]; rtol = 1.0e-6)
-    @test isapprox(maximum(spread_range(spreads.mlwf_converged, o) for o in sectors), converged[2, 6]; rtol = 1.0e-6)
+    @test isapprox(maximum(spread_range(spreads.sawf_schur_converged, o) for o in sectors), converged.max_sector_difference_A2[1]; rtol = 1.0e-6)
+    @test isapprox(maximum(spread_range(spreads.mlwf_converged, o) for o in sectors), converged.max_sector_difference_A2[2]; rtol = 1.0e-6)
 
     # centers: geometric covariance test of the 32 permutation-related functions
     labels = ["Ge s", "Ge p", "Ru s", "Ru d(eg)", "Ru d(t2g)"]
@@ -103,12 +108,12 @@ end
         @test all(isnan, residual[sectors[4]])
         for (label, sector) in zip(labels, sectors)
             label == "Ru d(eg)" && continue
-            row = findfirst(i -> geometry[i, 1] == method && geometry[i, 2] == label, axes(geometry, 1))
+            row = findfirst(i -> geometry.method[i] == method && geometry.sector[i] == label, eachindex(geometry.method))
             # reference centers were written with 12 significant digits
-            @test isapprox(maximum(residual[sector]), geometry[row, 5]; atol = 1.0e-11, rtol = 1.0e-4)
+            @test isapprox(maximum(residual[sector]), geometry.max_center_mismatch_A[row]; atol = 1.0e-11, rtol = 1.0e-4)
         end
-        all_row = findfirst(i -> geometry[i, 1] == method && geometry[i, 2] == "all permutation sectors", axes(geometry, 1))
-        @test isapprox(maximum(filter(!isnan, residual)), geometry[all_row, 5]; atol = 1.0e-11, rtol = 1.0e-4)
+        all_row = findfirst(i -> geometry.method[i] == method && geometry.sector[i] == "all permutation sectors", eachindex(geometry.method))
+        @test isapprox(maximum(filter(!isnan, residual)), geometry.max_center_mismatch_A[all_row]; atol = 1.0e-11, rtol = 1.0e-4)
     end
     sawf_residual = center_covariance_residual(spreads.sawf_schur.r, ws, lattice)
     mlwf_residual = center_covariance_residual(spreads.mlwf.r, ws, lattice)

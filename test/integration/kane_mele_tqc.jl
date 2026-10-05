@@ -4,8 +4,13 @@
     # SymmetricModel(::KaneMele, N); recompute the cheap rows (N = 6, 12) and assert
     # the verdicts and spreads. docs/literate/examples/tqc_kane_mele.jl shows all.
     using Wannier.Datasets, DelimitedFiles, Random
-    table = readdlm(joinpath(dataset"KaneMele_model", "reference", "tqc_table.csv"), ','; skipstart = 1)
-    row(λ_v, target, group, N) = table[findfirst(i -> table[i, 1] == λ_v && table[i, 2] == string(target) && table[i, 3] == string(group) && table[i, 5] == N, axes(table, 1)), :]
+    # a reference table as a named tuple of its columns, keyed by the CSV header
+    function read_table(path)
+        data, header = readdlm(path, ','; header = true)
+        return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+    end
+    table = read_table(joinpath(dataset"KaneMele_model", "reference", "tqc_table.csv"))
+    row(λ_v, target, group, N) = findfirst(i -> table.lambda_v[i] == λ_v && table.target[i] == string(target) && table.group[i] == string(group) && table.N[i] == N, eachindex(table.N))
     function klabel(k)
         k2 = mod.(k[1:2], 1)
         near(a, b) = all(isapprox.(a, b; atol = 1.0e-6))
@@ -33,26 +38,26 @@
         model = Wannier.Model(sm)
         sc = sm.constraint
         isym = data.isym
-        @test n_kpoints(sm) == Int(r[6]) && length(isym.symops) == Int(r[7])
+        @test n_kpoints(sm) == Int(table.nk_ibz[r]) && length(isym.symops) == Int(table.n_symops[r])
         report = feasibility_report(sm)
-        @test isfeasible(report) == expect_feasible == (r[8] == true || r[8] == "true")
+        @test isfeasible(report) == expect_feasible == (table.feasible[r] == true || table.feasible[r] == "true")
         bad = unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)]))
         @test (expect_bad == "" ? isempty(bad) : bad == [expect_bad])
         if expect_feasible
             U_ibz = localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
             U_fbz = reconstruct_gauges(U_ibz, sc)
-            @test isapprox(spread(model, U_fbz).Ω, r[10]; atol = 1.0e-4)
+            @test isapprox(spread(model, U_fbz).Ω, table.omega_sawf[r]; atol = 1.0e-4)
             @test covariance_residual(U_ibz, sm) < 1.0e-8
         end
     end
 
     # time reversal alone: the spread grows with N in the Z2 phase and converges in the trivial one
-    Ω(λ_v, target, group) = [table[i, 10] for i in axes(table, 1) if table[i, 1] == λ_v && table[i, 2] == target && table[i, 3] == group]
+    Ω(λ_v, target, group) = [table.omega_sawf[i] for i in eachindex(table.N) if table.lambda_v[i] == λ_v && table.target[i] == target && table.group[i] == group]
     @test issorted(Ω(0.1, "A", "p1")) && Ω(0.1, "A", "p1")[end] - Ω(0.1, "A", "p1")[1] > 0.5
     @test issorted(Ω(0.5, "B", "p1")) && maximum(diff(Ω(0.5, "B", "p1"))) < 0.07
     @test Ω(0.5, "B", "p1") ≈ Ω(0.5, "B", "p3m1")
     # the TR-broken MLWF of the Z2 phase converges to ~0.68 while the constrained spread diverges;
     # the 6x6 entry is not a minimum (the minimization stops on a vanishing diagonal overlap)
-    mlwf = [table[i, 14] for i in axes(table, 1) if table[i, 1] == 0.1 && table[i, 2] == "A" && table[i, 3] == "p1"]
+    mlwf = [table.omega_mlwf[i] for i in eachindex(table.N) if table.lambda_v[i] == 0.1 && table.target[i] == "A" && table.group[i] == "p1"]
     @test maximum(mlwf[2:end]) < 0.7 && Ω(0.1, "A", "p1")[end] > 1.3
 end

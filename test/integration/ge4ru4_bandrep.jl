@@ -42,23 +42,29 @@
         U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
         return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
     end
-    irreps_table = readdlm(joinpath(reference_dir, "irreps.csv"), ','; skipstart = 1)
-    decomposition = readdlm(joinpath(reference_dir, "decomposition.csv"), ','; skipstart = 1)
-    feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)
-    spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
-    mlwf = readdlm(joinpath(reference_dir, "mlwf.csv"), ','; skipstart = 1)
+    # a reference table as a named tuple of its columns, keyed by the CSV header
+    function read_table(path)
+        data, header = readdlm(path, ','; header = true)
+        return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+    end
+    irreps_table = read_table(joinpath(reference_dir, "irreps.csv"))
+    decomposition = read_table(joinpath(reference_dir, "decomposition.csv"))
+    feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
+    spreads = read_table(joinpath(reference_dir, "spreads.csv"))
+    mlwf = read_table(joinpath(reference_dir, "mlwf.csv"))
 end
 
 @testitem "Ge4Ru4_bandrep: one band representation, many orbital sets" setup = [Ge4Ru4Bandrep] begin
     @test setting.spacegroup_number == 198 && all(==("4a"), setting.atom_wyckoff)
-    reference(mesh, source, k) = String(irreps_table[findfirst(i -> irreps_table[i, 1] == mesh && irreps_table[i, 2] == source && irreps_table[i, 3] == k, axes(irreps_table, 1)), 7])
+    t = irreps_table
+    reference(mesh, source, k) = String(t.irreps[findfirst(i -> t.mesh[i] == mesh && t.source[i] == source && t.klabel[i] == k, eachindex(t.mesh))])
     for mesh in (4, 6)
         bands = band_irreps(mesh)
         for (k, irreps) in zip(bands.klabels, bands.irreps)
             @test irrep_string(irreps) == reference(mesh, "bands", k)
         end
         combination = only(decompose_band_representation(bands))
-        @test join(string.(combination.terms), " + ") == only(decomposition[decomposition[:, 1] .== mesh, 3])
+        @test join(string.(combination.terms), " + ") == only(decomposition.combination[decomposition.mesh .== mesh])
         for target in targets
             r = maximal_kpoint_irreps(read_nnkp(joinpath(root, "k$mesh", target, "Ge4Ru4.nnkp")).projections, setting)
             @test r.irreps == bands.irreps
@@ -83,14 +89,14 @@ end
     # every chemical candidate is pointwise feasible before any .amn
     sm = build(4, "s_pperp")
     @test all(o -> isfeasible(feasibility_report(sm, isym(4), o)), chemical)
-    for i in axes(feasibility, 1)
-        @test isfeasible(feasibility_report(build(Int(feasibility[i, 1]), String(feasibility[i, 2])))) == (string(feasibility[i, 4]) == "true")
+    for i in eachindex(feasibility.mesh)
+        @test isfeasible(feasibility_report(build(Int(feasibility.mesh[i]), String(feasibility.target[i])))) == (string(feasibility.feasible[i]) == "true")
     end
 end
 
 @testitem "Ge4Ru4_bandrep: ranking by the constrained spread" setup = [Ge4Ru4Bandrep] begin
-    for i in axes(spreads, 1)
-        mesh, target = Int(spreads[i, 1]), String(spreads[i, 2])
+    for i in eachindex(spreads.mesh)
+        mesh, target = Int(spreads.mesh[i]), String(spreads.target[i])
         local sm = build(mesh, target)
         U_fbz, U_ibz = sawf_gauge(mesh, target, sm)
         full = Wannier.Model(sm)
@@ -99,26 +105,26 @@ end
         # coordinates of the .win file, as wannier90 does; the stencil uses the
         # exact b-vectors. The coordinate precision (1e-7 relative in b) limits
         # the agreement of the spreads to about 1e-6 relative.
-        @test isapprox(spread(full).Ω, spreads[i, 4]; rtol = 1.0e-6)
-        @test isapprox(sp.Ω, spreads[i, 6]; rtol = 1.0e-6)
-        @test isapprox(minimum(sp.ω), spreads[i, 9]; rtol = 1.0e-6)
-        @test isapprox(maximum(sp.ω), spreads[i, 10]; rtol = 1.0e-6)
+        @test isapprox(spread(full).Ω, spreads.omega_initial_A2[i]; rtol = 1.0e-6)
+        @test isapprox(sp.Ω, spreads.omega_sawf_A2[i]; rtol = 1.0e-6)
+        @test isapprox(minimum(sp.ω), spreads.omega_n_min_A2[i]; rtol = 1.0e-6)
+        @test isapprox(maximum(sp.ω), spreads.omega_n_max_A2[i]; rtol = 1.0e-6)
         smallest = smallest_diagonal_overlap(full, U_fbz)
-        @test isapprox(smallest, spreads[i, 18]; rtol = 1.0e-3)
+        @test isapprox(smallest, spreads.min_diagonal_overlap[i]; rtol = 1.0e-3)
         # the stopped runs are those with a vanishing diagonal overlap
-        @test (spreads[i, 17] == "vanishing_overlap") == (smallest < Wannier.DIAGONAL_OVERLAP_TOL)
+        @test (spreads.termination_reason[i] == "vanishing_overlap") == (smallest < Wannier.DIAGONAL_OVERLAP_TOL)
         @test covariance_residual(U_ibz, sm) < 1.0e-8
     end
-    row(mesh, target) = findfirst(i -> spreads[i, 1] == mesh && spreads[i, 2] == target, axes(spreads, 1))
-    Ω(mesh, target) = spreads[row(mesh, target), 6]
-    stopped(mesh, target) = spreads[row(mesh, target), 17] == "vanishing_overlap"
+    row(mesh, target) = findfirst(i -> spreads.mesh[i] == mesh && spreads.target[i] == target, eachindex(spreads.mesh))
+    Ω(mesh, target) = spreads.omega_sawf_A2[row(mesh, target)]
+    stopped(mesh, target) = spreads.termination_reason[row(mesh, target)] == "vanishing_overlap"
     @test Ω(4, "sp_dx2y2dxy") < Ω(4, "sp_dxzdyz") && Ω(6, "sp_dx2y2dxy") < Ω(6, "sp_dxzdyz")
     # s_dd and s_pperp fail on both meshes; the other two converge
     @test all(mesh -> stopped(mesh, "s_pperp") && stopped(mesh, "s_dd"), (4, 6))
     @test count(t -> stopped(4, t) || stopped(6, t), targets) == 2
     @test isapprox(Ω(4, "sp_dx2y2dxy"), 71.2098; atol = 1.0e-4) && isapprox(Ω(6, "sp_dx2y2dxy"), 76.0621; atol = 1.0e-4)
     # the MLWF minimum lies below, and the constraint costs about 13.5 %
-    Ω_mlwf(mesh) = mlwf[findfirst(i -> mlwf[i, 1] == mesh && mlwf[i, 2] == "sawf_sp_dx2y2dxy", axes(mlwf, 1)), 4]
+    Ω_mlwf(mesh) = mlwf.omega_mlwf_A2[findfirst(i -> mlwf.mesh[i] == mesh && mlwf.initial_gauge[i] == "sawf_sp_dx2y2dxy", eachindex(mlwf.mesh))]
     for mesh in (4, 6)
         @test 0.13 < Ω(mesh, "sp_dx2y2dxy") / Ω_mlwf(mesh) - 1 < 0.14
     end
@@ -136,5 +142,5 @@ end
     # and Ω (spreads.csv) are a record, not a target; test only that the run
     # made progress from its start and stops above the best converged target.
     Ω_stop = spread(Wannier.Model(sm), reconstruct_gauges(result.solution, sm.constraint)).Ω
-    @test Ω(4, "sp_dx2y2dxy") < Ω_stop < spreads[row(4, "s_pperp"), 4]
+    @test Ω(4, "sp_dx2y2dxy") < Ω_stop < spreads.omega_initial_A2[row(4, "s_pperp")]
 end

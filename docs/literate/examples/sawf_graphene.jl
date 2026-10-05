@@ -143,8 +143,13 @@ U5_ibz = localize(sm; max_iter = 5)
 # IBZ, which differs from the full-mesh spread by the noise of the
 # representation matrices, here ``3 \times 10^{-8}`` Å². The last line is the
 # spread of the `SymmetricModel` itself, evaluated on the IBZ.
-metrics = readdlm(joinpath(reference_dir, "method_metrics.csv"), ','; skipstart = 1)
-Ω_ref = Dict(String(metrics[i, 1]) => metrics[i, 2] for i in axes(metrics, 1))
+## a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, ','; header = true)
+    return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
+metrics = read_table(joinpath(reference_dir, "method_metrics.csv"))
+Ω_ref = Dict(String(metrics.method[i]) => metrics.omega_A2[i] for i in eachindex(metrics.method))
 for (name, key, m, U) in (
         ("direct MLWF", "direct_fbz_mlwf", model, U_mlwf),
         ("reconstructed MLWF", "ibz_reconstructed_mlwf", reconstructed, U_recon),
@@ -234,17 +239,17 @@ Fourier interpolant of the very same gauge does not, and neither MLWF does.
 iK = tick_iks[k_tick]
 reference_summary = TOML.parsefile(joinpath(reference_dir, "summary.toml"))
 gap(E) = E[5, iK] - E[4, iK]
+gap_reference(method) = metrics.dirac_gap_eV[findfirst(==(method), metrics.method)]
 @printf("%-20s %14s %14s\n", "method", "gap (eV)", "reference")
-@printf("%-20s %14.6e %14.6e\n", "direct MLWF", gap(bands.direct), metrics[1, end])
-@printf("%-20s %14.6e %14.6e\n", "reconstructed MLWF", gap(bands.reconstructed), metrics[2, end])
+@printf("%-20s %14.6e %14.6e\n", "direct MLWF", gap(bands.direct), gap_reference("direct_fbz_mlwf"))
+@printf("%-20s %14.6e %14.6e\n", "reconstructed MLWF", gap(bands.reconstructed), gap_reference("ibz_reconstructed_mlwf"))
 @printf("%-20s %14.6e %14.6e\n", "raw SAWF", gap(bands.raw_sawf), reference_summary["raw_sawf_fourier_dirac_gap_eV"])
 @printf("%-20s %14.6e %14.6e\n", "closed SAWF", gap(bands.sawf), reference_summary["Rspace_projected_sawf_dirac_gap_eV"])
 
 # The interpolated bands themselves agree with the reference table to
 # floating-point precision:
-reference_bands, header = readdlm(joinpath(reference_dir, "bands.csv"), ','; header = true)
-column(name) = findfirst(==(name), vec(header))
-reference_sawf = permutedims(reference_bands[:, [column("Rspace_sawf_band$(i)_eV") for i in 1:5]])
+reference_bands = read_table(joinpath(reference_dir, "bands.csv"))
+reference_sawf = permutedims(reduce(hcat, [getproperty(reference_bands, Symbol("Rspace_sawf_band$(i)_eV")) for i in 1:5]))
 maximum(abs, bands.sawf - reference_sawf)
 
 #=
@@ -261,8 +266,8 @@ size(E_dft)
 
 #
 rms_meV(E) = 1000 * sqrt(sum(abs2, E[1:4, on_base_path] - E_dft[1:4, on_base_path]) / (4 * count(on_base_path)))
-table = readdlm(joinpath(reference_dir, "table_interpolation.csv"), ','; skipstart = 1)
-rms_reference(method) = table[findfirst(==(method), String.(table[:, 1])), 4]
+table = read_table(joinpath(reference_dir, "table_interpolation.csv"))
+rms_reference(method) = table.rms_frozen_meV[findfirst(==(method), table.method)]
 for (name, E, method) in (
         ("direct MLWF", bands.direct, "direct_fbz_mlwf"),
         ("reconstructed MLWF", bands.reconstructed, "ibz_reconstructed_mlwf"),

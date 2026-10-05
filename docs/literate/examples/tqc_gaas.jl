@@ -88,11 +88,16 @@ bands = valence(4)
 Without inversion there are no parities, and the decomposition has four
 solutions, the ``sp^3`` set ``A_1 + T_2`` on each maximal position:
 =#
-decomposition = readdlm(joinpath(reference_dir, "decomposition.csv"), ','; skipstart = 1)
+## a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, ','; header = true)
+    return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
+decomposition = read_table(joinpath(reference_dir, "decomposition.csv"))
 combinations = decompose_band_representation(bands)
 
 # reference:
-decomposition[decomposition[:, 1] .== 4, 4]
+decomposition.combination[decomposition.mesh .== 4]
 
 #=
 The ``6^3`` mesh misses W. The decomposition is then under-determined, and
@@ -134,17 +139,20 @@ already at X, `4d_s_4c_p` only at W.
 =#
 targets = ("4c", "4a", "4b", "4d", "4a_s_4c_p", "4d_s_4c_p")
 irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
-irreps_reference = readdlm(joinpath(reference_dir, "irreps.csv"), ','; skipstart = 1)
+irreps_reference = read_table(joinpath(reference_dir, "irreps.csv"))
 @printf("%-10s %-4s %-14s %-14s %s\n", "target", "k", "target irreps", "valence bands", "reference")
 for target in targets
     projections = read_nnkp(joinpath(root, "k4", target, "GaAs.nnkp")).projections
     r = maximal_kpoint_irreps(projections, setting)
     for (klabel, irreps) in zip(r.klabels, r.irreps)
-        row = findfirst(i -> irreps_reference[i, 1] == 4 && irreps_reference[i, 2] == target && irreps_reference[i, 3] == klabel, axes(irreps_reference, 1))
+        row = findfirst(
+            i -> irreps_reference.mesh[i] == 4 && irreps_reference.source[i] == target && irreps_reference.klabel[i] == klabel,
+            eachindex(irreps_reference.mesh)
+        )
         valence_irreps = bands.irreps[findfirst(==(klabel), bands.klabels)]
         @printf(
             "%-10s %-4s %-14s %-14s %s\n", target, klabel, irrep_string(irreps),
-            irreps == valence_irreps ? "same" : irrep_string(valence_irreps), irreps_reference[row, 7]
+            irreps == valence_irreps ? "same" : irrep_string(valence_irreps), irreps_reference.irreps[row]
         )
     end
 end
@@ -169,14 +177,14 @@ function klabel(k, sm)
     near(s, [0, 0.5, 1]) && return "W"
     return string(round.(mod.(k, 1); digits = 3))
 end
-feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)
+feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
 @printf("%-5s %-10s %-9s %-34s %s\n", "mesh", "target", "feasible", "violations (d: m_f, m_w, m_b)", "reference")
-for i in axes(feasibility, 1)
-    mesh, target = Int(feasibility[i, 1]), String(feasibility[i, 2])
+for i in eachindex(feasibility.mesh)
+    mesh, target = Int(feasibility.mesh[i]), String(feasibility.target[i])
     local s = build(mesh, target)
     report = feasibility_report(s)
     violations = join(["$(klabel(report.kpoints_ibz[iki], s)) d=$(c.dim)($(c.mf),$(c.mw),$(c.mb))" for iki in infeasible_kpoints(report) for c in report[iki] if !c.feasible], "; ")
-    @printf("%-5d %-10s %-9s %-34s %s\n", mesh, target, isfeasible(report), violations, feasibility[i, 4])
+    @printf("%-5d %-10s %-9s %-34s %s\n", mesh, target, isfeasible(report), violations, feasibility.feasible[i])
 end
 
 #=
@@ -201,7 +209,7 @@ function smallest_diagonal_overlap(model, U)
     end
     return smallest
 end
-spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
+spreads = read_table(joinpath(reference_dir, "spreads.csv"))
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function sawf_gauge(mesh, target, sm)
     U_ibz = optimize ? localize(sm; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1, show_every = 0) :
@@ -210,16 +218,16 @@ function sawf_gauge(mesh, target, sm)
 end
 results = Dict{Tuple{Int, String}, Any}()
 @printf("%-5s %-10s %11s %11s %9s %9s %10s %10s\n", "mesh", "target", "Ω (Å²)", "reference", "min ω_n", "max ω_n", "min |M_nn|", "reference")
-for i in axes(spreads, 1)
-    mesh, target = Int(spreads[i, 1]), String(spreads[i, 2])
+for i in eachindex(spreads.mesh)
+    mesh, target = Int(spreads.mesh[i]), String(spreads.target[i])
     local s = build(mesh, target)
     U_fbz, U_ibz = sawf_gauge(mesh, target, s)
     full = Wannier.Model(s)
     sp = spread(full, U_fbz)
     results[(mesh, target)] = (; sm = s, sp)
     @printf(
-        "%-5d %-10s %11.4f %11.4f %9.4f %9.4f %10.2e %10.2e\n", mesh, target, sp.Ω, spreads[i, 6],
-        minimum(sp.ω), maximum(sp.ω), smallest_diagonal_overlap(full, U_fbz), spreads[i, 18]
+        "%-5d %-10s %11.4f %11.4f %9.4f %9.4f %10.2e %10.2e\n", mesh, target, sp.Ω, spreads.omega_sawf_A2[i],
+        minimum(sp.ω), maximum(sp.ω), smallest_diagonal_overlap(full, U_fbz), spreads.min_diagonal_overlap[i]
     )
 end
 
@@ -262,11 +270,11 @@ sm_4d = build(4, "4d")
 result_4d = solve(Problem(sm_4d, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
 
 #
-row_4d = findfirst(i -> spreads[i, 1] == 4 && spreads[i, 2] == "4d", axes(spreads, 1))
+row_4d = findfirst(i -> spreads.mesh[i] == 4 && spreads.target[i] == "4d", eachindex(spreads.mesh))
 @printf(
     "termination %s (reference %s), %d iterations (reference %d), Ω = %.4f Å² (reference %.4f), |g| = %.1f\n",
-    result_4d.termination_reason, spreads[row_4d, 17], result_4d.iterations, spreads[row_4d, 14],
-    spread(Wannier.Model(sm_4d), reconstruct_gauges(result_4d.solution, sm_4d.constraint)).Ω, spreads[row_4d, 6],
+    result_4d.termination_reason, spreads.termination_reason[row_4d], result_4d.iterations, spreads.iterations[row_4d],
+    spread(Wannier.Model(sm_4d), reconstruct_gauges(result_4d.solution, sm_4d.constraint)).Ω, spreads.omega_sawf_A2[row_4d],
     result_4d.gradient_norm
 )
 
@@ -288,8 +296,8 @@ sp_mixed = results[(6, "4d_s_4c_p")].sp
 [(round.(inv_lattice * r; digits = 4), round(ω; digits = 3)) for (r, ω) in zip(sp_mixed.r, sp_mixed.ω)]
 
 #
-centers_mixed = readdlm(joinpath(reference_dir, "centers_k6_4d_s_4c_p.csv"), ','; skipstart = 1)
-centers_mixed[:, [5, 6, 7, 8]]
+centers_mixed = read_table(joinpath(reference_dir, "centers_k6_4d_s_4c_p.csv"))
+hcat(centers_mixed.x_frac, centers_mixed.y_frac, centers_mixed.z_frac, centers_mixed.spread_A2)
 
 #=
 ## The bond orbitals: a lower, unconstrained minimum
@@ -312,17 +320,17 @@ function sp3_hybrids!(model)
     end
     return model
 end
-mlwf = readdlm(joinpath(reference_dir, "mlwf.csv"), ','; skipstart = 1)
+mlwf = read_table(joinpath(reference_dir, "mlwf.csv"))
 mlwf_results = Dict{Tuple{Int, String}, Any}()
 @printf("%-5s %-8s %11s %11s %9s %9s %s\n", "mesh", "start", "Ω (Å²)", "reference", "min ω_n", "max ω_n", "stop")
-for i in axes(mlwf, 1)
-    mesh, start = Int(mlwf[i, 1]), String(mlwf[i, 2])
+for i in eachindex(mlwf.mesh)
+    mesh, start = Int(mlwf.mesh[i]), String(mlwf.initial_gauge[i])
     model = Wannier.Model(build(mesh, "4c"))
     start == "4c_sp3" && sp3_hybrids!(model)
     result = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 4000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
     sp = spread(model, result.solution)
     mlwf_results[(mesh, start)] = sp
-    @printf("%-5d %-8s %11.4f %11.4f %9.4f %9.4f %s\n", mesh, start, sp.Ω, mlwf[i, 4], minimum(sp.ω), maximum(sp.ω), result.termination_reason)
+    @printf("%-5d %-8s %11.4f %11.4f %9.4f %9.4f %s\n", mesh, start, sp.Ω, mlwf.omega_mlwf_A2[i], minimum(sp.ω), maximum(sp.ω), result.termination_reason)
 end
 
 #=

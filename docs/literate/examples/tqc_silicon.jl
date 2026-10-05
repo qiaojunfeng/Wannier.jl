@@ -77,6 +77,11 @@ The `16c`- and `16d`-induced band representations differ only at L
 odd meshes sample Γ but neither X nor L, and `16d` passes the pointwise test
 on them.
 =#
+## a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, ','; header = true)
+    return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
 function klabel(k, sm)
     ## Cartesian position in units of 2π/a, modulo the reciprocal lattice (fcc)
     c = abs.(reciprocal_lattice(sm) * k) .* (norm(real_lattice(sm)[:, 1]) * sqrt(2)) ./ (2π)
@@ -88,7 +93,7 @@ function klabel(k, sm)
     near(s, [0, 0.5, 1]) && return "W"
     return string(round.(mod.(k, 1); digits = 3))
 end
-feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)
+feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
 @printf("%-5s %-6s %-9s %-12s %s\n", "mesh", "target", "feasible", "infeasible at", "reference")
 for mesh in 4:10, target in ("16c", "8a", "16d")
     local s = build(mesh, target)
@@ -96,11 +101,11 @@ for mesh in 4:10, target in ("16c", "8a", "16d")
     labels = unique([klabel(k, s) for k in report.kpoints_ibz[infeasible_kpoints(report)]])
     ## print the maximal kpoints among the offenders; the 8a target also fails at generic points
     maximal = filter(l -> !startswith(l, "["), labels)
-    row = findfirst(i -> feasibility[i, 1] == mesh && feasibility[i, 2] == target, axes(feasibility, 1))
+    row = findfirst(i -> feasibility.mesh[i] == mesh && feasibility.target[i] == target, eachindex(feasibility.mesh))
     @printf(
         "%-5d %-6s %-9s %-12s %s\n", mesh, target, isfeasible(report),
         join(maximal, ",") * (length(labels) > length(maximal) ? " +$(length(labels) - length(maximal)) generic" : ""),
-        feasibility[row, 4]
+        feasibility.feasible[row]
     )
 end
 
@@ -167,7 +172,7 @@ the first iteration on a vanishing diagonal overlap
 those of the stopped gauges, not minima. The false pass of the pointwise test
 is exposed by the localization itself: no smooth gauge realizes the target.
 =#
-spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
+spreads = read_table(joinpath(reference_dir, "spreads.csv"))
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function sawf_gauge(mesh, target, sm)
     U_ibz = optimize ? localize(sm; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1, show_every = 0) :
@@ -176,14 +181,14 @@ function sawf_gauge(mesh, target, sm)
 end
 results = Dict{Tuple{Int, String}, Any}()
 @printf("%-5s %-6s %12s %12s %12s %12s\n", "mesh", "target", "Ω (Å²)", "reference", "min ω_n", "max ω_n")
-for i in axes(spreads, 1)
-    mesh, target = Int(spreads[i, 1]), String(spreads[i, 2])
+for i in eachindex(spreads.mesh)
+    mesh, target = Int(spreads.mesh[i]), String(spreads.target[i])
     local s = build(mesh, target)
     U_fbz, U_ibz = sawf_gauge(mesh, target, s)
     full = Wannier.Model(s)
     sp = spread(full, U_fbz)
     results[(mesh, target)] = (; sm = s, U_fbz, U_ibz, sp)
-    @printf("%-5d %-6s %12.6f %12.6f %12.6f %12.6f\n", mesh, target, sp.Ω, spreads[i, 5], minimum(sp.ω), maximum(sp.ω))
+    @printf("%-5d %-6s %12.6f %12.6f %12.6f %12.6f\n", mesh, target, sp.Ω, spreads.omega_sawf_A2[i], minimum(sp.ω), maximum(sp.ω))
 end
 
 # The `16c` centers sit at the bond midpoints, ``\tfrac18(1,1,1)`` and its
@@ -201,7 +206,7 @@ largest hopping per distance shell decays faster for `16c` than for `16d`
 (whose Hamiltonian comes from the stopped gauge): at 20–25 Å it is about
 twenty times smaller.
 =#
-decay = readdlm(joinpath(reference_dir, "hopping_decay_k9.csv"), ','; skipstart = 1)
+decay = read_table(joinpath(reference_dir, "hopping_decay_k9.csv"))
 @printf("%-6s %-10s %14s %14s\n", "target", "shell (Å)", "max |H| (meV)", "reference")
 for target in ("16c", "16d")
     r = results[(9, target)]
@@ -212,8 +217,8 @@ for target in ("16c", "16d")
         idx = findall(x -> lo <= x < hi, R)
         isempty(idx) && continue
         value = 1000 * maximum(maximum(abs, view(H, :, :, i)) for i in idx)
-        row = findfirst(i -> decay[i, 1] == target && decay[i, 2] == lo, axes(decay, 1))
-        @printf("%-6s %2d–%-7d %14.4f %14.4f\n", target, lo, hi, value, 1000 * decay[row, 4])
+        row = findfirst(i -> decay.target[i] == target && decay.shell_min_A[i] == lo, eachindex(decay.target))
+        @printf("%-6s %2d–%-7d %14.4f %14.4f\n", target, lo, hi, value, 1000 * decay.max_hopping_eV[row])
     end
 end
 
@@ -228,14 +233,15 @@ using CairoMakie
 fig = Figure(; size = (900, 380))
 ax = Axis(fig[1, 1]; xlabel = "mesh N (N³ k-points)", ylabel = "Ω (Å²)", title = "constrained spread")
 for (target, color, marker) in (("16c", :seagreen, :circle), ("16d", :firebrick, :utriangle))
-    rows = [i for i in axes(spreads, 1) if spreads[i, 2] == target]
-    scatterlines!(ax, Int.(spreads[rows, 1]), Float64.(spreads[rows, 5]); color, marker, markersize = 12, label = "$target target")
+    rows = spreads.target .== target
+    scatterlines!(ax, Int.(spreads.mesh[rows]), Float64.(spreads.omega_sawf_A2[rows]); color, marker, markersize = 12, label = "$target target")
 end
 axislegend(ax; position = :lt)
 bx = Axis(fig[1, 2]; xlabel = "|R| shell (Å)", ylabel = "max |H(R)| (meV)", yscale = log10, title = "hopping decay, 9³ mesh")
 for (target, color) in (("16c", :seagreen), ("16d", :firebrick))
-    rows = [i for i in axes(decay, 1) if decay[i, 1] == target]
-    scatterlines!(bx, (Float64.(decay[rows, 2]) .+ Float64.(decay[rows, 3])) ./ 2, 1000 .* Float64.(decay[rows, 4]); color, label = target)
+    rows = decay.target .== target
+    shell_centers = (Float64.(decay.shell_min_A[rows]) .+ Float64.(decay.shell_max_A[rows])) ./ 2
+    scatterlines!(bx, shell_centers, 1000 .* Float64.(decay.max_hopping_eV[rows]); color, label = target)
 end
 axislegend(bx; position = :rt)
 fig

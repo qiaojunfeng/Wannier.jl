@@ -80,14 +80,19 @@ contains no copy of it. Of the composites, the Au ``p_z`` pair fails at the
 same points, the Au ``s`` pair passes everywhere, and so does the 42-function
 Au ``d`` + S ``p`` target.
 =#
-feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)
+## a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, ','; header = true)
+    return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
+feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
 @printf("%-5s %-12s %-3s %-9s %-24s %s\n", "mesh", "target", "WFs", "feasible", "infeasible at", "reference")
 for mesh in (4, 6, 8), target in ("frag_S_pz", "frag_Cs_spz", "comp_Au_pz", "comp_Au_s", "comp_AuS_dp")
     sm = build(mesh, target)
     report = feasibility_report(sm)
     bad = join(unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)])), ",")
-    row = findfirst(i -> feasibility[i, 1] == mesh && feasibility[i, 2] == target, axes(feasibility, 1))
-    @printf("%-5d %-12s %-3d %-9s %-24s %s / %s\n", mesh, target, n_wannier(sm), isfeasible(report), bad, feasibility[row, 6], feasibility[row, 7])
+    row = findfirst(i -> feasibility.mesh[i] == mesh && feasibility.target[i] == target, eachindex(feasibility.mesh))
+    @printf("%-5d %-12s %-3d %-9s %-24s %s / %s\n", mesh, target, n_wannier(sm), isfeasible(report), bad, feasibility.feasible[row], feasibility.infeasible_kpoints[row])
 end
 
 # The offending multiplicities at Γ for the S target on the ``6^3`` mesh:
@@ -147,7 +152,7 @@ spreads listed for them are those of the stopped gauges, not minima. The
 shipped gauges reproduce the numbers; `WANNIER_TUTORIAL_OPTIMIZE=1` reruns
 them.
 =#
-spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
+spreads = read_table(joinpath(reference_dir, "spreads.csv"))
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function sawf_spread(mesh, target, layout_name, sm)
     if optimize
@@ -157,15 +162,15 @@ function sawf_spread(mesh, target, layout_name, sm)
         return spread(Wannier.Model(sm), U_fbz), result.iterations, result.gradient_norm
     end
     U_ibz = read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_sawf_$(layout_name)_u_ibz.mat")).U
-    i = findfirst(j -> spreads[j, 1] == mesh && spreads[j, 2] == target && spreads[j, 3] == layout_name, axes(spreads, 1))
-    return spread(Wannier.Model(sm), reconstruct_gauges(U_ibz, sm.constraint)), Int(spreads[i, 13]), spreads[i, 14]
+    i = findfirst(j -> spreads.mesh[j] == mesh && spreads.target[j] == target && spreads.layout[j] == layout_name, eachindex(spreads.mesh))
+    return spread(Wannier.Model(sm), reconstruct_gauges(U_ibz, sm.constraint)), Int(spreads.sawf_iterations[i]), spreads.sawf_gradient_norm[i]
 end
 @printf("%-5s %-6s %10s %10s %10s %6s %9s   %s\n", "mesh", "layout", "Ω SAWF", "max ω_n", "Ω MLWF", "iters", "|g|", "reference SAWF / MLWF")
 for mesh in (4, 6, 8), layout_name in ("schur", "xy")
     sm = build(mesh, "comp_Au_s")
     sp, iters, gnorm = sawf_spread(mesh, "comp_Au_s", layout_name, sm)
-    i = findfirst(j -> spreads[j, 1] == mesh && spreads[j, 2] == "comp_Au_s" && spreads[j, 3] == layout_name, axes(spreads, 1))
-    @printf("%-5d %-6s %10.4f %10.4f %10.4f %6d %9.1e   %.4f / %.4f\n", mesh, layout_name, sp.Ω, maximum(sp.ω), spreads[i, 6], iters, gnorm, spreads[i, 11], spreads[i, 6])
+    i = findfirst(j -> spreads.mesh[j] == mesh && spreads.target[j] == "comp_Au_s" && spreads.layout[j] == layout_name, eachindex(spreads.mesh))
+    @printf("%-5d %-6s %10.4f %10.4f %10.4f %6d %9.1e   %.4f / %.4f\n", mesh, layout_name, sp.Ω, maximum(sp.ω), spreads.omega_mlwf_A2[i], iters, gnorm, spreads.omega_sawf_A2[i], spreads.omega_mlwf_A2[i])
 end
 
 #=
@@ -181,8 +186,8 @@ per-orbital spread of 3 Å².
 for mesh in (4, 6, 8)
     sm = build(mesh, "comp_AuS_dp")
     sp, _, _ = sawf_spread(mesh, "comp_AuS_dp", "schur", sm)
-    i = findfirst(j -> spreads[j, 1] == mesh && spreads[j, 2] == "comp_AuS_dp", axes(spreads, 1))
-    @printf("%-5d %10.4f %10.4f %10.4f %10.4f   %.4f / %.4f\n", mesh, sp.Ω, maximum(sp.ω), spreads[i, 6], sp.Ω - spreads[i, 6], spreads[i, 11], spreads[i, 6])
+    i = findfirst(j -> spreads.mesh[j] == mesh && spreads.target[j] == "comp_AuS_dp", eachindex(spreads.mesh))
+    @printf("%-5d %10.4f %10.4f %10.4f %10.4f   %.4f / %.4f\n", mesh, sp.Ω, maximum(sp.ω), spreads.omega_mlwf_A2[i], sp.Ω - spreads.omega_mlwf_A2[i], spreads.omega_sawf_A2[i], spreads.omega_mlwf_A2[i])
 end
 
 # In band-representation terms: the Au ``d`` + S ``p`` target induces exactly

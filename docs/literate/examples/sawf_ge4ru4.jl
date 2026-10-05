@@ -99,8 +99,13 @@ problems = (;
     ),
     sawf_schur = Problem(sm, Variance(), SchurLayout(sm)),
 )
-benchmark = readdlm(joinpath(reference_dir, "table_benchmark.csv"), ','; skipstart = 1)
-reference_variables = Dict(String(benchmark[i, 1]) => Int(benchmark[i, 3]) for i in axes(benchmark, 1))
+## a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, ','; header = true)
+    return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
+benchmark = read_table(joinpath(reference_dir, "table_benchmark.csv"))
+reference_variables = Dict(String.(benchmark.method) .=> Int.(benchmark.real_variables))
 for key in keys(problems)
     @printf(
         "%-16s %8d real variables   reference %8d\n", key,
@@ -154,7 +159,7 @@ machine and are not part of this record.
 =#
 spreads = map(U -> spread(model, U), gauges)
 for (i, key) in enumerate((:mlwf, :sawf_reference, :sawf_factorized, :sawf_schur))
-    @printf("%-16s Ω = %.10f Å²   reference %.10f\n", key, getproperty(spreads, key).Ω, benchmark[i, 2])
+    @printf("%-16s Ω = %.10f Å²   reference %.10f\n", key, getproperty(spreads, key).Ω, benchmark.omega_A2[i])
 end
 
 #=
@@ -185,13 +190,13 @@ symmetry breaking. The MLWF spreads differ by up to ``4 \times 10^{-3}``
 Å² within a sector; the SAWF spreads by ``10^{-9}`` to ``10^{-7}`` Å², the
 noise floor of the representation data.
 =#
-uniformity = readdlm(joinpath(reference_dir, "table_uniformity.csv"), ','; skipstart = 1)
+uniformity = read_table(joinpath(reference_dir, "table_uniformity.csv"))
 spread_range(s, sector) = maximum(s.ω[sector]) - minimum(s.ω[sector])
 @printf("%-8s %-4s %14s %14s %14s\n", "sector", "size", "Δω MLWF", "Δω SAWF Schur", "reference")
 for (i, (label, sector)) in enumerate(zip(sector_labels, sectors))
     @printf(
         "%-8s %-4d %14.3e %14.3e %14.3e\n", label, length(sector),
-        spread_range(spreads.mlwf, sector), spread_range(spreads.sawf_schur, sector), uniformity[i, 6]
+        spread_range(spreads.mlwf, sector), spread_range(spreads.sawf_schur, sector), uniformity.sawf_schur_delta_A2[i]
     )
 end
 
@@ -204,16 +209,16 @@ center tables; it is defined for the 32 functions on which every operation
 acts as a permutation (the Ru d(eg) sector mixes its members and is marked
 `NaN`).
 =#
-geometry = readdlm(joinpath(reference_dir, "table_center_geometry.csv"), ','; skipstart = 1)
+geometry = read_table(joinpath(reference_dir, "table_center_geometry.csv"))
 lattice = real_lattice(model)
 center_residuals = map(s -> center_covariance_residual(s.r, sm.constraint.wannier_symmetry, lattice), spreads)
 @printf("%-8s %14s %14s %14s\n", "sector", "Δr MLWF (Å)", "Δr SAWF (Å)", "reference SAWF")
 for (label, sector) in zip(sector_labels, sectors)
     any(isnan, center_residuals.sawf_schur[sector]) && continue
-    row = findfirst(i -> geometry[i, 1] == "sawf_schur" && geometry[i, 2] == label, axes(geometry, 1))
+    row = findfirst(i -> geometry.method[i] == "sawf_schur" && geometry.sector[i] == label, eachindex(geometry.method))
     @printf(
         "%-8s %14.3e %14.3e %14.3e\n", label,
-        maximum(center_residuals.mlwf[sector]), maximum(center_residuals.sawf_schur[sector]), geometry[row, 5]
+        maximum(center_residuals.mlwf[sector]), maximum(center_residuals.sawf_schur[sector]), geometry.max_center_mismatch_A[row]
     )
 end
 
@@ -225,12 +230,12 @@ Run to a gradient tolerance of ``10^{-7}``, the SAWF spread ends
 almost nothing in localization, while the sector spread mismatch stays at
 ``3 \times 10^{-7}`` Å² against ``7 \times 10^{-3}`` Å² for the MLWF.
 =#
-converged = readdlm(joinpath(reference_dir, "table_converged.csv"), ','; skipstart = 1)
+converged = read_table(joinpath(reference_dir, "table_converged.csv"))
 for (key, row) in ((:sawf_schur_converged, 1), (:mlwf_converged, 2))
     s = getproperty(spreads, key)
     @printf(
         "%-22s Ω = %.9f Å² (reference %.9f)   max sector Δω = %.3e (reference %.3e)\n",
-        key, s.Ω, converged[row, 2], maximum(spread_range(s, o) for o in sectors), converged[row, 6]
+        key, s.Ω, converged.omega_A2[row], maximum(spread_range(s, o) for o in sectors), converged.max_sector_difference_A2[row]
     )
 end
 
@@ -245,7 +250,7 @@ directions to relax along.
 =#
 using CairoMakie
 
-Ω_converged = converged[2, 2]
+Ω_converged = converged.omega_A2[2]
 fig = Figure(; size = (700, 420))
 ax = Axis(fig[1, 1]; xlabel = "L-BFGS iteration", ylabel = "Ω − Ω_MLWF,conv (Å²)", yscale = log10)
 for (file, label, color) in (

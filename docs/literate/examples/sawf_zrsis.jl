@@ -100,17 +100,22 @@ The SAWF spread is ``10`` Å² larger than the MLWF one: with 56 functions and
 a window that freezes up to 40 states per k-point, the symmetry constraint
 costs real localization here. The paper's point is what it buys.
 =#
-metrics = readdlm(joinpath(reference_dir, "method_metrics.csv"), ','; skipstart = 1)
-reference_row(name) = metrics[findfirst(==(name), String.(metrics[:, 1])), :]
+## a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, ','; header = true)
+    return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
+metrics = read_table(joinpath(reference_dir, "method_metrics.csv"))
+reference_row(name) = map(column -> column[findfirst(==(name), metrics.method)], metrics)
 for (name, key, U) in (
         ("reconstructed MLWF", "ibz_reconstructed_mlwf", U_recon),
         ("SAWF", "ibz_sawf", U_sawf),
     )
-    @printf("%-20s Ω = %.9f Å²   reference %.9f\n", name, spread(model, U).Ω, reference_row(key)[2])
+    @printf("%-20s Ω = %.9f Å²   reference %.9f\n", name, spread(model, U).Ω, reference_row(key).omega_A2)
 end
 @printf(
     "%-20s Ω = %.9f Å²   (reference, full-mesh files not shipped)\n",
-    "direct MLWF", reference_row("direct_fbz_mlwf")[2]
+    "direct MLWF", reference_row("direct_fbz_mlwf").omega_A2
 )
 
 # The MLWF gauge is far from covariant; the SAWF gauge is covariant to the
@@ -125,12 +130,13 @@ symmetry_residual(U_recon, sm)
 tb_recon = TightBindingModel(model, U_recon)
 tb_raw = TightBindingModel(model, U_sawf)
 tb_sawf = TightBindingModel(sm, U_sawf_ibz; atol = 1.0e-6)
-mesh_validation = readdlm(joinpath(reference_dir, "mesh_validation.csv"), ','; skipstart = 1)
-validation = mesh_validation[findfirst(==("sawf"), String.(mesh_validation[:, 1])), :]
+mesh_validation = read_table(joinpath(reference_dir, "mesh_validation.csv"))
+validation = map(column -> column[findfirst(==("sawf"), mesh_validation.method)], mesh_validation)
 @printf(
     "frozen-eigenvalue residual: gauge %.3e, raw Fourier %.3e, closed %.3e eV (reference %.3e, %.3e, %.3e)\n",
     frozen_eigenvalue_residual(model, U_sawf), frozen_eigenvalue_residual(model, tb_raw),
-    frozen_eigenvalue_residual(model, tb_sawf), validation[2], validation[3], validation[4]
+    frozen_eigenvalue_residual(model, tb_sawf), validation.projected_frozen_max_error_eV,
+    validation.raw_fourier_frozen_max_error_eV, validation.closed_fourier_frozen_max_error_eV
 )
 
 #=
@@ -163,10 +169,11 @@ bands = (;
     sawf = interpolate(tb_sawf, BandEnergy(), points).band_energy,
 )
 # the direct MLWF bands, from the reference table
-table, header = readdlm(joinpath(reference_dir, "bands.csv"), ','; header = true)
-column(name) = findfirst(==(name), vec(header))
-E_direct = permutedims(table[:, [column("direct_band$(i)_eV") for i in 1:n_wannier(model)]])
-reference_sawf = permutedims(table[:, [column("sawf_band$(i)_eV") for i in 1:n_wannier(model)]])
+table = read_table(joinpath(reference_dir, "bands.csv"))
+## the columns <method>_band<i>_eV of one method, as n_wannier × n_kpoints
+reference_energies(method) = permutedims(reduce(hcat, [getproperty(table, Symbol("$(method)_band$(i)_eV")) for i in 1:n_wannier(model)]))
+E_direct = reference_energies("direct")
+reference_sawf = reference_energies("sawf")
 maximum(abs, bands.sawf - reference_sawf)
 
 #=
@@ -181,8 +188,8 @@ function frozen_rms_meV(E, E_dft, excluded, energy_max)
     mask = reference[1:n, :] .<= energy_max
     return 1000 * sqrt(sum(abs2, (E[1:n, :] - reference[1:n, :])[mask]) / count(mask))
 end
-interpolation = readdlm(joinpath(reference_dir, "table_interpolation.csv"), ','; skipstart = 1)
-rms_reference(name) = interpolation[findfirst(==(name), String.(interpolation[:, 1])), 3]
+interpolation = read_table(joinpath(reference_dir, "table_interpolation.csv"))
+rms_reference(name) = interpolation.frozen_rms_meV[findfirst(==(name), interpolation.method)]
 for (label, E, key) in (
         ("direct MLWF", E_direct, "direct_fbz_mlwf"),
         ("reconstructed MLWF", bands.reconstructed, "ibz_reconstructed_mlwf"),
@@ -233,19 +240,19 @@ end
 
 selected = 37:48     # the DFT bands of the three quartets
 quartets = [37:40, 41:44, 45:48]
-degeneracies = readdlm(joinpath(reference_dir, "table_degeneracies.csv"), ','; skipstart = 1)
+degeneracies = read_table(joinpath(reference_dir, "table_degeneracies.csv"))
 width(E, ik, idx) = 1000 * (maximum(E[idx, ik]) - minimum(E[idx, ik]))
 @printf("%-3s %-6s %12s %12s %12s %12s %14s\n", "k", "bands", "DFT", "direct", "recon.", "SAWF raw", "SAWF closed")
 for point in ("X", "M", "R", "A"), quartet in quartets
     ik = tick_index[point]
-    row = findfirst(i -> degeneracies[i, 1] == point && degeneracies[i, 2] == "$(first(quartet))-$(last(quartet))", axes(degeneracies, 1))
+    row = findfirst(i -> degeneracies.point[i] == point && degeneracies.bands[i] == "$(first(quartet))-$(last(quartet))", eachindex(degeneracies.point))
     local widths = map((E_direct, bands.reconstructed, bands.raw_sawf, bands.sawf)) do E
         matched = ordered_assignment(E[:, ik], E_dft[selected, ik])
         width(E, ik, matched[indexin(quartet, selected)])
     end
     @printf(
         "%-3s %-6s %12.3e %12.3e %12.3e %12.3e %14.3e   (reference SAWF %.3e meV)\n", point,
-        "$(first(quartet))-$(last(quartet))", width(E_dft, ik, quartet), widths..., degeneracies[row, 10]
+        "$(first(quartet))-$(last(quartet))", width(E_dft, ik, quartet), widths..., degeneracies.sawf_gap_meV[row]
     )
 end
 

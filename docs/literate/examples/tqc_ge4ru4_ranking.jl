@@ -61,25 +61,31 @@ The irreps of the 24 bands at the maximal kpoints, identical on both meshes.
 The labels such as ``\Gamma_2\Gamma_3`` are time-reversal coreps: pairs of
 complex-conjugate irreps that time reversal glues together.
 =#
+## a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, ','; header = true)
+    return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
 irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
-irreps_reference = readdlm(joinpath(reference_dir, "irreps.csv"), ','; skipstart = 1)
+irreps_reference = read_table(joinpath(reference_dir, "irreps.csv"))
 isym(mesh) = read_isym(joinpath(root, "k$mesh", "s_pperp", "Ge4Ru4.isym"))
 band_irreps(mesh) = maximal_kpoint_irreps(isym(mesh), read_eig(joinpath(root, "k$mesh", "Ge4Ru4.ieig")), setting)
 for mesh in (4, 6)
     r = band_irreps(mesh)
     for (klabel, irreps) in zip(r.klabels, r.irreps)
-        row = findfirst(i -> irreps_reference[i, 1] == mesh && irreps_reference[i, 2] == "bands" && irreps_reference[i, 3] == klabel, axes(irreps_reference, 1))
-        @printf("%d³ %-2s %-16s reference %s\n", mesh, klabel, irrep_string(irreps), irreps_reference[row, 7])
+        t = irreps_reference
+        row = findfirst(i -> t.mesh[i] == mesh && t.source[i] == "bands" && t.klabel[i] == klabel, eachindex(t.mesh))
+        @printf("%d³ %-2s %-16s reference %s\n", mesh, klabel, irrep_string(irreps), t.irreps[row])
     end
 end
 
 # The decomposition is unique on both meshes:
 bands = band_irreps(4)
-decomposition = readdlm(joinpath(reference_dir, "decomposition.csv"), ','; skipstart = 1)
+decomposition = read_table(joinpath(reference_dir, "decomposition.csv"))
 combination = only(decompose_band_representation(bands))
 
 #
-decomposition[:, [1, 3]]
+[decomposition.mesh decomposition.combination]
 
 #=
 Two copies of the ``A_1`` band representation of `4a` and two of the
@@ -165,10 +171,10 @@ isym4 = isym(4)
 count(p -> isfeasible(feasibility_report(sm4, isym4, p)), options)
 
 # and so do the four shipped interfaces, with their `.amn`, on both meshes:
-feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)
-for i in axes(feasibility, 1)
-    mesh, target = Int(feasibility[i, 1]), String(feasibility[i, 2])
-    @printf("%d³ %-12s feasible %-5s reference %s\n", mesh, target, isfeasible(feasibility_report(build(mesh, target))), feasibility[i, 4])
+feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
+for i in eachindex(feasibility.mesh)
+    mesh, target = Int(feasibility.mesh[i]), String(feasibility.target[i])
+    @printf("%d³ %-12s feasible %-5s reference %s\n", mesh, target, isfeasible(feasibility_report(build(mesh, target))), feasibility.feasible[i])
 end
 
 #=
@@ -196,7 +202,7 @@ function smallest_diagonal_overlap(model, U)
     end
     return smallest
 end
-spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
+spreads = read_table(joinpath(reference_dir, "spreads.csv"))
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function sawf_gauge(mesh, target, sm)
     U_ibz = optimize ? localize(sm; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1, show_every = 0) :
@@ -208,15 +214,15 @@ results = Dict{Tuple{Int, String}, Any}()
     "%-5s %-12s %10s %10s %8s %8s %10s %-18s\n", "mesh", "target", "Ω (Å²)", "reference", "min ω_n", "max ω_n", "min |M_nn|", "stop (reference)"
 )
 for mesh in (4, 6), target in targets
-    row = findfirst(i -> spreads[i, 1] == mesh && spreads[i, 2] == target, axes(spreads, 1))
+    row = findfirst(i -> spreads.mesh[i] == mesh && spreads.target[i] == target, eachindex(spreads.mesh))
     local s = build(mesh, target)
     U_fbz, U_ibz = sawf_gauge(mesh, target, s)
     full = Wannier.Model(s)
     sp = spread(full, U_fbz)
-    results[(mesh, target)] = (; sm = s, U_fbz, sp, stopped = spreads[row, 17] == "vanishing_overlap")
+    results[(mesh, target)] = (; sm = s, U_fbz, sp, stopped = spreads.termination_reason[row] == "vanishing_overlap")
     @printf(
-        "%-5d %-12s %10.4f %10.4f %8.2f %8.2f %10.2e %s, %d it.\n", mesh, target, sp.Ω, spreads[row, 6],
-        minimum(sp.ω), maximum(sp.ω), smallest_diagonal_overlap(full, U_fbz), spreads[row, 17], spreads[row, 14]
+        "%-5d %-12s %10.4f %10.4f %8.2f %8.2f %10.2e %s, %d it.\n", mesh, target, sp.Ω, spreads.omega_sawf_A2[row],
+        minimum(sp.ω), maximum(sp.ω), smallest_diagonal_overlap(full, U_fbz), spreads.termination_reason[row], spreads.iterations[row]
     )
 end
 
@@ -262,13 +268,13 @@ general positions. Started from the best SAWF gauge, the ``4^3`` run takes
 about 160 iterations and is repeated here; set `WANNIER_TUTORIAL_OPTIMIZE=1`
 to repeat the ``6^3`` one too.
 =#
-mlwf = readdlm(joinpath(reference_dir, "mlwf.csv"), ','; skipstart = 1)
+mlwf = read_table(joinpath(reference_dir, "mlwf.csv"))
 Ω_mlwf = Dict{Int, Float64}()
 @printf("%-5s %-18s %10s %s\n", "mesh", "start", "Ω (Å²)", "stop")
-for i in axes(mlwf, 1)
-    mesh, start = Int(mlwf[i, 1]), String(mlwf[i, 2])
-    mlwf[i, 11] == "spread_tolerance" && (Ω_mlwf[mesh] = mlwf[i, 4])
-    @printf("%-5d %-18s %10.4f %s, %d it.\n", mesh, start, mlwf[i, 4], mlwf[i, 11], mlwf[i, 8])
+for i in eachindex(mlwf.mesh)
+    mesh, start = Int(mlwf.mesh[i]), String(mlwf.initial_gauge[i])
+    mlwf.termination_reason[i] == "spread_tolerance" && (Ω_mlwf[mesh] = mlwf.omega_mlwf_A2[i])
+    @printf("%-5d %-18s %10.4f %s, %d it.\n", mesh, start, mlwf.omega_mlwf_A2[i], mlwf.termination_reason[i], mlwf.iterations[i])
 end
 
 # The run from the best SAWF gauge, repeated:

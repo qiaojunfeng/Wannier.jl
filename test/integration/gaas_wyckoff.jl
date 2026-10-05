@@ -53,19 +53,29 @@
         end
         return model
     end
-    irreps_table = readdlm(joinpath(reference_dir, "irreps.csv"), ','; skipstart = 1)
-    decomposition = readdlm(joinpath(reference_dir, "decomposition.csv"), ','; skipstart = 1)
-    # the offending kpoints/irreps columns contain commas: only the verdict is read
-    feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)
-    spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
-    mlwf = readdlm(joinpath(reference_dir, "mlwf.csv"), ','; skipstart = 1)
+    # a reference table as a named tuple of its columns, keyed by the CSV header
+    function read_table(path)
+        data, header = readdlm(path, ','; header = true)
+        return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+    end
+    irreps_table = read_table(joinpath(reference_dir, "irreps.csv"))
+    decomposition = read_table(joinpath(reference_dir, "decomposition.csv"))
+    # the infeasible_kpoints/infeasible_irreps fields contain commas and are
+    # quoted, which readdlm honors; only the verdict is read
+    feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
+    spreads = read_table(joinpath(reference_dir, "spreads.csv"))
+    mlwf = read_table(joinpath(reference_dir, "mlwf.csv"))
 end
 
 @testitem "GaAs_wyckoff: irreps and decompositions" setup = [GaAsWyckoff] begin
     @test setting.spacegroup_number == 216
     @test setting.atom_labels == ["Ga", "As"] && setting.atom_wyckoff == ["4a", "4c"]
-    reference(mesh, source, k) = String(irreps_table[findfirst(i -> irreps_table[i, 1] == mesh && irreps_table[i, 2] == source && irreps_table[i, 3] == k, axes(irreps_table, 1)), 7])
-    combinations(mesh) = Set(String(decomposition[i, 4]) for i in axes(decomposition, 1) if decomposition[i, 1] == mesh)
+    function reference(mesh, source, k)
+        t = irreps_table
+        i = findfirst(i -> t.mesh[i] == mesh && t.source[i] == source && t.klabel[i] == k, eachindex(t.mesh))
+        return String(t.irreps[i])
+    end
+    combinations(mesh) = Set(String(decomposition.combination[i]) for i in eachindex(decomposition.mesh) if decomposition.mesh[i] == mesh)
     for mesh in (4, 6)
         bands = valence(mesh)
         @test bands.missing_klabels == (mesh == 4 ? String[] : ["W"])
@@ -95,12 +105,12 @@ end
 
 @testitem "GaAs_wyckoff: feasibility of the six targets" setup = [GaAsWyckoff] begin
     expected_offenders = Dict((4, "4a_s_4c_p") => ["X", "W"], (4, "4d_s_4c_p") => ["W"], (6, "4a_s_4c_p") => ["X", "generic"])
-    for i in axes(feasibility, 1)
-        mesh, target = Int(feasibility[i, 1]), String(feasibility[i, 2])
+    for i in eachindex(feasibility.mesh)
+        mesh, target = Int(feasibility.mesh[i]), String(feasibility.target[i])
         sm = build(mesh, target)
         @test n_bands(sm) == 4 && n_wannier(sm) == 4
         report = feasibility_report(sm)
-        @test isfeasible(report) == (string(feasibility[i, 4]) == "true")
+        @test isfeasible(report) == (string(feasibility.feasible[i]) == "true")
         offenders = [klabel(report.kpoints_ibz[iki], sm) for iki in infeasible_kpoints(report)]
         @test offenders == get(expected_offenders, (mesh, target), String[])
         # every violation is a one-dimensional irrep with a different number of
@@ -117,8 +127,8 @@ end
 
 @testitem "GaAs_wyckoff: constrained spreads and the vanishing-overlap stop" setup = [GaAsWyckoff] begin
     using LinearAlgebra
-    for i in axes(spreads, 1)
-        mesh, target = Int(spreads[i, 1]), String(spreads[i, 2])
+    for i in eachindex(spreads.mesh)
+        mesh, target = Int(spreads.mesh[i]), String(spreads.target[i])
         sm = build(mesh, target)
         U_fbz, U_ibz = sawf_gauge(mesh, target, sm)
         full = Wannier.Model(sm)
@@ -127,10 +137,10 @@ end
         # coordinates of the .win file, as wannier90 does; the stencil uses the
         # exact b-vectors. The coordinate precision (1e-7 relative in b) limits
         # the agreement of the spreads to about 1e-6 relative.
-        @test isapprox(sp.Ω, spreads[i, 6]; rtol = 1.0e-6)
-        @test isapprox(minimum(sp.ω), spreads[i, 9]; rtol = 1.0e-6)
-        @test isapprox(maximum(sp.ω), spreads[i, 10]; rtol = 1.0e-6)
-        @test isapprox(smallest_diagonal_overlap(full, U_fbz), spreads[i, 18]; rtol = 1.0e-3)
+        @test isapprox(sp.Ω, spreads.omega_sawf_A2[i]; rtol = 1.0e-6)
+        @test isapprox(minimum(sp.ω), spreads.omega_n_min_A2[i]; rtol = 1.0e-6)
+        @test isapprox(maximum(sp.ω), spreads.omega_n_max_A2[i]; rtol = 1.0e-6)
+        @test isapprox(smallest_diagonal_overlap(full, U_fbz), spreads.min_diagonal_overlap[i]; rtol = 1.0e-3)
         @test covariance_residual(U_ibz, sm) < 1.0e-10
         if target in ("4c", "4a", "4b")
             site = Dict("4c" => 0.25, "4a" => 0.0, "4b" => 0.5)[target]
@@ -138,20 +148,20 @@ end
             @test all(f -> all(x -> isapprox(mod(x - site + 0.5, 1) - 0.5, 0; atol = 1.0e-6), f), frac)
         end
     end
-    Ω(mesh, target) = spreads[findfirst(i -> spreads[i, 1] == mesh && spreads[i, 2] == target, axes(spreads, 1)), 6]
+    Ω(mesh, target) = spreads.omega_sawf_A2[findfirst(i -> spreads.mesh[i] == mesh && spreads.target[i] == target, eachindex(spreads.mesh))]
     # ranking of the four equivalent sp3 targets on 6^3
     @test Ω(6, "4c") < Ω(6, "4a") < Ω(6, "4b") < Ω(6, "4d")
     # the mixed target that passes on 6^3 (no W) puts most of its spread in the s orbital
-    row = findfirst(i -> spreads[i, 1] == 6 && spreads[i, 2] == "4d_s_4c_p", axes(spreads, 1))
-    @test spreads[row, 10] > 0.8 * spreads[row, 6]
+    row = findfirst(i -> spreads.mesh[i] == 6 && spreads.target[i] == "4d_s_4c_p", eachindex(spreads.mesh))
+    @test spreads.omega_n_max_A2[row] > 0.8 * spreads.omega_sawf_A2[row]
 
     # 4d on 4^3: the localization stops on a vanishing diagonal overlap
     sm = build(4, "4d")
     # with the seeded start of the reference (reference/generate.jl)
     result = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
     @test result.termination_reason == :vanishing_overlap && !result.converged
-    row = findfirst(i -> spreads[i, 1] == 4 && spreads[i, 2] == "4d", axes(spreads, 1))
-    @test result.iterations == spreads[row, 14]
+    row = findfirst(i -> spreads.mesh[i] == 4 && spreads.target[i] == "4d", eachindex(spreads.mesh))
+    @test result.iterations == spreads.iterations[row]
     U_fbz = reconstruct_gauges(result.solution, sm.constraint)
     @test isapprox(spread(Wannier.Model(sm), U_fbz).Ω, Ω(4, "4d"); rtol = 1.0e-6)
     @test smallest_diagonal_overlap(Wannier.Model(sm), U_fbz) < Wannier.DIAGONAL_OVERLAP_TOL
@@ -159,15 +169,16 @@ end
 
 @testitem "GaAs_wyckoff: MLWF bond orbitals on 16e" setup = [GaAsWyckoff] begin
     using LinearAlgebra
-    row = findfirst(i -> mlwf[i, 1] == 4 && mlwf[i, 2] == "4c_sp3", axes(mlwf, 1))
+    row = findfirst(i -> mlwf.mesh[i] == 4 && mlwf.initial_gauge[i] == "4c_sp3", eachindex(mlwf.mesh))
     model = sp3_hybrids!(Wannier.Model(build(4, "4c")))
     result = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 4000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
     sp = spread(model, result.solution)
     @test result.converged
-    @test isapprox(sp.Ω, mlwf[row, 4]; atol = 1.0e-6)
+    @test isapprox(sp.Ω, mlwf.omega_mlwf_A2[row]; atol = 1.0e-6)
     @test maximum(sp.ω) - minimum(sp.ω) < 1.0e-5
     # the SAWF spread of the As-centered target is higher
-    @test sp.Ω < spreads[findfirst(i -> spreads[i, 1] == 4 && spreads[i, 2] == "4c", axes(spreads, 1)), 6] - 2
+    row_4c = findfirst(i -> spreads.mesh[i] == 4 && spreads.target[i] == "4c", eachindex(spreads.mesh))
+    @test sp.Ω < spreads.omega_sawf_A2[row_4c] - 2
 
     # centers on the Ga-As bonds, 61 % of the way from Ga to As
     lattice = real_lattice(model)

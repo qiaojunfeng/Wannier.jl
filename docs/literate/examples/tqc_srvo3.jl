@@ -100,11 +100,17 @@ The `.isym` file holds the little-group representation matrices of the
 bands in the window. [`maximal_kpoint_irreps`](@ref) names them in the BCS
 labels, multiplet by multiplet, at the maximal kpoints of the space group:
 =#
+## a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, ','; header = true)
+    return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
 irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
-irreps_reference = readdlm(joinpath(reference_dir, "irreps.csv"), ','; skipstart = 1)
+irreps_reference = read_table(joinpath(reference_dir, "irreps.csv"))
 function reference_irreps(mesh, source, klabel)
-    row = findfirst(i -> irreps_reference[i, 1] == mesh && irreps_reference[i, 2] == source && irreps_reference[i, 3] == klabel, axes(irreps_reference, 1))
-    return irreps_reference[row, 7]
+    t = irreps_reference
+    i = findfirst(i -> t.mesh[i] == mesh && t.source[i] == source && t.klabel[i] == klabel, eachindex(t.mesh))
+    return t.irreps[i]
 end
 t2g_bands(mesh) = maximal_kpoint_irreps(read_isym(prefix(mesh, "t2g") * ".isym"), read_eig(prefix(mesh, "t2g") * ".ieig"), setting)
 bands = t2g_bands(6)
@@ -124,11 +130,12 @@ end
 representations induced from the maximal Wyckoff positions with these irreps.
 There is exactly one, ``T_{2g}`` induced from the V site:
 =#
-decomposition_reference = readdlm(joinpath(reference_dir, "decomposition.csv"), ','; skipstart = 1)
+decomposition_reference = read_table(joinpath(reference_dir, "decomposition.csv"))
 combinations = decompose_band_representation(bands)
 
 # The reference, on both meshes:
-decomposition_reference[decomposition_reference[:, 2] .== "bands_t2g", [1, 4]]
+rows = decomposition_reference.group .== "bands_t2g"
+[decomposition_reference.mesh[rows] decomposition_reference.combination[rows]]
 
 # [`suggest_projections`](@ref) turns the combination into trial orbitals,
 # the ``t_{2g}`` harmonics on V (`l = 2`, `mr = 2, 3, 5`),
@@ -151,7 +158,8 @@ for n in (9, 12)
     r = maximal_kpoint_irreps(dp_isym, dp_eig, setting; bands = 1:n)
     println(n, " bands: ", join(string.(decompose_band_representation(r)), " | "))
 end
-decomposition_reference[decomposition_reference[:, 1] .== 6, [2, 4]]
+rows = decomposition_reference.mesh .== 6
+[decomposition_reference.group[rows] decomposition_reference.combination[rows]]
 
 #
 try
@@ -197,11 +205,11 @@ isfeasible(candidate_report)
 
 # The same test on the shipped IBZ files of both targets and meshes, with
 # the frozen window of `dp`:
-feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)
+feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
 @printf("%-5s %-6s %-9s %s\n", "mesh", "target", "feasible", "reference")
-for i in axes(feasibility, 1)
-    mesh, target = Int(feasibility[i, 1]), String(feasibility[i, 2])
-    @printf("%-5d %-6s %-9s %s\n", mesh, target, isfeasible(feasibility_report(build(mesh, target))), feasibility[i, 8])
+for i in eachindex(feasibility.mesh)
+    mesh, target = Int(feasibility.mesh[i]), String(feasibility.target[i])
+    @printf("%-5d %-6s %-9s %s\n", mesh, target, isfeasible(feasibility_report(build(mesh, target))), feasibility.feasible[i])
 end
 
 # The `t2g` report at every irreducible kpoint of the ``6^3`` mesh: one copy
@@ -218,7 +226,7 @@ On ``4^3`` the symmetry-adapted starting gauge of `t2g` is already
 stationary; the three ``t_{2g}`` functions have equal spreads, and every
 center sits on its site.
 =#
-spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
+spreads = read_table(joinpath(reference_dir, "spreads.csv"))
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function sawf_gauge(mesh, target, sm)
     U_ibz = optimize ? localize(sm; max_iter = 2000, g_tol = 1.0e-8, show_every = 0) :
@@ -227,14 +235,14 @@ function sawf_gauge(mesh, target, sm)
 end
 results = Dict{Tuple{Int, String}, Any}()
 @printf("%-5s %-6s %12s %12s %10s %10s\n", "mesh", "target", "Ω (Å²)", "reference", "min ω_n", "max ω_n")
-for i in axes(spreads, 1)
-    mesh, target = Int(spreads[i, 1]), String(spreads[i, 2])
+for i in eachindex(spreads.mesh)
+    mesh, target = Int(spreads.mesh[i]), String(spreads.target[i])
     local s = build(mesh, target)
     U_fbz, U_ibz = sawf_gauge(mesh, target, s)
     full = Wannier.Model(s)
     sp = spread(full, U_fbz)
     results[(mesh, target)] = (; sm = s, U_ibz, sp)
-    @printf("%-5d %-6s %12.6f %12.6f %10.4f %10.4f\n", mesh, target, sp.Ω, spreads[i, 6], minimum(sp.ω), maximum(sp.ω))
+    @printf("%-5d %-6s %12.6f %12.6f %10.4f %10.4f\n", mesh, target, sp.Ω, spreads.omega_sawf_A2[i], minimum(sp.ω), maximum(sp.ω))
 end
 
 # The `dp` centers on ``6^3``, fractional: five d functions on V, then the

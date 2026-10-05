@@ -61,14 +61,20 @@ inversion of Fu and Kane, read off from the band representation.
 report = feasibility_report(sm)
 
 #
-feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)
-for (i, mesh) in enumerate((4, 6, 8))
+## a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, ','; header = true)
+    return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
+feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
+for mesh in (4, 6, 8)
+    i = findfirst(==(mesh), feasibility.mesh)
     r = feasibility_report(build(mesh))
     bad = infeasible_kpoints(r)
     entries = ["d=$(c.dim) ($(c.mf),$(c.mw),$(c.mb))" for iki in bad for c in r[iki] if !c.feasible]
     @printf(
         "mesh %d^3: infeasible at %d of %d kpoints, k = %s, %s   (reference: %s)\n", mesh, length(bad), length(r),
-        join(string.(r.kpoints_ibz[bad]), " "), join(entries, ", "), feasibility[i, 7]
+        join(string.(r.kpoints_ibz[bad]), " "), join(entries, ", "), feasibility.infeasible_irreps[i]
     )
 end
 
@@ -134,7 +140,7 @@ plus a seeded perturbation (`OptimLBFGS(; perturbation, seed)`) so that the
 seed, not roundoff, picks the direction in which time reversal is broken.
 The shipped gauges are used unless `WANNIER_TUTORIAL_OPTIMIZE=1` is set.
 =#
-spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
+spreads = read_table(joinpath(reference_dir, "spreads.csv"))
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function transport_mlwf(model)
     U0 = localize(model, ParallelTransport(; tree = :flux_adapted_3d))
@@ -142,11 +148,12 @@ function transport_mlwf(model)
     return localize(start; max_iter = 5000, g_tol = 1.0e-6, f_tol = 0.0, perturbation = 1.0e-8, seed = 1, show_every = 0)
 end
 @printf("%-5s %8s %14s %14s %14s\n", "mesh", "N_k IBZ", "Ω start", "Ω MLWF", "reference")
-for (i, mesh) in enumerate((4, 6, 8))
+for mesh in (4, 6, 8)
+    i = findfirst(==(mesh), spreads.mesh)
     s = build(mesh)
     model = Wannier.Model(s)
     U = optimize ? transport_mlwf(model) : read_u_mat(joinpath(root, "gauges", "k$(mesh)_mlwf_u.mat")).U
-    @printf("%-5d %8d %14.4f %14.6f %14.6f\n", mesh, n_kpoints(s), spreads[i, 4], spread(model, U).Ω, spreads[i, 5])
+    @printf("%-5d %8d %14.4f %14.6f %14.6f\n", mesh, n_kpoints(s), spreads.omega_start_A2[i], spread(model, U).Ω, spreads.omega_mlwf_A2[i])
 end
 
 #=

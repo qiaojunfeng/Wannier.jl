@@ -15,15 +15,21 @@
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
 
-    irreps_table = readdlm(joinpath(reference_dir, "irreps.csv"), ','; skipstart = 1)
-    function reference_irreps(mesh, source, klabel)
-        row = findfirst(i -> irreps_table[i, 1] == mesh && irreps_table[i, 2] == source && irreps_table[i, 3] == klabel, axes(irreps_table, 1))
-        return String(irreps_table[row, 7])
+    # a reference table as a named tuple of its columns, keyed by the CSV header
+    function read_table(path)
+        data, header = readdlm(path, ','; header = true)
+        return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
     end
-    decomposition = readdlm(joinpath(reference_dir, "decomposition.csv"), ','; skipstart = 1)
-    reference_combinations(mesh, group) = [String(decomposition[i, 4]) for i in axes(decomposition, 1) if decomposition[i, 1] == mesh && decomposition[i, 2] == group]
-    feasibility = readdlm(joinpath(reference_dir, "feasibility.csv"), ','; skipstart = 1)
-    spreads = readdlm(joinpath(reference_dir, "spreads.csv"), ','; skipstart = 1)
+    irreps_table = read_table(joinpath(reference_dir, "irreps.csv"))
+    function reference_irreps(mesh, source, klabel)
+        t = irreps_table
+        i = findfirst(i -> t.mesh[i] == mesh && t.source[i] == source && t.klabel[i] == klabel, eachindex(t.mesh))
+        return String(t.irreps[i])
+    end
+    decomposition = read_table(joinpath(reference_dir, "decomposition.csv"))
+    reference_combinations(mesh, group) = [String(decomposition.combination[i]) for i in eachindex(decomposition.mesh) if decomposition.mesh[i] == mesh && decomposition.group[i] == group]
+    feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
+    spreads = read_table(joinpath(reference_dir, "spreads.csv"))
     function sawf_gauge(mesh, target, sm)
         U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
         return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
@@ -97,19 +103,19 @@ end
 
 @testitem "SrVO3: feasibility and spreads of the shipped gauges" setup = [SrVO3Data] begin
     using LinearAlgebra
-    for i in axes(feasibility, 1)
-        mesh, target = Int(feasibility[i, 1]), String(feasibility[i, 2])
+    for i in eachindex(feasibility.mesh)
+        mesh, target = Int(feasibility.mesh[i]), String(feasibility.target[i])
         s = build(mesh, target)
-        @test isfeasible(feasibility_report(s)) == (string(feasibility[i, 8]) == "true")
-        @test (n_bands(s), n_wannier(s)) == (Int(feasibility[i, 4]), Int(feasibility[i, 5]))
+        @test isfeasible(feasibility_report(s)) == (string(feasibility.feasible[i]) == "true")
+        @test (n_bands(s), n_wannier(s)) == (Int(feasibility.n_bands[i]), Int(feasibility.n_wann[i]))
     end
     # candidate feasibility from the .isym alone, before any .amn
     sm = build(6, "t2g")
     projections = read_nnkp(prefix(6, "t2g") * ".nnkp").projections
     @test isfeasible(feasibility_report(sm, read_isym(prefix(6, "t2g") * ".isym"), projections))
 
-    for i in axes(spreads, 1)
-        mesh, target = Int(spreads[i, 1]), String(spreads[i, 2])
+    for i in eachindex(spreads.mesh)
+        mesh, target = Int(spreads.mesh[i]), String(spreads.target[i])
         local sm = build(mesh, target)
         U_fbz, U_ibz = sawf_gauge(mesh, target, sm)
         full = Wannier.Model(sm)
@@ -118,11 +124,11 @@ end
         # coordinates of the .win file, as wannier90 does; the stencil uses the
         # exact b-vectors. The coordinate precision (1e-7 relative in b) limits
         # the agreement of the spreads to about 1e-6 relative.
-        @test isapprox(spread(full).Ω, spreads[i, 4]; rtol = 1.0e-6)
-        @test isapprox(sp.Ω, spreads[i, 6]; rtol = 1.0e-6)
-        @test isapprox(minimum(sp.ω), spreads[i, 9]; rtol = 1.0e-6)
-        @test isapprox(maximum(sp.ω), spreads[i, 10]; rtol = 1.0e-6)
-        @test isapprox(sp.ΩI, spreads[i, 11]; atol = 1.0e-8)
+        @test isapprox(spread(full).Ω, spreads.omega_initial_A2[i]; rtol = 1.0e-6)
+        @test isapprox(sp.Ω, spreads.omega_sawf_A2[i]; rtol = 1.0e-6)
+        @test isapprox(minimum(sp.ω), spreads.omega_n_min_A2[i]; rtol = 1.0e-6)
+        @test isapprox(maximum(sp.ω), spreads.omega_n_max_A2[i]; rtol = 1.0e-6)
+        @test isapprox(sp.ΩI, spreads.omega_i_A2[i]; atol = 1.0e-8)
         @test sp.ΩD < 1.0e-8
         @test covariance_residual(U_ibz, sm) < 1.0e-5
         # all centers on their sites: V at the origin, O at the face centers
