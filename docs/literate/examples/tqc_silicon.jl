@@ -66,7 +66,7 @@ sm = build(6, "16c")
 ## Feasibility at every irreducible k-point
 
 [`wannier_feasibility`](@ref) lists, per irreducible k-point and irrep, the
-multiplicities in the frozen space, the target representation and the band
+multiplicities in the frozen space, the Wannier representation and the band
 space. The `16c` target passes everywhere. The `8a` target fails at Γ: the
 band irreps ``\Gamma_1^+ \oplus \Gamma_5^+`` contain a three-dimensional
 irrep that no four-dimensional representation induced from `8a` provides.

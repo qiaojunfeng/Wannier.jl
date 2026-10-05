@@ -206,7 +206,7 @@ minimal set of Wannier functions that no operation couples to the others: `m`
 and `n` share a sector when `|D[m, n]| > atol` for the orbital representation
 `D` of some operation, and sectors are the connected components of that
 relation. Every `D(g)` is then block diagonal over the sectors, so each sector
-spans an invariant subspace of the target representation. Sectors are sorted
+spans an invariant subspace of the Wannier representation. Sectors are sorted
 by their smallest member.
 
 # The partition depends on the trial-orbital basis

@@ -847,7 +847,7 @@ end
 Overlaps of the Wannier functions of the full-mesh gauge `U_fbz` with their
 images under the symmetry operation `ig`,
 `O[m, n] = ⟨w_{m, R_m} | ĝ w_{n, 0}⟩`, where `R_m` is the lattice vector of
-the home-cell image prescribed by the target representation
+the home-cell image prescribed by the Wannier representation
 (`sc.wannier_symmetry.translations`). `U_fbz` is expressed in the unfolded
 band basis `ψ(k) = ĝ₀(k) ψ(ki)` of the constraint, i.e. that of
 `Model(sm)` and [`reconstruct_gauges`](@ref).

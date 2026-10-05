@@ -72,7 +72,7 @@ sector_labels = ["Ge s", "Ge p", "Ru s", "Ru d(eg)", "Ru d(t2g)"]
 [label => sector for (label, sector) in zip(sector_labels, sectors)]
 
 # The constraint is feasible everywhere: every irrep of the frozen space fits
-# into the target representation, which fits into the band space.
+# into the Wannier representation, which fits into the band space.
 isfeasible(wannier_feasibility(sm))
 
 #=
