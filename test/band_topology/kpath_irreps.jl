@@ -32,7 +32,7 @@ end
     @test maximum(r.residuals) < 1.0e-10          # closed under the group
     tick_iks = Wannier.ticks(kpath).indices
     @test r.klabels[tick_iks] == ["Γ", "X", "W", "L", "Γ", "Σ"]   # K lies on Σ
-    @test r.free_parameters[tick_iks] == [0, 0, 0, 0, 0, 1]
+    @test r.n_free_parameters[tick_iks] == [0, 0, 0, 0, 0, 1]
     for (label, dft_multiplets) in zip(dft.klabels, dft.multiplets)
         ik = tick_iks[findfirst(==(label), r.klabels[tick_iks])]
         # same multiplets, labels and energies as the DFT bands on the mesh

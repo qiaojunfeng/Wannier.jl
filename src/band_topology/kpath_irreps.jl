@@ -72,7 +72,7 @@ struct KPathIrreps
 
     """the number of free parameters of that locus, 0 for a special point,
     1 for a line, 2 for a plane, 3 for the general position"""
-    free_parameters::Vector{Int}
+    n_free_parameters::Vector{Int}
 
     """per kpoint, the degenerate multiplets overlapping `bands` with their
     energies and irreps as `label => multiplicity` pairs. A multiplet whose
@@ -94,7 +94,7 @@ end
 _multiplet_string(m::IrrepMultiplet) = isempty(m.irreps) ? "?" : _irrep_string(m.irreps)
 
 function Base.show(io::IO, r::KPathIrreps)
-    special = unique(r.klabels[i] for i in eachindex(r.klabels) if r.free_parameters[i] == 0)
+    special = unique(r.klabels[i] for i in eachindex(r.klabels) if r.n_free_parameters[i] == 0)
     return print(
         io, "KPathIrreps(", length(r.kpoints), " kpoints, ", length(r.bands), " bands, special: ",
         join(special, ", "), ", ", length(r.violations), " compatibility violations)"
@@ -112,7 +112,7 @@ function Base.show(io::IO, ::MIME"text/plain", r::KPathIrreps)
     while i <= length(r.kpoints)
         row = join(_multiplet_string.(r.multiplets[i]), " ")
         j = i
-        while j < length(r.kpoints) && r.free_parameters[i] > 0 && r.klabels[j + 1] == r.klabels[i] &&
+        while j < length(r.kpoints) && r.n_free_parameters[i] > 0 && r.klabels[j + 1] == r.klabels[i] &&
                 join(_multiplet_string.(r.multiplets[j + 1]), " ") == row
             j += 1
         end

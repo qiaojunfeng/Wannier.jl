@@ -139,7 +139,7 @@ function draw_irreps!(p, irreps::Wannier.KPathIrreps)
     shift = p.shift_fermi[] && !isnothing(p.fermi_energy[]) ? p.fermi_energy[] : 0.0
     positions, labels, aligns = Point2f[], String[], Tuple{Symbol, Symbol}[]
     for (ik, multiplets) in enumerate(irreps.multiplets)
-        irreps.free_parameters[ik] == 0 || continue
+        irreps.n_free_parameters[ik] == 0 || continue
         for m in multiplets
             isempty(m.irreps) && continue
             push!(positions, Point2f(p.x[][ik], m.energy - shift))
