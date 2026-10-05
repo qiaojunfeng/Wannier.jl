@@ -188,14 +188,13 @@ end
 
     # the same seed reproduces the run exactly; another seed reaches the same
     # (unique) minimum of the Si valence bands
-    prob() = Problem(model, Variance())
-    run(seed) = solve(prob(), OptimLBFGS(; perturbation = 1.0e-8, seed, g_tol = 1.0e-8))
+    run(seed) = solve(prob, OptimLBFGS(; perturbation = 1.0e-8, seed, g_tol = 1.0e-8))
     a, b, c = run(1), run(1), run(2)
     @test a.solution == b.solution && a.iterations == b.iterations
     @test a.solution != c.solution
     @test a.converged && c.converged
     @test isapprox(spread(model, a.solution).Ω, spread(model, c.solution).Ω; atol = 1.0e-6)
-    @test isapprox(spread(model, a.solution).Ω, spread(model, solve(prob(), OptimLBFGS(; g_tol = 1.0e-8)).solution).Ω; atol = 1.0e-6)
+    @test isapprox(spread(model, a.solution).Ω, spread(model, solve(prob, OptimLBFGS(; g_tol = 1.0e-8)).solution).Ω; atol = 1.0e-6)
 
     # the perturbation stays on the parameter manifold: a Schur run stays covariant
     sm = read_w90_ibz(joinpath(dataset"Si2_wyckoff", "k4", "16c", "Si2"))
