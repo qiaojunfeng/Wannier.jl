@@ -112,7 +112,7 @@ function reference_irreps(mesh, source, klabel)
     i = findfirst(i -> t.mesh[i] == mesh && t.source[i] == source && t.klabel[i] == klabel, eachindex(t.mesh))
     return t.irreps[i]
 end
-t2g_bands(mesh) = maximal_kpoint_irreps(read_isym(prefix(mesh, "t2g") * ".isym"), read_eig(prefix(mesh, "t2g") * ".ieig"), setting)
+t2g_bands(mesh) = maximal_kpoint_irreps(build(mesh, "t2g"), setting)
 bands = t2g_bands(6)
 
 # identical on both meshes and to the reference:
@@ -182,7 +182,7 @@ v_origin = StandardSetting(
     zero(setting.origin_shift), setting.lattice, setting.atom_positions, setting.atom_labels,
     ["1a", "1b", "3d", "3d", "3d"], setting.symprec,
 )
-bands_v_origin = maximal_kpoint_irreps(read_isym(prefix(6, "t2g") * ".isym"), read_eig(prefix(6, "t2g") * ".ieig"), v_origin)
+bands_v_origin = maximal_kpoint_irreps(build(6, "t2g"), v_origin)
 println(bands_v_origin)
 decompose_band_representation(bands_v_origin)
 

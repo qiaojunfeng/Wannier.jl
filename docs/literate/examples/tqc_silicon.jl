@@ -131,9 +131,7 @@ setting
 
 # The four valence bands on the ``8^3`` mesh, which contains every maximal
 # kpoint, multiplet by multiplet:
-bands = maximal_kpoint_irreps(
-    read_isym(joinpath(root, "k8", "16c", "Si2.isym")), read_eig(joinpath(root, "k8", "Si2.ieig")), setting
-)
+bands = maximal_kpoint_irreps(build(8, "16c"), setting)
 
 # The three targets induce, without any mesh, ``L_3^-`` for `16c` and
 # ``L_3^+`` for `16d`; `8a` differs already at Γ:

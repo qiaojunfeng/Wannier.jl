@@ -103,7 +103,7 @@ double-group tables), with provisional labels that are consistent among
 bands, trial orbitals and decompositions; `Γ[1a]Γ[1b]` is a Kramers pair of
 complex-conjugate irreps. The ``6^3`` mesh contains every maximal kpoint.
 =#
-irreps(target) = maximal_kpoint_irreps(read_isym(path(target) * ".isym"), read_eig(path(target) * ".ieig"), setting)
+irreps(target) = maximal_kpoint_irreps(build(6, target), setting)
 quartet = irreps("frag_S_pz")
 
 # No non-negative combination of elementary band representations has the

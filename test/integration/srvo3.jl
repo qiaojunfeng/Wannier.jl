@@ -55,7 +55,7 @@ end
 
 @testitem "SrVO3: irreps, decompositions and projections" setup = [SrVO3Data] begin
     for mesh in (4, 6)
-        t2g = maximal_kpoint_irreps(read_isym(prefix(mesh, "t2g") * ".isym"), read_eig(prefix(mesh, "t2g") * ".ieig"), setting)
+        t2g = maximal_kpoint_irreps(build(mesh, "t2g"), setting)
         @test isempty(t2g.missing_klabels) && Set(t2g.klabels) == Set(["Γ", "X", "M", "R"])
         for (k, irreps) in zip(t2g.klabels, t2g.irreps)
             @test irrep_string(irreps) == reference_irreps(mesh, "bands_t2g", k)
@@ -95,7 +95,7 @@ end
         zero(setting.origin_shift), setting.lattice, setting.atom_positions, setting.atom_labels,
         ["1a", "1b", "3d", "3d", "3d"], setting.symprec,
     )
-    r = maximal_kpoint_irreps(read_isym(prefix(4, "t2g") * ".isym"), read_eig(prefix(4, "t2g") * ".ieig"), v_origin)
+    r = maximal_kpoint_irreps(build(4, "t2g"), v_origin)
     @test string.(only(decompose_band_representation(r)).terms) == ["(1a|T₂g)"]
     @test irrep_string(r.irreps[findfirst(==("Γ"), r.klabels)]) == "Γ₅⁺"
     @test irrep_string(r.irreps[findfirst(==("R"), r.klabels)]) == "R₅⁺"
@@ -152,7 +152,7 @@ end
     labels = kpath_irreps(tb, setting, kpath)
     @test isempty(labels.violations)
     @test maximum(labels.residuals) < 1.0e-10
-    bands = maximal_kpoint_irreps(read_isym(prefix(6, "t2g") * ".isym"), read_eig(prefix(6, "t2g") * ".ieig"), setting)
+    bands = maximal_kpoint_irreps(sm, setting)
     for (k, multiplets) in zip(bands.klabels, bands.multiplets)
         ik = findfirst(==(k), labels.klabels)
         @test [m.irreps for m in labels.multiplets[ik]] == [m.irreps for m in multiplets]

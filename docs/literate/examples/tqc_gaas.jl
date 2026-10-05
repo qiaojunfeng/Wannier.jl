@@ -79,9 +79,7 @@ setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
 
 # The valence irreps on the ``4^3`` mesh, the only one of the two that
 # contains W:
-valence(mesh) = maximal_kpoint_irreps(
-    read_isym(joinpath(root, "k$mesh", "4c", "GaAs.isym")), read_eig(joinpath(root, "k$mesh", "GaAs.ieig")), setting
-)
+valence(mesh) = maximal_kpoint_irreps(build(mesh, "4c"), setting)
 bands = valence(4)
 
 #=

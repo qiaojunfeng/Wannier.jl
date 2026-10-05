@@ -99,7 +99,7 @@ import Crystalline, Spglib
 prefix6 = joinpath(root, "k6", "Bi2Se3")
 win = read_win(prefix6 * ".win")
 setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
-bands = maximal_kpoint_irreps(read_isym(prefix6 * ".isym"), read_eig(prefix6 * ".ieig"), setting)
+bands = maximal_kpoint_irreps(sm, setting)
 
 # The Se-``p`` target, Kramers pairs from the `.nnkp` spinor projections,
 # induces the same irreps as the bands at T, L and F, and differs at Γ only:

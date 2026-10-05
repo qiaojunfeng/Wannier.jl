@@ -106,7 +106,6 @@ function row(λ_v, target, group, N)
     data = tight_binding_symmetry_data(kane_mele, N; target, group)
     sm = SymmetricModel(TightBindingModel(kane_mele), data)
     model = Wannier.Model(sm)
-    sc = sm.constraint
     isym = data.isym
     report = feasibility_report(sm)
     bad = join(unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)])), ",")
@@ -216,14 +215,11 @@ function band_representations(λ_v, target, group)
     kane_mele = KaneMele(; sublattice_potential = λ_v)
     data = tight_binding_symmetry_data(kane_mele, 6; target, group)
     sm = SymmetricModel(TightBindingModel(kane_mele), data)
-    model = Wannier.Model(sm)
-    sc = sm.constraint
     isym = data.isym
-    c = model.crystal
+    c = sm.crystal
     labels = iszero(λ_v) ? fill("X", 2) : c.atom_labels
     setting = standard_setting(c.lattice, c.atom_positions, labels; symops = isym.symops)
-    eigenvalues_ibz = reduce(hcat, [model.eigenvalues[:, sc.kpoint_stars.ibz2fbz[i]] for i in 1:Wannier.n_kpoints(sc)])
-    irreps = maximal_kpoint_irreps(isym, eigenvalues_ibz, setting)
+    irreps = maximal_kpoint_irreps(sm, setting)
     return setting, irreps, decompose_band_representation(irreps; allow_missing_kpoints = true)
 end
 for (λ_v, target, group) in ((0.5, :B, :p3m1), (0.1, :B, :p3m1), (0.0, :center, :p6mm), (0.1, :A, :p1))
