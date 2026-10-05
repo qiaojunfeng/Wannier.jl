@@ -30,10 +30,9 @@
         sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
         evaluation = Wannier.FullMeshEvaluation(),
     )
-    fg! = Wannier._optimizer_callback(prob)
     x = Wannier.initial_parameters(sm, prob.layout)
     G = zero(x)
-    Ω = fg!(1.0, G, x)
+    Ω = objective_and_gradient!(G, prob, x)
 
     # value consistency with the plain full-mesh spread of the reconstructed gauge
     Ufull = Wannier.reconstruct_gauges(Wannier.finalize_result(sm, prob.layout, x), sc)
@@ -46,7 +45,7 @@
     # reconstructed overlaps violate M(k+b, -b) = M(k, b)', which the gradient
     # assumes, by up to 4e-3. With diago_full_acc = .true. the same check
     # passes at ~1e-8; on Ge4Ru4 at 1e-9.
-    f = x -> fg!(1.0, nothing, x)
+    f = x -> objective_and_gradient!(nothing, prob, x)
     rng = MersenneTwister(1234)
     for _ in 1:2
         dx = randn(rng, ComplexF64, size(x))
@@ -94,12 +93,10 @@ end
         sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
         evaluation = Wannier.IBZFactorizedEvaluation(),
     )
-    fg1! = Wannier._optimizer_callback(prob1)
-    fg2! = Wannier._optimizer_callback(prob2)
     x = Wannier.initial_parameters(sm, prob2.layout)
     G1, G2 = zero(x), zero(x)
-    Ω1 = fg1!(1.0, G1, x)
-    Ω2 = fg2!(1.0, G2, x)
+    Ω1 = objective_and_gradient!(G1, prob1, x)
+    Ω2 = objective_and_gradient!(G2, prob2, x)
 
     # The factorization identity is exact for a covariant gauge; the agreement is
     # limited only by the projector's data-precision fixed point. With
@@ -121,8 +118,8 @@ end
     )
     xs = Wannier.initial_parameters(sm, schur2.layout)
     GS1, GS2 = zero(xs), zero(xs)
-    ΩS1 = Wannier._optimizer_callback(schur1)(1.0, GS1, xs)
-    ΩS2 = Wannier._optimizer_callback(schur2)(1.0, GS2, xs)
+    ΩS1 = objective_and_gradient!(GS1, schur1, xs)
+    ΩS2 = objective_and_gradient!(GS2, schur2, xs)
     # The comparison is limited by the numerical Schur-basis construction,
     # whose reconstructed gauge is covariant to about this data floor.
     @test isapprox(ΩS1, ΩS2; atol = 2.0e-7)

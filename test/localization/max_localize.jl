@@ -1,12 +1,12 @@
 @testmodule MaxlocEnv begin
     using Wannier
     using Wannier.Datasets
-    export model, fg!
+    export model, prob
 
     # no disentanglement
     model = read_w90(dataset"Si2_valence_coarse/Si2"; chk = dataset"Si2_valence_coarse/outputs/Si2.chk")
 
-    fg! = Wannier._optimizer_callback(Wannier.Problem(model, Wannier.Variance(), Wannier.ULayout()))
+    prob = Wannier.Problem(model, Wannier.Variance(), Wannier.ULayout())
 end
 
 @testitem "maxloc spread gradient" setup = [MaxlocEnv] begin
@@ -15,10 +15,10 @@ end
     U0 = copy(model.gauges)
     # analytical gradient
     G = similar(U0)
-    fg!(nothing, G, U0)
+    objective_and_gradient!(G, prob, U0)
 
     # finite diff gradient
-    d = OnceDifferentiable(x -> fg!(1.0, nothing, x), U0, zero(eltype(real(U0))))
+    d = OnceDifferentiable(x -> objective_and_gradient!(nothing, prob, x), U0, zero(eltype(real(U0))))
     G_ref = NLSolversBase.gradient!(d, U0)
 
     # I am using a looser tolerance here
@@ -27,10 +27,26 @@ end
     # Test 2nd iteration
     U1 = Wannier.localize(model; max_iter = 1, show_every = 0)
 
-    fg!(nothing, G, U1)
-    d = OnceDifferentiable(x -> fg!(1.0, nothing, x), U1, zero(eltype(real(U1))))
+    objective_and_gradient!(G, prob, U1)
+    d = OnceDifferentiable(x -> objective_and_gradient!(nothing, prob, x), U1, zero(eltype(real(U1))))
     G_ref = NLSolversBase.gradient!(d, U1)
     @test isapprox(G, G_ref; atol = 1.0e-6)
+end
+
+@testitem "objective_and_gradient! and the Optim adapter" setup = [MaxlocEnv] begin
+    x = initial_parameters(prob)
+    @test x == model.gauges && x !== model.gauges
+    G = similar(x)
+    Ω = objective_and_gradient!(G, prob, x)
+    @test Ω ≈ Wannier.spread(model).Ω
+    @test objective_and_gradient!(nothing, prob, x) ≈ Ω
+
+    # the closure handed to Optim.only_fg!: F === nothing skips the value
+    fg! = Wannier._optimizer_callback(prob)
+    G_only = similar(x)
+    fg!(nothing, G_only, x)
+    @test G_only ≈ G
+    @test fg!(1.0, nothing, x) ≈ Ω
 end
 
 @testitem "maxloc valence" setup = [MaxlocEnv] begin

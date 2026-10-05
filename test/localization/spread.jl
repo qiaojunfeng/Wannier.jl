@@ -25,16 +25,16 @@ end
     using NLSolversBase
     using Wannier.Datasets
     model = read_w90(dataset"Si2_coarse/Si2"; chk = dataset"Si2_coarse/outputs/Si2.chk")
-    fg! = Wannier._optimizer_callback(Wannier.Problem(model, Wannier.Variance(), Wannier.ULayout()))
+    prob = Wannier.Problem(model, Wannier.Variance(), Wannier.ULayout())
 
     U = copy(model.gauges)
     G = zero(U)
-    fg!(nothing, G, U)
+    objective_and_gradient!(G, prob, U)
 
     # Use finite difference as reference
     Uinit = deepcopy(U)
     d = NLSolversBase.OnceDifferentiable(
-        x -> fg!(1.0, nothing, x), Uinit, real(zero(eltype(Uinit)))
+        x -> objective_and_gradient!(nothing, prob, x), Uinit, real(zero(eltype(Uinit)))
     )
     G_ref = NLSolversBase.gradient!(d, U)
 

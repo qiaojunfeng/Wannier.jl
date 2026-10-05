@@ -318,17 +318,18 @@ gauge has been folded into the overlaps, its constructor does that transform on
 a copy, leaving your model untouched.)
 
 Because the objective, layout, and evaluation choices compose, one bridge
-serves every combination after construction has selected the workspace:
+serves every combination after construction has selected the workspace. It is
+public as [`objective_and_gradient!`](@ref), the function every solver
+minimizes:
 
 ```julia
-function _optimizer_callback(prob::Problem)
+function objective_and_gradient!(G, prob::Problem, x)
     model, obj, layout, ws = prob.model, prob.objective, prob.layout, prob.workspace
-    return function (F, G, x)
-        U = assemble_gauge!(model, layout, x, ws)               # layout
-        Ω = fg!(F, G === nothing ? nothing : ws.GU, model, obj, U, ws)   # objective
-        G === nothing || pullback_gradient!(G, model, layout, ws) # layout
-        return Ω
-    end
+    U = assemble_gauge!(model, layout, x, ws)                  # layout
+    GU = G === nothing ? nothing : _canonical_gradient(ws)     # ws.GU, or (up, dn)
+    Ω = fg!(true, GU, model, obj, U, ws)                       # objective
+    G === nothing || pullback_gradient!(G, model, layout, ws)  # layout
+    return Ω
 end
 ```
 

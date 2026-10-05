@@ -67,6 +67,19 @@ using Manopt, Manifolds        # activates the WannierManoptExt extension
 manopt_result = solve(prob, ManoptLBFGS(; g_tol = 1e-8, max_iter = 500))
 ```
 
+To benchmark the objective, compare evaluation strategies, or drive another
+optimizer, evaluate it directly at the optimizer parameters with
+[`objective_and_gradient!`](@ref). The parameters `x` are in the native format
+of the layout, so build them with [`initial_parameters`](@ref) and use them
+only with the `Problem` they came from:
+
+```julia
+x = initial_parameters(prob)
+G = similar(x)
+Ω = objective_and_gradient!(G, prob, x)          # value, gradient into G
+Ω = objective_and_gradient!(nothing, prob, x)    # value only
+```
+
 `show_every=0` keeps a solver quiet, and is the default of the solvers. With
 `OptimLBFGS`, `show_every = n` prints the spread of the initial gauge, one line
 of spread components every `n` iterations and at the last one, and the spread
@@ -102,8 +115,8 @@ opt_rotate(model; …)                            localize(model, Variance(), WL
 # Symmetric evaluation formerly selected through the layout constructor:
 SymmetricXYLayout(:fullmesh)                    SymmetricXYLayout(); evaluation=FullMeshEvaluation()
 
-get_fg!_disentangle(model)                 fg! = Wannier._optimizer_callback(Problem(model, Variance()))
-get_fg!_maxloc(model)                      fg! = Wannier._optimizer_callback(Problem(model, Variance()))
+get_fg!_disentangle(model)                 prob = Problem(model, Variance())
+get_fg!_maxloc(model)                      Ω = objective_and_gradient!(G, prob, x)
 ```
 
 The legacy symbol-keyed `LocalizationProblem(:disentangle, …)` / `build_fg!` / `_build_fg_*` / `AbstractLocalizationTerm` / `VarianceTerm` / `CenterConstraintTerm` / `omega(terms, …)` surface no longer exists — every gradient-based driver now routes through `Problem` + `solve`.

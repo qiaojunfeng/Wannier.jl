@@ -2,13 +2,13 @@
     using Wannier
     using Wannier: Vec3
     using Wannier.Datasets
-    export model, fg!, obj
+    export model, prob, obj
 
     model = read_w90(dataset"Si2_valence_coarse/Si2")
     r0 = [Vec3(0.0, 0.0, 0.0) for i in 1:n_wannier(model)]
     λ = 10.0
     obj = Wannier.CenteredVariance(r0, λ)
-    fg! = Wannier._optimizer_callback(Wannier.Problem(model, obj, Wannier.ULayout()))
+    prob = Wannier.Problem(model, obj, Wannier.ULayout())
 end
 
 @testitem "constraint center maxloc spread gradient" setup = [MaxlocCenterEnv] begin
@@ -18,10 +18,10 @@ end
 
     # analytical gradient
     G = similar(U0)
-    fg!(nothing, G, U0)
+    objective_and_gradient!(G, prob, U0)
 
     # finite diff gradient
-    d = OnceDifferentiable(x -> fg!(1.0, nothing, x), U0, zero(eltype(real(U0))))
+    d = OnceDifferentiable(x -> objective_and_gradient!(nothing, prob, x), U0, zero(eltype(real(U0))))
     G_ref = NLSolversBase.gradient!(d, U0)
 
     # I am using a looser tolerance here
@@ -30,8 +30,8 @@ end
     # Test 2nd iteration
     U1 = Wannier.localize(model, obj; max_iter = 1, show_every = 0)
 
-    fg!(nothing, G, U1)
-    d = OnceDifferentiable(x -> fg!(1.0, nothing, x), U1, zero(eltype(real(U1))))
+    objective_and_gradient!(G, prob, U1)
+    d = OnceDifferentiable(x -> objective_and_gradient!(nothing, prob, x), U1, zero(eltype(real(U1))))
     G_ref = NLSolversBase.gradient!(d, U1)
     @test isapprox(G, G_ref; atol = 1.0e-6)
 end

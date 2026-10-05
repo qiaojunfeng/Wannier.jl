@@ -2,7 +2,7 @@ import Random
 using Optim: Optim
 using LinearAlgebra: I
 
-export solve, LocalizationResult, LocalizationTraceEntry, OptimLBFGS, ManoptLBFGS
+export solve, objective_and_gradient!, LocalizationResult, LocalizationTraceEntry, OptimLBFGS, ManoptLBFGS
 
 """
     LocalizationTraceEntry
@@ -607,37 +607,62 @@ BenchmarkTools.jl on the `solve` call for timings (see `benchmark/`).
 function solve end
 
 # -------------------------------------------------------------------------
-# Optim fused fg! closures per (Objective, Model, Layout)
+# Objective value and gradient at a parameter point
 # -------------------------------------------------------------------------
 
 """
-Build an `Optim.only_fg!`-compatible `fg!(F, G, x)` closure for `prob`.
-Writes gradients into `G` (the layout-native buffer Optim hands us) and
-returns Ω when `F !== nothing`.
+    objective_and_gradient!(G, prob, x) -> Ω
 
-No rescaling happens here: what the objective produces is already the gradient
-of the value this closure returns, in the convention Optim.jl consumes. See the
-gradient-convention block at the top of `src/spread.jl`.
+Evaluate the objective of `prob` at the optimizer parameters `x`, return its
+value Ω, and write the gradient with respect to `x` into `G`; pass
+`G = nothing` to compute Ω alone. This is the function every solver
+minimizes, so it is the one to benchmark, to compare evaluation strategies
+on, or to hand to another optimizer.
+
+`x` and `G` are in the native parameter format of `prob.layout`: start from
+[`initial_parameters(prob)`](@ref initial_parameters) and allocate `G` with
+`similar(x)`. Their contents are specific to the layout (the gauge array for
+[`ULayout`](@ref), a packed vector for [`XYLayout`](@ref) and the symmetric
+layouts), so use them only with the `prob` they came from. The gradient is
+that of Ω in the real inner product the optimizer uses; see the
+gradient-convention block at the top of `src/localization/spread.jl`.
+
+The call reuses `prob.workspace`, so one `Problem` must not be evaluated
+from several tasks at once.
+
+```julia
+prob = Problem(model, Variance())
+x = initial_parameters(prob)
+G = similar(x)
+Ω = objective_and_gradient!(G, prob, x)
+Ω = objective_and_gradient!(nothing, prob, x)   # value only
+```
 """
-function _optimizer_callback end
+function objective_and_gradient!(G, prob::Problem, x)
+    return _objective_and_gradient!(true, G, prob, x)
+end
 
 # One bridge for every (objective, model, layout): the objective computes in
-# canonical coordinates, the layout converts. `WLayout` keeps a bespoke method
-# below because its gradient is a contraction over kpoints rather than a repack.
+# canonical coordinates, the layout converts. `F` follows the `fg!`
+# convention, so `F === nothing` skips the value when only `G` is wanted.
 
 _canonical_gradient(ws::FullMeshWorkspace) = ws.GU
 _canonical_gradient(ws::SpinWorkspace) = (_canonical_gradient(ws.up), _canonical_gradient(ws.dn))
 
-function _optimizer_callback(prob::Problem)
+function _objective_and_gradient!(F, G, prob::Problem, x)
     model, obj, layout, ws = prob.model, prob.objective, prob.layout, prob.workspace
-    GU = _canonical_gradient(ws)
-    return function (F, G, x)
-        U = assemble_gauge!(model, layout, x, ws)
-        Ω = fg!(F, G === nothing ? nothing : GU, model, obj, U, ws)
-        G === nothing || pullback_gradient!(G, model, layout, ws)
-        return Ω
-    end
+    U = assemble_gauge!(model, layout, x, ws)
+    Ω = fg!(F, G === nothing ? nothing : _canonical_gradient(ws), model, obj, U, ws)
+    G === nothing || pullback_gradient!(G, model, layout, ws)
+    return Ω
 end
+
+"""
+Build an `Optim.only_fg!`-compatible `fg!(F, G, x)` closure for `prob`: the
+adapter from [`objective_and_gradient!`](@ref) to the Optim.jl convention,
+in which `F === nothing` asks for the gradient alone.
+"""
+_optimizer_callback(prob::Problem) = (F, G, x) -> _objective_and_gradient!(F, G, prob, x)
 
 # -------------------------------------------------------------------------
 # solve bindings

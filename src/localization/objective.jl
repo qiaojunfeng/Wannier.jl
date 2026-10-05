@@ -356,6 +356,15 @@ end
 """Real optimizer coordinates of `prob.layout` on `prob.model`; see [`n_real_parameters`](@ref)."""
 n_real_parameters(prob::Problem) = n_real_parameters(prob.model, prob.layout)
 
+"""
+    initial_parameters(prob) -> x
+
+Starting optimizer parameters of `prob`, in the native format of
+`prob.layout`, built from the gauge of `prob.model`; the point at which
+[`objective_and_gradient!`](@ref) is evaluated first.
+"""
+initial_parameters(prob::Problem) = initial_parameters(prob.model, prob.layout)
+
 function Base.show(io::IO, ::MIME"text/plain", prob::Problem)
     println(io, "Problem:")
     println(io, "  objective  =  ", nameof(typeof(prob.objective)))

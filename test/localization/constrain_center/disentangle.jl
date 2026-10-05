@@ -3,7 +3,7 @@
     using Wannier
     using Wannier: Vec3
     using Wannier.Datasets
-    export model, fg!, obj
+    export model, prob, obj
 
     model = read_w90(dataset"Si2_coarse/Si2")
     # Note I shift a little bit to avoid the center constraint being zero
@@ -16,7 +16,7 @@
     ]
     λ = 10.0
     obj = Wannier.CenteredVariance(r0, λ)
-    fg! = Wannier._optimizer_callback(Wannier.Problem(model, obj, Wannier.XYLayout()))
+    prob = Wannier.Problem(model, obj, Wannier.XYLayout())
 end
 
 @testitem "constraint center disentangle spread gradient" setup = [DisCenterEnv] begin
@@ -25,10 +25,10 @@ end
     # analytical gradient
     XY = Wannier.initial_parameters(model, Wannier.XYLayout())
     G = similar(XY)
-    fg!(nothing, G, XY)
+    objective_and_gradient!(G, prob, XY)
 
     # finite diff gradient
-    d = OnceDifferentiable(x -> fg!(1.0, nothing, x), XY, zero(eltype(real(XY))))
+    d = OnceDifferentiable(x -> objective_and_gradient!(nothing, prob, x), XY, zero(eltype(real(XY))))
     G_ref = NLSolversBase.gradient!(d, XY)
 
     @test isapprox(G, G_ref; atol = 1.0e-6)
@@ -39,8 +39,8 @@ end
     model1.gauges .= U1
     XY = Wannier.initial_parameters(model1, Wannier.XYLayout())
 
-    fg!(nothing, G, XY)
-    d = OnceDifferentiable(x -> fg!(1.0, nothing, x), XY, zero(eltype(real(XY))))
+    objective_and_gradient!(G, prob, XY)
+    d = OnceDifferentiable(x -> objective_and_gradient!(nothing, prob, x), XY, zero(eltype(real(XY))))
     G_ref = NLSolversBase.gradient!(d, XY)
     @test isapprox(G, G_ref; atol = 1.0e-6)
 end

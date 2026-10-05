@@ -172,12 +172,10 @@ end
     prob1 = Problem(
         sm, obj, SymmetricXYLayout(); evaluation = FullMeshEvaluation()
     )
-    fg2 = Wannier._optimizer_callback(prob2)
-    fg1 = Wannier._optimizer_callback(prob1)
     x = Wannier.initial_parameters(sm, prob2.layout)
     g1, g2 = zero(x), zero(x)
-    Ω1 = fg1(1.0, g1, x)
-    Ω2 = fg2(1.0, g2, x)
+    Ω1 = objective_and_gradient!(g1, prob1, x)
+    Ω2 = objective_and_gradient!(g2, prob2, x)
 
     # the full-mesh path equals the full-mesh penalized spread of the expanded covariant
     # gauge exactly; IBZ-factorized evaluation agrees to the isym data noise
@@ -197,7 +195,7 @@ end
         dx = randn(rng, ComplexF64, size(x))
         dx ./= norm(dx)
         ε = 1.0e-4
-        fd = (fg2(1.0, nothing, x .+ ε .* dx) - fg2(1.0, nothing, x .- ε .* dx)) / (2ε)
+        fd = (objective_and_gradient!(nothing, prob2, x .+ ε .* dx) - objective_and_gradient!(nothing, prob2, x .- ε .* dx)) / (2ε)
         an = real(sum(conj.(g2) .* dx))
         @test isapprox(fd, an; rtol = 1.0e-3)
     end

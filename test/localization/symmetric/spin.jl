@@ -24,7 +24,6 @@
     @test layout isa Wannier.ProductLayout{<:Wannier.SchurLayout, <:Wannier.SchurLayout}
     prob = Wannier.Problem(spin, obj)
     @test prob.workspace.coupling isa Wannier.SymmetricCouplingWorkspace
-    fg! = Wannier._optimizer_callback(prob)
 
     # move the two channels apart so the coupling term is nonzero
     x0 = Wannier.initial_parameters(spin, layout)
@@ -32,7 +31,7 @@
     x = x0 .+ 0.2 .* randn(rng, length(x0))
     Wannier.Optim.retract!(Wannier.manifold(spin, layout), x)
     G = zero(x)
-    Ω = fg!(1.0, G, x)
+    Ω = objective_and_gradient!(G, prob, x)
 
     # value: per-channel spreads of the reconstructed gauges plus λ Ω↑↓
     Ui_up, Ui_dn = Wannier.finalize_result(spin, layout, x)
@@ -53,11 +52,11 @@
 
     # λ_spin = 0 decouples into two symmetry-constrained problems
     prob0 = Wannier.Problem(spin, Wannier.SpinCoupledVariance(0.0), layout)
-    Ω0 = Wannier._optimizer_callback(prob0)(1.0, nothing, x)
+    Ω0 = objective_and_gradient!(nothing, prob0, x)
     @test isapprox(Ω0, Ω_up + Ω_dn; atol = 1.0e-8)
 
     # directional finite differences of the real Schur parameters
-    f = x -> fg!(1.0, nothing, x)
+    f = x -> objective_and_gradient!(nothing, prob, x)
     for _ in 1:3
         dx = randn(rng, length(x))
         dx ./= norm(dx)
@@ -82,7 +81,7 @@
     cprob = Wannier.Problem(spin, cobj)
     xc = Wannier.initial_parameters(spin, cprob.layout)
     Gc = zero(xc)
-    Ωc = Wannier._optimizer_callback(cprob)(1.0, Gc, xc)
+    Ωc = objective_and_gradient!(Gc, cprob, xc)
     @test isfinite(Ωc) && all(isfinite, Gc)
     Wi_up, _ = Wannier.localize(spin; λ_spin = λ, max_iter = 20, show_every = 0)
     @test size(Wi_up) == size(sm_up.gauges)

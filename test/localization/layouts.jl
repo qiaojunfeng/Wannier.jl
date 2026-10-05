@@ -218,9 +218,9 @@ end
     @test length(xx) == length(xu)
     @test Wannier.finalize_result(frozen_model, xy, xx) ≈ Wannier.finalize_result(model, u, xu)
 
-    fg_u = Wannier._optimizer_callback(Wannier.Problem(model, Wannier.Variance(), u))
-    fg_xy = Wannier._optimizer_callback(Wannier.Problem(frozen_model, Wannier.Variance(), xy))
+    prob_u = Wannier.Problem(model, Wannier.Variance(), u)
+    prob_xy = Wannier.Problem(frozen_model, Wannier.Variance(), xy)
     gu, gx = similar(xu), similar(xx)
-    @test fg_xy(1.0, gx, xx) ≈ fg_u(1.0, gu, xu)
+    @test objective_and_gradient!(gx, prob_xy, xx) ≈ objective_and_gradient!(gu, prob_u, xu)
     @test gx ≈ vec(gu)
 end

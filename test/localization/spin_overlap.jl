@@ -11,10 +11,10 @@
     # if λ=0, equivalent to two independent Wannierizations of up and down
     # λ = 0
     λ = 1.0
-    fg! = Wannier._optimizer_callback(Wannier.Problem(model, Wannier.SpinCoupledVariance(λ)))
-    f(XY) = fg!(1.0, nothing, XY)
+    prob = Wannier.Problem(model, Wannier.SpinCoupledVariance(λ))
+    f(XY) = objective_and_gradient!(nothing, prob, XY)
     function g!(G, XY)
-        fg!(nothing, G, XY)
+        objective_and_gradient!(G, prob, XY)
         return nothing
     end
 end

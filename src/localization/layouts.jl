@@ -1,6 +1,6 @@
 using Optim: Optim
 
-export ULayout, XYLayout, WLayout, ProductLayout, n_real_parameters
+export ULayout, XYLayout, WLayout, ProductLayout, n_real_parameters, initial_parameters
 
 """
 Layout is an abstract interface for parameterizing the canonical gauge array

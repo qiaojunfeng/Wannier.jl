@@ -2,10 +2,10 @@
     # This code runs once and the module is cached
     using Wannier
     using Wannier.Datasets
-    export model, fg!
+    export model, prob
 
     model = read_w90(dataset"Si2_coarse/Si2")
-    fg! = Wannier._optimizer_callback(Wannier.Problem(model, Wannier.Variance(), Wannier.XYLayout()))
+    prob = Wannier.Problem(model, Wannier.Variance(), Wannier.XYLayout())
 end
 
 @testitem "disentangle spread gradient" setup = [DisentangleEnv] begin
@@ -15,10 +15,10 @@ end
     layout = Wannier.XYLayout()
     XY = Wannier.initial_parameters(model, layout)
     G = similar(XY)
-    fg!(nothing, G, XY)
+    objective_and_gradient!(G, prob, XY)
 
     # finite diff gradient
-    d = OnceDifferentiable(x -> fg!(1.0, nothing, x), XY, zero(eltype(real(XY))))
+    d = OnceDifferentiable(x -> objective_and_gradient!(nothing, prob, x), XY, zero(eltype(real(XY))))
     G_ref = NLSolversBase.gradient!(d, XY)
 
     @test isapprox(G, G_ref; atol = 1.0e-6)
@@ -29,8 +29,8 @@ end
     model1.gauges .= U1
     XY = Wannier.initial_parameters(model1, layout)
 
-    fg!(nothing, G, XY)
-    d = OnceDifferentiable(x -> fg!(1.0, nothing, x), XY, zero(eltype(real(XY))))
+    objective_and_gradient!(G, prob, XY)
+    d = OnceDifferentiable(x -> objective_and_gradient!(nothing, prob, x), XY, zero(eltype(real(XY))))
     G_ref = NLSolversBase.gradient!(d, XY)
     @test isapprox(G, G_ref; atol = 1.0e-6)
 end
@@ -93,11 +93,11 @@ end
     @test all(model.included_states .| .!model.frozen_states)
 
     layout = Wannier.XYLayout()
-    fg! = Wannier._optimizer_callback(Wannier.Problem(model, Wannier.Variance(), layout))
+    prob = Wannier.Problem(model, Wannier.Variance(), layout)
     x = Wannier.initial_parameters(model, layout)
     G = similar(x)
-    fg!(nothing, G, x)
-    d = OnceDifferentiable(z -> fg!(1.0, nothing, z), x, zero(real(eltype(x))))
+    objective_and_gradient!(G, prob, x)
+    d = OnceDifferentiable(z -> objective_and_gradient!(nothing, prob, z), x, zero(real(eltype(x))))
     @test isapprox(G, NLSolversBase.gradient!(d, x); atol = 1.0e-6)
 
     U = localize(model; max_iter = 50, show_every = 0)

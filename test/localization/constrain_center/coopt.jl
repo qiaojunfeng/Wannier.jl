@@ -11,10 +11,10 @@
     r0 = [Wannier.Vec3(zeros(3)) for i in 1:n_wannier(model.up)]
     λc = 10.0
     obj = Wannier.CenteredSpinCoupledVariance(r0, λc, λ_spin)
-    fg! = Wannier._optimizer_callback(Wannier.Problem(model, obj))
-    f(XY) = fg!(1.0, nothing, XY)
+    prob = Wannier.Problem(model, obj)
+    f(XY) = objective_and_gradient!(nothing, prob, XY)
     function g!(G, XY)
-        fg!(nothing, G, XY)
+        objective_and_gradient!(G, prob, XY)
         return nothing
     end
 end
