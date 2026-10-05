@@ -18,18 +18,19 @@ struct RSpaceDomain{T <: Real}
     vectors::Vector{Vec3{Int}}
 
     """the corresponding vectors in Cartesian coordinates, `lattice * R`"""
-    cartesian_vectors::Vector{Vec3{T}}
+    vectors_cart::Vector{Vec3{T}}
 
-    """index of each translation in `vectors`"""
+    """index of each translation in `vectors`; look it up with
+    `index_Rvector(Rspace, R)`"""
     vector_index::Dict{Vec3{Int}, Int}
 
     function RSpaceDomain{T}(
             vectors::Vector{Vec3{Int}},
-            cartesian_vectors::Vector{Vec3{T}},
+            vectors_cart::Vector{Vec3{T}},
             vector_index::Dict{Vec3{Int}, Int},
             ::Val{:validated},
         ) where {T <: Real}
-        return new{T}(vectors, cartesian_vectors, vector_index)
+        return new{T}(vectors, vectors_cart, vector_index)
     end
 end
 
@@ -47,12 +48,12 @@ function RSpaceDomain(lattice::AbstractMatrix, vectors::AbstractVector)
 
     T = float(eltype(lattice))
     lattice_matrix = Mat3{T}(lattice)
-    cartesian_vectors = map(integer_vectors) do vector
+    vectors_cart = map(integer_vectors) do vector
         Vec3{T}(lattice_matrix * vector)
     end
     vector_index = Dict(vector => index for (index, vector) in enumerate(integer_vectors))
     return RSpaceDomain{T}(
-        integer_vectors, cartesian_vectors, vector_index, Val(:validated)
+        integer_vectors, vectors_cart, vector_index, Val(:validated)
     )
 end
 
@@ -60,3 +61,13 @@ Base.length(Rspace::RSpaceDomain) = length(Rspace.vectors)
 Base.getindex(Rspace::RSpaceDomain, index::Integer) = Rspace.vectors[index]
 Base.iterate(Rspace::RSpaceDomain, state...) = iterate(Rspace.vectors, state...)
 n_Rvectors(Rspace::RSpaceDomain) = length(Rspace)
+Base.in(R::AbstractVector, Rspace::RSpaceDomain) = haskey(Rspace.vector_index, R)
+
+"""
+    index_Rvector(Rspace, R)
+
+Position of the R-vector `R` (integer fractional coordinates) in
+`Rspace.vectors`, so that `Rspace[index_Rvector(Rspace, R)] == R`. Throws a
+`KeyError` if `R` is not in the domain; test membership with `R in Rspace`.
+"""
+index_Rvector(Rspace::RSpaceDomain, R::AbstractVector) = Rspace.vector_index[R]

@@ -212,7 +212,7 @@ for target in ("16c", "16d")
     r = results[(9, target)]
     tb = TightBindingModel(r.sm, r.U_ibz; centers = :target)
     H = tb.operators.hamiltonian.coefficients
-    R = norm.(tb.Rspace.cartesian_vectors)
+    R = norm.(tb.Rspace.vectors_cart)
     for (lo, hi) in ((0, 5), (5, 10), (10, 15), (15, 20), (20, 25))
         idx = findall(x -> lo <= x < hi, R)
         isempty(idx) && continue

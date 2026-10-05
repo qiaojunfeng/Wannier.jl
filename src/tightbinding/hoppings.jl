@@ -58,7 +58,7 @@ function TightBindingModel(
         rcoef = zeros(ComplexF64, n, n, 3, length(domain))
         for (R, r) in position
             size(r) == (n, n, 3) || throw(DimensionMismatch("position block for R = $R is not $n × $n × 3"))
-            rcoef[:, :, :, domain.vector_index[Vec3{Int}(R)]] .= r
+            rcoef[:, :, :, index_Rvector(domain, Vec3{Int}(R))] .= r
         end
         operators = merge(
             operators,

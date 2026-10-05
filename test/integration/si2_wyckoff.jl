@@ -97,7 +97,7 @@ end
         _, U_ibz = sawf_gauge(9, target, sm)
         tb = TightBindingModel(sm, U_ibz; centers = :target)
         H = tb.operators.hamiltonian.coefficients
-        R = norm.(tb.Rspace.cartesian_vectors)
+        R = norm.(tb.Rspace.vectors_cart)
         values = Float64[]
         for i in eachindex(decay.target)
             decay.target[i] == target || continue

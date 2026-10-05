@@ -118,7 +118,7 @@ function _evaluate_wannier_operator_gradient!(
     for cartesian_component in 1:3
         for kpoint_index in 1:number_kpoints, vector_index in 1:number_vectors
             derivative_phase[vector_index, kpoint_index] =
-                im * Rspace.cartesian_vectors[vector_index][cartesian_component] *
+                im * Rspace.vectors_cart[vector_index][cartesian_component] *
                 phase[vector_index, kpoint_index]
         end
         mul!(
