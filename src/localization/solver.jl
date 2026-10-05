@@ -31,7 +31,7 @@ Result returned by [`solve`](@ref). `solution` has the same form that
 IBZ gauge for a symmetry-constrained model.
 
 `termination_reason` is one of `:spread_tolerance`, `:gradient_tolerance`,
-`:objective_tolerance`, `:parameter_tolerance`, `:iteration_limit`,
+`:objective_tolerance`, `:variable_tolerance`, `:iteration_limit`,
 `:line_search_failure`, `:vanishing_overlap` (see [`OptimLBFGS`](@ref)), or
 `:unknown`. The optional `trace` contains only scalar, backend-independent
 diagnostics; backend-specific optimizer state is deliberately not retained.
@@ -71,7 +71,7 @@ struct LocalizationResult{S, T <: Real}
     converged::Bool
 
     """why the run stopped: `:spread_tolerance`, `:gradient_tolerance`,
-    `:objective_tolerance`, `:parameter_tolerance`, `:iteration_limit`,
+    `:objective_tolerance`, `:variable_tolerance`, `:iteration_limit`,
     `:line_search_failure`, `:vanishing_overlap`, or `:unknown`"""
     termination_reason::Symbol
 
@@ -698,7 +698,7 @@ function _optim_termination_reason(opt, vanishing)
     code in (Optim.TerminationCode.SmallObjectiveChange, Optim.TerminationCode.NoObjectiveChange) &&
         return :objective_tolerance
     code in (Optim.TerminationCode.SmallXChange, Optim.TerminationCode.NoXChange) &&
-        return :parameter_tolerance
+        return :variable_tolerance
     code == Optim.TerminationCode.Iterations && return :iteration_limit
     code == Optim.TerminationCode.FailedLinesearch && return :line_search_failure
     Optim.g_converged(opt) && return :gradient_tolerance

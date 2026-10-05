@@ -81,7 +81,7 @@ end
     @test result.termination_reason in (
         :gradient_tolerance,
         :objective_tolerance,
-        :parameter_tolerance,
+        :variable_tolerance,
         :iteration_limit,
         :line_search_failure,
         :unknown,
