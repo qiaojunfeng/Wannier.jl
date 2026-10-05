@@ -307,6 +307,22 @@ symmetry_overlap(U_fbz::AbstractArray{<:Complex, 3}, sm::SymmetricModel, ig::Int
 kramers_overlap(U_fbz::AbstractArray{<:Complex, 3}, sm::SymmetricModel) =
     kramers_overlap(U_fbz, sm.constraint)
 
+"""
+    overlap_hermiticity_residual(sm::SymmetricModel) -> Real
+
+[`overlap_hermiticity_residual`](@ref) of the full-mesh overlaps reconstructed
+from the IBZ (`Model(sm)`), on the bands the covariance projector keeps at
+each kpoint. Multiplets that the band window cuts violate the identity
+legitimately and are left out, so the residual measures the noise of the
+IBZ overlaps and of the little-group representations that unfold them.
+"""
+function overlap_hermiticity_residual(sm::SymmetricModel)
+    model = Model(sm)
+    (; covariant_bands) = sm.constraint.projector
+    bands = [covariant_bands[first(p)] for p in sm.constraint.kpoint_stars.fbz2ibz]
+    return overlap_hermiticity_residual(model; bands)
+end
+
 function Base.show(io::IO, ::MIME"text/plain", sm::SymmetricModel{T}) where {T}
     println(
         io, "SymmetricModel{", T, "}: ", formula_prefix(sm.crystal), n_bands(sm), " bands → ",

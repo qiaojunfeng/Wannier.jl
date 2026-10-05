@@ -1,4 +1,4 @@
-export isisolated, isentangled, eigenvalue_mismatch
+export isisolated, isentangled, eigenvalue_mismatch, overlap_hermiticity_residual
 export kpoints, kgrid, kpb_k, kpb_G, bweights
 export n_atoms, n_kpoints, n_bvectors, n_bands, n_wannier, real_lattice, reciprocal_lattice
 
@@ -291,3 +291,42 @@ function eigenvalue_mismatch(a::Model, b::Model; atol::Real = 1.0e-6)
     mapping = match_kpoints(kpoints(a), kpoints(b); atol)
     return maximum(abs, a.eigenvalues .- view(b.eigenvalues, :, mapping))
 end
+
+"""
+    overlap_hermiticity_residual(overlaps, kneighbors; bands = nothing) -> Real
+    overlap_hermiticity_residual(model::Model; bands = nothing) -> Real
+
+How far the overlaps `overlaps[:, :, ib, ik]` (in the b-vector order of
+`kneighbors`) are from the Hermiticity-pair identity
+``M(\\mathbf{k}+\\mathbf{b}, -\\mathbf{b}) = M(\\mathbf{k}, \\mathbf{b})^†``, which
+holds in any gauge: the largest Frobenius norm of
+``M(\\mathbf{k}+\\mathbf{b}, -\\mathbf{b}) - M(\\mathbf{k}, \\mathbf{b})^†`` over all
+pairs ``(\\mathbf{k}, \\mathbf{b})``. A value at the level of the numerical noise
+says the overlaps are consistent; an O(1) value that they are not in the
+b-vector order of `kneighbors`.
+
+`bands[ik]` (indices or a `BitVector`) restricts the block at
+``(\\mathbf{k}, \\mathbf{b})`` to the rows `bands[ik]` and the columns `bands[ikb]`,
+with `ikb` the kpoint of ``\\mathbf{k}+\\mathbf{b}``; for example the bands that a
+symmetry constraint keeps, see the `SymmetricModel` method.
+"""
+function overlap_hermiticity_residual(
+        overlaps::AbstractArray{<:Complex, 4}, kneighbors::KpointNeighbors;
+        bands::Union{Nothing, AbstractVector} = nothing,
+    )
+    isnothing(bands) || length(bands) == size(overlaps, 4) ||
+        throw(DimensionMismatch("expected bands for $(size(overlaps, 4)) kpoints, got $(length(bands))"))
+    minus_b = _opposite_bvector_indices(get_bvectors(kneighbors; fractional = true))
+    residual = zero(real(eltype(overlaps)))
+    for ik in axes(overlaps, 4), ib in axes(overlaps, 3)
+        ikb = kneighbors.kpb_k[ib, ik]
+        rows, cols = isnothing(bands) ? (Colon(), Colon()) : (bands[ik], bands[ikb])
+        M = view(overlaps, rows, cols, ib, ik)
+        Mr = view(overlaps, cols, rows, minus_b[ib], ikb)
+        residual = max(residual, norm(Mr - M'))
+    end
+    return residual
+end
+
+overlap_hermiticity_residual(model::Model; bands = nothing) =
+    overlap_hermiticity_residual(model.overlaps, model.kneighbors; bands)

@@ -14,3 +14,24 @@
         model.crystal, model.kneighbors, model.overlaps, model.gauges, model.eigenvalues, ok
     ) isa Wannier.Model
 end
+
+
+@testitem "overlap_hermiticity_residual" begin
+    using Wannier.Datasets
+
+    model = read_w90(dataset"Si2/Si2")
+    ε = overlap_hermiticity_residual(model)
+    @test ε < 1.0e-10
+    @test overlap_hermiticity_residual(model.overlaps, model.kneighbors) == ε
+
+    # one changed entry shows up as the Frobenius norm of the change
+    broken = copy(model.overlaps)
+    broken[1, 2, 1, 1] += 0.3
+    @test overlap_hermiticity_residual(broken, model.kneighbors) ≈ 0.3 atol = 1.0e-8
+    # and disappears when the mask leaves its band out
+    keep = [setdiff(1:n_bands(model), 2) for _ in 1:n_kpoints(model)]
+    @test overlap_hermiticity_residual(broken, model.kneighbors; bands = keep) <= ε
+    mask = [trues(n_bands(model)) for _ in 1:n_kpoints(model)]
+    @test overlap_hermiticity_residual(broken, model.kneighbors; bands = mask) ≈ 0.3 atol = 1.0e-8
+    @test_throws DimensionMismatch overlap_hermiticity_residual(model; bands = keep[1:1])
+end

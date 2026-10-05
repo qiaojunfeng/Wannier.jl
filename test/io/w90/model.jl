@@ -112,7 +112,7 @@ end
     @test model.kneighbors.kpb_k == model_mmn.kneighbors.kpb_k
     U = WannierIO.gauge_matrices(chk)
     @test transform_gauge(model_mmn.overlaps, kpb_k(model_mmn), U) ≈ model.overlaps
-    @test Wannier.overlap_reciprocity_residual(model.overlaps, model.kneighbors) < 1.0e-10
+    @test overlap_hermiticity_residual(model.overlaps, model.kneighbors) < 1.0e-10
 end
 
 @testitem "Model from chk: neighbor order" begin
@@ -131,7 +131,7 @@ end
     shuffled = deepcopy(chk)
     shuffled.M .= Wannier.permute_bvectors(model.overlaps, repeat(collect(1:nbvecs), 1, nkpts))
     order == repeat(collect(1:nbvecs), 1, nkpts) && error("the test needs a non-trivial order")
-    @test Wannier.overlap_reciprocity_residual(model.overlaps, model.kneighbors) < 1.0e-10
+    @test overlap_hermiticity_residual(model.overlaps, model.kneighbors) < 1.0e-10
     @test_throws ArgumentError Wannier.Model(shuffled)
 end
 

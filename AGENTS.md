@@ -122,7 +122,7 @@ package's only solver hierarchy.
 - `dmat`, `d` — the little-group band-space representation
   `d(ĥ, k) = ⟨ψ_m|ĥ ψ_n⟩` (`littlegroup_reps`)
 - `a2b` — a mapping from index space `a` to index space `b`, indexed by
-  `a` (`fbz2ibz`, `ibz2fbz`, `b2b`, `ikisym2ih`); read it as "a to b"
+  `a` (`fbz2ibz`, `ibz2fbz`, `b2b`, `ikig2rep`); read it as "a to b"
 - `tb` — a `TightBindingModel`: persistent Wannier operators on one
   common R-space domain (also the w90 `_tb.dat` stem it is read from and
   written to)

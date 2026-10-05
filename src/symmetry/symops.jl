@@ -1,7 +1,7 @@
 using LinearAlgebra
 using WannierIO: SymOp, OrbitalRep, LittleGroupRep
 
-export clean_littlegroup_reps!, tabulate_littlegroup_reps, map_fbz_to_ibz
+export clean_littlegroup_reps!, littlegroup_unitarity_residual, tabulate_littlegroup_reps, map_fbz_to_ibz
 
 # All symmetry operations are in the standard (ITA) Seitz convention as
 # returned by `WannierIO.read_isym` (see `WannierIO.standardize`):
@@ -92,23 +92,72 @@ function clean_littlegroup_reps!(
         error("eig_ibz must have n_bands = $nbnd rows, got $(size(eig_ibz, 1))")
     normalize_diagonal_littlegroup_reps!(reps)
     return reps .= map(reps) do rep
-        E = view(eig_ibz, :, rep.ik_ibz)
         d0 = Matrix(rep.d)
         d = zeros(eltype(d0), nbnd, nbnd)
-        lo = 1
-        for n in 1:nbnd
-            if n == nbnd || E[n + 1] - E[n] > atol_degeneracy
-                blk = lo:n
-                B = d0[blk, blk]
-                if opnorm(B' * B - I) <= atol_unitary
-                    B = lowdin_orthonormalize(B)
-                end
-                d[blk, blk] = B
-                lo = n + 1
+        for blk in _energy_multiplets(view(eig_ibz, :, rep.ik_ibz), atol_degeneracy)
+            B = d0[blk, blk]
+            if opnorm(B' * B - I) <= atol_unitary
+                B = lowdin_orthonormalize(B)
             end
+            d[blk, blk] = B
         end
         LittleGroupRep(rep.ik_ibz, rep.ig, d)
     end
+end
+
+# the energy multiplets of one kpoint: the ranges of consecutive bands of
+# ascending energies `E` that no gap larger than `atol` separates
+function _energy_multiplets(E::AbstractVector{<:Real}, atol::Real)
+    multiplets = UnitRange{Int}[]
+    lo = firstindex(E)
+    for n in eachindex(E)
+        if n == lastindex(E) || E[n + 1] - E[n] > atol
+            push!(multiplets, lo:n)
+            lo = n + 1
+        end
+    end
+    return multiplets
+end
+
+"""
+    littlegroup_unitarity_residual(reps, eig_ibz; atol_degeneracy = 1e-4, atol_unitary = 0.01) -> Real
+
+The noise of little-group representation matrices that
+[`clean_littlegroup_reps!`](@ref) removes: the largest unitarity residual
+`opnorm(B'B - I)` of the energy-multiplet blocks `B` of `d(ĥ, k)`, after the
+phase-preserving diagonal normalization, over all `reps`. It is 0 for exact
+data and for cleaned reps (to roundoff).
+
+The blocks and the threshold are those of `clean_littlegroup_reps!`: bands
+are clustered by energy gaps larger than `atol_degeneracy`, and a block with a
+residual above `atol_unitary` is a multiplet the band window cuts (a
+contraction, not a noisy unitary), which cleaning leaves alone and this
+function leaves out. `reps` is not modified. The residual is largest on the
+highest bands when Quantum ESPRESSO converges the empty bands only loosely
+(without `diago_full_acc`).
+"""
+function littlegroup_unitarity_residual(
+        reps::AbstractVector{<:LittleGroupRep},
+        eig_ibz::AbstractMatrix{<:Real};
+        atol_degeneracy::Real = 1.0e-4,
+        atol_unitary::Real = 0.01,
+    )
+    isempty(reps) && return 0.0
+    size(eig_ibz, 1) == size(reps[1].d, 1) ||
+        throw(DimensionMismatch("eig_ibz must have n_bands = $(size(reps[1].d, 1)) rows, got $(size(eig_ibz, 1))"))
+    normalized = normalize_diagonal_littlegroup_reps!(
+        [LittleGroupRep(rep.ik_ibz, rep.ig, copy(rep.d)) for rep in reps]
+    )
+    residual = 0.0
+    for rep in normalized
+        d = Matrix(rep.d)
+        for blk in _energy_multiplets(view(eig_ibz, :, rep.ik_ibz), atol_degeneracy)
+            B = view(d, blk, blk)
+            δ = opnorm(B' * B - I)
+            δ <= atol_unitary && (residual = max(residual, δ))
+        end
+    end
+    return residual
 end
 
 """

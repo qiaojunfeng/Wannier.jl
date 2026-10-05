@@ -144,3 +144,26 @@ end
     @test repr(Wannier.Model(sm)) == "Model(C2, 20 bands, 5 WFs, 49 kpoints)"
     @test length(repr(sm.constraint.neighbor_stars.kstencil)) < 100
 end
+
+
+@testitem "overlap_hermiticity_residual of a SymmetricModel" begin
+    using Wannier.Datasets, Wannier.AnalyticModels
+
+    # exact analytic data: the reconstructed overlaps satisfy the identity
+    sm = SymmetricModel(KaneMele(; sublattice_potential = 0.5), 6; target = :B)
+    @test overlap_hermiticity_residual(sm) < 1.0e-12
+
+    # Si2_hse: the noise of the IBZ data, on the bands the projector keeps
+    mktempdir() do directory
+        prefix = joinpath(directory, "Si2")
+        for extension in ("isym", "ieig", "immn", "iamn", "win")
+            symlink(joinpath(dataset"Si2_hse", "Si2.$extension"), "$prefix.$extension")
+        end
+        symlink(dataset"Si2_hse/outputs/Si2.nnkp", "$prefix.nnkp")
+        sm = read_w90_ibz(prefix; clean_representations = false)
+        masked = overlap_hermiticity_residual(sm)
+        @test 1.0e-6 < masked < 1.0e-1
+        # the cut multiplets at the window edge break the identity legitimately
+        @test overlap_hermiticity_residual(Wannier.Model(sm)) > masked
+    end
+end

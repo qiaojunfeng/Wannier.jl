@@ -154,6 +154,27 @@ end
     @test Wannier.covariance_residual(Wannier.project_covariant(Ai, sc), sc) < 1.0e-7
 end
 
+@testitem "littlegroup_unitarity_residual" begin
+    using WannierIO, Wannier.Datasets
+
+    isym = read_isym(dataset"Si2_hse/Si2.isym")
+    Ei = read_eig(dataset"Si2_hse/Si2.ieig")
+    reps = isym.littlegroup_reps
+    before = [copy(rep.d) for rep in reps]
+    raw = littlegroup_unitarity_residual(reps, Ei)
+    @test [rep.d for rep in reps] == before
+    # the loosely converged empty bands of Si2_hse leave noise of order 1e-5
+    @test 1.0e-6 < raw < 1.0e-4
+    # a looser threshold admits more blocks, never fewer
+    @test littlegroup_unitarity_residual(reps, Ei; atol_unitary = 0.05) >= raw
+    # cleaning removes exactly what the residual measures
+    clean_littlegroup_reps!(reps, Ei)
+    @test littlegroup_unitarity_residual(reps, Ei) < 1.0e-12
+
+    @test littlegroup_unitarity_residual(WannierIO.LittleGroupRep[], Ei) == 0
+    @test_throws DimensionMismatch littlegroup_unitarity_residual(reps, Ei[1:2, :])
+end
+
 @testitem "tabulate_littlegroup_reps" begin
     using WannierIO, Wannier.Datasets
     isym = read_isym(dataset"Si2_hse/Si2.isym")

@@ -854,7 +854,7 @@ band basis `ψ(k) = ĝ₀(k) ψ(ki)` of the constraint, i.e. that of
 
 For a gauge that satisfies the constraint, `O` equals the target matrix
 `D(ĝ)` up to the phase convention of the target. Unlike the covariance
-defect of [`symmetry_residual`](@ref), which is measured against that fixed
+residual of [`symmetry_residual`](@ref), which is measured against that fixed
 convention, the singular values of the blocks of `O` do not depend on the
 phase, or any unitary mixing, of the Wannier functions within a block; see
 [`kramers_overlap`](@ref). Band components outside the window are dropped:
@@ -916,7 +916,7 @@ For a Kramers pair `(w_1, w_2)` both entries are `|⟨w_1|θ w_2⟩|`: independe
 of the phase of either function, and 1 exactly when θ w_2 equals w_1 up to a
 phase. It is 1 for a time-reversal-covariant gauge and below 1 for Wannier
 functions that are not time-reversal images of each other, whereas the
-covariance defect of [`symmetry_residual`](@ref) also counts a mere phase
+covariance residual of [`symmetry_residual`](@ref) also counts a mere phase
 convention (a common factor `i` on a covariant Kramers pair gives its maximum
 √2). The Wannier functions must keep the labels of the target, as an
 optimization started from its projections does; a relabeled gauge compares
