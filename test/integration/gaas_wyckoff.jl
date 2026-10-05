@@ -16,20 +16,11 @@
     )
     win = read_win(joinpath(root, "k4", "4c", "GaAs.win"))
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
+    # BCS label of the kpoint locus, with its free parameters off the special points: Σ(0.75)
+    klabel(k) = string(kpoint_locus(setting, k))
     valence(mesh) = maximal_kpoint_irreps(
         read_isym(joinpath(root, "k$mesh", "4c", "GaAs.isym")), read_eig(joinpath(root, "k$mesh", "GaAs.ieig")), setting
     )
-    function klabel(k, sm)
-        # Cartesian position in units of 2π/a, modulo the reciprocal lattice (fcc)
-        c = abs.(reciprocal_lattice(sm) * k) .* (norm(real_lattice(sm)[:, 1]) * sqrt(2)) ./ (2π)
-        near(a, b) = all(isapprox.(a, b; atol = 1.0e-6))
-        s = sort(c)
-        near(s, [0, 0, 0]) && return "Γ"
-        near(s, [0.5, 0.5, 0.5]) && return "L"
-        near(s, [0, 0, 1]) && return "X"
-        near(s, [0, 0.5, 1]) && return "W"
-        return "generic"
-    end
     irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
     function smallest_diagonal_overlap(model, U)
         kpb_k = model.kneighbors.kpb_k
@@ -60,8 +51,8 @@
     end
     irreps_table = read_table(joinpath(reference_dir, "irreps.csv"))
     decomposition = read_table(joinpath(reference_dir, "decomposition.csv"))
-    # the infeasible_kpoints/infeasible_irreps fields contain commas and are
-    # quoted, which readdlm honors; only the verdict is read
+    # the infeasible_kpoints/infeasible_irreps fields may contain commas and
+    # are then quoted, which readdlm honors
     feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
     spreads = read_table(joinpath(reference_dir, "spreads.csv"))
     mlwf = read_table(joinpath(reference_dir, "mlwf.csv"))
@@ -104,15 +95,16 @@ end
 end
 
 @testitem "GaAs_wyckoff: feasibility of the six targets" setup = [GaAsWyckoff] begin
-    expected_offenders = Dict((4, "4a_s_4c_p") => ["X", "W"], (4, "4d_s_4c_p") => ["W"], (6, "4a_s_4c_p") => ["X", "generic"])
+    expected_offenders = Dict((4, "4a_s_4c_p") => ["X", "W"], (4, "4d_s_4c_p") => ["W"], (6, "4a_s_4c_p") => ["X", "V(0.3333)"])
     for i in eachindex(feasibility.mesh)
         mesh, target = Int(feasibility.mesh[i]), String(feasibility.target[i])
         sm = build(mesh, target)
         @test n_bands(sm) == 4 && n_wannier(sm) == 4
         report = feasibility_report(sm)
         @test isfeasible(report) == (string(feasibility.feasible[i]) == "true")
-        offenders = [klabel(report.kpoints_ibz[iki], sm) for iki in infeasible_kpoints(report)]
+        offenders = [klabel(report.kpoints_ibz[iki]) for iki in infeasible_kpoints(report)]
         @test offenders == get(expected_offenders, (mesh, target), String[])
+        @test join(unique(offenders), ';') == string(feasibility.infeasible_kpoints[i])
         # every violation is a one-dimensional irrep with a different number of
         # copies in the target than in the (all frozen, isolated) bands; the
         # target's excess at a kpoint is balanced by a deficit elsewhere

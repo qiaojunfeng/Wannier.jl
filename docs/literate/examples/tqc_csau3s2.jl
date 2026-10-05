@@ -50,36 +50,31 @@ function build(mesh, target)
     haskey(frozen, target) && (sm.frozen_states[frozen[target], :] .= true)
     return sm
 end
-function klabel(k)
-    kk = mod.(k, 1)
-    near(a, b) = all(isapprox.(a, b; atol = 1.0e-6))
-    near(kk, [0, 0, 0]) && return "Γ"
-    near(kk, [0, 0, 0.5]) && return "A"
-    near(kk[1:2], [0, 0]) && return "Γ-A"
-    third(x) = isapprox(x, 1 / 3; atol = 1.0e-6) || isapprox(x, 2 / 3; atol = 1.0e-6)
-    if third(kk[1]) && third(kk[2])
-        isapprox(kk[3], 0; atol = 1.0e-6) && return "K"
-        isapprox(kk[3], 0.5; atol = 1.0e-6) && return "H"
-        return "K-H"
-    end
-    if sort(kk[1:2]) ≈ [0.0, 0.5] || kk[1:2] ≈ [0.5, 0.5]
-        isapprox(kk[3], 0; atol = 1.0e-6) && return "M"
-        isapprox(kk[3], 0.5; atol = 1.0e-6) && return "L"
-        return "M-L"
-    end
-    return string(round.(kk; digits = 3))
-end
 
 #=
 ## Feasibility
 
-Both four-dimensional targets are rejected at Γ, A, M, L and along Γ–A (the
-Cs target also at K and along K–H on the ``6^3`` mesh): the two-dimensional
+Both four-dimensional targets are rejected at Γ, A, M, L and along Γ–A, the
+Δ line (the Cs target also at K and along K–H, the P line, on the ``6^3`` mesh): the two-dimensional
 target irrep at Γ and A has ``(m_f, m_w, m_b) = (0, 1, 0)``, the quartet
 contains no copy of it. Of the composites, the Au ``p_z`` pair fails at the
 same points, the Au ``s`` pair passes everywhere, and so does the 42-function
 Au ``d`` + S ``p`` target.
 =#
+#=
+The offending kpoints are named by the band-representation extension, which
+loading `Crystalline` and `Spglib` activates: [`kpoint_locus`](@ref) gives
+the BCS label of the kpoint locus (the set of kpoints sharing one little
+group) in the standard setting of the crystal ([`standard_setting`](@ref),
+more below), with its free parameters off the special points, e.g. `Δ(0.25)`
+on the Γ–A line.
+=#
+import Crystalline, Spglib
+path(target) = joinpath(root, "k6", target, "CsAu3S2")
+win = read_win(path("frag_S_pz") * ".win")
+setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
+## BCS label of the kpoint locus, with its free parameters off the special points
+klabel(k) = string(kpoint_locus(setting, k))
 ## a reference table as a named tuple of its columns, keyed by the CSV header
 function read_table(path)
     data, header = readdlm(path, ','; header = true)
@@ -103,16 +98,11 @@ report[iΓ]
 #=
 ## Irreps and band representations of the quartet
 
-Loading `Crystalline` and `Spglib` activates the band-representation
-extension. Spinful irreps are identified numerically (Crystalline has no
+Spinful irreps are identified numerically (Crystalline has no
 double-group tables), with provisional labels that are consistent among
 bands, trial orbitals and decompositions; `Γ[1a]Γ[1b]` is a Kramers pair of
 complex-conjugate irreps. The ``6^3`` mesh contains every maximal kpoint.
 =#
-import Crystalline, Spglib
-path(target) = joinpath(root, "k6", target, "CsAu3S2")
-win = read_win(path("frag_S_pz") * ".win")
-setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
 irreps(target) = maximal_kpoint_irreps(read_isym(path(target) * ".isym"), read_eig(path(target) * ".ieig"), setting)
 quartet = irreps("frag_S_pz")
 

@@ -82,29 +82,30 @@ function read_table(path)
     data, header = readdlm(path, ','; header = true)
     return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
 end
-function klabel(k, sm)
-    ## Cartesian position in units of 2π/a, modulo the reciprocal lattice (fcc)
-    c = abs.(reciprocal_lattice(sm) * k) .* (norm(real_lattice(sm)[:, 1]) * sqrt(2)) ./ (2π)
-    near(a, b) = all(isapprox.(a, b; atol = 1.0e-6))
-    s = sort(c)
-    near(s, [0, 0, 0]) && return "Γ"
-    near(s, [0.5, 0.5, 0.5]) && return "L"
-    near(s, [0, 0, 1]) && return "X"
-    near(s, [0, 0.5, 1]) && return "W"
-    return string(round.(mod.(k, 1); digits = 3))
-end
+#=
+The offending kpoints are named by the band-representation extension, which
+loading `Crystalline` and `Spglib` activates: [`kpoint_locus`](@ref) gives
+the BCS label of the kpoint locus (the set of kpoints sharing one little
+group) in the standard setting of the crystal ([`standard_setting`](@ref),
+more below), with its free parameters off the special points, e.g. `Σ(0.75)`
+for the end point K of the Σ line.
+=#
+import Crystalline, Spglib
+win = read_win(joinpath(root, "k8", "16c", "Si2.win"))
+setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
 feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
 @printf("%-5s %-6s %-9s %-12s %s\n", "mesh", "target", "feasible", "infeasible at", "reference")
 for mesh in 4:10, target in ("16c", "8a", "16d")
     local s = build(mesh, target)
     report = feasibility_report(s)
-    labels = unique([klabel(k, s) for k in report.kpoints_ibz[infeasible_kpoints(report)]])
-    ## print the maximal kpoints among the offenders; the 8a target also fails at generic points
-    maximal = filter(l -> !startswith(l, "["), labels)
+    loci = [kpoint_locus(setting, k) for k in report.kpoints_ibz[infeasible_kpoints(report)]]
+    ## print the special kpoints among the offenders; the 8a target also fails on lines and planes
+    special = unique(l.label for l in loci if isempty(l.free_parameters))
+    n_other = length(unique(string.(loci))) - length(special)
     row = findfirst(i -> feasibility.mesh[i] == mesh && feasibility.target[i] == target, eachindex(feasibility.mesh))
     @printf(
         "%-5d %-6s %-9s %-12s %s\n", mesh, target, isfeasible(report),
-        join(maximal, ",") * (length(labels) > length(maximal) ? " +$(length(labels) - length(maximal)) generic" : ""),
+        join(special, ",") * (n_other > 0 ? " +$n_other on lines/planes" : ""),
         feasibility.feasible[row]
     )
 end
@@ -113,8 +114,7 @@ end
 ## Irrep labels and the band representation from the DFT data
 
 The pointwise test above compares representation matrices without naming
-them. Loading `Crystalline` and `Spglib` activates the band-representation
-extension, which names them in the labels of the Bilbao Crystallographic
+them. The band-representation extension, loaded above, names them in the labels of the Bilbao Crystallographic
 Server and runs the inverse problem: from the irreps of the DFT bands to
 the band representations that can host them, and to trial orbitals that
 realize one.
@@ -125,9 +125,7 @@ Euclidean normalizer of Fd-3m (which swaps 8a ↔ 8b and 16c ↔ 16d) it picks
 the one with the atoms on the lowest Wyckoff letters, so the Si atoms are on
 8a and the bond centers on 16c, as in the tables above.
 =#
-import Crystalline, Spglib
-win = read_win(joinpath(root, "k8", "16c", "Si2.win"))
-setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
+setting
 
 # The four valence bands on the ``8^3`` mesh, which contains every maximal
 # kpoint, multiplet by multiplet:

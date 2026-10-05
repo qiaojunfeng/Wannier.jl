@@ -161,29 +161,21 @@ end
 ## Feasibility on the two meshes
 
 The pointwise test at every irreducible kpoint sees only the kpoints of the
-mesh. `4a_s_4c_p` is rejected at X on both meshes (and at W, or at a
-generic kpoint of the ``6^3`` mesh). `4d_s_4c_p` is rejected
+mesh. `4a_s_4c_p` is rejected at X on both meshes (and at W, or at the
+point `V(0.3333)` of the V line of the ``6^3`` mesh), named with
+[`kpoint_locus`](@ref). `4d_s_4c_p` is rejected
 at W on ``4^3`` and passes on ``6^3``, which does not contain W: a false
 pass, as for the `16d` target of silicon on odd meshes.
 =#
-function klabel(k, sm)
-    ## Cartesian position in units of 2π/a, modulo the reciprocal lattice (fcc)
-    c = abs.(reciprocal_lattice(sm) * k) .* (norm(real_lattice(sm)[:, 1]) * sqrt(2)) ./ (2π)
-    near(a, b) = all(isapprox.(a, b; atol = 1.0e-6))
-    s = sort(c)
-    near(s, [0, 0, 0]) && return "Γ"
-    near(s, [0.5, 0.5, 0.5]) && return "L"
-    near(s, [0, 0, 1]) && return "X"
-    near(s, [0, 0.5, 1]) && return "W"
-    return string(round.(mod.(k, 1); digits = 3))
-end
+## BCS label of the kpoint locus, with its free parameters off the special points: Σ(0.75)
+klabel(k) = string(kpoint_locus(setting, k))
 feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
 @printf("%-5s %-10s %-9s %-34s %s\n", "mesh", "target", "feasible", "violations (d: m_f, m_w, m_b)", "reference")
 for i in eachindex(feasibility.mesh)
     mesh, target = Int(feasibility.mesh[i]), String(feasibility.target[i])
     local s = build(mesh, target)
     report = feasibility_report(s)
-    violations = join(["$(klabel(report.kpoints_ibz[iki], s)) d=$(c.dim)($(c.mf),$(c.mw),$(c.mb))" for iki in infeasible_kpoints(report) for c in report[iki] if !c.feasible], "; ")
+    violations = join(["$(klabel(report.kpoints_ibz[iki])) d=$(c.dim)($(c.mf),$(c.mw),$(c.mb))" for iki in infeasible_kpoints(report) for c in report[iki] if !c.feasible], "; ")
     @printf("%-5d %-10s %-9s %-34s %s\n", mesh, target, isfeasible(report), violations, feasibility.feasible[i])
 end
 

@@ -3,7 +3,8 @@
     # TQC table): three four-band targets on 4^3..10^3 meshes. The tutorial
     # docs/literate/examples/tqc_silicon.jl shows the same with prose.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
-    export root, build, klabel, feasibility, spreads, decay, sawf_gauge
+    import Crystalline, Spglib
+    export root, build, setting, klabel, feasibility, spreads, decay, sawf_gauge
     using LinearAlgebra: norm
 
     root = dataset"Si2_wyckoff"
@@ -11,17 +12,10 @@
     build(mesh, target) = read_w90_ibz(
         joinpath(root, "k$mesh", target, "Si2")
     )
-    function klabel(k, sm)
-        # Cartesian position in units of 2π/a, modulo the reciprocal lattice (fcc)
-        c = abs.(reciprocal_lattice(sm) * k) .* (norm(real_lattice(sm)[:, 1]) * sqrt(2)) ./ (2π)
-        near(a, b) = all(isapprox.(a, b; atol = 1.0e-6))
-        s = sort(c)
-        near(s, [0, 0, 0]) && return "Γ"
-        near(s, [0.5, 0.5, 0.5]) && return "L"
-        near(s, [0, 0, 1]) && return "X"
-        near(s, [0, 0.5, 1]) && return "W"
-        return string(round.(mod.(k, 1); digits = 3))
-    end
+    win = read_win(joinpath(root, "k4", "16c", "Si2.win"))
+    setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
+    # BCS label of the kpoint locus, with its free parameters off the special points: Σ(0.75)
+    klabel(k) = string(kpoint_locus(setting, k))
     function sawf_gauge(mesh, target, sm)
         U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
         return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
@@ -41,8 +35,9 @@ end
         sm = build(mesh, target)
         @test n_bands(sm) == 4 && n_wannier(sm) == 4
         report = feasibility_report(sm)
-        bad = unique([klabel(k, sm) for k in report.kpoints_ibz[infeasible_kpoints(report)]])
+        bad = unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)]))
         row = findfirst(i -> feasibility.mesh[i] == mesh && feasibility.target[i] == target, eachindex(feasibility.mesh))
+        @test join(bad, ';') == string(feasibility.infeasible_kpoints[row])
         @test isfeasible(report) == (feasibility.feasible[row] == true || feasibility.feasible[row] == "true")
         if target == "16c"
             @test isfeasible(report)

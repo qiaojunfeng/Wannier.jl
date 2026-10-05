@@ -4,7 +4,8 @@
     # the same with prose. Tests use the 4^3 mesh for speed; the reference tables
     # hold all three meshes.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
-    export root, build, klabel, feasibility, spreads, sawf_ibz_gauge
+    import Crystalline, Spglib
+    export root, build, setting, klabel, feasibility, spreads, sawf_ibz_gauge
 
     root = dataset"CsAu3S2_soc"
     reference_dir = joinpath(root, "reference")
@@ -14,25 +15,10 @@
         haskey(frozen, target) && (sm.frozen_states[frozen[target], :] .= true)
         return sm
     end
-    function klabel(k)
-        kk = mod.(k, 1)
-        near(a, b) = all(isapprox.(a, b; atol = 1.0e-6))
-        near(kk, [0, 0, 0]) && return "Γ"
-        near(kk, [0, 0, 0.5]) && return "A"
-        near(kk[1:2], [0, 0]) && return "Γ-A"
-        third(x) = isapprox(x, 1 / 3; atol = 1.0e-6) || isapprox(x, 2 / 3; atol = 1.0e-6)
-        if third(kk[1]) && third(kk[2])
-            isapprox(kk[3], 0; atol = 1.0e-6) && return "K"
-            isapprox(kk[3], 0.5; atol = 1.0e-6) && return "H"
-            return "K-H"
-        end
-        if sort(kk[1:2]) ≈ [0.0, 0.5] || kk[1:2] ≈ [0.5, 0.5]
-            isapprox(kk[3], 0; atol = 1.0e-6) && return "M"
-            isapprox(kk[3], 0.5; atol = 1.0e-6) && return "L"
-            return "M-L"
-        end
-        return string(round.(kk; digits = 3))
-    end
+    win = read_win(joinpath(root, "k4", "comp_Au_s", "CsAu3S2.win"))
+    setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
+    # BCS label of the kpoint locus, with its free parameters off the special points: Σ(0.75)
+    klabel(k) = string(kpoint_locus(setting, k))
     sawf_ibz_gauge(mesh, target, layout) = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_sawf_$(layout)_u_ibz.mat")).U
     # a reference table as a named tuple of its columns, keyed by the CSV header
     function read_table(path)
@@ -50,6 +36,7 @@ end
         @test n_bands(sm) == Int(feasibility.n_bands[row]) && n_wannier(sm) == Int(feasibility.n_wann[row])
         report = feasibility_report(sm)
         bad = unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)]))
+        @test join(bad, ';') == string(feasibility.infeasible_kpoints[row])
         @test isfeasible(report) == (feasibility.feasible[row] == true || feasibility.feasible[row] == "true")
         if startswith(target, "frag") || target == "comp_Au_pz"
             @test !isfeasible(report)
