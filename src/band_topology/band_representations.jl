@@ -436,6 +436,8 @@ function wyckoff_position end
 """
     maximal_kpoint_irreps(isym, eigenvalues_ibz, setting; bands = 1:isym.n_bands,
                           atol_degeneracy = 1e-4) -> MaximalKpointIrreps
+    maximal_kpoint_irreps(sm::SymmetricModel, setting; bands = 1:n_bands(sm),
+                          atol_degeneracy = 1e-4) -> MaximalKpointIrreps
     maximal_kpoint_irreps(projections, setting; time_reversal = true) -> MaximalKpointIrreps
 
 Irrep content at the maximal kpoints of the space group of `setting`
@@ -449,7 +451,12 @@ reversal is taken from the `.isym` operations. The mesh must contain the
 maximal kpoints to label them; those it misses are listed in
 `missing_klabels`.
 
-The second form gives the band representation induced by the trial orbitals
+The second form labels the bands of a [`SymmetricModel`](@ref) from the same
+data as kept by its constraint: the little-group matrices of its `.isym`, as
+cleaned by [`read_w90_ibz`](@ref) with the eigenvalues (no
+[`clean_littlegroup_reps!`](@ref) call is needed), and its IBZ eigenvalues.
+
+The third form gives the band representation induced by the trial orbitals
 `projections`, which needs no mesh: `HydrogenOrbital`s (spinless, e.g. the
 `.nnkp` `projections`) or `SpinorHydrogenOrbital`s (spinful, e.g. the
 `spinor_projections`).

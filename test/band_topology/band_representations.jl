@@ -62,6 +62,34 @@ end
     @test wyckoff_position(setting, x .+ 1.0e-3; atol = 1.0e-2) == "16c"
 end
 
+@testitem "maximal_kpoint_irreps: a SymmetricModel labels as its .isym" setup = [BandRepresentationSi] begin
+    using Wannier.Datasets
+    # spinless Si on a mesh with every maximal kpoint
+    sm = read_w90_ibz(joinpath(root, "k8", "16c", "Si2"))
+    multiplets(r) = [[(m.bands, m.energy, m.irreps) for m in ms] for ms in r.multiplets]
+    from_isym = maximal_kpoint_irreps(isym, eigenvalues, setting)
+    from_sm = maximal_kpoint_irreps(sm, setting)
+    @test from_sm.klabels == from_isym.klabels && from_sm.irreps == from_isym.irreps
+    @test multiplets(from_sm) == multiplets(from_isym)
+    @test from_sm.kpoint_indices == from_isym.kpoint_indices
+    # every proper window cuts a multiplet (Γ splits 1 + 3, X 2 + 2)
+    @test_throws ArgumentError maximal_kpoint_irreps(sm, setting; bands = 1:1)
+    @test_throws ArgumentError maximal_kpoint_irreps(sm, setting; bands = 1:2)
+    @test_throws ArgumentError maximal_kpoint_irreps(sm, setting; bands = 1:(n_bands(sm) + 1))
+
+    # spinful Bi2Se3: provisional labels from the induced elementary band representations
+    prefix = joinpath(dataset"Bi2Se3_soc", "k6", "Bi2Se3")
+    win = read_win(prefix * ".win")
+    bi2se3 = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
+    isym_bs = read_isym(prefix * ".isym")
+    eig_bs = read_eig(prefix * ".ieig")
+    Wannier.clean_littlegroup_reps!(isym_bs.littlegroup_reps, eig_bs)
+    from_isym = maximal_kpoint_irreps(isym_bs, eig_bs, bi2se3)
+    from_sm = maximal_kpoint_irreps(read_w90_ibz(prefix), bi2se3)
+    @test from_sm.spinful && from_sm.klabels == from_isym.klabels && from_sm.irreps == from_isym.irreps
+    @test multiplets(from_sm) == multiplets(from_isym)
+end
+
 @testitem "maximal_kpoint_irreps: Si valence bands and trial orbitals" setup = [BandRepresentationSi] begin
     bands = maximal_kpoint_irreps(isym, eigenvalues, setting)
     @test bands.klabels == ["Γ", "X", "W", "L"]
