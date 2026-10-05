@@ -52,8 +52,10 @@ readdir(root)
 
 The eigenvalues and overlaps on the irreducible mesh (`kN/Si2.ieig`,
 `kN/Si2.immn`) do not depend on the target; only the projections and the
-representation data do (`kN/<target>/Si2.{iamn,isym,nnkp,win}`).
-[`read_w90_ibz`](@ref) takes the two prefixes separately.
+representation data do (`kN/<target>/Si2.{iamn,isym,nnkp,win}`). Each
+target folder links the shared files (`kN/<target>/Si2.ieig ->
+../Si2.ieig`, likewise `.immn`), so [`read_w90_ibz`](@ref) reads a target
+from one prefix.
 =#
 build(mesh, target) = read_w90_ibz(
     joinpath(root, "k$mesh", target, "Si2")
