@@ -51,17 +51,17 @@
         )
     end
     allowed = Wannier._symmetric_part(g, U0, sc, sm.frozen_states, included_ibz)
-    escape = g - allowed
+    breaking = g - allowed
     rms(A) = sqrt(sum(abs2, A) / nk)
     # orthogonal up to the representation noise of the projector
-    @test abs(real(sum(conj.(allowed) .* escape))) / nk < 1.0e-4 * rms(allowed) * rms(escape)
+    @test abs(real(sum(conj.(allowed) .* breaking))) / nk < 1.0e-4 * rms(allowed) * rms(breaking)
 
     # the directional derivative along the allowed direction is −residual:
     # checks the frozen-aware tangent projection, the metric, and the
-    # retraction to first order. (The escape direction is checked on the
-    # analytic Kane-Mele model below: the loosely converged empty bands of the
+    # retraction to first order. (The symmetry-breaking direction is checked
+    # on the analytic Kane-Mele model below: the loosely converged empty bands of the
     # Si2_hse scf leave its reconstructed overlaps Hermitian only to ~4e-3,
-    # which limits a derivative check of the small escape force.)
+    # which limits a derivative check of the small symmetry-breaking force.)
     xy = Wannier._xy_structure(full.frozen_states, Wannier.n_wannier(full), included)
     Ω(V) = Wannier.spread(full, Wannier._xy_retract(V, full.frozen_states, xy)).Ω
     @test Wannier._xy_retract(U, full.frozen_states, xy) ≈ U
@@ -70,10 +70,10 @@
     @test isapprox((Ω(U .+ ε .* d) - Ω(U .- ε .* d)) / (2ε), rms(allowed); rtol = 1.0e-4)
 
     r0 = symmetry_cost(sm, U0)
-    @test r0.force ≈ rms(escape)
+    @test r0.force ≈ rms(breaking)
     @test r0.residual ≈ rms(allowed)
     @test r0.Ω ≈ Wannier.spread(full, U).Ω
-    @test occursin("escape force", sprint(show, MIME"text/plain"(), r0))
+    @test occursin("symmetry-breaking force", sprint(show, MIME"text/plain"(), r0))
 end
 
 @testitem "symmetry_cost on Kane-Mele" begin
@@ -81,10 +81,10 @@ end
     # Θ-only constraint on a Kramers pair: D̃(Θ) only swaps the two partners,
     # so the spread is invariant under the symmetry action on the free gauge
     # manifold, and by symmetric criticality its gradient at a covariant gauge
-    # is itself covariant. The escape force then vanishes identically, in the
-    # trivial phase and also in the Z2 phase, where lifting Θ lowers the
-    # spread (tqc_table: 1.0495 constrained, 0.6259 free at N = 12) only
-    # through a finite step into another basin.
+    # is itself covariant. The symmetry-breaking force then vanishes
+    # identically, in the trivial phase and also in the Z2 phase, where lifting
+    # Θ lowers the spread (tqc_table: 1.0495 constrained, 0.6259 free at
+    # N = 12) only through a finite step into another basin.
     using LinearAlgebra
     for (λ_v, target) in ((0.5, :B), (0.1, :A))
         sm = SymmetricModel(KaneMele(; sublattice_potential = λ_v), 12; target, group = :p1)
