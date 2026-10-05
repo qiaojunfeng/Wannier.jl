@@ -148,3 +148,35 @@ end
     split = KPath(kpath.recip_lattice, [Subpath(pair[1:1], ["Γ"]), Subpath(pair[2:2], [""])])
     @test isempty(kpath_irreps(tb, setting, split).violations)
 end
+
+@testitem "kpoint_label: maximal kpoints, lines and the general position" begin
+    using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
+    win = read_win(joinpath(dataset"Si2_wyckoff", "k8", "16c", "Si2.win"))
+    setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
+    # BCS kpoints (conventional reciprocal basis) in the user's basis, k_user = Pᵀ k_std
+    user(k_std) = transpose(setting.transformation) * k_std
+    for (k_std, label) in (
+            ([0, 0, 0], "Γ"), ([0, 1, 0], "X"), ([0.5, 1, 0], "W"), ([0.5, 0.5, 0.5], "L"),
+            ([0, 0.3, 0], "Δ"), ([0.2, 0.2, 0.2], "Λ"), ([0.3, 0.3, 0], "Σ"),
+            ([0.75, 0.75, 0], "Σ"), ([0.1123, 0.2711, 0.3917], "Ω"),
+        )
+        @test kpoint_label(setting, user(k_std)) == label
+    end
+    # a reciprocal lattice vector and a star member do not change the label
+    @test kpoint_label(setting, user([0, 1, 0]) + [1, -2, 0]) == "X"
+    @test kpoint_label(setting, user([1, 0, 0])) == "X"
+    @test kpoint_label(setting, user([0, 0, 0.3])) == "Δ"
+end
+
+@testitem "kpoint_label: k and -k apart without time reversal (P3)" begin
+    using Wannier, Crystalline, Spglib
+    A = [1.0 -0.5 0; 0 sqrt(3) / 2 0; 0 0 1.6]
+    # the orbits of two generic points under the threefold axis, told apart
+    # by their labels so that no mirror maps one layer onto the other
+    orbit(x, y, z) = [[x, y, z], [-y, x - y, z], [y - x, -x, z]]
+    positions = vcat(orbit(0.1123, 0.2711, 0.3917), orbit(0.3301, 0.0537, 0.7213))
+    setting = standard_setting(A, positions, [fill("X", 3); fill("Y", 3)])
+    @test setting.spacegroup_number == 143
+    labels = [kpoint_label(setting, transpose(setting.transformation) * k) for k in ([1, 1, 0] / 3, -[1, 1, 0] / 3)]
+    @test sort(labels) == ["K", "KA"]
+end

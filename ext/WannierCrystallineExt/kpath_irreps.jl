@@ -144,6 +144,34 @@ function _match_kmanifold(manifolds, rotations, P, k, order, time_reversal; atol
     return nothing
 end
 
+# one operation `g` of `sg` per rotation, with `Wk = W⁻ᵀ` acting on kpoints
+# (standard setting), as `_match_kmanifold` takes them
+function _kspace_rotations(sg)
+    rotations = Tuple{Tuple{M3, V3}, M3}[]
+    for op in sg
+        g = _seitz(op)
+        any(r -> r[1][1] == g[1], rotations) || push!(rotations, (g, M3(transpose(inv(g[1])))))
+    end
+    return rotations
+end
+
+function Wannier.kpoint_label(setting::StandardSetting, k::AbstractVector; atol::Real = 1.0e-6)
+    P, p = M3(setting.transformation), V3(setting.origin_shift)
+    sg = _spacegroup(setting.spacegroup_number)
+    kv = V3(k)
+    # the order of the unitary little group, one operation per coset of the user's lattice
+    order = count(((W, _),) -> _isint(transpose(inv(W)) * kv - kv; atol), _user_operations(sg, P, p))
+    # without time reversal: Crystalline lists k and −k apart when no
+    # operation relates them (K and KA of P3)
+    manifolds = _kmanifolds(setting.spacegroup_number, false)
+    found = _match_kmanifold(manifolds, _kspace_rotations(sg), P, kv, order, false; atol)
+    isnothing(found) && error(
+        "kpoint $k with a little group of order $order is on no k manifold of " *
+            "space group $(setting.spacegroup_number) in Crystalline's tables"
+    )
+    return first(found).klabel
+end
+
 """The orbital representation `D̃(ĥ,k)` of operation `ih` in the Bloch sums at `k` (header)."""
 function _phase_dressed_rep(symmetry, ih, k)
     D = symmetry.orbital_reps[ih].D
@@ -224,11 +252,7 @@ function _label_kpoints(
     time_reversal = _time_reversal(symops)
     _check_symops(sg, P, p, symops)
     manifolds = _kmanifolds(setting.spacegroup_number, time_reversal)
-    rotations = Tuple{Tuple{M3, V3}, M3}[]
-    for op in sg
-        g = _seitz(op)
-        any(r -> r[1][1] == g[1], rotations) || push!(rotations, (g, M3(transpose(inv(g[1])))))
-    end
+    rotations = _kspace_rotations(sg)
     unitary = [i for (i, op) in enumerate(symops) if !op.time_reversal]
 
     Hk = Wannier.bloch_hamiltonians(tb, kpts)

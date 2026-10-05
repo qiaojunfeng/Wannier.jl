@@ -1,4 +1,4 @@
-export KPathIrreps, CompatibilityViolation, kpath_irreps
+export KPathIrreps, CompatibilityViolation, kpath_irreps, kpoint_label
 
 # -----------------------------------------------------------------------------
 # Irrep labels of interpolated bands along a k path, in BCS labels.
@@ -189,3 +189,24 @@ operations of `symmetry` are not the space group of `setting`.
 Requires `using Crystalline, Spglib` (package extension).
 """
 function kpath_irreps end
+
+"""
+    kpoint_label(setting, k; atol = 1e-6) -> String
+
+The BCS label, e.g. `"Γ"`, `"X"`, `"Δ"`, of the k manifold that contains the
+kpoint `k`, in the standard setting of the crystal
+([`standard_setting`](@ref)). `k` is fractional in the user's reciprocal
+basis, as the kpoints of a `.win` or `.isym` file and of
+[`kpath_irreps`](@ref). Maximal kpoints, lines, planes and the general
+position (`"Ω"`) are all labeled, with the k manifolds of Crystalline
+(`lgirreps`); a kpoint at a special value of the free parameters of a line
+takes the label of that point, while a kpoint with the same little group as
+a line, such as K on the Σ line of an fcc lattice, takes the line's label.
+
+The label is that of the space group alone, without time reversal: `k` and
+`-k` take different labels when no operation relates them (`"K"` and `"KA"`
+in P3). `atol` is the tolerance on fractional coordinates.
+
+Requires `using Crystalline, Spglib` (package extension).
+"""
+function kpoint_label end
