@@ -103,7 +103,7 @@ double-group tables), with provisional labels that are consistent among
 bands, trial orbitals and decompositions; `Γ[1a]Γ[1b]` is a Kramers pair of
 complex-conjugate irreps. The ``6^3`` mesh contains every maximal kpoint.
 =#
-irreps(target) = maximal_kpoint_irreps(build(6, target), setting)
+irreps(target) = bloch_irreps(build(6, target), setting)
 quartet = irreps("frag_S_pz")
 
 # No non-negative combination of elementary band representations has the
@@ -117,7 +117,7 @@ classify_band_topology(quartet)
 # The two four-dimensional targets differ from it at the maximal kpoints
 # where the feasibility test rejects them (Γ, A, M, L; the Cs pairs also at K
 # and H), as [`irreps_mismatch`](@ref) lists:
-induced(target) = maximal_kpoint_irreps(read_nnkp(path(target) * ".nnkp").spinor_projections, setting)
+induced(target) = induced_irreps(read_nnkp(path(target) * ".nnkp").spinor_projections, setting)
 [target => [m.klabel for m in irreps_mismatch(quartet, induced(target))] for target in ("frag_S_pz", "frag_Cs_spz")]
 
 #=

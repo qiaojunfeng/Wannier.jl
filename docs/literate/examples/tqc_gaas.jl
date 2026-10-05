@@ -54,7 +54,7 @@ contains every maximal kpoint, have exactly one decomposition:
 si_root = dataset"Si2_wyckoff"
 si_win = read_win(joinpath(si_root, "k8", "16c", "Si2.win"))
 si_setting = standard_setting(Crystal(si_win["unit_cell_cart"], si_win["atoms_frac"]))
-si_bands = maximal_kpoint_irreps(
+si_bands = bloch_irreps(
     read_isym(joinpath(si_root, "k8", "16c", "Si2.isym")), read_eig(joinpath(si_root, "k8", "Si2.ieig")), si_setting
 )
 println(si_bands)
@@ -79,7 +79,7 @@ setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
 
 # The valence irreps on the ``4^3`` mesh, the only one of the two that
 # contains W:
-valence(mesh) = maximal_kpoint_irreps(build(mesh, "4c"), setting)
+valence(mesh) = bloch_irreps(build(mesh, "4c"), setting)
 bands = valence(4)
 
 #=
@@ -130,7 +130,7 @@ end
 
 The dataset ships the four ``sp^3`` targets and two mixed ones: Ga s + As p
 (`4a_s_4c_p`) and an s orbital on the empty `4d` site with As p
-(`4d_s_4c_p`). [`maximal_kpoint_irreps`](@ref) of the trial orbitals needs
+(`4d_s_4c_p`). [`induced_irreps`](@ref) of the trial orbitals needs
 no mesh, and gives the irreps at every maximal kpoint, W included. The four
 ``sp^3`` targets carry the valence irreps everywhere; `4a_s_4c_p` differs
 already at X, `4d_s_4c_p` only at W.
@@ -141,7 +141,7 @@ irreps_reference = read_table(joinpath(reference_dir, "irreps.csv"))
 @printf("%-10s %-4s %-14s %-14s %s\n", "target", "k", "target irreps", "valence bands", "reference")
 for target in targets
     projections = read_nnkp(joinpath(root, "k4", target, "GaAs.nnkp")).projections
-    r = maximal_kpoint_irreps(projections, setting)
+    r = induced_irreps(projections, setting)
     for (klabel, irreps) in zip(r.klabels, r.irreps)
         row = findfirst(
             i -> irreps_reference.mesh[i] == 4 && irreps_reference.source[i] == target && irreps_reference.klabel[i] == klabel,
@@ -342,7 +342,7 @@ bond_orbitals = [
     WannierIO.HydrogenOrbital(; center = x, n = 1, l = 0, m = 1, α = 1.0, zaxis = [0.0, 0.0, 1.0], xaxis = [1.0, 0.0, 0.0])
         for x in bond_centers
 ]
-println(maximal_kpoint_irreps(bond_orbitals, setting))
+println(induced_irreps(bond_orbitals, setting))
 println("valence bands: ", bands)
 sm_4c = results[(4, "4c")].sm
 isfeasible(feasibility_report(sm_4c, read_isym(joinpath(root, "k4", "4c", "GaAs.isym")), bond_orbitals))

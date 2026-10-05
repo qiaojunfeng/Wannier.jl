@@ -131,13 +131,13 @@ setting
 
 # The four valence bands on the ``8^3`` mesh, which contains every maximal
 # kpoint, multiplet by multiplet:
-bands = maximal_kpoint_irreps(build(8, "16c"), setting)
+bands = bloch_irreps(build(8, "16c"), setting)
 
 # The three targets induce, without any mesh, ``L_3^-`` for `16c` and
 # ``L_3^+`` for `16d`; `8a` differs already at Γ:
 for target in ("16c", "16d", "8a")
     projections = read_nnkp(joinpath(root, "k8", target, "Si2.nnkp")).projections
-    println(target, ": ", maximal_kpoint_irreps(projections, setting))
+    println(target, ": ", induced_irreps(projections, setting))
 end
 
 # The bands are exactly one band representation, `A₁g` induced from the bond

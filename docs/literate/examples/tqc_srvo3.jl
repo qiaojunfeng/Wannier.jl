@@ -97,7 +97,7 @@ decompose_site_orbitals(setting, O, 2)
 ## Irreps of the ``t_{2g}`` bands
 
 The `.isym` file holds the little-group representation matrices of the
-bands in the window. [`maximal_kpoint_irreps`](@ref) names them in the BCS
+bands in the window. [`bloch_irreps`](@ref) names them in the BCS
 labels, multiplet by multiplet, at the maximal kpoints of the space group:
 =#
 ## a reference table as a named tuple of its columns, keyed by the CSV header
@@ -112,7 +112,7 @@ function reference_irreps(mesh, source, klabel)
     i = findfirst(i -> t.mesh[i] == mesh && t.source[i] == source && t.klabel[i] == klabel, eachindex(t.mesh))
     return t.irreps[i]
 end
-t2g_bands(mesh) = maximal_kpoint_irreps(build(mesh, "t2g"), setting)
+t2g_bands(mesh) = bloch_irreps(build(mesh, "t2g"), setting)
 bands = t2g_bands(6)
 
 # identical on both meshes and to the reference:
@@ -150,12 +150,12 @@ nnkp_projections = read_nnkp(prefix(6, "t2g") * ".nnkp").projections
 The same tools read the ``d\text{-}p`` window. Its lowest 9 bands are the O
 2p group, ``A_{2u} + E_u`` induced from `3c` (the σ and π orbitals above),
 and the lowest 12 add the ``t_{2g}`` group. The lowest 14 cut a threefold
-multiplet at R, which [`maximal_kpoint_irreps`](@ref) refuses: there is no
+multiplet at R, which [`bloch_irreps`](@ref) refuses: there is no
 isolated V d + O p group, and the `dp` target has to be disentangled.
 =#
 dp_isym, dp_eig = read_isym(prefix(6, "dp") * ".isym"), read_eig(prefix(6, "dp") * ".ieig")
 for n in (9, 12)
-    r = maximal_kpoint_irreps(dp_isym, dp_eig, setting; bands = 1:n)
+    r = bloch_irreps(dp_isym, dp_eig, setting; bands = 1:n)
     println(n, " bands: ", join(string.(decompose_band_representation(r)), " | "))
 end
 rows = decomposition_reference.mesh .== 6
@@ -163,7 +163,7 @@ rows = decomposition_reference.mesh .== 6
 
 #
 try
-    maximal_kpoint_irreps(dp_isym, dp_eig, setting; bands = 1:14)
+    bloch_irreps(dp_isym, dp_eig, setting; bands = 1:14)
 catch e
     println(sprint(showerror, e))
 end
@@ -182,7 +182,7 @@ v_origin = StandardSetting(
     zero(setting.origin_shift), setting.lattice, setting.atom_positions, setting.atom_labels,
     ["1a", "1b", "3d", "3d", "3d"], setting.symprec,
 )
-bands_v_origin = maximal_kpoint_irreps(build(6, "t2g"), v_origin)
+bands_v_origin = bloch_irreps(build(6, "t2g"), v_origin)
 println(bands_v_origin)
 decompose_band_representation(bands_v_origin)
 

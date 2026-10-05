@@ -219,7 +219,7 @@ function band_representations(λ_v, target, group)
     c = sm.crystal
     labels = iszero(λ_v) ? fill("X", 2) : c.atom_labels
     setting = standard_setting(c.lattice, c.atom_positions, labels; symops = isym.symops)
-    irreps = maximal_kpoint_irreps(sm, setting)
+    irreps = bloch_irreps(sm, setting)
     return setting, irreps, decompose_band_representation(irreps; allow_missing_kpoints = true)
 end
 for (λ_v, target, group) in ((0.5, :B, :p3m1), (0.1, :B, :p3m1), (0.0, :center, :p6mm), (0.1, :A, :p1))

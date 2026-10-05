@@ -63,14 +63,14 @@ end
 end
 
 @testitem "irreps_mismatch: Si valence bands against the three targets" setup = [BandRepresentationSi] begin
-    bands = maximal_kpoint_irreps(isym, eigenvalues, setting)
-    target(name) = maximal_kpoint_irreps(target_projections(name), setting)
+    bands = bloch_irreps(isym, eigenvalues, setting)
+    target(name) = induced_irreps(target_projections(name), setting)
     @test isempty(irreps_mismatch(bands, target("16c")))
     @test [m.klabel for m in irreps_mismatch(bands, target("16d"))] == ["L"]   # L₃⁻ against L₃⁺
     @test "Γ" in [m.klabel for m in irreps_mismatch(bands, target("8a"))]
     # an odd mesh misses L (and X), so nothing tells 16d from the bands there
     sm5 = read_w90_ibz(joinpath(root, "k5", "16d", "Si2"))
-    bands5 = maximal_kpoint_irreps(sm5, setting)
+    bands5 = bloch_irreps(sm5, setting)
     @test "L" in bands5.missing_klabels
     @test isempty(irreps_mismatch(bands5, target("16d")))
     # labels of another setting (the origin moved) are not comparable
@@ -78,23 +78,54 @@ end
         win["unit_cell_cart"], [x + [0.125, 0.3, -0.2] for x in last.(win["atoms_frac"])], first.(win["atoms_frac"])
     )
     @test shifted.origin_shift != setting.origin_shift
-    @test_throws ArgumentError irreps_mismatch(bands, maximal_kpoint_irreps(target_projections("16c"), shifted))
+    @test_throws ArgumentError irreps_mismatch(bands, induced_irreps(target_projections("16c"), shifted))
 end
 
-@testitem "maximal_kpoint_irreps: a SymmetricModel labels as its .isym" setup = [BandRepresentationSi] begin
+@testitem "induced_irreps: the target of a SymmetricModel" setup = [BandRepresentationSi] begin
+    using Wannier.Datasets
+    # spinless Si: the constraint's D̃ and centers induce what the .nnkp projections do
+    for name in ("16c", "8a", "16d")
+        sm = read_w90_ibz(joinpath(root, "k8", name, "Si2"))
+        from_sm = induced_irreps(sm, setting)
+        from_nnkp = induced_irreps(target_projections(name), setting)
+        @test from_sm.klabels == from_nnkp.klabels && from_sm.irreps == from_nnkp.irreps
+        @test from_sm.dimension == 4 && !from_sm.spinful && from_sm.time_reversal
+        @test isempty(from_sm.multiplets)
+        # the bands of the model against its target: 16d differs at L only
+        mismatch = [m.klabel for m in irreps_mismatch(bloch_irreps(sm, setting), from_sm)]
+        name == "16c" && @test isempty(mismatch)
+        name == "16d" && @test mismatch == ["L"]
+        name == "8a" && @test "Γ" in mismatch
+    end
+    @test induced_irreps(read_w90_ibz(joinpath(root, "k8", "16c", "Si2")).constraint.wannier_symmetry, setting).irreps ==
+        induced_irreps(target_projections("16c"), setting).irreps
+
+    # spinful Bi2Se3: the Se p ⊗ ½ Kramers pairs, in provisional labels
+    prefix = joinpath(dataset"Bi2Se3_soc", "k6", "Bi2Se3")
+    win = read_win(prefix * ".win")
+    bi2se3 = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
+    sm = read_w90_ibz(prefix)
+    from_sm = induced_irreps(sm, bi2se3)
+    from_nnkp = induced_irreps(read_nnkp(prefix * ".nnkp").spinor_projections, bi2se3)
+    @test from_sm.spinful && from_sm.klabels == from_nnkp.klabels
+    @test [Dict(a) for a in from_sm.irreps] == [Dict(a) for a in from_nnkp.irreps]
+    @test [m.klabel for m in irreps_mismatch(bloch_irreps(sm, bi2se3), from_sm)] == ["Γ"]
+end
+
+@testitem "bloch_irreps: a SymmetricModel labels as its .isym" setup = [BandRepresentationSi] begin
     using Wannier.Datasets
     # spinless Si on a mesh with every maximal kpoint
     sm = read_w90_ibz(joinpath(root, "k8", "16c", "Si2"))
     multiplets(r) = [[(m.bands, m.energy, m.irreps) for m in ms] for ms in r.multiplets]
-    from_isym = maximal_kpoint_irreps(isym, eigenvalues, setting)
-    from_sm = maximal_kpoint_irreps(sm, setting)
+    from_isym = bloch_irreps(isym, eigenvalues, setting)
+    from_sm = bloch_irreps(sm, setting)
     @test from_sm.klabels == from_isym.klabels && from_sm.irreps == from_isym.irreps
     @test multiplets(from_sm) == multiplets(from_isym)
     @test from_sm.kpoint_indices == from_isym.kpoint_indices
     # every proper window cuts a multiplet (Γ splits 1 + 3, X 2 + 2)
-    @test_throws ArgumentError maximal_kpoint_irreps(sm, setting; bands = 1:1)
-    @test_throws ArgumentError maximal_kpoint_irreps(sm, setting; bands = 1:2)
-    @test_throws ArgumentError maximal_kpoint_irreps(sm, setting; bands = 1:(n_bands(sm) + 1))
+    @test_throws ArgumentError bloch_irreps(sm, setting; bands = 1:1)
+    @test_throws ArgumentError bloch_irreps(sm, setting; bands = 1:2)
+    @test_throws ArgumentError bloch_irreps(sm, setting; bands = 1:(n_bands(sm) + 1))
 
     # spinful Bi2Se3: provisional labels from the induced elementary band representations
     prefix = joinpath(dataset"Bi2Se3_soc", "k6", "Bi2Se3")
@@ -103,14 +134,14 @@ end
     isym_bs = read_isym(prefix * ".isym")
     eig_bs = read_eig(prefix * ".ieig")
     Wannier.clean_littlegroup_reps!(isym_bs.littlegroup_reps, eig_bs)
-    from_isym = maximal_kpoint_irreps(isym_bs, eig_bs, bi2se3)
-    from_sm = maximal_kpoint_irreps(read_w90_ibz(prefix), bi2se3)
+    from_isym = bloch_irreps(isym_bs, eig_bs, bi2se3)
+    from_sm = bloch_irreps(read_w90_ibz(prefix), bi2se3)
     @test from_sm.spinful && from_sm.klabels == from_isym.klabels && from_sm.irreps == from_isym.irreps
     @test multiplets(from_sm) == multiplets(from_isym)
 end
 
-@testitem "maximal_kpoint_irreps: Si valence bands and trial orbitals" setup = [BandRepresentationSi] begin
-    bands = maximal_kpoint_irreps(isym, eigenvalues, setting)
+@testitem "bloch_irreps, induced_irreps: Si valence bands and trial orbitals" setup = [BandRepresentationSi] begin
+    bands = bloch_irreps(isym, eigenvalues, setting)
     @test bands.klabels == ["Γ", "X", "W", "L"]
     @test isempty(bands.missing_klabels)
     @test bands.time_reversal
@@ -127,7 +158,7 @@ end
 
     # the 16c target induces exactly the band content; 16d differs only at L
     # (L₃⁺ instead of L₃⁻), the 8a E target already at Γ
-    induced(target) = Dict(zip(bands.klabels, Dict.(maximal_kpoint_irreps(target_projections(target), setting).irreps)))
+    induced(target) = Dict(zip(bands.klabels, Dict.(induced_irreps(target_projections(target), setting).irreps)))
     @test induced("16c") == content
     d = induced("16d")
     @test all(d[k] == content[k] for k in ("Γ", "X", "W"))
@@ -135,11 +166,11 @@ end
     @test induced("8a")["Γ"] == Dict("Γ₃⁺" => 1, "Γ₃⁻" => 1)
 
     # a band window cutting the Γ₅⁺ triplet has no integer irrep content
-    @test_throws ArgumentError maximal_kpoint_irreps(isym, eigenvalues, setting; bands = 1:2)
+    @test_throws ArgumentError bloch_irreps(isym, eigenvalues, setting; bands = 1:2)
 end
 
 @testitem "decompose_band_representation + suggest_projections: Si" setup = [BandRepresentationSi] begin
-    bands = maximal_kpoint_irreps(isym, eigenvalues, setting)
+    bands = bloch_irreps(isym, eigenvalues, setting)
     combinations = decompose_band_representation(bands)
     @test length(combinations) == 1
     c = only(combinations)
@@ -191,7 +222,7 @@ end
 end
 
 @testitem "classify_band_topology: Si valence bands and synthetic contents" setup = [BandRepresentationSi] begin
-    bands = maximal_kpoint_irreps(isym, eigenvalues, setting)
+    bands = bloch_irreps(isym, eigenvalues, setting)
     topology = classify_band_topology(bands)
     @test topology.kind === :band_representation
     @test isempty(topology.missing_klabels)
@@ -214,7 +245,7 @@ end
 
 @testitem "decompose_band_representation: meshes missing maximal kpoints" setup = [BandRepresentationSi] begin
     odd = read_isym(joinpath(root, "k5", "16c", "Si2.isym"))
-    bands = maximal_kpoint_irreps(odd, read_eig(joinpath(root, "k5", "Si2.ieig")), setting)
+    bands = bloch_irreps(odd, read_eig(joinpath(root, "k5", "Si2.ieig")), setting)
     @test bands.klabels == ["Γ"]
     @test sort(bands.missing_klabels) == sort(["X", "W", "L"])
     @test_throws ArgumentError decompose_band_representation(bands)
@@ -233,7 +264,7 @@ end
     @test all(==("4a"), setting.atom_wyckoff)
     isym = read_isym(prefix * ".isym")
     eigenvalues = read_eig(prefix * ".ieig")
-    bands = maximal_kpoint_irreps(isym, eigenvalues, setting; bands = 1:16)
+    bands = bloch_irreps(isym, eigenvalues, setting; bands = 1:16)
     @test bands.klabels == ["Γ", "X", "R", "M"]
     c = only(decompose_band_representation(bands))
     # BCS names the complex pair of site symmetry 3 ¹E²E (Crystalline: E)
@@ -271,8 +302,8 @@ end
     @test setting.spacegroup_number == 129
     isym, eig = read_isym(prefix * ".isym"), read_eig(prefix * ".ieig")
     # band 80, the last of the file, is half of a multiplet at Γ
-    @test_throws ArgumentError maximal_kpoint_irreps(isym, eig, setting)
-    irreps = maximal_kpoint_irreps(isym, eig, setting; bands = 1:56)
+    @test_throws ArgumentError bloch_irreps(isym, eig, setting)
+    irreps = bloch_irreps(isym, eig, setting; bands = 1:56)
     @test irreps.spinful && irreps.klabels == ["Γ"]
     @test_throws ArgumentError decompose_band_representation(irreps)
 end
@@ -313,11 +344,11 @@ end
     win = read_win(prefix * ".win")
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     @test setting.spacegroup_number == 166
-    bands = maximal_kpoint_irreps(read_isym(prefix * ".isym"), read_eig(prefix * ".ieig"), setting)
+    bands = bloch_irreps(read_isym(prefix * ".isym"), read_eig(prefix * ".ieig"), setting)
     @test bands.spinful && bands.time_reversal && isempty(bands.missing_klabels)
     @test sort(bands.klabels) == sort(["Γ", "T", "L", "F"])
     # the Se p ⊗ ½ target differs from the bands at Γ only (the Fu–Kane parity pair)
-    target = maximal_kpoint_irreps(read_nnkp(prefix * ".nnkp").spinor_projections, setting)
+    target = induced_irreps(read_nnkp(prefix * ".nnkp").spinor_projections, setting)
     mismatches = irreps_mismatch(bands, target)
     @test [m.klabel for m in mismatches] == ["Γ"]
     @test only(mismatches) isa IrrepsMismatch && startswith(sprint(show, only(mismatches)), "Γ: ")
@@ -342,7 +373,7 @@ end
     win = read_win(load("frag_S_pz") * ".win")
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     @test setting.spacegroup_number == 164
-    irreps(target) = maximal_kpoint_irreps(read_isym(load(target) * ".isym"), read_eig(load(target) * ".ieig"), setting)
+    irreps(target) = bloch_irreps(read_isym(load(target) * ".isym"), read_eig(load(target) * ".ieig"), setting)
     differs(bands, target) = [m.klabel for m in irreps_mismatch(bands, target)]
     # the quartet: fragile, no non-negative decomposition; the S p_z pairs miss
     # it at Γ, A, M, L
@@ -353,11 +384,11 @@ end
     topology = classify_band_topology(quartet)
     @test topology.kind === :fragile
     @test topology.indicator_group == [2, 4] && all(iszero, topology.indicators)
-    S_pz = maximal_kpoint_irreps(read_nnkp(load("frag_S_pz") * ".nnkp").spinor_projections, setting)
+    S_pz = induced_irreps(read_nnkp(load("frag_S_pz") * ".nnkp").spinor_projections, setting)
     @test sort(differs(quartet, S_pz)) == sort(["Γ", "A", "M", "L"])
     # the 42-band block of Au d and S p: the atomic target matches everywhere
     block = irreps("comp_AuS_dp")
-    AuS = maximal_kpoint_irreps(read_nnkp(load("comp_AuS_dp") * ".nnkp").spinor_projections, setting)
+    AuS = induced_irreps(read_nnkp(load("comp_AuS_dp") * ".nnkp").spinor_projections, setting)
     @test isempty(differs(block, AuS))
     elementary = decompose_band_representation(block)
     @test !isempty(elementary)
@@ -389,7 +420,7 @@ end
         # the constraint group, not the crystal's, fixes the setting
         setting = standard_setting(c.lattice, c.atom_positions, labels; symops = isym.symops)
         eig = reduce(hcat, [model.eigenvalues[:, sc.kpoint_stars.ibz2fbz[i]] for i in 1:Wannier.n_kpoints(sc)])
-        irreps = maximal_kpoint_irreps(isym, eig, setting)
+        irreps = bloch_irreps(isym, eig, setting)
         # a 2D model: the kz = π maximal kpoints are not on the N×N×1 mesh
         combinations = @test_logs (:warn,) decompose_band_representation(irreps; allow_missing_kpoints = true)
         return setting.spacegroup_number, [string(c) for c in combinations]
@@ -491,7 +522,7 @@ end
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     isym = read_isym(prefix * ".isym")
     eigenvalues = read_eig(prefix * ".ieig")
-    bands = maximal_kpoint_irreps(isym, eigenvalues, setting; bands = 1:24)
+    bands = bloch_irreps(isym, eigenvalues, setting; bands = 1:24)
     c = only(decompose_band_representation(bands))
     @test sprint(show, c) == "2×(4a|A₁) + 2×(4a|¹E²E) [24 bands]"
 
@@ -550,7 +581,7 @@ end
     prefix = dataset"Ge4Ru4/Ge4Ru4"
     win = read_win(prefix * ".win")
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
-    bands = maximal_kpoint_irreps(read_isym(prefix * ".isym"), read_eig(prefix * ".ieig"), setting; bands = 1:24)
+    bands = bloch_irreps(read_isym(prefix * ".isym"), read_eig(prefix * ".ieig"), setting; bands = 1:24)
     c = only(decompose_band_representation(bands))
     message(orbitals) =
     try

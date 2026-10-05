@@ -55,7 +55,7 @@ end
 
 @testitem "SrVO3: irreps, decompositions and projections" setup = [SrVO3Data] begin
     for mesh in (4, 6)
-        t2g = maximal_kpoint_irreps(build(mesh, "t2g"), setting)
+        t2g = bloch_irreps(build(mesh, "t2g"), setting)
         @test isempty(t2g.missing_klabels) && Set(t2g.klabels) == Set(["Γ", "X", "M", "R"])
         for (k, irreps) in zip(t2g.klabels, t2g.irreps)
             @test irrep_string(irreps) == reference_irreps(mesh, "bands_t2g", k)
@@ -72,17 +72,17 @@ end
         # O 2p (9 bands) and O 2p + t2g (12 bands) of the dp window; 14 cut a triplet at R
         dp_isym, dp_eig = read_isym(prefix(mesh, "dp") * ".isym"), read_eig(prefix(mesh, "dp") * ".ieig")
         for (group, n) in (("bands_O2p", 9), ("bands_O2p+t2g", 12))
-            r = maximal_kpoint_irreps(dp_isym, dp_eig, setting; bands = 1:n)
+            r = bloch_irreps(dp_isym, dp_eig, setting; bands = 1:n)
             for (k, irreps) in zip(r.klabels, r.irreps)
                 @test irrep_string(irreps) == reference_irreps(mesh, group, k)
             end
             @test [join(string.(c.terms), " + ") for c in decompose_band_representation(r)] == reference_combinations(mesh, group)
         end
-        @test_throws ArgumentError maximal_kpoint_irreps(dp_isym, dp_eig, setting; bands = 1:14)
+        @test_throws ArgumentError bloch_irreps(dp_isym, dp_eig, setting; bands = 1:14)
 
         # the targets induce exactly the reference irreps, without a mesh
         for target in ("t2g", "dp")
-            r = maximal_kpoint_irreps(read_nnkp(prefix(mesh, target) * ".nnkp").projections, setting)
+            r = induced_irreps(read_nnkp(prefix(mesh, target) * ".nnkp").projections, setting)
             for (k, irreps) in zip(r.klabels, r.irreps)
                 @test irrep_string(irreps) == reference_irreps(mesh, "target_$target", k)
             end
@@ -95,7 +95,7 @@ end
         zero(setting.origin_shift), setting.lattice, setting.atom_positions, setting.atom_labels,
         ["1a", "1b", "3d", "3d", "3d"], setting.symprec,
     )
-    r = maximal_kpoint_irreps(build(4, "t2g"), v_origin)
+    r = bloch_irreps(build(4, "t2g"), v_origin)
     @test string.(only(decompose_band_representation(r)).terms) == ["(1a|T₂g)"]
     @test irrep_string(r.irreps[findfirst(==("Γ"), r.klabels)]) == "Γ₅⁺"
     @test irrep_string(r.irreps[findfirst(==("R"), r.klabels)]) == "R₅⁺"
@@ -152,7 +152,7 @@ end
     labels = kpath_irreps(tb, setting, kpath)
     @test isempty(labels.violations)
     @test maximum(labels.residuals) < 1.0e-10
-    bands = maximal_kpoint_irreps(sm, setting)
+    bands = bloch_irreps(sm, setting)
     for (k, multiplets) in zip(bands.klabels, bands.multiplets)
         ik = findfirst(==(k), labels.klabels)
         @test [m.irreps for m in labels.multiplets[ik]] == [m.irreps for m in multiplets]

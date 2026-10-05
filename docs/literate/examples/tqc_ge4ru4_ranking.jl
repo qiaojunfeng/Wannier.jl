@@ -69,7 +69,7 @@ end
 irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
 irreps_reference = read_table(joinpath(reference_dir, "irreps.csv"))
 isym(mesh) = read_isym(joinpath(root, "k$mesh", "s_pperp", "Ge4Ru4.isym"))
-band_irreps(mesh) = maximal_kpoint_irreps(build(mesh, "s_pperp"), setting)
+band_irreps(mesh) = bloch_irreps(build(mesh, "s_pperp"), setting)
 for mesh in (4, 6)
     r = band_irreps(mesh)
     for (klabel, irreps) in zip(r.klabels, r.irreps)

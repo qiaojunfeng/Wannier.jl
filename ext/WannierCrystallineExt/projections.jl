@@ -389,7 +389,7 @@ end
 
 # the orbitals must induce exactly the combination at every maximal kpoint
 function _check_induced(projections, setting, combination, expected)
-    induced = Wannier.maximal_kpoint_irreps(projections, setting; time_reversal = combination.time_reversal)
+    induced = Wannier.induced_irreps(projections, setting; time_reversal = combination.time_reversal)
     for (klabel, irreps) in zip(induced.klabels, induced.irreps)
         Dict(irreps) == expected[klabel] || error(
             "the suggested orbitals induce $(Wannier._irrep_string(irreps)) at $klabel, the combination " *

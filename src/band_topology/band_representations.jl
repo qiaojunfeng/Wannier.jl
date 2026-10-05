@@ -1,7 +1,7 @@
 export StandardSetting, IrrepMultiplet, MaximalKpointIrreps, IrrepsMismatch
 export BandRepresentationTerm, BandRepresentationCombination, BandTopology
 export SiteIrrepTerm, SiteOrbitalDecomposition
-export standard_setting, wyckoff_position, maximal_kpoint_irreps, decompose_band_representation, classify_band_topology
+export standard_setting, wyckoff_position, bloch_irreps, induced_irreps, decompose_band_representation, classify_band_topology
 export decompose_site_orbitals, suggest_projections, projection_options, irreps_mismatch
 
 # -----------------------------------------------------------------------------
@@ -114,7 +114,7 @@ kpoints of the space group, in the BCS labels of the standard setting
 `setting` (spinless), or in provisional labels `"Γ[2a]"` (spinful: kpoint,
 irrep dimension, and a letter in order of first appearance in the
 elementary band representations; not BCS labels). Returned by
-[`maximal_kpoint_irreps`](@ref) and decomposed by
+[`bloch_irreps`](@ref) and [`induced_irreps`](@ref) and decomposed by
 [`decompose_band_representation`](@ref).
 
 # Fields
@@ -219,9 +219,8 @@ Base.show(io::IO, m::IrrepsMismatch) =
     irreps_mismatch(a::MaximalKpointIrreps, b::MaximalKpointIrreps) -> Vector{IrrepsMismatch}
 
 The maximal kpoints where `a` and `b` carry different irreps, e.g. the
-Bloch bands (`maximal_kpoint_irreps(sm, setting)`) against the band
-representation induced by trial orbitals
-(`maximal_kpoint_irreps(projections, setting)`). Empty when they agree at
+Bloch bands ([`bloch_irreps`](@ref)) against the band representation
+induced by the target orbitals ([`induced_irreps`](@ref)). Empty when they agree at
 every maximal kpoint both contain; a kpoint missing from either (see
 `missing_klabels`) is not compared.
 
@@ -494,32 +493,26 @@ Requires `using Crystalline, Spglib` (package extension).
 function wyckoff_position end
 
 """
-    maximal_kpoint_irreps(isym, eigenvalues_ibz, setting; bands = 1:isym.n_bands,
-                          atol_degeneracy = 1e-4) -> MaximalKpointIrreps
-    maximal_kpoint_irreps(sm::SymmetricModel, setting; bands = 1:n_bands(sm),
-                          atol_degeneracy = 1e-4) -> MaximalKpointIrreps
-    maximal_kpoint_irreps(projections, setting; time_reversal = true) -> MaximalKpointIrreps
+    bloch_irreps(isym, eigenvalues_ibz, setting; bands = 1:isym.n_bands,
+                 atol_degeneracy = 1e-4) -> MaximalKpointIrreps
+    bloch_irreps(sm::SymmetricModel, setting; bands = 1:n_bands(sm),
+                 atol_degeneracy = 1e-4) -> MaximalKpointIrreps
 
-Irrep content at the maximal kpoints of the space group of `setting`
-([`standard_setting`](@ref)): BCS labels for spinless data, provisional
-labels for spinful data (see below).
+Irrep content of the Bloch bands `bands` at the maximal kpoints of the space
+group of `setting` ([`standard_setting`](@ref)), multiplet by multiplet: BCS
+labels for spinless data, provisional labels for spinful data (see
+[`induced_irreps`](@ref) for the other side of the comparison, and below).
 
-The first form labels the Bloch bands `bands` from the little-group
-representation matrices of a `.isym` file (`read_isym`) and the IBZ
-eigenvalues (`read_eig` of the `.ieig`), multiplet by multiplet. Time
-reversal is taken from the `.isym` operations. The mesh must contain the
-maximal kpoints to label them; those it misses are listed in
-`missing_klabels`.
-
-The second form labels the bands of a [`SymmetricModel`](@ref) from the same
-data as kept by its constraint: the little-group matrices of its `.isym`, as
-cleaned by [`read_w90_ibz`](@ref) with the eigenvalues (no
+The first form reads the little-group representation matrices of a `.isym`
+file (`read_isym`) and the IBZ eigenvalues (`read_eig` of the `.ieig`). The
+second form takes the same data from a [`SymmetricModel`](@ref), as kept by
+its constraint: the little-group matrices of its `.isym`, cleaned by
+[`read_w90_ibz`](@ref) with the eigenvalues (no
 [`clean_littlegroup_reps!`](@ref) call is needed), and its IBZ eigenvalues.
-
-The third form gives the band representation induced by the trial orbitals
-`projections`, which needs no mesh: `HydrogenOrbital`s (spinless, e.g. the
-`.nnkp` `projections`) or `SpinorHydrogenOrbital`s (spinful, e.g. the
-`spinor_projections`).
+These are the bands of the model, not its target Wannier functions, whose
+irreps [`induced_irreps`](@ref) gives. Time reversal is taken from the
+operations. The mesh must contain the maximal kpoints to label them; those
+it misses are listed in `missing_klabels`.
 
 Spinless characters are compared in the convention of the `.isym` file (the
 physical action ``ĝ ψ(r) = ψ(ĝ^{-1} r)``) with the BCS irreps of
@@ -535,7 +528,7 @@ matrices; pw2wannier90 writes find_u(R)). Labels such as `"Γ[2a]"` give the
 kpoint, the dimension and a letter in order of first appearance; a pair of
 complex-conjugate irreps at a time-reversal-invariant kpoint is one corep,
 labeled `"Γ[1a]Γ[1b]"`. The labels are provisional (not BCS names) but
-consistent among bands, trial orbitals and
+consistent among Bloch bands, induced representations and
 [`decompose_band_representation`](@ref) of one `setting`: all are evaluated
 at one canonical member of each star, with the operations of the setting.
 
@@ -546,7 +539,30 @@ groups are not supported.
 
 Requires `using Crystalline, Spglib` (package extension).
 """
-function maximal_kpoint_irreps end
+function bloch_irreps end
+
+"""
+    induced_irreps(projections, setting; time_reversal = true) -> MaximalKpointIrreps
+    induced_irreps(symmetry::WannierSymmetry, setting) -> MaximalKpointIrreps
+    induced_irreps(sm::SymmetricModel, setting) -> MaximalKpointIrreps
+
+Irrep content at the maximal kpoints of the space group of `setting`
+([`standard_setting`](@ref)) of the band representation induced by a set of
+orbitals; it needs no mesh. Labels as in [`bloch_irreps`](@ref), against
+which [`irreps_mismatch`](@ref) compares it.
+
+The first form takes trial orbitals: `HydrogenOrbital`s (spinless, e.g. the
+`.nnkp` `projections`) or `SpinorHydrogenOrbital`s (spinful, e.g. the
+`spinor_projections`). The second form takes the orbital representation
+and the centers of a [`WannierSymmetry`](@ref), with time reversal from its
+operations; the third, the target of a [`SymmetricModel`](@ref), the
+representation its constraint enforces on the Wannier functions,
+`sm.constraint.wannier_symmetry` (for its bands, see
+[`bloch_irreps`](@ref)).
+
+Requires `using Crystalline, Spglib` (package extension).
+"""
+function induced_irreps end
 
 """
     decompose_band_representation(irreps::MaximalKpointIrreps; basis = :elementary,

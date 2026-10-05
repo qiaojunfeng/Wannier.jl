@@ -17,7 +17,7 @@
     win = read_win(joinpath(root, "k4", "s_pperp", "Ge4Ru4.win"))
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     isym(mesh) = read_isym(joinpath(root, "k$mesh", "s_pperp", "Ge4Ru4.isym"))
-    band_irreps(mesh) = maximal_kpoint_irreps(isym(mesh), read_eig(joinpath(root, "k$mesh", "Ge4Ru4.ieig")), setting)
+    band_irreps(mesh) = bloch_irreps(isym(mesh), read_eig(joinpath(root, "k$mesh", "Ge4Ru4.ieig")), setting)
     irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
     # an orbital set by species, e.g. "Ge s,pz,px,py + Ru dx2-y2,dxy"
     const HARMONICS = (("s",), ("pz", "px", "py"), ("dz2", "dxz", "dyz", "dx2-y2", "dxy"))
@@ -66,7 +66,7 @@ end
         combination = only(decompose_band_representation(bands))
         @test join(string.(combination.terms), " + ") == only(decomposition.combination[decomposition.mesh .== mesh])
         for target in targets
-            r = maximal_kpoint_irreps(read_nnkp(joinpath(root, "k$mesh", target, "Ge4Ru4.nnkp")).projections, setting)
+            r = induced_irreps(read_nnkp(joinpath(root, "k$mesh", target, "Ge4Ru4.nnkp")).projections, setting)
             @test r.irreps == bands.irreps
         end
     end

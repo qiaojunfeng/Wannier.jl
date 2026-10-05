@@ -18,7 +18,7 @@
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     # BCS label of the kpoint locus, with its free parameters off the special points: Σ(0.75)
     klabel(k) = string(kpoint_locus(setting, k))
-    valence(mesh) = maximal_kpoint_irreps(
+    valence(mesh) = bloch_irreps(
         read_isym(joinpath(root, "k$mesh", "4c", "GaAs.isym")), read_eig(joinpath(root, "k$mesh", "GaAs.ieig")), setting
     )
     irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
@@ -75,10 +75,12 @@ end
         end
         # trial orbitals give every maximal kpoint, W included
         for target in ("4c", "4a", "4b", "4d", "4a_s_4c_p", "4d_s_4c_p")
-            r = maximal_kpoint_irreps(read_nnkp(joinpath(root, "k$mesh", target, "GaAs.nnkp")).projections, setting)
+            r = induced_irreps(read_nnkp(joinpath(root, "k$mesh", target, "GaAs.nnkp")).projections, setting)
             for (k, irreps) in zip(r.klabels, r.irreps)
                 @test irrep_string(irreps) == reference(mesh, target, k)
             end
+            # the constraint's own target induces the same, sp3 sets and mixed s + p alike
+            @test induced_irreps(build(mesh, target), setting).irreps == r.irreps
         end
     end
     # 4^3: the four sp3 sets; 6^3 misses W and adds the four mixed solutions
@@ -182,7 +184,7 @@ end
     end
     # s orbitals on these 16e points induce the valence irreps and pass the pointwise test
     orbitals = [WannierIO.HydrogenOrbital(; center = x, n = 1, l = 0, m = 1, α = 1.0, zaxis = [0.0, 0.0, 1.0], xaxis = [1.0, 0.0, 0.0]) for x in centers]
-    @test maximal_kpoint_irreps(orbitals, setting).irreps == valence(4).irreps
+    @test induced_irreps(orbitals, setting).irreps == valence(4).irreps
     isym = read_isym(joinpath(root, "k4", "4c", "GaAs.isym"))
     @test isfeasible(feasibility_report(model.kneighbors, isym, orbitals, lattice))
 end

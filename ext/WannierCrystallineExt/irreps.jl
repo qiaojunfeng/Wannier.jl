@@ -114,12 +114,12 @@ end
 _bands_at(E::AbstractMatrix, iki) = view(E, :, iki)
 _bands_at(E::AbstractVector, iki) = E[iki]
 
-function Wannier.maximal_kpoint_irreps(
+function Wannier.bloch_irreps(
         isym::WannierIO.Isym, eigenvalues_ibz, setting::StandardSetting; kwargs...,
     )
     ikig2rep = Wannier.tabulate_littlegroup_reps(isym)
     dmat(iki, ih) = (rep = ikig2rep[iki][ih]; isnothing(rep) ? nothing : rep.d)
-    return _band_irreps(
+    return _bloch_irreps(
         isym.symops, isym.spinors, isym.kpoints_ibz, isym.n_bands, dmat, eigenvalues_ibz, setting; kwargs...
     )
 end
@@ -128,11 +128,11 @@ end
 # cleaned by `read_w90_ibz`; its IBZ kpoints may differ from the `.isym` ones by
 # a reciprocal lattice vector, which no phase below sees (all are e^{-2πi k·R}
 # with integer R)
-function Wannier.maximal_kpoint_irreps(sm::Wannier.SymmetricModel, setting::StandardSetting; kwargs...)
+function Wannier.bloch_irreps(sm::Wannier.SymmetricModel, setting::StandardSetting; kwargs...)
     symmetry, projector = sm.constraint.wannier_symmetry, sm.constraint.projector
     ih2d = [Dict(zip(ihs, ds)) for (ihs, ds) in zip(projector.littlegroup_ops, projector.littlegroup_d)]
     dmat(iki, ih) = get(ih2d[iki], ih, nothing)
-    return _band_irreps(
+    return _bloch_irreps(
         symmetry.symops, symmetry.spinors, Wannier.kpoints(sm), Wannier.n_bands(sm), dmat, sm.eigenvalues, setting;
         kwargs...,
     )
@@ -141,7 +141,7 @@ end
 # Irreps of the Bloch bands from their little-group matrices: `dmat(iki, ih)`
 # is d(ĥ, k) of operation `ih` of `symops` at IBZ kpoint `iki`, or `nothing`
 # when ĥ is not in its little group.
-function _band_irreps(
+function _bloch_irreps(
         all_symops, spinors, kpoints_ibz, n_bands, dmat, eigenvalues_ibz, setting;
         bands::AbstractUnitRange = 1:n_bands, atol_degeneracy::Real = 1.0e-4,
     )
@@ -162,13 +162,7 @@ function _band_irreps(
         symops = _setting_symops(setting)
         ops = _operations(symops, setting.lattice)
         ebrs = _elementary_representations(setting, ops, true, time_reversal)
-        to_isym = map(ops) do o
-            ig = unitary[findfirst(i -> all_symops[i].W == o.W && _isint(all_symops[i].v - o.v), unitary)]
-            u = SMatrix{2, 2, ComplexF64, 4}(all_symops[ig].u)
-            σ = real(tr(u * o.S')) / 2
-            isapprox(abs(σ), 1; atol = 1.0e-6) || error("the .isym SU(2) matrix is not ± find_u(R)")
-            (ig, round(Int, σ), round.(all_symops[ig].v - o.v))
-        end
+        to_isym = _to_isym(ops, all_symops)
     end
 
     klabels, kpoints, indices = String[], Wannier.Vec3{Float64}[], Int[]
@@ -237,6 +231,20 @@ function _band_irreps(
     )
 end
 
+# per canonical operation `o` of the setting, the `.isym` operation `ig` with
+# ĝ_isym = σ t_R ĝ_set, as `(ig, σ, R)`: a representation at k carries over as
+# D_set(ĝ) = σ e^{2πi k·R} D_isym(ĝ)
+function _to_isym(ops, all_symops)
+    unitary = [ih for ih in eachindex(all_symops) if !all_symops[ih].time_reversal]
+    return map(ops) do o
+        ig = unitary[findfirst(i -> all_symops[i].W == o.W && _isint(all_symops[i].v - o.v), unitary)]
+        u = SMatrix{2, 2, ComplexF64, 4}(all_symops[ig].u)
+        σ = real(tr(u * o.S')) / 2
+        isapprox(abs(σ), 1; atol = 1.0e-6) || error("the .isym SU(2) matrix is not ± find_u(R)")
+        (ig, round(Int, σ), round.(all_symops[ig].v - o.v))
+    end
+end
+
 """The operations of `sg` in the input setting as `WannierIO.SymOp`s."""
 function _symops(sg, P, p)
     ops = _user_operations(sg, P, p)
@@ -262,7 +270,7 @@ function _orbital_character(D, op, centers, k)
     return χ
 end
 
-function Wannier.maximal_kpoint_irreps(
+function Wannier.induced_irreps(
         projections::AbstractVector{HydrogenOrbital}, setting::StandardSetting;
         time_reversal::Bool = true,
     )
@@ -293,7 +301,7 @@ end
 
 # spinor trial orbitals: induced characters against the numerically induced
 # elementary band representations, with the SU(2) sign choice pw2wannier90 makes
-function Wannier.maximal_kpoint_irreps(
+function Wannier.induced_irreps(
         projections::AbstractVector{SpinorHydrogenOrbital}, setting::StandardSetting;
         time_reversal::Bool = true,
     )
@@ -318,3 +326,56 @@ function Wannier.maximal_kpoint_irreps(
         Vector{IrrepMultiplet}[], String[], symops,
     )
 end
+
+# the target of a constraint: its orbital representation D̃ and centers, in
+# the operations of its `.isym` (time reversal from them), carried to the
+# canonical operations of the setting for spinors as in `_bloch_irreps`
+function Wannier.induced_irreps(symmetry::Wannier.WannierSymmetry, setting::StandardSetting)
+    P, p = M3(setting.transformation), V3(setting.origin_shift)
+    sg = _spacegroup(setting.spacegroup_number)
+    all_symops = symmetry.symops
+    time_reversal = _time_reversal(all_symops)
+    _check_symops(sg, P, p, all_symops)
+    unitary = [ih for ih in eachindex(all_symops) if !all_symops[ih].time_reversal]
+    centers = [V3(c) for c in symmetry.centers]
+    χisym(ih, k) = _orbital_character(symmetry.orbital_reps[ih].D, all_symops[ih], centers, k)
+    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
+    if symmetry.spinors
+        symops = _setting_symops(setting)
+        ops = _operations(symops, setting.lattice)
+        ebrs = _elementary_representations(setting, ops, true, time_reversal)
+        to_isym = _to_isym(ops, all_symops)
+    else
+        symops = all_symops[unitary]
+    end
+    klabels, kpoints, irreps = String[], Wannier.Vec3{Float64}[], Vector{Pair{String, Int}}[]
+    for lgirs in Crystalline.irreps(first(brs).n)
+        lg = group(first(lgirs))
+        k = transpose(P) * V3(Crystalline.position(lg)())
+        context = "orbitals at $(klabel(lg))"
+        content = if symmetry.spinors
+            hs = _littlegroup(ops, k)
+            basis, labels = _irreducible_basis(ebrs, ops, hs, true, k, klabel(lg); time_reversal)
+            χ = [(x = to_isym[c]; x[2] * cispi(2 * dot(k, x[3])) * χisym(x[1], k)) for c in hs]
+            _basis_multiplicities(basis, labels, χ, context)
+        else
+            hs = [ih for ih in unitary if _isint(all_symops[ih].Wk * k - k)]
+            length(hs) == length(operations(lg)) || error(
+                "little group of $(klabel(lg)) has $(length(hs)) operations in the input setting, expected $(length(operations(lg)))"
+            )
+            ops = [(M3(all_symops[ih].W), V3(all_symops[ih].v)) for ih in hs]
+            bcs = _bcs_characters(lgirs, (M3(I), zero(V3)), P, p, ops)
+            _multiplicities(conj.(bcs), [χisym(ih, k) for ih in hs], lgirs, context)
+        end
+        push!(klabels, klabel(lg))
+        push!(kpoints, k)
+        push!(irreps, content)
+    end
+    return MaximalKpointIrreps(
+        setting, time_reversal, symmetry.spinors, Wannier.n_wannier(symmetry), klabels, kpoints, Int[], irreps,
+        Vector{IrrepMultiplet}[], String[], symops,
+    )
+end
+
+Wannier.induced_irreps(sm::Wannier.SymmetricModel, setting::StandardSetting) =
+    Wannier.induced_irreps(sm.constraint.wannier_symmetry, setting)

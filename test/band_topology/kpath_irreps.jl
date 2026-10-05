@@ -12,7 +12,7 @@
     tb = TightBindingModel(sm, U_ibz; centers = :target)
     win = read_win(joinpath(root, "k8", "16c", "Si2.win"))
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
-    dft = maximal_kpoint_irreps(sm, setting)
+    dft = bloch_irreps(sm, setting)
     # BCS corners (conventional reciprocal basis) in the user's basis, k_user = Pᵀ k_std
     corners = [transpose(setting.transformation) * k for k in ([0, 0, 0], [0, 1, 0], [0.5, 1, 0], [0.5, 0.5, 0.5], [0, 0, 0], [0.75, 0.75, 0])]
     kpath = KPath(
@@ -107,7 +107,7 @@ end
     # 40 Wannier functions from 80 bands: only the frozen bands (1:27 or 1:28)
     # are those of DFT; bands 1:24 end on a gap at every maximal kpoint
     @test all(k -> all(sm.frozen_states[1:27, k]), axes(sm.frozen_states, 2))
-    dft = maximal_kpoint_irreps(sm, setting; bands = 1:24)
+    dft = bloch_irreps(sm, setting; bands = 1:24)
     @test dft.klabels == ["Γ", "X", "R", "M"]
     r = kpath_irreps(tb, setting, dft.kpoints; bands = 1:24)
     @test r.klabels == dft.klabels
