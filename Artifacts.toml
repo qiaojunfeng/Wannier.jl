@@ -7,11 +7,11 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/BN.tar.gz"
 
 [Bi2Se3_soc]
-git-tree-sha1 = "a610a364a536bccbfc60e3e313a0cd3b66b82b61"
+git-tree-sha1 = "cdb4d7df4ccf9edadbfe25ab7e0bd1f9b91f2453"
 lazy = true
 
     [[Bi2Se3_soc.download]]
-    sha256 = "5c84c3311c42a07354c080126ce1a13dfaa345071a211d2c23c64efc094853ff"
+    sha256 = "191ca438de0cdc32e9022a63ca903d3cae29ac3205c5fc8614a39a3c84c703fb"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/Bi2Se3_soc.tar.gz"
 
 [CrI3]
@@ -23,11 +23,11 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/CrI3.tar.gz"
 
 [CsAu3S2_soc]
-git-tree-sha1 = "4ee8a73354340edc3d38a8515ec1d88f2623c253"
+git-tree-sha1 = "e20c3029bdcdb9e208d6907cfaeeb84f27528d70"
 lazy = true
 
     [[CsAu3S2_soc.download]]
-    sha256 = "3be4ba3dcc94ade804406e2cec92acca8549447f01bbfc204db31dad414ad650"
+    sha256 = "b3e61fe58765347eb6b2cf4528f9ca2cf1efd4ad77d74ea81634ccbe13d50ae8"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/CsAu3S2_soc.tar.gz"
 
 [Cu]
@@ -103,11 +103,11 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/GaAs_coarse.tar.gz"
 
 [GaAs_wyckoff]
-git-tree-sha1 = "e9a93f06f4d48eb8e87088ae11b02a521b4a5762"
+git-tree-sha1 = "b9aef2a30066c8eb61ca20d879202bd42835ec06"
 lazy = true
 
     [[GaAs_wyckoff.download]]
-    sha256 = "5f21dd462d77451256fd642378b7b81eea2369827542e60f08743ac9412c9fb7"
+    sha256 = "ca82cc137ae99e027919ee7ee7fc1e912744f9a555d4a7d97c223b5e2f2f89a1"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/GaAs_wyckoff.tar.gz"
 
 [Ge4Ru4]
@@ -119,19 +119,19 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/Ge4Ru4.tar.gz"
 
 [Ge4Ru4_bandrep]
-git-tree-sha1 = "c16931fe8b7e80af4c1061e4bda2e9567411564a"
+git-tree-sha1 = "e7795f8871fabf953d3455e22cee0b4ef474127e"
 lazy = true
 
     [[Ge4Ru4_bandrep.download]]
-    sha256 = "1828c7b43fdec925af5f1f72d5b7c7e5bdf17a0fa27f387e1d051ccfc4dcca1c"
+    sha256 = "ef03e17368009366f317fad03c41138386c96619a7763c96e5c64197c70435f0"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/Ge4Ru4_bandrep.tar.gz"
 
 [KaneMele_model]
-git-tree-sha1 = "3b78bd5e820a44574e2c8e7e7df96623a0b0d562"
+git-tree-sha1 = "a15ce195b6bf7f8984e64a061b6d261bcf920ea9"
 lazy = true
 
     [[KaneMele_model.download]]
-    sha256 = "98fb5c8081db71698945ad27066f4c7b7b4849048adc430f8a81aaf4ef97cc2c"
+    sha256 = "523416a9442953fa009f416cb5877ac89c81abbd67162c5ac7b9ff3fa20d2de2"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/KaneMele_model.tar.gz"
 
 [MoS2]
@@ -191,11 +191,11 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/Si2_valence_coarse.tar.gz"
 
 [Si2_wyckoff]
-git-tree-sha1 = "acd499352b07c553594469bdc9aa5a7ee439ee86"
+git-tree-sha1 = "a93017ebdebf3500b393a706ac6c1c433abab267"
 lazy = true
 
     [[Si2_wyckoff.download]]
-    sha256 = "2c514886597ada3c1817f4b896a74025aa4d728e97c1eea7be9a1b3c421bb139"
+    sha256 = "403615619b329a26160682fb02faf8e4472a3318a554fa43467256e2062723f9"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/Si2_wyckoff.tar.gz"
 
 [SnSe2]
@@ -207,11 +207,11 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/SnSe2.tar.gz"
 
 [SrVO3]
-git-tree-sha1 = "68b8413f9cbed85aea2726fb5e0cc530713c15bb"
+git-tree-sha1 = "dc11fbca749afb4d05ed4ffdb1fd4072c77bf5ff"
 lazy = true
 
     [[SrVO3.download]]
-    sha256 = "2e70a8feff0bf87d25a2acf8279b613ae73ed2ace548e365019ddedaab09a60b"
+    sha256 = "0e59e19d1bf3eea961fdf2f850c53e96540788faefb1db55adde077256d991c6"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/SrVO3.tar.gz"
 
 [TiO2]
