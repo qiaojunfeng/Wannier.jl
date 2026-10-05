@@ -153,3 +153,22 @@ end
     @test Wannier.covariance_residual(Wannier.project_covariant(Ai, sc_raw), sc_raw) > 1.0e-6
     @test Wannier.covariance_residual(Wannier.project_covariant(Ai, sc), sc) < 1.0e-7
 end
+
+@testitem "tabulate_littlegroup_reps" begin
+    using WannierIO, Wannier.Datasets
+    isym = read_isym(dataset"Si2_hse/Si2.isym")
+    ikig2rep = tabulate_littlegroup_reps(isym)
+
+    @test size(ikig2rep) == (isym.nkpts_ibz,)
+    @test all(length(row) == isym.n_symops for row in ikig2rep)
+    @test ikig2rep[1][1] === isym.littlegroup_reps[1]
+    @test ikig2rep[29][82] === isym.littlegroup_reps[end]
+    @test count(!isnothing, Iterators.flatten(ikig2rep)) == length(isym.littlegroup_reps)
+    @test all(rep -> ikig2rep[rep.ik_ibz][rep.ig] === rep, isym.littlegroup_reps)
+    # the vector form infers the sizes from the largest indices present
+    @test tabulate_littlegroup_reps(isym.littlegroup_reps) == ikig2rep
+
+    rep = isym.littlegroup_reps[1]
+    @test_throws ArgumentError tabulate_littlegroup_reps([rep, rep])
+    @test_throws ArgumentError tabulate_littlegroup_reps([rep]; n_symops = 0)
+end

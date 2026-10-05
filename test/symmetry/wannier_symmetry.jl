@@ -101,3 +101,39 @@ end
     @test isapprox(center_covariance_residual(shifted, ws, lattice), res; atol = 1.0e-12, nans = true)
     @test_throws DimensionMismatch center_covariance_residual(centers_sawf[1:1], ws, lattice)
 end
+
+@testitem "centroid_covariance_residual" begin
+    using Wannier.AnalyticModels
+    using LinearAlgebra
+
+    # Kane-Mele on one sublattice under C3v × Θ (hexagonal cell): the two spin
+    # functions share a site, so the sector has one centroid; the mixing sectors
+    # of a DFT basis are tested on Ge4Ru4 (test/integration/ge4ru4.jl)
+    sm = SymmetricModel(KaneMele(; sublattice_potential = 0.5), 12; target = :B, group = :p3m1)
+    model = Wannier.Model(sm)
+    ws = sm.constraint.wannier_symmetry
+    U = reconstruct_gauges(
+        solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)).solution,
+        sm.constraint,
+    )
+    @test symmetry_sectors(ws) == [[1, 2]]
+    ε = centroid_covariance_residual(U, model, ws)
+    @test length(ε) == 1 && ε[1] < 1.0e-8
+
+    # translating one function by a lattice vector, an exact gauge change on the
+    # mesh, moves the centroid by half of it, which C3 does not map onto itself
+    A = real_lattice(model)
+    kpoints = model.kneighbors.kpoints
+    U_shifted = copy(U)
+    for (ik, k) in enumerate(kpoints)
+        U_shifted[:, 1, ik] .*= cispi(2 * k[1])
+    end
+    @test only(centroid_covariance_residual(U_shifted, model, ws)) > 0.5 * norm(A[:, 1])
+
+    # for a single function the centroid is its Marzari-Vanderbilt center
+    r = center(model, U)
+    τ = A * ws.centers[1]
+    @test Wannier._centroid_displacement(U, model, τ, [1]) + τ ≈ r[1] atol = 1.0e-10
+
+    @test_throws DimensionMismatch centroid_covariance_residual(U[:, :, 1:2], model, ws)
+end

@@ -1,7 +1,7 @@
 using LinearAlgebra
 using WannierIO: SymOp, OrbitalRep, LittleGroupRep
 
-export clean_littlegroup_reps!, map_fbz_to_ibz
+export clean_littlegroup_reps!, tabulate_littlegroup_reps, map_fbz_to_ibz
 
 # All symmetry operations are in the standard (ITA) Seitz convention as
 # returned by `WannierIO.read_isym` (see `WannierIO.standardize`):
@@ -110,6 +110,52 @@ function clean_littlegroup_reps!(
         LittleGroupRep(rep.ik_ibz, rep.ig, d)
     end
 end
+
+"""
+    tabulate_littlegroup_reps(isym)
+    tabulate_littlegroup_reps(littlegroup_reps; nkpts_ibz, n_symops)
+
+Tabulate the sparse little-group representations by IBZ kpoint and operation:
+entry `[ik_ibz][ig]` is the `WannierIO.LittleGroupRep` holding ``d(ĥ, k)`` of
+operation `symops[ig]` at IBZ kpoint `ik_ibz`, or `nothing` when that
+operation is not in the little group of the kpoint.
+
+The first form takes the sizes from the `WannierIO.Isym` of `read_isym`. The
+second takes the vector alone; `nkpts_ibz` and `n_symops` default to the
+largest indices present, which undercounts when the trailing kpoints or
+operations have no entry.
+
+# Example
+```julia
+isym = read_isym("si.isym")
+ikig2rep = tabulate_littlegroup_reps(isym)
+d = ikig2rep[1][2].d   # d(ĥ, k) of operation 2 at the first IBZ kpoint
+```
+"""
+function tabulate_littlegroup_reps(
+        littlegroup_reps::AbstractVector{<:LittleGroupRep};
+        nkpts_ibz::Union{Integer, Nothing} = nothing,
+        n_symops::Union{Integer, Nothing} = nothing,
+    )
+    if isnothing(nkpts_ibz)
+        nkpts_ibz = maximum(rep.ik_ibz for rep in littlegroup_reps)
+    end
+    if isnothing(n_symops)
+        n_symops = maximum(rep.ig for rep in littlegroup_reps)
+    end
+    ikig2rep = [Vector{Union{LittleGroupRep, Nothing}}(nothing, n_symops) for _ in 1:nkpts_ibz]
+    for rep in littlegroup_reps
+        (0 < rep.ik_ibz <= nkpts_ibz) || throw(ArgumentError("ik_ibz = $(rep.ik_ibz) out of range 1:$nkpts_ibz"))
+        (0 < rep.ig <= n_symops) || throw(ArgumentError("ig = $(rep.ig) out of range 1:$n_symops"))
+        isnothing(ikig2rep[rep.ik_ibz][rep.ig]) ||
+            throw(ArgumentError("duplicate representation at ik_ibz = $(rep.ik_ibz), ig = $(rep.ig)"))
+        ikig2rep[rep.ik_ibz][rep.ig] = rep
+    end
+    return ikig2rep
+end
+
+tabulate_littlegroup_reps(isym::WannierIO.Isym) =
+    tabulate_littlegroup_reps(isym.littlegroup_reps; isym.nkpts_ibz, isym.n_symops)
 
 function rotate_kpoint(k::AbstractVector, symop::SymOp)
     Rk = symop.Wk * k

@@ -213,7 +213,7 @@ end
     other = Dict(i => Wannier._spin_rotation(transpose(Wannier._cartesian_rotation(ops[i].W, nnkp.lattice)))' for i in unitary)
     σ_other(a, b) = round(Int, real(tr(other[a] * other[b] * other[unitary[product(a, b)]]')) / 2)
     @test any(σ(a, b) != σ_other(a, b) for a in unitary, b in unitary)
-    ikig2rep = WannierIO.tabulate_littlegroup_reps(isym.littlegroup_reps; nkpts_ibz = isym.nkpts_ibz, n_symops = isym.n_symops)
+    ikig2rep = tabulate_littlegroup_reps(isym)
     d(a) = Matrix(ikig2rep[1][a].d)      # Γ: no translation phases
     analytic = Wannier.orbital_reps(nnkp, ops)
     for M in (d, a -> Matrix(isym.orbital_reps[a].D), a -> Matrix(analytic[a].D))

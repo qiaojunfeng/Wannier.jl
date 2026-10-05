@@ -1,4 +1,4 @@
-export WannierSymmetry, symmetry_sectors, center_covariance_residual
+export WannierSymmetry, symmetry_sectors, center_covariance_residual, centroid_covariance_residual
 
 # Symmetry of the Wannier basis: the operations, the orbital representations
 # D(ĝ) and the orbital translations of the target centers, independent of any
@@ -240,7 +240,8 @@ equal spreads also follow if the members on each site carry a single
 irreducible site corep, such as one ``{}^1E{}^2E`` pair. A sector whose mixing is reducible on one site,
 e.g. from local axes that are not adapted to the site symmetry, implies no
 equality of individual spreads. [`center_covariance_residual`](@ref) tests the
-centers only for the monomial members. To get sectors that follow the site
+centers only for the monomial members; [`centroid_covariance_residual`](@ref)
+tests the per-site centroids of every sector. To get sectors that follow the site
 irreps, take the trial orbitals from [`decompose_site_orbitals`](@ref) or
 [`suggest_projections`](@ref).
 """
@@ -306,6 +307,100 @@ function center_covariance_residual(
         residual[j] = max(residual[j], _minimum_image_distance(A, transformed - frac[m]))
     end
     return residual
+end
+
+"""
+    centroid_covariance_residual(U, model::Model, symmetry::WannierSymmetry;
+                                 sectors = symmetry_sectors(symmetry), atol = 1e-4)
+
+Geometric test of the symmetry of the Wannier centroids, one value per sector
+(Å), for sectors on which an operation mixes members as well. Within a sector,
+the Wannier functions sharing one prescribed center `τ_a` (a site) have a
+centroid ``\\bar{r}_a`` that depends only on the space they span: it comes
+from the determinant of their overlap block, which a unitary mixing within the
+block leaves unchanged. In a covariant gauge the displacements
+``δ_a = \\bar{r}_a - τ_a`` of symmetry-related sites are related by the
+rotation, ``δ_b = W δ_a`` for every operation `g = {W|v}` with `g τ_a = τ_b`;
+the residual of a sector is the largest ``|δ_b - W δ_a|`` over its sites and
+all operations.
+
+For a site with one Wannier function the centroid is its center, so on a
+sector whose members sit on distinct sites the residual equals the maximum of
+[`center_covariance_residual`](@ref) over the sector, up to the asymmetry of
+the prescribed centers themselves (which that function also counts). Individual centers are
+not symmetry-related on a mixing sector (`center_covariance_residual` gives
+`NaN` there), but centroids are.
+
+`U` is a full-mesh gauge of `model` (`n_bands × n_wannier × n_kpoints`, as from
+`Model(sm)` and [`reconstruct_gauges`](@ref) for a symmetric model). The
+centroid of the ``h_a`` functions of site `a` is the Marzari-Vanderbilt
+formula of [`center`](@ref) applied to the determinant of their overlap block
+``M^{(a)}``,
+``h_a \\bar{r}_a = -\\frac{1}{N_k} \\sum_{\\mathbf{k}, \\mathbf{b}} w_b \\mathbf{b}
+\\operatorname{Im} \\ln \\det M^{(a)}(\\mathbf{k}, \\mathbf{b})``.
+`atol` is the fractional tolerance for matching centers.
+"""
+function centroid_covariance_residual(
+        U::AbstractArray{<:Complex, 3}, model::Model, symmetry::WannierSymmetry;
+        sectors::AbstractVector = symmetry_sectors(symmetry), atol::Real = 1.0e-4,
+    )
+    size(U) == (n_bands(model), n_wannier(symmetry), n_kpoints(model)) || throw(
+        DimensionMismatch(
+            "expected a full-mesh gauge of size $((n_bands(model), n_wannier(symmetry), n_kpoints(model))), got $(size(U))",
+        ),
+    )
+    A = Mat3{Float64}(real_lattice(model))
+    Ainv = inv(A)
+    centers = symmetry.centers
+    return map(sectors) do sector
+        # the sites of the sector: its distinct prescribed centers, with their members
+        sites = Vec3{Float64}[]
+        members = Vector{Int}[]
+        for n in sector
+            a = findfirst(τ -> isapprox(τ, centers[n]; atol), sites)
+            if isnothing(a)
+                push!(sites, centers[n])
+                push!(members, [n])
+            else
+                push!(members[a], n)
+            end
+        end
+        δ = [_centroid_displacement(U, model, A * τ, ns) for (τ, ns) in zip(sites, members)]
+        residual = 0.0
+        for op in symmetry.symops, (a, τ) in enumerate(sites)
+            image = op.W * τ + op.v
+            b = findfirst(τb -> (x = τb - image; norm(x - round.(x)) < atol), sites)
+            isnothing(b) && throw(
+                ArgumentError("operation $(op.ig) maps site $τ of sector $sector outside the sector"),
+            )
+            residual = max(residual, norm(δ[b] - A * op.W * Ainv * δ[a]))
+        end
+        residual
+    end
+end
+
+# Displacement (Cartesian Å) of the centroid of the Wannier functions `members`
+# from their site `τ` (Cartesian Å), from the Berry phase of the determinant of
+# their overlap block (`centroid_covariance_residual`). The factor e^{ih b·τ}
+# measures the phase from the site, which keeps the logarithm on the branch
+# near it: Σ_b w_b b bᵀ = 1 turns it into the shift -hτ of the summed centers.
+function _centroid_displacement(U, model::Model, τ::AbstractVector, members::AbstractVector{Int})
+    (; kstencil, kpb_k) = model.kneighbors
+    M = model.overlaps
+    h = length(members)
+    nk = size(U, 3)
+    δ = zero(Vec3{Float64})
+    for ik in 1:nk, ib in eachindex(kstencil.bvectors)
+        b = kstencil.bvectors[ib]
+        Uk = view(U, :, members, ik)
+        Ukb = view(U, :, members, kpb_k[ib, ik])
+        z = det(Uk' * view(M, :, :, ib, ik) * Ukb) * cis(h * dot(b, τ))
+        abs(z) > 1.0e-12 || throw(
+            ArgumentError("the overlap block of Wannier functions $members is singular at kpoint $ik, b-vector $ib"),
+        )
+        δ -= kstencil.bweights[ib] * b * angle(z)
+    end
+    return δ / (nk * h)
 end
 
 # shortest Cartesian length of a fractional displacement modulo the lattice;

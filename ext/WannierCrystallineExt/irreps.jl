@@ -123,9 +123,7 @@ function Wannier.maximal_kpoint_irreps(
     sg = _spacegroup(setting.spacegroup_number)
     time_reversal = _time_reversal(isym.symops)
     _check_symops(sg, P, p, isym.symops)
-    ikig2rep = WannierIO.tabulate_littlegroup_reps(
-        isym.littlegroup_reps; nkpts_ibz = isym.nkpts_ibz, n_symops = isym.n_symops
-    )
+    ikig2rep = Wannier.tabulate_littlegroup_reps(isym)
     brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
     # spinful: no tabulated double-group irreps; label by the irreducible
     # characters of the numerically induced elementary band representations

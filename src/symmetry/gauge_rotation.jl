@@ -140,7 +140,7 @@ function symmetrize_gauges(
 
     U_sym = zeros_gauge(ComplexF64, nband, nwann, nk_ibz)
 
-    ikig2rep = WannierIO.tabulate_littlegroup_reps(
+    ikig2rep = tabulate_littlegroup_reps(
         littlegroup_reps; nkpts_ibz = nk_ibz, n_symops = nsym
     )
 
@@ -217,7 +217,7 @@ function reconstruct_overlaps(
     nbvec = length(bvectors)
     Mf = zeros_overlap(ComplexF64, nband, nbvec, nk_fbz)
 
-    ikig2rep = WannierIO.tabulate_littlegroup_reps(
+    ikig2rep = tabulate_littlegroup_reps(
         littlegroup_reps; nkpts_ibz = length(kpoints_ibz), n_symops = length(symops)
     )
     # permutation of the b-vector stencil under each operation

@@ -451,7 +451,7 @@ function SymmetryConstraint(
     end
 
     # little-group (projector) tables
-    ikig2rep = WannierIO.tabulate_littlegroup_reps(
+    ikig2rep = tabulate_littlegroup_reps(
         littlegroup_reps; nkpts_ibz = nk_ibz, n_symops = length(symops)
     )
     CT = Complex{T}

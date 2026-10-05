@@ -3,7 +3,7 @@
     # the tutorial docs/literate/examples/sawf_ge4ru4.jl shows the same
     # quantities with prose. Both must agree with reference/ in the artifact.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
-    export sm, model, gauges, spreads, sectors, reference_dir, benchmark, uniformity, geometry, converged, method_row
+    export sm, model, gauges, spreads, sectors, reference_dir, benchmark, uniformity, geometry, converged, centroids, method_row
 
     prefix = dataset"Ge4Ru4/Ge4Ru4"
     reference_dir = dataset"Ge4Ru4/reference"
@@ -36,6 +36,7 @@
     benchmark = table("table_benchmark.csv")
     uniformity = table("table_uniformity.csv")
     geometry = table("table_center_geometry.csv")
+    centroids = table("table_center_uniformity.csv")
     converged = table("table_converged.csv")
 end
 
@@ -127,4 +128,27 @@ end
     mlwf_residual = center_covariance_residual(spreads.mlwf.r, ws, lattice)
     @test maximum(filter(!isnan, sawf_residual)) < 1.0e-6
     @test maximum(filter(!isnan, mlwf_residual)) > 1.0e-3
+end
+
+@testitem "Ge4Ru4 SAWF: centroid covariance in every sector" setup = [Ge4Ru4SAWF] begin
+    labels = ["Ge s", "Ge p", "Ru s", "Ru d(eg)", "Ru d(t2g)"]
+    ws = sm.constraint.wannier_symmetry
+    for key in (:sawf_schur, :mlwf, :sawf_reference, :sawf_factorized)
+        ε = centroid_covariance_residual(getproperty(gauges, key), model, ws)
+        @test length(ε) == length(sectors)
+        for (label, εi) in zip(labels, ε)
+            row = findfirst(i -> centroids.method[i] == String(key) && centroids.sector[i] == label, eachindex(centroids.method))
+            @test isapprox(εi, centroids.centroid_symmetry_residual_A[row]; rtol = 1.0e-6)
+        end
+    end
+    # the mixed Ru d(eg) sector has no center residual but a centroid one
+    ε_sawf = centroid_covariance_residual(gauges.sawf_schur, model, ws)
+    ε_mlwf = centroid_covariance_residual(gauges.mlwf, model, ws)
+    @test ε_sawf[4] < 1.0e-6 < 1.0e-3 < ε_mlwf[4]
+    # one function per site (Ge s, Ru s): the centroids are the centers, and the
+    # two residuals differ only by the asymmetry of the prescribed centers
+    for key in (:sawf_schur, :mlwf), i in (1, 3)
+        residual = center_covariance_residual(getproperty(spreads, key).r, ws, real_lattice(model))
+        @test centroid_covariance_residual(getproperty(gauges, key), model, ws)[i] ≈ maximum(residual[sectors[i]]) atol = 1.0e-9
+    end
 end
