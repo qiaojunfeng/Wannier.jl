@@ -187,6 +187,9 @@ end
         end
     end
     @test length(locus([0.1123, 0.2711, 0.3917]).free_parameters) == 3
+    @test string(locus([0.75, 0.75, 0])) == "Σ(0.75)"
+    @test string(locus([0, 0, 0])) == "Γ"
+    @test string(KpointLocus("C", [1 / 3, 0.5])) == "C(0.3333,0.5)"
 end
 
 @testitem "kpoint_label: k and -k apart without time reversal (P3)" begin

@@ -213,6 +213,14 @@ struct KpointLocus
     free_parameters::Vector{Float64}
 end
 
+# compact form for tables and CSV fields: `Γ` for a special point, `Σ(0.75)`
+# with the free parameters rounded to 4 digits otherwise
+function Base.show(io::IO, l::KpointLocus)
+    print(io, l.label)
+    isempty(l.free_parameters) && return nothing
+    return print(io, "(", join((round(x; digits = 4) + 0.0 for x in l.free_parameters), ","), ")")
+end
+
 """
     kpoint_locus(setting, k; atol = 1e-6) -> KpointLocus
     kpoint_label(setting, k; atol = 1e-6) -> String
@@ -225,6 +233,9 @@ reciprocal basis, as the kpoints of a `.win` or `.isym` file and of
 position (`"Ω"`) are all labeled. A kpoint with the same little group as a
 line lies on that line: K of an fcc lattice is the end point of Σ, so
 `kpoint_locus` returns `"Σ"` with `α = 3/4`.
+A `KpointLocus` prints compactly, `Σ(0.75)`, or the label alone for a
+special point, so `string(kpoint_locus(setting, k))` labels a kpoint in a
+table.
 
 The free parameters are not unique: every member of the star of `k`, shifted
 by any reciprocal lattice vector, gives a solution of
