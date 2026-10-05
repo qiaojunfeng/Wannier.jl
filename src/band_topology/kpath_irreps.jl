@@ -1,4 +1,4 @@
-export KPathIrreps, CompatibilityViolation, kpath_irreps, kpoint_label
+export KPathIrreps, CompatibilityViolation, KpointLocus, kpath_irreps, kpoint_label, kpoint_locus
 
 # -----------------------------------------------------------------------------
 # Irrep labels of interpolated bands along a k path, in BCS labels.
@@ -191,22 +191,55 @@ Requires `using Crystalline, Spglib` (package extension).
 function kpath_irreps end
 
 """
+    KpointLocus
+
+The kpoint locus of a kpoint, returned by [`kpoint_locus`](@ref): the set
+of kpoints `kv(αβγ) = c + F αβγ` (conventional reciprocal basis of the
+standard setting) that share one little group. This is the "k-vector type"
+of the BCS Brillouin-zone database (Wintgen's classification, the k-space
+analog of a Wyckoff position) and the "k manifold" of ISOTROPY and
+Crystalline (`lgirreps`).
+
+# Fields
+$(FIELDS)
+"""
+struct KpointLocus
+    """the BCS label, e.g. `"Γ"`, `"Σ"`, `"Ω"`"""
+    label::String
+
+    """the values of the free parameters of the locus at the kpoint, those
+    of α, β, γ that enter `kv(αβγ)` in that order: empty for a special
+    point, one for a line, two for a plane, three for the general position"""
+    free_parameters::Vector{Float64}
+end
+
+"""
+    kpoint_locus(setting, k; atol = 1e-6) -> KpointLocus
     kpoint_label(setting, k; atol = 1e-6) -> String
 
-The BCS label, e.g. `"Γ"`, `"X"`, `"Δ"`, of the kpoint locus that contains the
-kpoint `k`, in the standard setting of the crystal
-([`standard_setting`](@ref)). `k` is fractional in the user's reciprocal
-basis, as the kpoints of a `.win` or `.isym` file and of
+The kpoint locus ([`KpointLocus`](@ref)) that contains the kpoint `k`, in
+the standard setting of the crystal ([`standard_setting`](@ref)), and its
+BCS label alone, e.g. `"Γ"`, `"X"`, `"Δ"`. `k` is fractional in the user's
+reciprocal basis, as the kpoints of a `.win` or `.isym` file and of
 [`kpath_irreps`](@ref). Maximal kpoints, lines, planes and the general
-position (`"Ω"`) are all labeled, with the kpoint loci of Crystalline
-(`lgirreps`); a kpoint at a special value of the free parameters of a line
-takes the label of that point, while a kpoint with the same little group as
-a line, such as K on the Σ line of an fcc lattice, takes the line's label.
+position (`"Ω"`) are all labeled. A kpoint with the same little group as a
+line lies on that line: K of an fcc lattice is the end point of Σ, so
+`kpoint_locus` returns `"Σ"` with `α = 3/4`.
 
-The label is that of the space group alone, without time reversal: `k` and
-`-k` take different labels when no operation relates them (`"K"` and `"KA"`
+The free parameters are not unique: every member of the star of `k`, shifted
+by any reciprocal lattice vector, gives a solution of
+`k ≡ Pᵀ W⁻ᵀ kv(αβγ)`. The one returned has the smallest norm, then the
+largest components, so it is the same for every member of the star. It
+plays the role of the representation domain of the BCS tables, but its
+parameter ranges are not guaranteed to match them.
+
+The locus is that of the space group alone, without time reversal: `k` and
+`-k` lie on different loci when no operation relates them (`"K"` and `"KA"`
 in P3). `atol` is the tolerance on fractional coordinates.
 
 Requires `using Crystalline, Spglib` (package extension).
 """
+function kpoint_locus end
+
 function kpoint_label end
+@doc (@doc kpoint_locus) kpoint_label

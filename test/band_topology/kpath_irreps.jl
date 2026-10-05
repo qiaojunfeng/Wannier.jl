@@ -149,7 +149,7 @@ end
     @test isempty(kpath_irreps(tb, setting, split).violations)
 end
 
-@testitem "kpoint_label: maximal kpoints, lines and the general position" begin
+@testitem "kpoint_label, kpoint_locus: maximal kpoints, lines and the general position" begin
     using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
     win = read_win(joinpath(dataset"Si2_wyckoff", "k8", "16c", "Si2.win"))
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
@@ -166,6 +166,27 @@ end
     @test kpoint_label(setting, user([0, 1, 0]) + [1, -2, 0]) == "X"
     @test kpoint_label(setting, user([1, 0, 0])) == "X"
     @test kpoint_label(setting, user([0, 0, 0.3])) == "Δ"
+
+    # free parameters: K and U are the end point α = 3/4 of Σ = (α, α, 0)
+    locus(k_std) = kpoint_locus(setting, user(k_std))
+    for (k_std, label, αβγ) in (
+            ([0.75, 0.75, 0], "Σ", [0.75]), ([1, 0.25, 0.25], "Σ", [0.75]), ([0, 0, 0], "Γ", Float64[]),
+            ([0.3, 0.3, 0], "Σ", [0.3]), ([-0.3, -0.3, 0], "Σ", [0.3]), ([0, 0.3, 0], "Δ", [0.3]),
+            ([0, 0.7, 0], "Δ", [0.7]), ([0.2, 0.2, 0.2], "Λ", [0.2]),
+        )
+        l = locus(k_std)
+        @test l isa KpointLocus && l.label == label && l.free_parameters ≈ αβγ
+    end
+    # the same parameters for every member of the star, up to reciprocal lattice vectors
+    sg = Crystalline.spacegroup(227, Val(3))
+    for k_std in ([0.3, 0.3, 0], [0.75, 0.75, 0], [0.1123, 0.2711, 0.3917])
+        ref = locus(k_std)
+        for g in sg, G in ([0, 0, 0], [1, 1, 1], [-2, 0, 0])
+            l = locus(transpose(inv(rotation(g))) * k_std + G)
+            @test l.label == ref.label && l.free_parameters ≈ ref.free_parameters
+        end
+    end
+    @test length(locus([0.1123, 0.2711, 0.3917]).free_parameters) == 3
 end
 
 @testitem "kpoint_label: k and -k apart without time reversal (P3)" begin

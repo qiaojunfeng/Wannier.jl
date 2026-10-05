@@ -161,21 +161,51 @@ function _kspace_rotations(sg)
     return rotations
 end
 
-function Wannier.kpoint_label(setting::StandardSetting, k::AbstractVector; atol::Real = 1.0e-6)
+# the kpoint locus of the kpoint `k` (user basis, reduced to [0, 1)) and the
+# rotations it was matched with
+function _kpoint_locus(setting, k; atol)
     P, p = M3(setting.transformation), V3(setting.origin_shift)
     sg = _spacegroup(setting.spacegroup_number)
-    kv = V3(k)
+    kv = V3(mod.(k, 1))
     # the order of the unitary little group, one operation per coset of the user's lattice
     order = count(((W, _),) -> _isint(transpose(inv(W)) * kv - kv; atol), _user_operations(sg, P, p))
     # without time reversal: Crystalline lists k and −k apart when no
     # operation relates them (K and KA of P3)
     loci = _kpoint_loci(setting.spacegroup_number, false)
-    found = _match_kpoint_locus(loci, _kspace_rotations(sg), P, kv, order, false; atol)
+    rotations = _kspace_rotations(sg)
+    found = _match_kpoint_locus(loci, rotations, P, kv, order, false; atol)
     isnothing(found) && error(
         "kpoint $k with a little group of order $order is on no kpoint locus of " *
             "space group $(setting.spacegroup_number) in Crystalline's tables"
     )
-    return first(found).klabel
+    return first(found), kv, rotations
+end
+
+Wannier.kpoint_label(setting::StandardSetting, k::AbstractVector; atol::Real = 1.0e-6) =
+    first(_kpoint_locus(setting, k; atol)).klabel
+
+function Wannier.kpoint_locus(setting::StandardSetting, k::AbstractVector; atol::Real = 1.0e-6)
+    locus, kv, rotations = _kpoint_locus(setting, k; atol)
+    free = [j for j in 1:3 if !iszero(locus.F[:, j])]
+    isempty(free) && return KpointLocus(locus.klabel, Float64[])
+    # every αβγ with k ≡ Pᵀ Wk(g) kv(αβγ) over the star and the reciprocal
+    # lattice vectors; the canonical one has the smallest norm, then the
+    # largest components (positive before negative)
+    P = M3(setting.transformation)
+    key(a) = (round(norm(a); digits = 8), Tuple(-round.(a; digits = 8)))
+    best = nothing
+    for (_, Wk) in rotations
+        M = transpose(P) * Wk
+        B = M * locus.F
+        Bp = M3(pinv(Matrix(B)))
+        for n in _RECIPROCAL_SHIFTS
+            r = kv - M * locus.c - n
+            a = Bp * r
+            norm(B * a - r) < atol || continue
+            (isnothing(best) || key(a[free]) < key(best)) && (best = a[free])
+        end
+    end
+    return KpointLocus(locus.klabel, collect(best))
 end
 
 """The orbital representation `D̃(ĥ,k)` of operation `ih` in the Bloch sums at `k` (header)."""
