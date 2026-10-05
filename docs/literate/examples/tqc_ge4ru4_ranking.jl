@@ -161,20 +161,20 @@ end
 ## Feasibility of the candidates
 
 All candidates carry the irreps of the bands at the maximal kpoints by
-construction. [`feasibility_report`](@ref) with the `.isym` data checks them
+construction. [`wannier_feasibility`](@ref) with the `.isym` data checks them
 at every irreducible kpoint of the mesh, from the analytic orbital
 representation, before any `.amn` is computed. All 225 pass on the ``4^3``
 mesh (a few seconds):
 =#
 sm4 = build(4, "s_pperp")
 isym4 = isym(4)
-count(p -> isfeasible(feasibility_report(sm4, isym4, p)), options)
+count(p -> isfeasible(wannier_feasibility(sm4, isym4, p)), options)
 
 # and so do the four shipped interfaces, with their `.amn`, on both meshes:
 feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
 for i in eachindex(feasibility.mesh)
     mesh, target = Int(feasibility.mesh[i]), String(feasibility.target[i])
-    @printf("%d³ %-12s feasible %-5s reference %s\n", mesh, target, isfeasible(feasibility_report(build(mesh, target))), feasibility.feasible[i])
+    @printf("%d³ %-12s feasible %-5s reference %s\n", mesh, target, isfeasible(wannier_feasibility(build(mesh, target))), feasibility.feasible[i])
 end
 
 #=

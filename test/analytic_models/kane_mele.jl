@@ -78,7 +78,7 @@ end
     model = Wannier.Model(sm)
     sc = sm.constraint
     isym = data.isym
-    @test all(verdict(Wannier.feasibility_report(sm)))
+    @test all(verdict(Wannier.wannier_feasibility(sm)))
     U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 500, g_tol = 1.0e-8, show_every = 0)
     U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
     @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-10
@@ -91,7 +91,7 @@ end
     model = Wannier.Model(sm)
     sc = sm.constraint
     isym = data.isym
-    v = verdict(Wannier.feasibility_report(sm))
+    v = verdict(Wannier.wannier_feasibility(sm))
     @test all(v[i] == !isK(isym.kpoints_ibz[i]) for i in 1:Wannier.n_kpoints(sc))
 
     # topological phase: neither sublattice pair matches at K
@@ -102,7 +102,7 @@ end
         model = Wannier.Model(sm)
         sc = sm.constraint
         isym = data.isym
-        v = verdict(Wannier.feasibility_report(sm))
+        v = verdict(Wannier.wannier_feasibility(sm))
         @test all(v[i] == !isK(isym.kpoints_ibz[i]) for i in 1:Wannier.n_kpoints(sc))
     end
 
@@ -114,7 +114,7 @@ end
     sc = sm.constraint
     isym = data.isym
     @test length(isym.symops) == 24
-    v = verdict(Wannier.feasibility_report(sm))
+    v = verdict(Wannier.wannier_feasibility(sm))
     @test all(v[i] == !isΓ(isym.kpoints_ibz[i]) for i in 1:Wannier.n_kpoints(sc))
     @test any(isM(isym.kpoints_ibz[i]) && v[i] for i in 1:Wannier.n_kpoints(sc))
     @test_throws ArgumentError SymmetricModel(KaneMele(; sublattice_potential = 0.0), 6; target = :A)
@@ -127,7 +127,7 @@ end
         sm = SymmetricModel(KaneMele(; sublattice_potential = λ_v), N; target)
         model = Wannier.Model(sm)
         sc = sm.constraint
-        @test all(c.feasible for k in Wannier.feasibility_report(sm) for c in k)
+        @test all(c.feasible for k in Wannier.wannier_feasibility(sm) for c in k)
         U_fbz = Wannier.reconstruct_gauges(Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 1000, g_tol = 1.0e-8, show_every = 0), sc)
         return Wannier.spread(model.kneighbors, model.overlaps, U_fbz).Ω
     end
@@ -149,7 +149,7 @@ end
         sm = SymmetricModel(KaneMele(; sublattice_potential = λ_v), N; target = :B, group)
         model = Wannier.Model(sm)
         sc = sm.constraint
-        @test all(c.feasible for k in Wannier.feasibility_report(sm) for c in k)
+        @test all(c.feasible for k in Wannier.wannier_feasibility(sm) for c in k)
         U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
         U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
         @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-10

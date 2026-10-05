@@ -48,7 +48,7 @@ bloch_hamiltonians
 Model(::TightBindingModel, ::AbstractVector{<:Integer})
 OrbitalAction
 orbital_actions
-TargetRepresentation
+WannierRepresentation
 tight_binding_symmetry_data
 SymmetricModel(::TightBindingModel, ::AbstractVector{SymOp}, ::AbstractVector{OrbitalAction}, ::AbstractVector{<:Integer})
 ```
@@ -60,7 +60,7 @@ Modules = [Wannier]
 Pages   = ["tightbinding/hoppings.jl", "tightbinding/to_model.jl", "tightbinding/isym.jl"]
 Filter  = t -> !(t in (
     Wannier.TightBindingModel, Wannier.bloch_hamiltonians, Wannier.Model,
-    Wannier.OrbitalAction, Wannier.orbital_actions, Wannier.TargetRepresentation,
+    Wannier.OrbitalAction, Wannier.orbital_actions, Wannier.WannierRepresentation,
     Wannier.tight_binding_symmetry_data, Wannier.SymmetricModel,
 ))
 ```

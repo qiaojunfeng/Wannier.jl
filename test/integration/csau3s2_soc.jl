@@ -34,7 +34,7 @@ end
         sm = build(mesh, target)
         row = findfirst(i -> feasibility.mesh[i] == mesh && feasibility.target[i] == target, eachindex(feasibility.mesh))
         @test n_bands(sm) == Int(feasibility.n_bands[row]) && n_wannier(sm) == Int(feasibility.n_wann[row])
-        report = feasibility_report(sm)
+        report = wannier_feasibility(sm)
         bad = unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)]))
         @test join(bad, ';') == string(feasibility.infeasible_kpoints[row])
         @test isfeasible(report) == (feasibility.feasible[row] == true || feasibility.feasible[row] == "true")

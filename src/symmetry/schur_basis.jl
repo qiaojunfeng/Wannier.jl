@@ -489,7 +489,7 @@ function _classify_aop(
 end
 
 # Irrep classes at one IBZ kpoint, shared by `schur_basis` and
-# `feasibility_report`. Returns `(classes, band_only)`: `classes` holds one
+# `wannier_feasibility`. Returns `(classes, band_only)`: `classes` holds one
 # entry `(ρref, orbital copies Qo, band copies Qb, n frozen band copies)` per
 # irrep present in the orbital (target-Wannier) representation, in the order
 # the irreps were first found; `band_only` holds the same tuple (with empty
@@ -570,7 +570,7 @@ function _schur_classes(
             end
             # unmatched band copies carry irreps absent from the orbitals:
             # a covariant gauge has no weight there; `schur_basis` drops them,
-            # `feasibility_report` lists them.
+            # `wannier_feasibility` lists them.
             matched || push!(band_only, (ρQ, Matrix{CT}[], [Q], is_froz ? 1 : 0))
         end
     end
@@ -613,7 +613,7 @@ function schur_basis(
             mf <= mo <= mb || error(
                 "infeasible symmetry constraint at IBZ kpoint $iki: " *
                     "irrep with (m_f, m_o, m_b) = ($mf, $mo, $mb) violates m_f ≤ m_o ≤ m_b; " *
-                    "see feasibility_report"
+                    "see wannier_feasibility"
             )
             Bo = [hcat((Q[:, j] for Q in Qos)...) for j in 1:dλ]
             Bb = [hcat((Q[:, j] for Q in Qbs)...) for j in 1:dλ]

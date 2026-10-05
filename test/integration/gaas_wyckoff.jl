@@ -102,7 +102,7 @@ end
         mesh, target = Int(feasibility.mesh[i]), String(feasibility.target[i])
         sm = build(mesh, target)
         @test n_bands(sm) == 4 && n_wannier(sm) == 4
-        report = feasibility_report(sm)
+        report = wannier_feasibility(sm)
         @test isfeasible(report) == (string(feasibility.feasible[i]) == "true")
         offenders = [klabel(report.kpoints_ibz[iki]) for iki in infeasible_kpoints(report)]
         @test offenders == get(expected_offenders, (mesh, target), String[])
@@ -186,5 +186,5 @@ end
     orbitals = [WannierIO.HydrogenOrbital(; center = x, n = 1, l = 0, m = 1, α = 1.0, zaxis = [0.0, 0.0, 1.0], xaxis = [1.0, 0.0, 0.0]) for x in centers]
     @test induced_irreps(orbitals, setting).irreps == valence(4).irreps
     isym = read_isym(joinpath(root, "k4", "4c", "GaAs.isym"))
-    @test isfeasible(feasibility_report(model.kneighbors, isym, orbitals, lattice))
+    @test isfeasible(wannier_feasibility(model.kneighbors, isym, orbitals, lattice))
 end

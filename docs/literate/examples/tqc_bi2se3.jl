@@ -50,7 +50,7 @@ symops = sm.constraint.wannier_symmetry.symops
 #=
 ## The obstruction as an infeasible target
 
-[`feasibility_report`](@ref) rejects the Se-``p`` target at Γ and only
+[`wannier_feasibility`](@ref) rejects the Se-``p`` target at Γ and only
 there, on every mesh. The multiplicities of the two two-dimensional irreps of
 opposite parity are ``(m_f, m_w, m_b) = (3, 4, 3)`` and ``(3, 2, 3)``: every
 state of the isolated bands is frozen, and the target has 4 and 2 copies where
@@ -58,7 +58,7 @@ the bands have 3 and 3, so one Kramers pair has moved from one parity to the
 other. This is the band
 inversion of Fu and Kane, read off from the band representation.
 =#
-report = feasibility_report(sm)
+report = wannier_feasibility(sm)
 
 #
 ## a reference table as a named tuple of its columns, keyed by the CSV header
@@ -69,7 +69,7 @@ end
 feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
 for mesh in (4, 6, 8)
     i = findfirst(==(mesh), feasibility.mesh)
-    r = feasibility_report(build(mesh))
+    r = wannier_feasibility(build(mesh))
     bad = infeasible_kpoints(r)
     entries = ["d=$(c.dim) ($(c.mf),$(c.mw),$(c.mb))" for iki in bad for c in r[iki] if !c.feasible]
     @printf(

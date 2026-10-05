@@ -1,4 +1,4 @@
-@testitem "feasibility_report" begin
+@testitem "wannier_feasibility" begin
     using WannierIO
     using Wannier.Datasets
 
@@ -13,8 +13,8 @@
     sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
     frozen = falses(Wannier.n_bands(sc), Wannier.n_kpoints(sc))
 
-    report = Wannier.feasibility_report(sc, frozen)
-    @test report isa Wannier.FeasibilityReport
+    report = Wannier.wannier_feasibility(sc, frozen)
+    @test report isa Wannier.WannierFeasibility
     @test length(report) == Wannier.n_kpoints(sc)
     @test Wannier.isfeasible(report)
     @test all(Wannier.isfeasible(report, iki) for iki in 1:Wannier.n_kpoints(sc))
@@ -47,7 +47,7 @@
     # centers by pretending the frozen subspace is the whole band space, so
     # m_f > m_w for irreps with more band than target copies
     all_frozen = trues(Wannier.n_bands(sc), Wannier.n_kpoints(sc))
-    report_frozen = Wannier.feasibility_report(sc, all_frozen; kpoints_ibz = isym.kpoints_ibz)
+    report_frozen = Wannier.wannier_feasibility(sc, all_frozen; kpoints_ibz = isym.kpoints_ibz)
     @test !all(c.feasible for rows in report_frozen for c in rows)
     @test !Wannier.isfeasible(report_frozen)
     bad = Wannier.infeasible_kpoints(report_frozen)

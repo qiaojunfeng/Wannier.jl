@@ -87,9 +87,9 @@ eigenvalue_mismatch(reconstructed, model)
 
 At every IBZ kpoint and every irrep, the frozen states must fit inside the
 target Wannier representation, which must fit inside the band space
-(``m_f \le m_w \le m_b``). [`feasibility_report`](@ref) lists the counts.
+(``m_f \le m_w \le m_b``). [`wannier_feasibility`](@ref) lists the counts.
 =#
-report = feasibility_report(sm)
+report = wannier_feasibility(sm)
 
 #
 isfeasible(report)

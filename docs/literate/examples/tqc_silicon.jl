@@ -65,13 +65,13 @@ sm = build(6, "16c")
 #=
 ## Feasibility at every irreducible k-point
 
-[`feasibility_report`](@ref) lists, per irreducible k-point and irrep, the
+[`wannier_feasibility`](@ref) lists, per irreducible k-point and irrep, the
 multiplicities in the frozen space, the target representation and the band
 space. The `16c` target passes everywhere. The `8a` target fails at Γ: the
 band irreps ``\Gamma_1^+ \oplus \Gamma_5^+`` contain a three-dimensional
 irrep that no four-dimensional representation induced from `8a` provides.
 =#
-feasibility_report(build(6, "8a"))
+wannier_feasibility(build(6, "8a"))
 
 #=
 The `16c`- and `16d`-induced band representations differ only at L
@@ -99,7 +99,7 @@ feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
 @printf("%-5s %-6s %-9s %-12s %s\n", "mesh", "target", "feasible", "infeasible at", "reference")
 for mesh in 4:10, target in ("16c", "8a", "16d")
     local s = build(mesh, target)
-    report = feasibility_report(s)
+    report = wannier_feasibility(s)
     loci = [kpoint_locus(setting, k) for k in report.kpoints_ibz[infeasible_kpoints(report)]]
     ## print the special kpoints among the offenders; the 8a target also fails on lines and planes
     special = unique(l.label for l in loci if isempty(l.free_parameters))

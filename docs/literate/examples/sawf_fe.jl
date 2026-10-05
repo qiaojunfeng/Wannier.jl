@@ -67,7 +67,7 @@ model = Wannier.Model(sm)
 )
 
 #
-(extrema(vec(sum(model.frozen_states; dims = 1))), isfeasible(feasibility_report(sm)))
+(extrema(vec(sum(model.frozen_states; dims = 1))), isfeasible(wannier_feasibility(sm)))
 
 #=
 ## Optimized gauges

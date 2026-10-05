@@ -39,7 +39,7 @@
         sc = sm.constraint
         isym = data.isym
         @test n_kpoints(sm) == Int(table.nk_ibz[r]) && length(isym.symops) == Int(table.n_symops[r])
-        report = feasibility_report(sm)
+        report = wannier_feasibility(sm)
         @test isfeasible(report) == expect_feasible == (table.feasible[r] == true || table.feasible[r] == "true")
         bad = unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)]))
         @test (expect_bad == "" ? isempty(bad) : bad == [expect_bad])

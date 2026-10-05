@@ -172,7 +172,7 @@ feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
 for i in eachindex(feasibility.mesh)
     mesh, target = Int(feasibility.mesh[i]), String(feasibility.target[i])
     local s = build(mesh, target)
-    report = feasibility_report(s)
+    report = wannier_feasibility(s)
     violations = join(["$(klabel(report.kpoints_ibz[iki])) d=$(c.dim)($(c.mf),$(c.mw),$(c.mb))" for iki in infeasible_kpoints(report) for c in report[iki] if !c.feasible], "; ")
     @printf("%-5d %-10s %-9s %-34s %s\n", mesh, target, isfeasible(report), violations, feasibility.feasible[i])
 end
@@ -345,7 +345,7 @@ bond_orbitals = [
 println(induced_irreps(bond_orbitals, setting))
 println("valence bands: ", bands)
 sm_4c = results[(4, "4c")].sm
-isfeasible(feasibility_report(sm_4c, read_isym(joinpath(root, "k4", "4c", "GaAs.isym")), bond_orbitals))
+isfeasible(wannier_feasibility(sm_4c, read_isym(joinpath(root, "k4", "4c", "GaAs.isym")), bond_orbitals))
 
 #=
 ## Figure

@@ -80,7 +80,7 @@ end
     frozen_counts = vec(sum(model.frozen_states; dims = 1))
     @test extrema(frozen_counts) == (summary["nfrozen_min"], summary["nfrozen_max"]) == (28, 40)
     @test model.frozen_states == (model.eigenvalues .<= summary["frozen_energy_max_eV"])
-    @test isfeasible(feasibility_report(sm))
+    @test isfeasible(wannier_feasibility(sm))
 
     row(name) = map(column -> column[findfirst(==(name), metrics.method)], metrics)
     for U in (U_recon, U_sawf)

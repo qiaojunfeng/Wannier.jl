@@ -44,7 +44,7 @@ end
     @test n_bands(model) == 80 && n_wannier(model) == 40
     @test n_kpoints(model) == 64 && n_kpoints(sm) == 11
     @test length(sm.constraint.wannier_symmetry.symops) == 24
-    @test isfeasible(feasibility_report(sm))
+    @test isfeasible(wannier_feasibility(sm))
     # the five target sectors of the paper, as listed in the reference table
     @test length(sectors) == 5
     @test [join(o, ';') for o in sectors] == String.(uniformity.members)

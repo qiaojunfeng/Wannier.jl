@@ -221,23 +221,23 @@ function set_disentanglement_states!(sm::SymmetricModel; kwargs...)
 end
 
 """
-    feasibility_report(sm::SymmetricModel; rtol = 1e-3)
+    wannier_feasibility(sm::SymmetricModel; rtol = 1e-3)
 
 Pointwise feasibility counts `m_f ≤ m_w ≤ m_b` for the model's constraint and
-frozen subspace; see [`feasibility_report(::SymmetryConstraint, ::AbstractMatrix{Bool})`](@ref).
+frozen subspace; see [`wannier_feasibility(::SymmetryConstraint, ::AbstractMatrix{Bool})`](@ref).
 """
-feasibility_report(sm::SymmetricModel; kwargs...) = feasibility_report(
+wannier_feasibility(sm::SymmetricModel; kwargs...) = wannier_feasibility(
     sm.constraint, sm.frozen_states; kpoints_ibz = kpoints(sm), kwargs...,
 )
 
 """
-    feasibility_report(sm::SymmetricModel, isym, projections; frozen_ibz = nothing, rtol = 1e-3)
+    wannier_feasibility(sm::SymmetricModel, isym, projections; frozen_ibz = nothing, rtol = 1e-3)
 
-[`feasibility_report(::KpointNeighbors, ::WannierIO.Isym, projections, lattice)`](@ref)
+[`wannier_feasibility(::KpointNeighbors, ::WannierIO.Isym, projections, lattice)`](@ref)
 of the candidate `projections` on the full mesh and the lattice of `sm`.
 """
-feasibility_report(sm::SymmetricModel, isym::WannierIO.Isym, projections; kwargs...) =
-    feasibility_report(
+wannier_feasibility(sm::SymmetricModel, isym::WannierIO.Isym, projections; kwargs...) =
+    wannier_feasibility(
     KpointNeighbors(sm.constraint.neighbor_stars.kstencil, sm.constraint.kpoint_stars.kpoints_fbz), isym, projections,
     real_lattice(sm); kwargs...,
 )

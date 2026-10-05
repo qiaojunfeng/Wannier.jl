@@ -107,7 +107,7 @@ function row(λ_v, target, group, N)
     sm = SymmetricModel(TightBindingModel(kane_mele), data)
     model = Wannier.Model(sm)
     isym = data.isym
-    report = feasibility_report(sm)
+    report = wannier_feasibility(sm)
     bad = join(unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)])), ",")
     Ω_sawf = if !isfeasible(report)
         NaN

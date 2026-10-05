@@ -195,12 +195,12 @@ meaningful. Everything else on this page uses the `standard_setting` choice.
 The constrained localization needs the pointwise condition
 ``m_f \le m_w \le m_b`` for every irrep at every irreducible kpoint: frozen
 multiplicity ≤ target multiplicity ≤ band multiplicity.
-[`feasibility_report`](@ref) with the `.isym` data and a list of candidate
+[`wannier_feasibility`](@ref) with the `.isym` data and a list of candidate
 orbitals checks it before any `.amn` is computed, from the analytic orbital
 representation of the candidates:
 =#
 sm = build(6, "t2g")
-candidate_report = feasibility_report(sm, read_isym(prefix(6, "t2g") * ".isym"), projections)
+candidate_report = wannier_feasibility(sm, read_isym(prefix(6, "t2g") * ".isym"), projections)
 isfeasible(candidate_report)
 
 # The same test on the shipped IBZ files of both targets and meshes, with
@@ -209,12 +209,12 @@ feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
 @printf("%-5s %-6s %-9s %s\n", "mesh", "target", "feasible", "reference")
 for i in eachindex(feasibility.mesh)
     mesh, target = Int(feasibility.mesh[i]), String(feasibility.target[i])
-    @printf("%-5d %-6s %-9s %s\n", mesh, target, isfeasible(feasibility_report(build(mesh, target))), feasibility.feasible[i])
+    @printf("%-5d %-6s %-9s %s\n", mesh, target, isfeasible(wannier_feasibility(build(mesh, target))), feasibility.feasible[i])
 end
 
 # The `t2g` report at every irreducible kpoint of the ``6^3`` mesh: one copy
 # of every irrep in the target and in the bands.
-feasibility_report(sm)
+wannier_feasibility(sm)
 
 #=
 ## Symmetry-adapted Wannier functions

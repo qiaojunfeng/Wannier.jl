@@ -226,7 +226,7 @@ every maximal kpoint both contain; a kpoint missing from either (see
 
 This compares labels at the maximal kpoints only, the view of topological
 quantum chemistry. Whether a constraint can be satisfied is decided by the
-pointwise test at every kpoint of the mesh, [`feasibility_report`](@ref),
+pointwise test at every kpoint of the mesh, [`wannier_feasibility`](@ref),
 which also accounts for the frozen states.
 
 Throws when `a` and `b` were labeled in different standard settings, or
@@ -509,7 +509,7 @@ second form takes the same data from a [`SymmetricModel`](@ref), as kept by
 its constraint: the little-group matrices of its `.isym`, cleaned by
 [`read_w90_ibz`](@ref) with the eigenvalues (no
 [`clean_littlegroup_reps!`](@ref) call is needed), and its IBZ eigenvalues.
-These are the bands of the model, not its target Wannier functions, whose
+These are the bands of the model, not its Wannier representation, whose
 irreps [`induced_irreps`](@ref) gives. Time reversal is taken from the
 operations. The mesh must contain the maximal kpoints to label them; those
 it misses are listed in `missing_klabels`.
@@ -576,7 +576,7 @@ means the bands are not a band representation at the level of maximal-kpoint
 irreps (stable or fragile topology, or a connected group that does not
 close). A non-empty result is necessary, not sufficient, for Wannier
 functions of that symmetry: check candidates on the full mesh with
-[`feasibility_report`](@ref) and with mesh refinement.
+[`wannier_feasibility`](@ref) and with mesh refinement.
 
 Spinless: the band representations of Crystalline's `calc_bandreps`.
 Spinful, two bases:
@@ -755,7 +755,7 @@ function suggest_projections end
 
 The distinct sets of trial orbitals that induce the band representation
 `combination` in the user's cell of `setting`, to be ranked by the user (by
-chemistry, or on the full mesh with [`feasibility_report`](@ref)).
+chemistry, or on the full mesh with [`wannier_feasibility`](@ref)).
 
 Every copy of a term `(wyckoff|site irrep)` of `combination` is carried by
 one orbital option on one orbit of its Wyckoff position (the atom orbits of
@@ -782,7 +782,7 @@ Requires `using Crystalline, Spglib` (package extension).
 function projection_options end
 
 """
-    feasibility_report(kneighbors, isym, projections, lattice; frozen_ibz = nothing, rtol = 1e-3)
+    wannier_feasibility(kneighbors, isym, projections, lattice; frozen_ibz = nothing, rtol = 1e-3)
 
 Pointwise feasibility of trial orbitals `projections` for the bands of a
 `.isym` file, before any `.amn` is computed with them: the orbital
@@ -793,7 +793,7 @@ with the little-group representations of `isym` (cleaned with
 columns, and `frozen_ibz` defaults to no frozen bands. Useful to rank the
 candidates of [`decompose_band_representation`](@ref).
 """
-function feasibility_report(
+function wannier_feasibility(
         kneighbors::KpointNeighbors, isym::WannierIO.Isym,
         projections::AbstractVector{<:Union{WannierIO.HydrogenOrbital, WannierIO.SpinorHydrogenOrbital}},
         lattice::AbstractMatrix; frozen_ibz = nothing, kwargs...,
@@ -806,5 +806,5 @@ function feasibility_report(
     )
     sc = SymmetryConstraint(kneighbors, candidate, [p.center for p in projections])
     frozen = isnothing(frozen_ibz) ? falses(n_bands(sc), n_kpoints(sc)) : frozen_ibz
-    return feasibility_report(sc, frozen; kpoints_ibz = isym.kpoints_ibz, kwargs...)
+    return wannier_feasibility(sc, frozen; kpoints_ibz = isym.kpoints_ibz, kwargs...)
 end

@@ -186,7 +186,7 @@ function km_target(target::Symbol)
     target == :A && return (target = 1:2, projections = 1:2)
     target == :B && return (target = 3:4, projections = 3:4)
     target == :center && return (
-        target = TargetRepresentation([Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0)], km_spin_matrix),
+        target = WannierRepresentation([Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0)], km_spin_matrix),
         projections = km_center_trial,
     )
     throw(ArgumentError("target must be :A, :B or :center, got $target"))

@@ -25,7 +25,7 @@ end
         symops = sm.constraint.wannier_symmetry.symops
         @test length(symops) == Int(feasibility.n_symops[i]) && count(op -> op.time_reversal, symops) == Int(feasibility.n_antiunitary[i])
         @test n_kpoints(sm) == Int(feasibility.nk_ibz[i])
-        report = feasibility_report(sm)
+        report = wannier_feasibility(sm)
         @test !isfeasible(report)
         bad = infeasible_kpoints(report)
         @test length(bad) == 1

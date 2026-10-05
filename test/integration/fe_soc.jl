@@ -37,7 +37,7 @@ end
     @test n_kpoints(model) == 512 && n_kpoints(sm) == 59
     symops = sm.constraint.wannier_symmetry.symops
     @test length(symops) == 16 && count(op -> op.time_reversal, symops) == 8
-    @test isfeasible(feasibility_report(sm))
+    @test isfeasible(wannier_feasibility(sm))
     @test model.frozen_states == (model.eigenvalues .<= win["dis_froz_max"])
     @test extrema(vec(sum(model.frozen_states; dims = 1))) == (7, 12)
 

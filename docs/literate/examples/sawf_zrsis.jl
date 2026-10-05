@@ -65,7 +65,7 @@ problem is feasible everywhere. The frozen counts are those of the 12 IBZ
 k-points, which the symmetry copies to the rest of the mesh.
 =#
 frozen_counts = vec(sum(sm.frozen_states; dims = 1))
-(extrema(frozen_counts), isfeasible(feasibility_report(sm)))
+(extrema(frozen_counts), isfeasible(wannier_feasibility(sm)))
 
 #=
 ## Optimized gauges

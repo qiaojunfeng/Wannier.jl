@@ -192,7 +192,7 @@ Pages   = ["models/gauge.jl"]
 ## Symmetry-adapted localization and parallel transport
 
 The symmetry-constrained (SAWF) machinery — `SymmetricModel`, its layouts and
-evaluations, `feasibility_report`, the orbital representations — is documented
+evaluations, `wannier_feasibility`, the orbital representations — is documented
 on [Symmetry-adapted localization](symmetry.md), and the closed-form
 transport gauges on [Parallel transport](parallel_transport.md).
 

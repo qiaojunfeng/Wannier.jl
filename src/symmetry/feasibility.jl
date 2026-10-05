@@ -1,15 +1,15 @@
-export feasibility_report, FeasibilityReport, isfeasible, infeasible_kpoints
+export wannier_feasibility, WannierFeasibility, isfeasible, infeasible_kpoints
 
-# Pointwise feasibility of a target Wannier representation: the per-irrep
-# multiplicities m_f ≤ m_w ≤ m_b of the frozen subspace, the target and the
-# band space at every IBZ kpoint, from the irrep classes of `schur_basis.jl`.
+# Pointwise feasibility of a Wannier representation: the per-irrep
+# multiplicities m_f ≤ m_w ≤ m_b of the frozen subspace, the Wannier
+# representation and the band space at every IBZ kpoint, from the irrep classes of `schur_basis.jl`.
 
 const FeasibilityEntry = @NamedTuple{dim::Int, mf::Int, mw::Int, mb::Int, feasible::Bool}
 
 """
-    FeasibilityReport
+    WannierFeasibility
 
-Result of [`feasibility_report`](@ref): one vector of per-irrep entries
+Result of [`wannier_feasibility`](@ref): one vector of per-irrep entries
 `(dim, mf, mw, mb, feasible)` per IBZ kpoint, indexable and iterable like a
 `Vector` over IBZ kpoints, plus the IBZ kpoint coordinates when the caller
 knows them (`nothing` otherwise) and the number of little-group operations at
@@ -19,11 +19,11 @@ table.
 # Fields
 $(FIELDS)
 """
-struct FeasibilityReport{T <: Real}
+struct WannierFeasibility{T <: Real}
     """per IBZ kpoint, one `(dim, mf, mw, mb, feasible)` entry per irrep: the
     irrep dimension and its multiplicities in the frozen subspace, the target
     Wannier representation and the band space (see
-    [`feasibility_report`](@ref))"""
+    [`wannier_feasibility`](@ref))"""
     entries::Vector{Vector{FeasibilityEntry}}
 
     """the IBZ kpoints in fractional coordinates, when the caller knows them;
@@ -34,32 +34,32 @@ struct FeasibilityReport{T <: Real}
     n_littlegroup::Vector{Int}
 end
 
-Base.length(r::FeasibilityReport) = length(r.entries)
-Base.size(r::FeasibilityReport) = size(r.entries)
-Base.getindex(r::FeasibilityReport, i) = r.entries[i]
-Base.firstindex(r::FeasibilityReport) = firstindex(r.entries)
-Base.lastindex(r::FeasibilityReport) = lastindex(r.entries)
-Base.iterate(r::FeasibilityReport, state...) = iterate(r.entries, state...)
-Base.eltype(::Type{<:FeasibilityReport}) = Vector{FeasibilityEntry}
-Base.keys(r::FeasibilityReport) = keys(r.entries)
+Base.length(r::WannierFeasibility) = length(r.entries)
+Base.size(r::WannierFeasibility) = size(r.entries)
+Base.getindex(r::WannierFeasibility, i) = r.entries[i]
+Base.firstindex(r::WannierFeasibility) = firstindex(r.entries)
+Base.lastindex(r::WannierFeasibility) = lastindex(r.entries)
+Base.iterate(r::WannierFeasibility, state...) = iterate(r.entries, state...)
+Base.eltype(::Type{<:WannierFeasibility}) = Vector{FeasibilityEntry}
+Base.keys(r::WannierFeasibility) = keys(r.entries)
 
 """
-    isfeasible(report::FeasibilityReport)
+    isfeasible(report::WannierFeasibility)
     isfeasible(report, iki)
 
 Whether `m_f ≤ m_w ≤ m_b` holds for every irrep at every IBZ kpoint (or at
 kpoint `iki`).
 """
-isfeasible(r::FeasibilityReport) = all(isfeasible(r, iki) for iki in eachindex(r.entries))
-isfeasible(r::FeasibilityReport, iki::Integer) = all(c.feasible for c in r.entries[iki])
+isfeasible(r::WannierFeasibility) = all(isfeasible(r, iki) for iki in eachindex(r.entries))
+isfeasible(r::WannierFeasibility, iki::Integer) = all(c.feasible for c in r.entries[iki])
 
 """IBZ kpoint indices at which the constraint is infeasible."""
-infeasible_kpoints(r::FeasibilityReport) = [iki for iki in eachindex(r.entries) if !isfeasible(r, iki)]
+infeasible_kpoints(r::WannierFeasibility) = [iki for iki in eachindex(r.entries) if !isfeasible(r, iki)]
 
-function Base.show(io::IO, ::MIME"text/plain", r::FeasibilityReport)
+function Base.show(io::IO, ::MIME"text/plain", r::WannierFeasibility)
     bad = infeasible_kpoints(r)
     println(
-        io, "FeasibilityReport: ", length(r), " IBZ kpoints, ",
+        io, "WannierFeasibility: ", length(r), " IBZ kpoints, ",
         isempty(bad) ? "feasible everywhere" : "infeasible at $(length(bad)) kpoint(s) $(bad)"
     )
     println(io, "  per kpoint: irrep (m_f, m_w, m_b) with dimension d; ✗ marks m_f ≤ m_w ≤ m_b violated")
@@ -79,21 +79,23 @@ function Base.show(io::IO, ::MIME"text/plain", r::FeasibilityReport)
 end
 
 """
-    feasibility_report(sc, frozen_ibz; rtol = 1e-3, kpoints_ibz = nothing) -> FeasibilityReport
+    wannier_feasibility(sc, frozen_ibz; rtol = 1e-3, kpoints_ibz = nothing) -> WannierFeasibility
 
-Per-irrep multiplicity counts of the pointwise feasibility condition
+The pointwise feasibility of the Wannier representation of `sc` (its
+orbital representation ``D̃`` and centers) in its band space, given the
+frozen states: the per-irrep multiplicity counts of the condition
 `m_f ≤ m_w ≤ m_b` at every IBZ kpoint, without throwing. `frozen_ibz` is the
-frozen-band mask at the IBZ kpoints. The [`FeasibilityReport`](@ref) holds,
+frozen-band mask at the IBZ kpoints. The [`WannierFeasibility`](@ref) holds,
 per IBZ kpoint, a vector of named tuples `(dim, mf, mw, mb, feasible)` with
 the irrep dimension `dim`, the multiplicities of that irrep in the frozen
-subspace (`mf`), the target Wannier representation (`mw`), and the band space
-(`mb`). Irreps present in the band space but absent from the target
+subspace (`mf`), the Wannier representation (`mw`), and the band space
+(`mb`). Irreps present in the band space but absent from the Wannier
 representation are listed with `mw = 0`. The little-group irreps are
 identified numerically from the representation matrices in `sc`; the same
 `rtol` as [`schur_basis`](@ref) controls the matching. [`isfeasible`](@ref)
 gives the single verdict. `kpoints_ibz` only labels the printed table.
 """
-function feasibility_report(
+function wannier_feasibility(
         sc::SymmetryConstraint{T}, frozen_ibz::AbstractMatrix{Bool};
         rtol::Real = 1.0e-3, kpoints_ibz = nothing,
     ) where {T}
@@ -109,5 +111,5 @@ function feasibility_report(
         entries[iki] = rows
     end
     kpts = isnothing(kpoints_ibz) ? nothing : Vector{Vec3{T}}(collect(kpoints_ibz))
-    return FeasibilityReport{T}(entries, kpts, [length(sc.projector.entries[iki]) for iki in 1:n_kpoints(sc)])
+    return WannierFeasibility{T}(entries, kpts, [length(sc.projector.entries[iki]) for iki in 1:n_kpoints(sc)])
 end

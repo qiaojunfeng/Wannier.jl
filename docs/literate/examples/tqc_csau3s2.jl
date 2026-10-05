@@ -84,14 +84,14 @@ feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
 @printf("%-5s %-12s %-3s %-9s %-24s %s\n", "mesh", "target", "WFs", "feasible", "infeasible at", "reference")
 for mesh in (4, 6, 8), target in ("frag_S_pz", "frag_Cs_spz", "comp_Au_pz", "comp_Au_s", "comp_AuS_dp")
     sm = build(mesh, target)
-    report = feasibility_report(sm)
+    report = wannier_feasibility(sm)
     bad = join(unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)])), ",")
     row = findfirst(i -> feasibility.mesh[i] == mesh && feasibility.target[i] == target, eachindex(feasibility.mesh))
     @printf("%-5d %-12s %-3d %-9s %-24s %s / %s\n", mesh, target, n_wannier(sm), isfeasible(report), bad, feasibility.feasible[row], feasibility.infeasible_kpoints[row])
 end
 
 # The offending multiplicities at Γ for the S target on the ``6^3`` mesh:
-report = feasibility_report(build(6, "frag_S_pz"))
+report = wannier_feasibility(build(6, "frag_S_pz"))
 iΓ = findfirst(k -> all(isapprox.(k, 0; atol = 1.0e-8)), report.kpoints_ibz)
 report[iΓ]
 

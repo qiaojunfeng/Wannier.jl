@@ -106,13 +106,13 @@ end
     for i in eachindex(feasibility.mesh)
         mesh, target = Int(feasibility.mesh[i]), String(feasibility.target[i])
         s = build(mesh, target)
-        @test isfeasible(feasibility_report(s)) == (string(feasibility.feasible[i]) == "true")
+        @test isfeasible(wannier_feasibility(s)) == (string(feasibility.feasible[i]) == "true")
         @test (n_bands(s), n_wannier(s)) == (Int(feasibility.n_bands[i]), Int(feasibility.n_wann[i]))
     end
     # candidate feasibility from the .isym alone, before any .amn
     sm = build(6, "t2g")
     projections = read_nnkp(prefix(6, "t2g") * ".nnkp").projections
-    @test isfeasible(feasibility_report(sm, read_isym(prefix(6, "t2g") * ".isym"), projections))
+    @test isfeasible(wannier_feasibility(sm, read_isym(prefix(6, "t2g") * ".isym"), projections))
 
     for i in eachindex(spreads.mesh)
         mesh, target = Int(spreads.mesh[i]), String(spreads.target[i])

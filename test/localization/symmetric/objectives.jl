@@ -63,7 +63,7 @@
     @test res_plain.reconstruction >= res_plain.covariance
     @test_throws DimensionMismatch Wannier.symmetry_residual(U_ibz, sc)
     @test_throws DimensionMismatch Wannier.reconstruction_residual(U_ibz, U_fbz, sc)
-    report = Wannier.feasibility_report(sm)
+    report = Wannier.wannier_feasibility(sm)
     @test Wannier.isfeasible(report)
     @test report.kpoints_ibz == Wannier.kpoints(model)[sc.kpoint_stars.ibz2fbz]
 

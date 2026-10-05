@@ -57,9 +57,10 @@ end
 _kconj(X, time_reversal::Bool) = time_reversal ? conj.(X) : X
 
 """
-    TargetRepresentation(centers, matrix)
+    WannierRepresentation(centers, matrix)
 
-Target Wannier functions that are not basis orbitals: their fractional
+The Wannier representation of Wannier functions that are not basis
+orbitals: their fractional
 `centers` (one per Wannier function) and `matrix(op::SymOp)`, the unitary
 matrix part of the operation acting on them, `ĝ w_n = Σ_{n′} D[n′, n]
 w_{n′}(r − R_{n′})` with the lattice shifts `R_{n′}` deduced from the centers
@@ -68,16 +69,15 @@ w_{n′}(r − R_{n′})` with the lattice shifts `R_{n′}` deduced from the ce
 # Fields
 $(FIELDS)
 """
-struct TargetRepresentation{F}
-    """fractional centers of the target Wannier functions, one per Wannier
-    function"""
+struct WannierRepresentation{F}
+    """fractional centers of the Wannier functions, one per Wannier function"""
     centers::Vector{Vec3{Float64}}
 
     """`matrix(op::SymOp)` returns the unitary matrix part `D` of the operation
-    acting on the target Wannier functions"""
+    acting on the Wannier functions"""
     matrix::F
 end
-export TargetRepresentation
+export WannierRepresentation
 
 """
     orbital_actions(symops, centers, local_matrix; atol = 1e-6)
@@ -147,9 +147,9 @@ overlaps in the symmetry-unfolded gauge, projections, little-group
 representations, and the orbital representations of the target orbitals.
 `target` is either a list of basis orbitals that the Wannier functions
 should transform like (a set closed under all operations) or a
-[`TargetRepresentation`](@ref) for Wannier functions that are not basis
+[`WannierRepresentation`](@ref) for Wannier functions that are not basis
 orbitals; `projections` (default: the target orbitals; required for a
-`TargetRepresentation`) gives the trial functions as in [`Model`](@ref). Returns a named
+`WannierRepresentation`) gives the trial functions as in [`Model`](@ref). Returns a named
 tuple with the `Isym`, the full-mesh `KpointNeighbors` (`kneighbors`), `kpts`, `kpts_ibz`,
 `ibz2fbz`, `eig_ibz`, `M_ibz`, `A_ibz`, `centers` (of the target orbitals),
 and the eigensolver coefficients `C`.
@@ -160,8 +160,8 @@ function tight_binding_symmetry_data(
         actions::AbstractVector{OrbitalAction},
         kgrid::AbstractVector{<:Integer};
         bands::AbstractUnitRange = 1:n_wannier(tb),
-        target::Union{AbstractVector{<:Integer}, TargetRepresentation} = 1:n_wannier(tb),
-        projections = target isa TargetRepresentation ? nothing : target,
+        target::Union{AbstractVector{<:Integer}, WannierRepresentation} = 1:n_wannier(tb),
+        projections = target isa WannierRepresentation ? nothing : target,
         position::Symbol = :centers,
         header::AbstractString = "tight-binding model",
     )
@@ -174,7 +174,7 @@ function tight_binding_symmetry_data(
     nbands = length(bands)
     n = n_wannier(tb)
 
-    isnothing(projections) && throw(ArgumentError("projections are required for a TargetRepresentation target"))
+    isnothing(projections) && throw(ArgumentError("projections are required for a WannierRepresentation target"))
     if target isa AbstractVector
         # target orbitals must be closed under every operation
         for (op, act) in zip(symops, actions)

@@ -189,8 +189,8 @@ end
 
     # ranking on the full mesh, before any .amn exists
     lattice = win["unit_cell_cart"]
-    @test isfeasible(feasibility_report(kneighbors, isym, orbitals, lattice))
-    report_16d = feasibility_report(kneighbors, isym, target_projections("16d"), lattice)
+    @test isfeasible(wannier_feasibility(kneighbors, isym, orbitals, lattice))
+    report_16d = wannier_feasibility(kneighbors, isym, target_projections("16d"), lattice)
     @test !isfeasible(report_16d)
     @test all(
         k -> isapprox(abs.(k), [0, 0, 0.5]; atol = 1.0e-8) || isapprox(abs.(k), [0.5, 0.5, 0.5]; atol = 1.0e-8) ||
@@ -278,7 +278,7 @@ end
     nnkp = read_nnkp(prefix * ".nnkp")
     kneighbors = Wannier.KpointNeighbors(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
     Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues)
-    @test isfeasible(feasibility_report(kneighbors, isym, orbitals, win["unit_cell_cart"]))
+    @test isfeasible(wannier_feasibility(kneighbors, isym, orbitals, win["unit_cell_cart"]))
 end
 
 @testitem "band representations: BCS site-irrep labels and unsupported data" begin
@@ -573,7 +573,7 @@ end
         [WannierIO.LittleGroupRep(r.ik_ibz, r.ig, r.d[1:24, 1:24]) for r in isym.littlegroup_reps],
         isym.n_wann, isym.orbital_reps,
     )
-    @test isfeasible(feasibility_report(kneighbors, isym24, first(preferred), win["unit_cell_cart"]))
+    @test isfeasible(wannier_feasibility(kneighbors, isym24, first(preferred), win["unit_cell_cart"]))
 end
 
 @testitem "projection_options: orbital preferences that cannot work" begin

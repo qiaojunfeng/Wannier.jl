@@ -73,7 +73,7 @@ sector_labels = ["Ge s", "Ge p", "Ru s", "Ru d(eg)", "Ru d(t2g)"]
 
 # The constraint is feasible everywhere: every irrep of the frozen space fits
 # into the target representation, which fits into the band space.
-isfeasible(feasibility_report(sm))
+isfeasible(wannier_feasibility(sm))
 
 #=
 ## Four localization paths

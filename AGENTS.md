@@ -89,6 +89,12 @@ package's only solver hierarchy.
 - `trev` — time-reversal (antiunitary) flag; `trev_x` is the conjugation
   flag of table `x`, i.e. `𝒦_x[A] = conj(A)` when it is set
 - `wf` — Wannier function (`n_wann`, `mrwf`, `write_realspace_wf`)
+- Wannier representation — the representation of the space group carried by
+  the Wannier functions a symmetry constraint enforces: the orbital
+  representation D̃ with the centers (`WannierRepresentation` as input,
+  `WannierSymmetry` as stored), whose irrep multiplicities are the `m^w` of
+  `wannier_feasibility`. Prefer it over a bare "target", which stays plain
+  English (the `16c` target, target centers of a center penalty)
 - `fg` — fused value+gradient in the Optim.jl `fg!(F, G, …)` convention:
   one sweep produces both, `nothing` in either slot skips it
 - `MU` — the M·U product that every spread kernel shares with `Mt`

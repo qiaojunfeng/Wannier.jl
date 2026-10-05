@@ -55,7 +55,7 @@ end
     mismatch = eigenvalue_mismatch(reconstructed, model)
     @test isapprox(mismatch, reference_summary["direct_vs_reconstructed_eigenvalue_max_error_eV"]; rtol = 1.0e-6)
     @test mismatch < 1.0e-9
-    @test isfeasible(feasibility_report(sm))
+    @test isfeasible(wannier_feasibility(sm))
 end
 
 @testitem "graphene SAWF: published gauges" setup = [GrapheneSAWF] begin
