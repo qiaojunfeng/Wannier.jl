@@ -208,6 +208,59 @@ function Wannier.kpoint_locus(setting::StandardSetting, k::AbstractVector; atol:
     return KpointLocus(locus.klabel, collect(best))
 end
 
+# Labels of the Schur classes of `wannier_feasibility` at IBZ kpoint `iki`:
+# each class is an irrep of the unitary little group (`ρrefs`, matrices on
+# the unitary operations of `sc.projector.entries[iki]` in order), matched by
+# its characters against the (non-realified) BCS irreps of the kpoint locus;
+# with time reversal, each irrep is placed in its realified corep by
+# decomposing the corep characters, so complex pairs and quaternionic
+# doublings come out of Crystalline's tables, not of label strings.
+function Wannier._feasibility_labels(setting::StandardSetting, sc::Wannier.SymmetryConstraint, iki, ρrefs)
+    k = V3(sc.kpoint_stars.kpoints_ibz[iki])
+    locus_label = string(Wannier.kpoint_locus(setting, k))
+    symops = sc.wannier_symmetry.symops
+    sc.wannier_symmetry.spinors && return locus_label, nothing
+    P, p = M3(setting.transformation), V3(setting.origin_shift)
+    sg = _spacegroup(setting.spacegroup_number)
+    _check_symops(sg, P, p, symops)
+    time_reversal = _time_reversal(symops)
+    entries = sc.projector.entries[iki]
+    hs = sc.projector.littlegroup_ops[iki][findall(e -> !e[3], entries)]
+    loci = _kpoint_loci(setting.spacegroup_number, false)
+    found = _match_kpoint_locus(loci, _kspace_rotations(sg), P, k, length(hs), false)
+    isnothing(found) && return locus_label, nothing
+    locus, g, αβγ, _, _ = found
+    ops = [(M3(symops[ih].W), V3(symops[ih].v)) for ih in hs]
+    lgirs = locus.lgirs
+    ref = conj.(_bcs_characters(lgirs, g, P, p, ops, αβγ))
+    context = "Wannier feasibility at $locus_label (IBZ kpoint $iki)"
+    # corep of every irrep: (corep label, copies of the irrep in it, corep dimension)
+    corep_of = Dict{String, Tuple{String, Int, Int}}()
+    if time_reversal
+        rlgirs = realify(lgirs)
+        rref = conj.(_bcs_characters(rlgirs, g, P, p, ops, αβγ))
+        for (c, rlgir) in enumerate(rlgirs)
+            dim = size(first(rlgir(αβγ)), 1)
+            for (label, n) in _multiplicities(ref, rref[c, :], lgirs, context)
+                corep_of[label] = (Crystalline.label(rlgir), n, dim)
+            end
+        end
+    end
+    labels = map(ρrefs) do ρ
+        content = try
+            _multiplicities(ref, [tr(m) for m in ρ], lgirs, context)
+        catch err
+            err isa ArgumentError || rethrow()
+            Pair{String, Int}[]
+        end
+        length(content) == 1 && last(only(content)) == 1 || return ("?", "?", 1, size(first(ρ), 1))
+        label = first(only(content))
+        corep, copies, dim = get(corep_of, label, (label, 1, size(first(ρ), 1)))
+        (label, corep, copies, dim)
+    end
+    return locus_label, labels
+end
+
 """The orbital representation `D̃(ĥ,k)` of operation `ih` in the Bloch sums at `k` (header)."""
 function _phase_dressed_rep(symmetry, ih, k)
     D = symmetry.orbital_reps[ih].D

@@ -86,11 +86,11 @@ function read_table(path)
 end
 #=
 The offending kpoints are named by the band-representation extension, which
-loading `Crystalline` and `Spglib` activates: [`kpoint_locus`](@ref) gives
-the BCS label of the kpoint locus (the set of kpoints sharing one little
-group) in the standard setting of the crystal ([`standard_setting`](@ref),
-more below), with its free parameters off the special points, e.g. `Σ(0.75)`
-for the end point K of the Σ line.
+loading `Crystalline` and `Spglib` activates: given the standard setting of
+the crystal ([`standard_setting`](@ref), more below), the report labels every
+kpoint with its kpoint locus ([`kpoint_locus`](@ref), the set of kpoints
+sharing one little group), with its free parameters off the special points,
+e.g. `Σ(0.75)` for the end point K of the Σ line.
 =#
 import Crystalline, Spglib
 win = read_win(joinpath(root, "k8", "16c", "Si2.win"))
@@ -99,11 +99,11 @@ feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
 @printf("%-5s %-6s %-9s %-12s %s\n", "mesh", "target", "feasible", "infeasible at", "reference")
 for mesh in 4:10, target in ("16c", "8a", "16d")
     local s = build(mesh, target)
-    report = wannier_feasibility(s)
-    loci = [kpoint_locus(setting, k) for k in report.kpoints_ibz[infeasible_kpoints(report)]]
+    report = wannier_feasibility(s; setting)
+    labels = unique(report.klabels[infeasible_kpoints(report)])
     ## print the special kpoints among the offenders; the 8a target also fails on lines and planes
-    special = unique(l.label for l in loci if isempty(l.free_parameters))
-    n_other = length(unique(string.(loci))) - length(special)
+    special = filter(l -> !occursin('(', l), labels)
+    n_other = length(labels) - length(special)
     row = findfirst(i -> feasibility.mesh[i] == mesh && feasibility.target[i] == target, eachindex(feasibility.mesh))
     @printf(
         "%-5d %-6s %-9s %-12s %s\n", mesh, target, isfeasible(report),
@@ -111,6 +111,12 @@ for mesh in 4:10, target in ("16c", "8a", "16d")
         feasibility.feasible[row]
     )
 end
+
+# With `setting`, every entry of the report also carries the BCS label of its
+# irrep (coreps under time reversal). The `16d` target fails at L because its
+# ``L_3^+`` has no copy in the bands, which carry the ``L_3^-`` of `16c`:
+report_16d = wannier_feasibility(build(8, "16d"); setting)
+report_16d[findfirst(==("L"), report_16d.klabels)]
 
 #=
 ## Irrep labels and the band representation from the DFT data
