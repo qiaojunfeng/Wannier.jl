@@ -227,9 +227,11 @@ for mesh in (4, 6), target in targets
 end
 
 #=
-One of the stopped runs, the tool default on ``4^3``, takes 57 iterations
-and is repeated here. The gradient norm at the stop is large, and the
-warning explains why the result is not a minimum:
+One of the stopped runs, the tool default on ``4^3``, is repeated here.
+Where such a run stops is not reproducible: the path to the vanishing
+overlap amplifies last-bit differences of the input, so the iteration count
+of the table above is a record, not a prediction. The gradient norm at the
+stop is large, and the warning explains why the result is not a minimum:
 =#
 result = solve(Problem(sm4, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
 @printf(

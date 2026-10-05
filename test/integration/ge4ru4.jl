@@ -3,7 +3,7 @@
     # the tutorial docs/literate/examples/sawf_ge4ru4.jl shows the same
     # quantities with prose. Both must agree with reference/ in the artifact.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
-    export sm, model, gauges, spreads, sectors, reference_dir, benchmark, uniformity, geometry, converged
+    export sm, model, gauges, spreads, sectors, reference_dir, benchmark, uniformity, geometry, converged, method_row
 
     prefix = dataset"Ge4Ru4/Ge4Ru4"
     reference_dir = dataset"Ge4Ru4/reference"
@@ -31,6 +31,8 @@
         return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
     end
     table(name) = read_table(joinpath(reference_dir, name))
+    # the row of `method` (a key of `gauges`) in a reference table
+    method_row(t, method) = findfirst(==(String(method)), t.method)
     benchmark = table("table_benchmark.csv")
     uniformity = table("table_uniformity.csv")
     geometry = table("table_center_geometry.csv")
@@ -47,24 +49,28 @@ end
     @test [join(o, ';') for o in sectors] == String.(uniformity.members)
     @test length.(sectors) == Int.(uniformity.size)
     # real variable counts of the four benchmarked problems
-    problems = (
-        Problem(model, Variance()),
-        Problem(sm, Variance(), SymmetricXYLayout(); evaluation = FullMeshEvaluation()),
-        Problem(sm, Variance(), SymmetricXYLayout(); evaluation = IBZFactorizedEvaluation()),
-        Problem(sm, Variance(), SchurLayout(sm)),
+    problems = (;
+        mlwf = Problem(model, Variance()),
+        sawf_reference = Problem(sm, Variance(), SymmetricXYLayout(); evaluation = FullMeshEvaluation()),
+        sawf_factorized = Problem(sm, Variance(), SymmetricXYLayout(); evaluation = IBZFactorizedEvaluation()),
+        sawf_schur = Problem(sm, Variance(), SchurLayout(sm)),
     )
-    @test [n_real_variables(p) for p in problems] == Int.(benchmark.real_variables) == [285582, 49188, 49188, 11905]
+    for (key, prob) in pairs(problems)
+        @test n_real_variables(prob) == benchmark.real_variables[method_row(benchmark, key)]
+    end
+    @test [n_real_variables(p) for p in problems] == [285582, 49188, 49188, 11905]
 end
 
 @testitem "Ge4Ru4 SAWF: spreads and symmetry residuals of the published gauges" setup = [Ge4Ru4SAWF] begin
     using LinearAlgebra
-    for (i, key) in enumerate((:mlwf, :sawf_reference, :sawf_factorized, :sawf_schur))
+    for key in (:mlwf, :sawf_reference, :sawf_factorized, :sawf_schur)
         U = getproperty(gauges, key)
         @test maximum(opnorm(U[:, :, k]' * U[:, :, k] - I) for k in axes(U, 3)) < 1.0e-11
-        @test isapprox(getproperty(spreads, key).Ω, benchmark.omega_A2[i]; atol = 1.0e-9)
+        @test isapprox(getproperty(spreads, key).Ω, benchmark.omega_A2[method_row(benchmark, key)]; atol = 1.0e-9)
     end
-    @test isapprox(spreads.sawf_schur_converged.Ω, converged.omega_A2[1]; atol = 1.0e-9)
-    @test isapprox(spreads.mlwf_converged.Ω, converged.omega_A2[2]; atol = 1.0e-9)
+    for key in (:sawf_schur_converged, :mlwf_converged)
+        @test isapprox(getproperty(spreads, key).Ω, converged.omega_A2[method_row(converged, key)]; atol = 1.0e-9)
+    end
     # the constraint costs 7e-4 Å² at convergence
     @test 0 < spreads.sawf_schur_converged.Ω - spreads.mlwf_converged.Ω < 1.0e-3
     # the MLWF gauge is far from covariant, both at the representatives and on the mesh
@@ -79,7 +85,7 @@ end
     end
     @test isapprox(
         covariance_residual(extract_ibz_gauges(gauges.sawf_schur_converged, sm.constraint), sm),
-        converged.covariance_residual[1]; rtol = 1.0e-3,
+        converged.covariance_residual[method_row(converged, :sawf_schur_converged)]; rtol = 1.0e-3,
     )
 end
 
@@ -94,8 +100,10 @@ end
         @test spread_range(spreads.sawf_schur, sector) < 1.0e-6
     end
     @test maximum(spread_range(spreads.mlwf, o) for o in sectors) > 1.0e-3
-    @test isapprox(maximum(spread_range(spreads.sawf_schur_converged, o) for o in sectors), converged.max_sector_difference_A2[1]; rtol = 1.0e-6)
-    @test isapprox(maximum(spread_range(spreads.mlwf_converged, o) for o in sectors), converged.max_sector_difference_A2[2]; rtol = 1.0e-6)
+    for key in (:sawf_schur_converged, :mlwf_converged)
+        Δω = maximum(spread_range(getproperty(spreads, key), o) for o in sectors)
+        @test isapprox(Δω, converged.max_sector_difference_A2[method_row(converged, key)]; rtol = 1.0e-6)
+    end
 
     # centers: geometric covariance test of the 32 permutation-related functions
     labels = ["Ge s", "Ge p", "Ru s", "Ru d(eg)", "Ru d(t2g)"]

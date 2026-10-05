@@ -104,6 +104,8 @@ function read_table(path)
     data, header = readdlm(path, ','; header = true)
     return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
 end
+## the row of `method` (a key of `gauges`) in a reference table
+method_row(t, method) = findfirst(==(String(method)), t.method)
 benchmark = read_table(joinpath(reference_dir, "table_benchmark.csv"))
 reference_variables = Dict(String.(benchmark.method) .=> Int.(benchmark.real_variables))
 for key in keys(problems)
@@ -158,8 +160,8 @@ of the full-mesh MLWF. The wall times of the paper's table depend on the
 machine and are not part of this record.
 =#
 spreads = map(U -> spread(model, U), gauges)
-for (i, key) in enumerate((:mlwf, :sawf_reference, :sawf_factorized, :sawf_schur))
-    @printf("%-16s Ω = %.10f Å²   reference %.10f\n", key, getproperty(spreads, key).Ω, benchmark.omega_A2[i])
+for key in (:mlwf, :sawf_reference, :sawf_factorized, :sawf_schur)
+    @printf("%-16s Ω = %.10f Å²   reference %.10f\n", key, getproperty(spreads, key).Ω, benchmark.omega_A2[method_row(benchmark, key)])
 end
 
 #=
@@ -231,8 +233,8 @@ almost nothing in localization, while the sector spread mismatch stays at
 ``3 \times 10^{-7}`` Å² against ``7 \times 10^{-3}`` Å² for the MLWF.
 =#
 converged = read_table(joinpath(reference_dir, "table_converged.csv"))
-for (key, row) in ((:sawf_schur_converged, 1), (:mlwf_converged, 2))
-    s = getproperty(spreads, key)
+for key in (:sawf_schur_converged, :mlwf_converged)
+    s, row = getproperty(spreads, key), method_row(converged, key)
     @printf(
         "%-22s Ω = %.9f Å² (reference %.9f)   max sector Δω = %.3e (reference %.3e)\n",
         key, s.Ω, converged.omega_A2[row], maximum(spread_range(s, o) for o in sectors), converged.max_sector_difference_A2[row]
@@ -250,7 +252,7 @@ directions to relax along.
 =#
 using CairoMakie
 
-Ω_converged = converged.omega_A2[2]
+Ω_converged = converged.omega_A2[method_row(converged, :mlwf_converged)]
 fig = Figure(; size = (700, 420))
 ax = Axis(fig[1, 1]; xlabel = "L-BFGS iteration", ylabel = "Ω − Ω_MLWF,conv (Å²)", yscale = log10)
 for (file, label, color) in (
