@@ -184,7 +184,7 @@ end
     Ω2 = objective_and_gradient!(g2, prob2, x)
 
     # the full-mesh path equals the full-mesh penalized spread of the expanded covariant
-    # gauge exactly; IBZ-factorized evaluation agrees to the isym data noise
+    # gauge exactly; IBZ-factorized evaluation agrees to the `.isym` data noise
     # (as for Variance)
     Uf = Wannier.reconstruct_gauges(Wannier.finalize_result(sm, prob2.layout, x), sc)
     Ωt_ref = spread(model, CenteredVariance(r0, λ), Uf).Ωtotal

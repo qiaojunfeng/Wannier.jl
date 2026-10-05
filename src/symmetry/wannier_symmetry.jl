@@ -26,10 +26,10 @@ where ``\\tau_n`` are the WF centers.
 
 # Return
 - `Rs`: a vector of length `n_symops`, each element is a vector of length `n_wann`,
-    where `Rs[is][iw]` is the translation vector
-    ``R_{n^\\prime}(\\hat{g}_{is}) = \\hat{g}_{is} \\tau_{iw} - \\tau_{n^\\prime}``
+    where `Rs[ig][iw]` is the translation vector
+    ``R_{n^\\prime}(\\hat{g}_{ig}) = \\hat{g}_{ig} \\tau_{iw} - \\tau_{n^\\prime}``
     for the row block ``n^\\prime`` connected to the `iw`-th *column* of
-    ``D(\\hat{g}_{is})``.
+    ``D(\\hat{g}_{ig})``.
 """
 function orbital_translations(
         symops::AbstractVector{SymOp},
@@ -41,26 +41,26 @@ function orbital_translations(
     nsymm = length(symops)
 
     Rs = [[zeros(Int, 3) for _ in 1:nwann] for _ in 1:nsymm]
-    for is in 1:nsymm
+    for ig in 1:nsymm
         for iw in 1:nwann
             # Find the rows n′ connected to column iw: D_{n′,iw}(ĝ) ≠ 0 iff
             # ĝ τ_iw = τ_{n′} + R with R an integer lattice vector
-            jws = findall(!iszero, orbital_reps[is].D[:, iw])
+            jws = findall(!iszero, orbital_reps[ig].D[:, iw])
             # These WFs should have the same centers
             c = centers[jws[1]]
             @assert all(isapprox(c; atol), [centers[jw] for jw in jws])
             # Rotated center in the standard Seitz convention: ĝ τ = W τ + v
-            Sw = symops[is].W * centers[iw] + symops[is].v
+            Sw = symops[ig].W * centers[iw] + symops[ig].v
             d = Sw - c
             # They should be integer translations, but `all(isinteger.(d))` is too strict
-            # QE detects symmetry with a 1e-5 tolerance on positions, so isym
+            # QE detects symmetry with a 1e-5 tolerance on positions, so `.isym`
             # translations (printed with limited precision) and nnkp centers agree
             # only to roughly that level
             if isapprox(d, round.(d); atol)
-                Rs[is][iw] = round.(d)
+                Rs[ig][iw] = round.(d)
             else
                 error(
-                    "Cannot find integer translation vector for WF $iw under symmetry $is, d = $d",
+                    "Cannot find integer translation vector for WF $iw under symmetry $ig, d = $d",
                 )
             end
         end
@@ -92,7 +92,7 @@ $(FIELDS)
 """
 struct WannierSymmetry{T <: Real}
     """symmetry operations ``\\hat{g} = \\{W|\\mathbf{v}\\}``, length
-    `n_symops`, stored in `isym` order (`symops[i].isym == i`). Standard
+    `n_symops`, stored in operation order (`symops[ig].ig == ig`). Standard
     (ITA) Seitz convention in fractional coordinates,
     ``\\hat{g} \\mathbf{r} = W \\mathbf{r} + \\mathbf{v}``"""
     symops::Vector{SymOp}
@@ -101,9 +101,9 @@ struct WannierSymmetry{T <: Real}
     the double group (fixes the signs of [`compose_symops`](@ref))"""
     spinors::Bool
 
-    """orbital representations, length `n_symops`, stored in `isym` order.
-    `orbital_reps[i].D` is the `n_wannier × n_wannier` matrix
-    ``D(\\hat{g}_i)`` with
+    """orbital representations, length `n_symops`, in the order of `symops`.
+    `orbital_reps[ig].D` is the `n_wannier × n_wannier` matrix
+    ``D(\\hat{g}_{ig})`` with
     ``\\hat{g} w_n = \\sum_{n^\\prime} D_{n^\\prime n} w_{n^\\prime}(\\mathbf{r} - \\mathbf{R}_{n^\\prime})``;
     the column is the original Wannier function"""
     orbital_reps::Vector{OrbitalRep}
@@ -113,9 +113,9 @@ struct WannierSymmetry{T <: Real}
     centers::Vector{Vec3{T}}
 
     """integer lattice translations induced on the orbitals, derived from the
-    other fields. `translations[i][n]` is
-    ``\\hat{g}_i \\tau_n - \\tau_{n^\\prime}`` in fractional coordinates, for
-    every row ``n^\\prime`` with ``D_{n^\\prime n}(\\hat{g}_i) \\neq 0``;
+    other fields. `translations[ig][n]` is
+    ``\\hat{g}_{ig} \\tau_n - \\tau_{n^\\prime}`` in fractional coordinates, for
+    every row ``n^\\prime`` with ``D_{n^\\prime n}(\\hat{g}_{ig}) \\neq 0``;
     `n` is the *column* of ``D``. See [`orbital_translations`](@ref)."""
     translations::Vector{Vector{Vec3{Int}}}
 end
@@ -137,10 +137,8 @@ function WannierSymmetry(
     )
     all(length(center) == 3 for center in centers) ||
         throw(ArgumentError("Wannier centers must have three fractional coordinates"))
-    all(operation.isym == index for (index, operation) in enumerate(symops)) ||
-        throw(ArgumentError("symmetry operations must be stored in isym order"))
-    all(representation.isym == index for (index, representation) in enumerate(orbital_reps)) ||
-        throw(ArgumentError("orbital representations must be stored in isym order"))
+    all(op.ig == ig for (ig, op) in enumerate(symops)) ||
+        throw(ArgumentError("symmetry operations must be stored in operation order, symops[ig].ig == ig"))
 
     T = float(promote_type(map(eltype, centers)...))
     stored_centers = Vector{Vec3{T}}(centers)
@@ -322,21 +320,21 @@ function _minimum_image_distance(lattice::Mat3, d_frac::AbstractVector)
 end
 
 """
-Wannier-space expansion matrix for the operation `symmetry.symops[isym]` at
+Wannier-space expansion matrix for the operation `symmetry.symops[ig]` at
 fractional momentum `k`. If that operation maps `k` to `k′`, covariant gauges
 obey `U(k′) = K[U(k) * A]`, where `K` is complex conjugation for an
 antiunitary operation.
 """
 function _expansion_matrix(
         symmetry::WannierSymmetry,
-        isym::Integer,
+        ig::Integer,
         k::AbstractVector,
     )
-    operation_inverse = symmetry.symops[isym].isym_inv
-    shift = stored_inverse_shift(symmetry.symops, isym)
+    operation_inverse = symmetry.symops[ig].ig_inv
+    shift = stored_inverse_shift(symmetry.symops, ig)
     # matrix part of the exact inverse ĝ⁻¹; its translations are those of the
     # stored inverse element corrected by the lattice shift
-    representation = _inverse_matrix(symmetry.orbital_reps[isym].D, symmetry.symops[isym].time_reversal)
+    representation = _inverse_matrix(symmetry.orbital_reps[ig].D, symmetry.symops[ig].time_reversal)
     phases = [
         exp(-im * 2π * dot(k, translation - shift))
             for translation in symmetry.translations[operation_inverse]

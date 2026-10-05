@@ -241,7 +241,7 @@ end
     using Wannier.AnalyticModels
     using LinearAlgebra, Random
 
-    iθ(sc) = findfirst(op -> op.time_reversal && op.W == I, sc.wannier_symmetry.symops)
+    ig_trev(sc) = findfirst(op -> op.time_reversal && op.W == I, sc.wannier_symmetry.symops)
     blockmin(O, D) = minimum(minimum(svdvals(O[r, c])) for (r, c) in Wannier._orbital_blocks(D))
     solve_sawf(sm) = reconstruct_gauges(
         solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)).solution,
@@ -278,7 +278,7 @@ end
     @test length(κ) == 2 && κ[1] ≈ κ[2]
     @test 0.4 < κ[1] < 0.6
     # spin-1/2: ⟨w_m|θ w_n⟩ is antisymmetric; phase and pair-rotation invariance
-    O = symmetry_overlap(Um, sc, iθ(sc))
+    O = symmetry_overlap(Um, sc, ig_trev(sc))
     @test norm(O + transpose(O)) < 1.0e-12
     @test kramers_overlap(im .* Um, sc) ≈ κ
     Λ = Diagonal(cis.([0.3, -1.1]))

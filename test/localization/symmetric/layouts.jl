@@ -47,7 +47,7 @@
             for blks in sb.blocks for b in blks
     )
 
-    # assembly of the initial variables: covariant (to the isym data noise),
+    # assembly of the initial variables: covariant (to the `.isym` data noise),
     # semi-unitary, and consistent with the IBZ-factorized value at the same gauge
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     U0 = Wannier.project_covariant(Ai, sc)

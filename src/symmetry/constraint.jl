@@ -20,7 +20,8 @@ export reconstruct_gauges, extract_ibz_gauges, project_covariant
 # precomputed nw×nw star expansion matrices (`Lmat`, `Rmat`) and phases.
 #
 # Conventions follow src/symmetry/symops.jl (standard Seitz; `rotate_gauge`,
-# `reconstruct_overlaps`, `compose_symops`). Time-reversal (antiunitary) operations
+# `reconstruct_overlaps`, `compose_symops`), including the operation indices
+# `ig`, `ih` and `jh`. Time-reversal (antiunitary) operations
 # are supported through explicit conjugation flags; 𝒦_x[A] below denotes
 # conj(A) if flag x is set.
 #
@@ -64,7 +65,7 @@ struct KpointStars{T <: Real}
     integer ``T`` unchanged."""
     kpoints_ibz::Vector{Vec3{T}}
 
-    """`ikf -> (iki, isym)` with `kf = g₀(kf) ki`, `g₀(kf) = symops[isym]`"""
+    """`ikf -> (iki, ig)` with `kf = g₀(kf) ki`, `g₀(kf) = symops[ig]`"""
     fbz2ibz::Vector{Tuple{Int, Int}}
 
     """`iki -> ikf` with `kpoints_fbz[ikf] == kpoints_ibz[iki]` (the identity
@@ -141,8 +142,9 @@ struct CovarianceProjector{T <: Real}
     projector keeps that span. Empty unless such a cut occurs."""
     covariant_subspaces::Vector{Vector{Tuple{Vector{Int}, Matrix{Complex{T}}}}}
 
-    """per IBZ kpoint, the indices (into the symmetry operations) of its
-    little-group elements, in the order of `entries`"""
+    """per IBZ kpoint, the indices `ih` (into the symmetry operations) of its
+    little-group elements, in the order of `entries`; the position `jh` of an
+    element in this list indexes `entries` and `littlegroup_d`"""
     littlegroup_ops::Vector{Vector{Int}}
 
     """per IBZ kpoint, the unmasked little-group matrices
@@ -392,7 +394,7 @@ already-built tables positionally.
 
 # Arguments
 - `kneighbors`: full-mesh [`KpointNeighbors`](@ref) (defines kpoints and the b shell).
-- `isym`: named tuple from `WannierIO.read_isym` (with `littlegroup_reps`
+- `isym`: the `WannierIO.Isym` from `read_isym` (with `littlegroup_reps`
   normalized by `normalize_diagonal_littlegroup_reps!` beforehand).
 - `centers`: WF centers in fractional coordinates (from the `.nnkp`
   projections), used for the orbital translation vectors.
@@ -437,19 +439,19 @@ function SymmetryConstraint(
     # met first) makes `reconstruct_overlaps` copy the IBZ data verbatim to the
     # representatives, so the IBZ overlaps are an index slice of the full-mesh
     # ones — the restriction `SymmetricModel(model, sc)` relies on it.
-    isym_identity = findfirst(
+    ig_identity = findfirst(
         op -> op.W == I && all(iszero, op.v) && !op.time_reversal, symops
     )
-    isnothing(isym_identity) && error("symmetry operations do not contain the identity")
+    isnothing(ig_identity) && error("symmetry operations do not contain the identity")
     for (iki, ki) in enumerate(kpts_ibz)
         ikf = findfirst(isequivalent(ki), kpts_fbz)
         isnothing(ikf) && error("IBZ kpoint $iki not found in the FBZ mesh")
         ibz2fbz[iki] = ikf
-        fbz2ibz[ikf] = (iki, isym_identity)
+        fbz2ibz[ikf] = (iki, ig_identity)
     end
 
     # little-group (projector) tables
-    ikisym2ih = WannierIO.build_mapping_ik_isym(
+    ikig2rep = WannierIO.tabulate_littlegroup_reps(
         littlegroup_reps; nkpts_ibz = nk_ibz, n_symops = length(symops)
     )
     CT = Complex{T}
@@ -462,13 +464,13 @@ function SymmetryConstraint(
     for iki in 1:nk_ibz
         entries = Tuple{Matrix{CT}, Matrix{CT}, Bool}[]
         littlegroup_ops[iki] = Int[]
-        for (isym, op) in enumerate(symops)
-            ih = ikisym2ih[iki][isym]
-            isnothing(ih) && continue
-            d = Matrix{CT}(littlegroup_reps[ih].d)
-            L = _expansion_matrix(wannier_symmetry, isym, kpts_ibz[iki])
+        for (ig, op) in enumerate(symops)
+            rep = ikig2rep[iki][ig]
+            isnothing(rep) && continue
+            d = Matrix{CT}(rep.d)
+            L = _expansion_matrix(wannier_symmetry, ig, kpts_ibz[iki])
             push!(entries, (d, L, op.time_reversal))
-            push!(littlegroup_ops[iki], isym)
+            push!(littlegroup_ops[iki], ig)
         end
         littlegroup_d[iki] = [droptol!(sparse(d), 1.0e-12) for (d, _, _) in entries]
         # Bands whose multiplet is cut by the window have non-unit row/column
@@ -543,12 +545,12 @@ function SymmetryConstraint(
     Lmat = Vector{SM}(undef, nk_fbz)
     trev_f = falses(nk_fbz)
     for ikf in 1:nk_fbz
-        iki, isym = fbz2ibz[ikf]
+        iki, ig = fbz2ibz[ikf]
         Lmat[ikf] = droptol!(
-            sparse(_expansion_matrix(wannier_symmetry, isym, kpts_ibz[iki])),
+            sparse(_expansion_matrix(wannier_symmetry, ig, kpts_ibz[iki])),
             1.0e-12,
         )
-        trev_f[ikf] = symops[isym].time_reversal
+        trev_f[ikf] = symops[ig].time_reversal
     end
 
     # per-(ibf, ikf) star tables and per-(ibi, iki) pass-0 tables
@@ -561,39 +563,39 @@ function SymmetryConstraint(
     dmat = Matrix{Matrix{CT}}(undef, nbvecs, nk_fbz)
 
     for (ikf, kf) in enumerate(kpts_fbz)
-        iki, isym_kf = fbz2ibz[ikf]
+        iki, ig_kf = fbz2ibz[ikf]
         ki = kpts_ibz[iki]
         for (ibf, bf) in enumerate(bvecs_frac)
-            ibi = b2b[ibf, isym_kf]
+            ibi = b2b[ibf, ig_kf]
             bi = bvecs_frac[ibi]
 
             ikbi_fbz = findfirst(isequivalent(ki + bi), kpts_fbz)
-            ikbi_ibz, isym_kbi = fbz2ibz[ikbi_fbz]
+            ikbi_ibz, ig_kbi = fbz2ibz[ikbi_fbz]
             kb = kpts_ibz[ikbi_ibz]
             ikbf_fbz = findfirst(isequivalent(kf + bf), kpts_fbz)
-            isym_kbf = fbz2ibz[ikbf_fbz][2]
+            ig_kbf = fbz2ibz[ikbf_fbz][2]
 
             # ĥ = g₀⁻¹(ki+bi) ∘ g₀⁻¹(kf) ∘ g₀(kf+bf) ∈ G_kb  (up to t_T)
-            isym_h, factor, T_lat = compose_symops(
-                spinors, symops, [isym_kbi, isym_kf, isym_kbf], [true, true, false]
+            ih, factor, T_lat = compose_symops(
+                spinors, symops, [ig_kbi, ig_kf, ig_kbf], [true, true, false]
             )
-            ih = ikisym2ih[ikbi_ibz][isym_h]
-            isnothing(ih) && error("ĥ is not in the little group of kb")
+            rep_h = ikig2rep[ikbi_ibz][ih]
+            isnothing(rep_h) && error("ĥ is not in the little group of kb")
 
             # phases exactly as in `reconstruct_overlaps`
-            θ1 = dot(bf, symops[isym_kf].v)
+            θ1 = dot(bf, symops[ig_kf].v)
             θ2 = dot(kb, T_lat)
-            if symops[isym_kbf].time_reversal
+            if symops[ig_kbf].time_reversal
                 θ2 = -θ2
             end
 
             # composite expansion matrix R = 𝒦_bi[ L_bi† · 𝒦_h[ L_h† · L_bf ] ]
             # (SM Eq. (Rdef)): L_bi = 𝓛(ki+bi), L_h = 𝓛_ĥ(kb), L_bf = 𝓛(kf+bf)
-            L_h = _expansion_matrix(wannier_symmetry, isym_h, kb)
-            L_bi = _expansion_matrix(wannier_symmetry, isym_kbi, kb)
-            L_bf = _expansion_matrix(wannier_symmetry, isym_kbf, kb)
-            inner = _kconj(L_h' * L_bf, symops[isym_h].time_reversal)
-            R = _kconj(L_bi' * inner, symops[isym_kbi].time_reversal)
+            L_h = _expansion_matrix(wannier_symmetry, ih, kb)
+            L_bi = _expansion_matrix(wannier_symmetry, ig_kbi, kb)
+            L_bf = _expansion_matrix(wannier_symmetry, ig_kbf, kb)
+            inner = _kconj(L_h' * L_bf, symops[ih].time_reversal)
+            R = _kconj(L_bi' * inner, symops[ig_kbi].time_reversal)
 
             ibi_of[ibf, ikf] = ibi
             Rmat[ibf, ikf] = droptol!(sparse(R), 1.0e-12)
@@ -601,8 +603,8 @@ function SymmetryConstraint(
                 factor,
                 θ1,
                 θ2,
-                Matrix{CT}(littlegroup_reps[ih].d),
-                symops[isym_kbi].time_reversal,
+                Matrix{CT}(rep_h.d),
+                symops[ig_kbi].time_reversal,
             )
 
             # every star member of (ki, bi) reaches the same point ki + bi
@@ -840,10 +842,10 @@ function symmetry_residual(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConst
 end
 
 """
-    symmetry_overlap(U_fbz, sc, isym) -> Matrix
+    symmetry_overlap(U_fbz, sc, ig) -> Matrix
 
 Overlaps of the Wannier functions of the full-mesh gauge `U_fbz` with their
-images under the symmetry operation `isym`,
+images under the symmetry operation `ig`,
 `O[m, n] = ⟨w_{m, R_m} | ĝ w_{n, 0}⟩`, where `R_m` is the lattice vector of
 the home-cell image prescribed by the target representation
 (`sc.wannier_symmetry.translations`). `U_fbz` is expressed in the unfolded
@@ -860,7 +862,7 @@ for a band space cut through a multiplet, `O` is the overlap with the part of
 `ĝ w_n` inside it.
 """
 function symmetry_overlap(
-        U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint{T}, isym::Integer,
+        U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint{T}, ig::Integer,
     ) where {T}
     size(U_fbz, 3) == n_kpoints_fbz(sc) ||
         throw(DimensionMismatch("symmetry_overlap expects a full-mesh gauge with $(n_kpoints_fbz(sc)) kpoints"))
@@ -868,33 +870,33 @@ function symmetry_overlap(
         throw(DimensionMismatch("gauge is not n_bands × n_wannier"))
     (; symops, orbital_reps, translations) = sc.wannier_symmetry
     (; kpoints_fbz, kpoints_ibz, fbz2ibz) = sc.kpoint_stars
-    op = symops[isym]
+    op = symops[ig]
     nw = n_wannier(sc)
     # R_m of every row m: the image cell prescribed by the target
-    D = orbital_reps[isym].D
+    D = orbital_reps[ig].D
     Rrow = zeros(Vec3{Int}, nw)
     for n in 1:nw, m in 1:nw
-        abs(D[m, n]) > 1.0e-8 && (Rrow[m] = translations[isym][n])
+        abs(D[m, n]) > 1.0e-8 && (Rrow[m] = translations[ig][n])
     end
     O = zeros(Complex{T}, nw, nw)
     for (ik, k) in enumerate(kpoints_fbz)
-        iki, isym_k = fbz2ibz[ik]
+        iki, ig_k = fbz2ibz[ik]
         ik2 = findfirst(isequivalent(rotate_kpoint(k, op)), kpoints_fbz)
-        isnothing(ik2) && error("mesh is not closed under operation $isym")
+        isnothing(ik2) && error("mesh is not closed under operation $ig")
         k2 = kpoints_fbz[ik2]
         fbz2ibz[ik2][1] == iki || error("k and ĝk are not in the same star")
-        isym_k2 = fbz2ibz[ik2][2]
+        ig_k2 = fbz2ibz[ik2][2]
         # ĝ ĝ₀(k) = ĝ₀(ĝk) ∘ (factor · ĥ ∘ t_T),  ĥ ∈ G_ki
-        isym_h, factor, T_lat = compose_symops(
-            sc.wannier_symmetry.spinors, symops, [isym_k2, isym, isym_k], [true, false, false]
+        ih, factor, T_lat = compose_symops(
+            sc.wannier_symmetry.spinors, symops, [ig_k2, ig, ig_k], [true, false, false]
         )
-        ih = findfirst(==(isym_h), sc.projector.littlegroup_ops[iki])
-        isnothing(ih) && error("ĥ is not in the little group of IBZ kpoint $iki")
+        jh = findfirst(==(ih), sc.projector.littlegroup_ops[iki])
+        isnothing(jh) && error("ĥ is not in the little group of IBZ kpoint $iki")
         ki = kpoints_ibz[iki]
-        trev_h = symops[isym_h].time_reversal
+        trev_h = symops[ih].time_reversal
         c = factor * _kconj(cis(-2π * dot(ki, T_lat)), trev_h)
         # ĝ ψ(k) = ψ(ĝk) B,  B = 𝒦_{ĝ₀(ĝk)}[c d(ĥ, ki)]
-        B = _kconj(c * Matrix(sc.projector.littlegroup_d[iki][ih]), symops[isym_k2].time_reversal)
+        B = _kconj(c * Matrix(sc.projector.littlegroup_d[iki][jh]), symops[ig_k2].time_reversal)
         Uk = _kconj(view(U_fbz, :, :, ik), op.time_reversal)
         phases = [cis(2π * dot(k2, R)) for R in Rrow]
         O .+= Diagonal(phases) * (view(U_fbz, :, :, ik2)' * (B * Uk))
@@ -907,7 +909,8 @@ end
 
 Convention-free time-reversal diagnostic of the full-mesh gauge `U_fbz`, one
 value per Wannier function `n`: the smallest singular value of the block of
-[`symmetry_overlap`](@ref)`(U_fbz, sc, iθ)` that maps `n` (with the functions
+[`symmetry_overlap`](@ref)`(U_fbz, sc, ig_trev)`, with `ig_trev` the pure
+time reversal θ, that maps `n` (with the functions
 the target couples to it under time reversal θ) onto its prescribed image.
 For a Kramers pair `(w_1, w_2)` both entries are `|⟨w_1|θ w_2⟩|`: independent
 of the phase of either function, and 1 exactly when θ w_2 equals w_1 up to a
@@ -921,10 +924,10 @@ the wrong partners.
 """
 function kramers_overlap(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint)
     symops = sc.wannier_symmetry.symops
-    iθ = findfirst(op -> op.time_reversal && op.W == I && all(iszero, op.v), symops)
-    isnothing(iθ) && throw(ArgumentError("the symmetry operations contain no pure time reversal"))
-    O = symmetry_overlap(U_fbz, sc, iθ)
-    D = sc.wannier_symmetry.orbital_reps[iθ].D
+    ig_trev = findfirst(op -> op.time_reversal && op.W == I && all(iszero, op.v), symops)
+    isnothing(ig_trev) && throw(ArgumentError("the symmetry operations contain no pure time reversal"))
+    O = symmetry_overlap(U_fbz, sc, ig_trev)
+    D = sc.wannier_symmetry.orbital_reps[ig_trev].D
     overlap = zeros(real(eltype(O)), n_wannier(sc))
     for (rows, cols) in _orbital_blocks(D)
         overlap[cols] .= minimum(svdvals(O[rows, cols]))

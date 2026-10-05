@@ -280,7 +280,7 @@ second form takes the parsed `.nnkp` dictionary (`read_nnkp`) and uses its
 `spinor_projections` block when present, `projections` otherwise.
 
 The returned `Vector{WannierIO.OrbitalRep}` follows the convention of
-`Isym.orbital_reps`: entry `isym` is ``D(ĝ_{isym})`` with
+`Isym.orbital_reps`: entry `ig` is ``D(ĝ_{ig})``, in the order of `symops`, with
 ``ĝ w_n = Σ_{n'} D_{n'n} w_{n'}(r − R_{n'})`` (column = original orbital; an
 antiunitary ĝ acts as `D K`), the inverse of the matrix pw2wannier90's
 `get_rotation_matrix` writes for the inverse operation, as
@@ -346,7 +346,7 @@ function orbital_reps(
             partners = findall(c -> isapprox(image - c, round.(image - c); atol), centers)
             isempty(partners) && throw(
                 ArgumentError(
-                    "symmetry operation $(op.isym) maps the center $(centers[j]) of " *
+                    "symmetry operation $(op.ig) maps the center $(centers[j]) of " *
                         "projection $j to $image, which is not a projection center " *
                         "(modulo lattice vectors, atol = $atol)",
                 ),
@@ -370,12 +370,12 @@ function orbital_reps(
         deficit = opnorm(D' * D - I)
         deficit < 1.0e-6 || throw(
             ArgumentError(
-                "symmetry operation $(op.isym) does not map the projections onto " *
+                "symmetry operation $(op.ig) does not map the projections onto " *
                     "themselves (‖D†D − I‖ = $deficit): the orbitals on each site must " *
                     "span a representation of the site symmetry",
             ),
         )
-        OrbitalRep(op.isym, D)
+        OrbitalRep(D)
     end
 end
 
@@ -390,7 +390,7 @@ end
     orbital_reps_mismatch(reps_a, reps_b) -> Float64
 
 Largest entrywise deviation `max |D_a(ĝ) − D_b(ĝ)|` between two sets of
-orbital representation matrices stored in `isym` order (e.g. the analytic
+orbital representation matrices in the same operation order (e.g. the analytic
 [`orbital_reps`](@ref) and the `orbital_reps` read from a `.isym` file).
 Deviations at the 1e-7–1e-6 level are the quadrature error of pw2wannier90;
 O(1) deviations signal a convention mismatch (different `mr` ordering, local
@@ -403,7 +403,6 @@ function orbital_reps_mismatch(
         DimensionMismatch("$(length(reps_a)) vs $(length(reps_b)) representation matrices")
     )
     return maximum(zip(reps_a, reps_b); init = 0.0) do (a, b)
-        a.isym == b.isym || throw(ArgumentError("representations are not in the same isym order"))
         size(a.D) == size(b.D) || throw(
             DimensionMismatch("representation sizes $(size(a.D)) vs $(size(b.D)) differ")
         )

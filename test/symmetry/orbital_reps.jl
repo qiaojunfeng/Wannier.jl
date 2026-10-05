@@ -31,7 +31,7 @@
         )
         return maximum(Iterators.product(symops, symops)) do (g, h)
             f = product(g, h)
-            P = D[g.isym] * (g.time_reversal ? conj(D[h.isym]) : D[h.isym])
+            P = D[g.ig] * (g.time_reversal ? conj(D[h.ig]) : D[h.ig])
             min(norm(P - D[f]), norm(P + D[f]))
         end
     end
@@ -44,7 +44,6 @@ end
     for name in ("Ge4Ru4", "ZrSiS_soc", "Fe_soc_sawf", "graphene_sawf", "Si2_wyckoff")
         reps, isym = analytic_and_file(prefixes[name])
         @test length(reps) == length(isym.symops)
-        @test all(r.isym == i for (i, r) in enumerate(reps))
         @test orbital_reps_mismatch(reps, isym.orbital_reps) < 1.0e-10
         @test unitarity_error(reps) < 1.0e-12
         @test closure_error(isym.symops, reps) < 1.0e-12
@@ -214,8 +213,8 @@ end
     other = Dict(i => Wannier._spin_rotation(transpose(Wannier._cartesian_rotation(ops[i].W, nnkp.lattice)))' for i in unitary)
     σ_other(a, b) = round(Int, real(tr(other[a] * other[b] * other[unitary[product(a, b)]]')) / 2)
     @test any(σ(a, b) != σ_other(a, b) for a in unitary, b in unitary)
-    mapping = WannierIO.build_mapping_ik_isym(isym.littlegroup_reps; nkpts_ibz = isym.nkpts_ibz, n_symops = isym.n_symops)
-    d(a) = Matrix(isym.littlegroup_reps[mapping[1][a]].d)      # Γ: no translation phases
+    ikig2rep = WannierIO.tabulate_littlegroup_reps(isym.littlegroup_reps; nkpts_ibz = isym.nkpts_ibz, n_symops = isym.n_symops)
+    d(a) = Matrix(ikig2rep[1][a].d)      # Γ: no translation phases
     analytic = Wannier.orbital_reps(nnkp, ops)
     for M in (d, a -> Matrix(isym.orbital_reps[a].D), a -> Matrix(analytic[a].D))
         @test all(norm(M(a) * M(b) - σ(a, b) * M(unitary[product(a, b)])) < 1.0e-4 * size(M(a), 1) for a in unitary, b in unitary)

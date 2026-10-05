@@ -16,18 +16,18 @@
         header = true,
     )
     nsym, nwann = parse.(Int, header[1, 1:2])
-    # Reshape ref into ref[isym][iwf][1:3]
-    ref = [eachrow(ref[((is - 1) * nwann + 1):(is * nwann), :]) for is in 1:nsym]
+    # Reshape ref into ref[ig][iwf][1:3]
+    ref = [eachrow(ref[((ig - 1) * nwann + 1):(ig * nwann), :]) for ig in 1:nsym]
 
     # The reference file stores the translations of the *exact inverse*
     # operations indexed by the forward operation (the historical
-    # convention): ref[is] = R(g_is^{-1}). In the standard convention
-    # `Rs[j] = R(g_j)` of the operation itself, related by
-    # Rs[invs(is)] = ref[is] + L(is), where g_is^{-1} = t_{-L} ∘ g_{invs(is)}.
-    for is in 1:nsym
-        isinv = isym.symops[is].isym_inv
-        L = Wannier.stored_inverse_shift(isym.symops, is)
-        @test all(Rs[isinv][iw] == ref[is][iw] + L for iw in 1:nwann)
+    # convention): ref[ig] = R(g_ig^{-1}). In the standard convention
+    # `Rs[ig] = R(g_ig)` of the operation itself, related by
+    # Rs[ig_inv] = ref[ig] + L(ig), where g_ig^{-1} = t_{-L} ∘ g_{ig_inv}.
+    for ig in 1:nsym
+        ig_inv = isym.symops[ig].ig_inv
+        L = Wannier.stored_inverse_shift(isym.symops, ig)
+        @test all(Rs[ig_inv][iw] == ref[ig][iw] + L for iw in 1:nwann)
     end
 end
 

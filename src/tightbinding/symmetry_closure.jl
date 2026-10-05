@@ -582,7 +582,7 @@ function _project_operator_at_kpoint(
         eltype(operator.coefficients), number_wannier, number_wannier, number_components
     )
     for (symmetry_index, operation) in enumerate(symmetry.symops)
-        inverse_operation = symmetry.symops[operation.isym_inv]
+        inverse_operation = symmetry.symops[operation.ig_inv]
         source_kpoint = rotate_kpoint(kpoint, inverse_operation)
         source_logical = _evaluate_wannier_operator(
             operator, Rspace, [source_kpoint], Base.OneTo(1)

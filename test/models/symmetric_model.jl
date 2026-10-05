@@ -40,7 +40,7 @@
     @test_throws ArgumentError SymmetricModel(other_model, sc)
 
     # the IBZ spread is the full-mesh spread of the reconstructed gauge, up to
-    # the representation noise of the isym data (as for the objective, cf.
+    # the representation noise of the `.isym` data (as for the objective, cf.
     # "factorized equals fullmesh")
     U_ibz = Wannier.project_covariant(Ai, sc)
     Ω_ibz = spread(sm, U_ibz)

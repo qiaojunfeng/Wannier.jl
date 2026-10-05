@@ -55,13 +55,13 @@ end
     using WannierIO, Wannier.Datasets
 
     isym = read_isym(dataset"Si2_hse/Si2.isym")
-    isym_kbi, isym_kf, isym_kbf = 6, 11, 2
+    ig_kbi, ig_kf, ig_kbf = 6, 11, 2
 
-    isym_h, factor, T = Wannier.compose_symops(
-        isym.spinors, isym.symops, [isym_kbi, isym_kf, isym_kbf], [true, true, false]
+    ih, factor, T = Wannier.compose_symops(
+        isym.spinors, isym.symops, [ig_kbi, ig_kf, ig_kbf], [true, true, false]
     )
 
-    @test isym_h == 24
+    @test ih == 24
     @test factor == 1
     @test T == [0, 0, 0]
 end

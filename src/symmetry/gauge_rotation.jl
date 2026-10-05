@@ -89,18 +89,18 @@ function reconstruct_gauges(
     U_fbz = zeros_gauge(ComplexF64, nband, nwann, nk_fbz)
 
     for ik in 1:nk_fbz
-        # `is` moves ik_ibz to ik_fbz, i.e. g₀(k_f) = symops[is]; the formula
+        # `ig` moves ik_ibz to ik_fbz, i.e. g₀(k_f) = symops[ig]; the formula
         # needs D(g₀⁻¹(k_f)) and R(g₀⁻¹(k_f)), so index by the inverse.
         # The stored inverse element equals the exact inverse only up to a
-        # lattice translation, g₀⁻¹ = t₋L ∘ ĝ_isinv; D is unaffected but the
-        # translation vectors must be corrected: R(g₀⁻¹) = R(ĝ_isinv) - L.
-        ik_ibz, is = fbz2ibz[ik]
+        # lattice translation, g₀⁻¹ = t₋L ∘ ĝ_{ig_inv}; D is unaffected but the
+        # translation vectors must be corrected: R(g₀⁻¹) = R(ĝ_{ig_inv}) - L.
+        ik_ibz, ig = fbz2ibz[ik]
         ki = kpoints_ibz[ik_ibz]
-        isinv = symops[is].isym_inv
-        D = _inverse_matrix(orbital_reps[is].D, symops[is].time_reversal)
-        L = stored_inverse_shift(symops, is)
-        R = [Ri - L for Ri in Rs[isinv]]
-        t_rev = symops[isinv].time_reversal
+        ig_inv = symops[ig].ig_inv
+        D = _inverse_matrix(orbital_reps[ig].D, symops[ig].time_reversal)
+        L = stored_inverse_shift(symops, ig)
+        R = [Ri - L for Ri in Rs[ig_inv]]
+        t_rev = symops[ig_inv].time_reversal
         view(U_fbz, :, :, ik) .= rotate_gauge(view(U_ibz, :, :, ik_ibz), ki, D, R, t_rev)
     end
     return U_fbz
@@ -140,30 +140,30 @@ function symmetrize_gauges(
 
     U_sym = zeros_gauge(ComplexF64, nband, nwann, nk_ibz)
 
-    idx_littlegroup = WannierIO.build_mapping_ik_isym(
+    ikig2rep = WannierIO.tabulate_littlegroup_reps(
         littlegroup_reps; nkpts_ibz = nk_ibz, n_symops = nsym
     )
 
     for ik in 1:nk_ibz
         nh = 0
-        for is in 1:nsym
-            ih = idx_littlegroup[ik][is]
-            isnothing(ih) && continue
+        for ig in 1:nsym
+            rep = ikig2rep[ik][ig]
+            isnothing(rep) && continue
             nh += 1
 
             # The formula needs D(h⁻¹) and R(h⁻¹); index by the inverse, and
             # correct the translations for the stored-inverse lattice shift
             # (see the symop-driven `reconstruct_gauges`).
-            isinv = symops[is].isym_inv
-            L = stored_inverse_shift(symops, is)
+            ig_inv = symops[ig].ig_inv
+            L = stored_inverse_shift(symops, ig)
             Uf = rotate_gauge(
                 view(U_ibz, :, :, ik),
                 kpoints_ibz[ik],
-                _inverse_matrix(orbital_reps[is].D, symops[is].time_reversal),
-                [Ri - L for Ri in Rs[isinv]],
-                symops[isinv].time_reversal,
+                _inverse_matrix(orbital_reps[ig].D, symops[ig].time_reversal),
+                [Ri - L for Ri in Rs[ig_inv]],
+                symops[ig_inv].time_reversal,
             )
-            view(U_sym, :, :, ik) .+= littlegroup_reps[ih].d * Uf
+            view(U_sym, :, :, ik) .+= rep.d * Uf
         end
         view(U_sym, :, :, ik) ./= nh
     end
@@ -217,67 +217,66 @@ function reconstruct_overlaps(
     nbvec = length(bvectors)
     Mf = zeros_overlap(ComplexF64, nband, nbvec, nk_fbz)
 
-    ikisym2ih = WannierIO.build_mapping_ik_isym(
+    ikig2rep = WannierIO.tabulate_littlegroup_reps(
         littlegroup_reps; nkpts_ibz = length(kpoints_ibz), n_symops = length(symops)
     )
     # permutation of the b-vector stencil under each operation
     b2b = bvector_permutations(bvectors, symops)
 
     for (ikf, kf) in enumerate(kpoints_fbz)
-        # isym: from ki to kf
-        iki, isym_kf = fbz2ibz[ikf]
+        # g₀(kf) = symops[ig_kf], from ki to kf
+        iki, ig_kf = fbz2ibz[ikf]
         ki = kpoints_ibz[iki]
 
         for (ibf, bf) in enumerate(bvectors)
             # In CPC Eq. 6, g₀(k_f) is from ki to kf, we need its inverse
             # g₀⁻¹(k_f) to go from kf to ki, to obtain b_i:
             # b_i = Wk⁻¹ b_f (with time reversal: b_i = -Wk⁻¹ b_f)
-            ibi = b2b[ibf, isym_kf]
+            ibi = b2b[ibf, ig_kf]
             bi = bvectors[ibi]
 
             # We need symmetries at ki + bi:
             # 1. find the index of ki + bi in the FBZ
             ikbi_fbz = findfirst(isequivalent(ki + bi), kpoints_fbz)
             # 2. find the index of ki+bi in the IBZ, and symmetry to get ki+bi in IBZ
-            ikbi_ibz, isym_kbi = fbz2ibz[ikbi_fbz]
+            ikbi_ibz, ig_kbi = fbz2ibz[ikbi_fbz]
             # 3. find the index of kf + bf in the FBZ
             ikbf_fbz = findfirst(isequivalent(kf + bf), kpoints_fbz)
             # 4. find the index of kf+bf in the IBZ, and symmetry to get kf+bf in IBZ
-            isym_kbf = fbz2ibz[ikbf_fbz][2]
+            ig_kbf = fbz2ibz[ikbf_fbz][2]
 
             kpb_k_ibz[ibi, iki] == ikbi_ibz ||
                 error("Mismatch in k+b index at iki=$(iki) ibi=$(ibi)")
 
             # get equivalent operation of h = g₀⁻¹(ki+bi) ∘ g₀⁻¹(kf) ∘ g₀(kf+bf)
-            isym_h, factor, T = compose_symops(
-                spinors, symops, [isym_kbi, isym_kf, isym_kbf], [true, true, false]
+            ih, factor, T = compose_symops(
+                spinors, symops, [ig_kbi, ig_kf, ig_kbf], [true, true, false]
             )
 
-            ih = ikisym2ih[ikbi_ibz][isym_h]
-            d = littlegroup_reps[ih].d
+            d = ikig2rep[ikbi_ibz][ih].d
             Mf_view = view(Mf, :, :, ibf, ikf)
             M_ibz_view = view(M_ibz, :, :, ibi, iki)
             # d(ĥ, k_b) passes through the antiunitary g₀(ki+bi): conjugate
-            if symops[isym_kbi].time_reversal
+            if symops[ig_kbi].time_reversal
                 Mf_view .= M_ibz_view * conj.(d) * factor
             else
                 Mf_view .= M_ibz_view * d * factor
             end
             # ⟨g₀(k_f)ψ| ...: overall conjugation for antiunitary g₀(k_f)
-            if symops[isym_kf].time_reversal
+            if symops[ig_kf].time_reversal
                 Mf_view .= conj.(Mf_view)
             end
 
             # Phase e^{-i b_f·v₀} where v₀ is the translation of g₀(k_f).
             # Identical for unitary and antiunitary g₀(k_f): the conjugation
             # from ⟨g₀ψ| combines with b_i = ∓Wk⁻¹b_f to give the same sign.
-            θ1 = dot(bf, symops[isym_kf].v)
+            θ1 = dot(bf, symops[ig_kf].v)
             # Phase e^{-i k_b·T} from the lattice translation t_T; it is
             # conjugated once for each antiunitary operation it passes through
             # (g₀(ki+bi), ĥ, and the final g₀(k_f) conjugation), giving a net
             # sign (-1)^(t_rev_kbi ⊻ t_rev_h ⊻ t_rev_kf) = (-1)^(t_rev_kbf).
             θ2 = dot(kpoints_ibz[ikbi_ibz], T)
-            if symops[isym_kbf].time_reversal
+            if symops[ig_kbf].time_reversal
                 θ2 = -θ2
             end
             phase = exp(-im * 2π * (θ1 + θ2))

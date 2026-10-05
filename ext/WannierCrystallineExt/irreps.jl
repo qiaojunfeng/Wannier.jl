@@ -78,7 +78,7 @@ function _check_symops(sg, P, p, symops)
     )
     for op in unitary
         any(o -> o[1] == op.W && _isint(o[2] - op.v), ops) || throw(
-            ArgumentError("operation $(op.isym) of the .isym is not an operation of space group $(Crystalline.num(sg)) in this standard setting")
+            ArgumentError("operation $(op.ig) of the .isym is not an operation of space group $(Crystalline.num(sg)) in this standard setting")
         )
     end
     return nothing
@@ -123,7 +123,7 @@ function Wannier.maximal_kpoint_irreps(
     sg = _spacegroup(setting.spacegroup_number)
     time_reversal = _time_reversal(isym.symops)
     _check_symops(sg, P, p, isym.symops)
-    mapping = WannierIO.build_mapping_ik_isym(
+    ikig2rep = WannierIO.tabulate_littlegroup_reps(
         isym.littlegroup_reps; nkpts_ibz = isym.nkpts_ibz, n_symops = isym.n_symops
     )
     brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
@@ -139,11 +139,11 @@ function Wannier.maximal_kpoint_irreps(
         ops = _operations(symops, setting.lattice)
         ebrs = _elementary_representations(setting, ops, true, time_reversal)
         to_isym = map(ops) do o
-            ih = findfirst(i -> isym.symops[i].W == o.W && _isint(isym.symops[i].v - o.v), unitary)
-            u = SMatrix{2, 2, ComplexF64, 4}(isym.symops[unitary[ih]].u)
+            ig = unitary[findfirst(i -> isym.symops[i].W == o.W && _isint(isym.symops[i].v - o.v), unitary)]
+            u = SMatrix{2, 2, ComplexF64, 4}(isym.symops[ig].u)
             σ = real(tr(u * o.S')) / 2
             isapprox(abs(σ), 1; atol = 1.0e-6) || error("the .isym SU(2) matrix is not ± find_u(R)")
-            (unitary[ih], round(Int, σ), round.(isym.symops[unitary[ih]].v - o.v))
+            (ig, round(Int, σ), round.(isym.symops[ig].v - o.v))
         end
     end
 
@@ -157,12 +157,12 @@ function Wannier.maximal_kpoint_irreps(
             continue
         end
         g, iki, via_tr = found
-        hs = [ih for ih in eachindex(isym.symops) if !isym.symops[ih].time_reversal && !isnothing(mapping[iki][ih])]
+        hs = [ih for ih in eachindex(isym.symops) if !isym.symops[ih].time_reversal && !isnothing(ikig2rep[iki][ih])]
         length(hs) == length(operations(lg)) || error(
             "the .isym little group of IBZ kpoint $iki has $(length(hs)) unitary operations, $(klabel(lg)) has $(length(operations(lg)))"
         )
         context = "bands at $(klabel(lg)) (IBZ kpoint $iki)"
-        trace(ih, bs) = tr(Matrix(isym.littlegroup_reps[mapping[iki][ih]].d)[bs, bs])
+        trace(ih, bs) = tr(Matrix(ikig2rep[iki][ih].d)[bs, bs])
         label = if isym.spinors
             # labels are defined at the canonical star member k0 = Pᵀ kv, the
             # same for bands, trial orbitals and decompositions; the band
@@ -188,7 +188,7 @@ function Wannier.maximal_kpoint_irreps(
         end
         # a multiplet cut by the band window of the .isym file itself (its
         # partner above the last band) leaves a non-unitary block of d
-        deficit = maximum(opnorm(d' * d - I) for d in (Matrix(isym.littlegroup_reps[mapping[iki][ih]].d)[bands, bands] for ih in hs))
+        deficit = maximum(opnorm(d' * d - I) for d in (Matrix(ikig2rep[iki][ih].d)[bands, bands] for ih in hs))
         deficit < 1.0e-3 || throw(
             ArgumentError(
                 "the little-group matrices are not unitary on bands = $bands at $(klabel(lg)) (IBZ kpoint $iki, " *

@@ -9,7 +9,13 @@ export clean_littlegroup_reps!, map_fbz_to_ibz
 # - kpoints (fractional): k′ = Wk k, with Wk = transpose(inv(W));
 #   for antiunitary (time-reversal) operations k′ = -Wk k
 # - `littlegroup_reps` store d(ĥ, k) = ⟨ψ_m|ĥ ψ_n⟩ (column = original state)
-# - `orbital_reps[isym]` store D(ĝ_isym): ĝ w_n = Σ_{n′} D_{n′n} w_{n′}(r - R_{n′})
+# - `orbital_reps[ig]` stores D(ĝ_ig): ĝ w_n = Σ_{n′} D_{n′n} w_{n′}(r - R_{n′})
+#
+# Operation indices: `ig` is the position of an operation ĝ in `symops`
+# (`symops[ig].ig == ig`), `ih` that of a little-group element ĥ of some k, in
+# the same index space; `jh` is the position of ĥ within the little group of one
+# kpoint (`littlegroup_ops[iki][jh] == ih`). A suffix names the role, as in
+# `ig_kf` for the operation g₀(kf) that brings the IBZ kpoint to `kf`.
 
 """
     normalize_diagonal_littlegroup_reps!(reps)
@@ -101,7 +107,7 @@ function clean_littlegroup_reps!(
                 lo = n + 1
             end
         end
-        LittleGroupRep(rep.ik_ibz, rep.isym, d)
+        LittleGroupRep(rep.ik_ibz, rep.ig, d)
     end
 end
 
@@ -128,8 +134,8 @@ Find the index mappings from kpoint in FBZ to kpoint in IBZ.
 
 # Return
 - `fbz2ibz`: a length-`nk_fbz` vector, where the `ik_fbz`-th element is a vector
-    of `fbz2ibz[ik_fbz] = [ik_ibz, isym]` pairs, indicating that applying the
-    `isym`-th symmetry operation to the `ik_ibz`-th kpoint in IBZ brings it to
+    of `fbz2ibz[ik_fbz] = [ik_ibz, ig]` pairs, indicating that applying the
+    `ig`-th symmetry operation to the `ik_ibz`-th kpoint in IBZ brings it to
     the `ik_fbz`-th kpoint in FBZ.
 """
 function map_fbz_to_ibz(
@@ -138,24 +144,24 @@ function map_fbz_to_ibz(
         symops::AbstractVector{SymOp};
         check::Bool = true,
     )
-    # For each FBZ kpoint, store a [ik_ibz, isym] pair
+    # For each FBZ kpoint, store a [ik_ibz, ig] pair
     fbz2ibz = [[0, 0] for _ in 1:length(kpoints_fbz)]
 
     # kf: FBZ kpoint
     for (ikf, kf) in enumerate(kpoints_fbz)
         # ki: IBZ kpoint
         for (iki, ki) in enumerate(kpoints_ibz)
-            for (is, S) in enumerate(symops)
+            for (ig, S) in enumerate(symops)
                 Sk = rotate_kpoint(ki, S)
                 if isequivalent(Sk, kf)
                     j = fbz2ibz[ikf][1]
                     if j == 0
-                        fbz2ibz[ikf] = [iki, is]
+                        fbz2ibz[ikf] = [iki, ig]
                     elseif j == iki
                         continue
                     else
                         error(
-                            "Multiple IBZ kpoints map to the same FBZ kpoint ($ikf, $iki, $is)",
+                            "Multiple IBZ kpoints map to the same FBZ kpoint ($ikf, $iki, $ig)",
                         )
                     end
                 end
@@ -179,8 +185,8 @@ end
     $(SIGNATURES)
 
 Permutation of the b-vector stencil induced by each symmetry operation:
-`b2b[ib, isym]` is the index `ib′` with
-`symops[isym] * bvectors[ib′] == bvectors[ib]`, where an operation acts on
+`b2b[ib, ig]` is the index `ib′` with
+`symops[ig] * bvectors[ib′] == bvectors[ib]`, where an operation acts on
 reciprocal vectors as `b ↦ Wk * b` (`-Wk * b` if antiunitary), see the
 convention at the top of this file.
 
@@ -202,9 +208,9 @@ function bvector_permutations(bvectors::AbstractVector, symops::AbstractVector{S
     for (ibf, bf) in enumerate(bvectors)
         # bi: initial b-vector
         for (ibi, bi) in enumerate(bvectors)
-            for (is, S) in enumerate(symops)
+            for (ig, S) in enumerate(symops)
                 if isapprox(rotate_kpoint(bi, S), bf)
-                    b2b[ibf, is] = ibi
+                    b2b[ibf, ig] = ibi
                 end
             end
         end
@@ -219,22 +225,22 @@ end
     $(SIGNATURES)
 
 Lattice translation ``L`` such that
-``\\hat{g}_{isym\\_inv} \\circ \\hat{g}_{isym} = t_L``, i.e. the *stored*
+``\\hat{g}_{ig\\_inv} \\circ \\hat{g}_{ig} = t_L``, i.e. the *stored*
 inverse element differs from the exact inverse by a lattice translation:
-``\\hat{g}_{isym}^{-1} = t_{-L} \\circ \\hat{g}_{isym\\_inv}``.
+``\\hat{g}_{ig}^{-1} = t_{-L} \\circ \\hat{g}_{ig\\_inv}``.
 
 For symmorphic groups ``L = 0``; for nonsymmorphic groups it is generally
 nonzero and must be accounted for whenever the *exact* inverse operator is
 required (e.g. the translation vectors ``R_{n^\\prime}(g_0^{-1})`` in the
 gauge unfolding).
 """
-function stored_inverse_shift(symops::AbstractVector{SymOp}, isym::Integer)
-    op = symops[isym]
-    opinv = symops[op.isym_inv]
+function stored_inverse_shift(symops::AbstractVector{SymOp}, ig::Integer)
+    op = symops[ig]
+    opinv = symops[op.ig_inv]
     L = opinv.v + opinv.W * op.v
     Li = round.(Int, L)
     isapprox(L, Li; atol = 1.0e-6) ||
-        error("stored inverse is not the inverse modulo a lattice translation for isym = $isym")
+        error("stored inverse is not the inverse modulo a lattice translation for ig = $ig")
     return Vec3{Int}(Li)
 end
 
@@ -254,17 +260,17 @@ yields ``\\hat{h} = \\hat{g}_{i_1}^{-1} \\hat{g}_{i_2}^{-1} \\hat{g}_{i_3}``.
 # Arguments
 - `spinors`: whether spinors symmetry operations are used.
 - `symops`: vector of all the symmetry operations.
-- `ops`: list of operations to be merged, each element is a `isym`,
-    the index of symmetry operation in `symops`.
+- `ops`: list of operations to be merged, each element is an index `ig`
+    into `symops`.
 - `invs`: list of whether to take inverse of each operation, each element is a bool,
     `true` means take inverse.
 
 # Return
-- `isym_h`: index of the equivalent symmetry operation in `symops`.
+- `ig`: index of the equivalent symmetry operation in `symops`.
 - `factor`: ±1 sign relating the composed SU(2) matrix to the stored one
     (double-group sign; always `1` for `spinors = false`).
 - `T`: integer lattice translation such that the composed operation equals
-    ``\\hat{g}_{isym_h} \\circ t_T``, i.e. ``r \\mapsto \\hat{g}_{isym_h}(r + T)``.
+    ``\\hat{g}_{ig} \\circ t_T``, i.e. ``r \\mapsto \\hat{g}_{ig}(r + T)``.
 """
 function compose_symops(
         spinors::Bool,
@@ -285,12 +291,12 @@ function compose_symops(
     # (-i σ_y)^-1
     Trev_inv = [0 -1; 1 0]
 
-    for (isym, inv_op) in zip(ops, invs)
-        op = symops[isym]
+    for (ig, inv_op) in zip(ops, invs)
+        op = symops[ig]
         if inv_op
             # {W|v}⁻¹ = {W⁻¹ | -W⁻¹v}; W⁻¹ is the (exact, integer) rotation
             # of the stored inverse element.
-            W1 = symops[op.isym_inv].W
+            W1 = symops[op.ig_inv].W
             v1 = -(W1 * op.v)
             u1 = op.u'
             if op.time_reversal
@@ -317,12 +323,12 @@ function compose_symops(
         t_rev = xor(t_rev, op.time_reversal)
     end
 
-    # Find the stored operation: the composite equals ĝ_isym ∘ t_T with
-    # T = W_isym⁻¹ (v₀ - v_isym) an integer lattice vector.
-    for (isym, op) in enumerate(symops)
+    # Find the stored operation: the composite equals ĝ_ig ∘ t_T with
+    # T = W_ig⁻¹ (v₀ - v_ig) an integer lattice vector.
+    for (ig, op) in enumerate(symops)
         op.time_reversal == t_rev || continue
         W0 == op.W || continue
-        T = symops[op.isym_inv].W * (v0 - op.v)
+        T = symops[op.ig_inv].W * (v0 - op.v)
         isapprox(T, round.(T); atol = 1.0e-6) || continue
         T = Int.(round.(T))
         if spinors
@@ -332,14 +338,14 @@ function compose_symops(
                 us = op.u
             end
             if isapprox(u0, us; atol = 1.0e-5)
-                return isym, 1, T
+                return ig, 1, T
             elseif isapprox(u0, -us; atol = 1.0e-5)
-                return isym, -1, T
+                return ig, -1, T
             else
                 error("u does not match")
             end
         else
-            return isym, 1, T
+            return ig, 1, T
         end
     end
     return error("No equivalent symmetry operation found")

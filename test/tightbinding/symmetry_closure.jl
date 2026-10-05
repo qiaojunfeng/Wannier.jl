@@ -143,11 +143,7 @@
         )
     end
     number_wannier = length(centers)
-    subgroup_representations = map(enumerate(source_indices)) do (new_index, source_index)
-        WannierIO.OrbitalRep(
-            new_index, isym.orbital_reps[source_index].D
-        )
-    end
+    subgroup_representations = isym.orbital_reps[source_indices]
     subgroup = WannierSymmetry(subgroup_operations, subgroup_representations, centers; isym.spinors)
     vectors = [Vec3(-1, 0, 0), Vec3(0, 0, 0), Vec3(1, 0, 0)]
     domain = Wannier.RSpaceDomain(real_lattice(model), vectors)

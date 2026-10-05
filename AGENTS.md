@@ -99,6 +99,12 @@ package's only solver hierarchy.
 - `up` / `dn` / `updn` — spin-up channel, spin-down channel, and the
   cross-channel ↑↓ quantity (`overlaps_updn`, `omega_updn`)
 - `symop` — one Seitz symmetry operation `{W|v}` (`WannierIO.SymOp`)
+- `ig` / `ih` / `jh` — operation indices: `ig` is the position of ĝ in
+  `symops` (`symops[ig].ig == ig`, also the `ig` field of `LittleGroupRep`),
+  `ih` that of a little-group element ĥ in the same index space, and `jh` the
+  position of ĥ within the little group of one kpoint. A bare lowercase
+  `isym` is never an index: it is the parsed `.isym` file
+  (`isym = read_isym(...)`), named after its stem like `win` and `nnkp`
 - element / label / species — the three words of atom identity, as fixed
   in the "Naming" section of CrystalBase's AGENTS.md. The **element** is
   stored as its atomic number (`atom_numbers`) and written as its symbol

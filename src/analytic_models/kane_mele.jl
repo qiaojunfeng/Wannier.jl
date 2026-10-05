@@ -152,9 +152,9 @@ function km_symops(group::Symbol; time_reversal::Bool = true)
         Wk = Mat3{Int}(round.(Int, transpose(inv(Matrix{Float64}(W)))))
         Winv = Mat3{Int}(round.(Int, inv(Matrix{Float64}(W))))
         iinv = findfirst(o -> o[1] == Winv, pg)
-        isym = i + (trev ? n : 0)
-        isym_inv = iinv + (trev ? n : 0)
-        push!(ops, SymOp((trev ? "T*" : "") * "W=" * string(vec(W[1:2, 1:2])), W, v0, Wk, trev, u, isym, isym_inv))
+        ig = i + (trev ? n : 0)
+        ig_inv = iinv + (trev ? n : 0)
+        push!(ops, SymOp((trev ? "T*" : "") * "W=" * string(vec(W[1:2, 1:2])), W, v0, Wk, trev, u, ig, ig_inv))
     end
     return ops
 end
@@ -198,7 +198,7 @@ end
 Symmetry data of the [`KaneMele`](@ref) model on an `N × N × 1` mesh, the
 input of [`SymmetricModel(::KaneMele, ::Integer)`](@ref) generated
 analytically from the Bloch coefficients: stencil, IBZ overlaps and
-projections, and the `isym`-style little-group and orbital representations
+projections, and the `.isym`-style little-group and orbital representations
 (`data.isym`).
 
 - `target`: `:A` or `:B`, a Kramers pair of ``p_z`` orbitals on that

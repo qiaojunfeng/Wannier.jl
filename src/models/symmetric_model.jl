@@ -290,7 +290,7 @@ end
     covariance_residual(U_ibz, sm::SymmetricModel)
     reconstruction_residual(U_fbz, U_ibz, sm::SymmetricModel)
     symmetry_residual(U_fbz, sm::SymmetricModel)
-    symmetry_overlap(U_fbz, sm::SymmetricModel, isym)
+    symmetry_overlap(U_fbz, sm::SymmetricModel, ig)
     kramers_overlap(U_fbz, sm::SymmetricModel)
 
 Forward to the [`SymmetryConstraint`](@ref) methods with `sm.constraint`.
@@ -302,8 +302,8 @@ reconstruction_residual(
 ) = reconstruction_residual(U_fbz, U_ibz, sm.constraint)
 symmetry_residual(U_fbz::AbstractArray{<:Complex, 3}, sm::SymmetricModel) =
     symmetry_residual(U_fbz, sm.constraint)
-symmetry_overlap(U_fbz::AbstractArray{<:Complex, 3}, sm::SymmetricModel, isym::Integer) =
-    symmetry_overlap(U_fbz, sm.constraint, isym)
+symmetry_overlap(U_fbz::AbstractArray{<:Complex, 3}, sm::SymmetricModel, ig::Integer) =
+    symmetry_overlap(U_fbz, sm.constraint, ig)
 kramers_overlap(U_fbz::AbstractArray{<:Complex, 3}, sm::SymmetricModel) =
     kramers_overlap(U_fbz, sm.constraint)
 

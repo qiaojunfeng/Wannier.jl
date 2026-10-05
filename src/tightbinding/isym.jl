@@ -14,7 +14,7 @@
 # the choice of representative irrelevant).
 #
 # `Isym` conventions: `littlegroup_reps` store d(ĥ,k) = ⟨ψ_mk|ĥ ψ_nk⟩ of the
-# stored operation; `orbital_reps[j].D` stores the matrix part D(g_j) of the
+# stored operation; `orbital_reps[ig].D` stores the matrix part D(g_ig) of the
 # action on the target Wannier functions (acting as D·c, or D·conj(c) for an
 # antiunitary operation), with the same SU(2) sign choice as d: the `u` field of the
 # operation, which is also what `WannierIO.standardize` gives for `.isym`
@@ -141,7 +141,7 @@ _tb_inverse_matrix(action::OrbitalAction, time_reversal::Bool) =
 
 Everything the symmetry-constrained machinery needs, computed on the
 Γ-centered `kgrid` mesh of the tight-binding model `tb` under the magnetic
-group given by `symops` (a `WannierIO.SymOp` list with consistent `isym_inv`)
+group given by `symops` (a `WannierIO.SymOp` list with consistent `ig_inv`)
 and their orbital actions: irreducible kpoints by stars, IBZ eigenvalues,
 overlaps in the symmetry-unfolded gauge, projections, little-group
 representations, and the orbital representations of the target orbitals.
@@ -205,25 +205,25 @@ function tight_binding_symmetry_data(
     # `reconstruct_overlaps` assumes for the states at k + b
     fbz2ibz = map_fbz_to_ibz(kpts, kpts_ibz, symops)
     Csym = map(enumerate(kpts)) do (ikf, kf)
-        iki, is = fbz2ibz[ikf]
-        _tb_symmetry_operator(actions[is], kf) * _kconj(C[ibz2fbz[iki]], symops[is].time_reversal)
+        iki, ig = fbz2ibz[ikf]
+        _tb_symmetry_operator(actions[ig], kf) * _kconj(C[ibz2fbz[iki]], symops[ig].time_reversal)
     end
 
     # little-group representations d(ĥ,k) = ⟨ψ_mk|ĥψ_nk⟩
     lg = LittleGroupRep[]
-    for (iki, k) in enumerate(kpts_ibz), (isym, op) in enumerate(symops)
+    for (iki, k) in enumerate(kpts_ibz), (ig, op) in enumerate(symops)
         isequivalent(rotate_kpoint(k, op), k) || continue
         Ck = C[ibz2fbz[iki]]
-        d = Ck' * _tb_symmetry_operator(actions[isym], k) * _kconj(Ck, op.time_reversal)
+        d = Ck' * _tb_symmetry_operator(actions[ig], k) * _kconj(Ck, op.time_reversal)
         isapprox(d' * d, I; atol = 1.0e-8) ||
             error("little-group matrix not unitary at IBZ kpoint $iki, $(op.comment): the bands are not closed under the group")
-        push!(lg, LittleGroupRep(iki, isym, Matrix{ComplexF64}(d)))
+        push!(lg, LittleGroupRep(iki, ig, Matrix{ComplexF64}(d)))
     end
 
     # orbital representations of the target Wannier functions (see header)
-    target_matrix(j) = target isa AbstractVector ? actions[j].D[target, target] : target.matrix(symops[j])
+    target_matrix(ig) = target isa AbstractVector ? actions[ig].D[target, target] : target.matrix(symops[ig])
     nw = target isa AbstractVector ? length(target) : length(target.centers)
-    orbital_reps = [OrbitalRep(j, Matrix{ComplexF64}(target_matrix(j))) for j in eachindex(symops)]
+    orbital_reps = [OrbitalRep(Matrix{ComplexF64}(target_matrix(ig))) for ig in eachindex(symops)]
 
     isym = Isym(
         String(header), length(symops), true, collect(symops),

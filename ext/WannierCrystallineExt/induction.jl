@@ -60,7 +60,7 @@ function _setting_symops(setting::StandardSetting)
     P, p = M3(setting.transformation), V3(setting.origin_shift)
     return map(_symops(_spacegroup(setting.spacegroup_number), P, p)) do op
         R = Wannier._cartesian_rotation(op.W, setting.lattice)
-        SymOp(op.comment, op.W, op.v, op.Wk, false, SMatrix{2, 2, ComplexF64, 4}(Wannier._spin_rotation(R)), op.isym, op.isym_inv)
+        SymOp(op.comment, op.W, op.v, op.Wk, false, SMatrix{2, 2, ComplexF64, 4}(Wannier._spin_rotation(R)), op.ig, op.ig_inv)
     end
 end
 

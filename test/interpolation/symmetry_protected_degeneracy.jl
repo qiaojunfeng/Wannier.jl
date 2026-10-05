@@ -77,9 +77,7 @@
                 inverses[index],
             )
         end
-        orbital_representations = map(eachindex(representations)) do index
-            WannierIO.OrbitalRep(index, representations[index])
-        end
+        orbital_representations = map(WannierIO.OrbitalRep, representations)
         centers = [Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0)]
         return WannierSymmetry(operations, orbital_representations, centers; spinors = false)
     end
