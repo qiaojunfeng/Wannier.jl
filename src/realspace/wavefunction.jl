@@ -393,7 +393,7 @@ function write_realspace_wf(
     wf_center = nothing
     if format == :cube
         # compute in recip space, more accurate than realspace
-        wf_center = map(c -> inv(real_lattice(model)) * c, center(model))
+        wf_center = center(model; fractional = true)
     end
     return write_realspace_wf(
         seedname,

@@ -193,10 +193,7 @@ end
         dataset"Si2_valence/Si2_valence";
         chk = dataset"Si2_valence/outputs/Si2_valence.chk.fmt",
     )
-    inverse_lattice = inv(real_lattice(source_model))
-    fractional_centers = map(Wannier.center(source_model)) do cartesian_center
-        inverse_lattice * cartesian_center
-    end
+    fractional_centers = Wannier.center(source_model; fractional = true)
     win = read_win(dataset"Si2_valence/Si2_valence.win")
     path = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
 

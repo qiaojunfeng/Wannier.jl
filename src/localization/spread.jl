@@ -369,16 +369,22 @@ end
 omega_grad(kneighbors::KpointNeighbors, M, U) = omega_grad((r, _) -> r, kneighbors, M, U)
 
 """
-    center(kneighbors, M, U)
+    center(kneighbors, M, U; fractional = false)
 
-Compute WF center in reciprocal space.
+Compute the WF centers ``\\bar{\\mathbf{r}}_n = ⟨w_n|\\mathbf{r}|w_n⟩`` from the
+overlaps, by the finite-difference formula of Marzari and Vanderbilt. They are
+in Cartesian coordinates (Å), or in fractional coordinates of the real lattice
+with `fractional = true`.
 
 # Arguments
 - `kneighbors`: the kpoints and their b-vector neighbors, see [`KpointNeighbors`](@ref)
 - `M`: `n_bands * n_bands * * n_bvecs * n_kpts` overlap array
 - `U`: `n_wann * n_wann * n_kpts` array
 """
-function center(kneighbors::KpointNeighbors, M::AbstractArray{<:Complex, 4}, U::AbstractArray{<:Complex, 3})
+function center(
+        kneighbors::KpointNeighbors, M::AbstractArray{<:Complex, 4}, U::AbstractArray{<:Complex, 3};
+        fractional::Bool = false,
+    )
     n_kpts = size(M, 4)
     n_bvecs = size(M, 3)
     n_bands = size(U, 1)
@@ -388,7 +394,10 @@ function center(kneighbors::KpointNeighbors, M::AbstractArray{<:Complex, 4}, U::
     r = zeros(Vec3{FT}, n_wann)
 
     compute_MU_Mt!(MU, Mt, kneighbors, M, U)
-    return center!(r, kneighbors, Mt)
+    center!(r, kneighbors, Mt)
+    fractional || return r
+    inverse_lattice = inv(real_lattice(kneighbors))
+    return [inverse_lattice * c for c in r]
 end
 
 function center!(
@@ -426,23 +435,28 @@ function center!(
 end
 
 """
-    center(model)
+    center(model; fractional = false)
 
-Compute WF center in reciprocal space for `Model`.
+Compute the WF centers of the gauge stored in `model`, in Cartesian
+coordinates (Å) or, with `fractional = true`, in fractional coordinates of the
+real lattice. See [`center(kneighbors, M, U)`](@ref center).
 """
-center(model::Model) = center(model.kneighbors, model.overlaps, model.gauges)
+center(model::Model; fractional::Bool = false) =
+    center(model.kneighbors, model.overlaps, model.gauges; fractional)
 
 """
-    center(model, U)
+    center(model, U; fractional = false)
 
-Compute WF center in reciprocal space for `Model` with given `U` gauge.
+Compute the WF centers of `model` in the gauge `U`, in Cartesian coordinates
+(Å) or, with `fractional = true`, in fractional coordinates of the real
+lattice.
 
 # Arguments
 - `model`: the `Model`
 - `U`: `n_bands × n_wann × n_kpts` array
 """
-function center(model::Model, U::AbstractArray{<:Complex, 3})
-    return center(model.kneighbors, model.overlaps, U)
+function center(model::Model, U::AbstractArray{<:Complex, 3}; fractional::Bool = false)
+    return center(model.kneighbors, model.overlaps, U; fractional)
 end
 
 """

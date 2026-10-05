@@ -96,7 +96,11 @@ struct TightBindingModel{
     crystal::Crystal{T}
 
     """Wannier centers ``\\tau_n`` in fractional coordinates, length
-    `n_wannier`"""
+    `n_wannier`: the site each basis orbital sits at, used by the MDRS
+    R-space scheme and by the overlaps of [`Model(tb, ...)`](@ref Model).
+    They are the prescribed `symmetry.centers` when the model is
+    symmetrized, else the computed centers ``\\bar{\\mathbf{r}}_n`` of the
+    gauge, `center(model; fractional = true)`"""
     centers::Vector{Vec3{T}}
 
     """the [`RSpaceDomain`](@ref) shared by all operators"""

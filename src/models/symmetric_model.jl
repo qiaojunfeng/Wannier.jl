@@ -277,8 +277,7 @@ function TightBindingModel(
     gauged = Model(full, full.kneighbors, full.overlaps, reconstruct_gauges(U_ibz, sc))
     symmetry = sc.wannier_symmetry
     if centers === :gauge
-        inverse_lattice = inv(real_lattice(gauged))
-        fractional = [Vec3(inverse_lattice * c) for c in center(gauged)]
+        fractional = center(gauged; fractional = true)
         symmetry = WannierSymmetry(symmetry.symops, symmetry.orbital_reps, fractional; symmetry.spinors, atol)
     elseif centers !== :target
         throw(ArgumentError("centers must be :gauge or :target, got :$centers"))

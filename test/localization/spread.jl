@@ -48,6 +48,10 @@ end
 
     r = center(model)
     @test all(isapprox.(r, wout["centers"]; atol = 1.0e-6))
+
+    r_frac = center(model; fractional = true)
+    @test all(isapprox.(Ref(real_lattice(model)) .* r_frac, r; atol = 1.0e-10))
+    @test center(model, model.gauges; fractional = true) ≈ r_frac
 end
 
 @testitem "imaglog_guided" begin

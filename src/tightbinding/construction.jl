@@ -200,11 +200,8 @@ function TightBindingModel(
     end
     operator_descriptions = map(_operator_description, operator_inputs)
 
-    fractional_centers = if isnothing(symmetry)
-        inverse_lattice = inv(real_lattice(model))
-        map(center(model)) do cartesian_center
-            Vec3(inverse_lattice * cartesian_center)
-        end
+    centers = if isnothing(symmetry)
+        center(model; fractional = true)
     else
         n_wannier(symmetry) == n_wannier(model) || throw(
             DimensionMismatch("model and Wannier symmetry have different basis sizes"),
@@ -212,7 +209,7 @@ function TightBindingModel(
         symmetry.centers
     end
     selection = _Rspace_selection(
-        real_lattice(model), kgrid(model), fractional_centers, Rspace_scheme
+        real_lattice(model), kgrid(model), centers, Rspace_scheme
     )
 
     transformed_operators = map(values(operator_inputs)) do operator
@@ -245,6 +242,6 @@ function TightBindingModel(
         selected_coefficients,
     )
     return TightBindingModel(
-        model.crystal, fractional_centers, domain, operator_tuple, symmetry
+        model.crystal, centers, domain, operator_tuple, symmetry
     )
 end
