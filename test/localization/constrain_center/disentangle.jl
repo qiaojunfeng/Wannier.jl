@@ -87,9 +87,9 @@ end
         atol = 1.0e-7,
     )
 
-    @test Ω.Ωt ≈ Ω.Ω + Ω.Ωc
+    @test Ω.Ωtotal ≈ Ω.Ω + Ω.Ωc
     @test isapprox(Ω.Ωc, 0.09240287146622556; atol = 1.0e-7)
-    @test isapprox(Ω.Ωt, 12.640150947442029; atol = 1.0e-7)
+    @test isapprox(Ω.Ωtotal, 12.640150947442029; atol = 1.0e-7)
     @test isapprox(
         Ω.ωc,
         [
@@ -105,7 +105,7 @@ end
         atol = 1.0e-7,
     )
     @test isapprox(
-        Ω.ωt,
+        Ω.ω .+ Ω.ωc,
         [
             1.240548722861304,
             1.70572019502423,
@@ -118,5 +118,4 @@ end
         ];
         atol = 1.0e-7,
     )
-    @test Ω.ωt ≈ Ω.ω + Ω.ωc
 end

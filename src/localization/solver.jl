@@ -318,10 +318,10 @@ _spread_or_nothing(args...) = applicable(spread, args...) ? spread(args...) : no
 """The `label => value` columns of one progress line; the first is the objective."""
 function _progress_columns(Ω::Spread, value)
     has_center_penalty(Ω) &&
-        return ("Ωt" => Ω.Ωt, "Ωc" => Ω.Ωc, "Ω" => Ω.Ω, "ΩI" => Ω.ΩI, "ΩOD" => Ω.ΩOD, "ΩD" => Ω.ΩD)
+        return ("Ωtotal" => Ω.Ωtotal, "Ωc" => Ω.Ωc, "Ω" => Ω.Ω, "ΩI" => Ω.ΩI, "ΩOD" => Ω.ΩOD, "ΩD" => Ω.ΩD)
     return ("Ω" => Ω.Ω, "ΩI" => Ω.ΩI, "ΩOD" => Ω.ΩOD, "ΩD" => Ω.ΩD)
 end
-_progress_columns(Ω::SpreadMag, value) = ("Ωt" => Ω.Ωt, "Ω↑" => Ω.up.Ω, "Ω↓" => Ω.dn.Ω, "Ω↑↓" => Ω.Ωupdn)
+_progress_columns(Ω::SpinCoupledSpread, value) = ("Ωtotal" => Ω.Ωtotal, "Ω↑" => Ω.up.Ω, "Ω↓" => Ω.dn.Ω, "Ω↑↓" => Ω.Ωupdn)
 _progress_columns(::Nothing, value) = ("objective" => value,)
 
 const PROGRESS_WIDTH = 14   # fits a four-digit spread at 8 decimals

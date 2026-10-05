@@ -163,7 +163,7 @@ end
 
     r0 = [zero(r) for r in spread(model).r]
     out = captured(() -> localize(model, Wannier.CenteredVariance(r0, 1.0); max_iter = 1, show_every = 1))
-    @test occursin(r" iter\s+Ωt\s+Ωc\s+Ω\s", out)
+    @test occursin(r" iter\s+Ωtotal\s+Ωc\s+Ω\s", out)
 end
 
 @testitem "seeded start perturbation" setup = [MaxlocEnv] begin

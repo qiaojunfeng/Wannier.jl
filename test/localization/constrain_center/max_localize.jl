@@ -42,18 +42,17 @@ end
     Ω = Wannier.spread(model, obj, Umin)
 
     # Compare the converged minimum, not a trajectory: a fixed low-iteration
-    # snapshot is not reproducible across Julia versions. The 4-iteration Ωt
+    # snapshot is not reproducible across Julia versions. The 4-iteration Ωtotal
     # was 44.83 on Julia 1.12 and 43.96 on 1.13 (LAPACK rounding), while both
-    # converge to the same Ωt within 1e-5. The four WFs are symmetry
+    # converge to the same Ωtotal within 1e-5. The four WFs are symmetry
     # equivalent and the minimum is flat along their exchange, so per-WF values
     # differ at the 5e-3 level between versions; only the totals are pinned.
     @test Ω.Ω ≈ Ω.ΩI + Ω.Ωtilde
     @test Ω.Ωtilde ≈ Ω.ΩOD + Ω.ΩD
-    @test Ω.Ωt ≈ Ω.Ω + Ω.Ωc
-    @test Ω.ωt ≈ Ω.ω + Ω.ωc
+    @test Ω.Ωtotal ≈ Ω.Ω + Ω.Ωc
     @test isapprox(Ω.ΩI, 3.706376531801815; atol = 1.0e-10)   # gauge invariant
     @test isapprox(Ω.Ω, 6.95233; atol = 1.0e-4)
-    @test isapprox(Ω.Ωt, 6.95376; atol = 1.0e-4)
+    @test isapprox(Ω.Ωtotal, 6.95376; atol = 1.0e-4)
     @test isapprox(Ω.Ωc, 0.00143; atol = 1.0e-4)
     @test all(isapprox.(Ω.ω, Ω.Ω / 4; atol = 1.0e-2))
     # the λ = 10 penalty pulls every center to within 0.01 Å of the target r0 = 0

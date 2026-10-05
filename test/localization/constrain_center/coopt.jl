@@ -26,14 +26,14 @@ end
     Ω_dn_c = Wannier.omega_center(Ω_dn; r0 = obj.r0, λ = obj.λ)
     M_overlap = Wannier.overlap_updn(model)
     Ωupdn = Wannier.omega_updn(M_overlap)
-    Ωt = Ω_up_c.Ωt + Ω_dn_c.Ωt + λ_spin * Ωupdn
+    Ωtotal = Ω_up_c.Ωtotal + Ω_dn_c.Ωtotal + λ_spin * Ωupdn
 
     @test isapprox(Ω_up.Ω, 5.962059896476422; atol = 1.0e-10)
-    @test isapprox(Ω_up_c.Ωt, 7.581508110391737; atol = 1.0e-10)
+    @test isapprox(Ω_up_c.Ωtotal, 7.581508110391737; atol = 1.0e-10)
     @test isapprox(Ω_dn.Ω, 6.361552430790301; atol = 1.0e-10)
-    @test isapprox(Ω_dn_c.Ωt, 8.350994167955465; atol = 1.0e-10)
+    @test isapprox(Ω_dn_c.Ωtotal, 8.350994167955465; atol = 1.0e-10)
     @test isapprox(Ωupdn, 0.6214634458453414; atol = 1.0e-10)
-    @test isapprox(Ωt, 16.553965724192544; atol = 1.0e-10)
+    @test isapprox(Ωtotal, 16.553965724192544; atol = 1.0e-10)
 
     M = [
         0.99979691600997 1.0804427231765106e-20 6.709979456174779e-20 1.4172867197472119e-19 5.4562115775280394e-21 3.447623847355787e-22 3.679953459008748e-22 5.755890238894293e-22 6.411200210202371e-22

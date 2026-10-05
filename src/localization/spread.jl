@@ -58,7 +58,7 @@ From MV:
     \\left[ \\left( 1 - | M_{nn}^{\\bm{k},\\bm{b}} |^2 \\right) +
     \\left( \\Im \\log M_{nn}^{\\bm{k},\\bm{b}} \\right)^2 \\right]``
 
-The last four fields are the optional center-penalty terms, the additional
+The last three fields are the optional center-penalty terms, the additional
 variables of the penalty term; they are `nothing` when no center penalty is
 applied.
 
@@ -94,23 +94,19 @@ struct Spread{T <: Real, C <: Union{Nothing, T}, V <: Union{Nothing, Vector{T}}}
     """center penalty, unit Å²; `nothing` when no center penalty is applied"""
     Ωc::C
 
-    """total spread `Ωt = Ω + Ωc`; `nothing` when no center penalty is
+    """total spread `Ωtotal = Ω + Ωc`; `nothing` when no center penalty is
     applied"""
-    Ωt::C
+    Ωtotal::C
 
     """penalty of each WF, unit Å², length-`n_wann` vector; `nothing` when no
     center penalty is applied"""
     ωc::V
-
-    """total spread of each WF, `ωt = ω + ωc`, unit Å², length-`n_wann`
-    vector; `nothing` when no center penalty is applied"""
-    ωt::V
 end
 
 function Spread(
         Ω::T, ΩI::T, ΩOD::T, ΩD::T, Ωtilde::T, ω::Vector{T}, r::Vector{Vec3{T}}
     ) where {T <: Real}
-    return Spread{T, Nothing, Nothing}(Ω, ΩI, ΩOD, ΩD, Ωtilde, ω, r, nothing, nothing, nothing, nothing)
+    return Spread{T, Nothing, Nothing}(Ω, ΩI, ΩOD, ΩD, Ωtilde, ω, r, nothing, nothing, nothing)
 end
 
 has_center_penalty(Ω::Spread) = Ω.Ωc !== nothing
@@ -125,10 +121,8 @@ entry point is `spread(model, CenteredVariance(r0, λ), U)`.
 """
 function omega_center(Ω::Spread; r0::Vector{Vec3{T}}, λ::T) where {T <: Real}
     ωc = λ .* map(i -> (t = Ω.r[i] - r0[i]; sum(t .^ 2)), 1:length(r0))
-    ωt = Ω.ω + ωc
     Ωc = sum(ωc)
-    Ωt = Ω.Ω + Ωc
-    return Spread(Ω.Ω, Ω.ΩI, Ω.ΩOD, Ω.ΩD, Ω.Ωtilde, Ω.ω, Ω.r, Ωc, Ωt, ωc, ωt)
+    return Spread(Ω.Ω, Ω.ΩI, Ω.ΩOD, Ω.ΩD, Ω.Ωtilde, Ω.ω, Ω.r, Ωc, Ω.Ω + Ωc, ωc)
 end
 
 function omega!(
@@ -248,15 +242,15 @@ function Base.show(io::IO, ::MIME"text/plain", Ω::Spread)
     header = ["center [rx, ry, rz] (Å)", "spread (Å²)"]
     columns = [fmt_vec3_column(Ω.r), fmt(Ω.ω)]
     if has_center_penalty(Ω)
-        push!(header, "ωc (Å²)", "ωt (Å²)")
-        push!(columns, fmt(Ω.ωc), fmt(Ω.ωt))
+        push!(header, "ωc (Å²)", "ω + ωc (Å²)")
+        push!(columns, fmt(Ω.ωc), fmt(Ω.ω .+ Ω.ωc))
     end
     show_indexed_table(io, header, columns; index_header = "WF")
 
     if has_center_penalty(Ω)
-        println(io, "Sum spread: Ωt = Ω + Ωc, Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD")
-        labels = ["Ωt", "Ωc", "Ω", "ΩI", "ΩOD", "ΩD", "Ω̃"]
-        values = [Ω.Ωt, Ω.Ωc, Ω.Ω, Ω.ΩI, Ω.ΩOD, Ω.ΩD, Ω.Ωtilde]
+        println(io, "Sum spread: Ωtotal = Ω + Ωc, Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD")
+        labels = ["Ωtotal", "Ωc", "Ω", "ΩI", "ΩOD", "ΩD", "Ω̃"]
+        values = [Ω.Ωtotal, Ω.Ωc, Ω.Ω, Ω.ΩI, Ω.ΩOD, Ω.ΩD, Ω.Ωtilde]
     else
         println(io, "Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD")
         labels = ["ΩI", "Ω̃", "ΩOD", "ΩD", "Ω"]

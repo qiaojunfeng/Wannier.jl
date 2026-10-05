@@ -24,7 +24,7 @@ end
     @test isapprox(Ω.up.Ω, 5.962059896476422; atol = 1.0e-10)
     @test isapprox(Ω.dn.Ω, 6.361552430790301; atol = 1.0e-10)
     @test isapprox(Ω.Ωupdn, 0.6214634458453414; atol = 1.0e-10)
-    @test isapprox(Ω.Ωt, 12.945075773112064; atol = 1.0e-10)
+    @test isapprox(Ω.Ωtotal, 12.945075773112064; atol = 1.0e-10)
 
     M = [
         0.99979691600997 1.0804427231765106e-20 6.709979456174779e-20 1.4172867197472119e-19 5.4562115775280394e-21 3.447623847355787e-22 3.679953459008748e-22 5.755890238894293e-22 6.411200210202371e-22
@@ -106,6 +106,6 @@ end
         close(io)
         read(path, String)
     end
-    @test occursin(r" iter\s+Ωt\s+Ω↑\s+Ω↓\s+Ω↑↓\s+Δ", out)
+    @test occursin(r" iter\s+Ωtotal\s+Ω↑\s+Ω↓\s+Ω↑↓\s+Δ", out)
     @test occursin("Stopped after", out)
 end

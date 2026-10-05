@@ -174,7 +174,7 @@ function fg!(
     # kernel, so it costs no extra sweep over the b-vectors.
     GU === nothing || omega_grad!(center_penalty(obj.r0, obj.λ), GU, kneighbors, overlaps, ws)
     F === nothing && return nothing
-    return omega_center(omega!(kneighbors, overlaps, ws); r0 = obj.r0, λ = obj.λ).Ωt
+    return omega_center(omega!(kneighbors, overlaps, ws); r0 = obj.r0, λ = obj.λ).Ωtotal
 end
 
 # -------------------------------------------------------------------------
@@ -421,10 +421,10 @@ function fg!(F, GU, model::SpinModel, obj::CenteredSpinCoupledVariance, U::Tuple
     F === nothing && return nothing
     Ωup = omega_center(
         omega!(model.up.kneighbors, model.up.overlaps, ws.up); r0 = obj.r0, λ = obj.λ
-    ).Ωt
+    ).Ωtotal
     Ωdn = omega_center(
         omega!(model.dn.kneighbors, model.dn.overlaps, ws.dn); r0 = obj.r0, λ = obj.λ
-    ).Ωt
+    ).Ωtotal
     Ωupdn = λ == 0 ? 0.0 : omega_updn(ws.overlaps_updn, Uup, Udn)
     return Ωup + Ωdn + λ * Ωupdn
 end
@@ -438,7 +438,7 @@ end
 
 Spread breakdown of the objective `obj` at the gauge `U` (default: the gauge
 stored in `model`): a `Spread` for [`Variance`](@ref), a `Spread` carrying the
-center penalty for [`CenteredVariance`](@ref), and a `SpreadMag` for
+center penalty for [`CenteredVariance`](@ref), and a `SpinCoupledSpread` for
 [`SpinCoupledVariance`](@ref), whose gauge is the `(U_up, U_dn)` pair. The
 objective carries its own parameters, e.g. `spread(sm, SpinCoupledVariance(λ),
 (U_up, U_dn))`.
@@ -453,7 +453,7 @@ function spread(model::SpinModel{<:Model}, obj::SpinCoupledVariance, (Uup, Udn):
     M = overlap_updn(model, Uup, Udn)
     Ωupdn = omega_updn(M)
     λ = obj.λ_spin
-    return SpreadMag(up, dn, Ωupdn, up.Ω + dn.Ω + λ * Ωupdn, M, λ)
+    return SpinCoupledSpread(up, dn, Ωupdn, up.Ω + dn.Ω + λ * Ωupdn, M, λ)
 end
 
 spread(model::Model, obj::Union{Variance, CenteredVariance}) = spread(model, obj, model.gauges)

@@ -6,12 +6,12 @@
     $(TYPEDEF)
 
 Spread of the two spin channels of a [`SpinModel`](@ref) together with their
-↑↓ coupling term, `Ωt = Ω↑ + Ω↓ + λ * Ω↑↓` (see [`SpinCoupledVariance`](@ref)).
+↑↓ coupling term, `Ωtotal = Ω↑ + Ω↓ + λ * Ω↑↓` (see [`SpinCoupledVariance`](@ref)).
 
 # Fields
 $(FIELDS)
 """
-struct SpreadMag{T <: Real, S <: AbstractSpread} <: AbstractSpread
+struct SpinCoupledSpread{T <: Real, S <: AbstractSpread} <: AbstractSpread
     """spread of the spin-up channel"""
     up::S
 
@@ -21,18 +21,18 @@ struct SpreadMag{T <: Real, S <: AbstractSpread} <: AbstractSpread
     """the ↑↓ overlap penalty Ω↑↓, see [`omega_updn`](@ref); dimensionless"""
     Ωupdn::T
 
-    """total spread `Ωt = up.Ω + dn.Ω + λ * Ω↑↓`"""
-    Ωt::T
+    """total spread `Ωtotal = up.Ω + dn.Ω + λ * Ω↑↓`"""
+    Ωtotal::T
 
     """squared overlaps between up and down WFs, see [`overlap_updn`](@ref);
     dimensionless, `n_wann × n_wann` matrix"""
     M::Matrix{T}
 
-    """weight of the ↑↓ overlap penalty Ω↑↓ in `Ωt`, unit Å²"""
+    """weight of the ↑↓ overlap penalty Ω↑↓ in `Ωtotal`, unit Å²"""
     λ::T
 end
 
-function Base.show(io::IO, M::MIME"text/plain", Ω::SpreadMag)
+function Base.show(io::IO, M::MIME"text/plain", Ω::SpinCoupledSpread)
     @info "spin up:"
     show(io, M, Ω.up)
     println(io, "\n")
@@ -45,9 +45,9 @@ function Base.show(io::IO, M::MIME"text/plain", Ω::SpreadMag)
     show_indexed_table(io, ["<↑|↓> (Å²)"], [CrystalBase._fmt_aligned(diag(Ω.M))]; index_header = "WF")
     println(io, "")
 
-    @info "Sum spread: Ωt = Ω↑ + Ω↓ + λ * Ω↑↓"
-    labels = ["Ω↑", "Ω↓", "Ω↑↓", "Ωt"]
-    return show_labelled_values(io, labels, [Ω.up.Ω, Ω.dn.Ω, Ω.Ωupdn, Ω.Ωt])
+    @info "Sum spread: Ωtotal = Ω↑ + Ω↓ + λ * Ω↑↓"
+    labels = ["Ω↑", "Ω↓", "Ω↑↓", "Ωtotal"]
+    return show_labelled_values(io, labels, [Ω.up.Ω, Ω.dn.Ω, Ω.Ωupdn, Ω.Ωtotal])
 end
 
 """
