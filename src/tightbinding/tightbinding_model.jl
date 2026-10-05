@@ -101,15 +101,17 @@ which ordinary Fourier evaluation is covariant at arbitrary k points.
 # Fields
 $(FIELDS)
 """
-struct TightBindingModel{C, B, D, O <: NamedTuple, S}
+struct TightBindingModel{
+        T <: Real, O <: NamedTuple, S <: Union{Nothing, WannierSymmetry{T}},
+    }
     """the crystal structure, whose `lattice` is the direct lattice"""
-    crystal::C
+    crystal::Crystal{T}
 
     """the Wannier basis, a [`WannierBasis`](@ref) of the Wannier centers"""
-    basis::B
+    basis::WannierBasis{T}
 
     """the [`RSpaceDomain`](@ref) shared by all operators"""
-    Rspace::D
+    Rspace::RSpaceDomain{T}
 
     """named tuple of the primitive [`WannierOperator`](@ref)s, e.g.
     `:hamiltonian`, all of the same Wannier dimension"""
@@ -120,23 +122,23 @@ struct TightBindingModel{C, B, D, O <: NamedTuple, S}
     symmetry::S
 
     function TightBindingModel(
-            crystal::C,
-            basis::B,
-            Rspace::D,
+            crystal::Crystal{T},
+            basis::WannierBasis{T},
+            Rspace::RSpaceDomain{T},
             operators::O,
             symmetry::S,
             ::Val{:validated},
-        ) where {C, B, D, O <: NamedTuple, S}
-        return new{C, B, D, O, S}(crystal, basis, Rspace, operators, symmetry)
+        ) where {T <: Real, O <: NamedTuple, S <: Union{Nothing, WannierSymmetry{T}}}
+        return new{T, O, S}(crystal, basis, Rspace, operators, symmetry)
     end
 end
 
 function TightBindingModel(
-        crystal,
-        basis,
+        crystal::Crystal,
+        basis::WannierBasis,
         Rspace::RSpaceDomain,
         operators::NamedTuple,
-        symmetry,
+        symmetry::Union{Nothing, WannierSymmetry},
     )
     isempty(operators) && throw(ArgumentError("an interpolation model needs an operator"))
     all(operator -> operator isa WannierOperator, values(operators)) ||
@@ -151,22 +153,17 @@ function TightBindingModel(
             throw(ArgumentError("operator :$name does not use the common R-space domain"))
     end
     if !isnothing(symmetry)
-        symmetry isa WannierSymmetry ||
-            throw(ArgumentError("symmetry must be a WannierSymmetry or nothing"))
         n_wannier(symmetry) == nwann || throw(
             DimensionMismatch("operators and Wannier symmetry have different basis sizes"),
         )
-        if basis isa WannierBasis
-            all(
-                isapprox(center - prescribed, round.(center - prescribed); atol = 1.0e-8)
-                    for (center, prescribed) in
-                    zip(basis.fractional_centers, symmetry.centers)
-            ) || throw(
-                ArgumentError(
-                    "interpolation-basis centers do not match the Wannier symmetry centers",
-                ),
-            )
-        end
+        all(
+            isapprox(center - prescribed, round.(center - prescribed); atol = 1.0e-8)
+                for (center, prescribed) in zip(basis.fractional_centers, symmetry.centers)
+        ) || throw(
+            ArgumentError(
+                "interpolation-basis centers do not match the Wannier symmetry centers",
+            ),
+        )
     end
     return TightBindingModel(
         crystal, basis, Rspace, operators, symmetry, Val(:validated)

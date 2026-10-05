@@ -59,6 +59,12 @@ include("realspace/mud.jl")
 include("io/volume/xsf.jl")
 include("io/volume/cube.jl")
 
+# Symmetry: group operations and IBZ data, no objective, layout or workspace.
+# The operations and the Wannier-basis symmetry come first, since a
+# TightBindingModel stores a WannierSymmetry.
+include("symmetry/symops.jl")
+include("symmetry/wannier_symmetry.jl")
+
 # Tight-binding models: Wannier operators on one common R-space domain
 include("tightbinding/operator_laws.jl")
 include("tightbinding/Rspace_domain.jl")
@@ -87,9 +93,7 @@ include("interpolation/workflows/band_structure.jl")
 include("interpolation/workflows/frozen_residual.jl")
 include("interpolation/fermi_energy.jl")
 
-# Symmetry: group operations and IBZ data, no objective, layout or workspace
-include("symmetry/symops.jl")
-include("symmetry/wannier_symmetry.jl")
+# Symmetry, continued: representations, constraints and feasibility
 include("symmetry/orbital_reps.jl")
 include("symmetry/gauge_rotation.jl")
 include("symmetry/constraint.jl")
