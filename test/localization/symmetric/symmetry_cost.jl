@@ -72,7 +72,7 @@
     r0 = symmetry_cost(sm, U0)
     @test r0.force ≈ rms(escape)
     @test r0.residual ≈ rms(allowed)
-    @test r0.omega ≈ Wannier.spread(full, U).Ω
+    @test r0.Ω ≈ Wannier.spread(full, U).Ω
     @test occursin("escape force", sprint(show, MIME"text/plain"(), r0))
 end
 
@@ -94,7 +94,7 @@ end
         U_ibz = localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
         for (U, converged) in ((U0, false), (U_ibz, true))
             r = symmetry_cost(sm, U)
-            @test r.omega ≈ spread(model, reconstruct_gauges(U, sc)).Ω
+            @test r.Ω ≈ spread(model, reconstruct_gauges(U, sc)).Ω
             @test r.force < 1.0e-10
             @test r.gain == 0
             converged ? (@test r.residual < 1.0e-3) : (@test r.residual > 0.1)

@@ -20,7 +20,7 @@ $(FIELDS)
 """
 struct SymmetryCost{T <: Real}
     """spread of the covariant gauge (Å²)"""
-    omega::T
+    Ω::T
 
     """escape force `f_sb`: norm of the part of the unconstrained Riemannian
     spread gradient that the symmetry constraint forbids (Å² per unit step),
@@ -35,7 +35,7 @@ struct SymmetryCost{T <: Real}
 
     """spread decrease `ΔΩ₁` of a line search along the escape direction
     (Å²): a lower bound on how far the spread lies above the unconstrained
-    minimum, `omega - gain ≥ min Ω`"""
+    minimum, `Ω - gain ≥ min Ω`"""
     gain::T
 
     """length of that line-search step, in the metric above"""
@@ -46,7 +46,7 @@ function Base.show(io::IO, ::MIME"text/plain", r::SymmetryCost)
     println(io, "SymmetryCost:")
     return show_labelled_values(
         io, ["Ω (Å²)", "escape force (Å²)", "allowed residual (Å²)", "one-step gain ΔΩ₁ (Å²)", "step"],
-        [r.omega, r.force, r.residual, r.gain, r.step],
+        [r.Ω, r.force, r.residual, r.gain, r.step],
     )
 end
 
@@ -107,11 +107,11 @@ function symmetry_cost(
     allowed = _symmetric_part(g, U_ibz, sc, sm.frozen_states, included_ibz)
     escape = g .- allowed
     rms(X) = sqrt(sum(abs2, X) / nk)
-    omega = spread(model, U).Ω
+    Ω = spread(model, U).Ω
     force, residual = rms(escape), rms(allowed)
     # an escape part at roundoff level relative to the whole gradient has no
     # direction to search (e.g. when symmetric criticality makes it vanish)
-    force > sqrt(eps(T)) * rms(g) || return SymmetryCost{T}(omega, force, residual, zero(T), zero(T))
+    force > sqrt(eps(T)) * rms(g) || return SymmetryCost{T}(Ω, force, residual, zero(T), zero(T))
 
     # line search along the unit escape direction
     direction = escape ./ (-force)
@@ -126,14 +126,14 @@ function symmetry_cost(
         push!(steps, s)
         push!(values, trial(s))
         ibest = argmin(values)
-        values[ibest] < omega && ibest < lastindex(values) && break
+        values[ibest] < Ω && ibest < lastindex(values) && break
         s /= 2
     end
-    values[ibest] < omega || return SymmetryCost{T}(omega, force, residual, zero(T), zero(T))
+    values[ibest] < Ω || return SymmetryCost{T}(Ω, force, residual, zero(T), zero(T))
     lo = ibest == lastindex(steps) ? zero(T) : steps[ibest + 1]
     hi = ibest == firstindex(steps) ? steps[ibest] : steps[ibest - 1]
     opt = Optim.optimize(trial, lo, hi, Optim.Brent())
     step, best = Optim.minimum(opt) < values[ibest] ?
         (Optim.minimizer(opt), Optim.minimum(opt)) : (steps[ibest], values[ibest])
-    return SymmetryCost{T}(omega, force, residual, omega - best, step)
+    return SymmetryCost{T}(Ω, force, residual, Ω - best, step)
 end
