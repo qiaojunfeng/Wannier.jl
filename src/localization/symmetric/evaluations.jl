@@ -492,31 +492,6 @@ function spread_ibz(
     return Spread(ΩI + ΩOD + ΩD, ΩI, ΩOD, ΩD, ΩOD + ΩD, ω, r)
 end
 
-"""
-    $(SIGNATURES)
-
-Transverse residual of the ambient spread gradient at a covariant IBZ gauge:
-`‖G − 𝒫[G]‖ / ‖G‖`, with `G = dΩ/dU*` pulled back to the IBZ and `𝒫` the
-covariance projector. An implementation diagnostic: `G` includes the
-component normal to the orthonormal manifold, which depends on how the spread
-formula extends off that manifold and which no admissible update can follow,
-so the ratio is not an intrinsic measure of how strongly the gauge wants to
-break the symmetry. Use [`symmetry_cost`](@ref) for that. Overwrites the
-scratch buffers `ws.U_ibz` and `ws.G_ibz`.
-"""
-function symmetry_breaking_force!(
-        M_ibz::AbstractArray{<:Complex, 4},
-        sc::SymmetryConstraint,
-        U_ibz::AbstractArray{<:Complex, 3},
-        ws::IBZFactorizedWorkspace,
-    )
-    ws.U_ibz .= U_ibz
-    _fg_factorized_core!(nothing, ws.G_ibz, M_ibz, sc, ws)
-    G = copy(ws.G_ibz)
-    P = project_covariant(G, sc)
-    return norm(G - P) / norm(G)
-end
-
 # Orthogonal projection (real inner product Re tr) of an ambient gradient `G`
 # onto the tangent space, at `U`, of the admissible gauges of one kpoint:
 # U†U = I, the frozen states inside the range of U, the excluded states

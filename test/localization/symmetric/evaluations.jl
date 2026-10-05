@@ -148,7 +148,7 @@ end
     end
 end
 
-@testitem "energy masking and breaking force" begin
+@testitem "energy masking" begin
     using WannierIO, LinearAlgebra
     using Wannier.Datasets
 
@@ -174,15 +174,4 @@ end
             end
         end
     end
-
-    # breaking force: finite, in (0, 1], and ~0 for the projected gradient
-    mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
-    win = read_win(dataset"Si2_hse/Si2.win")
-    Ef = Wannier.reconstruct_eigenvalues(Ei, sc)
-    frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
-    ws2 = Wannier.IBZFactorizedWorkspace(frozen[:, sc.kpoint_stars.ibz2fbz], sc)
-    Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
-    U0 = Wannier.project_covariant(Wannier.lowdin_orthonormalize(Ai), sc)
-    fb = Wannier.symmetry_breaking_force!(mmn_i.M, sc, U0, ws2)
-    @test 0 <= fb <= 1
 end
