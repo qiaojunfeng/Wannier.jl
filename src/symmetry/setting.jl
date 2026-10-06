@@ -138,11 +138,10 @@ function Base.show(io::IO, ::MIME"text/plain", s::StandardSetting)
     CrystalBase.show_lattice(io, _standard_lattice(s); indent = "    ")
     n_atoms = length(s.atom_positions)
     n_conventional = round(Int, n_atoms / abs(det(s.transformation)))
-    print(io, "    atoms (fractional)")
-    n_conventional == n_atoms || print(io, ", one image per atom; Crystal(setting) has ", n_conventional)
-    print(io, ":")
+    print(io, "    atoms (fractional x_std; ", n_conventional, " in this cell):")
     for (label, x, w) in zip(s.atom_labels, s.atom_positions, s.atom_wyckoff)
-        x_std = mod.(s.transformation * x + s.origin_shift .+ 1.0e-10, 1) .- 1.0e-10
+        # `.+ 0.0` turns the -0.0 of rounding into 0.0
+        x_std = mod.(round.(s.transformation * x + s.origin_shift; digits = 8), 1) .+ 0.0
         @printf(io, "\n      %-4s %8.5f %8.5f %8.5f  %s", label, x_std..., w)
     end
     return nothing

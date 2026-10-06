@@ -32,7 +32,7 @@ end
     # the user's cell, printed as by `Crystal`
     @test occursin(sprint(io -> CrystalBase.show_lattice(io, setting.lattice; indent = "  ")), shown)
     @test occursin("atoms (fractional):", shown)
-    @test occursin("  standard setting, x_std = P x + p:", shown) && occursin("Crystal(setting) has 8:", shown)
+    @test occursin("  standard setting, x_std = P x + p:", shown) && occursin("atoms (fractional x_std; 8 in this cell):", shown)
 
     # the conventional cell: the 8a orbit of the BCS tables with the F centering
     conventional = Crystal(setting)
@@ -45,7 +45,7 @@ end
     # whose own standard setting is itself
     again = standard_setting(conventional)
     @test again.transformation ≈ I && again.atom_wyckoff == fill("8a", 8)
-    @test !occursin("Crystal(setting) has", sprint(show, MIME"text/plain"(), again))
+    @test occursin("atoms (fractional x_std; 8 in this cell):", sprint(show, MIME"text/plain"(), again))
 
     # the setting does not depend on where the user puts the origin
     for t in ([0.5, 0.5, 0.5], [0.125, 0.3, -0.2], [0.25, 0.25, 0.25])
@@ -67,7 +67,7 @@ end
     conventional = Crystal(setting)
     @test conventional.lattice ≈ 3.84 * I
     @test conventional.atom_labels == labels
-    @test occursin("Crystal(setting) has 5:", sprint(show, MIME"text/plain"(), setting))
+    @test occursin("atoms (fractional x_std; 5 in this cell):", sprint(show, MIME"text/plain"(), setting))
 
     # a 2×1×1 supercell, whose lattice the threefold rotations do not preserve:
     # the geometry is that of the crystal, Pm-3m
