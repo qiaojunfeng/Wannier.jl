@@ -62,6 +62,56 @@
     @test isapprox(Ω, Wannier.spread(model.kneighbors, model.overlaps, Ufull).Ω; atol = 1.0e-10)
 end
 
+# The hand-built (W, u) pairs of `km_pointgroup`: each SU(2) lift u must
+# rotate the Pauli vector by the proper part of W, the lifts must close up to
+# the double-group sign, and every group × {E, Θ} must be a symmetry of the
+# Bloch Hamiltonian on the whole mesh.
+@testitem "Kane-Mele symmetry operations" begin
+    using Wannier.AnalyticModels
+    using LinearAlgebra
+
+    σ = (ComplexF64[0 1; 1 0], ComplexF64[0 -im; im 0], ComplexF64[1 0; 0 -1])
+    lattice = Wannier.AnalyticModels.km_lattice(KaneMele())
+    orders = (p6mm = 12, p3m1 = 6, pm = 2, p1 = 1)
+    for (group, order) in pairs(orders)
+        pg = Wannier.AnalyticModels.km_pointgroup(group)
+        @test length(pg) == order
+        for (W, u) in pg
+            @test u * u' ≈ I && det(u) ≈ 1
+            W_cart = lattice * W / lattice
+            @test W_cart' * W_cart ≈ I
+            R = det(W_cart) * W_cart   # proper part; a mirror lifts as C2 about its normal
+            for j in 1:3
+                @test u * σ[j] * u' ≈ sum(R[i, j] * σ[i] for i in 1:3)
+            end
+        end
+        for (Wa, ua) in pg, (Wb, ub) in pg
+            _, uc = pg[findfirst(o -> o[1] == Wa * Wb, pg)]
+            @test ua * ub ≈ uc || ua * ub ≈ -uc
+        end
+    end
+
+    kpoints = Wannier.get_kpoints([6, 6, 1])
+    residual(km, group) = begin
+        tb = TightBindingModel(km)
+        symops = Wannier.AnalyticModels.km_symops(group)
+        basis = Wannier.AnalyticModels.km_basis_symmetry(km, symops)
+        H = bloch_hamiltonians(tb, kpoints)
+        maximum(Iterators.product(eachindex(kpoints), symops)) do (ik, op)
+            kf = Wannier.rotate_kpoint(kpoints[ik], op)
+            S = Wannier._tb_symmetry_operator(basis, op.ig, kf)
+            Hk = op.time_reversal ? conj(H[:, :, ik]) : H[:, :, ik]
+            norm(S * Hk * S' - bloch_hamiltonians(tb, [kf])[:, :, 1])
+        end
+    end
+    @test residual(KaneMele(; sublattice_potential = 0.0), :p6mm) < 1.0e-12
+    for group in (:p3m1, :pm, :p1)
+        @test residual(KaneMele(; sublattice_potential = 0.5), group) < 1.0e-12
+    end
+    # the check has teeth: C6 swaps A and B, so λ_v ≠ 0 breaks p6mm
+    @test residual(KaneMele(; sublattice_potential = 0.5), :p6mm) > 0.1
+end
+
 @testitem "Kane-Mele feasibility outcomes" begin
     using Wannier.AnalyticModels
 
