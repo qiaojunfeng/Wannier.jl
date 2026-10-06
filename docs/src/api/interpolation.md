@@ -353,6 +353,7 @@ Pages = [
     "tightbinding/operator_laws.jl",
     "tightbinding/Rspace_domain.jl",
     "tightbinding/tightbinding_model.jl",
+    "tightbinding/construction.jl",
     "io/w90/interpolation.jl",
     "io/w90/hr.jl",
     "io/w90/spn.jl",

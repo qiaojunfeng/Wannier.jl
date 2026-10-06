@@ -284,52 +284,6 @@ function _isym(sc::SymmetryConstraint)
 end
 
 """
-    TightBindingModel(sm::SymmetricModel, U_ibz = project_covariant(sm.gauges, sm.constraint);
-                      Rspace_scheme = MinimumDistance(), centers = :gauge, atol = 1e-4,
-                      operators = (;))
-
-Tight-binding model of the symmetry-constrained IBZ gauge `U_ibz`, expanded
-with [`reconstruct_gauges`](@ref) on the full mesh of [`Model(sm)`](@ref), with
-one-shot R-space symmetry closure under the constraint's own
-[`WannierSymmetry`](@ref); no separate symmetry argument. `U_ibz` defaults to
-the covariant projection of `sm.gauges`, the starting gauge of
-[`spread(sm)`](@ref spread) and of the localization.
-
-`centers` selects the Wannier centers that define the R-space replica
-selection and the closure mapping. `:gauge` (default) computes them from the
-gauged model, so the domain is built around where the WFs actually are, as
-the plain `TightBindingModel(::Model)` does; the symmetry translations are
-recomputed from those centers and checked within `atol`, which fails loudly
-for a gauge that is covariant only to a loose optimizer tolerance. `:target`
-keeps the constraint's prescribed centers. The two agree exactly when every
-target sits on a Wyckoff position without free parameters; otherwise a
-covariant gauge may place a center anywhere along the free direction and
-`:gauge` follows it.
-"""
-function TightBindingModel(
-        sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3} = _initial_U_ibz(sm);
-        Rspace_scheme::RSpaceScheme = MinimumDistance(),
-        centers::Symbol = :gauge,
-        atol::Real = 1.0e-4,
-        operators::NamedTuple = (;),
-    )
-    sc = sm.constraint
-    size(U_ibz, 3) == n_kpoints(sc) || throw(
-        DimensionMismatch("gauge has $(size(U_ibz, 3)) kpoints; expected the $(n_kpoints(sc)) IBZ kpoints")
-    )
-    full = Model(sm)
-    gauged = Model(full; gauges = reconstruct_gauges(U_ibz, sc))
-    symmetry = sc.wannier_symmetry
-    if centers === :gauge
-        fractional = center(gauged; fractional = true)
-        symmetry = WannierSymmetry(symmetry.symops, symmetry.orbital_reps, fractional; symmetry.spinors, atol)
-    elseif centers !== :target
-        throw(ArgumentError("centers must be :gauge or :target, got :$centers"))
-    end
-    return TightBindingModel(gauged; Rspace_scheme, symmetry, operators)
-end
-
-"""
     covariance_residual(U_ibz, sm::SymmetricModel)
     reconstruction_residual(U_fbz, U_ibz, sm::SymmetricModel)
     symmetry_residual(U_fbz, sm::SymmetricModel)
