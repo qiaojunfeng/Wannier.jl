@@ -515,6 +515,40 @@ end
     @test decompose_site_orbitals(setting, 1, 2).center == setting.atom_positions[1]
 end
 
+@testitem "site_irreps: diamond Si and the cubic perovskite" setup = [BandRepresentationSi] begin
+    using LinearAlgebra
+    content(s) = Dict(zip(s.labels, zip(s.dimensions, s.lowest_l)))
+    s = site_irreps(setting, "8a")
+    @test s isa SiteIrreps
+    @test (s.spacegroup_number, s.wyckoff, s.site_symmetry) == (227, "8a", "-43m")
+    # A₂ of -43m is a site irrep that no s, p, d or f orbital spans
+    @test content(s) == Dict(
+        "A₁" => (1, 0), "A₂" => (1, 6), "E" => (2, 2), "T₂" => (3, 1), "T₁" => (3, 3)
+    )
+    @test site_irreps(setting, 1).center == setting.atom_positions[1]
+    @test sprint(show, s) == "SiteIrreps(8a (-43m): $(join(s.labels, ", ")))"
+    shown = sprint(show, MIME"text/plain"(), s)
+    @test occursin("lowest l = 6\n", shown) && occursin("lowest l = 2 (d)", shown)
+
+    # the lowest l agrees with the crystal-field splitting of the l ≤ 3 shells
+    for site in ("8a", "16c", "32e", "48f", "96g")
+        t = site_irreps(setting, site)
+        for (label, l) in zip(t.labels, t.lowest_l)
+            shells = [any(u -> u.site_irrep == label, decompose_site_orbitals(setting, site, k).terms) for k in 0:3]
+            @test findfirst(shells) == (l <= 3 ? l + 1 : nothing)
+        end
+    end
+    @test_throws ArgumentError site_irreps(setting, 3)
+    @test_throws ArgumentError site_irreps(setting, "9z")
+
+    # m-3m, whose highest lowest l is A₁ᵤ at l = 9
+    positions = [[0, 0, 0], [0.5, 0.5, 0.5], [0.5, 0, 0], [0, 0.5, 0], [0, 0, 0.5]]
+    perovskite = standard_setting(3.84 * Matrix(I, 3, 3), positions, ["V", "Sr", "O", "O", "O"])
+    oh = content(site_irreps(perovskite, 1))
+    @test [oh[k][2] for k in ("A₁g", "T₁ᵤ", "Eg", "T₂g", "A₂ᵤ", "T₂ᵤ", "T₁g", "Eᵤ", "A₂g", "A₁ᵤ")] ==
+        [0, 1, 2, 2, 3, 3, 4, 5, 6, 9]
+end
+
 @testitem "projection_options: Ge4Ru4 valence bands 1:24" begin
     using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
     prefix = dataset"Ge4Ru4/Ge4Ru4"

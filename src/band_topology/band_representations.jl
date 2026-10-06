@@ -1,8 +1,8 @@
 export StandardSetting, IrrepMultiplet, MaximalKpointIrreps, IrrepsMismatch
 export BandRepresentationTerm, BandRepresentationCombination, BandTopology
-export SiteIrrepTerm, SiteOrbitalDecomposition
+export SiteIrreps, SiteIrrepTerm, SiteOrbitalDecomposition
 export standard_setting, wyckoff_position, bloch_irreps, induced_irreps, decompose_band_representation, classify_band_topology
-export decompose_site_orbitals, suggest_projections, projection_options, irreps_mismatch
+export site_irreps, decompose_site_orbitals, suggest_projections, projection_options, irreps_mismatch
 
 # -----------------------------------------------------------------------------
 # Topological-quantum-chemistry (TQC) band representations of Bloch bands and
@@ -334,6 +334,42 @@ function Base.show(io::IO, ::MIME"text/plain", c::BandRepresentationCombination)
 end
 
 """
+    SiteIrreps
+
+The irreps of the site-symmetry group at one site, each with the lowest
+angular momentum that carries it, returned by [`site_irreps`](@ref).
+
+# Fields
+$(FIELDS)
+"""
+struct SiteIrreps
+    """the space-group number"""
+    spacegroup_number::Int
+
+    """the Wyckoff position of the site in the standard setting, e.g.
+    `"8a"`"""
+    wyckoff::String
+
+    """its site-symmetry point group, e.g. `"-43m"`"""
+    site_symmetry::String
+
+    """the site in the user's fractional coordinates"""
+    center::Vec3{Float64}
+
+    """the labels of the site irreps, as in [`SiteIrrepTerm`](@ref)"""
+    labels::Vector{String}
+
+    """the dimension of each site irrep"""
+    dimensions::Vector{Int}
+
+    """for each site irrep, the lowest angular momentum `l` whose `2l + 1`
+    real harmonics contain it. Above 3 no s, p, d or f orbital spans it, nor
+    a w90 hybrid (a combination of s, p and d), so no projection carries it,
+    e.g. A₂ of -43m at `l = 6`"""
+    lowest_l::Vector{Int}
+end
+
+"""
     SiteIrrepTerm
 
 One site irrep in the harmonics of a [`SiteOrbitalDecomposition`](@ref):
@@ -405,6 +441,23 @@ const _REAL_HARMONIC_NAMES = (
 _harmonic_name(o::WannierIO.HydrogenOrbital) = _REAL_HARMONIC_NAMES[o.l + 1][o.m]
 
 const _SHELL_NAMES = ("s", "p", "d", "f")
+
+function Base.show(io::IO, s::SiteIrreps)
+    return print(io, "SiteIrreps(", s.wyckoff, " (", s.site_symmetry, "): ", join(s.labels, ", "), ")")
+end
+
+function Base.show(io::IO, ::MIME"text/plain", s::SiteIrreps)
+    @printf(
+        io, "SiteIrreps: %s (%s), space group %d, center (%.5f %.5f %.5f)",
+        s.wyckoff, s.site_symmetry, s.spacegroup_number, s.center...
+    )
+    width = maximum(length, s.labels)
+    for (label, dimension, l) in zip(s.labels, s.dimensions, s.lowest_l)
+        shell = l < length(_SHELL_NAMES) ? " ($(_SHELL_NAMES[l + 1]))" : ""
+        print(io, "\n  ", rpad(label, width), "  dimension ", dimension, ", lowest l = ", l, shell)
+    end
+    return nothing
+end
 
 function Base.show(io::IO, t::SiteIrrepTerm)
     return print(io, t.multiplicity == 1 ? "" : string(t.multiplicity), t.site_irrep)
@@ -681,6 +734,26 @@ Requires `using Crystalline, Spglib` (package extension).
 function classify_band_topology end
 
 """
+    site_irreps(setting, site) -> SiteIrreps
+
+The irreps of the site-symmetry group at a site of the crystal of `setting`
+([`standard_setting`](@ref)), each with the lowest angular momentum `l` whose
+real harmonics carry it, e.g. at the -43m atoms of diamond Si (`8a`): A₁
+(s), A₂ (`l = 6`), E (d), T₂ (p), T₁ (f). These are the site irreps that the
+band representations of [`decompose_band_representation`](@ref) are induced
+from; those with `lowest_l ≤ 3` are the ones [`decompose_site_orbitals`](@ref)
+can return, and the others can be carried by no w90 projection.
+
+`site` and the labels are as in [`decompose_site_orbitals`](@ref): an atom
+index into `setting.atom_positions` or a Wyckoff label of the standard
+setting, and the time-reversal coreps (physically real irreps) of the site
+symmetry, with BCS names at the maximal Wyckoff positions.
+
+Requires `using Crystalline, Spglib` (package extension).
+"""
+function site_irreps end
+
+"""
     decompose_site_orbitals(setting, site, l) -> SiteOrbitalDecomposition
 
 The site irreps carried by the `2l + 1` real harmonics of angular momentum
@@ -709,6 +782,9 @@ as in [`decompose_band_representation`](@ref); at the other positions,
 Crystalline's Mulliken labels (`siteirreps(...; mulliken = true)`, realified),
 which may differ from the BCS tables for some orientations of the site
 symmetry (e.g. `E` for the `¹E²E` pair of a threefold axis).
+
+A site irrep that no `l ≤ 3` shell contains never appears here, e.g. A₂ of
+-43m; [`site_irreps`](@ref) lists them all.
 
 Requires `using Crystalline, Spglib` (package extension).
 """

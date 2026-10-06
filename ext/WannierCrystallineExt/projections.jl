@@ -73,8 +73,11 @@ function _site_irrep(χ, Rs)
 end
 
 """Number of copies of the site irrep `irrep` in the `l` shell, from the block rotations `Δs`."""
-function _shell_multiplicity(Δs, irrep)
-    m = sum(conj.(irrep.χ) .* tr.(Δs)) / (length(Δs) * irrep.ν)
+_shell_multiplicity(Δs, irrep) = _character_multiplicity(tr.(Δs), irrep)
+
+"""Number of copies of the site irrep `irrep` in a representation with characters `χs`."""
+function _character_multiplicity(χs, irrep)
+    m = sum(conj.(irrep.χ) .* χs) / (length(χs) * irrep.ν)
     abs(m - round(real(m))) < 1.0e-6 || error("non-integer multiplicity $m of a site irrep in a harmonic shell")
     return round(Int, real(m))
 end
@@ -254,6 +257,43 @@ function Wannier.decompose_site_orbitals(setting::StandardSetting, site::Union{I
         push!(terms, Wannier.SiteIrrepTerm(labels[a], irreps[a].dimension, multiplicities[a], orbitals))
     end
     return Wannier.SiteOrbitalDecomposition(sgnum, wyckoff, first(siteirs).pglabel, center, l, terms)
+end
+
+# -----------------------------------------------------------------------------
+# site_irreps
+
+"""
+Character of the `2l + 1` real harmonics of angular momentum `l` under the
+point operation with rotation `W`, in any basis: a proper rotation by θ has
+sin((2l + 1)θ/2) / sin(θ/2), and the inversion in an improper one adds (-1)^l.
+"""
+function _shell_character(l::Integer, W)
+    d = round(Int, det(W))
+    θ = acos(clamp((d * tr(W) - 1) / 2, -1, 1))
+    χ = θ < 1.0e-8 ? 2l + 1 : round(Int, sin((2l + 1) * θ / 2) / sin(θ / 2))
+    return d < 0 && isodd(l) ? -χ : χ
+end
+
+# every irrep of a crystallographic point group is in an l shell below this
+const _MAX_L_SITE_IRREP = 24
+
+function Wannier.site_irreps(setting::StandardSetting, site::Union{Integer, AbstractString})
+    sgnum = setting.spacegroup_number
+    wps = wyckoffs(sgnum, Val(3))
+    wp, _, center = _find_site(setting, site, wps)
+    siteirs, labels = _site_irreps(_spacegroup(sgnum), wp)
+    Ws = [rotation(h) for h in operations(group(first(siteirs)))]
+    irreps = [_site_irrep([tr(m) for m in ir.matrices], Ws) for ir in siteirs]
+    lowest_l = map(irreps) do irrep
+        for l in 0:_MAX_L_SITE_IRREP
+            _character_multiplicity([_shell_character(l, W) for W in Ws], irrep) > 0 && return l
+        end
+        error("a site irrep of $(_wyckoff_label(wp)) is in no l shell up to $_MAX_L_SITE_IRREP")
+    end
+    return Wannier.SiteIrreps(
+        sgnum, _wyckoff_label(wp), first(siteirs).pglabel, center, labels,
+        getfield.(irreps, :dimension), lowest_l,
+    )
 end
 
 # -----------------------------------------------------------------------------
