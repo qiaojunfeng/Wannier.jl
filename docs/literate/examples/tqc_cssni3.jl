@@ -84,7 +84,7 @@ WINDOW = (-6.0, 9.0)
 bands = bloch_irreps(sm, setting; window = WINDOW)
 
 #=
-The valence band maximum, 3.82 eV, is the ``R_2^-`` singlet at R (band 10)
+The valence band maximum, 3.77 eV, is the ``R_2^-`` singlet at R (band 10)
 and the conduction band minimum the ``R_5^+`` triplet right above it (bands
 11–13, Sn 5p). At Γ, however, bands 11–13 are the Cs 5d states
 (``\Gamma_1^+``, ``\Gamma_3^+``), and the Sn 5p ``\Gamma_4^-`` triplet lies
@@ -120,7 +120,7 @@ decompose_band_representation(bands; frozen = (3.0, 5.6))
 Freezing all valence bands with the conduction band bottom needs 13
 functions, Sn 5s 5p + I 5p; the usual I 5p + Sn 5p basis (12) is not the
 smallest band representation of any window, because without Sn 5s the
-lowest valence band (the Sn 5s–I 5p bonding band at −4.4 to −2.3 eV) cannot
+lowest valence band (the Sn 5s–I 5p bonding band at −4.4 to −2.4 eV) cannot
 be reproduced; it appears once the bottom of the frozen window excludes
 that band and `dimension = 12` is asked for:
 =#
@@ -209,7 +209,7 @@ The pointwise condition holds at every irreducible kpoint of every mesh for
 the three candidates, as [`wannier_feasibility`](@ref) checks on the
 candidate models with their frozen windows; the frozen counts per kpoint
 range from 0 (Sn 5s + 5p freezes nothing at Γ, where the Sn 5p states are
-8.5 eV) to the full basis.
+8.4 eV) to the full basis.
 =#
 feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
 @printf("%-5s %-9s %-4s %-6s %-9s %s\n", "mesh", "basis", "WFs", "frozen", "feasible", "reference")
