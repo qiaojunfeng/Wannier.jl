@@ -109,7 +109,7 @@ end
 
     shown = sprint(show, MIME"text/plain"(), sc)
     lines = split(shown, '\n')
-    @test lines[1] == "SymmetryConstraint{Float64}: 16 bands → 8 WFs, 29 of 512 kpoints in the IBZ (8 × 8 × 8), 8 b-vectors"
+    @test lines[1] == "SymmetryConstraint{Float64}: 16 bands → 8 WFs, 29 IBZ kpoints (8 × 8 × 8), 8 b-vectors"
     # the nested stencil and Wannier symmetry, as they display on their own
     @test occursin("\n" * sprint(Wannier.show_nested, sc.neighbor_stars.kstencil) * "\n", shown)
     @test occursin("\n" * sprint(Wannier.show_nested, sc.wannier_symmetry) * "\n", shown)

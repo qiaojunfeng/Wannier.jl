@@ -300,8 +300,8 @@ end
 function Base.show(io::IO, ::MIME"text/plain", sc::SymmetryConstraint{T}) where {T}
     println(
         io, "SymmetryConstraint{", T, "}: ", n_bands(sc), " bands → ", n_wannier(sc),
-        " WFs, ", n_kpoints(sc), " of ", n_kpoints_fbz(sc), " kpoints in the IBZ (",
-        join(sc.neighbor_stars.kstencil.kgrid, " × "), "), ", n_bvectors(sc), " b-vectors",
+        " WFs, ", n_kpoints(sc), " IBZ kpoints (", join(sc.neighbor_stars.kstencil.kgrid, " × "),
+        "), ", n_bvectors(sc), " b-vectors",
     )
     _show_constraint_body(io, sc)
     return nothing

@@ -358,8 +358,8 @@ end
 function Base.show(io::IO, ::MIME"text/plain", sm::SymmetricModel{T}) where {T}
     println(
         io, "SymmetricModel{", T, "}: ", formula_prefix(sm.crystal), n_bands(sm), " bands → ",
-        n_wannier(sm), " WFs, ", n_kpoints(sm), " of ", n_kpoints_fbz(sm),
-        " kpoints in the IBZ (", join(kgrid(sm), " × "), "), ", n_bvectors(sm), " b-vectors",
+        n_wannier(sm), " WFs, ", n_kpoints(sm), " IBZ kpoints (", join(kgrid(sm), " × "),
+        "), ", n_bvectors(sm), " b-vectors",
     )
     show_nested(io, sm.crystal)
     println(io)

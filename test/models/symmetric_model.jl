@@ -125,7 +125,7 @@ end
     sm.frozen_states[1:4, :] .= true
     shown = sprint(show, MIME"text/plain"(), sm)
     model_shown = sprint(show, MIME"text/plain"(), Wannier.Model(sm))
-    @test startswith(shown, "SymmetricModel{Float64}: C2, 20 bands → 5 WFs, 8 of 49 kpoints in the IBZ (7 × 7 × 1), 8 b-vectors\n")
+    @test startswith(shown, "SymmetricModel{Float64}: C2, 20 bands → 5 WFs, 8 IBZ kpoints (7 × 7 × 1), 8 b-vectors\n")
     @test startswith(model_shown, "Model{Float64}: C2, 20 bands → 5 WFs, 49 kpoints (7 × 7 × 1), 8 b-vectors\n")
     # the same nested crystal as the reconstructed Model; the full-mesh stencil
     # comes with the constraint
