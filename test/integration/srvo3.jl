@@ -112,7 +112,15 @@ end
     # candidate feasibility from the .isym alone, before any .amn
     sm = build(6, "t2g")
     projections = read_nnkp(prefix(6, "t2g") * ".nnkp").projections
-    @test isfeasible(wannier_feasibility(sm, read_isym(prefix(6, "t2g") * ".isym"), projections))
+    @test isfeasible(wannier_feasibility(sm, projections))
+    # the bands of `sm` are those of its cleaned .isym, its frozen window the default
+    isym = read_isym(prefix(6, "t2g") * ".isym")
+    Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, read_eig(prefix(6, "t2g") * ".ieig"))
+    direct = wannier_feasibility(
+        Wannier.KpointNeighbors(read_nnkp(prefix(6, "t2g") * ".nnkp")), isym, projections, real_lattice(sm);
+        frozen_ibz = sm.frozen_states,
+    )
+    @test wannier_feasibility(sm, projections).entries == direct.entries
 
     for i in eachindex(spreads.mesh)
         mesh, target = Int(spreads.mesh[i]), String(spreads.target[i])

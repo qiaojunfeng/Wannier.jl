@@ -195,12 +195,12 @@ meaningful. Everything else on this page uses the `standard_setting` choice.
 The constrained localization needs the pointwise condition
 ``m_f \le m_w \le m_b`` for every irrep at every irreducible kpoint: frozen
 multiplicity ≤ target multiplicity ≤ band multiplicity.
-[`wannier_feasibility`](@ref) with the `.isym` data and a list of candidate
-orbitals checks it before any `.amn` is computed, from the analytic orbital
-representation of the candidates:
+[`wannier_feasibility`](@ref) of a model and a list of candidate orbitals
+checks it on the bands of the model before any `.amn` is computed for the
+candidates, from their analytic orbital representation:
 =#
 sm = build(6, "t2g")
-candidate_report = wannier_feasibility(sm, read_isym(prefix(6, "t2g") * ".isym"), projections)
+candidate_report = wannier_feasibility(sm, projections)
 isfeasible(candidate_report)
 
 # The same test on the shipped IBZ files of both targets and meshes, with

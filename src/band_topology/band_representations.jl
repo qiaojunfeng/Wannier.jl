@@ -969,7 +969,10 @@ with the little-group representations of `isym` (cleaned with
 [`clean_littlegroup_reps!`](@ref) beforehand). `kneighbors` is the full-mesh
 [`KpointNeighbors`](@ref) of the `.nnkp`, `lattice` has the lattice vectors as
 columns, and `frozen_ibz` defaults to no frozen bands. Useful to rank the
-candidates of [`decompose_band_representation`](@ref).
+candidates of [`decompose_band_representation`](@ref); with a
+[`SymmetricModel`](@ref) already built from these bands,
+`wannier_feasibility(sm, projections)` takes them and the frozen window
+from it.
 """
 function wannier_feasibility(
         kneighbors::KpointNeighbors, isym::WannierIO.Isym,

@@ -221,26 +221,54 @@ function set_disentanglement_states!(sm::SymmetricModel; kwargs...)
 end
 
 """
-    wannier_feasibility(sm::SymmetricModel; rtol = 1e-3)
+    wannier_feasibility(sm::SymmetricModel; setting = nothing, rtol = 1e-3)
+    wannier_feasibility(sm::SymmetricModel, projections; frozen_ibz = sm.frozen_states,
+                        setting = nothing, rtol = 1e-3)
 
-Pointwise feasibility counts `m_f ≤ m_w ≤ m_b` for the model's constraint and
-frozen subspace; see [`wannier_feasibility(::SymmetryConstraint, ::AbstractMatrix{Bool})`](@ref).
+Pointwise feasibility counts `m_f ≤ m_w ≤ m_b` on the bands and frozen
+subspace of `sm`; see
+[`wannier_feasibility(::SymmetryConstraint, ::AbstractMatrix{Bool})`](@ref).
+The first form tests the Wannier representation of the model's own
+constraint. The second tests that of the trial orbitals `projections`
+(`HydrogenOrbital`s or `SpinorHydrogenOrbital`s) instead, before any `.amn`
+is computed with them, e.g. to rank the candidates of
+[`projection_options`](@ref): the bands are those of `sm`, with the
+little-group matrices it was built from (cleaned by [`read_w90_ibz`](@ref)),
+and by default its frozen window. With a standard `setting`
+([`standard_setting`](@ref)) the kpoints and irreps carry BCS labels.
 """
 wannier_feasibility(sm::SymmetricModel; kwargs...) = wannier_feasibility(
     sm.constraint, sm.frozen_states; kpoints_ibz = kpoints(sm), kwargs...,
 )
 
-"""
-    wannier_feasibility(sm::SymmetricModel, isym, projections; frozen_ibz = nothing, rtol = 1e-3)
+function wannier_feasibility(
+        sm::SymmetricModel,
+        projections::AbstractVector{<:Union{WannierIO.HydrogenOrbital, WannierIO.SpinorHydrogenOrbital}};
+        frozen_ibz::AbstractMatrix{Bool} = sm.frozen_states, kwargs...,
+    )
+    sc = sm.constraint
+    kneighbors = KpointNeighbors(sc.neighbor_stars.kstencil, sc.kpoint_stars.kpoints_fbz)
+    return wannier_feasibility(kneighbors, _isym(sc), projections, real_lattice(sm); frozen_ibz, kwargs...)
+end
 
-[`wannier_feasibility(::KpointNeighbors, ::WannierIO.Isym, projections, lattice)`](@ref)
-of the candidate `projections` on the full mesh and the lattice of `sm`.
 """
-wannier_feasibility(sm::SymmetricModel, isym::WannierIO.Isym, projections; kwargs...) =
-    wannier_feasibility(
-    KpointNeighbors(sm.constraint.neighbor_stars.kstencil, sm.constraint.kpoint_stars.kpoints_fbz), isym, projections,
-    real_lattice(sm); kwargs...,
-)
+The `.isym` data the constraint `sc` holds: its operations, IBZ kpoints,
+the (unmasked) little-group matrices of its bands and the orbital
+representation of its Wannier functions.
+"""
+function _isym(sc::SymmetryConstraint)
+    (; symops, spinors, orbital_reps) = sc.wannier_symmetry
+    kpts = sc.kpoint_stars.kpoints_ibz
+    reps = [
+        WannierIO.LittleGroupRep(iki, ig, Matrix{ComplexF64}(d))
+            for iki in eachindex(kpts)
+            for (ig, d) in zip(sc.projector.littlegroup_ops[iki], sc.projector.littlegroup_d[iki])
+    ]
+    return WannierIO.Isym(
+        "", length(symops), spinors, symops, length(kpts), Vector{Vec3{Float64}}(kpts), n_bands(sc), reps,
+        n_wannier(sc), orbital_reps,
+    )
+end
 
 """
     TightBindingModel(sm::SymmetricModel, U_ibz; Rspace_scheme = MinimumDistance(),

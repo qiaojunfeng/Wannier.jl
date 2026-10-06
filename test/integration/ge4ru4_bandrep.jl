@@ -88,7 +88,7 @@ end
 
     # every chemical candidate is pointwise feasible before any .amn
     sm = build(4, "s_pperp")
-    @test all(o -> isfeasible(wannier_feasibility(sm, isym(4), o)), chemical)
+    @test all(o -> isfeasible(wannier_feasibility(sm, o)), chemical)
     for i in eachindex(feasibility.mesh)
         @test isfeasible(wannier_feasibility(build(Int(feasibility.mesh[i]), String(feasibility.target[i])))) == (string(feasibility.feasible[i]) == "true")
     end
