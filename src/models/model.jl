@@ -314,7 +314,7 @@ function overlap_hermiticity_residual(
     )
     isnothing(bands) || length(bands) == size(overlaps, 4) ||
         throw(DimensionMismatch("expected bands for $(size(overlaps, 4)) kpoints, got $(length(bands))"))
-    minus_b = _opposite_bvector_indices(get_bvectors(kneighbors; fractional = true))
+    minus_b = _opposite_bvector_indices(bvectors(kneighbors; fractional = true))
     residual = zero(real(eltype(overlaps)))
     for ik in axes(overlaps, 4), ib in axes(overlaps, 3)
         ikb = kneighbors.kpb_k[ib, ik]

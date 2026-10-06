@@ -147,7 +147,7 @@ end
     using LinearAlgebra, Logging
     # bonds whose rotation has an eigenphase above 2 rad
     function torn(model, U)
-        n = Wannier.kgrid(model); _, xyz_k = Wannier.get_kpoint_mappings(Wannier.kpoints(model), n)
+        n = Wannier.kgrid(model); _, xyz_k = Wannier.kpoint_mappings(Wannier.kpoints(model), n)
         c = 0
         for idx in CartesianIndices((n[1], n[2], n[3])), d in 1:3
             n[d] > 1 || continue

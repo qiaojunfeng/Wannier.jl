@@ -85,7 +85,7 @@ on a 6 × 6 mesh, 0.92 rad, still localizes; Bi₂Se₃ on 6³ with 1.9 rad does
 """
 function plaquette_flux(model::Model{T}, U::AbstractArray{Complex{T}, 3} = model.gauges) where {T <: Real}
     n = kgrid(model)
-    _, xyz_k = get_kpoint_mappings(kpoints(model), n)
+    _, xyz_k = kpoint_mappings(kpoints(model), n)
     M = model.overlaps
     kneighbors = model.kneighbors
     flux = zeros(T, n[1], n[2], n[3], 3)
@@ -362,7 +362,7 @@ function parallel_transport(
     ty = collect(0:(n_ky - 1)) / n_ky
     tz = collect(0:(n_kz - 1)) / n_kz
 
-    k_xyz, xyz_k = get_kpoint_mappings(kpts, kgrid(model))
+    k_xyz, xyz_k = kpoint_mappings(kpts, kgrid(model))
 
     # for overlap matrices
     M = model.overlaps
@@ -476,7 +476,7 @@ function compute_error(model::Model{T}, U::AbstractArray{Complex{T}, 3}) where {
 
     n_kx, n_ky, n_kz = kgrid(model)
     kpts = kpoints(model)
-    k_xyz, xyz_k = get_kpoint_mappings(kpts, kgrid(model))
+    k_xyz, xyz_k = kpoint_mappings(kpts, kgrid(model))
 
     M = model.overlaps
     U0 = model.gauges

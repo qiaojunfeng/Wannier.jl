@@ -509,7 +509,7 @@ function LaplacianPreconditioner(model::Model{T}, alpha::Real) where {T <: Real}
         ]
         filter[idx] = 1 + sum(abs2, lattice * m) / alpha
     end
-    _, xyz_k = get_kpoint_mappings(kpoints(model), grid)
+    _, xyz_k = kpoint_mappings(kpoints(model), grid)
     return LaplacianPreconditioner{T}(filter, vec(xyz_k))
 end
 

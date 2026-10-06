@@ -108,7 +108,7 @@ function Model(
     C, E = _tb_bloch_states(tb, bands, kpts)
     n = n_wannier(tb)
     # overlaps with the stencil's b-vectors, the same at every kpoint
-    bvecs = get_bvectors(kneighbors; fractional = true)
+    bvecs = bvectors(kneighbors; fractional = true)
     nb = length(bvecs)
     nbands = length(bands)
     M = zeros(ComplexF64, nbands, nbands, nb, length(kpts))

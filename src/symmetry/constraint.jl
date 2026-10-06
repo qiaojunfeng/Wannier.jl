@@ -425,7 +425,7 @@ function SymmetryConstraint(
     # The b shell of the stencil, in its global order: all symmetry tables (and
     # the IBZ overlaps, cf. `reconstruct_overlaps`) index b by this order at
     # every kpoint.
-    bvecs_frac = get_bvectors(kneighbors; fractional = true)
+    bvecs_frac = bvectors(kneighbors; fractional = true)
     nbvecs = length(bvecs_frac)
 
     # stars and IBZ representatives inside the FBZ mesh

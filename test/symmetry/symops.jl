@@ -44,7 +44,7 @@ end
     kneighbors = Wannier.KpointNeighbors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
-    bvecs = get_bvectors(kneighbors; fractional = true)
+    bvecs = bvectors(kneighbors; fractional = true)
 
     b2b = Wannier.bvector_permutations(bvecs, symops)
     ref = readdlm(dataset"Si2_hse/outputs/test/b_equivalence.txt", ' ', Int)

@@ -183,7 +183,7 @@ of the nearest-neighbour bonds `k → k + ê_d` of the mesh.
 """
 function bond_eigenphases(model::Model{T}, U::AbstractArray{Complex{T}, 3}; threshold::Real = 2.0) where {T <: Real}
     n = Tuple(kgrid(model))
-    _, xyz_k = get_kpoint_mappings(kpoints(model), collect(n))
+    _, xyz_k = kpoint_mappings(kpoints(model), collect(n))
     θmax, n_torn, n_bonds = zero(T), 0, 0
     for d in 1:3
         n[d] > 1 || continue

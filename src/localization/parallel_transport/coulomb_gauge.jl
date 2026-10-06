@@ -15,7 +15,7 @@ single mesh point). The principal branch of the logarithm is taken
 """
 function bond_generators(model::Model{T}, U::AbstractArray{Complex{T}, 3}) where {T <: Real}
     n = Tuple(kgrid(model))
-    _, xyz_k = get_kpoint_mappings(kpoints(model), collect(n))
+    _, xyz_k = kpoint_mappings(kpoints(model), collect(n))
     n_wann = size(U, 2)
     A = zeros(Complex{T}, n_wann, n_wann, n..., 3)
     θmax = zero(T)
@@ -91,7 +91,7 @@ function coulomb_gauge(
         model::Model{T}, U::AbstractArray{Complex{T}, 3} = model.gauges; iterations::Integer = 1,
     ) where {T <: Real}
     n = Tuple(kgrid(model))
-    _, xyz_k = get_kpoint_mappings(kpoints(model), collect(n))
+    _, xyz_k = kpoint_mappings(kpoints(model), collect(n))
     n_wann = size(U, 2)
     U = copy(U)
     λ = zeros(T, n...)

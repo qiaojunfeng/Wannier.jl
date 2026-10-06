@@ -142,7 +142,7 @@ function tight_binding_symmetry_data(
     )
 
     # IBZ overlaps in the global b ordering, using the unfolded states at k + b
-    bvecs = get_bvectors(kneighbors; fractional = true)
+    bvecs = bvectors(kneighbors; fractional = true)
     nb = length(bvecs)
     M_ibz = zeros(ComplexF64, nbands, nbands, nb, nk_ibz)
     for (iki, k) in enumerate(kpts_ibz), (ib, b) in enumerate(bvecs)

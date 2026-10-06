@@ -78,13 +78,13 @@ end
     kpb_k_i = mmn_i.kpb_k
     kpb_G_i = mmn_i.kpb_G
 
-    bvectors = get_bvectors(kneighbors; fractional = true)
+    bvecs = bvectors(kneighbors; fractional = true)
     Mf = Wannier.reconstruct_overlaps(
         Mi,
         kpb_k_i,
         kpb_G_i,
         isym.kpoints_ibz,
-        bvectors,
+        bvecs,
         kneighbors.kpoints,
         f2i,
         isym.spinors,

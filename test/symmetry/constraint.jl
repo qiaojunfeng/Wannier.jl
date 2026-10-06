@@ -43,7 +43,7 @@
 
     # cached overlap reconstruction reproduces reconstruct_overlaps
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
-    bvecs = get_bvectors(kneighbors; fractional = true)
+    bvecs = bvectors(kneighbors; fractional = true)
     Mf_ref = Wannier.reconstruct_overlaps(
         mmn_i.M, mmn_i.kpb_k, mmn_i.kpb_G, isym.kpoints_ibz, bvecs,
         kneighbors.kpoints, f2i, isym.spinors, isym.symops, isym.littlegroup_reps,
@@ -300,7 +300,7 @@ end
     sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
 
     # table consistency: minus_b is the −b involution, ikpb_fbz points at ki+bi
-    bvecs = get_bvectors(kneighbors; fractional = true)
+    bvecs = bvectors(kneighbors; fractional = true)
     @test all(ib -> Wannier.isequivalent(bvecs[sc.neighbor_stars.minus_b[ib]], -bvecs[ib]), 1:Wannier.n_bvectors(sc))
     @test sc.neighbor_stars.minus_b[sc.neighbor_stars.minus_b] == 1:Wannier.n_bvectors(sc)
     for iki in 1:Wannier.n_kpoints(sc), ibi in 1:Wannier.n_bvectors(sc)

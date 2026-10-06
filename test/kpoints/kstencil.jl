@@ -7,10 +7,10 @@
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     # the global order is that of the first kpoint of the tables
-    @test get_bvectors(kneighbors) ≈ get_bvectors(
+    @test bvectors(kneighbors) ≈ bvectors(
         nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
-    bglob = get_bvectors(kneighbors; fractional = true)
+    bglob = bvectors(kneighbors; fractional = true)
     for ik in 1:length(kneighbors.kpoints), ib in 1:length(bglob)
         b = kneighbors.kpoints[kneighbors.kpb_k[ib, ik]] + kneighbors.kpb_G[ib, ik] - kneighbors.kpoints[ik]
         @test isapprox(b, bglob[ib]; atol = 1.0e-8)
@@ -57,13 +57,13 @@ end
     @test Wannier.kpb_tables(kneighbors, Wannier.w90_bvector_order(kneighbors)) == (kpb_k, kpb_G)
     @test Wannier.bvector_order(kneighbors, kpb_k, kpb_G) == Wannier.w90_bvector_order(kneighbors)
     # global order: the same b-vector at every kpoint
-    bfrac = get_bvectors(kneighbors; fractional = true)
+    bfrac = bvectors(kneighbors; fractional = true)
     @test all(
         maximum(abs, kneighbors.kpoints[kneighbors.kpb_k[ib, ik]] + kneighbors.kpb_G[ib, ik] - kneighbors.kpoints[ik] - bfrac[ib]) < 1.0e-6
             for ib in eachindex(bfrac), ik in eachindex(kneighbors.kpoints)
     )
     # the stencil alone gives the same fractional b-vectors up to rounding
-    @test get_bvectors(kstencil; fractional = true) ≈ bfrac
+    @test bvectors(kstencil; fractional = true) ≈ bfrac
 end
 
 @testitem "kspace_stencil 2D" begin

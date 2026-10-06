@@ -64,7 +64,7 @@ function unfold(
     mmn_i = read_mmn("$prefix.immn")
     Mf = Wannier.reconstruct_overlaps(
         mmn_i.M, mmn_i.kpb_k, mmn_i.kpb_G, kpoints_ibz,
-        get_bvectors(kneighbors; fractional = true), kneighbors.kpoints,
+        bvectors(kneighbors; fractional = true), kneighbors.kpoints,
         f2i, isym.spinors, symops, littlegroup_reps,
     )
     order = Wannier.bvector_order(kneighbors, nnkp.kpb_k, nnkp.kpb_G)

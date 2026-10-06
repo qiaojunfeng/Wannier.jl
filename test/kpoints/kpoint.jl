@@ -1,10 +1,10 @@
-@testitem "get_kpoint_mappings" begin
+@testitem "kpoint_mappings" begin
     using Wannier.Datasets
     win = read_win(dataset"Si2/Si2.win")
     kpoints = win["kpoints"]
     kgrid = win["mp_grid"]
 
-    k_xyz, xyz_k = Wannier.get_kpoint_mappings(kpoints, kgrid)
+    k_xyz, xyz_k = Wannier.kpoint_mappings(kpoints, kgrid)
 
     n_kx, n_ky, n_kz = kgrid
     n_kpts = prod(kgrid)

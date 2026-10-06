@@ -23,8 +23,8 @@ end
 
 function KpointNeighbors(nnkp::WannierIO.Nnkp, bweights::AbstractVector)
     recip_lattice, kpoints = nnkp.recip_lattice, nnkp.kpoints
-    bvectors = get_bvectors(recip_lattice, kpoints, nnkp.kpb_k, nnkp.kpb_G)
-    kstencil = KSpaceStencil(recip_lattice, vec3(guess_kgrid(kpoints)), bvectors, bweights)
+    bvecs = bvectors(recip_lattice, kpoints, nnkp.kpb_k, nnkp.kpb_G)
+    kstencil = KSpaceStencil(recip_lattice, vec3(guess_kgrid(kpoints)), bvecs, bweights)
     return KpointNeighbors(kstencil, kpoints)
 end
 

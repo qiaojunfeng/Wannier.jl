@@ -1,4 +1,4 @@
-export get_kpoint_mappings, match_kpoints
+export kpoint_mappings, match_kpoints
 
 """
     match_kpoints(kpoints_a, kpoints_b; atol = 1e-6) -> Vector{Int}
@@ -39,7 +39,7 @@ Get the mappings between kpoint indices and kpoint coordinates.
     `[ix, iy, iz] ./ kgrid`
 - `xyz_k`: `xyz_k[ikx, iky, ikz]` maps kpoint coordinates `[ikx, iky, ikz]` to kpoint index `ik`
 """
-function get_kpoint_mappings(kpoints::AbstractVector, kgrid::AbstractVector)
+function kpoint_mappings(kpoints::AbstractVector, kgrid::AbstractVector)
     n_kpts = prod(kgrid)
     n_kx, n_ky, n_kz = kgrid
     dk = Vec3(1 / n_kx, 1 / n_ky, 1 / n_kz)

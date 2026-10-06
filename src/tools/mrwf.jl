@@ -132,7 +132,7 @@ function mrwf(
         (size(kpb_k_cubic, 2) == n_kpoints(model)) || error(
             "number of kpoints in mmn_cubic must match the number of kpoints in model"
         )
-        bvectors = Wannier.get_bvectors(
+        bvectors = Wannier.bvectors(
             reciprocal_lattice(model), kpoints(model), kpb_k_cubic, kpb_G_cubic
         )
         # Just set weights to 0.0, they are not complete b-vectors

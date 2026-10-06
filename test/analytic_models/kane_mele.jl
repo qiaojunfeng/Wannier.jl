@@ -38,7 +38,7 @@
 
     # exact reconstruction identity: overlaps computed directly from the
     # symmetry-unfolded eigenvectors equal the table-driven reconstruction
-    bvecs = Wannier.get_bvectors(model.kneighbors; fractional = true)
+    bvecs = Wannier.bvectors(model.kneighbors; fractional = true)
     for (ik, k) in enumerate(data.kpts), (ib, b) in enumerate(bvecs)
         ikpb = findfirst(Wannier.isequivalent(k + b), data.kpts)
         Mdirect = data.Csym[ik]' * Wannier._tb_shift_matrix(tb, :centers, k, b) * data.Csym[ikpb]
