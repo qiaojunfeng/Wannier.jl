@@ -33,19 +33,19 @@ struct SpinCoupledSpread{T <: Real, S <: AbstractSpread} <: AbstractSpread
 end
 
 function Base.show(io::IO, M::MIME"text/plain", Ω::SpinCoupledSpread)
-    @info "spin up:"
+    println(io, "spin up:")
     show(io, M, Ω.up)
     println(io, "\n")
 
-    @info "spin down:"
+    println(io, "spin down:")
     show(io, M, Ω.dn)
     println(io, "\n")
 
-    @info "overlap between up and down WFs:"
+    println(io, "overlap between up and down WFs:")
     show_indexed_table(io, ["<↑|↓> (Å²)"], [CrystalBase._fmt_aligned(diag(Ω.M))]; index_header = "WF")
     println(io, "")
 
-    @info "Sum spread: Ωtotal = Ω↑ + Ω↓ + λ * Ω↑↓"
+    println(io, "Sum spread: Ωtotal = Ω↑ + Ω↓ + λ * Ω↑↓")
     labels = ["Ω↑", "Ω↓", "Ω↑↓", "Ωtotal"]
     return show_labelled_values(io, labels, [Ω.up.Ω, Ω.dn.Ω, Ω.Ωupdn, Ω.Ωtotal])
 end

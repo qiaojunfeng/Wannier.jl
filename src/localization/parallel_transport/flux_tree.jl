@@ -223,7 +223,7 @@ corner of the hottest plaquette are available (`cube_tree`):
   interior closing-bond eigenphase are logged.
 
 By the flux-dumping lemma of the notes a closing bond carries the holonomy of
-its fundamental cycle, which is checked a posteriori and reported (`@info`) as
+its fundamental cycle, which is checked a posteriori and reported (`@debug`) as
 the largest interior closing-bond eigenphase. The seams `d = 1, 2, 3` are then
 contracted one after the other by [`_contract_seam!`](@ref); each contraction
 keeps the other seam faces periodic maps, so no corner or edge step is needed.
@@ -237,12 +237,12 @@ function _transport_cube_flux!(
             Uk = copy(U)
             _transport_cube_flux!(Uk, model, xyz_k, t, log_interp, flux_weight; cube_tree = kind)
             θmax, n_torn, n_bonds = bond_eigenphases(model, Uk)
-            @info "flux-adapted 3D tree: $kind tree leaves $n_torn of $n_bonds bonds above 2 rad (largest $(round(θmax; digits = 3)) rad)"
+            @debug "flux-adapted 3D tree: $kind tree leaves $n_torn of $n_bonds bonds above 2 rad (largest $(round(θmax; digits = 3)) rad)"
             if (n_torn, θmax) < bestkey
                 best, bestkey = (kind, Uk), (n_torn, θmax)
             end
         end
-        @info "flux-adapted 3D tree: keeping the $(best[1]) tree"
+        @debug "flux-adapted 3D tree: keeping the $(best[1]) tree"
         U .= best[2]
         return U
     end
@@ -289,7 +289,7 @@ function _transport_cube_flux!(
         propagate!(U, kneighbors, M, [at(p), at(v)], dk)
     end
     r = maximum(_seam_resolution(U, model, at, d) for d in 1:3 if n[d] > 1)
-    @info "flux-adapted 3D tree ($cube_tree): seam-face maps resolved to $(round(r; digits = 3)) rad"
+    @debug "flux-adapted 3D tree ($cube_tree): seam-face maps resolved to $(round(r; digits = 3)) rad"
 
     # 3. a posteriori check: eigenphases of the interior closing bonds
     θ_close, n_close = 0.0, 0
@@ -303,13 +303,13 @@ function _transport_cube_flux!(
         θ_close = max(θ_close, maximum(abs, angle.(eigvals(O))))
         n_close += 1
     end
-    @info "flux-adapted 3D tree ($cube_tree): $n_close interior closing bonds, largest eigenphase $(round(θ_close; digits = 3)) rad"
+    @debug "flux-adapted 3D tree ($cube_tree): $n_close interior closing bonds, largest eigenphase $(round(θ_close; digits = 3)) rad"
 
     # 4. the three seam faces, one 2-homotopy each
     for d in 1:3
         n[d] > 1 || continue
         θ = _contract_seam!(U, model, at, d, t[d], log_interp)
-        @info "seam k$d contracted; largest seam eigenphase $(round(θ; digits = 3)) rad"
+        @debug "seam k$d contracted; largest seam eigenphase $(round(θ; digits = 3)) rad"
     end
     return U
 end

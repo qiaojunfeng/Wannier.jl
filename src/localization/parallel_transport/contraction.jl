@@ -120,15 +120,14 @@ function choose_pole(
 
         pole = max_pole
 
-        # @info "Pole chosen" pole max_dist
         if m <= 2 * n_col
-            @info "Pole chosen by cardinal point" max_dist
+            @debug "Pole chosen by cardinal point" max_dist
         else
-            @info "Pole chosen randomly" max_dist
+            @debug "Pole chosen randomly" max_dist
         end
     else
         # If the diameter of the path is small, the Barycenter of the path is a good pole.
-        @info "Pole chosen by Barycenter of path"
+        @debug "Pole chosen by Barycenter of path"
         pole = dropdims(sum(vec_path; dims = 2); dims = 2)
 
         @assert norm(pole) > 1.0e-1

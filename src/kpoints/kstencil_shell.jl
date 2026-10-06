@@ -465,7 +465,6 @@ function check_completeness(
         )
     end
 
-    @info "b-vector completeness condition satisfied"
     return nothing
 end
 

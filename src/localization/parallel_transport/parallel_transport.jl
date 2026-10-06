@@ -121,7 +121,6 @@ function _transport_face_comb!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
     M = model.overlaps
     kneighbors = model.kneighbors
     # 1. propagate along kx
-    @info "Filling (kx,0,0)"
     dk = [1 / n_kx, 0.0, 0.0]
     propagate!(U, kneighbors, M, [xyz_k[i, 1, 1] for i in 1:n_kx], dk)
 
@@ -136,7 +135,6 @@ function _transport_face_comb!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
     end
 
     # 2. propagate along ky
-    @info "Filling (kx,ky,0)"
     dk = [0.0, 1 / n_ky, 0.0]
     for ik in 1:n_kx
         propagate!(U, kneighbors, M, [xyz_k[ik, j, 1] for j in 1:n_ky], dk)
@@ -354,12 +352,6 @@ function parallel_transport(
         model::Model{T}; use_U::Bool = false, log_interp::Bool = false, tree::Symbol = :comb,
         flux_weight::Real = 3.0,
     ) where {T <: Real}
-    if log_interp
-        println("log interpolation")
-    else
-        println("parallel transport")
-    end
-
     n_kx, n_ky, n_kz = kgrid(model)
     n_kpts = n_kpoints(model)
     n_wann = n_wannier(model)
@@ -392,7 +384,6 @@ function parallel_transport(
     # the full 3D tree handles the cube and its three seams by itself
     if tree === :flux_adapted_3d
         _transport_cube_flux!(U, model, xyz_k, (tx, ty, tz), log_interp, flux_weight)
-        compute_error(model, U)
         return U, nothing
     end
 
@@ -406,7 +397,6 @@ function parallel_transport(
     end
 
     # 3. Propagate along the third dimension
-    @info "Filling (k1,k2,k3)"
     dk = [0.0, 0.0, 1 / n_kz]
     for i in 1:n_kx, j in 1:n_ky
         propagate!(U, kneighbors, M, [xyz_k[i, j, k] for k in 1:n_kz], dk)
@@ -469,15 +459,15 @@ function parallel_transport(
         view(U, :, :, ik) .= view(U, :, :, ik) * (det_winding_phase(logDface[flat(i, j)], tz[k], n_wann) * base)
     end
 
-    compute_error(model, U)
-
     return U, nothing
 end
 
 """
     compute_error(model, U::Array{Complex{T},3})
 
-Compute the smoothness error of the gauge.
+Smoothness errors `(ϵ0, ϵ1)` of the model's own gauge and of `U`: the root of
+the summed squared deviation from the identity of the overlaps between
+neighboring kpoints along each lattice direction, per kpoint.
 """
 function compute_error(model::Model{T}, U::AbstractArray{Complex{T}, 3}) where {T <: Real}
     # initial (ϵ0) and final (ϵ1) error
@@ -516,10 +506,6 @@ function compute_error(model::Model{T}, U::AbstractArray{Complex{T}, 3}) where {
 
     ϵ0 = sqrt(ϵ0) / n_kpoints(model)
     ϵ1 = sqrt(ϵ1) / n_kpoints(model)
-
-    println("initial error = ", round(ϵ0; digits = 4))
-    println("final error   = ", round(ϵ1; digits = 4))
-    println()
 
     return ϵ0, ϵ1
 end

@@ -124,7 +124,7 @@ function coulomb_gauge(
             view(U, :, :, ik) .= view(U, :, :, ik) * exp(im * Matrix(H))
         end
         after = connection_norm(model, U)
-        @info "coulomb_gauge step $it: Σ‖A‖² $(round(before; digits = 4)) → $(round(after; digits = 4))"
+        @debug "coulomb_gauge step $it: Σ‖A‖² $(round(before; digits = 4)) → $(round(after; digits = 4))"
     end
     return U
 end

@@ -95,8 +95,6 @@ function truncate_w90(
         outdir::AbstractString = "truncate",
         unk::Bool = false,
     )
-    @info "Truncat AMN/MMN/EIG files"
-
     !isdir(outdir) && mkdir(outdir)
 
     # E = read_eig("$seedname.eig")
