@@ -186,6 +186,8 @@ n_bands(sm::SymmetricModel) = n_bands(sm.constraint)
 n_wannier(sm::SymmetricModel) = n_wannier(sm.constraint)
 kpoints(sm::SymmetricModel) = kpoints(sm.constraint)
 kgrid(sm::SymmetricModel) = kgrid(sm.constraint.neighbor_stars.kstencil)
+bvectors(sm::SymmetricModel; fractional::Bool = false) =
+    bvectors(sm.constraint.neighbor_stars.kstencil; fractional)
 bweights(sm::SymmetricModel) = bweights(sm.constraint.neighbor_stars.kstencil)
 isentangled(sm::SymmetricModel) = n_bands(sm) > n_wannier(sm)
 isisolated(sm::SymmetricModel) = n_bands(sm) == n_wannier(sm)

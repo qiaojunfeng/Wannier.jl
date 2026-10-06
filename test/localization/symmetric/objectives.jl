@@ -29,6 +29,8 @@
     @test Wannier.n_kpoints(sm) == Wannier.n_kpoints(sc)
     @test Wannier.kpoints(sm) == kneighbors.kpoints[sc.kpoint_stars.ibz2fbz]
     @test Wannier.kgrid(sm) == Wannier.kgrid(model)
+    @test Wannier.bvectors(sm) ≈ Wannier.bvectors(model)
+    @test Wannier.bvectors(sm; fractional = true) ≈ Wannier.bvectors(model; fractional = true)
     @test !applicable(Wannier.kpb_k, sm)
     @test default_layout(sm, Variance()) isa SchurLayout
     @test fieldcount(SymmetricXYLayout) == 0

@@ -15,6 +15,15 @@
     ) isa Wannier.Model
 end
 
+@testitem "bvectors(model)" begin
+    using Wannier.Datasets
+    model = read_w90(dataset"Si2_valence_coarse/Si2")
+    @test bvectors(model) == bvectors(model.kneighbors)
+    bfrac = bvectors(model; fractional = true)
+    @test bfrac == bvectors(model.kneighbors; fractional = true)
+    @test Ref(reciprocal_lattice(model)) .* bfrac ≈ bvectors(model)
+end
+
 @testitem "Model(model; fields...) replaces only the given fields" begin
     using Wannier.Datasets
     model = read_w90(dataset"Si2_valence_coarse/Si2")

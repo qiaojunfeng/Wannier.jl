@@ -6,6 +6,8 @@
         acc = eval(f)
         @test acc(model) == acc(model.up)
     end
+    @test Wannier.bvectors(model; fractional = true) ==
+        Wannier.bvectors(model.up; fractional = true)
     @test_throws ErrorException Wannier.SpinModel(model.up, model.dn, model.overlaps_updn[:, :, 1:2])
 
     shown = sprint(show, MIME"text/plain"(), model)

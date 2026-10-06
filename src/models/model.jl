@@ -216,6 +216,8 @@ bweights(model::Model) = bweights(model.kneighbors)
 bweights(kneighbors::KpointNeighbors) = bweights(kneighbors.kstencil)
 bweights(kstencil::KSpaceStencil) = kstencil.bweights
 
+bvectors(model::Model; fractional::Bool = false) = bvectors(model.kneighbors; fractional)
+
 """
     $(SIGNATURES)
 
@@ -240,7 +242,7 @@ IBZ data, except `kpb_k`/`kpb_G`.
 """
 const MODEL_ACCESSORS = (
     :n_atoms, :n_kpoints, :n_bvectors, :n_bands, :n_wannier,
-    :kpoints, :kgrid, :kpb_k, :kpb_G, :bweights,
+    :kpoints, :kgrid, :kpb_k, :kpb_G, :bvectors, :bweights,
     :isentangled, :isisolated,
     :real_lattice, :reciprocal_lattice,
 )

@@ -82,7 +82,7 @@ channels(m::SpinModel) = (m.up, m.dn)
 
 # Accessors delegate to `up` — constructor invariants guarantee they match `dn`.
 for f in MODEL_ACCESSORS
-    @eval $f(m::SpinModel) = $f(m.up)
+    @eval $f(m::SpinModel; kwargs...) = $f(m.up; kwargs...)
 end
 
 function Base.show(io::IO, ::MIME"text/plain", model::SpinModel{M}) where {M}

@@ -195,11 +195,14 @@ end
 """
     bvectors(kstencil::KSpaceStencil; fractional = false)
     bvectors(kneighbors::KpointNeighbors; fractional = false)
+    bvectors(model::Model; fractional = false)
+    bvectors(sm::SymmetricModel; fractional = false)
 
 The b-vectors, the same at every kpoint: Cartesian (Å⁻¹), or fractional (in
 units of the reciprocal lattice) with `fractional = true`. From a
-`KpointNeighbors` they are the kpoint differences of its tables at the first
-kpoint, exact on the mesh, unlike `inv(recip_lattice) * b`.
+`KpointNeighbors` (and a `Model`, through its `kneighbors`) they are the
+kpoint differences of its tables at the first kpoint, exact on the mesh,
+unlike `inv(recip_lattice) * b`; a `SymmetricModel` has only the stencil.
 """
 function bvectors(kstencil::KSpaceStencil; fractional::Bool = false)
     fractional || return copy(kstencil.bvectors)
