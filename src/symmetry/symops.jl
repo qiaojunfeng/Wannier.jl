@@ -183,15 +183,9 @@ d = ikig2rep[1][2].d   # d(ĥ, k) of operation 2 at the first IBZ kpoint
 """
 function tabulate_littlegroup_reps(
         littlegroup_reps::AbstractVector{<:LittleGroupRep};
-        nkpts_ibz::Union{Nothing, Integer} = nothing,
-        n_symops::Union{Nothing, Integer} = nothing,
+        nkpts_ibz::Integer = maximum(r -> r.ik_ibz, littlegroup_reps),
+        n_symops::Integer = maximum(r -> r.ig, littlegroup_reps),
     )
-    if isnothing(nkpts_ibz)
-        nkpts_ibz = maximum(rep.ik_ibz for rep in littlegroup_reps)
-    end
-    if isnothing(n_symops)
-        n_symops = maximum(rep.ig for rep in littlegroup_reps)
-    end
     ikig2rep = [Vector{Union{Nothing, LittleGroupRep}}(nothing, n_symops) for _ in 1:nkpts_ibz]
     for rep in littlegroup_reps
         (0 < rep.ik_ibz <= nkpts_ibz) || throw(ArgumentError("ik_ibz = $(rep.ik_ibz) out of range 1:$nkpts_ibz"))

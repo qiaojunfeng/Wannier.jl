@@ -125,14 +125,8 @@ end
     @test tb.operators.hamiltonian.coefficients ==
         tb.operators.explicit_hamiltonian.coefficients
 
-    missing_law_error = try
-        BlochOperator(model.eigenvalues; hermitian = true)
-        nothing
-    catch error
-        error
-    end
-    @test missing_law_error isa ArgumentError
-    @test occursin("explicit transformation law", sprint(showerror, missing_law_error))
+    # the law is a required keyword
+    @test_throws UndefKeywordError BlochOperator(model.eigenvalues; hermitian = true)
 
     untyped_operator_error = try
         TightBindingModel(model; operators = (; spin = zeros(number_bands, number_kpoints)))

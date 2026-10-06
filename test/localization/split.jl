@@ -95,3 +95,30 @@ end
     @test isapprox(model_v.eigenvalues, Ev_ref; atol = 1.0e-7)
     @test isapprox(model_c.eigenvalues, Ec_ref; atol = 1.0e-7)
 end
+
+@testitem "split_unk: keeps the format of the input UNK files" begin
+    using Wannier, WannierIO
+    for binary in (false, true)
+        mktempdir() do root
+            dir = mkpath(joinpath(root, "in"))
+            Ψ = rand(ComplexF64, 2, 2, 2, 3, 1)
+            for ik in 1:2
+                write_unk(joinpath(dir, "UNK0000$ik.1"), ik, Ψ; binary)
+            end
+            U1, U2 = rand(ComplexF64, 3, 2, 2), rand(ComplexF64, 3, 1, 2)
+            outdirs = [joinpath(root, "a"), joinpath(root, "b")]
+            # detected in `dir`, not in the working directory
+            cd(root) do
+                redirect_stdout(devnull) do
+                    split_unk(dir, [U1, U2], outdirs)
+                end
+            end
+            for (odir, U) in zip(outdirs, (U1, U2))
+                file = joinpath(odir, "UNK00002.1")
+                @test WannierIO.isbinary(file) == binary
+                ik, Ψ_out = read_unk(file)
+                @test ik == 2 && Ψ_out ≈ reshape(reshape(Ψ, :, 3) * U[:, :, 2], 2, 2, 2, size(U, 2), 1)
+            end
+        end
+    end
+end

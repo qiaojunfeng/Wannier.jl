@@ -145,14 +145,14 @@ inside the function.
 - `outdirs`: a Vector of output directories for each band group
 
 # Keyword arguments
-- `binary`: whether to write in Fortran binary format. If `nothing`, it will
-    be the same as the input `UNK` files.
+- `binary`: whether to write in Fortran binary format; by default the
+    format of the input `UNK` files.
 """
 function split_unk(
         dir::AbstractString,
         Us::AbstractVector{<:AbstractArray{<:Complex, 3}},
         outdirs::AbstractVector{R};
-        binary::Union{Nothing, Bool} = nothing,
+        binary::Bool = WannierIO.isbinary(joinpath(dir, "UNK00001.1")),
     ) where {R <: AbstractString}
     length(Us) == length(outdirs) || error("incompatible Us and outdirs")
     nkpts = size(Us[1], 3)
@@ -167,7 +167,6 @@ function split_unk(
 
     regex = r"UNK(\d{5})\.\d"
     unk_files = readdir(dir)
-    isnothing(binary) && (binary = WannierIO.isbinary("UNK00001.1"))
 
     for unk in unk_files
         m = match(regex, unk)
@@ -209,17 +208,17 @@ Rotate `UNK` files for valence and conduction bands.
 - `outdir_cond`: output directory for conduction bands
 
 # Keyword arguments
-- `binary`: whether to write in Fortran binary format
+- `binary`: whether to write in Fortran binary format; by default the
+    format of the input `UNK` files.
 """
 function split_unk(
         dir::AbstractString,
         Uv::AbstractArray{T, 3},
         Uc::AbstractArray{T, 3},
         outdir_val::AbstractString = "val",
-        outdir_cond::AbstractString = "cond";
-        binary::Union{Nothing, Bool} = nothing,
+        outdir_cond::AbstractString = "cond"; kwargs...,
     ) where {T <: Complex}
-    return split_unk(dir, [Uv, Uc], [outdir_val, outdir_cond]; binary)
+    return split_unk(dir, [Uv, Uc], [outdir_val, outdir_cond]; kwargs...)
 end
 
 """

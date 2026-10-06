@@ -139,11 +139,8 @@ end
 
 function BlochOperator(
         values::AbstractArray{<:Number};
-        law::Union{Nothing, OperatorLaw} = nothing,
+        law::OperatorLaw,
         hermitian::Bool,
-    )
-    isnothing(law) && throw(
-        ArgumentError("BlochOperator requires an explicit transformation law"),
     )
     return BlochOperator(values, law, hermitian)
 end

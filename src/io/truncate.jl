@@ -117,7 +117,7 @@ function truncate_w90(
 end
 
 """
-    truncate(model::Model, keep_bands::Vector{Int}, keep_wfs::Vector{Int}=nothing;
+    truncate(model::Model, keep_bands, keep_wfs = 1:n_wannier(model);
         orthonormalize_gauge::Bool=true)
 
 Truncate `U`, `M`, `E` matrices in `model`.
@@ -125,30 +125,25 @@ Truncate `U`, `M`, `E` matrices in `model`.
 # Arguments
 - `model`: the `Model` to be truncated.
 - `keep_bands`: Band indexes to be kept, start from 1.
-- `keep_wfs`: WF indexes to be kept, start from 1. If `nothing`, keep all.
+- `keep_wfs`: WF indexes to be kept, start from 1; all by default.
 
 # Keyword arguments
 - `orthonormalize_gauge`: If true, Lowdin orthonormalize `U` after truncation.
     The `U` needs to be (semi-)unitary, so it should always be true.
 """
 function truncate(
-        model::Model, keep_bands::T, keep_wfs::Union{Nothing, T} = nothing; orthonormalize_gauge::Bool = true
-    ) where {T <: AbstractVector{Int}}
+        model::Model, keep_bands::AbstractVector{Int}, keep_wfs::AbstractVector{Int} = 1:n_wannier(model);
+        orthonormalize_gauge::Bool = true,
+    )
     nbands = n_bands(model)
     nwann = n_wannier(model)
     all(1 .<= keep_bands .<= nbands) || error("Invalid band index")
-    if !isnothing(keep_wfs)
-        all(1 .<= keep_wfs .<= nwann) || error("Invalid WF index")
-        length(keep_wfs) <= length(keep_bands) || error("Number of WFs > number of bands")
-    end
+    all(1 .<= keep_wfs .<= nwann) || error("Invalid WF index")
+    length(keep_wfs) <= length(keep_bands) || error("Number of WFs > number of bands")
 
     E = model.eigenvalues[keep_bands, :]
     M = model.overlaps[keep_bands, keep_bands, :, :]
-    U = model.gauges[keep_bands, :, :]
-
-    if !isnothing(keep_wfs)
-        U = U[:, keep_wfs, :]
-    end
+    U = model.gauges[keep_bands, keep_wfs, :]
     if orthonormalize_gauge
         U = lowdin_orthonormalize(U)
     end

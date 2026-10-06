@@ -824,7 +824,8 @@ Requires `using Crystalline, Spglib` (package extension).
 function projection_options end
 
 """
-    wannier_feasibility(kneighbors, isym, projections, lattice; frozen_ibz = nothing, rtol = 1e-3)
+    wannier_feasibility(kneighbors, isym, projections, lattice;
+                        frozen_ibz = falses(isym.n_bands, isym.nkpts_ibz), rtol = 1e-3)
 
 Pointwise feasibility of trial orbitals `projections` for the bands of a
 `.isym` file, before any `.amn` is computed with them: the orbital
@@ -841,7 +842,7 @@ from it.
 function wannier_feasibility(
         kneighbors::KpointNeighbors, isym::WannierIO.Isym,
         projections::AbstractVector{<:Union{WannierIO.HydrogenOrbital, WannierIO.SpinorHydrogenOrbital}},
-        lattice::AbstractMatrix; frozen_ibz = nothing, kwargs...,
+        lattice::AbstractMatrix; frozen_ibz::AbstractMatrix{Bool} = falses(isym.n_bands, isym.nkpts_ibz), kwargs...,
     )
     reps = orbital_reps(projections, isym.symops, lattice)
     candidate = WannierIO.Isym(
@@ -850,6 +851,5 @@ function wannier_feasibility(
         Vector(reps),
     )
     sc = SymmetryConstraint(kneighbors, candidate, [p.center for p in projections])
-    frozen = isnothing(frozen_ibz) ? falses(n_bands(sc), n_kpoints(sc)) : frozen_ibz
-    return wannier_feasibility(sc, frozen; kpoints_ibz = isym.kpoints_ibz, kwargs...)
+    return wannier_feasibility(sc, frozen_ibz; kpoints_ibz = isym.kpoints_ibz, kwargs...)
 end
