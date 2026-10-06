@@ -232,10 +232,10 @@ end
 # decomposing the corep characters, so complex pairs and quaternionic
 # doublings come out of Crystalline's tables, not of label strings.
 function Wannier._feasibility_labels(setting::StandardSetting, sc::Wannier.SymmetryConstraint, iki, ρrefs)
-    k = V3(sc.kpoint_stars.kpoints_ibz[iki])
+    k = V3(kpoints(sc)[iki])
     locus_label = string(Wannier.kpoint_locus(setting, k))
-    symops = sc.wannier_symmetry.symops
-    sc.wannier_symmetry.spinors && return locus_label, nothing
+    symops = symmetry_operations(sc)
+    isspinor(sc) && return locus_label, nothing
     P, p = M3(setting.transformation), V3(setting.origin_shift)
     sg = _spacegroup(setting.spacegroup_number)
     _check_symops(sg, P, p, symops)
