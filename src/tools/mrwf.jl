@@ -98,8 +98,8 @@ function mrwf(
         prefix::AbstractString,
         indices::AbstractVector{T},
         outdirs::AbstractVector{S},
-        mmn_cubic::Union{AbstractString, Nothing} = nothing;
-        chk::Union{AbstractString, Nothing} = "$prefix.chk",
+        mmn_cubic::Union{Nothing, AbstractString} = nothing;
+        chk::Union{Nothing, AbstractString} = "$prefix.chk",
         rot_unk::Bool = false,
         kwargs...,
     ) where {T <: AbstractVector, S <: AbstractString}
@@ -217,7 +217,7 @@ See [`mrwf`](@ref) for more details.
 function mrwf(
         prefix::AbstractString,
         config_file::AbstractString,
-        mmn_cubic::Union{AbstractString, Nothing} = nothing;
+        mmn_cubic::Union{Nothing, AbstractString} = nothing;
         kwargs...,
     )
     @info "reading config file: $config_file"
@@ -243,7 +243,7 @@ function mrwf(
         nval::Integer,
         outdir_val::AbstractString = "val",
         outdir_cond::AbstractString = "cond",
-        mmn_cubic::Union{AbstractString, Nothing} = nothing;
+        mmn_cubic::Union{Nothing, AbstractString} = nothing;
         kwargs...,
     )
     win = read_win("$prefix.win")

@@ -152,7 +152,7 @@ function split_unk(
         dir::AbstractString,
         Us::AbstractVector{<:AbstractArray{<:Complex, 3}},
         outdirs::AbstractVector{R};
-        binary::Union{Bool, Nothing} = nothing,
+        binary::Union{Nothing, Bool} = nothing,
     ) where {R <: AbstractString}
     length(Us) == length(outdirs) || error("incompatible Us and outdirs")
     nkpts = size(Us[1], 3)
@@ -217,7 +217,7 @@ function split_unk(
         Uc::AbstractArray{T, 3},
         outdir_val::AbstractString = "val",
         outdir_cond::AbstractString = "cond";
-        binary::Union{Bool, Nothing} = nothing,
+        binary::Union{Nothing, Bool} = nothing,
     ) where {T <: Complex}
     return split_unk(dir, [Uv, Uc], [outdir_val, outdir_cond]; binary)
 end

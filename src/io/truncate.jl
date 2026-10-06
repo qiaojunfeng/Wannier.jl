@@ -132,7 +132,7 @@ Truncate `U`, `M`, `E` matrices in `model`.
     The `U` needs to be (semi-)unitary, so it should always be true.
 """
 function truncate(
-        model::Model, keep_bands::T, keep_wfs::Union{T, Nothing} = nothing; orthonormalize_gauge::Bool = true
+        model::Model, keep_bands::T, keep_wfs::Union{Nothing, T} = nothing; orthonormalize_gauge::Bool = true
     ) where {T <: AbstractVector{Int}}
     nbands = n_bands(model)
     nwann = n_wannier(model)

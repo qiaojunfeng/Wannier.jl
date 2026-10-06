@@ -192,6 +192,7 @@ abbreviations elsewhere in the exported surface.
   mutable struct, so describe such fields in the struct's prose instead.
 - Add or update tests for behavior changes, including edge cases for dimensions/units/conventions.
 - If a local variable has the same name as a keyword argument, Julia lets you omit the keyword name in the call, for example `foo(x; y)`.
+- An optional argument that has a natural value takes it as its default (`frozen_ibz = sm.frozen_states`); `nothing` is the default only for a genuinely absent input, written `Union{Nothing, X}`, `Nothing` first, without an alias.
 
 ## Argument order
 One rule for every function, exported or not: **caller-owned outputs first,
