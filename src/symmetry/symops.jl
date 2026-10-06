@@ -17,6 +17,12 @@ export clean_littlegroup_reps!, littlegroup_unitarity_residual, tabulate_littleg
 # kpoint (`littlegroup_ops[iki][jh] == ih`). A suffix names the role, as in
 # `ig_kf` for the operation g₀(kf) that brings the IBZ kpoint to `kf`.
 
+# Spin part of time reversal, Θ = (−iσ_y) K: QE's `t_rev_spin`, also used by
+# pw2wannier90 for the little-group and orbital representations. An
+# antiunitary operation with SU(2) matrix `u` acts on spinors as
+# `_TIME_REVERSAL_SPIN · conj(u) · K`.
+const _TIME_REVERSAL_SPIN = SMatrix{2, 2, ComplexF64}(0, 1, -1, 0)
+
 """
     normalize_diagonal_littlegroup_reps!(reps)
 
@@ -375,11 +381,6 @@ function compose_symops(
     u0 = Matrix{ComplexF64}(I, 2, 2)
     t_rev = false
 
-    # -i * σ_y, also need conjugate
-    Trev = [0 1; -1 0]
-    # (-i σ_y)^-1
-    Trev_inv = [0 -1; 1 0]
-
     for (ig, inv_op) in zip(ops, invs)
         op = symops[ig]
         if inv_op
@@ -389,14 +390,14 @@ function compose_symops(
             v1 = -(W1 * op.v)
             u1 = op.u'
             if op.time_reversal
-                u1 = u1 * Trev_inv
+                u1 = u1 * _TIME_REVERSAL_SPIN'
             end
         else
             W1 = op.W
             v1 = op.v
             u1 = op.u
             if op.time_reversal
-                u1 = Trev * conj.(u1)
+                u1 = _TIME_REVERSAL_SPIN * conj.(u1)
             end
         end
 
@@ -422,7 +423,7 @@ function compose_symops(
         T = Int.(round.(T))
         if spinors
             if t_rev
-                us = Trev * conj.(op.u)
+                us = _TIME_REVERSAL_SPIN * conj.(op.u)
             else
                 us = op.u
             end

@@ -262,9 +262,6 @@ function _cartesian_rotation(W::AbstractMatrix, lattice::AbstractMatrix)
     return Mat3{Float64}(F.U * F.Vt)
 end
 
-# −iσ_y, QE's `t_rev_spin`
-const _TIME_REVERSAL_SPIN = SMatrix{2, 2, ComplexF64}(0, 1, -1, 0)
-
 """
     orbital_reps(projections, symops, lattice; atol = 1e-4, atol_zero = 1e-10)
     orbital_reps(nnkp, symops; kwargs...)
