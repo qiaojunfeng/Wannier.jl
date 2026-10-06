@@ -115,10 +115,11 @@ function Base.show(io::IO, ::MIME"text/plain", r::KPathIrreps)
     # runs of consecutive kpoints with the same locus and label sequence
     i = 1
     while i <= length(r.kpoints)
-        row = join(_multiplet_string.(r.multiplets[i], Ref(r.irrep_dimensions)), " ")
+        # multiplets by commas: one multiplet may hold a sum (an accidental degeneracy)
+        row = join(_multiplet_string.(r.multiplets[i], Ref(r.irrep_dimensions)), ", ")
         j = i
         while j < length(r.kpoints) && r.n_free_parameters[i] > 0 && r.klabels[j + 1] == r.klabels[i] &&
-                join(_multiplet_string.(r.multiplets[j + 1], Ref(r.irrep_dimensions)), " ") == row
+                join(_multiplet_string.(r.multiplets[j + 1], Ref(r.irrep_dimensions)), ", ") == row
             j += 1
         end
         span = i == j ? string(i) : "$(i)–$(j)"
@@ -241,10 +242,16 @@ struct CompatibilityRelations
     dimensions_to::Vector{Int}
 end
 
+# the relations as `Γ₅⁺(3) → Δ₃(1) + Δ₅(2)`, one per irrep of `from`
+function _relation_strings(r::CompatibilityRelations)
+    dims_from, dims_to = Dict(zip(r.irreps, r.dimensions)), Dict(zip(r.irreps_to, r.dimensions_to))
+    return [_irrep_label(a, dims_from) => _irrep_string(c, dims_to) for (a, c) in zip(r.irreps, r.subduced)]
+end
+
 function Base.show(io::IO, r::CompatibilityRelations)
     return print(
         io, "CompatibilityRelations(", r.from, " → ", r.to, ": ",
-        join([string(a, " → ", _irrep_string(c)) for (a, c) in zip(r.irreps, r.subduced)], ", "), ")"
+        join([string(a, " → ", c) for (a, c) in _relation_strings(r)], ", "), ")"
     )
 end
 
@@ -253,13 +260,10 @@ function Base.show(io::IO, ::MIME"text/plain", r::CompatibilityRelations)
         io, "CompatibilityRelations: ", r.from, " → ", r.to, ", space group ", r.spacegroup_number,
         r.time_reversal ? ", time-reversal coreps" : ""
     )
-    dims = Dict(zip(r.irreps_to, r.dimensions_to))
-    term(label, m, s) = (m == 1 ? "" : string(m)) * s
-    relations = [join([term(l, m, l) for (l, m) in c], " + ") for c in r.subduced]
-    degeneracies = [join([term(l, m, m == 1 ? string(dims[l]) : "×$(dims[l])") for (l, m) in c], " + ") for c in r.subduced]
-    width_a, width_c = maximum(length, r.irreps), maximum(length, relations)
-    for (a, d, c, g) in zip(r.irreps, r.dimensions, relations, degeneracies)
-        print(io, "\n  ", rpad(a, width_a), " → ", rpad(c, width_c), "   ", d, " → ", g)
+    relations = _relation_strings(r)
+    width = maximum(((a, _),) -> length(a), relations)
+    for (a, c) in relations
+        print(io, "\n  ", rpad(a, width), " → ", c)
     end
     return nothing
 end

@@ -101,8 +101,9 @@ function _irrep_label(label, dimensions)
     return isnothing(d) ? label : "$label($d)"
 end
 
+# a sum of irreps, multiplicities as coefficients: `L₁⁺(1) + 2L₃⁻(2)`
 _irrep_string(irreps, dimensions = nothing) = isempty(irreps) ? "0" :
-    join([(m == 1 ? "" : string(m)) * _irrep_label(label, dimensions) for (label, m) in irreps], "+")
+    join([(m == 1 ? "" : string(m)) * _irrep_label(label, dimensions) for (label, m) in irreps], " + ")
 
 function Base.show(io::IO, r::MaximalKpointIrreps)
     return print(

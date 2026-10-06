@@ -125,7 +125,7 @@ end
     @test isempty(irreps_mismatch(bands, target("16c")))
     @test [m.klabel for m in irreps_mismatch(bands, target("16d"))] == ["L"]   # L₃⁻ against L₃⁺
     @test sprint(show, only(irreps_mismatch(bands, target("16d")))) ==
-        "L: L₁⁺(1)+L₂⁻(1)+L₃⁻(2) ≠ L₁⁺(1)+L₃⁺(2)+L₂⁻(1)"
+        "L: L₁⁺(1) + L₂⁻(1) + L₃⁻(2) ≠ L₁⁺(1) + L₃⁺(2) + L₂⁻(1)"
     @test "Γ" in [m.klabel for m in irreps_mismatch(bands, target("8a"))]
     # an odd mesh misses L (and X), so nothing tells 16d from the bands there
     sm5 = read_w90_ibz(joinpath(root, "k5", "16d", "Si2"))
@@ -215,8 +215,8 @@ end
     shown = sprint(show, MIME"text/plain"(), bands)
     # labels print with their dimension, which BCS labels do not show
     @test bands.irrep_dimensions["L₃⁻"] == 2 && bands.irrep_dimensions["Γ₅⁺"] == 3
-    @test occursin("L₁⁺(1)+L₂⁻(1)+L₃⁻(2)", shown) && occursin("bands 3:4", shown)
-    @test occursin("Γ: Γ₁⁺(1)+Γ₅⁺(3)", sprint(show, bands))
+    @test occursin("L₁⁺(1) + L₂⁻(1) + L₃⁻(2)", shown) && occursin("bands 3:4", shown)
+    @test occursin("Γ: Γ₁⁺(1) + Γ₅⁺(3)", sprint(show, bands))
 
     # the 16c target induces exactly the band content; 16d differs only at L
     # (L₃⁺ instead of L₃⁻), the 8a E target already at Γ

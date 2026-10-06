@@ -53,7 +53,7 @@ end
 
     shown = sprint(show, MIME"text/plain"(), r)
     @test r.irrep_dimensions["Δ₅"] == 2
-    @test occursin("Γ₁⁺(1) Γ₅⁺(3)", shown) && occursin("Δ₁(1) Δ₃(1) Δ₅(2)", shown) && occursin("compatibility relations: satisfied", shown)
+    @test occursin("Γ₁⁺(1), Γ₅⁺(3)", shown) && occursin("Δ₁(1), Δ₃(1), Δ₅(2)", shown) && occursin("compatibility relations: satisfied", shown)
     @test occursin("0 compatibility violations", sprint(show, r))
 
     # a vector of kpoints, and a band window: the Γ₅⁺ triplet is labeled in full
@@ -74,9 +74,10 @@ end
     @test sub(compatibility_relations(setting, "X", "Δ"), "X₃") == ["Δ₅" => 1]
     @test compatibility_relations(setting, "GM", "DT").subduced == rel.subduced
     shown = sprint(show, MIME"text/plain"(), rel)
-    @test occursin("Γ₅⁺ → Δ₃ + Δ₅", shown) && occursin("3 → 1 + 2", shown)
-    @test occursin("Γ₅⁺ → 3Ω₁", sprint(show, MIME"text/plain"(), compatibility_relations(setting, "Γ", "Ω")))
-    @test occursin("3 → 3×1", sprint(show, MIME"text/plain"(), compatibility_relations(setting, "Γ", "Ω")))
+    @test occursin("Γ₅⁺(3) → Δ₃(1) + Δ₅(2)", shown)
+    @test occursin("Γ₅⁺(3) → Δ₃(1) + Δ₅(2)", sprint(show, rel))
+    # a multiplicity is a coefficient
+    @test occursin("Γ₅⁺(3) → 3Ω₁(1)", sprint(show, MIME"text/plain"(), compatibility_relations(setting, "Γ", "Ω")))
     # from a line onto the general position
     @test all(==(1), length.(compatibility_relations(setting, "Δ", "Ω").subduced))
 
