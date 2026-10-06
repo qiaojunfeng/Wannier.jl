@@ -182,6 +182,7 @@ function _symmetry_project_wannier(
                 output_vector = Vec3{Int}(
                     transformed_vector + translations[column] - translations[row]
                 )
+                all(iszero, view(matrix, row, column, :)) && continue
                 output_matrix = get!(projected, output_vector) do
                     zeros(
                         eltype(matrix), number_wannier, number_wannier, number_components

@@ -170,8 +170,13 @@ end
     using Wannier.AnalyticModels
 
     sm = SymmetricModel(KaneMele(; sublattice_potential = 0.5), 6; target = :B)
+    U_ibz = project_covariant(sm.gauges, sm.constraint)
     tb = TightBindingModel(sm)
-    tb_explicit = TightBindingModel(sm, project_covariant(sm.gauges, sm.constraint))
+    tb_explicit = TightBindingModel(sm, U_ibz)
     @test tb.Rspace.vectors == tb_explicit.Rspace.vectors
     @test tb.operators.hamiltonian.coefficients == tb_explicit.operators.hamiltonian.coefficients
+    # symmetry closure adds an R-vector only where a nonzero hopping lands:
+    # for a covariant gauge the minimum-distance domain is already closed
+    @test n_Rvectors(tb) == n_Rvectors(TightBindingModel(Wannier.Model(sm), reconstruct_gauges(U_ibz, sm.constraint)))
+    @test all(any(!iszero, block) for block in eachslice(tb.operators.hamiltonian.coefficients; dims = 3))
 end
