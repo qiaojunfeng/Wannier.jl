@@ -84,6 +84,51 @@ WINDOW = (-6.0, 9.0)
 bands = bloch_irreps(sm, setting; window = WINDOW)
 
 #=
+The same bands along the DFT path Γ–X–M–Γ–R–X|M–R of `outputs/qe_bands.xml`
+(the 12 semicore bands dropped, so the band indices are those of the
+window), colored by band group, with the multiplets of the table above
+marked at Γ and R by their band indices and irreps; the dotted lines are
+the energy window:
+=#
+using QuantumEspressoIO
+using CairoMakie
+qe = QuantumEspressoIO.read_pw_xml(joinpath(root, "outputs", "qe_bands.xml"))
+E_dft = qe.eigenvalues[13:end, :]   # the semicore bands excluded, as in the window
+kpath = KPath(
+    reciprocal_lattice(real_lattice(sm)), map(Vector{Float64}, qe.kpoints),
+    [1, 41, 81, 137, 206, 262, 263, 303], ["Γ", "X", "M", "Γ", "R", "X", "M", "R"],
+)
+continuous = 1:262   # Γ–X–M–Γ–R–X, without the X|M jump
+kpath_plot = KPath(
+    reciprocal_lattice(real_lattice(sm)), map(Vector{Float64}, qe.kpoints[continuous]),
+    [1, 41, 81, 137, 206, 262], ["Γ", "X", "M", "Γ", "R", "X"],
+)
+x = Wannier.CrystalBase.cumulative_distances(kpath_plot)
+groups = [(1:1, :darkorange, "band 1: Sn 5s–I 5p bonding"), (2:10, :grey30, "bands 2–10: I 5p"), (11:13, :firebrick, "bands 11–13: Sn 5p at R, Cs 5d at Γ"), (14:28, :grey70, "bands 14–28")]
+fig_dft, ax = Wannier.get_bandplot(kpath_plot, E_dft[1:1, continuous]; label = groups[1][3], linecolor = groups[1][2], fermi_energy = qe.fermi_energy)
+for (range, color, label) in groups[2:end], (i, n) in enumerate(range)
+    lines!(ax, x, E_dft[n, continuous]; color, label = i == 1 ? label : nothing)
+end
+hlines!(ax, collect(WINDOW); color = :black, linestyle = :dot, label = "energy window")
+## multiplet labels at Γ (conduction only, the valence ones crowd) and at R,
+## pushed at least 0.5 eV apart
+for (klabel, ik, align, keep) in (("Γ", 137, (:right, :center), m -> first(m.bands) >= 11), ("R", 206, (:left, :center), m -> true))
+    i = findfirst(==(klabel), bands.klabels)
+    multiplets = filter(keep, bands.multiplets[i])
+    ys = [m.energy for m in multiplets]
+    for j in 2:length(ys)
+        ys[j] = max(ys[j], ys[j - 1] + 0.5)
+    end
+    for (m, y) in zip(multiplets, ys)
+        label = (length(m.bands) == 1 ? "$(first(m.bands))" : "$(first(m.bands))–$(last(m.bands))") * " " * irrep_string(m.irreps)
+        text!(ax, x[ik] + (align[1] == :left ? 0.03 : -0.03), y; text = label, align, fontsize = 11)
+    end
+end
+Legend(fig_dft[2, 1], ax; orientation = :horizontal, nbanks = 3, merge = true, framevisible = false)
+ylims!(ax, -5, 10)
+fig_dft
+
+#=
 The valence band maximum, 3.77 eV, is the ``R_2^-`` singlet at R (band 10)
 and the conduction band minimum the ``R_5^+`` triplet right above it (bands
 11–13, Sn 5p). At Γ, however, bands 11–13 are the Cs 5d states
@@ -227,17 +272,10 @@ The shipped gauges are the converged symmetry-adapted Wannier functions
 (`Variance()` objective, Schur layout, L-BFGS) of each candidate on each
 mesh; set `WANNIER_TUTORIAL_OPTIMIZE=1` to re-optimize (a few minutes).
 Two numbers judge a basis: the spread, and the error of its interpolated
-bands against the DFT bands inside the frozen window along the path
-Γ–X–M–Γ–R–X|M–R of `outputs/qe_bands.xml` (every DFT state inside the
-window matched to the nearest interpolated band).
+bands against the DFT bands inside the frozen window along the DFT path
+above (every DFT state inside the window matched to the nearest
+interpolated band).
 =#
-using QuantumEspressoIO
-qe = QuantumEspressoIO.read_pw_xml(joinpath(root, "outputs", "qe_bands.xml"))
-E_dft = qe.eigenvalues[13:end, :]   # the semicore bands excluded, as in the window
-kpath = KPath(
-    reciprocal_lattice(real_lattice(sm)), map(Vector{Float64}, qe.kpoints),
-    [1, 41, 81, 137, 206, 262, 263, 303], ["Γ", "X", "M", "Γ", "R", "X", "M", "R"],
-)
 function frozen_window_error(E_tb, E_dft, frozen)
     errors = Float64[]
     for ik in axes(E_dft, 2), n in axes(E_dft, 1)
@@ -305,17 +343,10 @@ dense mesh.
 The dense-mesh bands of the two extremes, with the DFT bands and the frozen
 window of the 4-function basis:
 =#
-using CairoMakie
-continuous = 1:262
-kpath_plot = KPath(
-    reciprocal_lattice(real_lattice(sm)), map(Vector{Float64}, qe.kpoints[continuous]),
-    [1, 41, 81, 137, 206, 262], ["Γ", "X", "M", "Γ", "R", "X"],
-)
 mesh_plot = maximum(Int.(spreads.mesh))
 fig, ax, plt = Wannier.get_bandplot(
     kpath_plot, E_dft[:, continuous]; label = "QE DFT", linecolor = :grey, fermi_energy = qe.fermi_energy,
 )
-x = Wannier.CrystalBase.cumulative_distances(kpath_plot)
 for (name, color, label) in (("Sn_sp_Ip", :royalblue, "Sn sp + I p (13)"), ("Sn_sp", :firebrick, "Sn s + Sn p (4)"))
     E = results[(mesh_plot, name)].E_tb
     for n in axes(E, 1)
