@@ -161,6 +161,50 @@ print(format_projections(suggest_projections(only(combinations), setting)))
 decompose_site_orbitals(setting, "16c", 2)
 
 #=
+### Site irreps and what they induce
+
+An orbital shell carries only some site irreps. [`site_irreps`](@ref) lists
+all of them, each with the lowest angular momentum whose harmonics carry it.
+At the atoms (site symmetry ``\bar 43m``), A₂ first occurs at ``l = 6``: no
+w90 projection spans it, and no shell up to f shows it.
+=#
+site_irreps(setting, "8a")
+
+#=
+[`induced_irreps`](@ref) also induces from site irreps directly, from the
+whole list at once or from `site => site irrep` pairs, the labels as printed
+or in ASCII (`"8a" => "A2"`). At Γ this proves the failure of the `8a` target
+above: the bands carry the three-dimensional ``\Gamma_5^+``, which only
+``T_2`` provides among the 8a irreps, with six bands. Four bands from 8a are
+two of A₁, A₂ or one E, none of which induces a three-dimensional irrep at Γ.
+=#
+for (label, r) in zip(site_irreps(setting, "8a").labels, induced_irreps(site_irreps(setting, "8a"), setting))
+    println(rpad(label, 3), r.dimension, " bands, Γ: ", join(first.(r.irreps[findfirst(==("Γ"), r.klabels)]), " + "))
+end
+
+#=
+### A mesh that misses maximal kpoints
+
+The ``5^3`` mesh samples Γ but neither X, W nor L. Its bands are under-determined:
+[`decompose_band_representation`](@ref) with `allow_missing_kpoints = true`
+returns both `16c` and `16d`, which agree at Γ.
+=#
+bands5 = bloch_irreps(build(5, "16c"), setting)
+candidates = decompose_band_representation(bands5; allow_missing_kpoints = true)
+
+#=
+[`induced_irreps`](@ref) of a combination gives its content at every maximal
+kpoint, so it says where the candidates differ and which kpoints to compute.
+Against the ``8^3`` bands, [`irreps_mismatch`](@ref) keeps `16c` and rejects
+`16d` at L alone: the bands at L, a non-self-consistent run on one kpoint,
+would settle the question that the false pass on the odd meshes leaves open.
+=#
+for c in candidates
+    mismatches = irreps_mismatch(induced_irreps(c, setting), bands)
+    println(c, ": ", isempty(mismatches) ? "agrees at every maximal kpoint" : join(string.(mismatches), "; "))
+end
+
+#=
 ## Converged spreads
 
 For the feasible cases the constrained localization (Schur layout, gradient
@@ -306,4 +350,6 @@ fig
 - On meshes that miss the decisive point the pointwise test passes, but the
   constrained spread grows with refinement and the R-space Hamiltonian
   decays slowly: the mesh-refinement test catches what the eigenvalues cannot.
+- On such a mesh, inducing each candidate of the decomposition names the
+  kpoints where they differ, here L, before any localization is run.
 =#

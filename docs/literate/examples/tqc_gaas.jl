@@ -111,7 +111,18 @@ catch e
 end
 
 #
-decompose_band_representation(bands6; allow_missing_kpoints = true)
+candidates6 = decompose_band_representation(bands6; allow_missing_kpoints = true)
+
+#=
+[`induced_irreps`](@ref) of each candidate gives its irreps at W as well, and
+the ``4^3`` bands, which contain W, keep exactly the four ``sp^3`` sets:
+=#
+irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
+for c in candidates6
+    r = induced_irreps(c, setting)
+    W = irrep_string(r.irreps[findfirst(==("W"), r.klabels)])
+    println(rpad(string(c), 32), " W: ", rpad(W, 12), isempty(irreps_mismatch(r, bands)) ? "kept" : "rejected")
+end
 
 #=
 At every one of the four sites (site symmetry ``\bar 43m``) the s orbital
@@ -136,7 +147,6 @@ no mesh, and gives the irreps at every maximal kpoint, W included. The four
 already at X, `4d_s_4c_p` only at W.
 =#
 targets = ("4c", "4a", "4b", "4d", "4a_s_4c_p", "4d_s_4c_p")
-irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
 irreps_reference = read_table(joinpath(reference_dir, "irreps.csv"))
 @printf("%-10s %-4s %-14s %-14s %s\n", "target", "k", "target irreps", "valence bands", "reference")
 for target in targets
