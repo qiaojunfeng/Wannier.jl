@@ -504,24 +504,6 @@ end
 LinearAlgebra.dot(w1::WannierFunction, n::Number) = w1 * n
 LinearAlgebra.dot(n::Number, w1::WannierFunction) = n * w1
 
-function generate_wannierfunctions(
-        model,
-        unkdir::AbstractString,
-        wannier_plot_supercell::NTuple{3, Int} = (3, 3, 3),
-        wan_plot_list = 1:size(U[1], 2);
-        R::Vec3{Int} = Vec3(0, 0, 0),
-    )
-    return read_realspace_wf(
-        model.gauges,
-        kpoints(model),
-        real_lattice(model),
-        wannier_plot_supercell,
-        unkdir;
-        R,
-        wan_plot_list,
-    )[2]
-end
-
 # TODO clean up
 function bloch_sum(wfunc, kpoint; i_pos_offset = (0, 0, 0), i_neg_offset = (0, 0, 0))
     cell_boundaries = div.(size(wfunc.points), 3) .+ 1
