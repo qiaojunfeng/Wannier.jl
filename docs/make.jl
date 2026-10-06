@@ -57,6 +57,7 @@ EXAMPLES = [
         "Constructive test: Bi2Se3" => "examples/tqc_bi2se3.md",
         "Constructive test: Kane-Mele" => "examples/tqc_kane_mele.md",
         "Constructive test: CsAu3S2" => "examples/tqc_csau3s2.md",
+        "Minimal basis of a window: CsSnI3" => "examples/tqc_cssni3.md",
     ],
     # "Spin texture" => "examples/spin_texture.md",
     # "Cooptimize spin-polarized WFs" => "examples/10-coopt.md",

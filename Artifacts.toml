@@ -30,6 +30,14 @@ lazy = true
     sha256 = "b3e61fe58765347eb6b2cf4528f9ca2cf1efd4ad77d74ea81634ccbe13d50ae8"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/CsAu3S2_soc.tar.gz"
 
+[CsSnI3]
+git-tree-sha1 = "43527988342192a561d91951a366e1b2ffeaaacf"
+lazy = true
+
+    [[CsSnI3.download]]
+    sha256 = "a30516f543c4fc66ff8b9914a891bc555c995aadee8106613f0cecfc6bad6d5e"
+    url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/CsSnI3.tar.gz"
+
 [Cu]
 git-tree-sha1 = "7a62b6fd9cf0b8414d402bf5109ab1e4e3770812"
 lazy = true

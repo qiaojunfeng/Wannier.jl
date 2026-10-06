@@ -1,6 +1,8 @@
 using LinearAlgebra
 using Optim: Optim
 
+export set_disentanglement_states!
+
 """
     disentanglement_states(eigenvalues, projectability = nothing;
         dis_win_min = -Inf, dis_win_max = Inf, dis_froz_min = -Inf, dis_froz_max = nothing,
