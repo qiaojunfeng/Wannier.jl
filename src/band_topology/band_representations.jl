@@ -495,14 +495,24 @@ function wyckoff_position end
 
 """
     bloch_irreps(isym, eigenvalues_ibz, setting; bands = 1:isym.n_bands,
-                 atol_degeneracy = 1e-4) -> MaximalKpointIrreps
+                 window = nothing, atol_degeneracy = 1e-4) -> MaximalKpointIrreps
     bloch_irreps(sm::SymmetricModel, setting; bands = 1:n_bands(sm),
-                 atol_degeneracy = 1e-4) -> MaximalKpointIrreps
+                 window = nothing, atol_degeneracy = 1e-4) -> MaximalKpointIrreps
 
 Irrep content of the Bloch bands `bands` at the maximal kpoints of the space
 group of `setting` ([`standard_setting`](@ref)), multiplet by multiplet: BCS
 labels for spinless data, provisional labels for spinful data (see
 [`induced_irreps`](@ref) for the other side of the comparison, and below).
+
+`bands` is one band range for every kpoint, an isolated group. An energy
+window `window = (min, max)` in eV selects instead, at each maximal kpoint,
+the bands of `bands` whose energies lie inside, as an outer window of
+disentanglement does; their number may vary with the kpoint, and
+`dimension` is then the smallest, the most Wannier functions the window
+holds at every maximal kpoint. Neither selection may cut a degenerate
+multiplet (within `atol_degeneracy`): both throw with the kpoint and energy
+to move away from. [`decompose_band_representation`](@ref) decomposes an
+isolated group exactly, and a window with its `frozen` bands.
 
 The first form reads the little-group representation matrices of a `.isym`
 file (`read_isym`) and the IBZ eigenvalues (`read_eig` of the `.ieig`). The

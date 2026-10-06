@@ -200,6 +200,19 @@ end
     @test_throws ArgumentError decompose_band_representation(bands; dimension = 13)
     @test_throws ArgumentError decompose_band_representation(induced_irreps(exact, setting); frozen = (11.0, 14.5))
 
+    # an energy window as the outer window: per-kpoint counts, dimension the
+    # smallest, and the same frozen decomposition
+    windowed = bloch_irreps(sm, setting; window = (5.0, 14.5))
+    counts = [sum(length(m.bands) for m in ms) for ms in windowed.multiplets]
+    @test counts == [count(e -> 5.0 <= e <= 14.5, sm.eigenvalues[:, i]) for i in windowed.kpoint_indices]
+    @test windowed.dimension == minimum(counts) && 12 <= windowed.dimension < 14
+    # up to 13.8 eV: the t2g states but the eg bottom (13.89 eV at Γ)
+    @test string.(decompose_band_representation(windowed; frozen = (11.0, 13.8))) == ["(1b|T₂g) [3 bands]"]
+    @test string.(decompose_band_representation(windowed; frozen = (11.0, 14.5))) == ["(1b|Eg) + (1b|T₂g) [5 bands]"]
+    @test isempty(decompose_band_representation(windowed))   # counts differ between kpoints
+    @test_throws ArgumentError bloch_irreps(sm, setting; window = (100.0, 200.0))
+    @test_throws ArgumentError bloch_irreps(sm, setting; window = (14.5, 5.0))
+
     # the t2g model built from the dp superset (V d + O p) reproduces the
     # t2g dataset: same feasibility, same converged spread
     nnkp = read_nnkp(prefix(6, "dp") * ".nnkp")

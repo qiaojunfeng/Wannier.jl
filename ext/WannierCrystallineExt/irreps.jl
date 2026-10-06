@@ -149,9 +149,11 @@ end
 # when ĥ is not in its little group.
 function _bloch_irreps(
         all_symops, spinors, kpoints_ibz, n_bands, dmat, eigenvalues_ibz, setting;
-        bands::AbstractUnitRange = 1:n_bands, atol_degeneracy::Real = 1.0e-4,
+        bands::AbstractUnitRange = 1:n_bands, window = nothing, atol_degeneracy::Real = 1.0e-4,
     )
     1 <= first(bands) <= last(bands) <= n_bands || throw(ArgumentError("bands = $bands outside 1:$n_bands"))
+    isnothing(window) || first(window) < last(window) || throw(ArgumentError("window = $window is empty"))
+    all_bands = bands
     P, p = M3(setting.transformation), V3(setting.origin_shift)
     sg = _spacegroup(setting.spacegroup_number)
     time_reversal = _time_reversal(all_symops)
@@ -205,6 +207,7 @@ function _bloch_irreps(
             bs -> _multiplicities(ref, [trace(ih, bs) for ih in hs], lgirs, context)
         end
         E = _bands_at(eigenvalues_ibz, iki)
+        bands = isnothing(window) ? all_bands : _window_bands(E, all_bands, window, atol_degeneracy, klabel(lg), iki)
         for (edge, inside) in ((first(bands) - 1, first(bands)), (last(bands) + 1, last(bands)))
             1 <= edge <= length(E) && abs(E[edge] - E[inside]) <= atol_degeneracy && throw(
                 ArgumentError("bands = $bands cuts a degenerate multiplet at $(klabel(lg)) (IBZ kpoint $iki)")
@@ -231,10 +234,29 @@ function _bloch_irreps(
             ]
         )
     end
+    # with an energy window the count varies with k: the dimension is the
+    # smallest, the most Wannier functions the window holds everywhere
+    counts = [sum(length(m.bands) for m in ms) for ms in multiplets]
+    dimension = isnothing(window) ? length(all_bands) : (isempty(counts) ? 0 : minimum(counts))
     return MaximalKpointIrreps(
-        setting, time_reversal, spinors, length(bands), klabels, kpoints, indices, irreps,
+        setting, time_reversal, spinors, dimension, klabels, kpoints, indices, irreps,
         spinors ? Dict{String, Int}() : _irrep_dimensions(brs), multiplets, missing, symops,
     )
+end
+
+# The bands of `bands` whose energies lie in `window` at one kpoint, a
+# contiguous range as the eigenvalues are sorted; the window must not cut a
+# degenerate multiplet, and must hold at least one band.
+function _window_bands(E, bands, window, atol, klabel, iki)
+    inside = [n for n in bands if first(window) <= E[n] <= last(window)]
+    isempty(inside) && throw(ArgumentError("no band of $bands lies in the energy window $window at $klabel (IBZ kpoint $iki)"))
+    lo, hi = first(inside), last(inside)
+    for (edge, kept) in ((lo - 1, lo), (hi + 1, hi))
+        edge in bands && abs(E[edge] - E[kept]) <= atol && throw(
+            ArgumentError("the energy window $window cuts a degenerate multiplet at $klabel (IBZ kpoint $iki); move its edge away from $(E[kept]) eV"),
+        )
+    end
+    return lo:hi
 end
 
 # per canonical operation `o` of the setting, the `.isym` operation `ig` with
