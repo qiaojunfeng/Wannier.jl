@@ -165,6 +165,7 @@ end
     KPath(model::Model; n_points_first_segment = 100)
 
 Standard high-symmetry k-point path of the crystal structure of `model`,
-see [`KPath(::Crystal)`](@ref). Requires `using Spglib, Brillouin`.
+see [`KPath(::Crystal)`](@ref). Requires `using Spglib` and `import Brillouin`;
+not `using Brillouin`, which exports its own `KPath`.
 """
 CrystalBase.KPath(model::Model; kwargs...) = KPath(model.crystal; kwargs...)

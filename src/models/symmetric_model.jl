@@ -202,7 +202,8 @@ reciprocal_lattice(sm::SymmetricModel) =
     KPath(sm::SymmetricModel; n_points_first_segment = 100)
 
 Standard high-symmetry k-point path of the crystal structure of `sm`, see
-[`KPath(::Crystal)`](@ref). Requires `using Spglib, Brillouin`.
+[`KPath(::Crystal)`](@ref). Requires `using Spglib` and `import Brillouin`;
+not `using Brillouin`, which exports its own `KPath`.
 """
 CrystalBase.KPath(sm::SymmetricModel; kwargs...) = KPath(sm.crystal; kwargs...)
 

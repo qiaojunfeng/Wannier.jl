@@ -64,7 +64,8 @@ Pages   = ["kpoints/kpoint.jl"]
 [`CrystalBase.jl`](https://atomology.github.io/CrystalBase.jl/stable/) and
 stores the high-symmetry k-point route; `KPath(model)` generates the standard
 path of the crystal structure of a `Model`, `SymmetricModel` or
-`TightBindingModel` (requires `Spglib` and `Brillouin`), see
+`TightBindingModel` (requires `using Spglib` and `import Brillouin`; not
+`using Brillouin`, which exports its own `KPath`), see
 [`KPath(::Model)`](@ref), [`KPath(::SymmetricModel)`](@ref) and
 [`KPath(::TightBindingModel)`](@ref).
 

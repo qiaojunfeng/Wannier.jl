@@ -177,7 +177,8 @@ reciprocal_lattice(tb::TightBindingModel) = reciprocal_lattice(real_lattice(tb))
 
 Standard high-symmetry k-point path of the crystal structure of `tb`, see
 [`KPath(::Crystal)`](@ref), e.g. for `band_structure(tb, KPath(tb))`.
-Requires `using Spglib, Brillouin`.
+Requires `using Spglib` and `import Brillouin`; not `using Brillouin`, which
+exports its own `KPath`.
 """
 CrystalBase.KPath(tb::TightBindingModel; kwargs...) = KPath(tb.crystal; kwargs...)
 
