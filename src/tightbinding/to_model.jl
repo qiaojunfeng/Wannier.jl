@@ -103,7 +103,7 @@ function Model(
     )
     lattice = tb.crystal.lattice
     kpts = get_kpoints(kgrid)
-    kstencil = generate_kspace_stencil(reciprocal_lattice(lattice), kgrid, kpts)
+    kstencil = kspace_stencil(reciprocal_lattice(lattice), kgrid, kpts)
     kneighbors = KpointNeighbors(kstencil, kpts)
     C, E = _tb_bloch_states(tb, bands, kpts)
     n = n_wannier(tb)

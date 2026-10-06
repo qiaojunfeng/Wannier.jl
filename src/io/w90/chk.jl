@@ -138,7 +138,7 @@ function Model(
     # I try to generate bvectors, but it might happen that the generated bvectors
     # are different from the calculation corresponding to the chk file,
     # e.g. kmesh_tol is different
-    kstencil = generate_kspace_stencil(
+    kstencil = kspace_stencil(
         chk.recip_lattice, chk.kgrid, chk.kpoints; atol = kmesh_tol
     )
     kneighbors = KpointNeighbors(kstencil, chk.kpoints)

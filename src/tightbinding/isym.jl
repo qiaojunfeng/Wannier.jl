@@ -85,7 +85,7 @@ function tight_binding_symmetry_data(
     symops = symmetry.symops
     lattice = tb.crystal.lattice
     kpts = get_kpoints(kgrid)
-    kneighbors = KpointNeighbors(generate_kspace_stencil(reciprocal_lattice(lattice), kgrid, kpts), kpts)
+    kneighbors = KpointNeighbors(kspace_stencil(reciprocal_lattice(lattice), kgrid, kpts), kpts)
     nk = length(kpts)
     C, E = _tb_bloch_states(tb, bands, kpts)
     nbands = length(bands)

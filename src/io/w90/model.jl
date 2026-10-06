@@ -42,7 +42,7 @@ which case `amn` is not read.
     meaningless; it serves only as a starting point for [`localize`](@ref),
     whose layouts orthonormalize it.
 - use_mmn_bvectors: use the b-vectors in `mmn` file instead of regenerating them.
-- kstencil_algorithm: algorithm of [`generate_kspace_stencil`](@ref) when
+- kstencil_algorithm: algorithm of [`kspace_stencil`](@ref) when
     `use_mmn_bvectors` is `false`. Default is `FirstOrderKSpaceStencil()`.
 """
 function read_w90(
@@ -76,7 +76,7 @@ function read_w90(
         kneighbors = KpointNeighbors(recip_lattice, win["kpoints"], mmn.kpb_k, mmn.kpb_G)
     else
         atol = get(win, "kmesh_tol", default_w90_kmesh_tol())
-        kstencil = generate_kspace_stencil(
+        kstencil = kspace_stencil(
             recip_lattice, win["mp_grid"], win["kpoints"], kstencil_algorithm; atol
         )
         @assert n_bvectors(kstencil) == nbvecs "different n_bvectors in mmn and win files"

@@ -10,7 +10,7 @@
                 for j in 0:(number_2 - 1)
                 for i in 0:(number_1 - 1)
         ]
-        stencil = generate_kspace_stencil(
+        stencil = kspace_stencil(
             reciprocal_lattice(lattice),
             Vec3(grid_size),
             kpoints,

@@ -1,4 +1,4 @@
-export KSpaceStencil, KpointNeighbors, generate_kspace_stencil, index_bvector, get_bvectors
+export KSpaceStencil, KpointNeighbors, kspace_stencil, index_bvector, get_bvectors
 
 """
     $(TYPEDEF)
@@ -15,7 +15,7 @@ $(FIELDS)
 
 The ``\\mathbf{b}``-vectors have one global order. Their set is fixed by
 `recip_lattice` and `kgrid`; their order is a stored choice, made once by
-[`generate_kspace_stencil`](@ref) or read from a wannier90 file, and every
+[`kspace_stencil`](@ref) or read from a wannier90 file, and every
 b-indexed array (overlaps, weights, ...) follows it.
 
 !!! note
@@ -696,7 +696,7 @@ struct FirstOrderKSpaceStencil <: KSpaceStencilAlgorithm end
 struct CubicNearestKSpaceStencil <: KSpaceStencilAlgorithm end
 
 """
-    generate_kspace_stencil(recip_lattice, kgrid, kpoints[, algorithm]; atol)
+    kspace_stencil(recip_lattice, kgrid, kpoints[, algorithm]; atol)
 
 Generate the b-vectors and their weights for the grid `kgrid`. The kpoints
 (fractional coordinates) only fix the order of the b-vectors, that of
@@ -725,9 +725,9 @@ wannier90 at `kpoints[1]`; apply the stencil to them with
     since we only need overlap matrices between 6 nearest neighbors, and some
     times the `FirstOrderKSpaceStencil` does not contain those 6 nearest neighbors.
 """
-function generate_kspace_stencil end
+function kspace_stencil end
 
-function generate_kspace_stencil(
+function kspace_stencil(
         recip_lattice::Mat3,
         kgrid::AbstractVector,
         kpoints::AbstractVector,
@@ -743,10 +743,10 @@ end
 """The same as wannier90's default algorithm"""
 default_kstencil_algo() = FirstOrderKSpaceStencil()
 
-function generate_kspace_stencil(
+function kspace_stencil(
         recip_lattice::Mat3, kgrid::AbstractVector, kpoints::AbstractVector; kwargs...
     )
-    return generate_kspace_stencil(
+    return kspace_stencil(
         recip_lattice, kgrid, kpoints, default_kstencil_algo(); kwargs...
     )
 end
@@ -808,7 +808,7 @@ function index_bvector(stencil::Union{KSpaceStencil, KpointNeighbors}, b::Abstra
     return findfirst(isapprox(b), get_bvectors(stencil; fractional = true))
 end
 
-function generate_kspace_stencil(
+function kspace_stencil(
         recip_lattice::Mat3,
         kgrid::AbstractVector,
         kpoints::AbstractVector,

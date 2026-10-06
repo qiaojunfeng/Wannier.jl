@@ -24,7 +24,7 @@
     @test_throws ErrorException Wannier.bvector_order(kneighbors, bad_k, nnkp.kpb_G)
 end
 
-@testitem "generate_kspace_stencil" begin
+@testitem "kspace_stencil" begin
     using Wannier.Datasets
     win = read_win(dataset"Si2_valence/Si2_valence.win")
     mmn = read_mmn(dataset"Si2_valence/Si2_valence.mmn")
@@ -32,7 +32,7 @@ end
     kpb_G = mmn.kpb_G
 
     recip_lattice = reciprocal_lattice(win["unit_cell_cart"])
-    kstencil = generate_kspace_stencil(recip_lattice, win["mp_grid"], win["kpoints"])
+    kstencil = kspace_stencil(recip_lattice, win["mp_grid"], win["kpoints"])
 
     # copied from wout
     ref_bvectors = vec3.(
@@ -66,13 +66,13 @@ end
     @test get_bvectors(kstencil; fractional = true) ≈ bfrac
 end
 
-@testitem "generate_kspace_stencil 2D" begin
+@testitem "kspace_stencil 2D" begin
     using Wannier.Datasets
     win = read_win(dataset"graphene_coarse/graphene.win")
     nnkp = KpointNeighbors(read_nnkp(dataset"graphene_coarse/outputs/graphene.nnkp"))
 
     recip_lattice = reciprocal_lattice(win["unit_cell_cart"])
-    kstencil = generate_kspace_stencil(recip_lattice, win["mp_grid"], win["kpoints"])
+    kstencil = kspace_stencil(recip_lattice, win["mp_grid"], win["kpoints"])
 
     ref_bvectors = vec3.(
         [
@@ -107,12 +107,12 @@ end
         (nnkp_raw.kpb_k, nnkp_raw.kpb_G)
 end
 
-@testitem "generate_kspace_stencil kmesh_tol" begin
+@testitem "kspace_stencil kmesh_tol" begin
     using Wannier.Datasets
     win = read_win(dataset"SnSe2/SnSe2.win")
     nnkp = KpointNeighbors(read_nnkp(dataset"SnSe2/outputs/SnSe2.nnkp"))
     recip_lattice = reciprocal_lattice(win["unit_cell_cart"])
-    kstencil = generate_kspace_stencil(
+    kstencil = kspace_stencil(
         recip_lattice, win["mp_grid"], win["kpoints"]; atol = win["kmesh_tol"]
     )
 

@@ -11,7 +11,7 @@ index; [`KpointNeighbors`](@ref) applies it to the k points of a grid, listing
 the neighbor ``\mathbf{k+b}`` of every k point. Neither is an evaluation grid
 for interpolation.
 
-[`generate_kspace_stencil`](@ref) groups candidate b vectors into equal-distance
+[`kspace_stencil`](@ref) groups candidate b vectors into equal-distance
 shells, removes redundant parallel shells, and solves the completeness condition,
 giving the same b vectors as Wannier90. The `atol` keyword controls the
 floating-point comparisons and corresponds to Wannier90's `kmesh_tol`.
