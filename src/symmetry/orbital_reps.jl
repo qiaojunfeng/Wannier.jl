@@ -263,6 +263,48 @@ function _cartesian_rotation(W::AbstractMatrix, lattice::AbstractMatrix)
 end
 
 """
+    _projection_combination(projections, candidates; atol = 1e-6) -> Matrix{Float64}
+
+The coefficients `C` that write every orbital of `candidates` as a linear
+combination of the orbitals of `projections`, `candidates[i] = Σ_j C[j, i]
+projections[j]`, so that a projection matrix ``A = ⟨ψ|g⟩`` computed with
+`projections` gives ``A C`` for the candidates. An orbital combines only
+orbitals of the same center and radial function (`n`, `α`), through its
+coefficients in the real harmonics of each ``l`` block (hybrids span several
+blocks); a candidate outside their span throws.
+"""
+function _projection_combination(
+        projections::AbstractVector{HydrogenOrbital}, candidates::AbstractVector{HydrogenOrbital};
+        atol::Real = 1.0e-6,
+    )
+    coefficients(p) = _orbital_coefficients(p.l, p.m, _local_axes(p.zaxis, p.xaxis))
+    basis = coefficients.(projections)
+    C = zeros(length(projections), length(candidates))
+    for (i, c) in enumerate(candidates)
+        same_site = findall(
+            p -> isapprox(p.center, c.center; atol) && p.n == c.n && isapprox(p.α, c.α; atol), projections
+        )
+        isempty(same_site) && throw(
+            ArgumentError("candidate $i has no projection at its center $(c.center) with the same radial function"),
+        )
+        target = coefficients(c)
+        ls = sort!(unique(vcat(collect(keys(target)), [l for j in same_site for l in keys(basis[j])])))
+        stack_blocks(coeffs) = reduce(vcat, [get(coeffs, l, zeros(2l + 1)) for l in ls])
+        b = stack_blocks(target)
+        G = reduce(hcat, [stack_blocks(basis[j]) for j in same_site])
+        x = G \ b
+        norm(G * x - b) <= 1.0e-8 * max(1, norm(b)) || throw(
+            ArgumentError(
+                "candidate $i (l = $(c.l), m = $(c.m) at $(c.center)) is not a combination of the " *
+                    "projections at its center",
+            ),
+        )
+        C[same_site, i] = x
+    end
+    return C
+end
+
+"""
     orbital_reps(projections, symops, lattice; atol = 1e-4, atol_zero = 1e-10)
     orbital_reps(nnkp, symops; kwargs...)
 

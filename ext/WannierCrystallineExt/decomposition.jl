@@ -2,39 +2,46 @@
 # the band representations of the maximal Wyckoff positions.
 
 """
-All non-negative integer `c` with `B c = target` and `dims ⋅ c = total`, by
-depth-first search over the columns with the multiplicity of each column
-bounded by the remaining content (and by `upper`); at most `max_solutions`.
+All non-negative integer `c` with `lower ≤ B c ≤ upper_rows` row by row and
+`dims ⋅ c = total`, by depth-first search over the columns with the
+multiplicity of each column bounded by the remaining room of its rows (and
+by `upper`); at most `max_solutions`. The exact decomposition is
+`lower == upper_rows`.
 """
-function _nonnegative_solutions(B, target, dims, total, max_solutions; upper = fill(typemax(Int), size(B, 2)))
+function _bounded_solutions(
+        B, lower, upper_rows, dims, total, max_solutions; upper = fill(typemax(Int), size(B, 2)),
+    )
     nrow, ncol = size(B)
     # last column that can still supply row i
     last_supply = [something(findlast(>(0), view(B, i, :)), 0) for i in 1:nrow]
     solutions = Vector{Int}[]
     c = zeros(Int, ncol)
-    function search(j, remaining, remaining_dim)
+    function search(j, filled, remaining_dim)
         length(solutions) >= max_solutions && return
-        if all(iszero, remaining)
-            remaining_dim == 0 && push!(solutions, copy(c))
+        if remaining_dim == 0
+            all(i -> filled[i] >= lower[i], 1:nrow) && push!(solutions, copy(c))
             return
         end
         j > ncol && return
-        any(i -> remaining[i] > 0 && last_supply[i] < j, 1:nrow) && return
+        any(i -> filled[i] < lower[i] && last_supply[i] < j, 1:nrow) && return
         column = view(B, :, j)
         cmax = min(remaining_dim ÷ dims[j], upper[j])
         for i in 1:nrow
-            column[i] > 0 && (cmax = min(cmax, remaining[i] ÷ column[i]))
+            column[i] > 0 && (cmax = min(cmax, (upper_rows[i] - filled[i]) ÷ column[i]))
         end
         for cj in cmax:-1:0
             c[j] = cj
-            search(j + 1, remaining .- cj .* column, remaining_dim - cj * dims[j])
+            search(j + 1, filled .+ cj .* column, remaining_dim - cj * dims[j])
         end
         c[j] = 0
         return
     end
-    search(1, collect(target), total)
+    search(1, zeros(Int, nrow), total)
     return solutions
 end
+
+_nonnegative_solutions(B, target, dims, total, max_solutions; kwargs...) =
+    _bounded_solutions(B, collect(target), collect(target), dims, total, max_solutions; kwargs...)
 
 # Site-irrep labels of `calc_bandreps` in the BCS convention: Crystalline
 # names some site irreps differently from the BCS tables (B₂g ↔ B₃g at the
@@ -102,7 +109,7 @@ function _decomposition_system(irreps::MaximalKpointIrreps, basis::Symbol)
     irreps.spinful && return _spinful_system(irreps, basis)
     sgnum = irreps.setting.spacegroup_number
     brs = calc_bandreps(sgnum, Val(3); timereversal = irreps.time_reversal)
-    rows, target = Tuple{Int, Int}[], Int[]
+    rows, row_labels, target = Tuple{Int, Int}[], Tuple{Int, String}[], Int[]
     for (ik, lgirs) in enumerate(Crystalline.irreps(first(brs).n))
         i = findfirst(==(klabel(first(lgirs))), irreps.klabels)
         isnothing(i) && continue
@@ -111,6 +118,7 @@ function _decomposition_system(irreps::MaximalKpointIrreps, basis::Symbol)
         issubset(keys(content), labels) || throw(ArgumentError("irrep labels $(collect(keys(content))) at $(irreps.klabels[i]) are not those of space group $sgnum"))
         for (a, l) in enumerate(labels)
             push!(rows, (ik, a))
+            push!(row_labels, (i, l))
             push!(target, get(content, l, 0))
         end
     end
@@ -118,19 +126,73 @@ function _decomposition_system(irreps::MaximalKpointIrreps, basis::Symbol)
     dims = [occupation(b.n) for b in brs]
     site_irreps = _site_irrep_labels(sgnum, brs, irreps.time_reversal)
     term(j, c) = _band_representation_term(brs[j], site_irreps[j], c, j)
-    return (; B, target, dims, upper = fill(typemax(Int), length(brs)), term)
+    return (; B, target, row_labels, dims, upper = fill(typemax(Int), length(brs)), term)
 end
+
+# The irrep content of the frozen multiplets of `irreps` on the rows
+# `row_labels` of the decomposition system: `frozen` is an energy window
+# `(min, max)` in eV or a `n_bands × nk_ibz` mask on the IBZ kpoints of the
+# `.isym` (`kpoint_indices`); a multiplet is frozen when its energy lies in
+# the window, or when all its states are masked (a partly masked multiplet is
+# an error, as the frozen states must carry whole irreps).
+function _frozen_content(irreps::MaximalKpointIrreps, frozen, row_labels)
+    isempty(irreps.multiplets) && throw(ArgumentError("`frozen` needs Bloch bands with their multiplets, not trial orbitals"))
+    content = [Dict{String, Int}() for _ in irreps.multiplets]
+    n_frozen = zeros(Int, length(irreps.multiplets))
+    for (i, multiplets) in enumerate(irreps.multiplets), m in multiplets
+        _isfrozen_multiplet(m, frozen, irreps, i) || continue
+        n_frozen[i] += length(m.bands)
+        for (label, mult) in m.irreps
+            content[i][label] = get(content[i], label, 0) + mult
+        end
+    end
+    return [get(content[i], l, 0) for (i, l) in row_labels], n_frozen
+end
+
+function _isfrozen_multiplet(m, frozen::AbstractMatrix{Bool}, irreps, i)
+    states = view(frozen, m.bands, irreps.kpoint_indices[i])
+    any(states) && !all(states) && throw(
+        ArgumentError(
+            "the frozen mask cuts the multiplet of bands $(m.bands) at $(irreps.klabels[i]) " *
+                "(IBZ kpoint $(irreps.kpoint_indices[i])); frozen states must carry whole irreps",
+        ),
+    )
+    return all(states)
+end
+_isfrozen_multiplet(m, frozen, irreps, i) = first(frozen) <= m.energy <= last(frozen)
 
 function Wannier.decompose_band_representation(
         irreps::MaximalKpointIrreps; basis::Symbol = :elementary, max_solutions::Integer = 1000,
-        allow_missing_kpoints::Bool = false,
+        allow_missing_kpoints::Bool = false, frozen = nothing, dimension = nothing,
     )
     basis in (:elementary, :projections) || throw(ArgumentError("basis must be :elementary or :projections, got $(repr(basis))"))
     _check_missing_kpoints(irreps, allow_missing_kpoints)
-    (; B, target, dims, upper, term) = _decomposition_system(irreps, basis)
-    solutions = _nonnegative_solutions(B, target, dims, irreps.dimension, max_solutions; upper)
+    (; B, target, row_labels, dims, upper, term) = _decomposition_system(irreps, basis)
+    solutions = if isnothing(frozen) && isnothing(dimension)
+        _nonnegative_solutions(B, target, dims, irreps.dimension, max_solutions; upper)
+    else
+        # bands inside the window: frozen ≤ target ≤ window, any dimension
+        # from the largest frozen count up to the window
+        lower, n_frozen = isnothing(frozen) ? (zero(target), [0]) : _frozen_content(irreps, frozen, row_labels)
+        dimensions = isnothing(dimension) ? (maximum(n_frozen):irreps.dimension) : dimension
+        dimensions = isa(dimensions, Integer) ? (dimensions:dimensions) : dimensions
+        first(dimensions) >= maximum(n_frozen) || throw(
+            ArgumentError("dimension $dimensions is below the $(maximum(n_frozen)) frozen bands at a maximal kpoint"),
+        )
+        last(dimensions) <= irreps.dimension || throw(
+            ArgumentError("dimension $dimensions exceeds the $(irreps.dimension) bands of the window"),
+        )
+        found = Vector{Int}[]
+        for n in dimensions
+            append!(found, _bounded_solutions(B, lower, target, dims, n, max_solutions - length(found); upper))
+            # the default stops at the smallest dimension that has solutions
+            isnothing(dimension) && !isempty(found) && break
+            length(found) >= max_solutions && break
+        end
+        found
+    end
     length(solutions) >= max_solutions && @warn "stopped at max_solutions = $max_solutions decompositions"
-    sort!(solutions; by = c -> (count(>(0), c), sum(c), findall(>(0), c)))
+    sort!(solutions; by = c -> (dot(dims, c), count(>(0), c), sum(c), findall(>(0), c)))
     # the spinless `:projections` basis is the elementary one: every spinless
     # band representation of a maximal position is a candidate
     reported = irreps.spinful ? basis : :elementary
@@ -138,7 +200,7 @@ function Wannier.decompose_band_representation(
         terms = [term(j, c[j]) for j in eachindex(c) if c[j] > 0]
         BandRepresentationCombination(
             irreps.setting.spacegroup_number, irreps.time_reversal, irreps.spinful, reported,
-            irreps.dimension, terms,
+            dot(dims, c), terms,
         )
     end
 end
@@ -235,7 +297,7 @@ function _spinful_system(irreps::MaximalKpointIrreps, basis::Symbol)
         _projection_representations(setting, ops, irreps.time_reversal)
     end
     columns = [Int[] for _ in candidates]
-    target = Int[]
+    target, row_labels = Int[], Tuple{Int, String}[]
     # the labels are defined at the canonical star members k0 = Pᵀ kv
     P = M3(setting.transformation)
     brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = irreps.time_reversal)
@@ -250,6 +312,7 @@ function _spinful_system(irreps::MaximalKpointIrreps, basis::Symbol)
         content = Dict(irreps.irreps[i])
         issubset(keys(content), labels) || throw(ArgumentError("irrep labels $(collect(keys(content))) at $klabel do not match the induced basis"))
         append!(target, [get(content, l, 0) for l in labels])
+        append!(row_labels, [(i, l) for l in labels])
         for (c, (e, _, _, _, _)) in enumerate(candidates)
             m = Dict(_basis_multiplicities(irreducible, labels, _induced_characters(e, ops, hs, true, k), "band representation at $klabel"))
             append!(columns[c], [get(m, l, 0) for l in labels])
@@ -260,5 +323,5 @@ function _spinful_system(irreps::MaximalKpointIrreps, basis::Symbol)
     # the :projections basis keeps only what s, p, d orbitals can carry
     upper = [c[5] for c in candidates]
     term(j, c) = BandRepresentationTerm(candidates[j][1].wyckoff, candidates[j][4], candidates[j][3], c, dims[j], candidates[j][2])
-    return (; B, target, dims, upper, term)
+    return (; B, target, row_labels, dims, upper, term)
 end

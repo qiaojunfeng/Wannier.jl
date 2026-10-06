@@ -581,7 +581,8 @@ function induced_irreps end
 
 """
     decompose_band_representation(irreps::MaximalKpointIrreps; basis = :elementary,
-                                  max_solutions = 1000, allow_missing_kpoints = false)
+                                  max_solutions = 1000, allow_missing_kpoints = false,
+                                  frozen = nothing, dimension = nothing)
         -> Vector{BandRepresentationCombination}
 
 All non-negative integer combinations of the band representations induced
@@ -609,6 +610,23 @@ at the kpoints present and may differ at the missing ones:
 [`induced_irreps`](@ref) of each gives its content there, which says which
 kpoints tell them apart and which to compute (e.g. 16c and 16d of diamond Si
 differ only at L).
+
+## Entangled bands
+
+When `irreps` is a window of bands that is not isolated, `frozen` selects
+the bands that the Wannier functions must reproduce, and the decomposition
+becomes the pointwise inequality of disentanglement, `m_f ≤ m_w ≤ m_b`
+at every maximal kpoint: every combination whose irrep content contains that
+of the frozen multiplets and is contained in that of the window. `frozen` is
+an energy window `(min, max)` in eV (a multiplet is frozen when its energy
+lies inside) or a `n_bands × nk_ibz` `Bool` mask on the IBZ kpoints of the
+`.isym`, e.g. `sm.frozen_states`; a mask that cuts a multiplet throws. The
+number of Wannier functions is free: `dimension` is an integer or a range;
+by default the search returns the combinations of the smallest dimension
+that has any, from the largest frozen count at a maximal kpoint up to the
+window. Without `frozen`, `dimension` alone enumerates the band
+representations of that size inside the window. The result is sorted by
+dimension, then number of terms.
 
 Requires `using Crystalline, Spglib` (package extension).
 """

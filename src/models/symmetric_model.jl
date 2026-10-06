@@ -235,6 +235,57 @@ function set_disentanglement_states!(sm::SymmetricModel; kwargs...)
 end
 
 """
+    SymmetricModel(sm::SymmetricModel, projections, candidates;
+                   frozen_states = falses(size(sm.frozen_states)), included_states = sm.included_states)
+
+The model of the trial orbitals `candidates`, built from a model `sm` whose
+initial gauge was computed with the trial orbitals `projections` (its
+`.nnkp` ones): every candidate must be a linear combination of the
+projections at its center with the same radial function (a subset, a
+rotation of local axes, a hybrid, ...), and the new initial gauge is the
+same combination of the columns of `sm.gauges`, projected onto the covariant
+subspace of the candidates' Wannier symmetry and Löwdin-orthonormalized.
+The bands, overlaps and eigenvalues are those of `sm`, and so are the
+included states; the frozen states are not carried over, since the frozen
+window of `sm` need not fit the new number of Wannier functions: set them
+with [`set_disentanglement_states!`](@ref).
+
+One `.iamn` of a superset of atomic orbitals thus serves every candidate
+basis that [`decompose_band_representation`](@ref) and
+[`suggest_projections`](@ref) propose for a band window, without a new
+`pw2wannier90.x` run per candidate. Read the superset with
+`orthonormalize_projections = false` to combine the raw projections; the
+combination of Löwdin-orthonormalized columns is a different, still
+covariant, starting point.
+"""
+function SymmetricModel(
+        sm::SymmetricModel, projections::AbstractVector{WannierIO.HydrogenOrbital},
+        candidates::AbstractVector{WannierIO.HydrogenOrbital};
+        frozen_states::AbstractMatrix{Bool} = falses(size(sm.frozen_states)),
+        included_states::AbstractMatrix{Bool} = sm.included_states,
+    )
+    length(projections) == n_wannier(sm) || throw(
+        DimensionMismatch("$(length(projections)) projections for a model with $(n_wannier(sm)) Wannier functions"),
+    )
+    sc = sm.constraint
+    C = _projection_combination(projections, candidates)
+    kneighbors = KpointNeighbors(sc.neighbor_stars.kstencil, sc.kpoint_stars.kpoints_fbz)
+    isym = _isym(sc)
+    reps = orbital_reps(candidates, isym.symops, real_lattice(sm))
+    candidate_isym = WannierIO.Isym(
+        isym.header, isym.n_symops, isym.spinors, isym.symops, isym.nkpts_ibz,
+        isym.kpoints_ibz, isym.n_bands, isym.littlegroup_reps, length(candidates), Vector(reps),
+    )
+    centers = snap_centers([p.center for p in candidates], sm.crystal.atom_positions)
+    constraint = SymmetryConstraint(kneighbors, candidate_isym, centers)
+    gauges = stack([sm.gauges[:, :, ik] * C for ik in 1:n_kpoints(sm)])
+    gauges = lowdin_orthonormalize(project_covariant(gauges, constraint))
+    return SymmetricModel(
+        sm.crystal, constraint, sm.overlaps, gauges, sm.eigenvalues, frozen_states, included_states,
+    )
+end
+
+"""
     wannier_feasibility(sm::SymmetricModel; setting::Union{Nothing, StandardSetting} = nothing, rtol = 1e-3)
     wannier_feasibility(sm::SymmetricModel, projections; frozen_ibz = sm.frozen_states,
                         setting::Union{Nothing, StandardSetting} = nothing, rtol = 1e-3)

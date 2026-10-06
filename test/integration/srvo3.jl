@@ -167,3 +167,53 @@ end
     end
     @test all(i -> labels.klabels[i] != "Ω", eachindex(labels.klabels))   # lines and points only
 end
+
+@testitem "SrVO3: entangled decomposition and candidate models from the dp superset" setup = [SrVO3Data] begin
+    using LinearAlgebra
+    sm = build(6, "dp")
+    bands = bloch_irreps(sm, setting; bands = 1:12)
+    exact = only(decompose_band_representation(bands))
+    @test string(exact) == "(3c|A₂ᵤ) + (3c|Eᵤ) + (1b|T₂g) [12 bands]"
+
+    # frozen t2g energies (11.66-14.14 eV): the smallest band representation
+    # containing them is (1b|T2g); at the full window it is the exact one
+    t2g = decompose_band_representation(bands; frozen = (11.0, 14.5))
+    @test length(t2g) == 1 && t2g[1].dimension == 3 && string(t2g[1]) == "(1b|T₂g) [3 bands]"
+    @test string.(decompose_band_representation(bands; frozen = (11.0, 14.5), dimension = 12)) == [string(exact)]
+    @test string.(decompose_band_representation(bands; frozen = (5.0, 10.6))) == ["(3c|A₂ᵤ) + (3c|Eᵤ) [9 bands]"]
+    # the same from a frozen mask (bands 10-12 of the dp window)
+    mask = falses(Wannier.n_bands(sm), Wannier.n_kpoints(sm))
+    mask[10:12, :] .= true
+    @test string.(decompose_band_representation(bands; frozen = mask)) == ["(1b|T₂g) [3 bands]"]
+    # every dimension from the frozen count to the window: t2g alone, with
+    # the O σ or π orbitals, and with both
+    all_dims = decompose_band_representation(bands; frozen = (11.0, 14.5), dimension = 3:12)
+    @test [c.dimension for c in all_dims] == [3, 6, 9, 12]
+    @test string(all_dims[2]) == "(3c|A₂ᵤ) + (1b|T₂g) [6 bands]"
+    # no frozen bands: the three-band representations inside the window
+    @test Set(string.(decompose_band_representation(bands; dimension = 3))) == Set(["(3c|A₂ᵤ) [3 bands]", "(1b|T₂g) [3 bands]"])
+    # errors: a mask cutting a multiplet, a dimension outside the bounds, trial orbitals
+    cut = copy(mask)
+    cut[10, 1] = false
+    @test_throws ArgumentError decompose_band_representation(bands; frozen = cut)
+    @test_throws ArgumentError decompose_band_representation(bands; frozen = (11.0, 14.5), dimension = 2)
+    @test_throws ArgumentError decompose_band_representation(bands; dimension = 13)
+    @test_throws ArgumentError decompose_band_representation(induced_irreps(exact, setting); frozen = (11.0, 14.5))
+
+    # the t2g model built from the dp superset (V d + O p) reproduces the
+    # t2g dataset: same feasibility, same converged spread
+    nnkp = read_nnkp(prefix(6, "dp") * ".nnkp")
+    candidates = suggest_projections(only(t2g), setting)
+    @test_throws DimensionMismatch SymmetricModel(sm, nnkp.projections[1:5], candidates)
+    sm_t2g = SymmetricModel(sm, nnkp.projections, candidates; frozen_states = mask)
+    @test Wannier.n_wannier(sm_t2g) == 3 && Wannier.n_bands(sm_t2g) == 29
+    @test all(sm_t2g.frozen_states[10:12, :])
+    @test isfeasible(wannier_feasibility(sm_t2g))
+    @test covariance_residual(sm_t2g.gauges, sm_t2g) < 1.0e-8
+    U = localize(sm_t2g; max_iter = 300, g_tol = 1.0e-8, show_every = 0)
+    Ω = spread(Wannier.Model(sm_t2g), reconstruct_gauges(U, sm_t2g.constraint)).Ω
+    i = findfirst(i -> spreads.mesh[i] == 6 && spreads.target[i] == "t2g", eachindex(spreads.mesh))
+    @test Ω ≈ spreads.omega_sawf_A2[i] atol = 1.0e-5
+    # the default drops the frozen window of the superset
+    @test !any(SymmetricModel(sm, nnkp.projections, candidates).frozen_states)
+end

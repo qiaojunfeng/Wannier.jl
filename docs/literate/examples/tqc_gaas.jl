@@ -355,7 +355,7 @@ bond_orbitals = [
 println(induced_irreps(bond_orbitals, setting))
 println("valence bands: ", bands)
 sm_4c = results[(4, "4c")].sm
-isfeasible(wannier_feasibility(sm_4c, read_isym(joinpath(root, "k4", "4c", "GaAs.isym")), bond_orbitals))
+isfeasible(wannier_feasibility(sm_4c, bond_orbitals))
 
 #=
 ## Figure

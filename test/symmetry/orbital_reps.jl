@@ -220,3 +220,28 @@ end
         @test all(norm(M(a) * M(b) - σ(a, b) * M(unitary[product(a, b)])) < 1.0e-4 * size(M(a), 1) for a in unitary, b in unitary)
     end
 end
+
+@testitem "_projection_combination: subsets, rotated axes, hybrids" begin
+    using LinearAlgebra, WannierIO
+    orbital(center, l, m; zaxis = [0.0, 0.0, 1.0], xaxis = [1.0, 0.0, 0.0], n = 1, α = 1.0) =
+        WannierIO.HydrogenOrbital(; center, n, l, m, α, zaxis, xaxis)
+    site, other = [0.0, 0.0, 0.0], [0.5, 0.5, 0.5]
+    projections = [[orbital(site, 0, 1)]; [orbital(site, 1, m) for m in 1:3]; [orbital(other, 1, m) for m in 1:3]]
+    # a subset selects columns
+    C = Wannier._projection_combination(projections, [projections[3], projections[1]])
+    @test C ≈ [0 1; 0 0; 1 0; 0 0; 0 0; 0 0; 0 0] atol = 1.0e-12
+    # a p shell in rotated local axes is an orthogonal recombination of the shell
+    rotated = [orbital(site, 1, m; zaxis = [1.0, 0.0, 0.0], xaxis = [0.0, 1.0, 0.0]) for m in 1:3]
+    C = Wannier._projection_combination(projections, rotated)
+    @test all(iszero, C[[1, 5, 6, 7], :])
+    @test C[2:4, :]' * C[2:4, :] ≈ I atol = 1.0e-10
+    # sp3 hybrids (l = -3) combine s and p of one site; four of them are orthonormal
+    sp3 = [orbital(site, -3, m) for m in 1:4]
+    C = Wannier._projection_combination(projections, sp3)
+    @test C[1:4, :]' * C[1:4, :] ≈ I atol = 1.0e-10
+    @test all(iszero, C[5:7, :])
+    # not in the span: a d orbital, a different center, a different radial function
+    @test_throws ArgumentError Wannier._projection_combination(projections, [orbital(site, 2, 1)])
+    @test_throws ArgumentError Wannier._projection_combination(projections, [orbital([0.25, 0.0, 0.0], 0, 1)])
+    @test_throws ArgumentError Wannier._projection_combination(projections, [orbital(site, 0, 1; n = 2)])
+end
