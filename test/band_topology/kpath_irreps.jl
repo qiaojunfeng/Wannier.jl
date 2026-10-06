@@ -79,6 +79,19 @@ end
     # from a line onto the general position
     @test all(==(1), length.(compatibility_relations(setting, "Δ", "Ω").subduced))
 
+    # without `to`, every locus one free parameter up; without `from`, from every special point
+    lines = compatibility_relations(setting, "Γ")
+    @test [r.to for r in lines] == ["Δ", "Λ", "Σ"]
+    @test only(r for r in lines if r.to == "Δ").subduced == rel.subduced
+    @test [r.to for r in compatibility_relations(setting, "Δ")] == ["A", "C"]
+    table = compatibility_relations(setting)
+    @test table isa Vector{CompatibilityRelations}
+    @test Set(r.from for r in table) == Set(["Γ", "X", "W", "L"])
+    @test Set((r.from, r.to) for r in table) == Set(
+        [("Γ", "Δ"), ("Γ", "Λ"), ("Γ", "Σ"), ("X", "Δ"), ("X", "V"), ("X", "Σ"), ("W", "V"), ("W", "Q"), ("L", "Λ"), ("L", "Q")]
+    )
+    @test all(r -> r.subduced == compatibility_relations(setting, r.from, r.to).subduced, table)
+
     # every special point of the path against its neighbors on the lines
     r = kpath_irreps(tb, setting, kpath)
     function content(ms)

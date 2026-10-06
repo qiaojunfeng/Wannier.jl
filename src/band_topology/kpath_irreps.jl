@@ -261,6 +261,8 @@ end
 
 """
     compatibility_relations(setting, from, to; time_reversal = true) -> CompatibilityRelations
+    compatibility_relations(setting, from; time_reversal = true) -> Vector{CompatibilityRelations}
+    compatibility_relations(setting; time_reversal = true) -> Vector{CompatibilityRelations}
 
 The compatibility relations from the irreps of the kpoint locus `from` (a
 special point such as `"Γ"`, or a line) to those of the line or plane `to`
@@ -273,6 +275,13 @@ the labels are those of [`bloch_irreps`](@ref) and [`kpoint_locus`](@ref).
 The irreps of `to` are evaluated at the free parameters that reach the
 kpoint of `from`, so the relations hold also where the translation parts of
 non-symmorphic operations give the irreps of a line k-dependent phases.
+Without `to`, the relations from `from` to every locus through it with one
+more free parameter: the lines through a special point, the planes through a
+line. Without `from` either, those of every special point, the table of
+compatibility relations between the special points and the lines that
+band connectivity is read from. Any pair, e.g. a special point and the
+general position `"Ω"`, can still be asked for explicitly.
+
 Greek labels can be typed as their names or BCS abbreviations (`"Gamma"` or
 `"GM"`, `"DT"`, `"LD"`, `"SM"`). Spinless: `time_reversal = true` gives the
 corep labels.

@@ -513,33 +513,41 @@ function _neighbor_on_locus(to, pa, ka, loci, rotations, symops, unitary, P, p, 
     return nothing
 end
 
-function Wannier.compatibility_relations(
-        setting::StandardSetting, from::AbstractString, to::AbstractString; time_reversal::Bool = true,
-    )
+"""
+The operations, loci and k-space rotations of `setting` that the
+compatibility relations are computed from.
+"""
+function _compatibility_context(setting::StandardSetting, time_reversal::Bool)
     sgnum = setting.spacegroup_number
     P, p = M3(setting.transformation), V3(setting.origin_shift)
     sg = _spacegroup(sgnum)
     symops = _symops(sg, P, p)
-    unitary = collect(eachindex(symops))
-    loci = _kpoint_loci(sgnum, time_reversal)
-    rotations = _kspace_rotations(sg)
-    a, b = _locus_by_label(loci, from, sgnum), _locus_by_label(loci, to, sgnum)
-    # the canonical kpoint of `from`, a generic one if it has free parameters
+    return (;
+        sgnum, P, p, symops, unitary = collect(eachindex(symops)), time_reversal,
+        loci = _kpoint_loci(sgnum, time_reversal), rotations = _kspace_rotations(sg),
+    )
+end
+
+"""The canonical kpoint of the locus `a` (a generic one if it has free parameters), labeled."""
+function _canonical_point(ctx, a)
+    (; loci, rotations, symops, unitary, P, p, time_reversal) = ctx
     ka = V3(transpose(P) * (a.c + a.F * _GENERIC_αβγ))
     pa = _path_point(loci, rotations, symops, unitary, P, p, ka, time_reversal)
     (isnothing(pa) || pa.locus.klabel != a.klabel) && error("the canonical kpoint of $(a.klabel) is not labeled $(a.klabel)")
-    found = _neighbor_on_locus(b, pa, ka, loci, rotations, symops, unitary, P, p, time_reversal)
-    if isnothing(found)
-        through = [m.klabel for m in loci if !isnothing(_neighbor_on_locus(m, pa, ka, loci, rotations, symops, unitary, P, p, time_reversal))]
-        throw(
-            ArgumentError(
-                "the kpoint locus $(b.klabel) does not pass through $(a.klabel), or has no fewer symmetries; " *
-                    "the loci through $(a.klabel) are $(join(through, ", "))",
-            ),
-        )
-    end
+    return pa, ka
+end
+
+_neighbor_on_locus(ctx, to, pa, ka) =
+    _neighbor_on_locus(to, pa, ka, ctx.loci, ctx.rotations, ctx.symops, ctx.unitary, ctx.P, ctx.p, ctx.time_reversal)
+
+"""The compatibility relations from the locus `a` to `b`; `nothing` if `b` does not pass through `a`."""
+function _compatibility_relations(ctx, a, b)
+    (; symops, P, p) = ctx
+    pa, ka = _canonical_point(ctx, a)
+    found = _neighbor_on_locus(ctx, b, pa, ka)
+    isnothing(found) && return nothing
     pb, kb = found
-    # the irreps of `to` evaluated at the free parameters that reach ka, on its
+    # the irreps of `b` evaluated at the free parameters that reach ka, on its
     # little group, which the little group of ka contains (`_compatibility_violations`)
     B = pb.M * b.F
     Δ = M3(pinv(Matrix(B))) * (ka - kb)
@@ -549,16 +557,56 @@ function Wannier.compatibility_relations(
     columns = [findfirst(==(i), pa.hs) for i in pb.hs]
     dimension(lgir, αβγ) = size(first(lgir(αβγ)), 1)
     dimensions_to = [dimension(ir, pb.αβγ) for ir in b.lgirs]
+    dims = Dict(zip(Crystalline.label.(b.lgirs), dimensions_to))
     subduced = map(enumerate(a.lgirs)) do (r, ir)
         content, deviation = _kpath_multiplicities(ref_b, pa.ref[r, columns], b.lgirs)
         deviation < 1.0e-6 || error("$(Crystalline.label(ir)) subduces onto $(b.klabel) with a non-integer multiplicity")
-        dims = Dict(zip(Crystalline.label.(b.lgirs), dimensions_to))
         sum(m * dims[label] for (label, m) in content) == dimension(ir, pa.αβγ) ||
             error("$(Crystalline.label(ir)) does not subduce onto $(b.klabel) dimension by dimension")
         content
     end
     return Wannier.CompatibilityRelations(
-        sgnum, time_reversal, a.klabel, b.klabel, ka, collect(Crystalline.label.(a.lgirs)),
+        ctx.sgnum, ctx.time_reversal, a.klabel, b.klabel, ka, collect(Crystalline.label.(a.lgirs)),
         [dimension(ir, pa.αβγ) for ir in a.lgirs], subduced, collect(Crystalline.label.(b.lgirs)), dimensions_to,
     )
+end
+
+"""The loci through `a` with one more free parameter, each with its relations."""
+function _relations_one_level_up(ctx, a)
+    out = Wannier.CompatibilityRelations[]
+    for b in ctx.loci
+        b.nfree == a.nfree + 1 || continue
+        r = _compatibility_relations(ctx, a, b)
+        isnothing(r) || push!(out, r)
+    end
+    return out
+end
+
+function Wannier.compatibility_relations(
+        setting::StandardSetting, from::AbstractString, to::AbstractString; time_reversal::Bool = true,
+    )
+    ctx = _compatibility_context(setting, time_reversal)
+    a, b = _locus_by_label(ctx.loci, from, ctx.sgnum), _locus_by_label(ctx.loci, to, ctx.sgnum)
+    r = _compatibility_relations(ctx, a, b)
+    if isnothing(r)
+        pa, ka = _canonical_point(ctx, a)
+        through = [m.klabel for m in ctx.loci if !isnothing(_neighbor_on_locus(ctx, m, pa, ka))]
+        throw(
+            ArgumentError(
+                "the kpoint locus $(b.klabel) does not pass through $(a.klabel), or has no fewer symmetries; " *
+                    "the loci through $(a.klabel) are $(join(through, ", "))",
+            ),
+        )
+    end
+    return r
+end
+
+function Wannier.compatibility_relations(setting::StandardSetting, from::AbstractString; time_reversal::Bool = true)
+    ctx = _compatibility_context(setting, time_reversal)
+    return _relations_one_level_up(ctx, _locus_by_label(ctx.loci, from, ctx.sgnum))
+end
+
+function Wannier.compatibility_relations(setting::StandardSetting; time_reversal::Bool = true)
+    ctx = _compatibility_context(setting, time_reversal)
+    return reduce(vcat, [_relations_one_level_up(ctx, a) for a in ctx.loci if a.nfree == 0]; init = Wannier.CompatibilityRelations[])
 end
