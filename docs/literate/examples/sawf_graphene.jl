@@ -22,8 +22,8 @@ closure of the interpolant, keeps the degeneracy exact.
 
 We will
 
-1. read the same Bloch data twice: from the full-mesh Wannier90 interface and
-   from the 8-point irreducible interface, and check they agree
+1. read the same Bloch data twice: from the full-mesh Wannier90 files and
+   from the IBZ files on 8 kpoints, and check they agree
 2. inspect the pointwise feasibility of the symmetry constraint
 3. load the shipped gauges (or re-optimize them) and compare spreads and
    covariance residuals
@@ -47,7 +47,7 @@ gauges_dir = dataset"graphene_sawf/gauges"
 readdir(dataset"graphene_sawf")
 
 #=
-## The same Bloch data from two interfaces
+## The same Bloch data from two sets of files
 
 The full-mesh files (`.amn`, `.mmn`, `.eig`) give an ordinary [`Model`](@ref).
 The `.win` file carries no disentanglement window, so we freeze the four
@@ -326,7 +326,7 @@ same comparison drawn for the paper.
 
 ## What to take away
 
-- The irreducible interface carries the whole calculation: the reconstructed
+- The IBZ files carry the whole calculation: the reconstructed
   full-mesh eigenvalues match the direct ones to ``10^{-10}`` eV.
 - Optimizing on the IBZ costs nothing in spread: all three gauges reach the
   same Ω to ``10^{-7}`` Å².

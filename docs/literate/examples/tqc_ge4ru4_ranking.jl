@@ -169,7 +169,7 @@ pass on the ``4^3`` mesh (a few seconds):
 sm4 = build(4, "s_pperp")
 count(p -> isfeasible(wannier_feasibility(sm4, p)), options)
 
-# and so do the four shipped interfaces, with their `.amn`, on both meshes:
+# and so do the four shipped IBZ file sets, with their `.iamn`, on both meshes:
 feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
 for i in eachindex(feasibility.mesh)
     mesh, target = Int(feasibility.mesh[i]), String(feasibility.target[i])

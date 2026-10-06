@@ -14,7 +14,7 @@
     model.frozen_states[1:4, :] .= true
     sm = read_w90_ibz(prefix)
     sm.frozen_states[1:4, :] .= true
-    # the full mesh reconstructed from the irreducible interface
+    # the full mesh reconstructed from the IBZ files
     reconstructed = Wannier.Model(sm)
 
     read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
@@ -51,7 +51,7 @@ end
     @test all(model.frozen_states[1:4, :]) && all(sm.frozen_states[1:4, :])
     @test !any(sm.frozen_states[5:end, :])
     @test reconstructed.frozen_states == model.frozen_states
-    # both interfaces describe one calculation
+    # both sets of files describe one calculation
     mismatch = eigenvalue_mismatch(reconstructed, model)
     @test isapprox(mismatch, reference_summary["direct_vs_reconstructed_eigenvalue_max_error_eV"]; rtol = 1.0e-6)
     @test mismatch < 1.0e-9

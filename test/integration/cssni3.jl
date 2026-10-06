@@ -100,7 +100,7 @@ end
     @test combination.dimension == 4
     @test maximum(vec(sum(sm_sp.frozen_states; dims = 1))) == 4
     @test covariance_residual(sm_sp.gauges, sm_sp) < 1.0e-8
-    # the pw2wannier90 interface of the same projections gives the same start
+    # the pw2wannier90 files of the same projections give the same start
     sm_p2w = read_w90_ibz(prefix(4, "Sn_sp"))
     set_disentanglement_states!(sm_p2w; dis_win_min = WINDOW[1], dis_win_max = WINDOW[2], dis_froz_min = 3.0, dis_froz_max = 5.6)
     @test sm_p2w.frozen_states == sm_sp.frozen_states

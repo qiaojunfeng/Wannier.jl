@@ -42,7 +42,7 @@ readdir(root)
 
 #=
 The dataset holds, per Γ-centred mesh ``N^3`` (N = 4, 6, 8, 12), the
-symmetry-reduced interface of QE bands 13–40 (the 12 semicore bands
+IBZ files of QE bands 13–40 (the 12 semicore bands
 excluded): the 10 valence bands (I 5p + Sn 5s), the Sn 5p conduction
 triplet, the Cs 5d bands and higher states. The `atomic` target projects
 them onto a superset of atomic orbitals, Cs 6s 5d, Sn 5s 5p and I 5p (19
@@ -193,7 +193,7 @@ end
 sm_sp = candidate_model(4, CANDIDATES[1])
 
 #=
-The cross-check: the `Sn_sp` interface computed by `pw2wannier90.x` with
+The cross-check: the `Sn_sp` files computed by `pw2wannier90.x` with
 the Sn 5s 5p projections gives, after the same covariant projection and
 orthonormalization, the same starting gauge: the projections are the same
 columns of the same wave functions.

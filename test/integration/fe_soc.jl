@@ -31,7 +31,7 @@
     end
 end
 
-@testitem "Fe SOC: interface, gauges and residuals" setup = [FeSOC] begin
+@testitem "Fe SOC: IBZ files, gauges and residuals" setup = [FeSOC] begin
     using LinearAlgebra
     @test n_bands(model) == 40 && n_wannier(model) == 18
     @test n_kpoints(model) == 512 && n_kpoints(sm) == 59

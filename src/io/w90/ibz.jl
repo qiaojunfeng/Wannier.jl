@@ -16,7 +16,7 @@ end
                  orthonormalize_projections=true, clean_representations=true,
                  orbital_reps=:analytic, atol_orbital_reps=1e-3)
 
-Read the irreducible-mesh Wannier90 interface files and construct a
+Read the Wannier90 files on the irreducible Brillouin zone (the IBZ files) and construct a
 [`SymmetricModel`](@ref) ready for symmetry-constrained localization.
 
 The files `prefix.nnkp`, `prefix.isym`, `prefix.iamn`, `prefix.win`,

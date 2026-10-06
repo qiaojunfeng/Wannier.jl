@@ -35,7 +35,7 @@ reference_dir = joinpath(root, "reference")
 readdir(root)
 
 #=
-## The spinor irreducible interface
+## The spinor IBZ files
 
 Three meshes, ``4^3``, ``6^3`` and ``8^3``, each with the 18 occupied
 ``p`` bands (QE bands 61–78) and 18 spinor projections, Kramers pairs of

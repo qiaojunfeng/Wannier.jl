@@ -70,7 +70,7 @@
     end
 end
 
-@testitem "ZrSiS SOC: interface, gauges and residuals" setup = [ZrSiSSOC] begin
+@testitem "ZrSiS SOC: IBZ files, gauges and residuals" setup = [ZrSiSSOC] begin
     using LinearAlgebra, TOML
     summary = TOML.parsefile(joinpath(reference_dir, "summary.toml"))
     @test n_bands(model) == 80 && n_wannier(model) == 56
