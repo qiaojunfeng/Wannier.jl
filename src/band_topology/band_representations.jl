@@ -39,6 +39,7 @@ standard (BCS/ITA conventional) setting of its space group, returned by
 (`transformation_matrix`, `origin_shift`); the International Tables
 (Vol. A, Chap. 1.5) describe the same change of setting by the inverse pair,
 `transformation = inv(P_ITA)` and `origin_shift = -inv(P_ITA) * p_ITA`.
+`Crystal(setting)` builds the conventional cell of the standard setting.
 
 # Fields
 $(FIELDS)
@@ -73,16 +74,80 @@ struct StandardSetting
     symprec::Float64
 end
 
+"""The lattice vectors of the standard setting as columns (Å), `(a b c) P⁻¹`, in the user's Cartesian frame."""
+_standard_lattice(s::StandardSetting) = s.lattice / s.transformation
+
+"""
+The atoms of the conventional cell of `setting` as `(positions, labels)`,
+standard fractional coordinates in `[0, 1)`: the images `P x + p` of the
+user's atoms under the lattice translations of the user's cell, the
+centering copies included, in atom order. A user's supercell maps several
+atoms onto one standard position, kept once.
+"""
+function _conventional_atoms(s::StandardSetting)
+    P, p = s.transformation, s.origin_shift
+    wrap(x) = Vec3(mod.(x .+ 1.0e-10, 1) .- 1.0e-10)
+    lattice_std = _standard_lattice(s)
+    atol = s.symprec / minimum(norm, eachcol(lattice_std))
+    same(x, y) = all(d -> abs(d - round(d)) < atol, x - y)
+    # the user's lattice translations modulo the standard cell: the centering
+    translations = Vec3{Float64}[]
+    for n in Iterators.product(-3:3, -3:3, -3:3)
+        t = wrap(P * Vec3{Float64}(n...))
+        any(u -> same(u, t), translations) || push!(translations, t)
+    end
+    sort!(translations; by = t -> (norm(t), t))
+    positions, labels = Vec3{Float64}[], String[]
+    for (x, label) in zip(s.atom_positions, s.atom_labels), t in translations
+        y = wrap(P * x + p + t)
+        any(z -> same(z, y), positions) && continue
+        push!(positions, y)
+        push!(labels, label)
+    end
+    n = length(s.atom_positions) / abs(det(P))
+    isapprox(length(positions), n; atol = 1.0e-6) || error(
+        "the conventional cell has $(length(positions)) atoms, its volume implies $n"
+    )
+    return positions, labels
+end
+
+"""
+    Crystal(setting::StandardSetting) -> Crystal
+
+The crystal in the standard setting of [`standard_setting`](@ref): the
+conventional cell `(a b c) P⁻¹` of the space group, in the user's Cartesian
+frame (not rotated to the ITA orientation), with every atom of it, the
+centering copies included, in standard fractional coordinates. Its Wyckoff
+positions and coordinates are those of the BCS tables, e.g. the 8 atoms of
+diamond Si on 8a at (⅛, ⅛, ⅛) and its partners from a 2-atom primitive cell.
+The atom labels are those of the user's atoms, so they must be valid element
+labels, as in `Crystal`.
+"""
+function CrystalBase.Crystal(s::StandardSetting)
+    positions, labels = _conventional_atoms(s)
+    return Crystal(_standard_lattice(s), positions, labels)
+end
+
 function Base.show(io::IO, ::MIME"text/plain", s::StandardSetting)
     println(io, "StandardSetting: space group ", s.spacegroup_number, " (", s.international_symbol, ")")
     CrystalBase.show_lattice(io, s.lattice; indent = "  ")
-    println(io, "  x_std = P x + p with")
+    print(io, "  atoms (fractional):")
+    for (label, x) in zip(s.atom_labels, s.atom_positions)
+        @printf(io, "\n    %-4s %8.5f %8.5f %8.5f", label, x...)
+    end
+    println(io, "\n  standard setting, x_std = P x + p:")
     for i in 1:3
         @printf(io, "    P[%d,:] = %8.4f %8.4f %8.4f    p[%d] = %8.4f\n", i, s.transformation[i, :]..., i, s.origin_shift[i])
     end
-    print(io, "  atoms (fractional):")
+    CrystalBase.show_lattice(io, _standard_lattice(s); indent = "    ")
+    n_atoms = length(s.atom_positions)
+    n_conventional = round(Int, n_atoms / abs(det(s.transformation)))
+    print(io, "    atoms (fractional)")
+    n_conventional == n_atoms || print(io, ", one image per atom; Crystal(setting) has ", n_conventional)
+    print(io, ":")
     for (label, x, w) in zip(s.atom_labels, s.atom_positions, s.atom_wyckoff)
-        @printf(io, "\n    %-4s %8.5f %8.5f %8.5f  %s", label, x..., w)
+        x_std = mod.(s.transformation * x + s.origin_shift .+ 1.0e-10, 1) .- 1.0e-10
+        @printf(io, "\n      %-4s %8.5f %8.5f %8.5f  %s", label, x_std..., w)
     end
     return nothing
 end

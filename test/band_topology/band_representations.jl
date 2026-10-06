@@ -17,7 +17,7 @@
 end
 
 @testitem "standard_setting: BCS setting of diamond Si" setup = [BandRepresentationSi] begin
-    using Crystalline
+    using Crystalline, LinearAlgebra
     @test setting.spacegroup_number == 227
     @test setting.international_symbol == "Fd-3m"
     # spglib puts the atoms on 8b even in origin choice 2; the normalizer moves them to 8a
@@ -32,6 +32,20 @@ end
     # the user's cell, printed as by `Crystal`
     @test occursin(sprint(io -> CrystalBase.show_lattice(io, setting.lattice; indent = "  ")), shown)
     @test occursin("atoms (fractional):", shown)
+    @test occursin("  standard setting, x_std = P x + p:", shown) && occursin("Crystal(setting) has 8:", shown)
+
+    # the conventional cell: the 8a orbit of the BCS tables with the F centering
+    conventional = Crystal(setting)
+    @test n_atoms(conventional) == 8
+    @test conventional.lattice ≈ conventional.lattice[1, 1] * I
+    centering = [[0, 0, 0], [0, 0.5, 0.5], [0.5, 0, 0.5], [0.5, 0.5, 0]]
+    isint(x) = all(abs.(x - round.(x)) .< 1.0e-8)
+    @test all(x -> any(y -> any(t -> isint(x - y - t), centering), orbit_8a), conventional.atom_positions)
+    @test allunique([round.(x; digits = 6) for x in conventional.atom_positions])
+    # whose own standard setting is itself
+    again = standard_setting(conventional)
+    @test again.transformation ≈ I && again.atom_wyckoff == fill("8a", 8)
+    @test !occursin("Crystal(setting) has", sprint(show, MIME"text/plain"(), again))
 
     # the setting does not depend on where the user puts the origin
     for t in ([0.5, 0.5, 0.5], [0.125, 0.3, -0.2], [0.25, 0.25, 0.25])
@@ -40,6 +54,20 @@ end
         )
         @test shifted.atom_wyckoff == ["8a", "8a"]
     end
+end
+
+@testitem "Crystal(setting): the conventional cell of a supercell" begin
+    using Wannier, Crystalline, Spglib, LinearAlgebra
+    positions = [[0, 0, 0], [0.5, 0.5, 0.5], [0.5, 0, 0], [0, 0.5, 0], [0, 0, 0.5]]
+    labels = ["V", "Sr", "O", "O", "O"]
+    supercell = [(x .+ n) ./ 2 for n in Iterators.product(0:1, 0:1, 0:1) for x in positions]
+    setting = standard_setting(2 * 3.84 * Matrix(I, 3, 3), supercell, repeat(labels, 8))
+    @test abs(det(setting.transformation)) ≈ 8
+    # the 40 atoms collapse onto the 5 of the primitive cubic cell, in order of appearance
+    conventional = Crystal(setting)
+    @test conventional.lattice ≈ 3.84 * I
+    @test conventional.atom_labels == labels
+    @test occursin("Crystal(setting) has 5:", sprint(show, MIME"text/plain"(), setting))
 end
 
 @testitem "wyckoff_position: special and general positions of Fd-3m" setup = [BandRepresentationSi] begin
