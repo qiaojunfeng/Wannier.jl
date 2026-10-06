@@ -97,6 +97,8 @@ end
         end
     end
     @test isnothing(wannier_feasibility(read_w90_ibz(joinpath(root, "k8", "16c", "Si2"))).klabels)
+    # a crystal is not a standard setting: rejected at the keyword
+    @test_throws TypeError wannier_feasibility(read_w90_ibz(joinpath(root, "k8", "16c", "Si2")); setting = Crystal(win))
     shown = sprint(show, MIME"text/plain"(), wannier_feasibility(read_w90_ibz(joinpath(root, "k8", "16d", "Si2")); setting))
     @test occursin("L₃⁺(2) (0,1,0) ✗", shown)
 

@@ -87,7 +87,8 @@ function Base.show(io::IO, ::MIME"text/plain", r::WannierFeasibility)
 end
 
 """
-    wannier_feasibility(sc, frozen_ibz; setting = nothing, rtol = 1e-3, kpoints_ibz = nothing) -> WannierFeasibility
+    wannier_feasibility(sc, frozen_ibz; setting::Union{Nothing, StandardSetting} = nothing,
+                        rtol = 1e-3, kpoints_ibz = nothing) -> WannierFeasibility
 
 The pointwise feasibility of the Wannier representation of `sc` (its
 orbital representation ``D̃`` and centers) in its band space, given the
@@ -116,7 +117,7 @@ double-group irreps), but their kpoints are labeled.
 """
 function wannier_feasibility(
         sc::SymmetryConstraint{T}, frozen_ibz::AbstractMatrix{Bool};
-        setting = nothing, rtol::Real = 1.0e-3, kpoints_ibz = nothing,
+        setting::Union{Nothing, StandardSetting} = nothing, rtol::Real = 1.0e-3, kpoints_ibz = nothing,
     ) where {T}
     rng = MersenneTwister(20260819)
     entries = Vector{Vector{FeasibilityEntry}}(undef, n_kpoints(sc))

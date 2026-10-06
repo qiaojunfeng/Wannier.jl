@@ -221,9 +221,9 @@ function set_disentanglement_states!(sm::SymmetricModel; kwargs...)
 end
 
 """
-    wannier_feasibility(sm::SymmetricModel; setting = nothing, rtol = 1e-3)
+    wannier_feasibility(sm::SymmetricModel; setting::Union{Nothing, StandardSetting} = nothing, rtol = 1e-3)
     wannier_feasibility(sm::SymmetricModel, projections; frozen_ibz = sm.frozen_states,
-                        setting = nothing, rtol = 1e-3)
+                        setting::Union{Nothing, StandardSetting} = nothing, rtol = 1e-3)
 
 Pointwise feasibility counts `m_f ≤ m_w ≤ m_b` on the bands and frozen
 subspace of `sm`; see

@@ -47,7 +47,7 @@ includes them in dependency order.
 | `kpoints/` | kpoint lists, the k-space stencil and its neighbor tables |
 | `models/` | the data layer: `Model`, `SpinModel`, `SymmetricModel`, their sizes, gauges and disentanglement states |
 | `localization/` | the optimization layer: spread, layouts, workspaces, objectives, solvers, `localize`, parallel transport; `symmetric/` holds the evaluations, layouts and objectives of a `SymmetricModel` |
-| `symmetry/` | group theory and IBZ data, with no objective, layout or workspace: operations, the symmetry of the Wannier basis, orbital representations, gauge rotation, the `SymmetryConstraint`, the Schur basis and feasibility |
+| `symmetry/` | group theory and IBZ data, with no objective, layout or workspace: operations, the symmetry of the Wannier basis, orbital representations, the standard setting (`StandardSetting`), gauge rotation, the `SymmetryConstraint`, the Schur basis and feasibility |
 | `tightbinding/` | `TightBindingModel`: operator laws, the R-space domain and its scheme, construction from Bloch data or from hoppings, symmetry closure, and the way back to a `Model` |
 | `interpolation/` | evaluation of a `TightBindingModel` at arbitrary kpoints: Fourier kernel, planning, observables, workflows, Fermi energy |
 | `realspace/` | real-space grids and Wannier functions |

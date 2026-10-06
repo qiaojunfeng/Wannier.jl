@@ -94,6 +94,7 @@ include("interpolation/workflows/frozen_residual.jl")
 include("interpolation/fermi_energy.jl")
 
 # Symmetry, continued: representations, constraints and feasibility
+include("symmetry/setting.jl")
 include("symmetry/orbital_reps.jl")
 include("symmetry/gauge_rotation.jl")
 include("symmetry/constraint.jl")

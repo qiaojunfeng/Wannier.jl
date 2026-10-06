@@ -14,5 +14,5 @@ with `format_projections` of WannierIO.
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["band_topology/band_representations.jl", "band_topology/kpath_irreps.jl"]
+Pages   = ["symmetry/setting.jl", "band_topology/band_representations.jl", "band_topology/kpath_irreps.jl"]
 ```
