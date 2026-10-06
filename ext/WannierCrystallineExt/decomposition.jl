@@ -40,18 +40,34 @@ end
 # names some site irreps differently from the BCS tables (B₂g ↔ B₃g at the
 # 3f/3g sites of P6/mmm, `E` for the `¹E²E` pair of C₃, ...). A band
 # representation whose irrep content equals exactly one BCS elementary band
-# representation at the same Wyckoff position takes its label; the others
-# (composite ones, absent from the BCS tables) keep Crystalline's.
+# representation at the same Wyckoff position takes its label. Site irreps
+# whose band representations coincide at the maximal kpoints (B₂ and B₃ of
+# 222 at 8b of I4₁/acd) match several: each keeps Crystalline's label when it
+# is one of them, else takes one left over, so the labels at a position stay
+# distinct. The others (composite ones, absent from the BCS tables) keep
+# Crystalline's.
 function _site_irrep_labels(sgnum, brs, time_reversal)
     table = Crystalline.bandreps(sgnum, 3; timereversal = time_reversal, spinful = false, allpaths = false)
     labels = vcat([Crystalline.label.(lgirs) for lgirs in Crystalline.irreps(first(brs).n)]...)
     content(pairs) = Dict(p for p in pairs if p[2] != 0)
-    return map(brs) do b
+    hits = map(brs) do b
         wyckoff = _wyckoff_label(Crystalline.position(group(b.siteir)))
         mine = content(zip(labels, vcat(multiplicities(b.n)...)))
-        hits = [r.label for r in table if r.wyckpos == wyckoff && content(zip(table.irlabs, r.irvec)) == mine]
-        length(hits) == 1 ? replace(only(hits), "↑G" => "") : Crystalline.label(b.siteir)
+        [replace(r.label, "↑G" => "") for r in table if r.wyckpos == wyckoff && content(zip(table.irlabs, r.irvec)) == mine]
     end
+    names = [length(h) == 1 ? only(h) : Crystalline.label(b.siteir) for (b, h) in zip(brs, hits)]
+    wyckoffs = [_wyckoff_label(Crystalline.position(group(b.siteir))) for b in brs]
+    for w in unique(wyckoffs)
+        ambiguous = [j for j in eachindex(brs) if wyckoffs[j] == w && length(hits[j]) > 1]
+        taken = Set(names[j] for j in eachindex(brs) if wyckoffs[j] == w && length(hits[j]) == 1)
+        keep = [j for j in ambiguous if names[j] in hits[j] && !(names[j] in taken)]
+        union!(taken, names[keep])
+        for j in setdiff(ambiguous, keep)
+            names[j] = first(h for h in hits[j] if !(h in taken))
+            push!(taken, names[j])
+        end
+    end
+    return names
 end
 
 function _band_representation_term(b::NewBandRep, site_irrep, multiplicity, index)

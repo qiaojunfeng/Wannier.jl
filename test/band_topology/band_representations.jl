@@ -350,6 +350,14 @@ end
     # Crystalline swaps B₂g/B₃g at the 3f site of P6/mmm relative to BCS
     @test at("3f", "B₃g") == "B₂g" && at("3f", "B₂g") == "B₃g"
     @test at("1a", "A₁g") == "A₁g"
+    # B₂ and B₃ of 222 at 8b of I4₁/acd induce the same irreps at every maximal
+    # kpoint; Crystalline's B₂ is BCS B₁, so its B₁ must not stay B₁
+    for (sgnum, w) in ((142, "8b"), (230, "24c"))
+        brs = calc_bandreps(sgnum, Val(3); timereversal = true, include_nonmaximal = true)
+        labels = ext._site_irrep_labels(sgnum, brs, true)
+        @test sort(labels[[ext._wyckoff_label(Crystalline.position(group(b.siteir))) == w for b in brs]]) ==
+            ["A", "B₁", "B₂", "B₃"]
+    end
 
     # spinful data are labeled numerically; this mesh misses most maximal
     # kpoints, so the decomposition is refused unless explicitly allowed
