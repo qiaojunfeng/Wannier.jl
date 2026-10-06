@@ -198,6 +198,14 @@ real_lattice(sm::SymmetricModel) = sm.crystal.lattice
 reciprocal_lattice(sm::SymmetricModel) =
     reciprocal_lattice(sm.constraint.neighbor_stars.kstencil)
 
+"""
+    KPath(sm::SymmetricModel; n_points_first_segment = 100)
+
+Standard high-symmetry k-point path of the crystal structure of `sm`, see
+[`KPath(::Crystal)`](@ref). Requires `using Spglib, Brillouin`.
+"""
+CrystalBase.KPath(sm::SymmetricModel; kwargs...) = KPath(sm.crystal; kwargs...)
+
 _same_system(up::SymmetricModel, dn::SymmetricModel) =
     isapprox(up.crystal, dn.crystal) &&
     isapprox(up.constraint.neighbor_stars.kstencil, dn.constraint.neighbor_stars.kstencil) &&

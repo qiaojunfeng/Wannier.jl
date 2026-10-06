@@ -172,6 +172,15 @@ n_Rvectors(tb::TightBindingModel) = length(tb.Rspace)
 real_lattice(tb::TightBindingModel) = tb.crystal.lattice
 reciprocal_lattice(tb::TightBindingModel) = reciprocal_lattice(real_lattice(tb))
 
+"""
+    KPath(tb::TightBindingModel; n_points_first_segment = 100)
+
+Standard high-symmetry k-point path of the crystal structure of `tb`, see
+[`KPath(::Crystal)`](@ref), e.g. for `band_structure(tb, KPath(tb))`.
+Requires `using Spglib, Brillouin`.
+"""
+CrystalBase.KPath(tb::TightBindingModel; kwargs...) = KPath(tb.crystal; kwargs...)
+
 _parity_label(::Even) = "T-even"
 _parity_label(::Odd) = "T-odd"
 
