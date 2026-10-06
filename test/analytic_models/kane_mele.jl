@@ -155,7 +155,7 @@ end
     sm = SymmetricModel(kane_mele, 6; target = :center)
     model = Wannier.Model(sm)
     sc = sm.constraint
-    @test length(symmetry_operations(sm)) == 24
+    @test n_symmetry_operations(sm) == 24
     v = verdict(Wannier.wannier_feasibility(sm))
     @test all(v[i] == !isΓ(Wannier.kpoints(sm)[i]) for i in 1:Wannier.n_kpoints(sc))
     @test any(isM(Wannier.kpoints(sm)[i]) && v[i] for i in 1:Wannier.n_kpoints(sc))

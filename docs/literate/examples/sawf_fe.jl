@@ -62,7 +62,7 @@ sm = read_w90_ibz(prefix)
 # the tight-binding models below
 model = Wannier.Model(sm)
 (
-    n_kpoints(model), n_kpoints(sm), length(symmetry_operations(sm)),
+    n_kpoints(model), n_kpoints(sm), n_symmetry_operations(sm),
     count(op -> op.time_reversal, symmetry_operations(sm)),
 )
 

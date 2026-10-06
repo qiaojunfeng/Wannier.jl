@@ -44,7 +44,7 @@ end
     @test n_kpoints(model) == 49 == reference_summary["nk_fbz"]
     @test n_kpoints(sm) == 8 == reference_summary["nk_ibz"]
     @test n_bands(model) == 20 && n_wannier(model) == 5
-    @test length(symmetry_operations(sm)) == reference_summary["nsymmetry_operations"]
+    @test n_symmetry_operations(sm) == reference_summary["nsymmetry_operations"]
     # the five-decimal .nnkp centers snap back to the exact Wyckoff positions
     exact = [[1 / 3, 2 / 3, 0], [2 / 3, 1 / 3, 0], [1 / 2, 1 / 2, 0], [0, 1 / 2, 0], [1 / 2, 0, 0]]
     @test all(isapprox.(sm.constraint.wannier_symmetry.centers, exact; atol = 1.0e-11))

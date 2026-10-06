@@ -207,7 +207,7 @@ function Base.show(io::IO, ::MIME"text/plain", tb::TightBindingModel)
         println(io, "    ", rpad(name, width), "  ", _law_label(operator.law), hermitian)
     end
 
-    symmetry = isnothing(tb.symmetry) ? "none" : "$(length(tb.symmetry.symops)) operations"
+    symmetry = isnothing(tb.symmetry) ? "none" : "$(n_symmetry_operations(tb.symmetry)) operations"
     print(io, "  symmetry: ", symmetry)
     return nothing
 end

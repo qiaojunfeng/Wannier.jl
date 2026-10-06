@@ -144,7 +144,7 @@ function SymmetricModel(
     all(isapprox.(basis.centers, tb.centers; atol = 1.0e-6)) ||
         throw(ArgumentError("the basis symmetry must have the centers of the model"))
     symops = symmetry_operations(basis)
-    length(symmetry_operations(target)) == length(symops) &&
+    n_symmetry_operations(target) == n_symmetry_operations(basis) &&
         all(a.W == b.W && a.time_reversal == b.time_reversal for (a, b) in zip(symmetry_operations(target), symops)) ||
         throw(ArgumentError("the target must have the operations of the basis symmetry"))
     isspinor(target) == isspinor(basis) ||

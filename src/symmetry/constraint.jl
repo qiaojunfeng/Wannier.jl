@@ -261,6 +261,7 @@ n_bvectors(sc::SymmetryConstraint) = n_bvectors(sc.neighbor_stars.kstencil)
 n_bands(sc::SymmetryConstraint) = length(first(sc.projector.covariant_bands))
 n_wannier(sc::SymmetryConstraint) = n_wannier(sc.wannier_symmetry)
 symmetry_operations(sc::SymmetryConstraint) = symmetry_operations(sc.wannier_symmetry)
+n_symmetry_operations(sc::SymmetryConstraint) = n_symmetry_operations(sc.wannier_symmetry)
 isspinor(sc::SymmetryConstraint) = isspinor(sc.wannier_symmetry)
 kpoints(sc::SymmetryConstraint) = sc.kpoint_stars.kpoints_ibz
 
@@ -308,7 +309,7 @@ end
 
 function Base.show(io::IO, sc::SymmetryConstraint)
     return print(
-        io, "SymmetryConstraint(", length(sc.wannier_symmetry.symops), " symops, ",
+        io, "SymmetryConstraint(", n_symmetry_operations(sc), " symops, ",
         n_bands(sc), " bands, ", n_wannier(sc), " WFs, ", n_kpoints(sc), "/",
         n_kpoints_fbz(sc), " kpoints)",
     )

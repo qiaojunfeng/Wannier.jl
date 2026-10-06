@@ -1,4 +1,4 @@
-export WannierSymmetry, symmetry_operations, isspinor, symmetry_sectors, center_covariance_residual, centroid_covariance_residual
+export WannierSymmetry, symmetry_operations, n_symmetry_operations, isspinor, symmetry_sectors, center_covariance_residual, centroid_covariance_residual
 
 # Symmetry of the Wannier basis: the operations, the orbital representations
 # D(ĝ) and the orbital translations of the target centers, independent of any
@@ -185,6 +185,15 @@ The symmetry operations ``\\hat{g} = \\{W|\\mathbf{v}\\}`` (`WannierIO.SymOp`), 
 operation order, of the Wannier symmetry.
 """
 symmetry_operations(symmetry::WannierSymmetry) = symmetry.symops
+
+"""
+    n_symmetry_operations(::WannierSymmetry)
+    n_symmetry_operations(::SymmetryConstraint)
+    n_symmetry_operations(::SymmetricModel)
+
+The number of [`symmetry_operations`](@ref), counting the antiunitary ones.
+"""
+n_symmetry_operations(symmetry::WannierSymmetry) = length(symmetry_operations(symmetry))
 
 """
     isspinor(::WannierSymmetry)

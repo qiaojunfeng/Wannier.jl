@@ -18,7 +18,7 @@ model = Wannier.Model(sm)
 @printf(
     "Ge4Ru4: %d bands, %d WFs, %d FBZ / %d IBZ kpoints, %d b-vectors, %d symops\n",
     n_bands(sm), n_wannier(sm), n_kpoints_fbz(sm), n_kpoints(sm), n_bvectors(sm),
-    length(sc.wannier_symmetry.symops),
+    n_symmetry_operations(sc),
 )
 @printf("setup: read_w90_ibz (constraint tables included) %.2f s\n\n", tsm)
 

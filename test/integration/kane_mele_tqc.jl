@@ -36,7 +36,7 @@
         sm = SymmetricModel(kane_mele, N; target, group)
         model = Wannier.Model(sm)
         sc = sm.constraint
-        @test n_kpoints(sm) == Int(table.nk_ibz[r]) && length(symmetry_operations(sm)) == Int(table.n_symops[r])
+        @test n_kpoints(sm) == Int(table.nk_ibz[r]) && n_symmetry_operations(sm) == Int(table.n_symops[r])
         report = wannier_feasibility(sm)
         @test isfeasible(report) == expect_feasible == (table.feasible[r] == true || table.feasible[r] == "true")
         bad = unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)]))

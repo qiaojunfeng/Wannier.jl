@@ -58,7 +58,7 @@ kane_mele = KaneMele(; sublattice_potential = 0.5)
 sm = SymmetricModel(kane_mele, 6; target = :B)
 model = Wannier.Model(sm)
 sc = sm.constraint
-(n_kpoints(model), n_kpoints(sm), length(symmetry_operations(sm)))
+(n_kpoints(model), n_kpoints(sm), n_symmetry_operations(sm))
 
 #=
 The reconstruction identities hold to floating-point precision; see the

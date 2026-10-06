@@ -43,7 +43,7 @@ end
 @testitem "Ge4Ru4 SAWF: sectors and variable counts" setup = [Ge4Ru4SAWF] begin
     @test n_bands(model) == 80 && n_wannier(model) == 40
     @test n_kpoints(model) == 64 && n_kpoints(sm) == 11
-    @test length(symmetry_operations(sm)) == 24
+    @test n_symmetry_operations(sm) == 24
     @test isfeasible(wannier_feasibility(sm))
     # the five target sectors of the paper, as listed in the reference table
     @test length(sectors) == 5
