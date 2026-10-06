@@ -224,7 +224,7 @@ end
     @test isfeasible(wannier_feasibility(sm_t2g))
     @test covariance_residual(sm_t2g.gauges, sm_t2g) < 1.0e-8
     U = localize(sm_t2g; max_iter = 300, g_tol = 1.0e-8, show_every = 0)
-    Ω = spread(Wannier.Model(sm_t2g), reconstruct_gauges(U, sm_t2g.constraint)).Ω
+    Ω = spread(sm_t2g, U).Ω
     i = findfirst(i -> spreads.mesh[i] == 6 && spreads.target[i] == "t2g", eachindex(spreads.mesh))
     @test Ω ≈ spreads.omega_sawf_A2[i] atol = 1.0e-5
     # the default drops the frozen window of the superset

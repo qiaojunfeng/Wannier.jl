@@ -127,8 +127,17 @@ end
         reciprocal_lattice(real_lattice(sm)), map(Vector{Float64}, qe.kpoints),
         [1, 41, 81, 137, 206, 262, 263, 303], ["Γ", "X", "M", "Γ", "R", "X", "M", "R"],
     )
+    # one-to-one match of the frozen DFT states to a block of interpolated bands, as reference/generate.jl
     function frozen_window_error(E_tb, frozen)
-        errors = [minimum(abs.(E_tb[:, ik] .- E_dft[n, ik])) for ik in axes(E_dft, 2) for n in axes(E_dft, 1) if frozen[1] <= E_dft[n, ik] <= frozen[2]]
+        errors = Float64[]
+        for ik in axes(E_dft, 2)
+            inside = [E_dft[n, ik] for n in axes(E_dft, 1) if frozen[1] <= E_dft[n, ik] <= frozen[2]]
+            m = length(inside)
+            m == 0 && continue
+            tb = sort(E_tb[:, ik])
+            best = argmin(j -> sum(abs, view(tb, j:(j + m - 1)) .- inside), 1:(length(tb) - m + 1))
+            append!(errors, abs.(view(tb, best:(best + m - 1)) .- inside))
+        end
         return sqrt(sum(abs2, errors) / length(errors)), maximum(errors)
     end
     for i in eachindex(spreads.mesh)
@@ -137,7 +146,7 @@ end
         model, _ = candidate_model(mesh, c)
         U_ibz = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(name)_u_ibz.mat")).U
         @test covariance_residual(U_ibz, model) < 1.0e-6
-        sp = spread(Wannier.Model(model), reconstruct_gauges(U_ibz, model.constraint))
+        sp = spread(model, U_ibz)
         @test sp.Ω ≈ spreads.omega_sawf_A2[i] atol = 1.0e-5
         @test minimum(sp.ω) ≈ spreads.omega_n_min_A2[i] atol = 1.0e-5
         # all centers on their sites
