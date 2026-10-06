@@ -142,7 +142,7 @@ spreads = read_table(joinpath(reference_dir, "spreads.csv"))
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
 function transport_mlwf(model)
     U0 = localize(model, ParallelTransport(; tree = :flux_adapted_3d))
-    start = Wannier.Model(model, model.kneighbors, model.overlaps, U0)
+    start = Wannier.Model(model; gauges = U0)
     return localize(start; max_iter = 5000, g_tol = 1.0e-6, f_tol = 0.0, perturbation = 1.0e-8, seed = 1, show_every = 0)
 end
 @printf("%-5s %8s %14s %14s %14s\n", "mesh", "N_k IBZ", "Ω start", "Ω MLWF", "reference")

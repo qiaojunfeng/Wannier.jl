@@ -127,7 +127,7 @@ overlaps_nn = read_mmn(dataset"CuBr2/CuBr2_nn.mmn").M;
 We then build a new [`Model`](@ref) that shares everything with the original
 model, only the `KpointNeighbors` and the overlap matrices are changed,
 =#
-model_nn = Wannier.Model(model, kneighbors_nn, overlaps_nn)
+model_nn = Wannier.Model(model; kneighbors = kneighbors_nn, overlaps = overlaps_nn)
 
 # finally, we run parallel transport
 U, _ = parallel_transport(model_nn)

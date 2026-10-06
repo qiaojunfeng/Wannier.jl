@@ -143,7 +143,8 @@ function mrwf(
         kneighbors_cubic = Wannier.KpointNeighbors(kstencil_cubic, kpoints(model))
         order = Wannier.bvector_order(kneighbors_cubic, kpb_k_cubic, kpb_G_cubic)
         model_cubic = Wannier.Model(
-            model, kneighbors_cubic, Wannier.invpermute_bvectors(M_cubic, order)
+            model; kneighbors = kneighbors_cubic,
+            overlaps = Wannier.invpermute_bvectors(M_cubic, order),
         )
         models_Us = mrwf(model, indices, model_cubic; kwargs...)
     end

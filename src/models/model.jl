@@ -129,31 +129,29 @@ function Model(
 end
 
 """
-    $(SIGNATURES)
+    Model(model::Model; crystal, kneighbors, overlaps, gauges, eigenvalues,
+          frozen_states, included_states)
 
-Construct a `Model` from an existing `Model`, reuse the crystal structure,
-but change the `kneighbors` and `overlaps`.
+A copy of `model` with the given fields replaced; every keyword defaults to
+the field of `model`, and the result is validated as by the field-wise
+constructor.
 
-For instance, use the neighbors of a cubic-6-neighbors `KSpaceStencil` for
-[`parallel_transport`](@ref).
+For instance, `Model(model; gauges = U)` starts a localization from the gauge
+`U`, and `Model(model; kneighbors, overlaps)` swaps the k-space stencil, e.g.
+for the cubic 6-neighbor `KSpaceStencil` of [`parallel_transport`](@ref).
 """
 function Model(
-        model::Model,
-        kneighbors::KpointNeighbors,
-        overlaps::AbstractArray{<:Complex, 4},
+        model::Model;
+        crystal::Crystal = model.crystal,
+        kneighbors::KpointNeighbors = model.kneighbors,
+        overlaps::AbstractArray{<:Complex, 4} = model.overlaps,
         gauges::AbstractArray{<:Complex, 3} = model.gauges,
         eigenvalues::AbstractMatrix{<:Real} = model.eigenvalues,
         frozen_states::AbstractMatrix{Bool} = model.frozen_states,
         included_states::AbstractMatrix{Bool} = model.included_states,
     )
     return Model(
-        model.crystal,
-        kneighbors,
-        overlaps,
-        gauges,
-        eigenvalues,
-        frozen_states,
-        included_states,
+        crystal, kneighbors, overlaps, gauges, eigenvalues, frozen_states, included_states
     )
 end
 

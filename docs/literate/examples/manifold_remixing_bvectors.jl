@@ -80,7 +80,7 @@ Finally, we can construct a special `Model` that can be used for parallel transp
 This model will reuse the lattice, atomic positions, and gauge matrices from the
 original model, only the `KpointNeighbors` and the overlap matrices are changed.
 =#
-model_cubic = Wannier.Model(model, kneighbors_cubic, overlaps_cubic)
+model_cubic = Wannier.Model(model; kneighbors = kneighbors_cubic, overlaps = overlaps_cubic)
 
 #=
 !!! warning

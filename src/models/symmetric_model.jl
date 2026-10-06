@@ -302,7 +302,7 @@ function TightBindingModel(
         DimensionMismatch("gauge has $(size(U_ibz, 3)) kpoints; expected the $(n_kpoints(sc)) IBZ kpoints")
     )
     full = Model(sm)
-    gauged = Model(full, full.kneighbors, full.overlaps, reconstruct_gauges(U_ibz, sc))
+    gauged = Model(full; gauges = reconstruct_gauges(U_ibz, sc))
     symmetry = sc.wannier_symmetry
     if centers === :gauge
         fractional = center(gauged; fractional = true)

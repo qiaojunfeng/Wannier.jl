@@ -9,9 +9,7 @@
     included = trues(nb, nk)
     included[findfirst(frozen[:, 1]), 1] = false
     @test_throws ArgumentError Wannier.check_included_states(included, frozen, nw)
-    @test_throws ArgumentError Wannier.Model(
-        model, model.kneighbors, model.overlaps, model.gauges, model.eigenvalues, frozen, included,
-    )
+    @test_throws ArgumentError Wannier.Model(model; frozen_states = frozen, included_states = included)
     # at least n_wann states per kpoint
     included = trues(nb, nk)
     included[(nw):end, 2] .= false

@@ -36,7 +36,7 @@
     @test_throws DimensionMismatch SymmetricModel(crystal, sc, Mi, Ai, Ei[:, 1:(end - 1)], frozen, trues(size(frozen)))
     # a model on a stencil the constraint was not built on is refused
     other = KSpaceStencil(reciprocal_lattice(kneighbors), kgrid(kneighbors), kneighbors.kstencil.bvectors[end:-1:1], kneighbors.kstencil.bweights)
-    other_model = Wannier.Model(model, KpointNeighbors(other, kneighbors.kpoints), model.overlaps)
+    other_model = Wannier.Model(model; kneighbors = KpointNeighbors(other, kneighbors.kpoints))
     @test_throws ArgumentError SymmetricModel(other_model, sc)
 
     # the IBZ spread is the full-mesh spread of the reconstructed gauge, up to
@@ -88,9 +88,7 @@ end
         model, sc = Wannier.Model(sm), sm.constraint
         E = model.eigenvalues
         nb, nw = n_bands(model), n_wannier(model)
-        with_mask(included) = Wannier.Model(
-            model, model.kneighbors, model.overlaps, model.gauges, E, model.frozen_states, included,
-        )
+        with_mask(included) = Wannier.Model(model; eigenvalues = E, included_states = included)
 
         # excluding one state of a degenerate multiplet at an IBZ kpoint is rejected
         ik = sc.kpoint_stars.ibz2fbz[1]

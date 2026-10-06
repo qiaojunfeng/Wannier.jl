@@ -150,14 +150,7 @@ function truncate(
     frozen_states = model.frozen_states[keep_bands, :]
     included_states = model.included_states[keep_bands, :]
 
-    model2 = Model(
-        model.crystal,
-        model.kneighbors,
-        M,
-        U,
-        E,
-        frozen_states,
-        included_states,
+    return Model(
+        model; overlaps = M, gauges = U, eigenvalues = E, frozen_states, included_states
     )
-    return model2
 end

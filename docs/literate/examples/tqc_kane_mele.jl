@@ -94,7 +94,7 @@ end
 function mlwf_spread(model)
     Random.seed!(20260916)
     U0 = localize(model, ParallelTransport())
-    U = localize(Wannier.Model(model, model.kneighbors, model.overlaps, U0); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, perturbation = 1.0e-8, seed = 1, show_every = 0)
+    U = localize(Wannier.Model(model; gauges = U0); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, perturbation = 1.0e-8, seed = 1, show_every = 0)
     return spread(model, U).Ω
 end
 

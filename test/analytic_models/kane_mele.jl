@@ -171,7 +171,7 @@ end
     Random.seed!(20260916)   # parallel transport / L-BFGS may consume the global RNG
     model = Wannier.Model(SymmetricModel(KaneMele(; sublattice_potential = 0.1), 12; target = :A, group = :p1))
     U0 = Wannier.localize(model, Wannier.ParallelTransport())
-    started = Wannier.Model(model, model.kneighbors, model.overlaps, U0)
+    started = Wannier.Model(model; gauges = U0)
     U = Wannier.localize(started; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
     @test Wannier.spread(model.kneighbors, model.overlaps, U).Ω < 0.8 * Ωtopo[2]
 end

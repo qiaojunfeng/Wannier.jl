@@ -162,15 +162,10 @@ function transform_gauge(
         end
     end
 
-    model2 = Model(
-        model.crystal,
-        model.kneighbors,
-        M2,
-        U2,
-        E2,
-        falses(nwann, nkpts),
+    return Model(
+        model; overlaps = M2, gauges = U2, eigenvalues = E2,
+        frozen_states = falses(nwann, nkpts), included_states = trues(nwann, nkpts),
     )
-    return model2
 end
 
 # ---- gauge, overlap and eigenvalue allocators ---------------------------

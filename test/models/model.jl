@@ -15,6 +15,21 @@
     ) isa Wannier.Model
 end
 
+@testitem "Model(model; fields...) replaces only the given fields" begin
+    using Wannier.Datasets
+    model = read_w90(dataset"Si2_valence_coarse/Si2")
+    U = Wannier.lowdin_orthonormalize(model.gauges .+ 0.1im)
+    copied = Wannier.Model(model; gauges = U)
+    @test copied.gauges == U
+    @test copied.kneighbors === model.kneighbors
+    @test copied.overlaps == model.overlaps
+    @test copied.eigenvalues == model.eigenvalues
+    @test copied.frozen_states == model.frozen_states
+    @test Wannier.Model(model).gauges == model.gauges
+    # validated as by the field-wise constructor
+    @test_throws AssertionError Wannier.Model(model; gauges = U[:, :, 1:(end - 1)])
+end
+
 
 @testitem "overlap_hermiticity_residual" begin
     using Wannier.Datasets
