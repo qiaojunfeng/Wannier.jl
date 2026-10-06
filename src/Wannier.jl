@@ -103,7 +103,7 @@ include("symmetry/feasibility.jl")
 
 include("models/symmetric_model.jl")
 include("tightbinding/symmetry_closure.jl")
-include("tightbinding/isym.jl")
+include("tightbinding/to_symmetric_model.jl")
 include("localization/symmetric/evaluations.jl")
 include("localization/symmetric/layouts.jl")
 include("localization/symmetric/objectives.jl")

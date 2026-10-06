@@ -53,7 +53,7 @@ SymmetricModel(::TightBindingModel, ::WannierSymmetry, ::AbstractVector{<:Intege
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["tightbinding/hoppings.jl", "tightbinding/to_model.jl", "tightbinding/isym.jl"]
+Pages   = ["tightbinding/hoppings.jl", "tightbinding/to_model.jl", "tightbinding/to_symmetric_model.jl"]
 Filter  = t -> !(t in (
     Wannier.TightBindingModel, Wannier.bloch_hamiltonians, Wannier.Model,
     Wannier.SymmetricModel,
