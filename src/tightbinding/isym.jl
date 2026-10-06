@@ -27,8 +27,6 @@
 
 using WannierIO: SymOp, OrbitalRep, LittleGroupRep, Isym
 
-_kconj(X, time_reversal::Bool) = time_reversal ? conj.(X) : X
-
 """Coefficient matrix `S(g, k → kf)` of operation `ig` on Bloch sums, see the header."""
 function _tb_symmetry_operator(basis::WannierSymmetry, ig::Integer, kf::AbstractVector)
     phases = [exp(-2π * im * dot(kf, R)) for R in _row_translations(basis, ig)]

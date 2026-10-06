@@ -516,7 +516,7 @@ function SymmetryConstraint(
             dm[:, .!ok] .= 0
             for (idx, V) in subspaces
                 P = V * V'
-                dm[idx, idx] .= P * d[idx, idx] * (trev ? conj(P) : P)
+                dm[idx, idx] .= P * d[idx, idx] * _kconj(P, trev)
             end
             # entries below the data noise floor of the representation
             # matrices are dropped; they only add cost, not accuracy
@@ -679,7 +679,7 @@ function _invariant_subspace(entries, idx::AbstractVector{Int}; rtol::Real = 1.0
     Q = zeros(CT, length(idx), length(idx))
     for (d, _, trev) in entries
         dc = d[:, idx]
-        Q .+= trev ? conj(dc' * dc) : dc' * dc
+        Q .+= _kconj(dc' * dc, trev)
     end
     Q ./= length(entries)
     λ, W = eigen(Hermitian(Q))
@@ -688,7 +688,7 @@ function _invariant_subspace(entries, idx::AbstractVector{Int}; rtol::Real = 1.0
     all(keep .| (λ .<= INVARIANT_SUBSPACE_DROP_BELOW)) || return nothing
     V = W[:, keep]
     for (d, _, trev) in entries
-        dV = d[idx, idx] * (trev ? conj(V) : V)
+        dV = d[idx, idx] * _kconj(V, trev)
         norm(dV - V * (V' * dV)) <= rtol * max(1, norm(dV)) || return nothing
     end
     return Matrix{CT}(V)

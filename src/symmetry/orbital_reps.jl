@@ -352,7 +352,7 @@ function orbital_reps(
                 ),
             )
             χj = if spinors
-                op.time_reversal ? conj(χ[j]) : χ[j]
+                _kconj(χ[j], op.time_reversal)
             else
                 nothing
             end
