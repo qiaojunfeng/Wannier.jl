@@ -52,7 +52,6 @@ KaneMele(; hopping = 1.0, spin_orbit = 0.06, sublattice_potential = 0.5, lattice
 
 const KM_SITES = (Vec3(1 / 3, 2 / 3, 0.0), Vec3(2 / 3, 1 / 3, 0.0))
 const KM_XI = (1, -1)
-const KM_TREV = SMatrix{2, 2, ComplexF64}(0, -1, 1, 0)   # Θ = Trev K, Trev = [0 1; -1 0]
 
 function km_lattice(km::KaneMele)
     a, c = km.lattice_constant, km.vacuum
@@ -110,6 +109,8 @@ TightBindingModel(km::KaneMele) = TightBindingModel(
 # ---------------------------------------------------------------------------
 # Symmetry operations: (W, u) pairs, u the SU(2) lift (exp(−iθσ_z/2) for
 # rotations, −i n·σ for a mirror with in-plane normal n); closure by products.
+# This sign choice differs from QE's find_u for C6^±1; `orbital_reps` follows
+# `u`, so D and the little-group matrices share its factor system.
 # ---------------------------------------------------------------------------
 function km_pointgroup(group::Symbol)
     W6 = Mat3{Int}([1 -1 0; 1 0 0; 0 0 1])
@@ -159,10 +160,21 @@ function km_symops(group::Symbol; time_reversal::Bool = true)
     return ops
 end
 
-"""Faithful 2×2 spin matrix part of the operation (`Trev·conj(u)` for antiunitary ones)."""
-km_spin_matrix(op::SymOp) = op.time_reversal ? KM_TREV * conj.(op.u) : SMatrix{2, 2, ComplexF64}(op.u)
+"""Spinor orbital `l`, `m` (Wannier90 numbering) at `center`, spin `±1` along z."""
+km_orbital(center, spin; l = 1, m = 1) = SpinorHydrogenOrbital(;
+    center, n = 1, l, m, α = 1.0, zaxis = Vec3(0.0, 0.0, 1.0), xaxis = Vec3(1.0, 0.0, 0.0),
+    spin, spin_qaxis = Vec3(0.0, 0.0, 1.0),
+)
 
-km_orbital_actions(symops) = orbital_actions(symops, km_centers(), (op, site) -> km_spin_matrix(op))
+"""[`WannierSymmetry`](@ref) of the spinor `orbitals` under `symops`, D from [`orbital_reps`](@ref)."""
+function km_symmetry(km::KaneMele, symops, orbitals)
+    reps = orbital_reps(orbitals, symops, km_lattice(km))
+    return WannierSymmetry(symops, reps, [o.center for o in orbitals]; spinors = true)
+end
+
+"""Symmetry of the basis A↑, A↓, B↑, B↓, spinor ``p_z`` orbitals on the two sites."""
+km_basis_symmetry(km::KaneMele, symops) =
+    km_symmetry(km, symops, [km_orbital(site, spin) for site in KM_SITES for spin in (1, -1)])
 
 # ---------------------------------------------------------------------------
 # Targets: Kramers pair on A (basis orbitals 1:2), on B (3:4), or at the
@@ -182,11 +194,12 @@ function km_center_trial(k)
     return T ./ sqrt(length(KM_CENTER_CORNERS))
 end
 
-function km_target(target::Symbol)
+function km_target(km::KaneMele, symops, target::Symbol)
     target == :A && return (target = 1:2, projections = 1:2)
     target == :B && return (target = 3:4, projections = 3:4)
+    center = Vec3(0.0, 0.0, 0.0)
     target == :center && return (
-        target = WannierRepresentation([Vec3(0.0, 0.0, 0.0), Vec3(0.0, 0.0, 0.0)], km_spin_matrix),
+        target = km_symmetry(km, symops, [km_orbital(center, spin; l = 0) for spin in (1, -1)]),
         projections = km_center_trial,
     )
     throw(ArgumentError("target must be :A, :B or :center, got $target"))
@@ -265,9 +278,9 @@ SymmetricModel(km::KaneMele, N::Integer; kwargs...) =
 
 function kane_mele_symmetry_data(km::KaneMele, N::Integer, symops, target::Symbol)
     tb = TightBindingModel(km)
-    tgt = km_target(target)
+    tgt = km_target(km, symops, target)
     return tight_binding_symmetry_data(
-        tb, symops, km_orbital_actions(symops), [N, N, 1];
+        tb, km_basis_symmetry(km, symops), [N, N, 1];
         bands = 1:2, target = tgt.target, projections = tgt.projections,
         header = "Kane-Mele, $(length(symops)) operations, N = $N",
     )

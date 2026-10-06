@@ -290,10 +290,12 @@ rotation of ĝ and `Y` the real spherical harmonics (l = 0..3) or w90 hybrids
 (sp, sp2, sp3, sp3d, sp3d2) in each orbital's `zaxis`/`xaxis` local axes; for
 spinors it is multiplied by ``χ_i^† U(R) χ_j`` for unitary ĝ and
 ``χ_i^† (−iσ_y) \\overline{U(R)}\\, \\overline{χ_j}`` for antiunitary
-(time-reversal) ĝ, with `U` QE's SU(2) matrix of the rotation (`find_u`) and
-``χ`` the spinor of `spin_qaxis`/`spin`. `U(R)` is the `u` field of the
-`.isym` operations and the SU(2) sign choice of its little-group matrices, so `d`
-and `D` share one double-group factor system. Unlike the file, the
+(time-reversal) ĝ, with `U(R)` the SU(2) matrix of the rotation, of the sign
+of the `u` field of the operation, and ``χ`` the spinor of
+`spin_qaxis`/`spin`. For `.isym` operations `u` is QE's choice (`find_u`) and
+the SU(2) sign choice of the little-group matrices, so `d` and `D` share one
+double-group factor system; operations built by hand carry their own sign
+choice in `u`, which `D` follows. Unlike the file, the
 angular integrals are computed exactly: the harmonics are expanded per l
 block and rotated with exact (2l+1)×(2l+1) block rotation matrices, so the
 result is unitary and satisfies the group multiplication law to roundoff for
@@ -330,15 +332,16 @@ function orbital_reps(
     return map(symops) do op
         R = _cartesian_rotation(op.W, lattice)
         Δ = Dict(l => _block_rotation(l, R) for l in ls)
-        # spin action with the SU(2) sign choice of the `.isym` operations (`u` = find_u(R)),
-        # T·conj(u) after conjugation for antiunitary ones (pw2wannier90's
-        # `rotate_evc`)
+        # spin action: the exact SU(2) matrix of R with the sign choice of the
+        # operation's `u` (find_u(R) for `.isym` operations, whose printed `u`
+        # is only accurate to the file precision), T·conj(u) after conjugation
+        # for antiunitary ones (pw2wannier90's `rotate_evc`)
         spin_rotation = if !spinors
             nothing
-        elseif op.time_reversal
-            _TIME_REVERSAL_SPIN * conj.(_spin_rotation(R))
         else
-            _spin_rotation(R)
+            u = _spin_rotation(R)
+            real(tr(u' * op.u)) < 0 && (u = -u)
+            op.time_reversal ? _TIME_REVERSAL_SPIN * conj.(u) : u
         end
         D = zeros(ComplexF64, n, n)
         for j in 1:n

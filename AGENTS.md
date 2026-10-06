@@ -95,8 +95,9 @@ package's only solver hierarchy.
 - `wf` — Wannier function (`n_wann`, `mrwf`, `write_realspace_wf`)
 - Wannier representation — the representation of the space group carried by
   the Wannier functions a symmetry constraint enforces: the orbital
-  representation D̃ with the centers (`WannierRepresentation` as input,
-  `WannierSymmetry` as stored), whose irrep multiplicities are the `m^w` of
+  representation D̃ with the centers, stored as a `WannierSymmetry`
+  (also the type of the symmetry of tight-binding basis orbitals), whose
+  irrep multiplicities are the `m^w` of
   `wannier_feasibility`. Prefer it over a bare "target", which stays plain
   English (the `16c` target, target centers of a center penalty)
 - `fg` — fused value+gradient in the Optim.jl `fg!(F, G, …)` convention:

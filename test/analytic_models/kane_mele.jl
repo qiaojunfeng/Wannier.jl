@@ -10,7 +10,7 @@
     km = KaneMele(; sublattice_potential = 0.5)
     tb = TightBindingModel(km)
     symops = Wannier.AnalyticModels.km_symops(:p3m1)
-    actions = Wannier.AnalyticModels.km_orbital_actions(symops)
+    basis = Wannier.AnalyticModels.km_basis_symmetry(km, symops)
     data = Wannier.AnalyticModels.kane_mele_symmetry_data(km, 6, symops, :B)
     sm = SymmetricModel(tb, data)
     model, sc, isym = Wannier.Model(sm), sm.constraint, data.isym
@@ -22,11 +22,11 @@
     @test Wannier.n_kpoints_fbz(sc) == 36
     @test Wannier.n_bands(model) == 2 && Wannier.n_wannier(model) == 2
 
-    # the orbital actions are symmetries of the Bloch Hamiltonian:
+    # the basis symmetry is a symmetry of the Bloch Hamiltonian:
     # S(g,k) K_g[H(k)] S(g,k)† = H(gk)
-    for k in data.kpts[1:5], (op, act) in zip(symops, actions)
+    for k in data.kpts[1:5], (ig, op) in enumerate(symops)
         kf = Wannier.rotate_kpoint(k, op)
-        S = Wannier._tb_symmetry_operator(act, kf)
+        S = Wannier._tb_symmetry_operator(basis, ig, kf)
         Hk = bloch_hamiltonians(tb, [k])[:, :, 1]
         Hk = op.time_reversal ? conj(Hk) : Hk
         Hkf = bloch_hamiltonians(tb, [kf])[:, :, 1]

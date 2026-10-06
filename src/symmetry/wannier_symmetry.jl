@@ -157,6 +157,17 @@ WannierSymmetry(isym, centers::AbstractVector; atol::Real = 1.0e-4) =
 
 n_wannier(symmetry::WannierSymmetry) = length(symmetry.centers)
 
+# `translations[ig]` indexed by the rows of D(ĝ_ig): the cell R_m of row m,
+# shared by every column n with D[m, n] ≠ 0, since ĝ maps one site onto one site.
+function _row_translations(symmetry::WannierSymmetry, ig::Integer)
+    D = symmetry.orbital_reps[ig].D
+    Rrow = zeros(Vec3{Int}, size(D, 1))
+    for n in axes(D, 2), m in axes(D, 1)
+        abs(D[m, n]) > 1.0e-8 && (Rrow[m] = symmetry.translations[ig][n])
+    end
+    return Rrow
+end
+
 # The Wannier centers grouped into sites, in order of first appearance: one
 # `(center, number of WFs)` per distinct center.
 function _wannier_sites(symmetry::WannierSymmetry; atol::Real = 1.0e-6)

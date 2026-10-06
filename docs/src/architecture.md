@@ -157,12 +157,11 @@ at arbitrary momenta (`interpolate`). Re-Wannierization turns it back into a
 `Model` on a k mesh, `Model(tb, kgrid; bands, projections)`, with eigenvalues
 from `H(k)`, overlaps from the position operator in the Wannier90 Bloch
 convention, and Löwdin-orthonormalized projections; the symmetry-constrained
-counterpart `SymmetricModel(tb, symops, actions, kgrid; target)` builds the
-irreducible-zone data (`tight_binding_symmetry_data`) from the orbital actions
-of the magnetic group (`OrbitalAction`, `orbital_actions`,
-`WannierRepresentation`). Analytic models such as Kane--Mele therefore exercise
-the whole constrained pipeline without any DFT input (see
-`test/symmetry/kane_mele_model.jl`).
+counterpart `SymmetricModel(tb, symmetry, kgrid; target)` builds the
+irreducible-zone data (`tight_binding_symmetry_data`) from the
+`WannierSymmetry` of the basis orbitals under the magnetic group. Analytic
+models such as Kane--Mele therefore exercise the whole constrained pipeline
+without any DFT input (see `test/analytic_models/kane_mele.jl`).
 
 The external seam stays small:
 

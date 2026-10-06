@@ -868,16 +868,12 @@ function symmetry_overlap(
         throw(DimensionMismatch("symmetry_overlap expects a full-mesh gauge with $(n_kpoints_fbz(sc)) kpoints"))
     size(U_fbz, 1) == n_bands(sc) && size(U_fbz, 2) == n_wannier(sc) ||
         throw(DimensionMismatch("gauge is not n_bands × n_wannier"))
-    (; symops, orbital_reps, translations) = sc.wannier_symmetry
+    symops = sc.wannier_symmetry.symops
     (; kpoints_fbz, kpoints_ibz, fbz2ibz) = sc.kpoint_stars
     op = symops[ig]
     nw = n_wannier(sc)
     # R_m of every row m: the image cell prescribed by the target
-    D = orbital_reps[ig].D
-    Rrow = zeros(Vec3{Int}, nw)
-    for n in 1:nw, m in 1:nw
-        abs(D[m, n]) > 1.0e-8 && (Rrow[m] = translations[ig][n])
-    end
+    Rrow = _row_translations(sc.wannier_symmetry, ig)
     O = zeros(Complex{T}, nw, nw)
     for (ik, k) in enumerate(kpoints_fbz)
         iki, ig_k = fbz2ibz[ik]

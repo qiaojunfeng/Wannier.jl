@@ -8,10 +8,9 @@ module AnalyticModels
 using LinearAlgebra
 using StaticArrays: SMatrix
 using DocStringExtensions
-using WannierIO: SymOp
+using WannierIO: SymOp, SpinorHydrogenOrbital
 using CrystalBase: Crystal, Vec3, Mat3
 using ..Wannier
-using ..Wannier: orbital_actions, WannierRepresentation
 import ..Wannier: TightBindingModel, SymmetricModel, tight_binding_symmetry_data
 
 include("kane_mele.jl")
