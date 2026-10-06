@@ -261,12 +261,30 @@ for i in eachindex(spreads.mesh)
     tb = TightBindingModel(model, U_ibz; centers = :target)
     E_tb = band_structure(tb, kpath).band_energy
     err = frozen_window_error(E_tb, E_dft, c.frozen)
-    results[(mesh, name)] = (; model, U_ibz, sp, E_tb)
+    results[(mesh, name)] = (; model, U_ibz, sp, E_tb, err)
     @printf(
         "%-5d %-9s %-4d %10.4f %10.4f %8.3f %8.3f %10.1f %10.1f\n", mesh, name, Wannier.n_wannier(model), sp.Ω,
         spreads.omega_sawf_A2[i], minimum(sp.ω), maximum(sp.ω), 1000 * err.rms, 1000 * err.max
     )
 end
+
+# The same numbers as two mesh × basis tables: the interpolation error inside
+# each basis's frozen window (rms / max, meV), and the spread per function
+# (Å², the smallest and the largest):
+using Markdown
+meshes = sort(unique(Int.(spreads.mesh)))
+columns = ["`$(c.name)` ($(length(orbitals[c.name])) WFs)" for c in CANDIDATES]
+function pivot(title, cell)
+    lines = ["**$title**", "", "| mesh | " * join(columns, " | ") * " |", "|---|" * "---|"^length(CANDIDATES)]
+    for mesh in meshes
+        push!(lines, "| $(mesh)³ | " * join([cell(results[(mesh, c.name)]) for c in CANDIDATES], " | ") * " |")
+    end
+    return join(lines, "\n") * "\n\n"
+end
+Markdown.parse(
+    pivot("Interpolation error inside the frozen window, rms / max (meV)", r -> @sprintf("%.1f / %.1f", 1000 * r.err.rms, 1000 * r.err.max)) *
+        pivot("Spread per function, smallest – largest (Å²)", r -> @sprintf("%.2f – %.2f", minimum(r.sp.ω), maximum(r.sp.ω)))
+)
 
 #=
 The four Sn 5s 5p functions are large (6.4 Å² for s and 7.1 Å² for each p
