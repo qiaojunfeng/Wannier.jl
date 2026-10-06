@@ -2,20 +2,20 @@ export IrreducibleKpoints
 
 # The symmetry reduction of a uniform Γ-centered k mesh: the orbit
 # representatives (the IBZ of the mesh), their weights, and the table that
-# unfolds a quantity from the representatives back to the full mesh. Index
+# reconstructs a quantity on the full mesh from the representatives. Index
 # conventions follow `map_fbz_to_ibz`: `fbz2ibz[ikf] = (iki, ig)` means that
 # `symops[ig]` applied to `kpoints[iki]` is the `ikf`-th mesh point, modulo a
 # reciprocal lattice vector.
 
 """
 Symmetry reduction of a uniform Γ-centered k mesh under a set of symmetry
-operations: the irreducible kpoints, their weights, and the unfolding table
-back to the full mesh in [`get_kpoints`](@ref) order.
+operations: the irreducible kpoints, their weights, and the reconstruction
+table of the full mesh in [`get_kpoints`](@ref) order.
 
 Constructed with `IrreducibleKpoints(kgrid, symops)` or, for a symmetrized
 [`TightBindingModel`](@ref), `IrreducibleKpoints(tb, kgrid)`.
 [`interpolate`](@ref) accepts it in place of a kpoint list and evaluates the
-observables on the irreducible points only, then unfolds them.
+observables on the irreducible points only, then reconstructs the full mesh.
 
 # Fields
 $(FIELDS)

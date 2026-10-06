@@ -16,7 +16,7 @@
     end
     @test counts ./ prod(kgrid) ≈ ibz.weights
 
-    # the table unfolds the representatives onto the full mesh
+    # the table reconstructs the full mesh from the representatives
     kpoints_fbz = Wannier.get_kpoints(kgrid)
     for (ikf, (iki, ig)) in enumerate(ibz.fbz2ibz)
         image = Wannier.rotate_kpoint(ibz.kpoints[iki], symops[ig])

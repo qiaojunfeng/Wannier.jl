@@ -1,4 +1,4 @@
-@testitem "unfolded interpolation matches the direct full mesh for a symmetrized model" setup = [FeSOC] begin
+@testitem "reconstructed interpolation matches the direct full mesh for a symmetrized model" setup = [FeSOC] begin
     # bcc Fe with spin-orbit coupling under its magnetic group (16 operations,
     # 8 antiunitary): every observable law is exercised on the closed SAWF
     # model, and the unsymmetrized gauges show the covariance residual
@@ -19,35 +19,35 @@
     observables = observables[1:3]
 
     direct = interpolate(tb_sawf, observables, kpoints_fbz)
-    unfolded = interpolate(tb_sawf, observables, ibz)
-    @test keys(unfolded) == keys(direct)
+    reconstructed = interpolate(tb_sawf, observables, ibz)
+    @test keys(reconstructed) == keys(direct)
     for name in keys(direct)
-        @test size(unfolded[name]) == size(direct[name])
+        @test size(reconstructed[name]) == size(direct[name])
     end
-    @test maximum(abs, unfolded.band_energy - direct.band_energy) < 1.0e-9
-    @test maximum(abs, unfolded.band_velocity - direct.band_velocity) < 1.0e-6
-    @test maximum(abs, unfolded.berry_curvature - direct.berry_curvature) < 1.0e-6
+    @test maximum(abs, reconstructed.band_energy - direct.band_energy) < 1.0e-9
+    @test maximum(abs, reconstructed.band_velocity - direct.band_velocity) < 1.0e-6
+    @test maximum(abs, reconstructed.berry_curvature - direct.berry_curvature) < 1.0e-6
     @test maximum(abs, direct.berry_curvature) > 1   # the comparison is not trivial
 
-    # the band-resolved curvature unfolds band by band
+    # the band-resolved curvature is reconstructed band by band
     resolved = BerryCurvature(; formulation = WYSV06BandResolved())
     direct_resolved = interpolate(tb_sawf, resolved, kpoints_fbz).berry_curvature
-    unfolded_resolved = interpolate(tb_sawf, resolved, ibz).berry_curvature
+    reconstructed_resolved = interpolate(tb_sawf, resolved, ibz).berry_curvature
     # large near degeneracies, where its scale sets the roundoff
-    @test isapprox(unfolded_resolved, direct_resolved; rtol = 1.0e-8)
+    @test isapprox(reconstructed_resolved, direct_resolved; rtol = 1.0e-8)
 
-    # unsymmetrized gauges: the unfolded and direct evaluations differ by the
+    # unsymmetrized gauges: the reconstructed and direct evaluations differ by the
     # covariance residual, tiny for the raw SAWF gauge, O(1) for the MLWF
     for (tb, bound) in ((tb_raw, 1.0e-2), (tb_recon, 1.0))
         direct_tb = interpolate(tb, observables, kpoints_fbz)
-        unfolded_tb = interpolate(tb, observables, IrreducibleKpoints(kgrid, ibz.symops))
-        mismatch = maximum(abs, unfolded_tb.berry_curvature - direct_tb.berry_curvature)
+        reconstructed_tb = interpolate(tb, observables, IrreducibleKpoints(kgrid, ibz.symops))
+        mismatch = maximum(abs, reconstructed_tb.berry_curvature - direct_tb.berry_curvature)
         @test mismatch < bound
         tb === tb_recon && @test mismatch > 1.0e-2
     end
 end
 
-@testitem "unfolding applies the transformation law of each observable" begin
+@testitem "reconstruction applies the transformation law of each observable" begin
     # a synthetic result on one irreducible kpoint whose orbit is the mesh
     # under a four-fold rotation and an antiunitary operation
     using LinearAlgebra
@@ -79,33 +79,33 @@ end
     R = Float64.(C2z)
 
     scalar = rand(5, n_kpoints(ibz))
-    unfolded = Wannier._unfold_result(scalar, Wannier._result_law(BandEnergy()), ibz, lattice)
-    @test size(unfolded) == (5, prod(kgrid))
+    reconstructed = Wannier._reconstruct_result(scalar, Wannier._result_law(BandEnergy()), ibz, lattice)
+    @test size(reconstructed) == (5, prod(kgrid))
     for ig in 1:4
-        @test unfolded[:, images[ig]] == scalar[:, iki]
+        @test reconstructed[:, images[ig]] == scalar[:, iki]
     end
 
     # a time-odd polar vector: rotated by R, negated by time reversal
     vector = rand(3, 5, n_kpoints(ibz))
-    unfolded = Wannier._unfold_result(vector, Wannier._result_law(BandVelocity()), ibz, lattice)
-    @test unfolded[:, :, images[2]] ≈ R * vector[:, :, iki]
-    @test unfolded[:, :, images[3]] ≈ -vector[:, :, iki]
-    @test unfolded[:, :, images[4]] ≈ -R * vector[:, :, iki]
+    reconstructed = Wannier._reconstruct_result(vector, Wannier._result_law(BandVelocity()), ibz, lattice)
+    @test reconstructed[:, :, images[2]] ≈ R * vector[:, :, iki]
+    @test reconstructed[:, :, images[3]] ≈ -vector[:, :, iki]
+    @test reconstructed[:, :, images[4]] ≈ -R * vector[:, :, iki]
 
     # a time-odd axial vector: C2z is proper, so the same here
-    unfolded = Wannier._unfold_result(vector, Wannier._result_law(SpinExpectation()), ibz, lattice)
-    @test unfolded[:, :, images[4]] ≈ -R * vector[:, :, iki]
+    reconstructed = Wannier._reconstruct_result(vector, Wannier._result_law(SpinExpectation()), ibz, lattice)
+    @test reconstructed[:, :, images[4]] ≈ -R * vector[:, :, iki]
     @test_throws ArgumentError Wannier._result_law(SpinExpectation([0, 0, 1]))
 
     # the time-odd rank-two tensors of Berry curvature and orbital magnetization
     tensor = rand(3, 3, n_kpoints(ibz))
     law = Wannier._result_law(OrbitalMagnetization(0.0))
     @test law == Wannier._result_law(BerryCurvature(0.0))
-    unfolded = Wannier._unfold_result(tensor, law, ibz, lattice)
-    @test unfolded[:, :, images[2]] ≈ R * tensor[:, :, iki] * R'
-    @test unfolded[:, :, images[3]] ≈ -tensor[:, :, iki]
-    @test unfolded[:, :, images[4]] ≈ -R * tensor[:, :, iki] * R'
+    reconstructed = Wannier._reconstruct_result(tensor, law, ibz, lattice)
+    @test reconstructed[:, :, images[2]] ≈ R * tensor[:, :, iki] * R'
+    @test reconstructed[:, :, images[3]] ≈ -tensor[:, :, iki]
+    @test reconstructed[:, :, images[4]] ≈ -R * tensor[:, :, iki] * R'
 
-    @test_throws DimensionMismatch Wannier._unfold_result(rand(3, 2), law, ibz, lattice)
-    @test_throws DimensionMismatch Wannier._unfold_result(rand(2, n_kpoints(ibz)), law, ibz, lattice)
+    @test_throws DimensionMismatch Wannier._reconstruct_result(rand(3, 2), law, ibz, lattice)
+    @test_throws DimensionMismatch Wannier._reconstruct_result(rand(2, n_kpoints(ibz)), law, ibz, lattice)
 end

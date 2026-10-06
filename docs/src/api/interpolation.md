@@ -32,7 +32,7 @@ evaluation:
 | Construct from Wannier90 R-space data | `read_w90_hr`, `read_w90_tb`, or `read_w90_tb_chk_spn` |
 | Evaluate one or several observables | `interpolate(tb, observable_or_tuple, kpoints)` |
 | Retain labeled path metadata | `band_structure(tb, kpath)` |
-| Evaluate a uniform mesh through its irreducible kpoints | `interpolate(tb, observable_or_tuple, IrreducibleKpoints(tb, kgrid))` |
+| Reconstruct a uniform mesh from its irreducible kpoints | `interpolate(tb, observable_or_tuple, IrreducibleKpoints(tb, kgrid))` |
 | Compute a Fermi energy | `compute_fermi_energy(tb, n_electrons, kBT, smearing, grid_size)` |
 | Compute a density of states | `density_of_states(tb, energies, kBT, smearing, kgrid)` |
 
@@ -176,10 +176,10 @@ Brillouin-zone sums run over it unchanged, at the cost of the irreducible
 points only. `ibz.weights` are the orbit sizes over the mesh size, for sums
 of invariant quantities that never need the full mesh;
 [`density_of_states`](@ref) uses them. For an unsymmetrized model the
-unfolded result differs from the direct one by the covariance residual of
+reconstructed result differs from the direct one by the covariance residual of
 its interpolant, which makes the comparison a covariance test. A projected
-`SpinExpectation(direction)` is not covariant and is rejected; unfold the
-three-component `SpinExpectation()` and project afterwards.
+`SpinExpectation(direction)` is not covariant and is rejected; reconstruct
+the three-component `SpinExpectation()` and project afterwards.
 
 ```@docs
 IrreducibleKpoints
@@ -399,7 +399,7 @@ Pages = [
     "interpolation/observables/orbital_magnetization.jl",
     "interpolation/workflows/band_structure.jl",
     "interpolation/workflows/frozen_residual.jl",
-    "interpolation/unfold.jl",
+    "interpolation/reconstruction.jl",
 ]
 ```
 
@@ -414,7 +414,7 @@ Pages = ["interpolation/fermi_energy.jl"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages = ["tightbinding/Rspace_scheme.jl", "tightbinding/symmetry_closure.jl", "interpolation/unfold.jl"]
+Pages = ["tightbinding/Rspace_scheme.jl", "tightbinding/symmetry_closure.jl", "interpolation/reconstruction.jl"]
 Public = false
 ```
 

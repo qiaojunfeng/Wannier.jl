@@ -1,5 +1,6 @@
 # Interpolation on the irreducible kpoints of a uniform mesh and symmetry
-# unfolding of the results to the full mesh. A symmetrized TightBindingModel
+# reconstruction of the full mesh from the results, the counterpart of
+# `reconstruct_gauges` for interpolated observables. A symmetrized TightBindingModel
 # is covariant at every k (SM Eq. (Oscov)), so an observable at g·k follows
 # from the one at k by the transformation law of the observable alone: band
 # energies are invariant, a vector rotates by the Cartesian matrix R of the
@@ -37,18 +38,18 @@ function _result_law(observable::SpinExpectation)
         ArgumentError(
             "a projected spin expectation is not covariant; request " *
                 "SpinExpectation() on the irreducible kpoints and project the " *
-                "unfolded vector instead",
+                "reconstructed vector instead",
         ),
     )
     return AxialVector(time_reversal = Odd())
 end
 
 """
-Unfold one result array from the irreducible kpoints (last axis, length
-`n_kpoints(ibz)`) to the full mesh of `ibz` under the transformation `law`.
+Reconstruct one result array on the full mesh of `ibz` from the irreducible kpoints (last axis, length
+`n_kpoints(ibz)`) under the transformation `law`.
 `lattice` is the direct lattice, whose columns are the lattice vectors.
 """
-function _unfold_result(
+function _reconstruct_result(
         values::AbstractArray,
         law::OperatorLaw,
         ibz::IrreducibleKpoints,
@@ -69,8 +70,8 @@ function _unfold_result(
     number_inner = prod(inner; init = 1)
     source = reshape(values, number_components, number_inner, :)
     number_kpoints = length(ibz.fbz2ibz)
-    unfolded = similar(values, shape..., inner..., number_kpoints)
-    destination = reshape(unfolded, number_components, number_inner, number_kpoints)
+    reconstructed = similar(values, shape..., inner..., number_kpoints)
+    destination = reshape(reconstructed, number_components, number_inner, number_kpoints)
 
     parity = _time_reversal_sign(law.time_reversal)
     representations = map(ibz.symops) do symop
@@ -84,7 +85,7 @@ function _unfold_result(
             view(source, :, :, iki),
         )
     end
-    return unfolded
+    return reconstructed
 end
 
 """
@@ -92,7 +93,7 @@ end
     interpolate(tb, observables, ibz::IrreducibleKpoints)
 
 Evaluate the observables on the irreducible kpoints of the mesh only and
-unfold the results to the full mesh, in [`get_kpoints`](@ref) order of
+reconstruct the full mesh from them, in [`get_kpoints`](@ref) order of
 `ibz.kgrid`. The result has the layout of a direct evaluation on the full
 mesh. Exact for a symmetrized [`TightBindingModel`](@ref), where it saves a
 factor of up to the number of symmetry operations; for an unsymmetrized
@@ -115,8 +116,8 @@ function interpolate(
     laws = map(_result_law, observables)
     result = interpolate(tb, observables, ibz.kpoints)
     lattice = real_lattice(tb)
-    unfolded = map(values(result), laws) do values, law
-        _unfold_result(values, law, ibz, lattice)
+    reconstructed = map(values(result), laws) do values, law
+        _reconstruct_result(values, law, ibz, lattice)
     end
-    return NamedTuple{keys(result)}(unfolded)
+    return NamedTuple{keys(result)}(reconstructed)
 end
