@@ -109,7 +109,8 @@ TightBindingModel(km::KaneMele) = TightBindingModel(
 # ---------------------------------------------------------------------------
 # Symmetry operations: (W, u) pairs, u the SU(2) lift (exp(−iθσ_z/2) for
 # rotations, −i n·σ for a mirror with in-plane normal n); closure by products.
-# This sign choice differs from QE's find_u for C6^±1; `orbital_reps` follows
+# This sign choice differs from QE's find_u (which takes cos(θ/2) ≥ 0, θ in
+# [0°, 360°)) for C3⁻¹ = C6⁴ and C6⁻¹ = C6⁵, here −find_u; `orbital_reps` follows
 # `u`, so D and the little-group matrices share its factor system.
 # ---------------------------------------------------------------------------
 function km_pointgroup(group::Symbol)
