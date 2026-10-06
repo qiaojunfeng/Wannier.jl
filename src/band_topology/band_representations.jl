@@ -75,11 +75,12 @@ end
 
 function Base.show(io::IO, ::MIME"text/plain", s::StandardSetting)
     println(io, "StandardSetting: space group ", s.spacegroup_number, " (", s.international_symbol, ")")
+    CrystalBase.show_lattice(io, s.lattice; indent = "  ")
     println(io, "  x_std = P x + p with")
     for i in 1:3
         @printf(io, "    P[%d,:] = %8.4f %8.4f %8.4f    p[%d] = %8.4f\n", i, s.transformation[i, :]..., i, s.origin_shift[i])
     end
-    print(io, "  atoms:")
+    print(io, "  atoms (fractional):")
     for (label, x, w) in zip(s.atom_labels, s.atom_positions, s.atom_wyckoff)
         @printf(io, "\n    %-4s %8.5f %8.5f %8.5f  %s", label, x..., w)
     end

@@ -29,6 +29,9 @@ end
     @test all(x -> any(y -> all(abs.(x - y - round.(x - y)) .< 1.0e-8), orbit_8a), xs)
     shown = sprint(show, MIME"text/plain"(), setting)
     @test occursin("space group 227 (Fd-3m)", shown) && occursin("8a", shown)
+    # the user's cell, printed as by `Crystal`
+    @test occursin(sprint(io -> CrystalBase.show_lattice(io, setting.lattice; indent = "  ")), shown)
+    @test occursin("atoms (fractional):", shown)
 
     # the setting does not depend on where the user puts the origin
     for t in ([0.5, 0.5, 0.5], [0.125, 0.3, -0.2], [0.25, 0.25, 0.25])
