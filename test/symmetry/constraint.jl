@@ -16,8 +16,8 @@
 
     @test sc.wannier_symmetry isa WannierSymmetry
     @test sc.wannier_symmetry.centers == centers
-    @test sc.wannier_symmetry.symops == isym.symops
-    @test sc.wannier_symmetry.spinors == isym.spinors == false
+    @test symmetry_operations(sc) == isym.symops
+    @test isspinor(sc) == isym.spinors == false
 
     # sizes are read off the tables
     @test Wannier.n_kpoints(sc) == length(isym.kpoints_ibz)
@@ -241,7 +241,7 @@ end
     using Wannier.AnalyticModels
     using LinearAlgebra, Random
 
-    ig_trev(sc) = findfirst(op -> op.time_reversal && op.W == I, sc.wannier_symmetry.symops)
+    ig_trev(sc) = findfirst(op -> op.time_reversal && op.W == I, symmetry_operations(sc))
     blockmin(O, D) = minimum(minimum(svdvals(O[r, c])) for (r, c) in Wannier._orbital_blocks(D))
     solve_sawf(sm) = reconstruct_gauges(
         solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)).solution,

@@ -480,17 +480,12 @@ end
     using Wannier, Crystalline, Spglib
     function decompositions(λ_v, target, group)
         kane_mele = KaneMele(; sublattice_potential = λ_v)
-        data = tight_binding_symmetry_data(kane_mele, 6; target, group)
-        sm = SymmetricModel(TightBindingModel(kane_mele), data)
-        model = Wannier.Model(sm)
-        sc = sm.constraint
-        isym = data.isym
-        c = model.crystal
+        sm = SymmetricModel(kane_mele, 6; target, group)
+        c = sm.crystal
         labels = iszero(λ_v) ? fill("X", 2) : c.atom_labels
         # the constraint group, not the crystal's, fixes the setting
-        setting = standard_setting(c.lattice, c.atom_positions, labels; symops = isym.symops)
-        eig = reduce(hcat, [model.eigenvalues[:, sc.kpoint_stars.ibz2fbz[i]] for i in 1:Wannier.n_kpoints(sc)])
-        irreps = bloch_irreps(isym, eig, setting)
+        setting = standard_setting(c.lattice, c.atom_positions, labels; symops = symmetry_operations(sm))
+        irreps = bloch_irreps(sm, setting)
         # a 2D model: the kz = π maximal kpoints are not on the N×N×1 mesh
         combinations = @test_logs (:warn,) decompose_band_representation(irreps; allow_missing_kpoints = true)
         return setting.spacegroup_number, [string(c) for c in combinations]

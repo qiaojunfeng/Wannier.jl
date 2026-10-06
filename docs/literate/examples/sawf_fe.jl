@@ -62,8 +62,8 @@ sm = read_w90_ibz(prefix)
 # the tight-binding models below
 model = Wannier.Model(sm)
 (
-    n_kpoints(model), n_kpoints(sm), length(sm.constraint.wannier_symmetry.symops),
-    count(op -> op.time_reversal, sm.constraint.wannier_symmetry.symops),
+    n_kpoints(model), n_kpoints(sm), length(symmetry_operations(sm)),
+    count(op -> op.time_reversal, symmetry_operations(sm)),
 )
 
 #
@@ -184,7 +184,7 @@ function covariance_residuals(tb, kpoints)
     source = interpolate(tb, observable, kpoints).berry_curvature
     absolute = Float64[]
     scale = Float64[]
-    for op in sm.constraint.wannier_symmetry.symops
+    for op in symmetry_operations(sm)
         target = interpolate(tb, observable, [Wannier.rotate_kpoint(k, op) for k in kpoints]).berry_curvature
         R = cartesian_rotation(op)
         parity = op.time_reversal ? -1.0 : 1.0
@@ -230,7 +230,7 @@ uv = [((i + 0.5) / N, (j + 0.5) / N) for j in 0:(N - 1) for i in 0:(N - 1)]
 slice_kpoints = [u * first_vector + v * second_vector for (u, v) in uv]
 slice_reference = read_table(joinpath(reference_dir, "berry_slice.csv"))
 berry_summary = TOML.parsefile(joinpath(reference_dir, "berry_summary.toml"))
-worst = sm.constraint.wannier_symmetry.symops[berry_summary["slice_operation_index"]]
+worst = symmetry_operations(sm)[berry_summary["slice_operation_index"]]
 worst.comment
 
 #

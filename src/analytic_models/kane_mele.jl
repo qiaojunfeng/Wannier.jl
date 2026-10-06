@@ -194,25 +194,25 @@ function km_center_trial(k)
     return T ./ sqrt(length(KM_CENTER_CORNERS))
 end
 
-function km_target(km::KaneMele, symops, target::Symbol)
-    target == :A && return (target = 1:2, projections = 1:2)
-    target == :B && return (target = 3:4, projections = 3:4)
+function km_target(km::KaneMele, basis, target::Symbol)
+    target == :A && return (target = WannierSymmetry(basis, 1:2), projections = 1:2)
+    target == :B && return (target = WannierSymmetry(basis, 3:4), projections = 3:4)
     center = Vec3(0.0, 0.0, 0.0)
     target == :center && return (
-        target = km_symmetry(km, symops, [km_orbital(center, spin; l = 0) for spin in (1, -1)]),
+        target = km_symmetry(km, symmetry_operations(basis), [km_orbital(center, spin; l = 0) for spin in (1, -1)]),
         projections = km_center_trial,
     )
     throw(ArgumentError("target must be :A, :B or :center, got $target"))
 end
 
 """
-    tight_binding_symmetry_data(km::KaneMele, N; target = :A, group = :auto, time_reversal = true)
+    SymmetricModel(km::KaneMele, N; target = :A, group = :auto, time_reversal = true)
 
-Symmetry data of the [`KaneMele`](@ref) model on an `N × N × 1` mesh, the
-input of [`SymmetricModel(::KaneMele, ::Integer)`](@ref) generated
-analytically from the Bloch coefficients: stencil, IBZ overlaps and
-projections, and the `.isym`-style little-group and orbital representations
-(`data.isym`).
+Symmetry-reduced in-memory dataset of the [`KaneMele`](@ref) model on an
+`N × N × 1` mesh, generated analytically from the Bloch coefficients: the
+[`SymmetricModel`](@ref) of its [`TightBindingModel`](@ref) for the two
+lowest bands. `Model(sm)` reconstructs the full-mesh model and
+`sm.constraint` is its [`SymmetryConstraint`](@ref).
 
 - `target`: `:A` or `:B`, a Kramers pair of ``p_z`` orbitals on that
   sublattice (Wyckoff `1a`/`1b` of `p3m1`), or `:center`, a Kramers pair at
@@ -220,27 +220,6 @@ projections, and the `.isym`-style little-group and orbital representations
 - `group`: the constraint group, `:p3m1`, `:p6mm`, `:pm`, `:p1`, or `:auto`
   (`:p6mm` for `sublattice_potential = 0`, else `:p3m1`);
   `time_reversal = false` drops Θ.
-"""
-function tight_binding_symmetry_data(
-        km::KaneMele, N::Integer;
-        target::Symbol = :A, group::Symbol = :auto, time_reversal::Bool = true,
-    )
-    group == :auto && (group = iszero(km.sublattice_potential) ? :p6mm : :p3m1)
-    target in (:A, :B) && group == :p6mm &&
-        throw(ArgumentError("target $target is a single site only without C6; use group = :p3m1, :pm, :p1, or target = :center"))
-    symops = km_symops(group; time_reversal)
-    return kane_mele_symmetry_data(km, N, symops, target)
-end
-
-"""
-    SymmetricModel(km::KaneMele, N; target = :A, group = :auto, time_reversal = true)
-
-Symmetry-reduced in-memory dataset of the [`KaneMele`](@ref) model on an
-`N × N × 1` mesh: the [`SymmetricModel`](@ref) of its
-[`TightBindingModel`](@ref) and of
-[`tight_binding_symmetry_data(::KaneMele, ::Integer)`](@ref), which documents
-the keywords. `Model(sm)` reconstructs the full-mesh model and
-`sm.constraint` is its [`SymmetryConstraint`](@ref).
 
 # Spread landscape of the ``\\mathbb{Z}_2`` phase
 
@@ -273,15 +252,15 @@ constraint), spreads in Å², minimized to a gradient norm below ``10^{-9}``:
   diagonal overlap (see [`OptimLBFGS`](@ref) and [`ParallelTransport`](@ref)).
   Random unitary starts mostly stop on a vanishing diagonal overlap as well.
 """
-SymmetricModel(km::KaneMele, N::Integer; kwargs...) =
-    SymmetricModel(TightBindingModel(km), tight_binding_symmetry_data(km, N; kwargs...))
-
-function kane_mele_symmetry_data(km::KaneMele, N::Integer, symops, target::Symbol)
-    tb = TightBindingModel(km)
-    tgt = km_target(km, symops, target)
-    return tight_binding_symmetry_data(
-        tb, km_basis_symmetry(km, symops), [N, N, 1];
-        bands = 1:2, target = tgt.target, projections = tgt.projections,
-        header = "Kane-Mele, $(length(symops)) operations, N = $N",
+function SymmetricModel(
+        km::KaneMele, N::Integer;
+        target::Symbol = :A, group::Symbol = :auto, time_reversal::Bool = true,
+    )
+    group == :auto && (group = iszero(km.sublattice_potential) ? :p6mm : :p3m1)
+    target in (:A, :B) && group == :p6mm &&
+        throw(ArgumentError("target $target is a single site only without C6; use group = :p3m1, :pm, :p1, or target = :center"))
+    basis = km_basis_symmetry(km, km_symops(group; time_reversal))
+    return SymmetricModel(
+        TightBindingModel(km), basis, [N, N, 1]; bands = 1:2, km_target(km, basis, target)...,
     )
 end

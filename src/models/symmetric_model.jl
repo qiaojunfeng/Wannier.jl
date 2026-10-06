@@ -184,6 +184,8 @@ n_kpoints_fbz(sm::SymmetricModel) = n_kpoints_fbz(sm.constraint)
 n_bvectors(sm::SymmetricModel) = n_bvectors(sm.constraint)
 n_bands(sm::SymmetricModel) = n_bands(sm.constraint)
 n_wannier(sm::SymmetricModel) = n_wannier(sm.constraint)
+symmetry_operations(sm::SymmetricModel) = symmetry_operations(sm.constraint)
+isspinor(sm::SymmetricModel) = isspinor(sm.constraint)
 kpoints(sm::SymmetricModel) = kpoints(sm.constraint)
 kgrid(sm::SymmetricModel) = kgrid(sm.constraint.neighbor_stars.kstencil)
 bvectors(sm::SymmetricModel; fractional::Bool = false) =
@@ -260,7 +262,7 @@ representation of its Wannier functions.
 """
 function _isym(sc::SymmetryConstraint)
     (; symops, spinors, orbital_reps) = sc.wannier_symmetry
-    kpts = sc.kpoint_stars.kpoints_ibz
+    kpts = kpoints(sc)
     reps = [
         WannierIO.LittleGroupRep(iki, ig, Matrix{ComplexF64}(d))
             for iki in eachindex(kpts)

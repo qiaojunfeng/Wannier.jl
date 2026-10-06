@@ -22,7 +22,7 @@ end
         i = findfirst(==(mesh), feasibility.mesh)
         sm = build(mesh)
         @test n_bands(sm) == 18 && n_wannier(sm) == 18
-        symops = sm.constraint.wannier_symmetry.symops
+        symops = symmetry_operations(sm)
         @test length(symops) == Int(feasibility.n_symops[i]) && count(op -> op.time_reversal, symops) == Int(feasibility.n_antiunitary[i])
         @test n_kpoints(sm) == Int(feasibility.nk_ibz[i])
         report = wannier_feasibility(sm)

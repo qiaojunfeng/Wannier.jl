@@ -260,6 +260,8 @@ n_kpoints_fbz(sc::SymmetryConstraint) = length(sc.kpoint_stars.kpoints_fbz)
 n_bvectors(sc::SymmetryConstraint) = n_bvectors(sc.neighbor_stars.kstencil)
 n_bands(sc::SymmetryConstraint) = length(first(sc.projector.covariant_bands))
 n_wannier(sc::SymmetryConstraint) = n_wannier(sc.wannier_symmetry)
+symmetry_operations(sc::SymmetryConstraint) = symmetry_operations(sc.wannier_symmetry)
+isspinor(sc::SymmetryConstraint) = isspinor(sc.wannier_symmetry)
 kpoints(sc::SymmetryConstraint) = sc.kpoint_stars.kpoints_ibz
 
 # The components have only a one-line form, which the REPL also uses as their

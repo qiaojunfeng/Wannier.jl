@@ -33,12 +33,10 @@
         )
         r = row(λ_v, target, group, N)
         kane_mele = KaneMele(; sublattice_potential = λ_v)
-        data = tight_binding_symmetry_data(kane_mele, N; target, group)
-        sm = SymmetricModel(TightBindingModel(kane_mele), data)
+        sm = SymmetricModel(kane_mele, N; target, group)
         model = Wannier.Model(sm)
         sc = sm.constraint
-        isym = data.isym
-        @test n_kpoints(sm) == Int(table.nk_ibz[r]) && length(isym.symops) == Int(table.n_symops[r])
+        @test n_kpoints(sm) == Int(table.nk_ibz[r]) && length(symmetry_operations(sm)) == Int(table.n_symops[r])
         report = wannier_feasibility(sm)
         @test isfeasible(report) == expect_feasible == (table.feasible[r] == true || table.feasible[r] == "true")
         bad = unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)]))

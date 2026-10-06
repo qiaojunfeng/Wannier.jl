@@ -11,7 +11,7 @@ using DocStringExtensions
 using WannierIO: SymOp, SpinorHydrogenOrbital
 using CrystalBase: Crystal, Vec3, Mat3
 using ..Wannier
-import ..Wannier: TightBindingModel, SymmetricModel, tight_binding_symmetry_data
+import ..Wannier: TightBindingModel, SymmetricModel
 
 include("kane_mele.jl")
 

@@ -11,20 +11,19 @@
     tb = TightBindingModel(km)
     symops = Wannier.AnalyticModels.km_symops(:p3m1)
     basis = Wannier.AnalyticModels.km_basis_symmetry(km, symops)
-    data = Wannier.AnalyticModels.kane_mele_symmetry_data(km, 6, symops, :B)
-    sm = SymmetricModel(tb, data)
-    model, sc, isym = Wannier.Model(sm), sm.constraint, data.isym
+    sm = SymmetricModel(km, 6; target = :B, group = :p3m1)
+    model, sc = Wannier.Model(sm), sm.constraint
+    states = Wannier._tb_unfolded_states(tb, basis, Wannier.get_kpoints([6, 6, 1]), 1:2)
 
-    @test isym.spinors
-    @test sc.wannier_symmetry.spinors
-    @test length(isym.symops) == 12
+    @test isspinor(sm) && isspinor(sc)
+    @test symmetry_operations(sm) == symops
     @test Wannier.n_kpoints(sc) == 7
     @test Wannier.n_kpoints_fbz(sc) == 36
     @test Wannier.n_bands(model) == 2 && Wannier.n_wannier(model) == 2
 
     # the basis symmetry is a symmetry of the Bloch Hamiltonian:
     # S(g,k) K_g[H(k)] S(g,k)† = H(gk)
-    for k in data.kpts[1:5], (ig, op) in enumerate(symops)
+    for k in states.kpts[1:5], (ig, op) in enumerate(symops)
         kf = Wannier.rotate_kpoint(k, op)
         S = Wannier._tb_symmetry_operator(basis, ig, kf)
         Hk = bloch_hamiltonians(tb, [k])[:, :, 1]
@@ -34,14 +33,15 @@
     end
 
     # the onsite projection is exactly covariant
-    @test Wannier.covariance_residual(data.A_ibz, sc) < 1.0e-12
+    A_ibz = Wannier._tb_ibz_projections(tb, 3:4, states)
+    @test Wannier.covariance_residual(A_ibz, sc) < 1.0e-12
 
     # exact reconstruction identity: overlaps computed directly from the
     # symmetry-unfolded eigenvectors equal the table-driven reconstruction
     bvecs = Wannier.bvectors(model.kneighbors; fractional = true)
-    for (ik, k) in enumerate(data.kpts), (ib, b) in enumerate(bvecs)
-        ikpb = findfirst(Wannier.isequivalent(k + b), data.kpts)
-        Mdirect = data.Csym[ik]' * Wannier._tb_shift_matrix(tb, :centers, k, b) * data.Csym[ikpb]
+    for (ik, k) in enumerate(states.kpts), (ib, b) in enumerate(bvecs)
+        ikpb = findfirst(Wannier.isequivalent(k + b), states.kpts)
+        Mdirect = states.Csym[ik]' * Wannier._tb_shift_matrix(tb, :centers, k, b) * states.Csym[ikpb]
         @test norm(Mdirect - model.overlaps[:, :, ib, ik]) < 1.0e-10
     end
 
@@ -73,11 +73,9 @@ end
     # trivial phase (ξ_A = +1: B-like occupied bands): B feasible everywhere,
     # A infeasible exactly at K
     kane_mele = KaneMele(; sublattice_potential = 0.5)
-    data = tight_binding_symmetry_data(kane_mele, 6; target = :B)
-    sm = SymmetricModel(TightBindingModel(kane_mele), data)
+    sm = SymmetricModel(kane_mele, 6; target = :B)
     model = Wannier.Model(sm)
     sc = sm.constraint
-    isym = data.isym
     @test all(verdict(Wannier.wannier_feasibility(sm)))
     U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 500, g_tol = 1.0e-8, show_every = 0)
     U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
@@ -86,37 +84,31 @@ end
     @test 0 < Ω < 1
 
     kane_mele = KaneMele(; sublattice_potential = 0.5)
-    data = tight_binding_symmetry_data(kane_mele, 6; target = :A)
-    sm = SymmetricModel(TightBindingModel(kane_mele), data)
+    sm = SymmetricModel(kane_mele, 6; target = :A)
     model = Wannier.Model(sm)
     sc = sm.constraint
-    isym = data.isym
     v = verdict(Wannier.wannier_feasibility(sm))
-    @test all(v[i] == !isK(isym.kpoints_ibz[i]) for i in 1:Wannier.n_kpoints(sc))
+    @test all(v[i] == !isK(Wannier.kpoints(sm)[i]) for i in 1:Wannier.n_kpoints(sc))
 
     # topological phase: neither sublattice pair matches at K
     for target in (:A, :B)
         kane_mele = KaneMele(; sublattice_potential = 0.1)
-        data = tight_binding_symmetry_data(kane_mele, 6; target)
-        sm = SymmetricModel(TightBindingModel(kane_mele), data)
+        sm = SymmetricModel(kane_mele, 6; target)
         model = Wannier.Model(sm)
         sc = sm.constraint
-        isym = data.isym
         v = verdict(Wannier.wannier_feasibility(sm))
-        @test all(v[i] == !isK(isym.kpoints_ibz[i]) for i in 1:Wannier.n_kpoints(sc))
+        @test all(v[i] == !isK(Wannier.kpoints(sm)[i]) for i in 1:Wannier.n_kpoints(sc))
     end
 
     # λ_v = 0, p6mm × TR: hexagon-center Kramers pair infeasible at Γ, feasible at M
     kane_mele = KaneMele(; sublattice_potential = 0.0)
-    data = tight_binding_symmetry_data(kane_mele, 6; target = :center)
-    sm = SymmetricModel(TightBindingModel(kane_mele), data)
+    sm = SymmetricModel(kane_mele, 6; target = :center)
     model = Wannier.Model(sm)
     sc = sm.constraint
-    isym = data.isym
-    @test length(isym.symops) == 24
+    @test length(symmetry_operations(sm)) == 24
     v = verdict(Wannier.wannier_feasibility(sm))
-    @test all(v[i] == !isΓ(isym.kpoints_ibz[i]) for i in 1:Wannier.n_kpoints(sc))
-    @test any(isM(isym.kpoints_ibz[i]) && v[i] for i in 1:Wannier.n_kpoints(sc))
+    @test all(v[i] == !isΓ(Wannier.kpoints(sm)[i]) for i in 1:Wannier.n_kpoints(sc))
+    @test any(isM(Wannier.kpoints(sm)[i]) && v[i] for i in 1:Wannier.n_kpoints(sc))
     @test_throws ArgumentError SymmetricModel(KaneMele(; sublattice_potential = 0.0), 6; target = :A)
 end
 

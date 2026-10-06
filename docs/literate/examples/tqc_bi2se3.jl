@@ -44,7 +44,7 @@ Three meshes, ``4^3``, ``6^3`` and ``8^3``, each with the 18 occupied
 =#
 build(mesh) = read_w90_ibz(joinpath(root, "k$mesh", "Bi2Se3"))
 sm = build(6)
-symops = sm.constraint.wannier_symmetry.symops
+symops = symmetry_operations(sm)
 (n_bands(sm), n_wannier(sm), n_kpoints(sm), n_kpoints(sm), length(symops), count(op -> op.time_reversal, symops))
 
 #=

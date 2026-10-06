@@ -46,7 +46,6 @@ localization.
 TightBindingModel(::AbstractMatrix, ::AbstractVector, ::AbstractDict)
 bloch_hamiltonians
 Model(::TightBindingModel, ::AbstractVector{<:Integer})
-tight_binding_symmetry_data
 SymmetricModel(::TightBindingModel, ::WannierSymmetry, ::AbstractVector{<:Integer})
 ```
 
@@ -57,7 +56,7 @@ Modules = [Wannier]
 Pages   = ["tightbinding/hoppings.jl", "tightbinding/to_model.jl", "tightbinding/isym.jl"]
 Filter  = t -> !(t in (
     Wannier.TightBindingModel, Wannier.bloch_hamiltonians, Wannier.Model,
-    Wannier.tight_binding_symmetry_data, Wannier.SymmetricModel,
+    Wannier.SymmetricModel,
 ))
 ```
 
@@ -67,13 +66,12 @@ Filter  = t -> !(t in (
 AnalyticModels
 AnalyticModels.KaneMele
 SymmetricModel(::AnalyticModels.KaneMele, ::Integer)
-tight_binding_symmetry_data(::AnalyticModels.KaneMele, ::Integer)
 ```
 
 ```@autodocs
 Modules = [Wannier.AnalyticModels]
 Filter  = t -> !(t in (
     Wannier.AnalyticModels, Wannier.AnalyticModels.KaneMele,
-    Wannier.SymmetricModel, Wannier.tight_binding_symmetry_data,
+    Wannier.SymmetricModel,
 ))
 ```

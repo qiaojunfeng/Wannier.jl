@@ -76,7 +76,7 @@ end
     @test n_bands(model) == 80 && n_wannier(model) == 56
     @test n_kpoints(model) == summary["nk_fbz"] == 75
     @test n_kpoints(sm) == summary["nk_ibz"] == 12
-    @test length(sm.constraint.wannier_symmetry.symops) == summary["nsymmetry_operations"] == 32
+    @test length(symmetry_operations(sm)) == summary["nsymmetry_operations"] == 32
     frozen_counts = vec(sum(model.frozen_states; dims = 1))
     @test extrema(frozen_counts) == (summary["nfrozen_min"], summary["nfrozen_max"]) == (28, 40)
     @test model.frozen_states == (model.eigenvalues .<= summary["frozen_energy_max_eV"])

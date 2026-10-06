@@ -1,4 +1,4 @@
-export WannierSymmetry, symmetry_sectors, center_covariance_residual, centroid_covariance_residual
+export WannierSymmetry, symmetry_operations, isspinor, symmetry_sectors, center_covariance_residual, centroid_covariance_residual
 
 # Symmetry of the Wannier basis: the operations, the orbital representations
 # D(ĝ) and the orbital translations of the target centers, independent of any
@@ -155,7 +155,46 @@ end
 WannierSymmetry(isym, centers::AbstractVector; atol::Real = 1.0e-4) =
     WannierSymmetry(isym.symops, isym.orbital_reps, centers; isym.spinors, atol)
 
+"""
+    WannierSymmetry(symmetry::WannierSymmetry, orbitals)
+
+The Wannier symmetry of the subset `orbitals` (indices) of the orbitals of
+`symmetry`, which must be closed under every operation: the orbital
+representations restricted to them, and their centers.
+"""
+function WannierSymmetry(symmetry::WannierSymmetry, orbitals::AbstractVector{<:Integer})
+    for (op, rep) in zip(symmetry.symops, symmetry.orbital_reps), α in orbitals
+        rows = findall(!iszero, rep.D[:, α])
+        all(in(orbitals), rows) ||
+            throw(ArgumentError("orbitals $orbitals are not closed under $(op.comment)"))
+    end
+    return WannierSymmetry(
+        symmetry.symops, [OrbitalRep(rep.D[orbitals, orbitals]) for rep in symmetry.orbital_reps],
+        symmetry.centers[orbitals]; symmetry.spinors,
+    )
+end
+
 n_wannier(symmetry::WannierSymmetry) = length(symmetry.centers)
+
+"""
+    symmetry_operations(::WannierSymmetry)
+    symmetry_operations(::SymmetryConstraint)
+    symmetry_operations(::SymmetricModel)
+
+The symmetry operations ``\\hat{g} = \\{W|\\mathbf{v}\\}`` (`WannierIO.SymOp`), in
+operation order, of the Wannier symmetry.
+"""
+symmetry_operations(symmetry::WannierSymmetry) = symmetry.symops
+
+"""
+    isspinor(::WannierSymmetry)
+    isspinor(::SymmetryConstraint)
+    isspinor(::SymmetricModel)
+
+Whether the Wannier functions are spinors, so that the symmetry operations
+act through the double group.
+"""
+isspinor(symmetry::WannierSymmetry) = symmetry.spinors
 
 # `translations[ig]` indexed by the rows of D(ĝ_ig): the cell R_m of row m,
 # shared by every column n with D[m, n] ≠ 0, since ĝ maps one site onto one site.

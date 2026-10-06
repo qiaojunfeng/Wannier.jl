@@ -48,19 +48,17 @@ keys(reference)
 #=
 ## An in-memory symmetric dataset
 
-[`tight_binding_symmetry_data`](@ref) builds the symmetry data of an
-``N \times N`` mesh, with its `isym`-style representations; the
-[`SymmetricModel`](@ref) of the tight-binding model and those data carries the
-[`SymmetryConstraint`](@ref), and `Model(sm)` reconstructs the full-mesh
-[`Model`](@ref). Spreads are in units of the lattice constant squared.
+The [`SymmetricModel`](@ref) of an ``N \times N`` mesh is built in memory,
+with the little-group and orbital representations a DFT calculation would
+write to its `.isym` file; it carries the [`SymmetryConstraint`](@ref), and
+`Model(sm)` reconstructs the full-mesh [`Model`](@ref). Spreads are in units
+of the lattice constant squared.
 =#
 kane_mele = KaneMele(; sublattice_potential = 0.5)
-data = tight_binding_symmetry_data(kane_mele, 6; target = :B)
-sm = SymmetricModel(TightBindingModel(kane_mele), data)
+sm = SymmetricModel(kane_mele, 6; target = :B)
 model = Wannier.Model(sm)
 sc = sm.constraint
-isym = data.isym
-(n_kpoints(model), n_kpoints(sm), length(isym.symops), isym.header)
+(n_kpoints(model), n_kpoints(sm), length(symmetry_operations(sm)))
 
 #=
 The reconstruction identities hold to floating-point precision; see the
@@ -103,10 +101,8 @@ function row(λ_v, target, group, N)
     t = reference
     i = findfirst(j -> t.lambda_v[j] == λ_v && t.target[j] == string(target) && t.group[j] == string(group) && t.N[j] == N, eachindex(t.N))
     kane_mele = KaneMele(; sublattice_potential = λ_v)
-    data = tight_binding_symmetry_data(kane_mele, N; target, group)
-    sm = SymmetricModel(TightBindingModel(kane_mele), data)
+    sm = SymmetricModel(kane_mele, N; target, group)
     model = Wannier.Model(sm)
-    isym = data.isym
     report = wannier_feasibility(sm)
     bad = join(unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)])), ",")
     Ω_sawf = if !isfeasible(report)
@@ -213,12 +209,10 @@ targets are eigenvalue-detectable.
 import Crystalline, Spglib
 function band_representations(λ_v, target, group)
     kane_mele = KaneMele(; sublattice_potential = λ_v)
-    data = tight_binding_symmetry_data(kane_mele, 6; target, group)
-    sm = SymmetricModel(TightBindingModel(kane_mele), data)
-    isym = data.isym
+    sm = SymmetricModel(kane_mele, 6; target, group)
     c = sm.crystal
     labels = iszero(λ_v) ? fill("X", 2) : c.atom_labels
-    setting = standard_setting(c.lattice, c.atom_positions, labels; symops = isym.symops)
+    setting = standard_setting(c.lattice, c.atom_positions, labels; symops = symmetry_operations(sm))
     irreps = bloch_irreps(sm, setting)
     return setting, irreps, decompose_band_representation(irreps; allow_missing_kpoints = true)
 end

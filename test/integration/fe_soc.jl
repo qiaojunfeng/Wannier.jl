@@ -35,7 +35,7 @@ end
     using LinearAlgebra
     @test n_bands(model) == 40 && n_wannier(model) == 18
     @test n_kpoints(model) == 512 && n_kpoints(sm) == 59
-    symops = sm.constraint.wannier_symmetry.symops
+    symops = symmetry_operations(sm)
     @test length(symops) == 16 && count(op -> op.time_reversal, symops) == 8
     @test isfeasible(wannier_feasibility(sm))
     @test model.frozen_states == (model.eigenvalues .<= win["dis_froz_max"])
@@ -100,7 +100,7 @@ end
     rng = MersenneTwister(20260904)
     kpoints = [Wannier.vec3(rand(rng, 3) .- 0.5) for _ in 1:32]
     lattice = real_lattice(model)
-    symops = sm.constraint.wannier_symmetry.symops
+    symops = symmetry_operations(sm)
 
     function residuals(tb)
         source = interpolate(tb, observable, kpoints).berry_curvature
