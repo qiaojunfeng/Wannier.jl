@@ -1,4 +1,5 @@
-export KPathIrreps, CompatibilityViolation, KpointLocus, kpath_irreps, kpoint_label, kpoint_locus
+export KPathIrreps, CompatibilityViolation, CompatibilityRelations, KpointLocus
+export kpath_irreps, compatibility_relations, kpoint_label, kpoint_locus
 
 # -----------------------------------------------------------------------------
 # Irrep labels of interpolated bands along a k path, in BCS labels.
@@ -189,6 +190,99 @@ operations of `symmetry` are not the space group of `setting`.
 Requires `using Crystalline, Spglib` (package extension).
 """
 function kpath_irreps end
+
+"""
+    CompatibilityRelations
+
+The compatibility relations from the irreps of one kpoint locus to those of
+a line or plane through it, in the BCS labels of a standard setting,
+returned by [`compatibility_relations`](@ref).
+
+# Fields
+$(FIELDS)
+"""
+struct CompatibilityRelations
+    """the space-group number"""
+    spacegroup_number::Int
+
+    """whether the irreps are time-reversal coreps"""
+    time_reversal::Bool
+
+    """the label of the higher-symmetry locus, e.g. `"Γ"`"""
+    from::String
+
+    """the label of the line or plane through it, e.g. `"Σ"`"""
+    to::String
+
+    """the kpoint of `from` the relations are evaluated at, fractional in
+    the user's reciprocal basis (a generic point when `from` is itself a
+    line or plane)"""
+    kpoint::Vec3{Float64}
+
+    """the irreps of `from`"""
+    irreps::Vector{String}
+
+    """their dimensions"""
+    dimensions::Vector{Int}
+
+    """per irrep of `from`, the irreps of `to` it subduces onto, as
+    `label => multiplicity` pairs"""
+    subduced::Vector{Vector{Pair{String, Int}}}
+
+    """the irreps of `to`"""
+    irreps_to::Vector{String}
+
+    """their dimensions"""
+    dimensions_to::Vector{Int}
+end
+
+function Base.show(io::IO, r::CompatibilityRelations)
+    return print(
+        io, "CompatibilityRelations(", r.from, " → ", r.to, ": ",
+        join([string(a, " → ", _irrep_string(c)) for (a, c) in zip(r.irreps, r.subduced)], ", "), ")"
+    )
+end
+
+function Base.show(io::IO, ::MIME"text/plain", r::CompatibilityRelations)
+    print(
+        io, "CompatibilityRelations: ", r.from, " → ", r.to, ", space group ", r.spacegroup_number,
+        r.time_reversal ? ", time-reversal coreps" : ""
+    )
+    dims = Dict(zip(r.irreps_to, r.dimensions_to))
+    term(label, m, s) = (m == 1 ? "" : string(m)) * s
+    relations = [join([term(l, m, l) for (l, m) in c], " + ") for c in r.subduced]
+    degeneracies = [join([term(l, m, m == 1 ? string(dims[l]) : "×$(dims[l])") for (l, m) in c], " + ") for c in r.subduced]
+    width_a, width_c = maximum(length, r.irreps), maximum(length, relations)
+    for (a, d, c, g) in zip(r.irreps, r.dimensions, relations, degeneracies)
+        print(io, "\n  ", rpad(a, width_a), " → ", rpad(c, width_c), "   ", d, " → ", g)
+    end
+    return nothing
+end
+
+"""
+    compatibility_relations(setting, from, to; time_reversal = true) -> CompatibilityRelations
+
+The compatibility relations from the irreps of the kpoint locus `from` (a
+special point such as `"Γ"`, or a line) to those of the line or plane `to`
+through it, in the BCS labels of the standard setting `setting`
+([`standard_setting`](@ref)): which irreps of `to` each irrep of `from`
+subduces onto, e.g. Γ₅⁺ → Δ₃ + Δ₅ along Γ–X of diamond Si. These are the
+relations that [`kpath_irreps`](@ref) checks between path neighbors, and
+the labels are those of [`bloch_irreps`](@ref) and [`kpoint_locus`](@ref).
+
+The irreps of `to` are evaluated at the free parameters that reach the
+kpoint of `from`, so the relations hold also where the translation parts of
+non-symmorphic operations give the irreps of a line k-dependent phases.
+Greek labels can be typed as their names or BCS abbreviations (`"Gamma"` or
+`"GM"`, `"DT"`, `"LD"`, `"SM"`). Spinless: `time_reversal = true` gives the
+corep labels.
+
+Throws an `ArgumentError` for an unknown label, or when `to` does not pass
+through `from`; the message lists the loci that do.
+
+Requires `using Crystalline, Spglib` (package extension).
+"""
+function compatibility_relations end
 
 """
     KpointLocus

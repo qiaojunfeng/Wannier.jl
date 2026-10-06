@@ -48,7 +48,7 @@ function __init__()
         band_representation_functions = [
             standard_setting, wyckoff_position, bloch_irreps, induced_irreps, decompose_band_representation,
             classify_band_topology, site_irreps, decompose_site_orbitals, suggest_projections, projection_options, kpath_irreps,
-            kpoint_label, kpoint_locus,
+            compatibility_relations, kpoint_label, kpoint_locus,
         ]
         if exc.f in band_representation_functions
             if isempty(methods(exc.f))

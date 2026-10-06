@@ -330,10 +330,13 @@ for (name, dft_multiplets) in zip(bands.klabels, bands.multiplets)
 end
 
 # Along the lines, the labels obey the compatibility relations with their
-# endpoints, e.g. ``\Gamma_5^+ \to \Delta_3 + \Delta_5`` and
-# ``L_3^- \to \Lambda_3``; a [`CompatibilityViolation`](@ref) would flag a
-# broken symmetry, a degeneracy tolerance that splits multiplets, or bands
-# crossing between two sparse path points.
+# endpoints, which [`compatibility_relations`](@ref) lists, e.g.
+# ``\Gamma_5^+ \to \Delta_3 + \Delta_5`` along Γ–X:
+compatibility_relations(setting, "Γ", "Δ")
+
+# and ``L_3^- \to \Lambda_3`` along L–Γ. A [`CompatibilityViolation`](@ref)
+# would flag a broken symmetry, a degeneracy tolerance that splits multiplets,
+# or bands crossing between two sparse path points.
 kpath_labels.violations
 
 # The labels at the special kpoints can be drawn on the band structure with

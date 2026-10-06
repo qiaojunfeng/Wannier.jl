@@ -150,6 +150,22 @@ function _match_kpoint_locus(loci, rotations, P, k, order, time_reversal; atol =
     return nothing
 end
 
+"""
+The labeling data of the kpoint `k` (user basis): its unitary little group
+among the operations `unitary` of `symops`, its locus and the physical
+characters of the irreps of the locus there; `nothing` if no locus of that
+order contains the star of `k`.
+"""
+function _path_point(loci, rotations, symops, unitary, P, p, k, time_reversal)
+    hs = [i for i in unitary if _isint(symops[i].Wk * k - k)]
+    found = _match_kpoint_locus(loci, rotations, P, k, length(hs), time_reversal)
+    isnothing(found) && return nothing
+    locus, g, αβγ, via_tr, M = found
+    ops = [(M3(symops[i].W), V3(symops[i].v)) for i in hs]
+    bcs = _bcs_characters(locus.lgirs, g, P, p, ops, αβγ)
+    return _PathPoint(hs, locus, g, αβγ, via_tr, M, via_tr ? bcs : conj.(bcs))
+end
+
 # one operation `g` of `sg` per rotation, with `Wk = W⁻ᵀ` acting on kpoints
 # (standard setting), as `_match_kpoint_locus` takes them
 function _kspace_rotations(sg)
@@ -350,18 +366,12 @@ function _label_kpoints(
     residuals = Float64[]
     unlabeled = 0
     for (ik, k) in enumerate(kpts)
-        hs = [i for i in unitary if _isint(symops[i].Wk * k - k)]
-        found = _match_kpoint_locus(loci, rotations, P, V3(k), length(hs), time_reversal)
+        found = _path_point(loci, rotations, symops, unitary, P, p, V3(k), time_reversal)
         isnothing(found) && error(
-            "kpoint $ik ($k) with a little group of order $(length(hs)) is on no kpoint locus of " *
-                "space group $(setting.spacegroup_number) in Crystalline's tables"
+            "kpoint $ik ($k) is on no kpoint locus of space group $(setting.spacegroup_number) in Crystalline's tables"
         )
-        locus, g, αβγ, via_tr, M = found
-        ops = [(M3(symops[i].W), V3(symops[i].v)) for i in hs]
-        bcs = _bcs_characters(locus.lgirs, g, P, p, ops, αβγ)
-        ref = via_tr ? bcs : conj.(bcs)
-        push!(points, _PathPoint(hs, locus, g, αβγ, via_tr, M, ref))
-
+        push!(points, found)
+        (; hs, locus, ref) = found
         H = Hk[:, :, ik]
         Dts = [_phase_dressed_rep(symmetry, i, k) for i in hs]
         push!(residuals, maximum(Dt -> norm(Dt * H - H * Dt), Dts))
@@ -453,4 +463,102 @@ function _compatibility_violations(labeled, kpts, breaks; atol_multiplicity)
         end
     end
     return violations
+end
+
+# -----------------------------------------------------------------------------
+# compatibility_relations
+
+# ASCII spellings of the Greek kpoint labels: the names and the two-letter
+# abbreviations of the BCS (GM, DT, LD, SM)
+const _ASCII_KLABELS = Dict(
+    "Gamma" => "Γ", "GM" => "Γ", "Delta" => "Δ", "DT" => "Δ", "Lambda" => "Λ", "LD" => "Λ",
+    "Sigma" => "Σ", "SM" => "Σ", "Omega" => "Ω",
+)
+
+# free parameters of a generic point on a locus, and the step off a point
+# onto a locus through it: small and incommensurate, so that no other
+# special point is hit
+const _GENERIC_αβγ = V3(0.0731, 0.0517, 0.0293)
+
+function _locus_by_label(loci, label::AbstractString, sgnum)
+    klabel = get(_ASCII_KLABELS, label, label)
+    i = findfirst(m -> m.klabel == klabel, loci)
+    isnothing(i) && throw(
+        ArgumentError("space group $sgnum has no kpoint locus $(repr(label)); it has $(join([m.klabel for m in loci], ", "))")
+    )
+    return loci[i]
+end
+
+"""
+A kpoint of the locus `to` next to the kpoint `pa` (user basis `ka`) whose
+little group is a proper subgroup of that of `pa`, i.e. a point of a line or
+plane of `to` through `ka`, labeled; `nothing` if `to` does not pass through
+`ka`.
+"""
+function _neighbor_on_locus(to, pa, ka, loci, rotations, symops, unitary, P, p, time_reversal)
+    to.order < pa.locus.order || return nothing
+    for via_tr in (time_reversal ? (false, true) : (false,)), (_, Wk) in rotations
+        M = (via_tr ? -1 : 1) * transpose(P) * Wk
+        B = M * to.F
+        Bp = M3(pinv(Matrix(B)))
+        for n in _RECIPROCAL_SHIFTS
+            r = ka - M * to.c - n
+            α = Bp * r
+            norm(B * α - r) < 1.0e-6 || continue
+            kb = V3(M * (to.c + to.F * (α + _GENERIC_αβγ)) + n)
+            pb = _path_point(loci, rotations, symops, unitary, P, p, kb, time_reversal)
+            !isnothing(pb) && pb.locus.klabel == to.klabel && issubset(pb.hs, pa.hs) && return pb, kb
+        end
+    end
+    return nothing
+end
+
+function Wannier.compatibility_relations(
+        setting::StandardSetting, from::AbstractString, to::AbstractString; time_reversal::Bool = true,
+    )
+    sgnum = setting.spacegroup_number
+    P, p = M3(setting.transformation), V3(setting.origin_shift)
+    sg = _spacegroup(sgnum)
+    symops = _symops(sg, P, p)
+    unitary = collect(eachindex(symops))
+    loci = _kpoint_loci(sgnum, time_reversal)
+    rotations = _kspace_rotations(sg)
+    a, b = _locus_by_label(loci, from, sgnum), _locus_by_label(loci, to, sgnum)
+    # the canonical kpoint of `from`, a generic one if it has free parameters
+    ka = V3(transpose(P) * (a.c + a.F * _GENERIC_αβγ))
+    pa = _path_point(loci, rotations, symops, unitary, P, p, ka, time_reversal)
+    (isnothing(pa) || pa.locus.klabel != a.klabel) && error("the canonical kpoint of $(a.klabel) is not labeled $(a.klabel)")
+    found = _neighbor_on_locus(b, pa, ka, loci, rotations, symops, unitary, P, p, time_reversal)
+    if isnothing(found)
+        through = [m.klabel for m in loci if !isnothing(_neighbor_on_locus(m, pa, ka, loci, rotations, symops, unitary, P, p, time_reversal))]
+        throw(
+            ArgumentError(
+                "the kpoint locus $(b.klabel) does not pass through $(a.klabel), or has no fewer symmetries; " *
+                    "the loci through $(a.klabel) are $(join(through, ", "))",
+            ),
+        )
+    end
+    pb, kb = found
+    # the irreps of `to` evaluated at the free parameters that reach ka, on its
+    # little group, which the little group of ka contains (`_compatibility_violations`)
+    B = pb.M * b.F
+    Δ = M3(pinv(Matrix(B))) * (ka - kb)
+    ops = [(M3(symops[i].W), V3(symops[i].v)) for i in pb.hs]
+    bcs = _bcs_characters(b.lgirs, pb.g, P, p, ops, pb.αβγ + Δ)
+    ref_b = pb.via_tr ? bcs : conj.(bcs)
+    columns = [findfirst(==(i), pa.hs) for i in pb.hs]
+    dimension(lgir, αβγ) = size(first(lgir(αβγ)), 1)
+    dimensions_to = [dimension(ir, pb.αβγ) for ir in b.lgirs]
+    subduced = map(enumerate(a.lgirs)) do (r, ir)
+        content, deviation = _kpath_multiplicities(ref_b, pa.ref[r, columns], b.lgirs)
+        deviation < 1.0e-6 || error("$(Crystalline.label(ir)) subduces onto $(b.klabel) with a non-integer multiplicity")
+        dims = Dict(zip(Crystalline.label.(b.lgirs), dimensions_to))
+        sum(m * dims[label] for (label, m) in content) == dimension(ir, pa.αβγ) ||
+            error("$(Crystalline.label(ir)) does not subduce onto $(b.klabel) dimension by dimension")
+        content
+    end
+    return Wannier.CompatibilityRelations(
+        sgnum, time_reversal, a.klabel, b.klabel, ka, collect(Crystalline.label.(a.lgirs)),
+        [dimension(ir, pa.αβγ) for ir in a.lgirs], subduced, collect(Crystalline.label.(b.lgirs)), dimensions_to,
+    )
 end

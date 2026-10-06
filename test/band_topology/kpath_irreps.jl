@@ -62,6 +62,66 @@ end
     @test [m.bands for m in v.multiplets[4]] == [2:2]
 end
 
+@testitem "compatibility_relations: Si labels along the path, bcc against Crystalline" setup = [KPathIrrepsSi] begin
+    using LinearAlgebra
+    rel = compatibility_relations(setting, "Γ", "Δ")
+    @test rel isa CompatibilityRelations
+    @test (rel.spacegroup_number, rel.from, rel.to, rel.time_reversal) == (227, "Γ", "Δ", true)
+    sub(r, label) = r.subduced[findfirst(==(label), r.irreps)]
+    @test sub(rel, "Γ₅⁺") == ["Δ₃" => 1, "Δ₅" => 1] && sub(rel, "Γ₁⁺") == ["Δ₁" => 1]
+    # non-symmorphic X: the Δ irreps carry k-dependent phases
+    @test sub(compatibility_relations(setting, "X", "Δ"), "X₃") == ["Δ₅" => 1]
+    @test compatibility_relations(setting, "GM", "DT").subduced == rel.subduced
+    shown = sprint(show, MIME"text/plain"(), rel)
+    @test occursin("Γ₅⁺ → Δ₃ + Δ₅", shown) && occursin("3 → 1 + 2", shown)
+    @test occursin("Γ₅⁺ → 3Ω₁", sprint(show, MIME"text/plain"(), compatibility_relations(setting, "Γ", "Ω")))
+    @test occursin("3 → 3×1", sprint(show, MIME"text/plain"(), compatibility_relations(setting, "Γ", "Ω")))
+    # from a line onto the general position
+    @test all(==(1), length.(compatibility_relations(setting, "Δ", "Ω").subduced))
+
+    # every special point of the path against its neighbors on the lines
+    r = kpath_irreps(tb, setting, kpath)
+    function content(ms)
+        c = Dict{String, Int}()
+        for m in ms, (l, k) in m.irreps
+            c[l] = get(c, l, 0) + k
+        end
+        return c
+    end
+    neighbors = [
+        (t, nb) for t in Wannier.ticks(kpath).indices for nb in (t - 1, t + 1)
+            if checkbounds(Bool, r.kpoints, nb) && r.n_free_parameters[nb] > r.n_free_parameters[t]
+    ]
+    @test length(neighbors) == 9   # Γ–X–W–L–Γ: K lies on Σ
+    for (t, nb) in neighbors
+        rel = compatibility_relations(setting, r.klabels[t], r.klabels[nb])
+        expected = Dict{String, Int}()
+        for (l, k) in content(r.multiplets[t]), (l2, k2) in sub(rel, l)
+            expected[l2] = get(expected, l2, 0) + k * k2
+        end
+        @test expected == content(r.multiplets[nb])
+    end
+
+    @test_throws ArgumentError compatibility_relations(setting, "Γ", "Q9")
+    # Λ (Γ–L) does not pass through X
+    err = try
+        compatibility_relations(setting, "X", "Λ")
+    catch e
+        e
+    end
+    @test err isa ArgumentError && occursin("the loci through X are", err.msg)
+
+    # bcc Im-3m is symmorphic: at Γ the subduction needs no phases
+    using Crystalline
+    bcc = standard_setting(3.51 / 2 * [-1 1 1; 1 -1 1; 1 1 -1], [[0.0, 0, 0]], ["Li"])
+    Γs, Σs = realify(lgirreps(229, Val(3))["Γ"]), realify(lgirreps(229, Val(3))["Σ"])
+    bccΓΣ = compatibility_relations(bcc, "Gamma", "SM")
+    @test bccΓΣ.irreps == Crystalline.label.(Γs) && bccΓΣ.irreps_to == Crystalline.label.(Σs)
+    @test [[get(Dict(c), l, 0) for l in bccΓΣ.irreps_to] for c in bccΓΣ.subduced] ==
+        [[subduction_count(Γi, Σj) for Σj in Σs] for Γi in Γs]
+    @test_throws ArgumentError compatibility_relations(bcc, "H", "Σ")
+end
+
 @testitem "kpath_irreps: models without a closed symmetry" setup = [KPathIrrepsSi] begin
     using LinearAlgebra, Random
     ws = sm.constraint.wannier_symmetry
