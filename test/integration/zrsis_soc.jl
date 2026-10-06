@@ -99,7 +99,7 @@ end
     tb_recon = TightBindingModel(model, U_recon)
     tb_raw = TightBindingModel(model, U_sawf)
     tb_sawf = TightBindingModel(sm, U_sawf_ibz; atol = 1.0e-6)
-    @test n_Rvectors(tb_sawf) > n_Rvectors(tb_raw)
+    @test n_Rvectors(tb_sawf) == n_Rvectors(tb_raw)   # a covariant minimum-distance support is already closed
 
     # frozen states survive: gauge, raw Fourier, closed Fourier (mesh_validation.csv)
     mesh_validation = read_table(joinpath(reference_dir, "mesh_validation.csv"))

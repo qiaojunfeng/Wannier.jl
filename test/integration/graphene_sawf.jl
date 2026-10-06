@@ -99,7 +99,7 @@ end
     tb_recon = TightBindingModel(reconstructed, gauges.reconstructed_mlwf)
     tb_raw = TightBindingModel(reconstructed, gauges.sawf)
     tb_sawf = TightBindingModel(sm, gauges.sawf_ibz; atol = 1.0e-6)
-    @test n_Rvectors(tb_sawf) > n_Rvectors(tb_raw)
+    @test n_Rvectors(tb_sawf) == n_Rvectors(tb_raw)   # a covariant minimum-distance support is already closed
     bands(tb) = interpolate(tb, BandEnergy(), points).band_energy
     gap(E) = E[5, iK] - E[4, iK]
 

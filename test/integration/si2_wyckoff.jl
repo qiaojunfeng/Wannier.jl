@@ -97,7 +97,7 @@ end
         for i in eachindex(decay.target)
             decay.target[i] == target || continue
             idx = findall(x -> decay.shell_min_A[i] <= x < decay.shell_max_A[i], R)
-            value = maximum(maximum(abs, view(H, :, :, j)) for j in idx)
+            value = isempty(idx) ? 0.0 : maximum(maximum(abs, view(H, :, :, j)) for j in idx)   # the farthest shell lies outside the closed support
             @test isapprox(value, decay.max_hopping_eV[i]; rtol = 1.0e-6)
             push!(values, value)
         end
