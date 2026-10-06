@@ -32,7 +32,9 @@ evaluation:
 | Construct from Wannier90 R-space data | `read_w90_hr`, `read_w90_tb`, or `read_w90_tb_chk_spn` |
 | Evaluate one or several observables | `interpolate(tb, observable_or_tuple, kpoints)` |
 | Retain labeled path metadata | `band_structure(tb, kpath)` |
+| Evaluate a uniform mesh through its irreducible kpoints | `interpolate(tb, observable_or_tuple, IrreducibleKpoints(tb, kgrid))` |
 | Compute a Fermi energy | `compute_fermi_energy(tb, n_electrons, kBT, smearing, grid_size)` |
+| Compute a density of states | `density_of_states(tb, energies, kBT, smearing, kgrid)` |
 
 Query points are length-three fractional reciprocal coordinates and need not
 belong to the source mesh. The currently supported result contracts are:
@@ -153,6 +155,35 @@ specific to the IBZ optimization.
 
 ```@docs
 Wannier.WannierSymmetry
+```
+
+### Uniform meshes through the irreducible kpoints
+
+A symmetrized model is covariant at every kpoint, so a quantity on a uniform
+mesh follows from its values on the irreducible kpoints of that mesh: band
+energies are copied, vectors and tensors rotate with the Cartesian matrix of
+the operation, and time-odd quantities change sign under an antiunitary one.
+[`IrreducibleKpoints`](@ref) reduces a Γ-centered mesh under the operations of
+`tb.symmetry`, and `interpolate` accepts it in place of a kpoint list:
+
+```julia
+ibz = IrreducibleKpoints(tb, [60, 60, 60])
+result = interpolate(tb, (BandEnergy(), BerryCurvature(fermi_energy)), ibz)
+```
+
+The result has the layout of a direct evaluation on `get_kpoints(kgrid)`, so
+Brillouin-zone sums run over it unchanged, at the cost of the irreducible
+points only. `ibz.weights` are the orbit sizes over the mesh size, for sums
+of invariant quantities that never need the full mesh;
+[`density_of_states`](@ref) uses them. For an unsymmetrized model the
+unfolded result differs from the direct one by the covariance residual of
+its interpolant, which makes the comparison a covariance test. A projected
+`SpinExpectation(direction)` is not covariant and is rejected; unfold the
+three-component `SpinExpectation()` and project afterwards.
+
+```@docs
+IrreducibleKpoints
+density_of_states
 ```
 
 ## Wannier90 R-space data
@@ -368,6 +399,7 @@ Pages = [
     "interpolation/observables/orbital_magnetization.jl",
     "interpolation/workflows/band_structure.jl",
     "interpolation/workflows/frozen_residual.jl",
+    "interpolation/unfold.jl",
 ]
 ```
 
@@ -382,7 +414,7 @@ Pages = ["interpolation/fermi_energy.jl"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages = ["tightbinding/Rspace_scheme.jl", "tightbinding/symmetry_closure.jl"]
+Pages = ["tightbinding/Rspace_scheme.jl", "tightbinding/symmetry_closure.jl", "interpolation/unfold.jl"]
 Public = false
 ```
 
