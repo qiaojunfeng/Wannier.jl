@@ -11,11 +11,10 @@ Transport and electron-phonon calculations need Wannier functions only for
 the bands near the gap, and their cost grows at least quadratically with the
 number of functions. For the cubic halide perovskite CsSnI₃ the obvious
 basis of the bands around the gap is I 5p (9 functions, valence) + Sn 5p
-(3, conduction); the EPW example of
-[S. Poncé](https://www.samuelponce.com/wannier) shows that 4 symmetry-adapted
-functions, Sn 5s + Sn 5p, reproduce the bands at the gap edges. This
-tutorial derives that basis instead of guessing it, with the
-band-representation tools of Wannier.jl on an *entangled* window:
+(3, conduction). Can fewer symmetry-adapted functions reproduce the bands
+at the gap edges, and which? This tutorial answers with the
+band-representation tools of Wannier.jl on an *entangled* window, instead
+of guessing orbitals and trying them:
 
 1. label the bands around the gap at the maximal kpoints,
 2. find every band representation that contains the bands inside a frozen
@@ -153,10 +152,10 @@ m_b``: the irreps of the multiplets inside the frozen window must be in the
 Wannier representation, which must fit in the outer window. By default it
 returns the combinations of the smallest dimension that has any.
 
-The EPW example freezes 3.0–5.6 eV: the top of the valence band around R
-and the bottom of the conduction bands. The smallest band representation
-that contains these states has four bands, and it is unique: ``A_{1g} +
-T_{1u}`` induced from the Sn site, i.e. Sn 5s + Sn 5p.
+Freeze 3.0–5.6 eV, the top of the valence band around R and the bottom of
+the conduction bands (the states a transport calculation needs). The
+smallest band representation that contains them has four bands, and it is
+unique: ``A_{1g} + T_{1u}`` induced from the Sn site, i.e. Sn 5s + Sn 5p.
 =#
 decompose_band_representation(bands; frozen = (3.0, 5.6))
 
@@ -333,17 +332,16 @@ Markdown.parse(
 
 #=
 The four Sn 5s 5p functions are large (6.4 Å² for s and 7.1 Å² for each p
-on ``12^3``, the EPW example's 6.65 and 7.02 Å², against 2–4 Å² for the
-I 5p functions of the other two bases): they describe antibonding Sn–I
-states that extend over the octahedron, and the coarse meshes under-sample
-them. Their interpolation error inside the frozen window falls by a factor
-40 from ``4^3`` to ``12^3``, where it is 9 meV rms (72 meV at worst, at
-the top of the window); the 12- and 13-function bases are converged to
-below 1 meV rms already on ``6^3``. On the ``12^3`` mesh the 4-function
-basis reproduces the gap edges with a third of the functions of the
-I 5p + Sn 5p basis: this is the EPW example's conclusion, now derived from
-the band representations and quantified, together with its price, the
-dense mesh.
+on ``12^3``, against 2–4 Å² for the I 5p functions of the other two bases):
+they describe antibonding Sn–I states that extend over the octahedron, and
+the coarse meshes under-sample them. Their interpolation error inside the
+frozen window falls by a factor 40 from ``4^3`` to ``12^3``, where it is
+9 meV rms (72 meV at worst, at the top of the window); the 12- and
+13-function bases are converged to below 1 meV rms already on ``6^3``. On
+the ``12^3`` mesh the 4-function basis reproduces the gap edges with a
+third of the functions of the I 5p + Sn 5p basis. The band representations
+single this basis out before any optimization; the comparison quantifies
+what it costs, the dense mesh.
 
 ## The interpolated bands
 
