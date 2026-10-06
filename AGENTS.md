@@ -30,8 +30,12 @@ structure of the mathematics stays visible. Three tiers:
 1. **Exported API** (functions, types, keyword arguments): full words, no
    abbreviations, no Unicode — users must be able to guess, type, and grep
    them. Examples: `map_fbz_to_ibz`, `SymmetricModel`,
-   `clean_littlegroup_reps!`, `atol_degeneracy`. Functions are verbs (with
-   `!` for mutation), types are nouns.
+   `clean_littlegroup_reps!`, `atol_degeneracy`. Types are nouns. A
+   function is named by the noun it returns when that noun says what comes
+   back (`spread`, `bloch_irreps`, `site_irreps`, `standard_setting`, as
+   `eigvals` in LinearAlgebra); otherwise by a verb acting on its input
+   (`decompose_band_representation` returns combinations, not a band
+   representation; `map_fbz_to_ibz`, `localize`), with `!` for mutation.
 2. **Internal structure** (unexported helpers, struct fields, cross-file
    plumbing): concise domain abbreviations are welcome when they are either
    community-standard (`mmn`, `amn`, `kpb`, `ibz`, `fbz`, `nnkp`) or defined
