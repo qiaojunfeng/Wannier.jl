@@ -78,17 +78,14 @@ end
 _standard_lattice(s::StandardSetting) = s.lattice / s.transformation
 
 """
-The atoms of the conventional cell of `setting` as `(positions, labels)`,
-standard fractional coordinates in `[0, 1)`: the images `P x + p` of the
-user's atoms under the lattice translations of the user's cell, the
-centering copies included, in atom order. A user's supercell maps several
-atoms onto one standard position, kept once.
+The atoms of the conventional cell of the standard setting `x_std = P x + p`
+as `(positions, labels)`, standard fractional coordinates in `[0, 1)`: the
+images of the user's atoms under the lattice translations of the user's
+cell, the centering copies included, in atom order. A user's supercell maps
+several atoms onto one standard position, kept once. `atol` is fractional.
 """
-function _conventional_atoms(s::StandardSetting)
-    P, p = s.transformation, s.origin_shift
+function _conventional_atoms(P, p, atom_positions, atom_labels; atol)
     wrap(x) = Vec3(mod.(x .+ 1.0e-10, 1) .- 1.0e-10)
-    lattice_std = _standard_lattice(s)
-    atol = s.symprec / minimum(norm, eachcol(lattice_std))
     same(x, y) = all(d -> abs(d - round(d)) < atol, x - y)
     # the user's lattice translations modulo the standard cell: the centering
     translations = Vec3{Float64}[]
@@ -98,17 +95,22 @@ function _conventional_atoms(s::StandardSetting)
     end
     sort!(translations; by = t -> (norm(t), t))
     positions, labels = Vec3{Float64}[], String[]
-    for (x, label) in zip(s.atom_positions, s.atom_labels), t in translations
+    for (x, label) in zip(atom_positions, atom_labels), t in translations
         y = wrap(P * x + p + t)
         any(z -> same(z, y), positions) && continue
         push!(positions, y)
         push!(labels, label)
     end
-    n = length(s.atom_positions) / abs(det(P))
+    n = length(atom_positions) / abs(det(P))
     isapprox(length(positions), n; atol = 1.0e-6) || error(
         "the conventional cell has $(length(positions)) atoms, its volume implies $n"
     )
     return positions, labels
+end
+
+function _conventional_atoms(s::StandardSetting)
+    atol = s.symprec / minimum(norm, eachcol(_standard_lattice(s)))
+    return _conventional_atoms(s.transformation, s.origin_shift, s.atom_positions, s.atom_labels; atol)
 end
 
 """

@@ -73,7 +73,8 @@ function _check_symops(sg, P, p, symops)
     length(unitary) == length(ops) || throw(
         ArgumentError(
             "the .isym has $(length(unitary)) unitary operations, the space group " *
-                "$(Crystalline.num(sg)) of the standard setting has $(length(ops)) per primitive cell",
+                "$(Crystalline.num(sg)) of the standard setting has $(length(ops)) per primitive cell" *
+                (_n_primitive_cells(sg, P) > 1 ? "; the user's cell holds $(_n_primitive_cells(sg, P)) primitive cells, use a primitive cell" : ""),
         ),
     )
     for op in unitary

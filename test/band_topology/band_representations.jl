@@ -56,8 +56,8 @@ end
     end
 end
 
-@testitem "Crystal(setting): the conventional cell of a supercell" begin
-    using Wannier, Crystalline, Spglib, LinearAlgebra
+@testitem "standard_setting, Crystal(setting): supercells" begin
+    using Wannier, WannierIO, Crystalline, Spglib, LinearAlgebra
     positions = [[0, 0, 0], [0.5, 0.5, 0.5], [0.5, 0, 0], [0, 0.5, 0], [0, 0, 0.5]]
     labels = ["V", "Sr", "O", "O", "O"]
     supercell = [(x .+ n) ./ 2 for n in Iterators.product(0:1, 0:1, 0:1) for x in positions]
@@ -68,6 +68,32 @@ end
     @test conventional.lattice ≈ 3.84 * I
     @test conventional.atom_labels == labels
     @test occursin("Crystal(setting) has 5:", sprint(show, MIME"text/plain"(), setting))
+
+    # a 2×1×1 supercell, whose lattice the threefold rotations do not preserve:
+    # the geometry is that of the crystal, Pm-3m
+    elongated = vcat([[x[1] / 2, x[2], x[3]] for x in positions], [[x[1] / 2 + 0.5, x[2], x[3]] for x in positions])
+    setting = standard_setting(3.84 * Diagonal([2.0, 1, 1]), elongated, repeat(labels, 2))
+    @test setting.spacegroup_number == 221
+    @test setting.atom_wyckoff == repeat(["1b", "1a", "3c", "3c", "3c"], 2)
+    @test Crystal(setting).atom_labels == labels
+    @test site_irreps(setting, 1).site_symmetry == "m-3m"
+    @test wyckoff_position(setting, elongated[3]) == "3c"
+    # while symmetry operations in the user's basis need a primitive cell
+    s_orbital = WannierIO.HydrogenOrbital(;
+        center = elongated[1], n = 1, l = 0, m = 1, α = 1.0, zaxis = [0, 0, 1.0], xaxis = [1.0, 0, 0],
+    )
+    err = try
+        induced_irreps([s_orbital], setting)
+    catch e
+        e
+    end
+    @test err isa ArgumentError && occursin("supercell", err.msg)
+
+    # a 1×1×2 supercell of the primitive diamond cell
+    lattice = 5.4305 / 2 * [0 1 1; 1 0 1; 1 1 0] * Diagonal([1.0, 1, 2])
+    si = standard_setting(lattice, [[0.0, 0, 0], [0.25, 0.25, 0.125], [0, 0, 0.5], [0.25, 0.25, 0.625]], fill("Si", 4))
+    @test (si.spacegroup_number, si.atom_wyckoff) == (227, fill("8a", 4))
+    @test n_atoms(Crystal(si)) == 8
 end
 
 @testitem "wyckoff_position: special and general positions of Fd-3m" setup = [BandRepresentationSi] begin

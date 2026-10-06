@@ -18,19 +18,45 @@ _spacegroup(sgnum) = Crystalline.spacegroup(sgnum, Val(3))
 """
 The operations of `sg` in the input setting, one per coset of the user's
 (primitive) lattice, as integer rotations and translations in [0, 1).
-Throws when an operation is not integral in the user basis (the setting does
-not describe the user's lattice).
+Throws when an operation is not integral in the user basis: the user's cell
+is then a supercell whose lattice that operation does not preserve.
 """
 function _user_operations(sg, P, p)
     ops = Tuple{SMatrix{3, 3, Int, 9}, V3}[]
     for g in sg
         W, v = _to_user(P, p, _seitz(g))
-        _isint(W; atol = 1.0e-8) || error("operation $(Crystalline.seitz(g)) is not integral in the user's lattice basis")
+        _isint(W; atol = 1.0e-8) || throw(
+            ArgumentError(
+                "operation $(Crystalline.seitz(g)) of the space group does not preserve the lattice " *
+                    "of the user's cell, a supercell of the crystal; symmetry operations in the " *
+                    "user's basis need a primitive cell"
+            ),
+        )
         Wi = SMatrix{3, 3, Int, 9}(round.(Int, W))
         vr = V3(mod.(v .+ 1.0e-10, 1) .- 1.0e-10)
         any(o -> o[1] == Wi && _isint(o[2] - vr), ops) || push!(ops, (Wi, vr))
     end
     return ops
+end
+
+"""
+Check that the standard setting `x_std = P x + p` describes the crystal of
+the user's atoms `xs`: the standard lattice vectors are translations of the
+crystal, and every operation of `sg` maps the atoms of the conventional cell
+onto atoms of the same label. Both in bases that every user cell admits,
+supercells included.
+"""
+function _check_setting(sg, P, p, xs, labels; atol)
+    identity = SMatrix{3, 3, Int, 9}(I)
+    _check_atoms([(identity, P \ e) for e in eachcol(SMatrix{3, 3, Float64, 9}(I))], xs, labels; atol)
+    positions, labels_std = Wannier._conventional_atoms(P, p, xs, labels; atol)
+    return _check_atoms(_seitz.(sg), positions, labels_std; atol)
+end
+
+"""The number of primitive cells of the crystal in the user's cell, from the centering of `sg`."""
+function _n_primitive_cells(sg, P)
+    n_centering = Dict('P' => 1, 'A' => 2, 'B' => 2, 'C' => 2, 'I' => 2, 'R' => 3, 'F' => 4)[Crystalline.centering(sg)]
+    return round(Int, n_centering / abs(det(P)))
 end
 
 function _check_atoms(ops, positions, labels; atol)
@@ -153,7 +179,7 @@ function Wannier.standard_setting(
 
     sg = _spacegroup(sgnum)
     atol = _position_atol(symprec)
-    _check_atoms(_user_operations(sg, P, p), xs, labels; atol)
+    _check_setting(sg, P, p, xs, labels; atol)
 
     # canonical setting: atoms on the lowest Wyckoff letters
     wps = wyckoffs(sgnum, Val(3))
@@ -175,7 +201,7 @@ function Wannier.standard_setting(
         P, p = best
     end
     p = V3(mod.(p .+ 1.0e-10, 1) .- 1.0e-10)
-    _check_atoms(_user_operations(sg, P, p), xs, labels; atol)
+    _check_setting(sg, P, p, xs, labels; atol)
     wyckoff = [_wyckoff_label(_wyckoff_position(sg, wps, orbits, P * x + p; atol)) for x in xs]
     return StandardSetting(
         sgnum, dataset.international_symbol, P, p, A, [Wannier.Vec3{Float64}(x) for x in xs],
