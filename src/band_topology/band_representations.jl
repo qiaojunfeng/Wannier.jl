@@ -214,6 +214,11 @@ struct MaximalKpointIrreps
     """irrep content per kpoint as `label => multiplicity` pairs"""
     irreps::Vector{Vector{Pair{String, Int}}}
 
+    """the dimension of every BCS label at the maximal kpoints, which the
+    labels themselves do not show (`L₃⁻` is two-dimensional in Fd-3m);
+    empty for the spinful provisional labels, which carry it (`Γ[2a]`)"""
+    irrep_dimensions::Dict{String, Int}
+
     """per kpoint, the band multiplets with their energies and irreps; empty
     for trial orbitals"""
     multiplets::Vector{Vector{IrrepMultiplet}}
@@ -227,13 +232,19 @@ struct MaximalKpointIrreps
     symops::Vector{WannierIO.SymOp}
 end
 
-_irrep_string(irreps) = isempty(irreps) ? "0" :
-    join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
+# an irrep label with its dimension when `dimensions` knows it: `L₃⁻(2)`
+function _irrep_label(label, dimensions)
+    d = isnothing(dimensions) ? nothing : get(dimensions, label, nothing)
+    return isnothing(d) ? label : "$label($d)"
+end
+
+_irrep_string(irreps, dimensions = nothing) = isempty(irreps) ? "0" :
+    join([(m == 1 ? "" : string(m)) * _irrep_label(label, dimensions) for (label, m) in irreps], "+")
 
 function Base.show(io::IO, r::MaximalKpointIrreps)
     return print(
         io, "MaximalKpointIrreps(", r.dimension, isempty(r.multiplets) ? " orbitals: " : " bands: ",
-        join(["$k: $(_irrep_string(irreps))" for (k, irreps) in zip(r.klabels, r.irreps)], ", "), ")"
+        join(["$k: $(_irrep_string(irreps, r.irrep_dimensions))" for (k, irreps) in zip(r.klabels, r.irreps)], ", "), ")"
     )
 end
 
@@ -248,10 +259,10 @@ function Base.show(io::IO, ::MIME"text/plain", r::MaximalKpointIrreps)
     for (i, klabel) in enumerate(r.klabels)
         @printf(io, "  %-3s (%7.4f %7.4f %7.4f)", klabel, r.kpoints[i]...)
         isempty(r.kpoint_indices) || @printf(io, " k%-4d", r.kpoint_indices[i])
-        print(io, " : ", _irrep_string(r.irreps[i]))
+        print(io, " : ", _irrep_string(r.irreps[i], r.irrep_dimensions))
         if !isempty(r.multiplets)
             for m in r.multiplets[i]
-                @printf(io, "\n      bands %-9s %10.4f eV  %s", string(m.bands), m.energy, _irrep_string(m.irreps))
+                @printf(io, "\n      bands %-9s %10.4f eV  %s", string(m.bands), m.energy, _irrep_string(m.irreps, r.irrep_dimensions))
             end
         end
         i == length(r.klabels) || println(io)
@@ -278,10 +289,15 @@ struct IrrepsMismatch
 
     """the irrep content of the second argument"""
     irreps_b::Vector{Pair{String, Int}}
+
+    """the dimension of every label, as in [`MaximalKpointIrreps`](@ref)"""
+    irrep_dimensions::Dict{String, Int}
 end
 
-Base.show(io::IO, m::IrrepsMismatch) =
-    print(io, m.klabel, ": ", _irrep_string(m.irreps_a), " ≠ ", _irrep_string(m.irreps_b))
+Base.show(io::IO, m::IrrepsMismatch) = print(
+    io, m.klabel, ": ", _irrep_string(m.irreps_a, m.irrep_dimensions), " ≠ ",
+    _irrep_string(m.irreps_b, m.irrep_dimensions)
+)
 
 """
     irreps_mismatch(a::MaximalKpointIrreps, b::MaximalKpointIrreps) -> Vector{IrrepsMismatch}
@@ -314,7 +330,7 @@ function irreps_mismatch(a::MaximalKpointIrreps, b::MaximalKpointIrreps)
     for (klabel, irreps) in zip(a.klabels, a.irreps)
         j = findfirst(==(klabel), b.klabels)
         isnothing(j) && continue
-        Dict(irreps) == Dict(b.irreps[j]) || push!(mismatches, IrrepsMismatch(klabel, irreps, b.irreps[j]))
+        Dict(irreps) == Dict(b.irreps[j]) || push!(mismatches, IrrepsMismatch(klabel, irreps, b.irreps[j], a.irrep_dimensions))
     end
     return mismatches
 end

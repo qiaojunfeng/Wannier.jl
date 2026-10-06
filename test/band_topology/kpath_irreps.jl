@@ -52,7 +52,8 @@ end
     @test isempty(r.violations)
 
     shown = sprint(show, MIME"text/plain"(), r)
-    @test occursin("Γ₁⁺ Γ₅⁺", shown) && occursin("Δ₁ Δ₃ Δ₅", shown) && occursin("compatibility relations: satisfied", shown)
+    @test r.irrep_dimensions["Δ₅"] == 2
+    @test occursin("Γ₁⁺(1) Γ₅⁺(3)", shown) && occursin("Δ₁(1) Δ₃(1) Δ₅(2)", shown) && occursin("compatibility relations: satisfied", shown)
     @test occursin("0 compatibility violations", sprint(show, r))
 
     # a vector of kpoints, and a band window: the Γ₅⁺ triplet is labeled in full

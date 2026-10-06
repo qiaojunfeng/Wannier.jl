@@ -320,9 +320,13 @@ function _kpath_irreps(tb, setting, kpoints, breaks; atol_multiplicity::Real = 1
     kpts = [Wannier.Vec3{Float64}(k) for k in kpoints]
     labeled = _label_kpoints(tb, setting, kpts; atol_multiplicity, kwargs...)
     violations = _compatibility_violations(labeled, kpts, breaks; atol_multiplicity)
+    irrep_dimensions = Dict(
+        Crystalline.label(ir) => Crystalline.irdim(ir) for pt in labeled.points for ir in pt.locus.lgirs
+    )
     return KPathIrreps(
         setting, labeled.time_reversal, labeled.bands, kpts, [pt.locus.klabel for pt in labeled.points],
-        [pt.locus.nfree for pt in labeled.points], labeled.multiplets, labeled.residuals, violations,
+        [pt.locus.nfree for pt in labeled.points], labeled.multiplets, irrep_dimensions, labeled.residuals,
+        violations,
     )
 end
 

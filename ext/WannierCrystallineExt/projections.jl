@@ -418,8 +418,8 @@ function _check_induced(projections, setting, combination, expected)
     induced = Wannier.induced_irreps(projections, setting; time_reversal = combination.time_reversal)
     for m in Wannier.irreps_mismatch(induced, expected)
         error(
-            "the suggested orbitals induce $(Wannier._irrep_string(m.irreps_a)) at $(m.klabel), the combination " *
-                "$combination has $(Wannier._irrep_string(m.irreps_b))",
+            "the suggested orbitals induce $(Wannier._irrep_string(m.irreps_a, m.irrep_dimensions)) at $(m.klabel), " *
+                "the combination $combination has $(Wannier._irrep_string(m.irreps_b, m.irrep_dimensions))",
         )
     end
     return nothing

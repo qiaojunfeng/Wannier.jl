@@ -124,6 +124,8 @@ end
     target(name) = induced_irreps(target_projections(name), setting)
     @test isempty(irreps_mismatch(bands, target("16c")))
     @test [m.klabel for m in irreps_mismatch(bands, target("16d"))] == ["L"]   # L₃⁻ against L₃⁺
+    @test sprint(show, only(irreps_mismatch(bands, target("16d")))) ==
+        "L: L₁⁺(1)+L₂⁻(1)+L₃⁻(2) ≠ L₁⁺(1)+L₃⁺(2)+L₂⁻(1)"
     @test "Γ" in [m.klabel for m in irreps_mismatch(bands, target("8a"))]
     # an odd mesh misses L (and X), so nothing tells 16d from the bands there
     sm5 = read_w90_ibz(joinpath(root, "k5", "16d", "Si2"))
@@ -211,7 +213,10 @@ end
     @test [m.irreps for m in bands.multiplets[L]] == [["L₂⁻" => 1], ["L₁⁺" => 1], ["L₃⁻" => 1]]
     @test [m.bands for m in bands.multiplets[L]] == [1:1, 2:2, 3:4]
     shown = sprint(show, MIME"text/plain"(), bands)
-    @test occursin("L₁⁺+L₂⁻+L₃⁻", shown) && occursin("bands 3:4", shown)
+    # labels print with their dimension, which BCS labels do not show
+    @test bands.irrep_dimensions["L₃⁻"] == 2 && bands.irrep_dimensions["Γ₅⁺"] == 3
+    @test occursin("L₁⁺(1)+L₂⁻(1)+L₃⁻(2)", shown) && occursin("bands 3:4", shown)
+    @test occursin("Γ: Γ₁⁺(1)+Γ₅⁺(3)", sprint(show, bands))
 
     # the 16c target induces exactly the band content; 16d differs only at L
     # (L₃⁺ instead of L₃⁻), the 8a E target already at Γ
@@ -292,7 +297,7 @@ end
         bands.setting, bands.time_reversal, bands.spinful, bands.dimension, bands.klabels,
         bands.kpoints, bands.kpoint_indices,
         [k == "L" ? content : a for (k, a) in zip(bands.klabels, bands.irreps)],
-        bands.multiplets, bands.missing_klabels, bands.symops,
+        bands.irrep_dimensions, bands.multiplets, bands.missing_klabels, bands.symops,
     )
     # the 16d content at L is again a band representation (the 16d one)
     @test classify_band_topology(with_L(["L₁⁺" => 1, "L₂⁻" => 1, "L₃⁺" => 1])).kind === :band_representation

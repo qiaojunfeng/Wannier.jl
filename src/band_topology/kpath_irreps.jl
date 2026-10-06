@@ -82,6 +82,10 @@ struct KPathIrreps
     the symmetry."""
     multiplets::Vector{Vector{IrrepMultiplet}}
 
+    """the dimension of every label of the loci on the path, which the
+    labels themselves do not show"""
+    irrep_dimensions::Dict{String, Int}
+
     """per kpoint, the Hamiltonian covariance residual
     ``\\max_ĥ \\lVert D̃(ĥ,k) H(k) - H(k) D̃(ĥ,k) \\rVert_F`` (eV) over the
     unitary little group: zero to rounding for a model closed under its
@@ -92,7 +96,7 @@ struct KPathIrreps
     violations::Vector{CompatibilityViolation}
 end
 
-_multiplet_string(m::IrrepMultiplet) = isempty(m.irreps) ? "?" : _irrep_string(m.irreps)
+_multiplet_string(m::IrrepMultiplet, dimensions) = isempty(m.irreps) ? "?" : _irrep_string(m.irreps, dimensions)
 
 function Base.show(io::IO, r::KPathIrreps)
     special = unique(r.klabels[i] for i in eachindex(r.klabels) if r.n_free_parameters[i] == 0)
@@ -111,10 +115,10 @@ function Base.show(io::IO, ::MIME"text/plain", r::KPathIrreps)
     # runs of consecutive kpoints with the same locus and label sequence
     i = 1
     while i <= length(r.kpoints)
-        row = join(_multiplet_string.(r.multiplets[i]), " ")
+        row = join(_multiplet_string.(r.multiplets[i], Ref(r.irrep_dimensions)), " ")
         j = i
         while j < length(r.kpoints) && r.n_free_parameters[i] > 0 && r.klabels[j + 1] == r.klabels[i] &&
-                join(_multiplet_string.(r.multiplets[j + 1]), " ") == row
+                join(_multiplet_string.(r.multiplets[j + 1], Ref(r.irrep_dimensions)), " ") == row
             j += 1
         end
         span = i == j ? string(i) : "$(i)–$(j)"
@@ -130,7 +134,8 @@ function Base.show(io::IO, ::MIME"text/plain", r::KPathIrreps)
             a, b = v.kpoint_indices
             print(
                 io, "\n    ", r.klabels[a], " k", a, " → ", r.klabels[b], " k", b, ", bands ", v.bands,
-                ": expected ", _irrep_string(v.expected), ", found ", _irrep_string(v.found)
+                ": expected ", _irrep_string(v.expected, r.irrep_dimensions), ", found ",
+                _irrep_string(v.found, r.irrep_dimensions)
             )
         end
         length(r.violations) > 10 && print(io, "\n    ⋮")

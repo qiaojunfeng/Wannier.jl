@@ -67,6 +67,11 @@ function _time_reversal(symops)
     return true
 end
 
+"""The dimension of every BCS label at the maximal kpoints of the band representations `brs`."""
+_irrep_dimensions(brs) = Dict(
+    Crystalline.label(ir) => Crystalline.irdim(ir) for lgirs in Crystalline.irreps(first(brs).n) for ir in lgirs
+)
+
 function _check_symops(sg, P, p, symops)
     ops = _user_operations(sg, P, p)
     unitary = [op for op in symops if !op.time_reversal]
@@ -228,7 +233,7 @@ function _bloch_irreps(
     end
     return MaximalKpointIrreps(
         setting, time_reversal, spinors, length(bands), klabels, kpoints, indices, irreps,
-        multiplets, missing, symops,
+        spinors ? Dict{String, Int}() : _irrep_dimensions(brs), multiplets, missing, symops,
     )
 end
 
@@ -296,7 +301,7 @@ function Wannier.induced_irreps(
     end
     return MaximalKpointIrreps(
         setting, time_reversal, false, length(projections), klabels, kpoints, Int[], irreps,
-        Vector{IrrepMultiplet}[], String[], symops,
+        _irrep_dimensions(brs), Vector{IrrepMultiplet}[], String[], symops,
     )
 end
 
@@ -324,7 +329,7 @@ function Wannier.induced_irreps(
     end
     return MaximalKpointIrreps(
         setting, time_reversal, true, length(projections), klabels, kpoints, Int[], irreps,
-        Vector{IrrepMultiplet}[], String[], symops,
+        Dict{String, Int}(), Vector{IrrepMultiplet}[], String[], symops,
     )
 end
 
@@ -374,7 +379,7 @@ function Wannier.induced_irreps(symmetry::Wannier.WannierSymmetry, setting::Stan
     end
     return MaximalKpointIrreps(
         setting, time_reversal, symmetry.spinors, Wannier.n_wannier(symmetry), klabels, kpoints, Int[], irreps,
-        Vector{IrrepMultiplet}[], String[], symops,
+        symmetry.spinors ? Dict{String, Int}() : _irrep_dimensions(brs), Vector{IrrepMultiplet}[], String[], symops,
     )
 end
 
@@ -417,7 +422,7 @@ function _band_representation_irreps(setting::StandardSetting, brs, columns, tim
     symops = _symops(_spacegroup(setting.spacegroup_number), P, p)
     return MaximalKpointIrreps(
         setting, time_reversal, false, dimension, klabels, kpoints, Int[], irreps,
-        Vector{IrrepMultiplet}[], String[], symops,
+        _irrep_dimensions(brs), Vector{IrrepMultiplet}[], String[], symops,
     )
 end
 
