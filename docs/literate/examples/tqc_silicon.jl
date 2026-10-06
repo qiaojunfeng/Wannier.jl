@@ -182,6 +182,10 @@ for (label, r) in zip(site_irreps(setting, "8a").labels, induced_irreps(site_irr
     println(rpad(label, 3), r.dimension, " bands, Γ: ", join(first.(r.irreps[findfirst(==("Γ"), r.klabels)]), " + "))
 end
 
+# A four-band candidate from 8a, typed as pairs, misses the bands already at Γ
+# (and at X and L):
+irreps_mismatch(bands, induced_irreps(["8a" => "A1", "8a" => "A2"], setting))
+
 #=
 ### A mesh that misses maximal kpoints
 
@@ -334,9 +338,14 @@ end
 # ``\Gamma_5^+ \to \Delta_3 + \Delta_5`` along Γ–X:
 compatibility_relations(setting, "Γ", "Δ")
 
-# and ``L_3^- \to \Lambda_3`` along L–Γ. A [`CompatibilityViolation`](@ref)
-# would flag a broken symmetry, a degeneracy tolerance that splits multiplets,
-# or bands crossing between two sparse path points.
+# Without the line, every line through the point; without the point either,
+# the whole table between the special points and the lines, here with
+# ``L_3^- \to \Lambda_3`` along L–Γ:
+compatibility_relations(setting)
+
+# A [`CompatibilityViolation`](@ref) would flag a broken symmetry, a
+# degeneracy tolerance that splits multiplets, or bands crossing between two
+# sparse path points.
 kpath_labels.violations
 
 # The labels at the special kpoints can be drawn on the band structure with
