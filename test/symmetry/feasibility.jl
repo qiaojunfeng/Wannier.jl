@@ -98,7 +98,7 @@ end
     end
     @test isnothing(wannier_feasibility(read_w90_ibz(joinpath(root, "k8", "16c", "Si2"))).klabels)
     shown = sprint(show, MIME"text/plain"(), wannier_feasibility(read_w90_ibz(joinpath(root, "k8", "16d", "Si2")); setting))
-    @test occursin("L₃⁺ (0,1,0) ✗", shown)
+    @test occursin("L₃⁺(2) (0,1,0) ✗", shown)
 
     # Ge4Ru4 (P2₁3): complex irreps paired by time reversal into one corep entry
     root = dataset"Ge4Ru4_bandrep"

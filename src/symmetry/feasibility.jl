@@ -68,7 +68,7 @@ function Base.show(io::IO, ::MIME"text/plain", r::WannierFeasibility)
         io, "WannierFeasibility: ", length(r), " IBZ kpoints, ",
         isempty(bad) ? "feasible everywhere" : "infeasible at $(length(bad)) kpoint(s) $(bad)"
     )
-    println(io, "  per kpoint: irrep (m_f, m_w, m_b), unlabeled ones by dimension d; ✗ marks m_f ≤ m_w ≤ m_b violated")
+    println(io, "  per kpoint: irrep(dimension) (m_f, m_w, m_b), unlabeled ones as d=dimension; ✗ marks m_f ≤ m_w ≤ m_b violated")
     for (iki, rows) in enumerate(r.entries)
         if isnothing(r.kpoints_ibz)
             @printf(io, "  k%-3d", iki)
@@ -78,7 +78,7 @@ function Base.show(io::IO, ::MIME"text/plain", r::WannierFeasibility)
         isnothing(r.klabels) || print(io, " ", rpad(r.klabels[iki], 12))
         @printf(io, " |G_k|=%2d :", r.n_littlegroup[iki])
         for c in rows
-            name = isempty(c.irrep) ? "d=$(c.dim)" : c.irrep
+            name = isempty(c.irrep) ? "d=$(c.dim)" : "$(c.irrep)($(c.dim))"
             @printf(io, "  %s (%d,%d,%d)%s", name, c.mf, c.mw, c.mb, c.feasible ? "" : " ✗")
         end
         iki == length(r.entries) || println(io)
