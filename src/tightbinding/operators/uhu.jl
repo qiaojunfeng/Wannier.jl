@@ -97,7 +97,7 @@ Wannier interface code, i.e., they should contain `n_bands`-sized matrices
 instead of Wannier-gauge `n_wannier`-sized matrices, to minimize the effect
 of band truncation.
 """
-function compute_hamiltonian_times_position_kspace(
+function _hamiltonian_times_position_kspace(
         overlaps::AbstractVector,
         kpb_k::AbstractVector,
         kpb_G::AbstractVector,
@@ -114,7 +114,7 @@ function compute_hamiltonian_times_position_kspace(
     return Hkb
 end
 
-function compute_hamiltonian_times_position_kspace(
+function _hamiltonian_times_position_kspace(
         overlaps::AbstractArray{<:Complex, 4},
         kpb_k::AbstractMatrix{Int},
         kpb_G::AbstractMatrix,

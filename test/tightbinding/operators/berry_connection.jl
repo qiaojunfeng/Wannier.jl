@@ -17,7 +17,7 @@
         eachindex(model.kneighbors.kpoints),
     )
     reference_connection = Wannier._dense_berry_connection(
-        Wannier.compute_berry_connection_kspace(
+        Wannier._berry_connection_kspace(
             model; force_hermiticity = false
         )
     )

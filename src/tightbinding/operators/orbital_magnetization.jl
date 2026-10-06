@@ -33,7 +33,7 @@ end
 
 function _transform_operator_input(::HamiltonianPosition, model::Model)
     kneighbors = model.kneighbors
-    hamiltonian_overlap = compute_hamiltonian_times_position_kspace(
+    hamiltonian_overlap = _hamiltonian_times_position_kspace(
         model.overlaps,
         kneighbors.kpb_k,
         kneighbors.kpb_G,

@@ -10,8 +10,7 @@ _law_label(::_BerryConnectionLaw) = "Berry connection"
 
 Construction recipe for the finite-difference Wannier-gauge Berry connection.
 Supply it as the `:berry_connection` entry of `TightBindingModel(...;
-operators = ...)`. `imlog_diag` and `force_hermiticity` have the same meaning as
-in [`compute_berry_connection_kspace`](@ref).
+operators = ...)`.
 
 The connection has an inhomogeneous gauge-transformation law and is therefore
 kept distinct from a pointwise [`BlochOperator`](@ref).
@@ -58,7 +57,7 @@ Wannier-gauge Berry connection in kspace, WYSV Eq. 44 or MV Eq. C14
 - `imlog_diag`: use imaginary part of logrithm for diagonal elements,
     MV1997 Eq. 31. wannier90 default is true.
 """
-function compute_berry_connection_kspace(
+function _berry_connection_kspace(
         kneighbors::KpointNeighbors,
         overlaps::AbstractArray{<:Complex, 4},
         gauges::AbstractArray{<:Complex, 3};
@@ -106,10 +105,10 @@ function compute_berry_connection_kspace(
     return Aᵂ
 end
 
-@inline function compute_berry_connection_kspace(
+@inline function _berry_connection_kspace(
         model::Model, gauges::AbstractArray{<:Complex, 3} = model.gauges; kwargs...
     )
-    return compute_berry_connection_kspace(
+    return _berry_connection_kspace(
         model.kneighbors, model.overlaps, gauges; kwargs...
     )
 end
@@ -140,7 +139,7 @@ function _dense_berry_connection(connection::AbstractVector)
 end
 
 function _transform_operator_input(connection::BerryConnection, model::Model)
-    values = compute_berry_connection_kspace(
+    values = _berry_connection_kspace(
         model,
         model.gauges;
         imlog_diag = connection.imlog_diag,
