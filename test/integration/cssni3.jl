@@ -6,7 +6,7 @@
     # docs/literate/examples/tqc_cssni3.jl shows the same with prose.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
     import Crystalline, Spglib
-    export root, prefix, superset, setting, WINDOW, CANDIDATES, candidate_model, irrep_string
+    export root, prefix, superset, setting, WINDOW, CANDIDATES, candidate_model
     export read_table, feasibility, spreads, decomposition
 
     root = dataset"CsSnI3"
@@ -15,7 +15,6 @@
     superset(mesh) = read_w90_ibz(prefix(mesh); orthonormalize_projections = false)
     win = read_win(prefix(4) * ".win")
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
-    irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
     const WINDOW = (-6.0, 9.0)
     const CANDIDATES = [
         (name = "Sn_sp", frozen = (3.0, 5.6), dimension = nothing),

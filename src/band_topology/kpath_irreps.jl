@@ -96,7 +96,7 @@ struct KPathIrreps
     violations::Vector{CompatibilityViolation}
 end
 
-_multiplet_string(m::IrrepMultiplet, dimensions) = isempty(m.irreps) ? "?" : _irrep_string(m.irreps, dimensions)
+_multiplet_string(m::IrrepMultiplet, dimensions) = isempty(m.irreps) ? "?" : irrep_string(m.irreps, dimensions)
 
 function Base.show(io::IO, r::KPathIrreps)
     special = unique(r.klabels[i] for i in eachindex(r.klabels) if r.n_free_parameters[i] == 0)
@@ -135,8 +135,8 @@ function Base.show(io::IO, ::MIME"text/plain", r::KPathIrreps)
             a, b = v.kpoint_indices
             print(
                 io, "\n    ", r.klabels[a], " k", a, " → ", r.klabels[b], " k", b, ", bands ", v.bands,
-                ": expected ", _irrep_string(v.expected, r.irrep_dimensions), ", found ",
-                _irrep_string(v.found, r.irrep_dimensions)
+                ": expected ", irrep_string(v.expected, r.irrep_dimensions), ", found ",
+                irrep_string(v.found, r.irrep_dimensions)
             )
         end
         length(r.violations) > 10 && print(io, "\n    ⋮")
@@ -245,7 +245,7 @@ end
 # the relations as `Γ₅⁺(3) → Δ₃(1) + Δ₅(2)`, one per irrep of `from`
 function _relation_strings(r::CompatibilityRelations)
     dims_from, dims_to = Dict(zip(r.irreps, r.dimensions)), Dict(zip(r.irreps_to, r.dimensions_to))
-    return [_irrep_label(a, dims_from) => _irrep_string(c, dims_to) for (a, c) in zip(r.irreps, r.subduced)]
+    return [_irrep_label(a, dims_from) => irrep_string(c, dims_to) for (a, c) in zip(r.irreps, r.subduced)]
 end
 
 function Base.show(io::IO, r::CompatibilityRelations)

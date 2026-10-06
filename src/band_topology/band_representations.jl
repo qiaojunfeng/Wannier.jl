@@ -2,7 +2,7 @@ export IrrepMultiplet, MaximalKpointIrreps, IrrepsMismatch
 export BandRepresentationTerm, BandRepresentationCombination, BandTopology
 export SiteIrreps, SiteIrrepTerm, SiteOrbitalDecomposition
 export standard_setting, wyckoff_position, bloch_irreps, induced_irreps, decompose_band_representation, classify_band_topology
-export site_irreps, decompose_site_orbitals, suggest_projections, projection_options, irreps_mismatch
+export site_irreps, decompose_site_orbitals, suggest_projections, projection_options, irreps_mismatch, irrep_string
 
 # -----------------------------------------------------------------------------
 # Topological-quantum-chemistry (TQC) band representations of Bloch bands and
@@ -101,14 +101,22 @@ function _irrep_label(label, dimensions)
     return isnothing(d) ? label : "$label($d)"
 end
 
-# a sum of irreps, multiplicities as coefficients: `L₁⁺(1) + 2L₃⁻(2)`
-_irrep_string(irreps, dimensions = nothing) = isempty(irreps) ? "0" :
+"""
+    irrep_string(irreps, dimensions = nothing) -> String
+
+The irrep content `irreps` (`label => multiplicity` pairs, as in
+[`MaximalKpointIrreps`](@ref) and [`IrrepMultiplet`](@ref)) as a sum with the
+multiplicities as coefficients, `"Γ₁⁺ + 2Γ₄⁻"`; with a `dimensions`
+dictionary (`irrep_dimensions` of the result) every label carries its
+dimension, `"L₁⁺(1) + 2L₃⁻(2)"`. Empty content is `"0"`.
+"""
+irrep_string(irreps, dimensions = nothing) = isempty(irreps) ? "0" :
     join([(m == 1 ? "" : string(m)) * _irrep_label(label, dimensions) for (label, m) in irreps], " + ")
 
 function Base.show(io::IO, r::MaximalKpointIrreps)
     return print(
         io, "MaximalKpointIrreps(", r.dimension, isempty(r.multiplets) ? " orbitals: " : " bands: ",
-        join(["$k: $(_irrep_string(irreps, r.irrep_dimensions))" for (k, irreps) in zip(r.klabels, r.irreps)], ", "), ")"
+        join(["$k: $(irrep_string(irreps, r.irrep_dimensions))" for (k, irreps) in zip(r.klabels, r.irreps)], ", "), ")"
     )
 end
 
@@ -123,10 +131,10 @@ function Base.show(io::IO, ::MIME"text/plain", r::MaximalKpointIrreps)
     for (i, klabel) in enumerate(r.klabels)
         @printf(io, "  %-3s (%7.4f %7.4f %7.4f)", klabel, r.kpoints[i]...)
         isempty(r.kpoint_indices) || @printf(io, " k%-4d", r.kpoint_indices[i])
-        print(io, " : ", _irrep_string(r.irreps[i], r.irrep_dimensions))
+        print(io, " : ", irrep_string(r.irreps[i], r.irrep_dimensions))
         if !isempty(r.multiplets)
             for m in r.multiplets[i]
-                @printf(io, "\n      bands %-9s %10.4f eV  %s", string(m.bands), m.energy, _irrep_string(m.irreps, r.irrep_dimensions))
+                @printf(io, "\n      bands %-9s %10.4f eV  %s", string(m.bands), m.energy, irrep_string(m.irreps, r.irrep_dimensions))
             end
         end
         i == length(r.klabels) || println(io)
@@ -159,8 +167,8 @@ struct IrrepsMismatch
 end
 
 Base.show(io::IO, m::IrrepsMismatch) = print(
-    io, m.klabel, ": ", _irrep_string(m.irreps_a, m.irrep_dimensions), " ≠ ",
-    _irrep_string(m.irreps_b, m.irrep_dimensions)
+    io, m.klabel, ": ", irrep_string(m.irreps_a, m.irrep_dimensions), " ≠ ",
+    irrep_string(m.irreps_b, m.irrep_dimensions)
 )
 
 """

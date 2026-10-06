@@ -117,7 +117,6 @@ candidates6 = decompose_band_representation(bands6; allow_missing_kpoints = true
 [`induced_irreps`](@ref) of each candidate gives its irreps at W as well, and
 the ``4^3`` bands, which contain W, keep exactly the four ``sp^3`` sets:
 =#
-irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
 for c in candidates6
     r = induced_irreps(c, setting)
     W = irrep_string(r.irreps[findfirst(==("W"), r.klabels)])

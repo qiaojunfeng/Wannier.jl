@@ -6,7 +6,7 @@
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
     import Crystalline, Spglib
     using LinearAlgebra: norm, diag
-    export root, build, setting, valence, klabel, irrep_string, irreps_table, decomposition
+    export root, build, setting, valence, klabel, irreps_table, decomposition
     export feasibility, spreads, mlwf, sawf_gauge, smallest_diagonal_overlap, sp3_hybrids!
 
     root = dataset"GaAs_wyckoff"
@@ -21,7 +21,6 @@
     valence(mesh) = bloch_irreps(
         read_isym(joinpath(root, "k$mesh", "4c", "GaAs.isym")), read_eig(joinpath(root, "k$mesh", "GaAs.ieig")), setting
     )
-    irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
     function smallest_diagonal_overlap(model, U)
         kpb_k = model.kneighbors.kpb_k
         smallest = Inf

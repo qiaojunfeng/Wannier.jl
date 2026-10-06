@@ -59,7 +59,6 @@ function read_table(path)
     data, header = readdlm(path, ','; header = true)
     return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
 end
-irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
 
 #=
 ## The standard setting

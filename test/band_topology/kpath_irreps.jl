@@ -44,7 +44,7 @@ end
     @test all(==("Δ"), r.klabels[line(1, 2)]) && all(==("Λ"), r.klabels[line(4, 5)])
     @test all(==("V"), r.klabels[line(2, 3)]) && all(==("Q"), r.klabels[line(3, 4)])
     @test all(==("Σ"), r.klabels[line(5, 6)])
-    labels(ik) = [Wannier._irrep_string(m.irreps) for m in r.multiplets[ik]]
+    labels(ik) = [irrep_string(m.irreps) for m in r.multiplets[ik]]
     @test all(ik -> labels(ik) == ["Δ₁", "Δ₃", "Δ₅"], line(1, 2))
     @test all(ik -> labels(ik) == ["Λ₁", "Λ₁", "Λ₃"], line(4, 5))
     @test all(ik -> labels(ik) == ["V₁", "V₁"], line(2, 3))

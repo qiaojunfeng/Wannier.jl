@@ -5,7 +5,7 @@
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
     import Crystalline, Spglib
     using LinearAlgebra: norm, diag
-    export root, targets, build, setting, isym, band_irreps, irrep_string, describe, species_of
+    export root, targets, build, setting, isym, band_irreps, describe, species_of
     export irreps_table, decomposition, feasibility, spreads, mlwf, sawf_gauge, smallest_diagonal_overlap
 
     root = dataset"Ge4Ru4_bandrep"
@@ -18,7 +18,6 @@
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     isym(mesh) = read_isym(joinpath(root, "k$mesh", "s_pperp", "Ge4Ru4.isym"))
     band_irreps(mesh) = bloch_irreps(isym(mesh), read_eig(joinpath(root, "k$mesh", "Ge4Ru4.ieig")), setting)
-    irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
     # an orbital set by species, e.g. "Ge s,pz,px,py + Ru dx2-y2,dxy"
     const HARMONICS = (("s",), ("pz", "px", "py"), ("dz2", "dxz", "dyz", "dx2-y2", "dxy"))
     species_of(center) = setting.atom_labels[argmin([norm((center - x) .- round.(center - x)) for x in setting.atom_positions])]

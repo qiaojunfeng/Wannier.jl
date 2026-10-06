@@ -143,7 +143,7 @@ function draw_irreps!(p, irreps::Wannier.KPathIrreps)
         for m in multiplets
             isempty(m.irreps) && continue
             push!(positions, Point2f(p.x[][ik], m.energy - shift))
-            push!(labels, Wannier._irrep_string(m.irreps))
+            push!(labels, Wannier.irrep_string(m.irreps))
             push!(aligns, (ik == p.nkpts[] ? :right : :left, :bottom))
         end
     end

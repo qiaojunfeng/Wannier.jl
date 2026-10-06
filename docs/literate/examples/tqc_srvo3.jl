@@ -105,7 +105,6 @@ function read_table(path)
     data, header = readdlm(path, ','; header = true)
     return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
 end
-irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
 irreps_reference = read_table(joinpath(reference_dir, "irreps.csv"))
 function reference_irreps(mesh, source, klabel)
     t = irreps_reference

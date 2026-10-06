@@ -66,7 +66,6 @@ function read_table(path)
     data, header = readdlm(path, ','; header = true)
     return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
 end
-irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
 irreps_reference = read_table(joinpath(reference_dir, "irreps.csv"))
 isym(mesh) = read_isym(joinpath(root, "k$mesh", "s_pperp", "Ge4Ru4.isym"))
 band_irreps(mesh) = bloch_irreps(build(mesh, "s_pperp"), setting)

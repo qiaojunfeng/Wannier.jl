@@ -4,7 +4,7 @@
     # docs/literate/examples/tqc_srvo3.jl shows the same with prose.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
     import Crystalline, Spglib
-    export root, prefix, build, setting, irrep_string, reference_irreps, reference_combinations
+    export root, prefix, build, setting, reference_irreps, reference_combinations
     export feasibility, spreads, sawf_gauge
 
     root = dataset"SrVO3"
@@ -13,7 +13,6 @@
     build(mesh, target) = read_w90_ibz(prefix(mesh, target))
     win = read_win(prefix(4, "t2g") * ".win")
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
-    irrep_string(irreps) = join([(m == 1 ? "" : string(m)) * label for (label, m) in irreps], "+")
 
     # a reference table as a named tuple of its columns, keyed by the CSV header
     function read_table(path)
