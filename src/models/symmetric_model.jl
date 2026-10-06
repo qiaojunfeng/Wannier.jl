@@ -276,13 +276,16 @@ function _isym(sc::SymmetryConstraint)
 end
 
 """
-    TightBindingModel(sm::SymmetricModel, U_ibz; Rspace_scheme = MinimumDistance(),
-                      centers = :gauge, atol = 1e-4, operators = (;))
+    TightBindingModel(sm::SymmetricModel, U_ibz = project_covariant(sm.gauges, sm.constraint);
+                      Rspace_scheme = MinimumDistance(), centers = :gauge, atol = 1e-4,
+                      operators = (;))
 
 Tight-binding model of the symmetry-constrained IBZ gauge `U_ibz`, expanded
 with [`reconstruct_gauges`](@ref) on the full mesh of [`Model(sm)`](@ref), with
 one-shot R-space symmetry closure under the constraint's own
-[`WannierSymmetry`](@ref); no separate symmetry argument.
+[`WannierSymmetry`](@ref); no separate symmetry argument. `U_ibz` defaults to
+the covariant projection of `sm.gauges`, the starting gauge of
+[`spread(sm)`](@ref spread) and of the localization.
 
 `centers` selects the Wannier centers that define the R-space replica
 selection and the closure mapping. `:gauge` (default) computes them from the
@@ -296,7 +299,7 @@ covariant gauge may place a center anywhere along the free direction and
 `:gauge` follows it.
 """
 function TightBindingModel(
-        sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3};
+        sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3} = _initial_U_ibz(sm);
         Rspace_scheme::RSpaceScheme = MinimumDistance(),
         centers::Symbol = :gauge,
         atol::Real = 1.0e-4,

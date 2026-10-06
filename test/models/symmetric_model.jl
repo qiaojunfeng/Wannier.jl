@@ -165,3 +165,13 @@ end
         @test overlap_hermiticity_residual(Wannier.Model(sm)) > masked
     end
 end
+
+@testitem "TightBindingModel of a SymmetricModel defaults to its starting gauge" begin
+    using Wannier.AnalyticModels
+
+    sm = SymmetricModel(KaneMele(; sublattice_potential = 0.5), 6; target = :B)
+    tb = TightBindingModel(sm)
+    tb_explicit = TightBindingModel(sm, project_covariant(sm.gauges, sm.constraint))
+    @test tb.Rspace.vectors == tb_explicit.Rspace.vectors
+    @test tb.operators.hamiltonian.coefficients == tb_explicit.operators.hamiltonian.coefficients
+end
