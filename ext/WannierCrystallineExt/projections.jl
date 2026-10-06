@@ -413,27 +413,13 @@ function _term_choices(b::NewBandRep, term::BandRepresentationTerm, setting::Sta
     return (; pieces, choices)
 end
 
-"""The irrep content `label => multiplicity` of `combination` per maximal kpoint label."""
-function _combination_irreps(combination, brs)
-    expected = Dict{String, Dict{String, Int}}()
-    for lgirs in Crystalline.irreps(first(brs).n)
-        expected[klabel(first(lgirs))] = Dict{String, Int}()
-    end
-    for (ik, lgirs) in enumerate(Crystalline.irreps(first(brs).n)), t in combination.terms, (a, lgir) in enumerate(lgirs)
-        m = t.multiplicity * multiplicities(brs[t.index].n)[ik][a]
-        content = expected[klabel(first(lgirs))]
-        m > 0 && (content[Crystalline.label(lgir)] = get(content, Crystalline.label(lgir), 0) + m)
-    end
-    return expected
-end
-
 # the orbitals must induce exactly the combination at every maximal kpoint
 function _check_induced(projections, setting, combination, expected)
     induced = Wannier.induced_irreps(projections, setting; time_reversal = combination.time_reversal)
-    for (klabel, irreps) in zip(induced.klabels, induced.irreps)
-        Dict(irreps) == expected[klabel] || error(
-            "the suggested orbitals induce $(Wannier._irrep_string(irreps)) at $klabel, the combination " *
-                "$combination has $(expected[klabel])",
+    for m in Wannier.irreps_mismatch(induced, expected)
+        error(
+            "the suggested orbitals induce $(Wannier._irrep_string(m.irreps_a)) at $(m.klabel), the combination " *
+                "$combination has $(Wannier._irrep_string(m.irreps_b))",
         )
     end
     return nothing
@@ -458,7 +444,7 @@ function _projection_options(combination::BandRepresentationCombination, setting
     spinless = combination.spinful ? _spinless_terms(combination) : combination.terms
     terms = [_term_choices(brs[t.index], t, setting, sg, preferences) for t in spinless]
     check = combination.spinful ? _spinor_induction_check(combination, setting) :
-        let expected = _combination_irreps(combination, brs)
+        let expected = Wannier.induced_irreps(combination, setting)
             projections -> _check_induced(projections, setting, combination, expected)
     end
     # the key only grows along each index, so the frontier pops in key order

@@ -380,3 +380,92 @@ end
 
 Wannier.induced_irreps(sm::Wannier.SymmetricModel, setting::StandardSetting) =
     Wannier.induced_irreps(sm.constraint.wannier_symmetry, setting)
+
+# -----------------------------------------------------------------------------
+# induction from site irreps: the columns of Crystalline's band representations
+
+const _ASCII_LABEL_CHARACTERS = Dict(
+    [c => string(i % 10) for (i, c) in enumerate("₁₂₃₄₅₆₇₈₉₀¹²³⁴⁵⁶⁷⁸⁹⁰")]..., 'ᵤ' => "u", '′' => "'",
+)
+
+"""
+A site-irrep label in ASCII, to match labels as typed: subscript and
+superscript digits as digits, `ᵤ` as `u`, the prime `′` as `'` (`A₁g` →
+`A1g`, `A′′` → `A''`, `¹E²E` → `1E2E`).
+"""
+_ascii_label(label::AbstractString) = join(get(_ASCII_LABEL_CHARACTERS, c, string(c)) for c in label)
+
+"""
+The irrep content at the maximal kpoints of the sum of the band
+representations `brs[j]`, each `m` times, over `(j, m)` in `columns`; the
+kpoints and operations are those of the input setting, as for trial orbitals.
+"""
+function _band_representation_irreps(setting::StandardSetting, brs, columns, time_reversal::Bool)
+    P, p = M3(setting.transformation), V3(setting.origin_shift)
+    klabels, kpoints, irreps = String[], Wannier.Vec3{Float64}[], Vector{Pair{String, Int}}[]
+    for (ik, lgirs) in enumerate(Crystalline.irreps(first(brs).n))
+        content = Pair{String, Int}[]
+        for (a, lgir) in enumerate(lgirs)
+            n = sum(m * multiplicities(brs[j].n)[ik][a] for (j, m) in columns)
+            n > 0 && push!(content, Crystalline.label(lgir) => n)
+        end
+        push!(klabels, klabel(first(lgirs)))
+        push!(kpoints, transpose(P) * V3(Crystalline.position(group(first(lgirs)))()))
+        push!(irreps, content)
+    end
+    dimension = sum(m * occupation(brs[j].n) for (j, m) in columns)
+    symops = _symops(_spacegroup(setting.spacegroup_number), P, p)
+    return MaximalKpointIrreps(
+        setting, time_reversal, false, dimension, klabels, kpoints, Int[], irreps,
+        Vector{IrrepMultiplet}[], String[], symops,
+    )
+end
+
+function Wannier.induced_irreps(sites::AbstractVector{<:Pair}, setting::StandardSetting)
+    isempty(sites) && throw(ArgumentError("no site irreps to induce from"))
+    sgnum = setting.spacegroup_number
+    wps = wyckoffs(sgnum, Val(3))
+    brs = calc_bandreps(sgnum, Val(3); timereversal = true, include_nonmaximal = true)
+    labels = _site_irrep_labels(sgnum, brs, true)
+    wyckoffs_of = [_wyckoff_label(Crystalline.position(group(b.siteir))) for b in brs]
+    counts = Dict{Int, Int}()
+    for (site, irrep) in sites
+        site isa Union{Integer, AbstractString} && irrep isa AbstractString || throw(
+            ArgumentError("expected `site => site irrep` with an atom index or Wyckoff label and a label string, got $(repr(site => irrep))")
+        )
+        wp, _, _ = _find_site(setting, site, wps)
+        wyckoff = _wyckoff_label(wp)
+        at = findall(==(wyckoff), wyckoffs_of)
+        j = findfirst(i -> _ascii_label(labels[i]) == _ascii_label(irrep), at)
+        isnothing(j) && throw(
+            ArgumentError(
+                "the site symmetry $(brs[first(at)].siteir.pglabel) of $wyckoff has no irrep $(repr(irrep)); " *
+                    "it has $(join(labels[at], ", ")), typed $(join(_ascii_label.(labels[at]), ", "))",
+            ),
+        )
+        counts[at[j]] = get(counts, at[j], 0) + 1
+    end
+    return _band_representation_irreps(setting, brs, sort!(collect(counts)), true)
+end
+
+function Wannier.induced_irreps(irreps::Wannier.SiteIrreps, setting::StandardSetting)
+    irreps.spacegroup_number == setting.spacegroup_number || throw(
+        ArgumentError("the site irreps are of space group $(irreps.spacegroup_number), the setting of $(setting.spacegroup_number)")
+    )
+    return [Wannier.induced_irreps([irreps.wyckoff => label], setting) for label in irreps.labels]
+end
+
+function Wannier.induced_irreps(combination::BandRepresentationCombination, setting::StandardSetting)
+    sgnum = setting.spacegroup_number
+    combination.spacegroup_number == sgnum ||
+        throw(ArgumentError("the combination is for space group $(combination.spacegroup_number), the setting for $sgnum"))
+    combination.spinful && throw(
+        ArgumentError(
+            "inducing a spinful combination needs its site coreps; use `induced_irreps(suggest_projections(combination, setting), setting)` " *
+                "for a combination of the :projections basis",
+        ),
+    )
+    brs = calc_bandreps(sgnum, Val(3); timereversal = combination.time_reversal)
+    columns = [(t.index, t.multiplicity) for t in combination.terms]
+    return _band_representation_irreps(setting, brs, columns, combination.time_reversal)
+end

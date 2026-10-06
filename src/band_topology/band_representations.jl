@@ -666,11 +666,14 @@ function bloch_irreps end
     induced_irreps(projections, setting; time_reversal = true) -> MaximalKpointIrreps
     induced_irreps(symmetry::WannierSymmetry, setting) -> MaximalKpointIrreps
     induced_irreps(sm::SymmetricModel, setting) -> MaximalKpointIrreps
+    induced_irreps(sites::AbstractVector{<:Pair}, setting) -> MaximalKpointIrreps
+    induced_irreps(irreps::SiteIrreps, setting) -> Vector{MaximalKpointIrreps}
+    induced_irreps(combination::BandRepresentationCombination, setting) -> MaximalKpointIrreps
 
 Irrep content at the maximal kpoints of the space group of `setting`
 ([`standard_setting`](@ref)) of the band representation induced by a set of
-orbitals; it needs no mesh. Labels as in [`bloch_irreps`](@ref), against
-which [`irreps_mismatch`](@ref) compares it.
+orbitals or site irreps; it needs no mesh. Labels as in
+[`bloch_irreps`](@ref), against which [`irreps_mismatch`](@ref) compares it.
 
 The first form takes trial orbitals: `HydrogenOrbital`s (spinless, e.g. the
 `.nnkp` `projections`) or `SpinorHydrogenOrbital`s (spinful, e.g. the
@@ -680,6 +683,17 @@ operations; the third, the target of a [`SymmetricModel`](@ref), the
 representation its constraint enforces on the Wannier functions,
 `sm.constraint.wannier_symmetry` (for its bands, see
 [`bloch_irreps`](@ref)).
+
+The last three induce from site irreps directly, so also from those no
+orbital carries (A₂ of -43m, see [`site_irreps`](@ref)); they are spinless,
+with time reversal. `sites` lists `site => site irrep` pairs, the `site` an
+atom index or a Wyckoff label as in [`site_irreps`](@ref), at any Wyckoff
+position, and the label as it prints or typed in ASCII (`"A2"`, `"A1g"`,
+`"T2u"`, `"A''"`); repeat a pair for a multiplicity, e.g.
+`induced_irreps(["8a" => "A1", "8a" => "A2"], setting)`. `SiteIrreps` gives
+one result per site irrep of its position, the table of what each induces.
+A spinless `combination` ([`decompose_band_representation`](@ref)) gives its
+content at every maximal kpoint, also at those its mesh misses.
 
 Requires `using Crystalline, Spglib` (package extension).
 """
@@ -710,7 +724,11 @@ Spinful, two bases:
   An empty result only says that no such projections exist.
 
 When the mesh misses maximal kpoints the decomposition is under-determined;
-this throws unless `allow_missing_kpoints = true`.
+this throws unless `allow_missing_kpoints = true`. The candidates then agree
+at the kpoints present and may differ at the missing ones:
+[`induced_irreps`](@ref) of each gives its content there, which says which
+kpoints tell them apart and which to compute (e.g. 16c and 16d of diamond Si
+differ only at L).
 
 Requires `using Crystalline, Spglib` (package extension).
 """

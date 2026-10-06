@@ -614,6 +614,56 @@ end
         [0, 1, 2, 2, 3, 3, 4, 5, 6, 9]
 end
 
+@testitem "induced_irreps: from site irreps and combinations" setup = [BandRepresentationSi] begin
+    Γ(r) = Dict(r.irreps[findfirst(==("Γ"), r.klabels)])
+    # every site irrep of 8a, A₂ included, which no s, p, d or f orbital carries
+    table = induced_irreps(site_irreps(setting, "8a"), setting)
+    @test [r.dimension for r in table] == [2, 2, 4, 6, 6]
+    @test Γ.(table) == [
+        Dict("Γ₁⁺" => 1, "Γ₂⁻" => 1), Dict("Γ₂⁺" => 1, "Γ₁⁻" => 1), Dict("Γ₃⁺" => 1, "Γ₃⁻" => 1),
+        Dict("Γ₅⁺" => 1, "Γ₄⁻" => 1), Dict("Γ₄⁺" => 1, "Γ₅⁻" => 1),
+    ]
+    @test all(r -> !r.spinful && r.time_reversal && isempty(r.kpoint_indices), table)
+
+    # ASCII and printed labels, atom indices and Wyckoff labels; a repeated pair adds
+    a2 = induced_irreps(["8a" => "A2"], setting)
+    @test a2.irreps == induced_irreps([1 => "A₂"], setting).irreps
+    two = induced_irreps(["8a" => "A1", "8a" => "A2"], setting)
+    @test two.dimension == 4 && Γ(two) == merge(+, Γ(table[1]), Γ(table[2]))
+    @test induced_irreps(["8a" => "E"], setting).irreps == table[3].irreps
+
+    # the same content as the trial orbitals, at their kpoints
+    s16c = induced_irreps(target_projections("16c"), setting)
+    @test isempty(irreps_mismatch(s16c, induced_irreps(["16c" => "A1g"], setting)))
+    @test induced_irreps(["16c" => "A1g"], setting).kpoints ≈ s16c.kpoints
+    @test !isempty(irreps_mismatch(s16c, induced_irreps(["16d" => "A1g"], setting)))
+    # a non-maximal position
+    @test induced_irreps(["32e" => "E"], setting).dimension == 16
+
+    @test_throws ArgumentError induced_irreps(["8a" => "B1"], setting)
+    @test_throws ArgumentError induced_irreps(["9z" => "A1"], setting)
+    @test_throws ArgumentError induced_irreps(Pair{String, String}[], setting)
+    @test_throws ArgumentError induced_irreps(["8a" => 1], setting)
+
+    # the inverse of decompose_band_representation, at the kpoints a mesh misses:
+    # the 5³ mesh has only Γ, where 16c and 16d agree; they differ at L
+    coarse_isym = read_isym(joinpath(root, "k5", "16c", "Si2.isym"))
+    coarse_eigenvalues = read_eig(joinpath(root, "k5", "Si2.ieig"))
+    Wannier.clean_littlegroup_reps!(coarse_isym.littlegroup_reps, coarse_eigenvalues)
+    coarse = bloch_irreps(coarse_isym, coarse_eigenvalues, setting; bands = 1:4)
+    @test coarse.missing_klabels == ["X", "W", "L"]
+    candidates = @test_logs (:warn,) decompose_band_representation(coarse; allow_missing_kpoints = true)
+    @test Set(only(c.terms).wyckoff for c in candidates) == Set(["16c", "16d"])
+    bands = bloch_irreps(isym, eigenvalues, setting; bands = 1:4)
+    for c in candidates
+        induced = induced_irreps(c, setting)
+        @test isempty(irreps_mismatch(induced, coarse))
+        @test [m.klabel for m in irreps_mismatch(induced, bands)] == (only(c.terms).wyckoff == "16c" ? [] : ["L"])
+    end
+    @test induced_irreps(only(decompose_band_representation(bands)), setting).irreps ==
+        induced_irreps(["16c" => "A1g"], setting).irreps
+end
+
 @testitem "projection_options: Ge4Ru4 valence bands 1:24" begin
     using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
     prefix = dataset"Ge4Ru4/Ge4Ru4"
