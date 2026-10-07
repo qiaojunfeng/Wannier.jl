@@ -71,7 +71,10 @@ by `√(f(E_ref) f(E))`, with `f` the Fermi--Dirac occupation at `hi` and
 temperature `kBT`, and `rms` and `max` are the band distances ``η_{hi}`` and
 ``η^\\mathrm{max}_{hi}`` of Vitale et al., npj Comput. Mater. 6, 66 (2020).
 The weights then also charge bands of `E` that drop below `hi` without a
-reference state there. It needs the pairing by index.
+reference state there. It needs the pairing by index. The ``μ`` and ``σ``
+of the paper are `hi` and `kBT`: `window = (-Inf, εF + 2), kBT = 0.1` is
+their ``η_{2}`` for a Fermi energy `εF`, with `bands` starting above the
+excluded bands.
 
 The residual is 0 exactly when every compared state is reproduced.
 """
