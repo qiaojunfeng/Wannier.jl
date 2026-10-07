@@ -239,8 +239,11 @@ lowest bands. `Model(sm)` reconstructs the full-mesh model and
 `sm.constraint` is its [`SymmetryConstraint`](@ref).
 
 - `target`: `:A` or `:B`, a Kramers pair of ``p_z`` orbitals on that
-  sublattice (Wyckoff `1a`/`1b` of `p3m1`), or `:center`, a Kramers pair at
-  the hexagon center (`1a` of `p6mm`).
+  sublattice, or `:center`, a Kramers pair at the hexagon center. In the
+  model's cell, with the origin at the hexagon center, A, B and the center
+  are Wyckoff `1b`, `1c` and `1a` of `p3m1`, and `2b`, `2b` and `1a` of
+  `p6mm`; [`standard_setting`](@ref) moves the origin of `p3m1` to A, where
+  they are `1a`, `1b` and `1c`.
 - `group`: the constraint group, `:p3m1`, `:p6mm`, `:pm`, `:p1`, or `:auto`
   (`:p6mm` for `sublattice_potential = 0`, else `:p3m1`);
   `time_reversal = false` drops Θ.

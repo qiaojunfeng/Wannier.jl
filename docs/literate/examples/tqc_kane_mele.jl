@@ -207,12 +207,15 @@ at the empty hexagon center, an s-like Kramers pair for ``C_{3v} \times
 targets are eigenvalue-detectable.
 =#
 import Crystalline, Spglib
-function band_representations(λ_v, target, group)
-    kane_mele = KaneMele(; sublattice_potential = λ_v)
-    sm = SymmetricModel(kane_mele, 6; target, group)
+## the sublattices carry one label when λ_v = 0, where they are equivalent
+function constraint_setting(λ_v, target, group)
+    sm = SymmetricModel(KaneMele(; sublattice_potential = λ_v), 6; target, group)
     c = sm.crystal
     labels = iszero(λ_v) ? fill("X", 2) : c.atom_labels
-    setting = standard_setting(c.lattice, c.atom_positions, labels; symops = symmetry_operations(sm))
+    return sm, standard_setting(c.lattice, c.atom_positions, labels; symops = symmetry_operations(sm))
+end
+function band_representations(λ_v, target, group)
+    sm, setting = constraint_setting(λ_v, target, group)
     irreps = bloch_irreps(sm, setting)
     return setting, irreps, decompose_band_representation(irreps; allow_missing_kpoints = true)
 end
@@ -222,6 +225,43 @@ for (λ_v, target, group) in ((0.5, :B, :p3m1), (0.1, :B, :p3m1), (0.0, :center,
         "λ_v = %.1f  %-5s (sg %3d, atoms on %s): %s\n      decompositions: %s\n", λ_v, group, setting.spacegroup_number,
         join(setting.atom_wyckoff, ","), irreps, join(string.(combinations), " | ")
     )
+end
+
+#=
+### Wyckoff positions of the targets
+
+The constraint groups are plane groups: no operation of `p3m1` or `p6mm`
+moves z. Embedded in 3D with a free z they are the space groups P3m1
+(No. 156) and P6mm (No. 183), whose Wyckoff positions are those of the plane
+groups with z appended, letters included; this is the group that
+`standard_setting` finds from `symops`. [`wyckoff_position`](@ref) then
+labels any point given in the model's fractional coordinates.
+
+The letters depend on the origin. The model's cell has it at the hexagon
+center, as the ITA setting of `p6mm` does, so `p6mm` needs no shift. In
+`p3m1` the three 3-fold axes, through the center, A and B, are equivalent
+under the Euclidean normalizer, and `standard_setting` picks the one that
+puts the atoms on the lowest letters: it shifts the origin to A, where A, B
+and the center are `1a`, `1b` and `1c`, against `1b`, `1c` and `1a` in the
+model's cell.
+
+Without `symops`, Spglib also finds the mirror z → −z of the planar
+honeycomb and returns P-6m2 (No. 187) or P6/mmm (No. 191). Their letters are
+not those of the layer: the translation along the vacuum axis makes the
+plane z = ½ a second mirror plane, whose special positions take letters in
+between those at z = 0 (A on `1c` and B on `1e` of No. 187, say). A
+constraint group with that mirror would need the tables of the layer groups.
+=#
+sites = ("A" => [1 / 3, 2 / 3, 0], "B" => [2 / 3, 1 / 3, 0], "hexagon center" => [0, 0, 0], "bond center" => [1 / 2, 0, 0])
+for (λ_v, target, group) in ((0.5, :B, :p3m1), (0.0, :center, :p6mm))
+    _, setting = constraint_setting(λ_v, target, group)
+    @printf(
+        "%-5s → sg %d (%s), origin shift p = %s\n", group, setting.spacegroup_number,
+        setting.international_symbol, round.(setting.origin_shift; digits = 4)
+    )
+    for (name, x) in sites
+        @printf("    %-15s %s\n", name, wyckoff_position(setting, x))
+    end
 end
 
 #=
