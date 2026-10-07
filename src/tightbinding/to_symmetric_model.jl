@@ -33,35 +33,35 @@ function _tb_symmetry_operator(basis::WannierSymmetry, ig::Integer, kf::Abstract
     return Diagonal(phases) * basis.orbital_reps[ig].D
 end
 
-# Bloch states of `bands` on the full mesh of `ibz`, the reduction of the mesh
-# under the magnetic group of `basis`: eigenvalues `E` and eigenvectors `C` at
-# every mesh point (eigensolver gauge), and the symmetry-unfolded states
-# `Csym[ikf] = ĝ₀(kf) ψ_ki`, which `reconstruct_overlaps` assumes for the
-# states at k + b.
-function _tb_unfolded_states(
+# Bloch states of `bands` for `ibz`, the reduction of the mesh under the
+# magnetic group of `basis`: eigenvalues `E_ibz` and eigenvectors `C_ibz` at
+# the IBZ kpoints (eigensolver gauge), and on the full mesh the reconstructed
+# states `Csym[ikf] = ĝ₀(kf) ψ_ki`, which `reconstruct_overlaps` assumes for
+# the states at k + b.
+function _tb_reconstructed_states(
         tb::TightBindingModel, basis::WannierSymmetry, ibz::IrreducibleKpoints, bands::AbstractUnitRange,
     )
     symops = symmetry_operations(basis)
     ibz.symops == symops ||
         throw(ArgumentError("the kpoints must be reduced under the operations of the basis symmetry"))
     (; kpoints_fbz, fbz2ibz, ibz2fbz) = ibz
-    C, E = _tb_bloch_states(tb, bands, kpoints_fbz)
+    C_ibz, E_ibz = _tb_bloch_states(tb, bands, kpoints(ibz))
     Csym = map(enumerate(kpoints_fbz)) do (ikf, kf)
         iki, ig = fbz2ibz[ikf]
-        _tb_symmetry_operator(basis, ig, kf) * _kconj(C[ibz2fbz[iki]], symops[ig].time_reversal)
+        _tb_symmetry_operator(basis, ig, kf) * _kconj(C_ibz[iki], symops[ig].time_reversal)
     end
-    return (; kpts = kpoints_fbz, kpts_ibz = kpoints(ibz), ibz2fbz, fbz2ibz, C, E, Csym)
+    return (; kpts = kpoints_fbz, kpts_ibz = kpoints(ibz), ibz2fbz, fbz2ibz, C_ibz, E_ibz, Csym)
 end
 
 # The `BlochSymmetry` of the bands: the little-group representations
 # d(ĥ,k) = ⟨ψ_mk|ĥψ_nk⟩ at the IBZ kpoints, in the eigensolver gauge of
-# `states.C`.
+# `states.C_ibz`.
 function _tb_bloch_symmetry(basis::WannierSymmetry, states::NamedTuple)
-    (; kpts_ibz, ibz2fbz, C) = states
+    (; kpts_ibz, C_ibz) = states
     reps = LittleGroupRep[]
     for (iki, k) in enumerate(kpts_ibz), (ig, op) in enumerate(symmetry_operations(basis))
         isequivalent(rotate_kpoint(k, op), k) || continue
-        Ck = C[ibz2fbz[iki]]
+        Ck = C_ibz[iki]
         d = Ck' * _tb_symmetry_operator(basis, ig, k) * _kconj(Ck, op.time_reversal)
         isapprox(d' * d, I; atol = 1.0e-8) ||
             error("little-group matrix not unitary at IBZ kpoint $iki, $(op.comment): the bands are not closed under the group")
@@ -70,17 +70,17 @@ function _tb_bloch_symmetry(basis::WannierSymmetry, states::NamedTuple)
     return BlochSymmetry(symmetry_operations(basis), reps, kpts_ibz; spinors = isspinor(basis))
 end
 
-# IBZ overlaps in the global b ordering, using the unfolded states at k + b.
+# IBZ overlaps in the global b ordering, using the reconstructed states at k + b.
 function _tb_ibz_overlaps(
         tb::TightBindingModel, kneighbors::KpointNeighbors, states::NamedTuple, position::Symbol,
     )
-    (; kpts_ibz, ibz2fbz, C, Csym) = states
+    (; kpts_ibz, ibz2fbz, C_ibz, Csym) = states
     bvecs = bvectors(kneighbors; fractional = true)
-    nbands = size(first(C), 2)
+    nbands = size(first(C_ibz), 2)
     M_ibz = zeros(ComplexF64, nbands, nbands, length(bvecs), length(kpts_ibz))
     for (iki, k) in enumerate(kpts_ibz), (ib, b) in enumerate(bvecs)
         ikpb = kneighbors.kpb_k[ib, ibz2fbz[iki]]
-        M_ibz[:, :, ib, iki] .= C[ibz2fbz[iki]]' * _tb_shift_matrix(tb, position, k, b) * Csym[ikpb]
+        M_ibz[:, :, ib, iki] .= C_ibz[iki]' * _tb_shift_matrix(tb, position, k, b) * Csym[ikpb]
     end
     return M_ibz
 end
@@ -88,9 +88,9 @@ end
 # IBZ projections onto the trial functions `projections` (orbital indices or
 # a function of k, as in `Model(tb, ...)`), before any symmetrization.
 function _tb_ibz_projections(tb::TightBindingModel, projections, states::NamedTuple)
-    (; kpts_ibz, ibz2fbz, C) = states
+    (; kpts_ibz, C_ibz) = states
     return stack(
-        C[ibz2fbz[iki]]' * _tb_trial_matrix(projections, n_wannier(tb), k)
+        C_ibz[iki]' * _tb_trial_matrix(projections, n_wannier(tb), k)
             for (iki, k) in enumerate(kpts_ibz)
     )
 end
@@ -107,7 +107,7 @@ the Γ-centered `kgrid = [n1, n2, n3]` mesh, generated in memory as
   the magnetic group (its operations a `WannierIO.SymOp` list with consistent
   `ig_inv`, its centers those of `tb`). It fixes how each operation acts on
   the Bloch eigenvectors, and so the irreducible kpoints, the
-  symmetry-unfolded gauge of the IBZ overlaps and the little-group
+  reconstructed gauge of the IBZ overlaps and the little-group
   representations.
 - `target`: the [`WannierSymmetry`](@ref) of the Wannier functions under the
   same operations: `WannierSymmetry(basis, orbitals)` for a subset of the
@@ -143,8 +143,8 @@ function SymmetricModel(
     ibz = IrreducibleKpoints(kgrid, symops)
     kpts = ibz.kpoints_fbz
     kneighbors = KpointNeighbors(kspace_stencil(reciprocal_lattice(tb.crystal.lattice), kgrid, kpts), kpts)
-    states = _tb_unfolded_states(tb, basis, ibz, bands)
-    eig_ibz = states.E[:, states.ibz2fbz]
+    states = _tb_reconstructed_states(tb, basis, ibz, bands)
+    eig_ibz = states.E_ibz
     sc = SymmetryConstraint(kneighbors, _tb_bloch_symmetry(basis, states), target; eig_ibz)
     M_ibz = _tb_ibz_overlaps(tb, kneighbors, states, position)
     A_ibz = lowdin_orthonormalize(project_covariant(_tb_ibz_projections(tb, projections, states), sc))

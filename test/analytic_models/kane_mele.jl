@@ -13,7 +13,7 @@
     basis = Wannier.AnalyticModels.km_basis_symmetry(km, symops)
     sm = SymmetricModel(km, 6; target = :B, group = :p3m1)
     model, sc = Wannier.Model(sm), sm.constraint
-    states = Wannier._tb_unfolded_states(tb, basis, IrreducibleKpoints([6, 6, 1], symops), 1:2)
+    states = Wannier._tb_reconstructed_states(tb, basis, IrreducibleKpoints([6, 6, 1], symops), 1:2)
 
     @test isspinor(sm) && isspinor(sc)
     @test symmetry_operations(sm) == symops
@@ -37,7 +37,7 @@
     @test Wannier.covariance_residual(A_ibz, sc) < 1.0e-12
 
     # exact reconstruction identity: overlaps computed directly from the
-    # symmetry-unfolded eigenvectors equal the table-driven reconstruction
+    # reconstructed states `Csym` equal the table-driven `reconstruct_overlaps`
     bvecs = Wannier.bvectors(model.kneighbors; fractional = true)
     for (ik, k) in enumerate(states.kpts), (ib, b) in enumerate(bvecs)
         ikpb = findfirst(Wannier.isequivalent(k + b), states.kpts)
@@ -45,8 +45,9 @@
         @test norm(Mdirect - model.overlaps[:, :, ib, ik]) < 1.0e-10
     end
 
-    # the direct full-mesh Model (eigensolver gauge, unrelated to the unfolded
-    # gauge) has the same eigenvalues, invariant spread, and projection spread
+    # the direct full-mesh Model (eigensolver gauge, unrelated to the
+    # reconstructed gauge) has the same eigenvalues, invariant spread, and
+    # projection spread
     direct = Wannier.Model(tb, [6, 6, 1]; bands = 1:2, projections = 3:4)
     @test isapprox(direct.eigenvalues, model.eigenvalues; atol = 1.0e-10)
     spd = Wannier.spread(direct.kneighbors, direct.overlaps, direct.gauges)
