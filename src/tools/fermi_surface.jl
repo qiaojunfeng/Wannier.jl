@@ -41,7 +41,7 @@ function fermisurf(
     @printf("Interpolation grid: %d %d %d\n", nks...)
 
     # kpoints are in fractional coordinates
-    kpoints = Wannier.get_kpoints(nks; endpoint = true)
+    kpoints = Wannier.uniform_kpoints(nks; endpoint = true)
 
     eigenvalues = interpolate(tb, BandEnergy(), kpoints).band_energy
 

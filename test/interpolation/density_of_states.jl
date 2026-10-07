@@ -25,7 +25,7 @@ end
     dos_ibz = density_of_states(tb_sawf, energies, 0.1, Wannier.ColdSmearing(), kgrid; prefactor = 1)
     @test dos_ibz == density_of_states(tb_sawf, energies, 0.1, Wannier.ColdSmearing(), ibz; prefactor = 1)
     # the full mesh, forced through the unsymmetrized constructor path
-    kpoints = Wannier.get_kpoints(kgrid)
+    kpoints = Wannier.uniform_kpoints(kgrid)
     eigenvalues = interpolate(tb_sawf, BandEnergy(), kpoints).band_energy
     dos_fbz = Wannier._density_of_states(
         energies, eigenvalues, fill(1 / length(kpoints), length(kpoints)), 0.1, Wannier.ColdSmearing(); prefactor = 1

@@ -6,7 +6,7 @@
     kgrid = [6, 6, 6]
     ibz = IrreducibleKpoints(tb_sawf, kgrid)
     @test n_kpoints(ibz) < prod(kgrid)
-    kpoints_fbz = Wannier.get_kpoints(kgrid)
+    kpoints_fbz = Wannier.uniform_kpoints(kgrid)
 
     fermi_energy = win["fermi_energy"]
     observables = (
@@ -66,7 +66,7 @@ end
     ]
     kgrid = [4, 4, 4]
     ibz = IrreducibleKpoints(kgrid, symops)
-    kpoints_fbz = Wannier.get_kpoints(kgrid)
+    kpoints_fbz = Wannier.uniform_kpoints(kgrid)
     # k = (1/4, 0, 1/4) has the four distinct images
     # (1/4, 0, 1/4), (3/4, 0, 1/4), (3/4, 0, 3/4), (1/4, 0, 3/4)
     iki = findfirst(==(Vec3(0.25, 0, 0.25)), ibz.kpoints)

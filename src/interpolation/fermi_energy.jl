@@ -293,7 +293,7 @@ function compute_fermi_energy(
         kgrid::AbstractVector;
         kwargs...,
     )
-    kpoints = get_kpoints(kgrid)
+    kpoints = uniform_kpoints(kgrid)
     eigenvalues = _interpolated_band_energy(tb, kpoints)
     adaptive_grid = AdaptiveKgrid(kpoints, eigenvalues)
     return compute_fermi_energy!(

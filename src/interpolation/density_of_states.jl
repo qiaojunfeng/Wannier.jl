@@ -36,7 +36,7 @@ function density_of_states(
         kwargs...,
     )
     if isnothing(tb.symmetry)
-        eigenvalues = interpolate(tb, BandEnergy(), get_kpoints(kgrid)).band_energy
+        eigenvalues = interpolate(tb, BandEnergy(), uniform_kpoints(kgrid)).band_energy
         weights = fill(1 / size(eigenvalues, 2), size(eigenvalues, 2))
         return _density_of_states(energies, eigenvalues, weights, kBT, smearing; kwargs...)
     end

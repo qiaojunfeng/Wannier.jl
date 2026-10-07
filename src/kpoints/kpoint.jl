@@ -118,52 +118,19 @@ function make_supercell(points::AbstractVector, replica::Integer = 5)
     )
 end
 
-"""
-    $(SIGNATURES)
-
-Get the kpoint integer indices from a kpoint grid.
-
-# Arguments
-- `kgrid`: length-`3` vector, number of kpoints along each reciprocal lattice vector
-- `contain_zero`: whether to include 0 or 1 in the returned indices
-
-# Return
-- `kpoint_indices`: length-`n_kpts` vector of `Vec3{Int}` for each kpoint index
-    in the kpoint grid. ``k_z`` increases the fastest, then ``k_y``, then ``k_x``.
-
-See also [`get_kpoints`](@ref).
-"""
-function get_kpoint_indices(kgrid::AbstractVector; contain_zero::Bool = false)
+# Zero-based integer coordinates `n` of the points of the uniform mesh `kgrid`,
+# the kpoint being `n ./ kgrid`, in the order of `uniform_kpoints`: ``k_z``
+# increases the fastest, then ``k_y``, then ``k_x``.
+function _uniform_indices(kgrid::AbstractVector)
     n_kx, n_ky, n_kz = kgrid
-    n_kpts = prod(kgrid)
-
-    kpoint_indices = zeros(Vec3{Int}, n_kpts)
-    counter = 1
-    if contain_zero
-        x_range = 0:(n_kx - 1)
-        y_range = 0:(n_ky - 1)
-        z_range = 0:(n_kz - 1)
-    else
-        x_range = 1:n_kx
-        y_range = 1:n_ky
-        z_range = 1:n_kz
-    end
-    for ikx in x_range
-        for iky in y_range
-            for ikz in z_range
-                kpoint_indices[counter] = Vec3(ikx, iky, ikz)
-                counter += 1
-            end
-        end
-    end
-
-    return kpoint_indices
+    return [Vec3(ikx, iky, ikz) for ikx in 0:(n_kx - 1) for iky in 0:(n_ky - 1) for ikz in 0:(n_kz - 1)]
 end
 
 """
     $(SIGNATURES)
 
-Generate list of kpoint coordinates from kpoint grid.
+Kpoints of the uniform Γ-centered mesh `kgrid`, in fractional coordinates.
+``k_z`` increases the fastest, then ``k_y``, then ``k_x``.
 
 # Arguments
 - `kgrid`: length-`3` vector, number of kpoints along each reciprocal lattice vector
@@ -174,18 +141,16 @@ Generate list of kpoint coordinates from kpoint grid.
 - `negative`: whether to limit the coordinates in the range of `[-0.5, 0.5)`,
     e.g. `[0.0, 0.25, -0.5, -0.25]` instead of `[0.0, 0.25, 0.5, 0.75]`
 
-See also [`get_kpoint_indices`](@ref).
-
 !!! note
 
     If the default keyword arguments are used, this function works just like `kmesh.pl` of wannier90.
 """
-function get_kpoints(kgrid::AbstractVector{<:Integer}; endpoint::Bool = false, negative::Bool = false)
+function uniform_kpoints(kgrid::AbstractVector{<:Integer}; endpoint::Bool = false, negative::Bool = false)
     any(isone, kgrid) &&
         endpoint &&
         error("cannot have endpoint when kgrid contains 1")
 
-    kpoint_indices = get_kpoint_indices(kgrid; contain_zero = true)
+    kpoint_indices = _uniform_indices(kgrid)
     denom = Vec3(kgrid)
     if endpoint
         denom = Vec3(kgrid) .- 1
@@ -265,9 +230,9 @@ function guess_kgrid(kpoints::AbstractVector; atol = 1.0e-5)
 
     # do some sanity check to be very safe
     if eltype(kpoints[1]) <: Integer
-        kpoints_recovered = get_kpoint_indices(kgrid; contain_zero = true)
+        kpoints_recovered = _uniform_indices(kgrid)
     else
-        kpoints_recovered = get_kpoints(kgrid; endpoint = false)
+        kpoints_recovered = uniform_kpoints(kgrid; endpoint = false)
     end
     # Note that I need to sort the `kpoints_rationalized`, otherwise if
     # there exists e.g. 1e-10 floating point inexactness, the sort would

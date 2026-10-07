@@ -150,7 +150,7 @@ function SymmetricModel(
     isspinor(target) == isspinor(basis) ||
         throw(ArgumentError("the target and the basis must both be spinors or both not"))
 
-    kpts = get_kpoints(kgrid)
+    kpts = uniform_kpoints(kgrid)
     kneighbors = KpointNeighbors(kspace_stencil(reciprocal_lattice(tb.crystal.lattice), kgrid, kpts), kpts)
     states = _tb_unfolded_states(tb, basis, kpts, bands)
     eig_ibz = states.E[:, states.ibz2fbz]

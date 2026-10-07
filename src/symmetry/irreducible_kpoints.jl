@@ -10,7 +10,7 @@ export IrreducibleKpoints
 """
 Symmetry reduction of a uniform Γ-centered k mesh under a set of symmetry
 operations: the irreducible kpoints, their weights, and the reconstruction
-table of the full mesh in [`get_kpoints`](@ref) order.
+table of the full mesh in [`uniform_kpoints`](@ref) order.
 
 Constructed with `IrreducibleKpoints(kgrid, symops)` or, for a symmetrized
 [`TightBindingModel`](@ref), `IrreducibleKpoints(tb, kgrid)`.
@@ -36,7 +36,7 @@ struct IrreducibleKpoints{T <: Real}
     the number of mesh points; the weights sum to one"""
     weights::Vector{T}
 
-    """for every mesh point `ikf`, in [`get_kpoints`](@ref) order, the pair
+    """for every mesh point `ikf`, in [`uniform_kpoints`](@ref) order, the pair
     `(iki, ig)` such that `symops[ig]` maps `kpoints[iki]` onto it"""
     fbz2ibz::Vector{Tuple{Int, Int}}
 end
@@ -80,7 +80,7 @@ function IrreducibleKpoints(
         symop.time_reversal ? -action : action
     end
 
-    indices = get_kpoint_indices(grid; contain_zero = true)
+    indices = _uniform_indices(grid)
     linear(index) = (index[1] * grid[2] + index[2]) * grid[3] + index[3] + 1
 
     fbz2ibz = fill((0, 0), number_kpoints)

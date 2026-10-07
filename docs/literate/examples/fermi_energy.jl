@@ -38,7 +38,7 @@ tol_εF = 5.0e-3  # convergence tolerance for Fermi energy in eV
 # But here we will separate it into two steps, 1st construct the adaptive kgrid,
 # which is actually a uniformlly-spaced grid on input, but the [`AdaptiveKgrid`](@ref)
 # data structure allows it to be iteratively refined on selected kpoints later on.
-kpoints = get_kpoints(kgrid)
+kpoints = Wannier.uniform_kpoints(kgrid)
 energy = interpolate(tb, BandEnergy(), kpoints).band_energy
 eigenvalues = collect.(eachcol(energy))
 adpt_kgrid = Wannier.AdaptiveKgrid(kpoints, eigenvalues)
@@ -51,7 +51,7 @@ can be saved to a `bxsf` file.
 !!! warning
 
     This function assumes the kpoints of the input `adpt_kgrid` are constructed
-    by `get_kpoints(kgrid; endpoint=false)`, i.e.,
+    by `uniform_kpoints(kgrid; endpoint=false)`, i.e.,
     - uniformly spaced
     - do not contain kpoints having coordinate equal 1
     - the z coordinate increases the fastest
@@ -96,7 +96,7 @@ is uniformlly-spaced.
 """
 function to_adpt_kgrid(E::Array{Float64, 4})
     nks = collect(size(E)[2:end] .- 1)
-    kpoints = Wannier.get_kpoints(nks)
+    kpoints = Wannier.uniform_kpoints(nks)
     nbands = size(E, 1)
     eigenvalues = [zeros(nbands) for _ in 1:length(kpoints)]
     counter = 1

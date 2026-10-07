@@ -27,9 +27,9 @@
     @test xyz_k == xyz_k_ref
 end
 
-@testitem "get_kpoints" begin
+@testitem "uniform_kpoints" begin
     using Wannier: Vec3
-    kpoints = Wannier.get_kpoints([2, 2, 2])
+    kpoints = Wannier.uniform_kpoints([2, 2, 2])
 
     ref_kpoints = Vec3[
         [0.0, 0.0, 0.0],
@@ -44,9 +44,9 @@ end
     @test kpoints == ref_kpoints
 end
 
-@testitem "get_kpoints endpoint" begin
+@testitem "uniform_kpoints endpoint" begin
     using Wannier: Vec3
-    kpoints = Wannier.get_kpoints([2, 2, 2]; endpoint = true)
+    kpoints = Wannier.uniform_kpoints([2, 2, 2]; endpoint = true)
 
     ref_kpoints = Vec3[
         [0.0, 0.0, 0.0],
@@ -61,9 +61,9 @@ end
     @test kpoints == ref_kpoints
 end
 
-@testitem "get_kpoints negative" begin
+@testitem "uniform_kpoints negative" begin
     using Wannier: Vec3
-    kpoints = Wannier.get_kpoints([2, 2, 2]; negative = true)
+    kpoints = Wannier.uniform_kpoints([2, 2, 2]; negative = true)
 
     ref_kpoints = Vec3[
         [0.0, 0.0, 0.0],
@@ -100,7 +100,7 @@ end
 @testitem "guess_kgrid" begin
     using Wannier: Vec3
     kgrid = [2, 2, 2]
-    kpoints = Wannier.get_kpoints(kgrid)
+    kpoints = Wannier.uniform_kpoints(kgrid)
     kpoints[1] = Vec3(0.5, 0.5, 0.0)
     kpoints[end - 1] = Vec3(0, 0, 0)
     @test Wannier.guess_kgrid(kpoints) == kgrid
@@ -111,7 +111,7 @@ end
     using Wannier.Datasets
     # this kgrid has negative coordinates
     mp_grid = [4, 4, 4]
-    kpoints = Wannier.get_kpoints(mp_grid; negative = true)
+    kpoints = Wannier.uniform_kpoints(mp_grid; negative = true)
     @test Wannier.guess_kgrid(kpoints) == mp_grid
 end
 
@@ -120,7 +120,7 @@ end
     using Wannier.Datasets
     # this kgrid has negative coordinates
     mp_grid = [4, 4, 4]
-    kpoints = Wannier.get_kpoints(mp_grid)
+    kpoints = Wannier.uniform_kpoints(mp_grid)
     kpoints[end - 2] = kpoints[end - 2] .- 1
     @test Wannier.guess_kgrid(kpoints) == mp_grid
 end
@@ -135,7 +135,7 @@ end
 @testitem "guess_kgrid inexact" begin
     # See issue #54
     kgrid = [2, 2, 2]
-    kpoints = Wannier.get_kpoints(kgrid)
+    kpoints = Wannier.uniform_kpoints(kgrid)
     kpoints[1] = kpoints[1] + [5.0e-10, 0, 0]
     @test Wannier.guess_kgrid(kpoints) == kgrid
 end
