@@ -5,7 +5,7 @@
     win = read_win(dataset"Si2_hse/Si2.win")
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     kpoints_fbz = win["kpoints"]
-    f2i = map_fbz_to_ibz(kpoints_fbz, isym.kpoints_ibz, isym.symops)
+    f2i = map_fbz_to_ibz(kpoints_fbz, isym.kpoints_ibz, isym.symops; kgrid = win["mp_grid"])
 
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     Ef = Wannier.reconstruct_eigenvalues(Ei, f2i)
@@ -46,7 +46,7 @@ end
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    f2i = map_fbz_to_ibz(kneighbors.kpoints, isym.kpoints_ibz, isym.symops)
+    f2i = map_fbz_to_ibz(kneighbors.kpoints, isym.kpoints_ibz, isym.symops; kgrid = Wannier.kgrid(kneighbors))
 
     centers = [p.center for p in nnkp.projections]
     Rs = Wannier.orbital_translations(isym.symops, isym.orbital_reps, centers)
@@ -72,7 +72,7 @@ end
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     bloch = BlochSymmetry(isym)
-    stars = Wannier.KpointStars(kneighbors.kpoints, isym.kpoints_ibz, isym.symops)
+    stars = Wannier.KpointStars(kneighbors.kpoints, isym.kpoints_ibz, isym.symops; kgrid = Wannier.kgrid(kneighbors))
     neighbor_stars = Wannier.NeighborStars(kneighbors, stars, bloch)
 
     # the Wannier basis plays no part: the tables of a constraint give the same

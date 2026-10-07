@@ -34,7 +34,7 @@
 
     # table-driven gauge reconstruction reproduces the symop-driven one
     Rs = Wannier.orbital_translations(isym.symops, isym.orbital_reps, centers)
-    f2i = map_fbz_to_ibz(kneighbors.kpoints, isym.kpoints_ibz, isym.symops)
+    f2i = map_fbz_to_ibz(kneighbors.kpoints, isym.kpoints_ibz, isym.symops; kgrid = Wannier.kgrid(kneighbors))
     Ai = read_amn(dataset"Si2_hse/outputs/test/symmetrized.iamn").A
     Af_ref = Wannier.reconstruct_gauges(
         Ai, isym.kpoints_ibz, f2i, isym.symops, isym.orbital_reps, Rs
@@ -338,7 +338,7 @@ end
     nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
     kneighbors = Wannier.KpointNeighbors(nnkp)
     isym = read_isym(dataset"Si2_hse/Si2.isym")
-    stars = Wannier.KpointStars(kneighbors.kpoints, isym.kpoints_ibz, isym.symops)
+    stars = Wannier.KpointStars(kneighbors.kpoints, isym.kpoints_ibz, isym.symops; kgrid = Wannier.kgrid(kneighbors))
 
     ig_identity = findfirst(op -> op.W == I && iszero(op.v) && !op.time_reversal, isym.symops)
     @test all(stars.fbz2ibz[ikf] == (iki, ig_identity) for (iki, ikf) in enumerate(stars.ibz2fbz))

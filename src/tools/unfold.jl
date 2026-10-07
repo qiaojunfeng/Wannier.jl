@@ -39,7 +39,7 @@ function unfold(
 
     bloch_symmetry = Wannier.BlochSymmetry(isym)
     (; kpoints_ibz, symops, littlegroup_reps, orbital_reps) = isym
-    stars = Wannier.KpointStars(kneighbors.kpoints, kpoints_ibz, symops)
+    stars = Wannier.KpointStars(kneighbors.kpoints, kpoints_ibz, symops; kneighbors.kstencil.kgrid)
     f2i = stars.fbz2ibz
 
     # eig

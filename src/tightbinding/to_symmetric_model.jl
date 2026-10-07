@@ -53,9 +53,9 @@ function _tb_unfolded_states(
     return (; kpts = kpoints_fbz, kpts_ibz = kpoints(ibz), ibz2fbz, fbz2ibz, C, E, Csym)
 end
 
-# Little-group representations d(ĥ,k) = ⟨ψ_mk|ĥψ_nk⟩ at the IBZ kpoints, in
-# the eigensolver gauge of `states.C`.
-# The `BlochSymmetry` of the bands at the IBZ kpoints of `states`.
+# The `BlochSymmetry` of the bands: the little-group representations
+# d(ĥ,k) = ⟨ψ_mk|ĥψ_nk⟩ at the IBZ kpoints, in the eigensolver gauge of
+# `states.C`.
 function _tb_bloch_symmetry(basis::WannierSymmetry, states::NamedTuple)
     (; kpts_ibz, ibz2fbz, C) = states
     reps = LittleGroupRep[]
@@ -74,13 +74,12 @@ end
 function _tb_ibz_overlaps(
         tb::TightBindingModel, kneighbors::KpointNeighbors, states::NamedTuple, position::Symbol,
     )
-    (; kpts, kpts_ibz, ibz2fbz, C, Csym) = states
+    (; kpts_ibz, ibz2fbz, C, Csym) = states
     bvecs = bvectors(kneighbors; fractional = true)
     nbands = size(first(C), 2)
     M_ibz = zeros(ComplexF64, nbands, nbands, length(bvecs), length(kpts_ibz))
     for (iki, k) in enumerate(kpts_ibz), (ib, b) in enumerate(bvecs)
-        ikpb = findfirst(isequivalent(k + b), kpts)
-        isnothing(ikpb) && error("k + b is not on the mesh")
+        ikpb = kneighbors.kpb_k[ib, ibz2fbz[iki]]
         M_ibz[:, :, ib, iki] .= C[ibz2fbz[iki]]' * _tb_shift_matrix(tb, position, k, b) * Csym[ikpb]
     end
     return M_ibz

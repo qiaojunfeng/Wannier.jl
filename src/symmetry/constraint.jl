@@ -51,12 +51,13 @@ export reconstruct_gauges, extract_ibz_gauges, project_covariant
 # star tables that need the Wannier basis.
 
 """
-    KpointStars(kpoints_fbz, kpoints_ibz, symops)
+    KpointStars(kpoints_fbz, kpoints_ibz, symops; kgrid)
 
 Stars of the kpoints: the full-mesh kpoints `kpoints_fbz`, their IBZ
 representatives `kpoints_ibz`, the index maps between them and the
-conjugation flag of each star member. The matrices that carry a gauge along a
-star are the [`KpointStarReps`](@ref).
+conjugation flag of each star member, on the Γ-centered `kgrid` mesh (see
+[`map_fbz_to_ibz`](@ref)). The matrices that carry a gauge along a star are
+the [`KpointStarReps`](@ref).
 
 Every star representative is reached from itself by the identity, so
 [`reconstruct_overlaps`](@ref) copies the IBZ data verbatim to the
@@ -93,22 +94,15 @@ struct KpointStars{T <: Real}
 end
 
 function KpointStars(
-        kpoints_fbz::AbstractVector, kpoints_ibz::AbstractVector, symops::AbstractVector{SymOp}
+        kpoints_fbz::AbstractVector, kpoints_ibz::AbstractVector, symops::AbstractVector{SymOp};
+        kgrid::AbstractVector{<:Integer},
     )
     T = float(eltype(eltype(kpoints_fbz)))
     kpts = Vector{Vec3{T}}(kpoints_fbz)
-    fbz2ibz = [Tuple(x) for x in map_fbz_to_ibz(kpts, kpoints_ibz, symops)]
+    fbz2ibz, ibz2fbz = _map_fbz_to_ibz(kpts, kpoints_ibz, symops, kgrid)
     members = [Int[] for _ in eachindex(kpoints_ibz)]
     for (ikf, (iki, _)) in enumerate(fbz2ibz)
         push!(members[iki], ikf)
-    end
-    ig_identity = findfirst(op -> op.W == I && all(iszero, op.v) && !op.time_reversal, symops)
-    isnothing(ig_identity) && error("symmetry operations do not contain the identity")
-    ibz2fbz = map(enumerate(kpoints_ibz)) do (iki, ki)
-        ikf = findfirst(isequivalent(ki), kpts)
-        isnothing(ikf) && error("IBZ kpoint $iki not found in the FBZ mesh")
-        fbz2ibz[ikf] = (iki, ig_identity)
-        ikf
     end
     trev = BitVector([symops[ig].time_reversal for (_, ig) in fbz2ibz])
     return KpointStars{T}(kpts, kpts[ibz2fbz], fbz2ibz, ibz2fbz, members, trev)
@@ -524,7 +518,7 @@ function SymmetryConstraint(
     nwann = n_wannier(wannier_symmetry)
     nbands = n_bands(bloch_symmetry)
 
-    kpoint_stars = KpointStars(kpts_fbz, kpts_ibz, symops)
+    kpoint_stars = KpointStars(kpts_fbz, kpts_ibz, symops; kneighbors.kstencil.kgrid)
     neighbor_stars = NeighborStars(kneighbors, kpoint_stars, bloch_symmetry)
     (; fbz2ibz) = kpoint_stars
     nbvecs = n_bvectors(kneighbors)
@@ -893,11 +887,14 @@ function symmetry_overlap(
     nw = n_wannier(sc)
     # R_m of every row m: the image cell prescribed by the target
     Rrow = _row_translations(sc.wannier_symmetry, ig)
+    # ĝk on the mesh, through the integer action of ĝ on the mesh coordinates
+    kgrid = sc.neighbor_stars.kstencil.kgrid
+    action = only(_mesh_actions(kgrid, [op]))
+    k_xyz, xyz_k = kpoint_mappings(kpoints_fbz, kgrid)
     O = zeros(Complex{T}, nw, nw)
     for (ik, k) in enumerate(kpoints_fbz)
         iki, ig_k = fbz2ibz[ik]
-        ik2 = findfirst(isequivalent(rotate_kpoint(k, op)), kpoints_fbz)
-        isnothing(ik2) && error("mesh is not closed under operation $ig")
+        ik2 = xyz_k[(mod.(action * (k_xyz[ik] .- 1), kgrid) .+ 1)...]
         k2 = kpoints_fbz[ik2]
         fbz2ibz[ik2][1] == iki || error("k and ĝk are not in the same star")
         ig_k2 = fbz2ibz[ik2][2]

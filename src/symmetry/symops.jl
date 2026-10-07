@@ -214,67 +214,99 @@ function rotate_kpoint(k::AbstractVector, symop::SymOp)
     return Rk
 end
 
-"""
-    $(SIGNATURES)
+# The integer action of each operation on the mesh coordinates `n = k .* kgrid`:
+# `n′ = A n (mod kgrid)` with `A_ij = Wk_ij N_i / N_j`, negated for an
+# antiunitary operation. Throws when `A` is not integer, i.e. when the mesh is
+# not invariant under the operation.
+function _mesh_actions(kgrid::AbstractVector{<:Integer}, symops::AbstractVector{SymOp})
+    return map(symops) do symop
+        action = zeros(Int, 3, 3)
+        for i in 1:3, j in 1:3
+            numerator = symop.Wk[i, j] * kgrid[i]
+            numerator % kgrid[j] == 0 || throw(
+                ArgumentError(
+                    "the mesh $(Tuple(kgrid)) is not invariant under symmetry operation " *
+                        "$(symop.ig) ($(symop.comment))",
+                ),
+            )
+            action[i, j] = numerator ÷ kgrid[j]
+        end
+        symop.time_reversal ? -action : action
+    end
+end
 
-Find the index mappings from kpoint in FBZ to kpoint in IBZ.
+# The index of the identity in `symops`.
+function _identity_index(symops::AbstractVector{SymOp})
+    ig = findfirst(op -> op.W == I && all(iszero, op.v) && !op.time_reversal, symops)
+    isnothing(ig) && throw(ArgumentError("symmetry operations do not contain the identity"))
+    return ig
+end
 
-# Arguments
-- `kpoints_fbz`: vector of fractional coordinates in full Brillouin zone.
-- `kpoints_ibz`: vector of fractional coordinates in irreducible Brillouin zone.
-- `symops`: vector of symmetry operations.
-
-# Keyword Arguments
-- `check`: whether to check the completeness and uniqueness of the mapping.
-
-# Return
-- `fbz2ibz`: a length-`nk_fbz` vector, where the `ik_fbz`-th element is a vector
-    of `fbz2ibz[ik_fbz] = [ik_ibz, ig]` pairs, indicating that applying the
-    `ig`-th symmetry operation to the `ik_ibz`-th kpoint in IBZ brings it to
-    the `ik_fbz`-th kpoint in FBZ.
-"""
-function map_fbz_to_ibz(
-        kpoints_fbz::AbstractVector,
-        kpoints_ibz::AbstractVector,
-        symops::AbstractVector{SymOp};
-        check::Bool = true,
-    )
-    # For each FBZ kpoint, store a [ik_ibz, ig] pair
-    fbz2ibz = [[0, 0] for _ in 1:length(kpoints_fbz)]
-
-    # kf: FBZ kpoint
-    for (ikf, kf) in enumerate(kpoints_fbz)
-        # ki: IBZ kpoint
-        for (iki, ki) in enumerate(kpoints_ibz)
-            for (ig, S) in enumerate(symops)
-                Sk = rotate_kpoint(ki, S)
-                if isequivalent(Sk, kf)
-                    j = fbz2ibz[ikf][1]
-                    if j == 0
-                        fbz2ibz[ikf] = [iki, ig]
-                    elseif j == iki
-                        continue
-                    else
-                        error(
-                            "Multiple IBZ kpoints map to the same FBZ kpoint ($ikf, $iki, $ig)",
-                        )
-                    end
-                end
-            end
+# Fill the star of the full-mesh kpoint `ikf` into `fbz2ibz` as that of IBZ
+# kpoint `iki`: every image under `symops[ig]` gets `(iki, ig)` for the first
+# `ig` reaching it, except `ikf` itself, which gets the identity `ig_identity`.
+# `k_xyz`, `xyz_k` are the mesh coordinates of `kpoint_mappings`. Returns the
+# star size; throws when the star meets that of another IBZ kpoint.
+function _fill_star!(fbz2ibz, iki, ikf, ig_identity, actions, k_xyz, xyz_k)
+    fbz2ibz[ikf] == (0, 0) ||
+        throw(ArgumentError("IBZ kpoints $(first(fbz2ibz[ikf])) and $iki are in one star"))
+    fbz2ibz[ikf] = (iki, ig_identity)
+    n_members = 1
+    kgrid = size(xyz_k)
+    n = k_xyz[ikf] .- 1
+    for (ig, action) in enumerate(actions)
+        ikf_image = xyz_k[(mod.(action * n, kgrid) .+ 1)...]
+        jki = first(fbz2ibz[ikf_image])
+        if jki == 0
+            fbz2ibz[ikf_image] = (iki, ig)
+            n_members += 1
+        elseif jki != iki
+            throw(ArgumentError("IBZ kpoints $jki and $iki are in one star"))
         end
     end
-
-    check || return fbz2ibz
-
-    idxs = first.(fbz2ibz)
-    if 0 in idxs
-        error("Some FBZ kpoints cannot be mapped to IBZ kpoints")
-    end
-    if sort(unique(idxs)) != collect(1:length(kpoints_ibz))
-        error("Some IBZ kpoints are not mapped from any FBZ kpoints")
-    end
-    return fbz2ibz
+    return n_members
 end
+
+# `map_fbz_to_ibz` and the full-mesh index of every IBZ kpoint.
+function _map_fbz_to_ibz(
+        kpoints_fbz::AbstractVector, kpoints_ibz::AbstractVector, symops::AbstractVector{SymOp},
+        kgrid::AbstractVector{<:Integer},
+    )
+    actions = _mesh_actions(kgrid, symops)
+    ig_identity = _identity_index(symops)
+    k_xyz, xyz_k = kpoint_mappings(kpoints_fbz, kgrid)
+    fbz2ibz = fill((0, 0), length(kpoints_fbz))
+    ibz2fbz = map(enumerate(kpoints_ibz)) do (iki, ki)
+        n = round.(Int, ki .* kgrid)
+        all(abs.(ki .- n ./ kgrid) .<= 1.0e-5) ||
+            throw(ArgumentError("IBZ kpoint $iki, $ki, is not on the mesh $(Tuple(kgrid))"))
+        ikf = xyz_k[(mod.(n, kgrid) .+ 1)...]
+        _fill_star!(fbz2ibz, iki, ikf, ig_identity, actions, k_xyz, xyz_k)
+        ikf
+    end
+    any(==((0, 0)), fbz2ibz) && throw(ArgumentError("some full-mesh kpoints are in no star of the IBZ kpoints"))
+    return fbz2ibz, ibz2fbz
+end
+
+"""
+    map_fbz_to_ibz(kpoints_fbz, kpoints_ibz, symops; kgrid) -> fbz2ibz
+
+Index map from the full-mesh kpoints `kpoints_fbz` to the IBZ kpoints
+`kpoints_ibz`, both in fractional coordinates on the Γ-centered `kgrid`
+mesh: `fbz2ibz[ik_fbz] = (ik_ibz, ig)` means that the operation `symops[ig]`
+brings IBZ kpoint `ik_ibz` onto full-mesh kpoint `ik_fbz`, modulo a
+reciprocal lattice vector. Each IBZ kpoint is reached from itself by the
+identity. The kpoints are matched on the integer mesh coordinates, in any
+order and coordinate range.
+
+Throws an `ArgumentError` when the mesh is not invariant under `symops`,
+`symops` lack the identity, two IBZ kpoints share a star, or a full-mesh
+kpoint is in no star.
+"""
+map_fbz_to_ibz(
+    kpoints_fbz::AbstractVector, kpoints_ibz::AbstractVector, symops::AbstractVector{SymOp};
+    kgrid::AbstractVector{<:Integer},
+) = first(_map_fbz_to_ibz(kpoints_fbz, kpoints_ibz, symops, kgrid))
 
 """
     $(SIGNATURES)

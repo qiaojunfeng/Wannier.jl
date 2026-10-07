@@ -23,9 +23,11 @@
         @test Wannier.isequivalent(image, kpoints_fbz[ikf])
     end
 
-    # and agrees with the exhaustive search of map_fbz_to_ibz
-    fbz2ibz = Wannier.map_fbz_to_ibz(kpoints_fbz, ibz.kpoints, symops)
-    @test first.(fbz2ibz) == first.(ibz.fbz2ibz)
+    # and agrees with map_fbz_to_ibz given the same representatives, which are
+    # reached from themselves by the identity
+    @test Wannier.map_fbz_to_ibz(kpoints_fbz, ibz.kpoints, symops; kgrid) == ibz.fbz2ibz
+    ig_identity = Wannier._identity_index(symops)
+    @test all(ibz.fbz2ibz[ikf] == (iki, ig_identity) for (iki, ikf) in enumerate(ibz.ibz2fbz))
 
     # the two reductions are the same set of orbits, in whatever representatives
     kpoints_ibz = Wannier.kpoints(sm)
