@@ -9,7 +9,7 @@ FBZ kpoint takes the eigenvalues of the IBZ kpoint it is mapped from.
 
 # Arguments
 - `eigenvalues_ibz`: `n_bands × n_kpoints_ibz` matrix of IBZ eigenvalues.
-- `fbz2ibz`: output of `map_fbz_to_ibz`.
+- `fbz2ibz`: the `fbz2ibz` table of [`IrreducibleKpoints`](@ref).
 
 # Return
 - `eigenvalues_fbz`: `n_bands × n_kpoints_fbz` matrix of FBZ eigenvalues.

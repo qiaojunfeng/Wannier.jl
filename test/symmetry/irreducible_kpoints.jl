@@ -1,4 +1,4 @@
-@testitem "IrreducibleKpoints of Si2 reproduces map_fbz_to_ibz" begin
+@testitem "IrreducibleKpoints of Si2" begin
     using Wannier.Datasets
     sm = read_w90_ibz(dataset"Si2_hse/Si2")
     symops = symmetry_operations(sm)
@@ -23,9 +23,10 @@
         @test Wannier.isequivalent(image, kpoints_fbz[ikf])
     end
 
-    # and agrees with map_fbz_to_ibz given the same representatives, which are
-    # reached from themselves by the identity
-    @test Wannier.map_fbz_to_ibz(kpoints_fbz, ibz.kpoints, symops; kgrid) == ibz.fbz2ibz
+    # and given its own representatives, the same reduction, which reaches
+    # them from themselves by the identity
+    given = IrreducibleKpoints(kgrid, symops, kpoints_fbz, ibz.kpoints)
+    @test given.fbz2ibz == ibz.fbz2ibz && given.weights == ibz.weights
     ig_identity = Wannier._identity_index(symops)
     @test all(ibz.fbz2ibz[ikf] == (iki, ig_identity) for (iki, ikf) in enumerate(ibz.ibz2fbz))
 
@@ -94,4 +95,28 @@ end
     # the irreducible kpoints keep the coordinate range of the list
     negative = IrreducibleKpoints(kgrid, symops, lists["[-0.5, 0.5)"])
     @test all(all(-0.5 .<= k .< 0.5) for k in negative.kpoints)
+end
+
+@testitem "IrreducibleKpoints with the representatives of a .isym" begin
+    using WannierIO
+    using Wannier.Datasets
+    using DelimitedFiles
+
+    win = read_win(dataset"Si2_hse/Si2.win")
+    isym = read_isym(dataset"Si2_hse/Si2.isym")
+    kgrid, kpoints_fbz = win["mp_grid"], win["kpoints"]
+    ibz = IrreducibleKpoints(kgrid, isym.symops, kpoints_fbz, isym.kpoints_ibz)
+
+    ref = readdlm(dataset"Si2_hse/outputs/test/kpt_map.txt", '\t', Int; comments = true)
+    @test ibz.fbz2ibz == Tuple.(eachrow(ref))
+    @test all(Wannier.isequivalent.(ibz.kpoints, isym.kpoints_ibz))
+    @test sum(ibz.weights) ≈ 1
+
+    # any order and coordinate range of the full-mesh list
+    perm = reverse(eachindex(kpoints_fbz))
+    shifted = [k .- round.(k) for k in kpoints_fbz[perm]]
+    @test IrreducibleKpoints(kgrid, isym.symops, shifted, isym.kpoints_ibz).fbz2ibz == ibz.fbz2ibz[perm]
+    # the representatives must not repeat an orbit, and must cover the mesh
+    @test_throws ArgumentError IrreducibleKpoints(kgrid, isym.symops, kpoints_fbz, isym.kpoints_ibz[[1, 1]])
+    @test_throws ArgumentError IrreducibleKpoints(kgrid, isym.symops, kpoints_fbz, isym.kpoints_ibz[1:3])
 end

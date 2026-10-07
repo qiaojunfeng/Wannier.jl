@@ -20,33 +20,6 @@
     @test d[2:3, 2:3] == [0.6 0.8; 0.8 -0.6]
 end
 
-@testitem "map_fbz_to_ibz" begin
-    using WannierIO
-    using Wannier.Datasets
-    using DelimitedFiles
-
-    win = read_win(dataset"Si2_hse/Si2.win")
-    isym = read_isym(dataset"Si2_hse/Si2.isym")
-    kpoints_fbz = win["kpoints"]
-    f2i = map_fbz_to_ibz(kpoints_fbz, isym.kpoints_ibz, isym.symops; kgrid = win["mp_grid"])
-
-    ref = readdlm(dataset"Si2_hse/outputs/test/kpt_map.txt", '\t', Int; comments = true)
-
-    @test f2i == Tuple.(eachrow(ref))
-
-    # any order and coordinate range of the full-mesh list
-    perm = reverse(eachindex(kpoints_fbz))
-    shifted = [k .- round.(k) for k in kpoints_fbz[perm]]
-    @test map_fbz_to_ibz(shifted, isym.kpoints_ibz, isym.symops; kgrid = win["mp_grid"]) == f2i[perm]
-    # the IBZ list must not repeat a star, and must cover the mesh
-    @test_throws ArgumentError map_fbz_to_ibz(
-        kpoints_fbz, isym.kpoints_ibz[[1, 1]], isym.symops; kgrid = win["mp_grid"]
-    )
-    @test_throws ArgumentError map_fbz_to_ibz(
-        kpoints_fbz, isym.kpoints_ibz[1:3], isym.symops; kgrid = win["mp_grid"]
-    )
-end
-
 @testitem "bvector_permutations" begin
     using WannierIO, Wannier.Datasets
     using DelimitedFiles

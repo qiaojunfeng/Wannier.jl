@@ -1,7 +1,7 @@
 using LinearAlgebra
 using WannierIO: SymOp, OrbitalRep, LittleGroupRep
 
-export clean_littlegroup_reps!, littlegroup_unitarity_residual, tabulate_littlegroup_reps, map_fbz_to_ibz
+export clean_littlegroup_reps!, littlegroup_unitarity_residual, tabulate_littlegroup_reps
 
 # All symmetry operations are in the standard (ITA) Seitz convention as
 # returned by `WannierIO.read_isym` (see `WannierIO.standardize`):
@@ -267,7 +267,13 @@ function _fill_star!(fbz2ibz, iki, ikf, ig_identity, actions, k_xyz, xyz_k)
     return n_members
 end
 
-# `map_fbz_to_ibz` and the full-mesh index of every IBZ kpoint.
+# The stars of the given IBZ kpoints on the Γ-centered `kgrid` mesh, as
+# `fbz2ibz[ikf] = (iki, ig)` (operation `symops[ig]` brings IBZ kpoint `iki`
+# onto full-mesh kpoint `ikf`, modulo a reciprocal lattice vector; the
+# identity at each representative) and the full-mesh index `ibz2fbz[iki]` of
+# every IBZ kpoint. Matched on the integer mesh coordinates, in any order and
+# coordinate range. Throws when the mesh is not invariant under `symops`, two
+# IBZ kpoints share a star, or a full-mesh kpoint is in no star.
 function _map_fbz_to_ibz(
         kpoints_fbz::AbstractVector, kpoints_ibz::AbstractVector, symops::AbstractVector{SymOp},
         kgrid::AbstractVector{<:Integer},
@@ -287,26 +293,6 @@ function _map_fbz_to_ibz(
     any(==((0, 0)), fbz2ibz) && throw(ArgumentError("some full-mesh kpoints are in no star of the IBZ kpoints"))
     return fbz2ibz, ibz2fbz
 end
-
-"""
-    map_fbz_to_ibz(kpoints_fbz, kpoints_ibz, symops; kgrid) -> fbz2ibz
-
-Index map from the full-mesh kpoints `kpoints_fbz` to the IBZ kpoints
-`kpoints_ibz`, both in fractional coordinates on the Γ-centered `kgrid`
-mesh: `fbz2ibz[ik_fbz] = (ik_ibz, ig)` means that the operation `symops[ig]`
-brings IBZ kpoint `ik_ibz` onto full-mesh kpoint `ik_fbz`, modulo a
-reciprocal lattice vector. Each IBZ kpoint is reached from itself by the
-identity. The kpoints are matched on the integer mesh coordinates, in any
-order and coordinate range.
-
-Throws an `ArgumentError` when the mesh is not invariant under `symops`,
-`symops` lack the identity, two IBZ kpoints share a star, or a full-mesh
-kpoint is in no star.
-"""
-map_fbz_to_ibz(
-    kpoints_fbz::AbstractVector, kpoints_ibz::AbstractVector, symops::AbstractVector{SymOp};
-    kgrid::AbstractVector{<:Integer},
-) = first(_map_fbz_to_ibz(kpoints_fbz, kpoints_ibz, symops, kgrid))
 
 """
     $(SIGNATURES)

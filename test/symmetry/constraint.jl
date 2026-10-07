@@ -28,7 +28,7 @@
 
     # table-driven gauge reconstruction reproduces the symop-driven one
     Rs = Wannier.orbital_translations(isym.symops, isym.orbital_reps, centers)
-    f2i = map_fbz_to_ibz(kneighbors.kpoints, isym.kpoints_ibz, isym.symops; kgrid = Wannier.kgrid(kneighbors))
+    f2i = IrreducibleKpoints(Wannier.kgrid(kneighbors), isym.symops, kneighbors.kpoints, isym.kpoints_ibz).fbz2ibz
     Ai = read_amn(dataset"Si2_hse/outputs/test/symmetrized.iamn").A
     Af_ref = Wannier.reconstruct_gauges(
         Ai, isym.kpoints_ibz, f2i, isym.symops, isym.orbital_reps, Rs

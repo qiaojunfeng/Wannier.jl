@@ -29,13 +29,13 @@ structure of the mathematics stays visible. Three tiers:
 
 1. **Exported API** (functions, types, keyword arguments): full words, no
    abbreviations, no Unicode — users must be able to guess, type, and grep
-   them. Examples: `map_fbz_to_ibz`, `SymmetricModel`,
+   them. Examples: `reconstruct_gauges`, `SymmetricModel`,
    `clean_littlegroup_reps!`, `atol_degeneracy`. Types are nouns. A
    function is named by the noun it returns when that noun says what comes
    back (`spread`, `bloch_irreps`, `site_irreps`, `standard_setting`, as
    `eigvals` in LinearAlgebra); otherwise by a verb acting on its input
    (`decompose_band_representation` returns combinations, not a band
-   representation; `map_fbz_to_ibz`, `localize`), with `!` for mutation.
+   representation; `reconstruct_gauges`, `localize`), with `!` for mutation.
 2. **Internal structure** (unexported helpers, struct fields, cross-file
    plumbing): concise domain abbreviations are welcome when they are either
    community-standard (`mmn`, `amn`, `kpb`, `ibz`, `fbz`, `nnkp`) or defined
@@ -244,8 +244,8 @@ cfg)`) and the optimizer callback, which closes over everything but `x`.
   `initial_variables(U_ibz, sb)`.
 - **Exceptions.** Function arguments go first (do-block syntax); IO streams
   and filenames go first (`write(io, x)`, `read_mmn(filename)`); `a2b`-style
-  names take arguments in name order (`map_fbz_to_ibz(kpoints_fbz,
-  kpoints_ibz, symops)`); mathematical kernels may follow the order of the
+  names take arguments in name order (`_map_fbz_to_ibz(kpoints_fbz,
+  kpoints_ibz, symops, kgrid)`); mathematical kernels may follow the order of the
   equation they implement, under the anchor rule above.
 
 ## PR checklist

@@ -55,8 +55,8 @@ export reconstruct_gauges, extract_ibz_gauges, project_covariant
 
 Stars of the kpoints: the full-mesh kpoints `kpoints_fbz`, their IBZ
 representatives `kpoints_ibz`, the index maps between them and the
-conjugation flag of each star member, on the Γ-centered `kgrid` mesh (see
-[`map_fbz_to_ibz`](@ref)). The matrices that carry a gauge along a star are
+conjugation flag of each star member, on the Γ-centered `kgrid` mesh (as in
+[`IrreducibleKpoints`](@ref) with given representatives). The matrices that carry a gauge along a star are
 the [`KpointStarReps`](@ref).
 
 Every star representative is reached from itself by the identity, so
