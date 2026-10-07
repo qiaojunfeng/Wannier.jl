@@ -120,7 +120,7 @@ end
 end
 
 @testitem "irreps_mismatch: Si valence bands against the three targets" setup = [BandRepresentationSi] begin
-    bands = bloch_irreps(isym, eigenvalues, setting)
+    bands = bloch_irreps(BlochSymmetry(isym), eigenvalues, setting)
     target(name) = induced_irreps(target_projections(name), setting)
     @test isempty(irreps_mismatch(bands, target("16c")))
     @test [m.klabel for m in irreps_mismatch(bands, target("16d"))] == ["L"]   # L₃⁻ against L₃⁺
@@ -176,7 +176,7 @@ end
     # spinless Si on a mesh with every maximal kpoint
     sm = read_w90_ibz(joinpath(root, "k8", "16c", "Si2"))
     multiplets(r) = [[(m.bands, m.energy, m.irreps) for m in ms] for ms in r.multiplets]
-    from_isym = bloch_irreps(isym, eigenvalues, setting)
+    from_isym = bloch_irreps(BlochSymmetry(isym), eigenvalues, setting)
     from_sm = bloch_irreps(sm, setting)
     @test from_sm.klabels == from_isym.klabels && from_sm.irreps == from_isym.irreps
     @test multiplets(from_sm) == multiplets(from_isym)
@@ -193,14 +193,14 @@ end
     isym_bs = read_isym(prefix * ".isym")
     eig_bs = read_eig(prefix * ".ieig")
     Wannier.clean_littlegroup_reps!(isym_bs.littlegroup_reps, eig_bs)
-    from_isym = bloch_irreps(isym_bs, eig_bs, bi2se3)
+    from_isym = bloch_irreps(BlochSymmetry(isym_bs), eig_bs, bi2se3)
     from_sm = bloch_irreps(read_w90_ibz(prefix), bi2se3)
     @test from_sm.spinful && from_sm.klabels == from_isym.klabels && from_sm.irreps == from_isym.irreps
     @test multiplets(from_sm) == multiplets(from_isym)
 end
 
 @testitem "bloch_irreps, induced_irreps: Si valence bands and trial orbitals" setup = [BandRepresentationSi] begin
-    bands = bloch_irreps(isym, eigenvalues, setting)
+    bands = bloch_irreps(BlochSymmetry(isym), eigenvalues, setting)
     @test bands.klabels == ["Γ", "X", "W", "L"]
     @test isempty(bands.missing_klabels)
     @test bands.time_reversal
@@ -228,11 +228,11 @@ end
     @test induced("8a")["Γ"] == Dict("Γ₃⁺" => 1, "Γ₃⁻" => 1)
 
     # a band window cutting the Γ₅⁺ triplet has no integer irrep content
-    @test_throws ArgumentError bloch_irreps(isym, eigenvalues, setting; bands = 1:2)
+    @test_throws ArgumentError bloch_irreps(BlochSymmetry(isym), eigenvalues, setting; bands = 1:2)
 end
 
 @testitem "decompose_band_representation + suggest_projections: Si" setup = [BandRepresentationSi] begin
-    bands = bloch_irreps(isym, eigenvalues, setting)
+    bands = bloch_irreps(BlochSymmetry(isym), eigenvalues, setting)
     combinations = decompose_band_representation(bands)
     @test length(combinations) == 1
     c = only(combinations)
@@ -251,8 +251,8 @@ end
 
     # ranking on the full mesh, before any .amn exists
     lattice = win["unit_cell_cart"]
-    @test isfeasible(wannier_feasibility(kneighbors, isym, orbitals, lattice))
-    report_16d = wannier_feasibility(kneighbors, isym, target_projections("16d"), lattice)
+    @test isfeasible(wannier_feasibility(kneighbors, BlochSymmetry(isym), orbitals, lattice))
+    report_16d = wannier_feasibility(kneighbors, BlochSymmetry(isym), target_projections("16d"), lattice)
     @test !isfeasible(report_16d)
     @test all(
         k -> isapprox(abs.(k), [0, 0, 0.5]; atol = 1.0e-8) || isapprox(abs.(k), [0.5, 0.5, 0.5]; atol = 1.0e-8) ||
@@ -284,7 +284,7 @@ end
 end
 
 @testitem "classify_band_topology: Si valence bands and synthetic contents" setup = [BandRepresentationSi] begin
-    bands = bloch_irreps(isym, eigenvalues, setting)
+    bands = bloch_irreps(BlochSymmetry(isym), eigenvalues, setting)
     topology = classify_band_topology(bands)
     @test topology.kind === :band_representation
     @test isempty(topology.missing_klabels)
@@ -307,7 +307,7 @@ end
 
 @testitem "decompose_band_representation: meshes missing maximal kpoints" setup = [BandRepresentationSi] begin
     odd = read_isym(joinpath(root, "k5", "16c", "Si2.isym"))
-    bands = bloch_irreps(odd, read_eig(joinpath(root, "k5", "Si2.ieig")), setting)
+    bands = bloch_irreps(BlochSymmetry(odd), read_eig(joinpath(root, "k5", "Si2.ieig")), setting)
     @test bands.klabels == ["Γ"]
     @test sort(bands.missing_klabels) == sort(["X", "W", "L"])
     @test_throws ArgumentError decompose_band_representation(bands)
@@ -326,7 +326,7 @@ end
     @test all(==("4a"), setting.atom_wyckoff)
     isym = read_isym(prefix * ".isym")
     eigenvalues = read_eig(prefix * ".ieig")
-    bands = bloch_irreps(isym, eigenvalues, setting; bands = 1:16)
+    bands = bloch_irreps(BlochSymmetry(isym), eigenvalues, setting; bands = 1:16)
     @test bands.klabels == ["Γ", "X", "R", "M"]
     c = only(decompose_band_representation(bands))
     # BCS names the complex pair of site symmetry 3 ¹E²E (Crystalline: E)
@@ -340,7 +340,7 @@ end
     nnkp = read_nnkp(prefix * ".nnkp")
     kneighbors = Wannier.KpointNeighbors(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
     Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues)
-    @test isfeasible(wannier_feasibility(kneighbors, isym, orbitals, win["unit_cell_cart"]))
+    @test isfeasible(wannier_feasibility(kneighbors, BlochSymmetry(isym), orbitals, win["unit_cell_cart"]))
 end
 
 @testitem "band representations: BCS site-irrep labels and unsupported data" begin
@@ -372,8 +372,8 @@ end
     @test setting.spacegroup_number == 129
     isym, eig = read_isym(prefix * ".isym"), read_eig(prefix * ".ieig")
     # band 80, the last of the file, is half of a multiplet at Γ
-    @test_throws ArgumentError bloch_irreps(isym, eig, setting)
-    irreps = bloch_irreps(isym, eig, setting; bands = 1:56)
+    @test_throws ArgumentError bloch_irreps(BlochSymmetry(isym), eig, setting)
+    irreps = bloch_irreps(BlochSymmetry(isym), eig, setting; bands = 1:56)
     @test irreps.spinful && irreps.klabels == ["Γ"]
     @test_throws ArgumentError decompose_band_representation(irreps)
 end
@@ -414,7 +414,7 @@ end
     win = read_win(prefix * ".win")
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     @test setting.spacegroup_number == 166
-    bands = bloch_irreps(read_isym(prefix * ".isym"), read_eig(prefix * ".ieig"), setting)
+    bands = bloch_irreps(BlochSymmetry(read_isym(prefix * ".isym")), read_eig(prefix * ".ieig"), setting)
     @test bands.spinful && bands.time_reversal && isempty(bands.missing_klabels)
     @test sort(bands.klabels) == sort(["Γ", "T", "L", "F"])
     # the Se p ⊗ ½ target differs from the bands at Γ only (the Fu–Kane parity pair)
@@ -443,7 +443,7 @@ end
     win = read_win(load("frag_S_pz") * ".win")
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     @test setting.spacegroup_number == 164
-    irreps(target) = bloch_irreps(read_isym(load(target) * ".isym"), read_eig(load(target) * ".ieig"), setting)
+    irreps(target) = bloch_irreps(BlochSymmetry(read_isym(load(target) * ".isym")), read_eig(load(target) * ".ieig"), setting)
     differs(bands, target) = [m.klabel for m in irreps_mismatch(bands, target)]
     # the quartet: fragile, no non-negative decomposition; the S p_z pairs miss
     # it at Γ, A, M, L
@@ -650,11 +650,11 @@ end
     coarse_isym = read_isym(joinpath(root, "k5", "16c", "Si2.isym"))
     coarse_eigenvalues = read_eig(joinpath(root, "k5", "Si2.ieig"))
     Wannier.clean_littlegroup_reps!(coarse_isym.littlegroup_reps, coarse_eigenvalues)
-    coarse = bloch_irreps(coarse_isym, coarse_eigenvalues, setting; bands = 1:4)
+    coarse = bloch_irreps(BlochSymmetry(coarse_isym), coarse_eigenvalues, setting; bands = 1:4)
     @test coarse.missing_klabels == ["X", "W", "L"]
     candidates = @test_logs (:warn,) decompose_band_representation(coarse; allow_missing_kpoints = true)
     @test Set(only(c.terms).wyckoff for c in candidates) == Set(["16c", "16d"])
-    bands = bloch_irreps(isym, eigenvalues, setting; bands = 1:4)
+    bands = bloch_irreps(BlochSymmetry(isym), eigenvalues, setting; bands = 1:4)
     for c in candidates
         induced = induced_irreps(c, setting)
         @test isempty(irreps_mismatch(induced, coarse))
@@ -671,7 +671,7 @@ end
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     isym = read_isym(prefix * ".isym")
     eigenvalues = read_eig(prefix * ".ieig")
-    bands = bloch_irreps(isym, eigenvalues, setting; bands = 1:24)
+    bands = bloch_irreps(BlochSymmetry(isym), eigenvalues, setting; bands = 1:24)
     c = only(decompose_band_representation(bands))
     @test sprint(show, c) == "2×(4a|A₁) + 2×(4a|¹E²E) [24 bands]"
 
@@ -717,12 +717,11 @@ end
     nnkp = read_nnkp(prefix * ".nnkp")
     kneighbors = Wannier.KpointNeighbors(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
     Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues)
-    isym24 = WannierIO.Isym(
-        isym.header, isym.n_symops, isym.spinors, isym.symops, isym.nkpts_ibz, isym.kpoints_ibz, 24,
-        [WannierIO.LittleGroupRep(r.ik_ibz, r.ig, r.d[1:24, 1:24]) for r in isym.littlegroup_reps],
-        isym.n_wann, isym.orbital_reps,
+    bands24 = BlochSymmetry(
+        isym.symops, [WannierIO.LittleGroupRep(r.ik_ibz, r.ig, r.d[1:24, 1:24]) for r in isym.littlegroup_reps],
+        isym.kpoints_ibz; isym.spinors,
     )
-    @test isfeasible(wannier_feasibility(kneighbors, isym24, first(preferred), win["unit_cell_cart"]))
+    @test isfeasible(wannier_feasibility(kneighbors, bands24, first(preferred), win["unit_cell_cart"]))
 end
 
 @testitem "projection_options: orbital preferences that cannot work" begin
@@ -730,7 +729,7 @@ end
     prefix = dataset"Ge4Ru4/Ge4Ru4"
     win = read_win(prefix * ".win")
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
-    bands = bloch_irreps(read_isym(prefix * ".isym"), read_eig(prefix * ".ieig"), setting; bands = 1:24)
+    bands = bloch_irreps(BlochSymmetry(read_isym(prefix * ".isym")), read_eig(prefix * ".ieig"), setting; bands = 1:24)
     c = only(decompose_band_representation(bands))
     message(orbitals) =
     try

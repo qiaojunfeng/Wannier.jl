@@ -9,7 +9,7 @@
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
+    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
 
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     win = read_win(dataset"Si2_hse/Si2.win")

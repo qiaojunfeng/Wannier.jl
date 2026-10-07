@@ -10,7 +10,7 @@
     eigenvalues_ibz = read_eig(dataset"Si2_hse/Si2.ieig")
     clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues_ibz)
     centers = [projection.center for projection in nnkp.projections]
-    constraint = SymmetryConstraint(kneighbors, isym, centers)
+    constraint = SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
 
     global_kneighbors = kneighbors
     overlaps_ibz = read_mmn(dataset"Si2_hse/Si2.immn").M

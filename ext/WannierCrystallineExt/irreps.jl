@@ -121,28 +121,20 @@ _bands_at(E::AbstractMatrix, iki) = view(E, :, iki)
 _bands_at(E::AbstractVector, iki) = E[iki]
 
 function Wannier.bloch_irreps(
-        isym::WannierIO.Isym, eigenvalues_ibz, setting::StandardSetting; kwargs...,
+        symmetry::Wannier.BlochSymmetry, eigenvalues_ibz, setting::StandardSetting; kwargs...,
     )
-    ikig2rep = Wannier.tabulate_littlegroup_reps(isym)
-    dmat(iki, ih) = (rep = ikig2rep[iki][ih]; isnothing(rep) ? nothing : rep.d)
+    ig2jh = Wannier._littlegroup_positions(symmetry)
+    dmat(iki, ih) = (jh = ig2jh[iki][ih]; jh == 0 ? nothing : symmetry.littlegroup_d[iki][jh])
     return _bloch_irreps(
-        isym.symops, isym.spinors, isym.kpoints_ibz, isym.n_bands, dmat, eigenvalues_ibz, setting; kwargs...
+        symmetry.symops, symmetry.spinors, symmetry.kpoints_ibz, Wannier.n_bands(symmetry), dmat,
+        eigenvalues_ibz, setting; kwargs...
     )
 end
 
 # the little-group matrices kept by the constraint are those of the `.isym`,
-# cleaned by `read_w90_ibz`; its IBZ kpoints may differ from the `.isym` ones by
-# a reciprocal lattice vector, which no phase below sees (all are e^{-2πi k·R}
-# with integer R)
-function Wannier.bloch_irreps(sm::Wannier.SymmetricModel, setting::StandardSetting; kwargs...)
-    symmetry, projector = sm.constraint.wannier_symmetry, sm.constraint.projector
-    ih2d = [Dict(zip(ihs, ds)) for (ihs, ds) in zip(projector.littlegroup_ops, projector.littlegroup_d)]
-    dmat(iki, ih) = get(ih2d[iki], ih, nothing)
-    return _bloch_irreps(
-        symmetry.symops, symmetry.spinors, Wannier.kpoints(sm), Wannier.n_bands(sm), dmat, sm.eigenvalues, setting;
-        kwargs...,
-    )
-end
+# cleaned by `read_w90_ibz`
+Wannier.bloch_irreps(sm::Wannier.SymmetricModel, setting::StandardSetting; kwargs...) =
+    Wannier.bloch_irreps(sm.constraint.bloch_symmetry, sm.eigenvalues, setting; kwargs...)
 
 # Irreps of the Bloch bands from their little-group matrices: `dmat(iki, ih)`
 # is d(ĥ, k) of operation `ih` of `symops` at IBZ kpoint `iki`, or `nothing`

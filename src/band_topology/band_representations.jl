@@ -502,8 +502,9 @@ Requires `using Crystalline, Spglib` (package extension).
 function wyckoff_position end
 
 """
-    bloch_irreps(isym, eigenvalues_ibz, setting; bands = 1:isym.n_bands,
-                 window = nothing, atol_degeneracy = 1e-4) -> MaximalKpointIrreps
+    bloch_irreps(bloch_symmetry::BlochSymmetry, eigenvalues_ibz, setting;
+                 bands = 1:n_bands(bloch_symmetry), window = nothing,
+                 atol_degeneracy = 1e-4) -> MaximalKpointIrreps
     bloch_irreps(sm::SymmetricModel, setting; bands = 1:n_bands(sm),
                  window = nothing, atol_degeneracy = 1e-4) -> MaximalKpointIrreps
 
@@ -522,10 +523,11 @@ multiplet (within `atol_degeneracy`): both throw with the kpoint and energy
 to move away from. [`decompose_band_representation`](@ref) decomposes an
 isolated group exactly, and a window with its `frozen` bands.
 
-The first form reads the little-group representation matrices of a `.isym`
-file (`read_isym`) and the IBZ eigenvalues (`read_eig` of the `.ieig`). The
-second form takes the same data from a [`SymmetricModel`](@ref), as kept by
-its constraint: the little-group matrices of its `.isym`, cleaned by
+The first form takes the little-group representation matrices of a
+[`BlochSymmetry`](@ref), for a `.isym` file `BlochSymmetry(read_isym(...))`,
+and the IBZ eigenvalues (`read_eig` of the `.ieig`). The second form takes
+the same data from a [`SymmetricModel`](@ref), as kept by its constraint:
+the little-group matrices of its `.isym`, cleaned by
 [`read_w90_ibz`](@ref) with the eigenvalues (no
 [`clean_littlegroup_reps!`](@ref) call is needed), and its IBZ eigenvalues.
 These are the bands of the model, not its Wannier representation, whose
@@ -860,14 +862,16 @@ Requires `using Crystalline, Spglib` (package extension).
 function projection_options end
 
 """
-    wannier_feasibility(kneighbors, isym, projections, lattice;
-                        frozen_ibz = falses(isym.n_bands, isym.nkpts_ibz), rtol = 1e-3)
+    wannier_feasibility(kneighbors, bloch_symmetry::BlochSymmetry, projections, lattice;
+                        frozen_ibz = falses(n_bands(bloch_symmetry), n_kpoints(bloch_symmetry)),
+                        rtol = 1e-3)
 
-Pointwise feasibility of trial orbitals `projections` for the bands of a
-`.isym` file, before any `.amn` is computed with them: the orbital
+Pointwise feasibility of trial orbitals `projections` for bands of symmetry
+`bloch_symmetry`, before any `.amn` is computed with them: the orbital
 representation is built analytically ([`orbital_reps`](@ref)) and paired
-with the little-group representations of `isym` (cleaned with
-[`clean_littlegroup_reps!`](@ref) beforehand). `kneighbors` is the full-mesh
+with the little-group representations of the bands. For a `.isym` file,
+`bloch_symmetry = BlochSymmetry(isym)` after cleaning `isym.littlegroup_reps`
+with [`clean_littlegroup_reps!`](@ref). `kneighbors` is the full-mesh
 [`KpointNeighbors`](@ref) of the `.nnkp`, `lattice` has the lattice vectors as
 columns, and `frozen_ibz` defaults to no frozen bands. Useful to rank the
 candidates of [`decompose_band_representation`](@ref); with a
@@ -876,16 +880,17 @@ candidates of [`decompose_band_representation`](@ref); with a
 from it.
 """
 function wannier_feasibility(
-        kneighbors::KpointNeighbors, isym::WannierIO.Isym,
+        kneighbors::KpointNeighbors, bloch_symmetry::BlochSymmetry,
         projections::AbstractVector{<:Union{WannierIO.HydrogenOrbital, WannierIO.SpinorHydrogenOrbital}},
-        lattice::AbstractMatrix; frozen_ibz::AbstractMatrix{Bool} = falses(isym.n_bands, isym.nkpts_ibz), kwargs...,
+        lattice::AbstractMatrix;
+        frozen_ibz::AbstractMatrix{Bool} = falses(n_bands(bloch_symmetry), n_kpoints(bloch_symmetry)),
+        kwargs...,
     )
-    reps = orbital_reps(projections, isym.symops, lattice)
-    candidate = WannierIO.Isym(
-        isym.header, isym.n_symops, isym.spinors, isym.symops, isym.nkpts_ibz,
-        isym.kpoints_ibz, isym.n_bands, isym.littlegroup_reps, length(projections),
-        Vector(reps),
+    symops = symmetry_operations(bloch_symmetry)
+    reps = orbital_reps(projections, symops, lattice)
+    wannier_symmetry = WannierSymmetry(
+        symops, reps, [p.center for p in projections]; spinors = isspinor(bloch_symmetry)
     )
-    sc = SymmetryConstraint(kneighbors, candidate, [p.center for p in projections])
-    return wannier_feasibility(sc, frozen_ibz; kpoints_ibz = isym.kpoints_ibz, kwargs...)
+    sc = SymmetryConstraint(kneighbors, bloch_symmetry, wannier_symmetry)
+    return wannier_feasibility(sc, frozen_ibz; kpoints_ibz = kpoints(bloch_symmetry), kwargs...)
 end

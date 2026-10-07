@@ -154,7 +154,7 @@ isolated V d + O p group, and the `dp` target has to be disentangled.
 =#
 dp_isym, dp_eig = read_isym(prefix(6, "dp") * ".isym"), read_eig(prefix(6, "dp") * ".ieig")
 for n in (9, 12)
-    r = bloch_irreps(dp_isym, dp_eig, setting; bands = 1:n)
+    r = bloch_irreps(BlochSymmetry(dp_isym), dp_eig, setting; bands = 1:n)
     println(n, " bands: ", join(string.(decompose_band_representation(r)), " | "))
 end
 rows = decomposition_reference.mesh .== 6
@@ -162,7 +162,7 @@ rows = decomposition_reference.mesh .== 6
 
 #
 try
-    bloch_irreps(dp_isym, dp_eig, setting; bands = 1:14)
+    bloch_irreps(BlochSymmetry(dp_isym), dp_eig, setting; bands = 1:14)
 catch e
     println(sprint(showerror, e))
 end

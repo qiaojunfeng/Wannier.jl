@@ -40,7 +40,8 @@ export reconstruct_gauges, extract_ibz_gauges, project_covariant
 # -----------------------------------------------------------------------------
 
 # `SymmetryConstraint` is assembled from components, each depending only on
-# those before it: the Wannier-basis symmetry (no k), the star geometry of the
+# those before it: the two symmetries it pairs, of the Bloch states at the IBZ
+# kpoints and of the Wannier basis (no k), the star geometry of the
 # kpoints and of the neighbor pairs (k, k + b) (index maps only, no Wannier
 # basis), then the representation matrices at the IBZ kpoints (the little-group
 # projector), at the star members kf and at the star members (kf, bf). The
@@ -60,8 +61,9 @@ struct KpointStars{T <: Real}
     kpoints_fbz::Vector{Vec3{T}}
 
     """the IBZ kpoints as full-mesh kpoints, `kpoints_fbz[ibz2fbz]`, the index
-    space of `ibz2fbz` and `members`. They may differ from the `.isym` IBZ list
-    by a reciprocal lattice vector, which leaves every ``e^{-2πi k·T}`` with
+    space of `ibz2fbz` and `members`. They may differ from the `kpoints_ibz` of
+    the [`BlochSymmetry`](@ref) (those of the `.isym` file) by a reciprocal
+    lattice vector, which leaves every ``e^{-2πi k·T}`` with
     integer ``T`` unchanged."""
     kpoints_ibz::Vector{Vec3{T}}
 
@@ -207,10 +209,12 @@ end
 """
 Precomputed symmetry tables for IBZ-constrained localization.
 
-Built once by the `SymmetryConstraint(kneighbors, isym, centers)` constructor
-below; consumed by the full-mesh/IBZ-factorized objective evaluations and by
-[`project_covariant!`](@ref). The components, each depending only on those
-before it:
+Built once by the `SymmetryConstraint(kneighbors, bloch_symmetry,
+wannier_symmetry)` constructor below; consumed by the full-mesh/IBZ-factorized
+objective evaluations and by [`project_covariant!`](@ref). The components,
+each depending only on those before it:
+- `bloch_symmetry`: the [`BlochSymmetry`](@ref) of the bands, the little-group
+  representations at the IBZ kpoints;
 - `wannier_symmetry`: the [`WannierSymmetry`](@ref) of the Wannier basis, no k;
 - `kpoint_stars`, `neighbor_stars`: the star geometry of the kpoints and of
   the neighbor pairs (k, k + b), index maps only;
@@ -228,6 +232,10 @@ The sizes are read off these tables: `n_kpoints` (IBZ), [`n_kpoints_fbz`](@ref),
 $(FIELDS)
 """
 struct SymmetryConstraint{T <: Real}
+    """the [`BlochSymmetry`](@ref) of the bands: the little-group
+    representations ``d(\\hat{h}, \\mathbf{k})`` at the IBZ kpoints"""
+    bloch_symmetry::BlochSymmetry{T}
+
     """the [`WannierSymmetry`](@ref) of the Wannier basis (no k), shared with
     R-space interpolation. Every field below this one is specific to
     IBZ-constrained localization."""
@@ -389,37 +397,46 @@ end
 """
     $(SIGNATURES)
 
-Build the [`SymmetryConstraint`](@ref) tables from the full-mesh kpoint neighbors,
-the symmetry data of an `.isym` file, and the WF centers (fractional).
+Build the [`SymmetryConstraint`](@ref) tables from the full-mesh kpoint
+neighbors and the two symmetries the constraint pairs: that of the bands and
+the Wannier representation it enforces.
 
 This is the only constructor users call; the inner constructor takes the
-already-built tables positionally.
+already-built tables positionally. From a `.isym` file `isym = read_isym(...)`
+and the WF centers `centers`,
+`SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))`.
 
 # Arguments
 - `kneighbors`: full-mesh [`KpointNeighbors`](@ref) (defines kpoints and the b shell).
-- `isym`: the `WannierIO.Isym` from `read_isym` (with `littlegroup_reps`
-  normalized by `normalize_diagonal_littlegroup_reps!` beforehand).
-- `centers`: WF centers in fractional coordinates (from the `.nnkp`
-  projections), used for the orbital translation vectors.
+- `bloch_symmetry`: the [`BlochSymmetry`](@ref) of the bands (with the
+  little-group representations normalized by
+  `normalize_diagonal_littlegroup_reps!` or cleaned by
+  [`clean_littlegroup_reps!`](@ref) beforehand).
+- `wannier_symmetry`: the [`WannierSymmetry`](@ref) of the Wannier
+  functions, with the same operations.
+
+# Keyword Arguments
+- `eig_ibz`: the IBZ eigenvalues, which extend the band mask of the projector
+  to whole energy multiplets.
+- `atol_degeneracy`: the energy tolerance of those multiplets.
 """
 function SymmetryConstraint(
         kneighbors::KpointNeighbors{T},
-        isym,
-        centers::AbstractVector;
+        bloch_symmetry::BlochSymmetry,
+        wannier_symmetry::WannierSymmetry;
         eig_ibz::Union{Nothing, AbstractMatrix{<:Real}} = nothing,
         atol_degeneracy::Real = 1.0e-4,
     ) where {T}
-    wannier_symmetry = WannierSymmetry(isym, centers)
+    _check_same_operations(bloch_symmetry, wannier_symmetry)
     symops = wannier_symmetry.symops
-    kpts_ibz = isym.kpoints_ibz
+    kpts_ibz = bloch_symmetry.kpoints_ibz
     kpts_fbz = kneighbors.kpoints
-    littlegroup_reps = isym.littlegroup_reps
     spinors = wannier_symmetry.spinors
 
     nk_fbz = length(kpts_fbz)
     nk_ibz = length(kpts_ibz)
     nwann = n_wannier(wannier_symmetry)
-    nbands = size(littlegroup_reps[1].d, 1)
+    nbands = n_bands(bloch_symmetry)
 
     Rs = wannier_symmetry.translations
     f2i_raw = map_fbz_to_ibz(kpts_fbz, kpts_ibz, symops)
@@ -454,9 +471,7 @@ function SymmetryConstraint(
     end
 
     # little-group (projector) tables
-    ikig2rep = tabulate_littlegroup_reps(
-        littlegroup_reps; nkpts_ibz = nk_ibz, n_symops = length(symops)
-    )
+    ig2jh = _littlegroup_positions(bloch_symmetry)
     CT = Complex{T}
     SM = SparseMatrixCSC{CT, Int}
     projector = Vector{Vector{Tuple{SM, SM, Bool}}}(undef, nk_ibz)
@@ -467,12 +482,9 @@ function SymmetryConstraint(
     for iki in 1:nk_ibz
         entries = Tuple{Matrix{CT}, Matrix{CT}, Bool}[]
         littlegroup_ops[iki] = Int[]
-        for (ig, op) in enumerate(symops)
-            rep = ikig2rep[iki][ig]
-            isnothing(rep) && continue
-            d = Matrix{CT}(rep.d)
+        for (ig, d) in zip(bloch_symmetry.littlegroup_ops[iki], bloch_symmetry.littlegroup_d[iki])
             L = _expansion_matrix(wannier_symmetry, ig, kpts_ibz[iki])
-            push!(entries, (d, L, op.time_reversal))
+            push!(entries, (Matrix{CT}(d), L, symops[ig].time_reversal))
             push!(littlegroup_ops[iki], ig)
         end
         littlegroup_d[iki] = [droptol!(sparse(d), 1.0e-12) for (d, _, _) in entries]
@@ -582,8 +594,8 @@ function SymmetryConstraint(
             ih, factor, T_lat = compose_symops(
                 spinors, symops, [ig_kbi, ig_kf, ig_kbf], [true, true, false]
             )
-            rep_h = ikig2rep[ikbi_ibz][ih]
-            isnothing(rep_h) && error("ĥ is not in the little group of kb")
+            jh = ig2jh[ikbi_ibz][ih]
+            jh == 0 && error("ĥ is not in the little group of kb")
 
             # phases exactly as in `reconstruct_overlaps`
             θ1 = dot(bf, symops[ig_kf].v)
@@ -606,7 +618,7 @@ function SymmetryConstraint(
                 factor,
                 θ1,
                 θ2,
-                Matrix{CT}(rep_h.d),
+                Matrix{CT}(bloch_symmetry.littlegroup_d[ikbi_ibz][jh]),
                 symops[ig_kbi].time_reversal,
             )
 
@@ -617,6 +629,7 @@ function SymmetryConstraint(
     any(iszero, ikpb_fbz) && error("Some (ibi, iki) pass-0 entries were never filled")
 
     return SymmetryConstraint{T}(
+        bloch_symmetry,
         wannier_symmetry,
         KpointStars{T}(kpts_fbz, kpts_fbz[ibz2fbz], fbz2ibz, ibz2fbz, stars),
         NeighborStars{T}(kneighbors.kstencil, ibi_of, ikpb_fbz, minus_b),

@@ -9,7 +9,7 @@
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
+    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)
@@ -153,7 +153,7 @@ end
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
+    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)

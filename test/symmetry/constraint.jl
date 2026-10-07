@@ -12,7 +12,7 @@
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
+    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
 
     @test sc.wannier_symmetry isa WannierSymmetry
     @test sc.wannier_symmetry.centers == centers
@@ -71,7 +71,7 @@ end
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     clean_littlegroup_reps!(isym.littlegroup_reps, Ei)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
+    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
 
     X = randn(ComplexF64, Wannier.n_bands(sc), Wannier.n_wannier(sc), Wannier.n_kpoints(sc))
     PX = Wannier.project_covariant(X, sc)
@@ -105,7 +105,7 @@ end
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     clean_littlegroup_reps!(isym.littlegroup_reps, read_eig(dataset"Si2_hse/Si2.ieig"))
-    sc = Wannier.SymmetryConstraint(kneighbors, isym, [p.center for p in nnkp.projections])
+    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, [p.center for p in nnkp.projections]))
 
     shown = sprint(show, MIME"text/plain"(), sc)
     lines = split(shown, '\n')
@@ -229,8 +229,8 @@ end
     centers = [p.center for p in nnkp.projections]
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     for sc in (
-            Wannier.SymmetryConstraint(kneighbors, isym, centers),
-            Wannier.SymmetryConstraint(kneighbors, isym, centers; eig_ibz = Ei),
+            Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers)),
+            Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers); eig_ibz = Ei),
         )
         @test any(iki -> !all(sc.projector.covariant_bands[iki]), 1:Wannier.n_kpoints(sc))
         @test all(isempty, sc.projector.covariant_subspaces)
@@ -297,7 +297,7 @@ end
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
+    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
 
     # table consistency: minus_b is the −b involution, ikpb_fbz points at ki+bi
     bvecs = bvectors(kneighbors; fractional = true)

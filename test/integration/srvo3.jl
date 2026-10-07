@@ -71,13 +71,13 @@ end
         # O 2p (9 bands) and O 2p + t2g (12 bands) of the dp window; 14 cut a triplet at R
         dp_isym, dp_eig = read_isym(prefix(mesh, "dp") * ".isym"), read_eig(prefix(mesh, "dp") * ".ieig")
         for (group, n) in (("bands_O2p", 9), ("bands_O2p+t2g", 12))
-            r = bloch_irreps(dp_isym, dp_eig, setting; bands = 1:n)
+            r = bloch_irreps(BlochSymmetry(dp_isym), dp_eig, setting; bands = 1:n)
             for (k, irreps) in zip(r.klabels, r.irreps)
                 @test irrep_string(irreps) == reference_irreps(mesh, group, k)
             end
             @test [join(string.(c.terms), " + ") for c in decompose_band_representation(r)] == reference_combinations(mesh, group)
         end
-        @test_throws ArgumentError bloch_irreps(dp_isym, dp_eig, setting; bands = 1:14)
+        @test_throws ArgumentError bloch_irreps(BlochSymmetry(dp_isym), dp_eig, setting; bands = 1:14)
 
         # the targets induce exactly the reference irreps, without a mesh
         for target in ("t2g", "dp")
@@ -116,7 +116,7 @@ end
     isym = read_isym(prefix(6, "t2g") * ".isym")
     Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, read_eig(prefix(6, "t2g") * ".ieig"))
     direct = wannier_feasibility(
-        Wannier.KpointNeighbors(read_nnkp(prefix(6, "t2g") * ".nnkp")), isym, projections, real_lattice(sm);
+        Wannier.KpointNeighbors(read_nnkp(prefix(6, "t2g") * ".nnkp")), BlochSymmetry(isym), projections, real_lattice(sm);
         frozen_ibz = sm.frozen_states,
     )
     @test wannier_feasibility(sm, projections).entries == direct.entries

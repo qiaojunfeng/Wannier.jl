@@ -8,7 +8,7 @@
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     clean_littlegroup_reps!(isym.littlegroup_reps, Ei)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
+    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     win = read_win(dataset"Si2_hse/Si2.win")

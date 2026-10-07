@@ -19,7 +19,7 @@
     # BCS label of the kpoint locus, with its free parameters off the special points: Σ(0.75)
     klabel(k) = string(kpoint_locus(setting, k))
     valence(mesh) = bloch_irreps(
-        read_isym(joinpath(root, "k$mesh", "4c", "GaAs.isym")), read_eig(joinpath(root, "k$mesh", "GaAs.ieig")), setting
+        BlochSymmetry(read_isym(joinpath(root, "k$mesh", "4c", "GaAs.isym"))), read_eig(joinpath(root, "k$mesh", "GaAs.ieig")), setting
     )
     function smallest_diagonal_overlap(model, U)
         kpb_k = model.kneighbors.kpb_k
@@ -185,5 +185,5 @@ end
     orbitals = [WannierIO.HydrogenOrbital(; center = x, n = 1, l = 0, m = 1, α = 1.0, zaxis = [0.0, 0.0, 1.0], xaxis = [1.0, 0.0, 0.0]) for x in centers]
     @test induced_irreps(orbitals, setting).irreps == valence(4).irreps
     isym = read_isym(joinpath(root, "k4", "4c", "GaAs.isym"))
-    @test isfeasible(wannier_feasibility(model.kneighbors, isym, orbitals, lattice))
+    @test isfeasible(wannier_feasibility(model.kneighbors, BlochSymmetry(isym), orbitals, lattice))
 end

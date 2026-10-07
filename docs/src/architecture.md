@@ -47,7 +47,7 @@ includes them in dependency order.
 | `kpoints/` | kpoint lists, the k-space stencil and its neighbor tables |
 | `models/` | the data layer: `Model`, `SpinModel`, `SymmetricModel`, their sizes, gauges and disentanglement states |
 | `localization/` | the optimization layer: spread, layouts, workspaces, objectives, solvers, `localize`, parallel transport; `symmetric/` holds the evaluations, layouts and objectives of a `SymmetricModel` |
-| `symmetry/` | group theory and IBZ data, with no objective, layout or workspace: operations, the symmetry of the Wannier basis, the irreducible kpoints of a uniform mesh (`IrreducibleKpoints`), orbital representations, the standard setting (`StandardSetting`), gauge rotation, the `SymmetryConstraint`, the Schur basis and feasibility |
+| `symmetry/` | group theory and IBZ data, with no objective, layout or workspace: operations, the symmetries of the Bloch states (`BlochSymmetry`) and of the Wannier basis, the irreducible kpoints of a uniform mesh (`IrreducibleKpoints`), orbital representations, the standard setting (`StandardSetting`), gauge rotation, the `SymmetryConstraint`, the Schur basis and feasibility |
 | `tightbinding/` | `TightBindingModel`: operator laws, the R-space domain and its scheme, construction from Bloch data or from hoppings, symmetry closure, and the way back to a `Model` or a `SymmetricModel` |
 | `interpolation/` | evaluation of a `TightBindingModel` at arbitrary kpoints: Fourier kernel, planning, observables, workflows, reconstruction of uniform meshes from their irreducible kpoints, Fermi energy, density of states |
 | `realspace/` | real-space grids and Wannier functions |
@@ -447,6 +447,7 @@ depending only on those before it:
 
 ```
 SymmetryConstraint
+   bloch_symmetry       :: BlochSymmetry        little-group reps d(ĥ, ki) of the bands
    wannier_symmetry     :: WannierSymmetry      orbital reps, no k
    kpoint_stars         :: KpointStars          ki, kf and their index maps
    neighbor_stars       :: NeighborStars        (ki, bi) ↔ (kf, bf) index maps

@@ -9,7 +9,7 @@
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
+    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)
@@ -69,7 +69,7 @@ end
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     clean_littlegroup_reps!(isym.littlegroup_reps, Ei)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
+    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)
@@ -158,8 +158,8 @@ end
     centers = [p.center for p in nnkp.projections]
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
 
-    sc0 = Wannier.SymmetryConstraint(kneighbors, isym, centers)
-    sc = Wannier.SymmetryConstraint(kneighbors, isym, centers; eig_ibz = Ei)
+    sc0 = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
+    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers); eig_ibz = Ei)
     # energy-based masking can only extend the d-norm-based mask, and it
     # masks whole degenerate clusters
     for iki in 1:Wannier.n_kpoints(sc)

@@ -135,8 +135,8 @@ end
     centers = [p.center for p in nnkp.projections]
     isym_raw = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym_raw.littlegroup_reps)
-    sc_raw = Wannier.SymmetryConstraint(kneighbors, isym_raw, centers)
-    sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
+    sc_raw = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym_raw), WannierSymmetry(isym_raw, centers))
+    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
     @test sc.projector.covariant_bands == sc_raw.projector.covariant_bands
     @test any(iki -> !all(sc.projector.covariant_bands[iki]), 1:Wannier.n_kpoints(sc))
 

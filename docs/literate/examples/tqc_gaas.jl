@@ -55,7 +55,7 @@ si_root = dataset"Si2_wyckoff"
 si_win = read_win(joinpath(si_root, "k8", "16c", "Si2.win"))
 si_setting = standard_setting(Crystal(si_win["unit_cell_cart"], si_win["atoms_frac"]))
 si_bands = bloch_irreps(
-    read_isym(joinpath(si_root, "k8", "16c", "Si2.isym")), read_eig(joinpath(si_root, "k8", "Si2.ieig")), si_setting
+    BlochSymmetry(read_isym(joinpath(si_root, "k8", "16c", "Si2.isym"))), read_eig(joinpath(si_root, "k8", "Si2.ieig")), si_setting
 )
 println(si_bands)
 decompose_band_representation(si_bands)

@@ -270,14 +270,11 @@ function SymmetricModel(
     sc = sm.constraint
     C = _projection_combination(projections, candidates)
     kneighbors = KpointNeighbors(sc.neighbor_stars.kstencil, sc.kpoint_stars.kpoints_fbz)
-    isym = _isym(sc)
-    reps = orbital_reps(candidates, isym.symops, real_lattice(sm))
-    candidate_isym = WannierIO.Isym(
-        isym.header, isym.n_symops, isym.spinors, isym.symops, isym.nkpts_ibz,
-        isym.kpoints_ibz, isym.n_bands, isym.littlegroup_reps, length(candidates), Vector(reps),
-    )
+    symops = symmetry_operations(sc)
+    reps = orbital_reps(candidates, symops, real_lattice(sm))
     centers = snap_centers([p.center for p in candidates], sm.crystal.atom_positions)
-    constraint = SymmetryConstraint(kneighbors, candidate_isym, centers)
+    wannier_symmetry = WannierSymmetry(symops, reps, centers; spinors = isspinor(sc))
+    constraint = SymmetryConstraint(kneighbors, sc.bloch_symmetry, wannier_symmetry)
     gauges = stack([sm.gauges[:, :, ik] * C for ik in 1:n_kpoints(sm)])
     gauges = lowdin_orthonormalize(project_covariant(gauges, constraint))
     return SymmetricModel(
@@ -313,25 +310,8 @@ function wannier_feasibility(
     )
     sc = sm.constraint
     kneighbors = KpointNeighbors(sc.neighbor_stars.kstencil, sc.kpoint_stars.kpoints_fbz)
-    return wannier_feasibility(kneighbors, _isym(sc), projections, real_lattice(sm); frozen_ibz, kwargs...)
-end
-
-"""
-The `.isym` data the constraint `sc` holds: its operations, IBZ kpoints,
-the (unmasked) little-group matrices of its bands and the orbital
-representation of its Wannier functions.
-"""
-function _isym(sc::SymmetryConstraint)
-    (; symops, spinors, orbital_reps) = sc.wannier_symmetry
-    kpts = kpoints(sc)
-    reps = [
-        WannierIO.LittleGroupRep(iki, ig, Matrix{ComplexF64}(d))
-            for iki in eachindex(kpts)
-            for (ig, d) in zip(sc.projector.littlegroup_ops[iki], sc.projector.littlegroup_d[iki])
-    ]
-    return WannierIO.Isym(
-        "", length(symops), spinors, symops, length(kpts), Vector{Vec3{Float64}}(kpts), n_bands(sc), reps,
-        n_wannier(sc), orbital_reps,
+    return wannier_feasibility(
+        kneighbors, sc.bloch_symmetry, projections, real_lattice(sm); frozen_ibz, kwargs...
     )
 end
 

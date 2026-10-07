@@ -1,9 +1,9 @@
 # -----------------------------------------------------------------------------
 # Symmetry-reduced input for tight-binding models: builds, in memory, the
 # irreducible-zone data that pw2wannier90 writes for a DFT calculation (the
-# `Isym` of little-group and orbital representations, in the conventions of
-# `WannierIO.read_isym`, and the IBZ overlaps, projections and eigenvalues),
-# and from them a `SymmetricModel`.
+# `BlochSymmetry` of the bands, in the conventions of `WannierIO.read_isym`,
+# and the IBZ overlaps, projections and eigenvalues), and from them a
+# `SymmetricModel`.
 #
 # Action of a (magnetic) space-group operation ĝ on the localized basis, as
 # stored in its `WannierSymmetry` (`D` = `orbital_reps[ig].D`, `R` =
@@ -17,7 +17,7 @@
 # are S(g,k) K_g[C(k)] with S_{βα} = D_{βα} e^{-2πi kf·R_β} (integer R_β makes
 # the choice of representative irrelevant).
 #
-# `Isym` conventions: `littlegroup_reps` store d(ĥ,k) = ⟨ψ_mk|ĥ ψ_nk⟩ of the
+# `.isym` conventions: `littlegroup_d` store d(ĥ,k) = ⟨ψ_mk|ĥ ψ_nk⟩ of the
 # stored operation; `orbital_reps[ig].D` stores the matrix part D(g_ig) of the
 # action on the target Wannier functions (acting as D·c, or D·conj(c) for an
 # antiunitary operation), with the same SU(2) sign choice as d: the `u` field of the
@@ -25,7 +25,7 @@
 # files. Consumers that need the inverse operation use `_inverse_matrix`.
 # -----------------------------------------------------------------------------
 
-using WannierIO: SymOp, OrbitalRep, LittleGroupRep, Isym
+using WannierIO: SymOp, OrbitalRep, LittleGroupRep
 
 """Coefficient matrix `S(g, k → kf)` of operation `ig` on Bloch sums, see the header."""
 function _tb_symmetry_operator(basis::WannierSymmetry, ig::Integer, kf::AbstractVector)
@@ -55,7 +55,8 @@ end
 
 # Little-group representations d(ĥ,k) = ⟨ψ_mk|ĥψ_nk⟩ at the IBZ kpoints, in
 # the eigensolver gauge of `states.C`.
-function _tb_littlegroup_reps(basis::WannierSymmetry, states::NamedTuple)
+# The `BlochSymmetry` of the bands at the IBZ kpoints of `states`.
+function _tb_bloch_symmetry(basis::WannierSymmetry, states::NamedTuple)
     (; kpts_ibz, ibz2fbz, C) = states
     reps = LittleGroupRep[]
     for (iki, k) in enumerate(kpts_ibz), (ig, op) in enumerate(symmetry_operations(basis))
@@ -66,7 +67,7 @@ function _tb_littlegroup_reps(basis::WannierSymmetry, states::NamedTuple)
             error("little-group matrix not unitary at IBZ kpoint $iki, $(op.comment): the bands are not closed under the group")
         push!(reps, LittleGroupRep(iki, ig, Matrix{ComplexF64}(d)))
     end
-    return reps
+    return BlochSymmetry(symmetry_operations(basis), reps, kpts_ibz; spinors = isspinor(basis))
 end
 
 # IBZ overlaps in the global b ordering, using the unfolded states at k + b.
@@ -145,12 +146,7 @@ function SymmetricModel(
     kneighbors = KpointNeighbors(kspace_stencil(reciprocal_lattice(tb.crystal.lattice), kgrid, kpts), kpts)
     states = _tb_unfolded_states(tb, basis, ibz, bands)
     eig_ibz = states.E[:, states.ibz2fbz]
-    isym = Isym(
-        "tight-binding model", length(symops), isspinor(basis), collect(symops),
-        length(states.kpts_ibz), states.kpts_ibz, length(bands),
-        _tb_littlegroup_reps(basis, states), n_wannier(target), collect(target.orbital_reps),
-    )
-    sc = SymmetryConstraint(kneighbors, isym, target.centers; eig_ibz)
+    sc = SymmetryConstraint(kneighbors, _tb_bloch_symmetry(basis, states), target; eig_ibz)
     M_ibz = _tb_ibz_overlaps(tb, kneighbors, states, position)
     A_ibz = lowdin_orthonormalize(project_covariant(_tb_ibz_projections(tb, projections, states), sc))
     frozen = falses(size(eig_ibz))

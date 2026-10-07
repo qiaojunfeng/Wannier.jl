@@ -17,7 +17,7 @@
     win = read_win(joinpath(root, "k4", "s_pperp", "Ge4Ru4.win"))
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     isym(mesh) = read_isym(joinpath(root, "k$mesh", "s_pperp", "Ge4Ru4.isym"))
-    band_irreps(mesh) = bloch_irreps(isym(mesh), read_eig(joinpath(root, "k$mesh", "Ge4Ru4.ieig")), setting)
+    band_irreps(mesh) = bloch_irreps(BlochSymmetry(isym(mesh)), read_eig(joinpath(root, "k$mesh", "Ge4Ru4.ieig")), setting)
     # an orbital set by species, e.g. "Ge s,pz,px,py + Ru dx2-y2,dxy"
     const HARMONICS = (("s",), ("pz", "px", "py"), ("dz2", "dxz", "dyz", "dx2-y2", "dxy"))
     species_of(center) = setting.atom_labels[argmin([norm((center - x) .- round.(center - x)) for x in setting.atom_positions])]

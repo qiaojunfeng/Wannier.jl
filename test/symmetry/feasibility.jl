@@ -10,7 +10,7 @@
     eig_ibz = read_eig(dataset"Si2_hse/Si2.ieig")
     Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eig_ibz)
     centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, isym, centers)
+    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
     frozen = falses(Wannier.n_bands(sc), Wannier.n_kpoints(sc))
 
     report = Wannier.wannier_feasibility(sc, frozen)

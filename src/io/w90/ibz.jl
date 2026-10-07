@@ -85,9 +85,7 @@ function read_w90_ibz(
         normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     end
 
-    isym = _with_orbital_reps(
-        isym, _select_orbital_reps(nnkp, isym, orbital_reps, atol_orbital_reps)
-    )
+    reps = _select_orbital_reps(nnkp, isym, orbital_reps, atol_orbital_reps)
 
     win = read_win("$prefix.win")
     target_centers = if isnothing(centers)
@@ -95,7 +93,8 @@ function read_w90_ibz(
     else
         collect(centers)
     end
-    constraint = SymmetryConstraint(kneighbors, isym, target_centers)
+    wannier_symmetry = WannierSymmetry(isym.symops, reps, target_centers; isym.spinors)
+    constraint = SymmetryConstraint(kneighbors, BlochSymmetry(isym), wannier_symmetry)
 
     # The .immn lists the neighbors of every IBZ kpoint in the global b order of
     # the stencil. Its headers name only the IBZ representative of k + b, which
@@ -186,13 +185,4 @@ function _select_orbital_reps(nnkp::WannierIO.Nnkp, isym, choice::Symbol, atol::
         ),
     )
     return analytic
-end
-
-"""`isym` with its `orbital_reps` replaced (the struct is immutable)."""
-function _with_orbital_reps(isym::WannierIO.Isym, reps::AbstractVector{<:WannierIO.OrbitalRep})
-    return WannierIO.Isym(
-        isym.header, isym.n_symops, isym.spinors, isym.symops, isym.nkpts_ibz,
-        isym.kpoints_ibz, isym.n_bands, isym.littlegroup_reps, isym.n_wann,
-        Vector(reps),
-    )
 end
