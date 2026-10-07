@@ -27,11 +27,11 @@ Modules = [Wannier.Tools]
 Pages   = ["tools/mrwf.jl"]
 ```
 
-## Band unfolding
+## IBZ reconstruction
 
 ```@autodocs
 Modules = [Wannier.Tools]
-Pages   = ["tools/unfold.jl"]
+Pages   = ["tools/reconstruct.jl"]
 ```
 
 ## Fermi surface

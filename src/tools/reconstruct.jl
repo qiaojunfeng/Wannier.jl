@@ -1,10 +1,10 @@
-export unfold
+export reconstruct_fbz_files
 
 """
     $(SIGNATURES)
 
-Unfold the files computed in the irreducible Brillouin zone (IBZ) to the
-full Brillouin zone (FBZ).
+Reconstruct the full-Brillouin-zone (FBZ) files from those computed in the
+irreducible Brillouin zone (IBZ).
 
 Ref: T. Koretsune, CPC 2023, 108645.
 https://doi.org/10.1016/j.cpc.2022.108645
@@ -26,7 +26,7 @@ https://doi.org/10.1016/j.cpc.2022.108645
 - `prefix.mmn`: overlap matrix in FBZ, with the neighbors of each kpoint in
     the order of the input `nnkp` file.
 """
-function unfold(
+function reconstruct_fbz_files(
         prefix::AbstractString, out_prefix::AbstractString = prefix
     )
     nnkp = read_nnkp("$prefix.nnkp")
