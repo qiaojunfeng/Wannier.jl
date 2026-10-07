@@ -193,7 +193,19 @@ const KM_CENTER_CORNERS = [
     (2, Vec3{Int}(0, 0, 0)), (2, Vec3{Int}(-1, 0, 0)), (2, Vec3{Int}(-1, -1, 0)),
 ]
 
-"""Trial coefficients (4 × 2) of the hexagon-center pair at `k`, Wannier90 Bloch convention."""
+"""
+Trial coefficients (4 × 2) of the hexagon-center pair at `k` (fractional),
+`T[n, s] = ⟨ψ_n(k)|g_s⟩`. The trial `|g_s⟩ = Σ |R α s⟩ / √6` sums the six
+``p_z`` orbitals of spin `s` on the corners `(α, R)` of the hexagon around the
+origin (`KM_CENTER_CORNERS`, at distance `a/√3`, alternating A and B). The
+operations of `p6mm` keep z and permute the corners, so `g_s` is their
+totally symmetric (A₁) combination, an s-like orbital at `1a`. In the
+Wannier90 Bloch convention, `|ψ_{αs'}(k)⟩ = Σ_R e^{2πi k·R} |R α s'⟩` with
+the phase on R alone, so
+`⟨ψ_{αs'}(k)|g_s⟩ = δ_{s's} Σ_R e^{−2πi k·R} / √6` over the corners of
+sublattice α: each corner adds its phase to row `n = 2(α − 1) + s` of the
+basis A↑, A↓, B↑, B↓, and the three corners of one sublattice share that row.
+"""
 function km_center_trial(k)
     T = zeros(ComplexF64, 4, 2)
     for (α, R) in KM_CENTER_CORNERS, s in 1:2
