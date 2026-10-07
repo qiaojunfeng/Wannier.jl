@@ -199,7 +199,11 @@ Trial coefficients (4 × 2) of the hexagon-center pair at `k` (fractional),
 ``p_z`` orbitals of spin `s` on the corners `(α, R)` of the hexagon around the
 origin (`KM_CENTER_CORNERS`, at distance `a/√3`, alternating A and B). The
 operations of `p6mm` keep z and permute the corners, so `g_s` is their
-totally symmetric (A₁) combination, an s-like orbital at `1a`. In the
+totally symmetric (A₁) combination, an s-like orbital at `1a`. It is a vector
+of the tight-binding space, which holds no other states, and shares with an
+s orbital at the center only its representation (the `l = 0` orbital of
+`km_target`): the overlap integral of a real s orbital with these ``p_z``
+vanishes by z → −z parity, and `1/√6` normalizes `g_s`. In the
 Wannier90 Bloch convention, `|ψ_{αs'}(k)⟩ = Σ_R e^{2πi k·R} |R α s'⟩` with
 the phase on R alone, so
 `⟨ψ_{αs'}(k)|g_s⟩ = δ_{s's} Σ_R e^{−2πi k·R} / √6` over the corners of
