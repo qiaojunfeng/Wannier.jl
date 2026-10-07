@@ -98,7 +98,7 @@ function Model(
         tb::TightBindingModel,
         kgrid::AbstractVector{<:Integer};
         bands::AbstractUnitRange = 1:n_wannier(tb),
-        projections = 1:length(bands),
+        projections::Union{AbstractVector{<:Integer}, Function} = 1:length(bands),
         position::Symbol = :centers,
     )
     lattice = tb.crystal.lattice

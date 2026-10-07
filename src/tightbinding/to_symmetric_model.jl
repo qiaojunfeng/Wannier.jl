@@ -124,7 +124,7 @@ function SymmetricModel(
         tb::TightBindingModel,
         basis::WannierSymmetry,
         kgrid::AbstractVector{<:Integer};
-        projections,
+        projections::Union{AbstractVector{<:Integer}, Function},
         target::WannierSymmetry = basis,
         bands::AbstractUnitRange = 1:n_wannier(tb),
         position::Symbol = :centers,
