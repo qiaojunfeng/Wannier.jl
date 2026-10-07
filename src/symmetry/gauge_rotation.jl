@@ -55,7 +55,7 @@ function rotate_gauge(
     # `R[j]` is indexed by the *column* j of D; since D's nonzero pattern is a
     # permutation of site blocks (row block n' fixed by column j), scaling
     # column j by exp(-i k R[j]) is identical to the row scaling
-    # exp(-i k R_n') in the unfolding formula.
+    # exp(-i k R_n') in the reconstruction formula.
     Uf = Ui * (D .* transpose(phases))
     if time_reversal
         Uf = conj.(Uf)

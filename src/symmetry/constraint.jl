@@ -10,12 +10,13 @@ export reconstruct_gauges, extract_ibz_gauges, project_covariant
 # -----------------------------------------------------------------------------
 # Symmetry-constrained (SAWF) localization on the irreducible Brillouin zone.
 #
-# Implements the design of `unfold/ibz_variational_sawf.tex`: the gauge is
-# optimized only at IBZ kpoints, subject to the little-group covariance
-# constraint (enforced by the projector 𝒫 = `project_covariant!`), and the
-# spread functional is evaluated either by `FullMeshEvaluation`—expanding the
-# gauge to the full mesh, running the standard kernels, and pulling the gradient
-# back to the IBZ—or by `IBZFactorizedEvaluation`, which keeps every
+# Implements the design of the IBZ SAWF manuscript, whose supplemental
+# material "SM Eq." below cites (TODO: cite the paper once published): the
+# gauge is optimized only at IBZ kpoints, subject to the little-group
+# covariance constraint (enforced by the projector 𝒫 = `project_covariant!`),
+# and the spread functional is evaluated either by `FullMeshEvaluation`—
+# expanding the gauge to the full mesh, running the standard kernels, and
+# pulling the gradient back to the IBZ—or by `IBZFactorizedEvaluation`, which keeps every
 # band-dimensional product on the IBZ and reaches star members through
 # precomputed nw×nw star expansion matrices (`Lmat`, `Rmat`) and phases.
 #
@@ -119,7 +120,7 @@ basis are the [`NeighborStarReps`](@ref). The IBZ counterpart of the
 `kpb_k`/`kpb_G` tables of [`KpointNeighbors`](@ref).
 
 With `ikb = first(fbz2ibz[ikpb_fbz[ibi, iki]])`, the IBZ representative kb of
-ki + bi, the overlaps unfold as (SM Eq. (F3))
+ki + bi, the overlaps are reconstructed as (SM Eq. (F3))
 `M^{(kf,bf)} = phase · 𝒦_f[ M^{(ki,bi)} · 𝒦_bi[d(ĥ, kb)] ]`, where
 `d(ĥ, kb) = bloch_symmetry.littlegroup_d[ikb][jh[ibf, ikf]]` and 𝒦_bi is the
 conjugation flag of the full-mesh point ki + bi
@@ -159,7 +160,7 @@ struct NeighborStars{T <: Real}
     representative of ki + bi"""
     jh::Matrix{Int}
 
-    """per (ibf, ikf): the unfolding phase, with the ± sign of
+    """per (ibf, ikf): the reconstruction phase, with the ± sign of
     `compose_symops` folded in"""
     phase::Matrix{Complex{T}}
 end
@@ -861,8 +862,8 @@ Overlaps of the Wannier functions of the full-mesh gauge `U_fbz` with their
 images under the symmetry operation `ig`,
 `O[m, n] = ⟨w_{m, R_m} | ĝ w_{n, 0}⟩`, where `R_m` is the lattice vector of
 the home-cell image prescribed by the Wannier representation
-(`sc.wannier_symmetry.translations`). `U_fbz` is expressed in the unfolded
-band basis `ψ(k) = ĝ₀(k) ψ(ki)` of the constraint, i.e. that of
+(`sc.wannier_symmetry.translations`). `U_fbz` is expressed in the
+reconstructed band basis `ψ(k) = ĝ₀(k) ψ(ki)` of the constraint, i.e. that of
 `Model(sm)` and [`reconstruct_gauges`](@ref).
 
 For a gauge that satisfies the constraint, `O` equals the target matrix

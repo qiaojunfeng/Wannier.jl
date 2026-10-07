@@ -343,7 +343,7 @@ kramers_overlap(U_fbz::AbstractArray{<:Complex, 3}, sm::SymmetricModel) =
 from the IBZ (`Model(sm)`), on the bands the covariance projector keeps at
 each kpoint. Multiplets that the band window cuts violate the identity
 legitimately and are left out, so the residual measures the noise of the
-IBZ overlaps and of the little-group representations that unfold them.
+IBZ overlaps and of the little-group representations that reconstruct them.
 """
 function overlap_hermiticity_residual(sm::SymmetricModel)
     model = Model(sm)

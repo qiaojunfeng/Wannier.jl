@@ -44,8 +44,9 @@ structure of the mathematics stays visible. Three tiers:
    bug: spell it out or add it to the glossary.
 3. **Mathematical kernels** (function bodies, hot loops, derivation-heavy
    code): very short names, including Unicode, are preferred when they
-   mirror a citable derivation — the paper/SM or the documents under
-   `unfold/` — so the code reads like the equations (`Ω`, `ε`, `q`, `𝒦`,
+   mirror a citable derivation — the IBZ SAWF paper and its supplemental
+   material (SM), cited as "SM Eq. (…)" (TODO: cite the paper once
+   published) — so the code reads like the equations (`Ω`, `ε`, `q`, `𝒦`,
    `M̃` as `Mt`). Anchor rule: the surrounding comment or docstring must
    point to the equation or document section that fixes the notation.
    Unicode never appears in exported names or file names.

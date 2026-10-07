@@ -20,5 +20,6 @@ Modules = [Wannier]
 Pages   = ["symmetry/constraint.jl", "symmetry/schur_basis.jl", "symmetry/feasibility.jl", "models/symmetric_model.jl", "localization/symmetric/evaluations.jl", "localization/symmetric/layouts.jl", "localization/symmetric/objectives.jl", "localization/symmetric/symmetry_cost.jl"]
 ```
 
-The symmetry operations, the IBZ unfolding, and the orbital representations
-they act through are documented in [Symmetry operations](symmetry_operations.md).
+The symmetry operations, the reconstruction from the IBZ, and the orbital
+representations they act through are documented in
+[Symmetry operations](symmetry_operations.md).

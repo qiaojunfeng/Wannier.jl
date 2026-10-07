@@ -345,7 +345,7 @@ inverse element differs from the exact inverse by a lattice translation:
 For symmorphic groups ``L = 0``; for nonsymmorphic groups it is generally
 nonzero and must be accounted for whenever the *exact* inverse operator is
 required (e.g. the translation vectors ``R_{n^\\prime}(g_0^{-1})`` in the
-gauge unfolding).
+gauge reconstruction).
 """
 function stored_inverse_shift(symops::AbstractVector{SymOp}, ig::Integer)
     op = symops[ig]

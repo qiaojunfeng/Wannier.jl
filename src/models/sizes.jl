@@ -9,7 +9,7 @@ export n_atoms, n_kpoints, n_kpoints_fbz, n_bvectors, n_bands, n_wannier, n_Rvec
 # extend them, so one binding is exported by all three packages and an
 # unqualified call is never ambiguous. The docstrings below document the
 # Wannier methods. On the IBZ objects (`SymmetryConstraint`, `SymmetricModel`)
-# `n_kpoints` is the IBZ count; `n_kpoints_fbz` is the full mesh they unfold to.
+# `n_kpoints` is the IBZ count; `n_kpoints_fbz` is the full mesh they reconstruct.
 
 """
     n_kpoints_fbz(::Model)
@@ -17,7 +17,7 @@ export n_atoms, n_kpoints, n_kpoints_fbz, n_bvectors, n_bands, n_wannier, n_Rvec
     n_kpoints_fbz(::SymmetryConstraint)
 
 Number of kpoints of the full mesh (full Brillouin zone). On the IBZ objects
-it is the mesh they unfold to, while `n_kpoints` counts the IBZ kpoints; on a
+it is the mesh they reconstruct, while `n_kpoints` counts the IBZ kpoints; on a
 full-mesh `Model` the two agree. Quantities that stay on the full mesh, such
 as the ↑↓ overlaps of a `SpinModel`, are sized by it.
 """
