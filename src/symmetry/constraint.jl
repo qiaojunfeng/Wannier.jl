@@ -116,15 +116,18 @@ struct NeighborStars{T <: Real}
 end
 
 """
-The covariance projector ``𝒫`` at the IBZ kpoints: the little-group
-representations and the band mask it averages with, and the fixed number of
-averages it applies ([`project_covariant!`](@ref)).
+The covariance projector ``𝒫`` at the IBZ kpoints: the masked little-group
+representations, fused with the expansion matrices, and the band mask it
+averages with, and the fixed number of averages it applies
+([`project_covariant!`](@ref)). The unmasked representations are those of the
+[`BlochSymmetry`](@ref), whose `littlegroup_ops` order `entries`.
 
 # Fields
 $(FIELDS)
 """
 struct CovarianceProjector{T <: Real}
-    """per IBZ kpoint: `(d̂(ĥ), 𝓛_ĥ(ki), trev(ĥ))` for ĥ ∈ G_ki, with d̂ the
+    """per IBZ kpoint: `(d̂(ĥ), 𝓛_ĥ(ki), trev(ĥ))` for ĥ ∈ G_ki, in the order
+    of the `littlegroup_ops` of the [`BlochSymmetry`](@ref), with d̂ the
     little-group matrix masked on symmetry-broken bands and 𝓛_ĥ(ki) = D̃(ĥ⁻¹, ki)
     the expansion matrix of ĥ. Stored sparse: d̂ is block-diagonal over
     degenerate multiplets and 𝓛 is block monomial, so the
@@ -143,16 +146,6 @@ struct CovarianceProjector{T <: Real}
     eigenvalue-one eigenspace of the multiplet's `⟨d(ĥ)†d(ĥ)⟩` block, and the
     projector keeps that span. Empty unless such a cut occurs."""
     covariant_subspaces::Vector{Vector{Tuple{Vector{Int}, Matrix{Complex{T}}}}}
-
-    """per IBZ kpoint, the indices `ih` (into the symmetry operations) of its
-    little-group elements, in the order of `entries`; the position `jh` of an
-    element in this list indexes `entries` and `littlegroup_d`"""
-    littlegroup_ops::Vector{Vector{Int}}
-
-    """per IBZ kpoint, the unmasked little-group matrices
-    `d(ĥ, ki) = ⟨ψ_ki|ĥ ψ_ki⟩` in the order of `littlegroup_ops`; on a cut
-    multiplet these are contractions (the part of ĥψ inside the band space)"""
-    littlegroup_d::Vector{Vector{SparseMatrixCSC{Complex{T}, Int}}}
 
     """number of [`group_average!`](@ref) iterations the projector applies.
     Fixed at build time (probed to stagnation on a test vector) so that 𝒫 is
@@ -218,13 +211,14 @@ each depending only on those before it:
 - `wannier_symmetry`: the [`WannierSymmetry`](@ref) of the Wannier basis, no k;
 - `kpoint_stars`, `neighbor_stars`: the star geometry of the kpoints and of
   the neighbor pairs (k, k + b), index maps only;
-- `projector`: the [`CovarianceProjector`](@ref), the little-group
-  representations at the IBZ kpoints;
+- `projector`: the [`CovarianceProjector`](@ref), the masked little-group
+  representations at the IBZ kpoints fused with the expansion matrices;
 - `kpoint_star_reps`, `neighbor_star_reps`: the representations of the star
   operations at the full-mesh kpoints and neighbor pairs.
 All orbital-space matrices are `n_wann × n_wann`; the band-space little-group
-`d` matrices are stored per (IBZ kpoint, little-group element) for the
-projector, and per (FBZ kpoint, b-vector) for the IBZ-factorized seeds.
+`d` matrices are stored per (IBZ kpoint, little-group element) in
+`bloch_symmetry` (masked in the projector), and per (FBZ kpoint, b-vector) for
+the IBZ-factorized seeds.
 The sizes are read off these tables: `n_kpoints` (IBZ), [`n_kpoints_fbz`](@ref),
 `n_bvectors`, `n_bands` and `n_wannier`.
 
@@ -247,8 +241,8 @@ struct SymmetryConstraint{T <: Real}
     """the star geometry of the neighbor pairs (k, k + b): index maps only"""
     neighbor_stars::NeighborStars{T}
 
-    """the covariance projector 𝒫: the little-group representations at the
-    IBZ kpoints"""
+    """the covariance projector 𝒫: the masked little-group representations at
+    the IBZ kpoints, fused with the expansion matrices"""
     projector::CovarianceProjector{T}
 
     """the representations of the star operations at the full-mesh kpoints
@@ -266,7 +260,7 @@ end
 n_kpoints(sc::SymmetryConstraint) = length(sc.kpoint_stars.kpoints_ibz)
 n_kpoints_fbz(sc::SymmetryConstraint) = length(sc.kpoint_stars.kpoints_fbz)
 n_bvectors(sc::SymmetryConstraint) = n_bvectors(sc.neighbor_stars.kstencil)
-n_bands(sc::SymmetryConstraint) = length(first(sc.projector.covariant_bands))
+n_bands(sc::SymmetryConstraint) = n_bands(sc.bloch_symmetry)
 n_wannier(sc::SymmetryConstraint) = n_wannier(sc.wannier_symmetry)
 symmetry_operations(sc::SymmetryConstraint) = symmetry_operations(sc.wannier_symmetry)
 n_symmetry_operations(sc::SymmetryConstraint) = n_symmetry_operations(sc.wannier_symmetry)
@@ -339,7 +333,7 @@ function _show_constraint_body(io::IO, sc::SymmetryConstraint)
     columns = [
         fmt_vec3_column(stars.kpoints_ibz),
         string.(length.(stars.members)),
-        string.(length.(projector.littlegroup_ops)),
+        string.(length.(sc.bloch_symmetry.littlegroup_ops)),
     ]
     if any(!iszero, n_masked)
         push!(header, "masked")
@@ -477,17 +471,12 @@ function SymmetryConstraint(
     projector = Vector{Vector{Tuple{SM, SM, Bool}}}(undef, nk_ibz)
     covariant_bands = Vector{BitVector}(undef, nk_ibz)
     covariant_subspaces = Vector{Vector{Tuple{Vector{Int}, Matrix{CT}}}}(undef, nk_ibz)
-    littlegroup_ops = Vector{Vector{Int}}(undef, nk_ibz)
-    littlegroup_d = Vector{Vector{SM}}(undef, nk_ibz)
     for iki in 1:nk_ibz
         entries = Tuple{Matrix{CT}, Matrix{CT}, Bool}[]
-        littlegroup_ops[iki] = Int[]
         for (ig, d) in zip(bloch_symmetry.littlegroup_ops[iki], bloch_symmetry.littlegroup_d[iki])
             L = _expansion_matrix(wannier_symmetry, ig, kpts_ibz[iki])
             push!(entries, (Matrix{CT}(d), L, symops[ig].time_reversal))
-            push!(littlegroup_ops[iki], ig)
         end
-        littlegroup_d[iki] = [droptol!(sparse(d), 1.0e-12) for (d, _, _) in entries]
         # Bands whose multiplet is cut by the window have non-unit row/column
         # norms in some d(ĥ); a covariant gauge has zero weight there. Masking
         # those rows/columns makes the remaining d's exactly unitary (energy
@@ -634,8 +623,7 @@ function SymmetryConstraint(
         KpointStars{T}(kpts_fbz, kpts_fbz[ibz2fbz], fbz2ibz, ibz2fbz, stars),
         NeighborStars{T}(kneighbors.kstencil, ibi_of, ikpb_fbz, minus_b),
         CovarianceProjector{T}(
-            projector, covariant_bands, covariant_subspaces, littlegroup_ops,
-            littlegroup_d, projector_iterations,
+            projector, covariant_bands, covariant_subspaces, projector_iterations,
         ),
         KpointStarReps{T}(Lmat, trev_f),
         NeighborStarReps{T}(phase, Rmat, dmat),
@@ -902,13 +890,13 @@ function symmetry_overlap(
         ih, factor, T_lat = compose_symops(
             sc.wannier_symmetry.spinors, symops, [ig_k2, ig, ig_k], [true, false, false]
         )
-        jh = findfirst(==(ih), sc.projector.littlegroup_ops[iki])
+        jh = findfirst(==(ih), sc.bloch_symmetry.littlegroup_ops[iki])
         isnothing(jh) && error("ĥ is not in the little group of IBZ kpoint $iki")
         ki = kpoints_ibz[iki]
         trev_h = symops[ih].time_reversal
         c = factor * _kconj(cis(-2π * dot(ki, T_lat)), trev_h)
         # ĝ ψ(k) = ψ(ĝk) B,  B = 𝒦_{ĝ₀(ĝk)}[c d(ĥ, ki)]
-        B = _kconj(c * Matrix(sc.projector.littlegroup_d[iki][jh]), symops[ig_k2].time_reversal)
+        B = _kconj(c * sc.bloch_symmetry.littlegroup_d[iki][jh], symops[ig_k2].time_reversal)
         Uk = _kconj(view(U_fbz, :, :, ik), op.time_reversal)
         phases = [cis(2π * dot(k2, R)) for R in Rrow]
         O .+= Diagonal(phases) * (view(U_fbz, :, :, ik2)' * (B * Uk))

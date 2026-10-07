@@ -241,7 +241,7 @@ function Wannier._feasibility_labels(setting::StandardSetting, sc::Wannier.Symme
     _check_symops(sg, P, p, symops)
     time_reversal = _time_reversal(symops)
     entries = sc.projector.entries[iki]
-    hs = sc.projector.littlegroup_ops[iki][findall(e -> !e[3], entries)]
+    hs = sc.bloch_symmetry.littlegroup_ops[iki][findall(e -> !e[3], entries)]
     loci = _kpoint_loci(setting.spacegroup_number, false)
     found = _match_kpoint_locus(loci, _kspace_rotations(sg), P, k, length(hs), false)
     isnothing(found) && return locus_label, nothing
