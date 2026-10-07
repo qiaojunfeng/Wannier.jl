@@ -1,16 +1,10 @@
-@testitem "wannier_feasibility" begin
+@testitem "wannier_feasibility" setup = [Si2HSE] begin
     using WannierIO
     using Wannier.Datasets
 
-    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kneighbors = Wannier.KpointNeighbors(
-        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
-    )
-    isym = read_isym(dataset"Si2_hse/Si2.isym")
-    eig_ibz = read_eig(dataset"Si2_hse/Si2.ieig")
-    Wannier.clean_littlegroup_reps!(isym.littlegroup_reps, eig_ibz)
-    centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
+    (; nnkp, kneighbors, centers) = Si2HSE
+    isym, sc = Si2HSE.isym_cleaned, Si2HSE.sc_cleaned
+    eig_ibz = Si2HSE.eigenvalues_ibz
     frozen = falses(Wannier.n_bands(sc), Wannier.n_kpoints(sc))
 
     report = Wannier.wannier_feasibility(sc, frozen)

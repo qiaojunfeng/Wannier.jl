@@ -1,16 +1,10 @@
-@testitem "symmetry-closed R-space interpolation" begin
+@testitem "symmetry-closed R-space interpolation" setup = [Si2HSE] begin
     using WannierIO, Wannier.Datasets
     using LinearAlgebra, Random
 
-    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kneighbors = Wannier.KpointNeighbors(
-        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
-    )
-    isym = read_isym(dataset"Si2_hse/Si2.isym")
-    eigenvalues_ibz = read_eig(dataset"Si2_hse/Si2.ieig")
-    clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues_ibz)
-    centers = [projection.center for projection in nnkp.projections]
-    constraint = SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
+    (; nnkp, kneighbors, centers) = Si2HSE
+    isym, constraint = Si2HSE.isym_cleaned, Si2HSE.sc_cleaned
+    eigenvalues_ibz = Si2HSE.eigenvalues_ibz
 
     global_kneighbors = kneighbors
     overlaps_ibz = read_mmn(dataset"Si2_hse/Si2.immn").M

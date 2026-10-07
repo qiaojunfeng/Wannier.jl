@@ -1,18 +1,12 @@
 # Shared setup for the SymmetryConstraint tests: Si2_hse has a 16-band window
 # that cuts degenerate multiplets at several IBZ kpoints (nonsymmorphic group
 # with time-reversal), which exercises the band-masking path of the projector.
-@testitem "SymmetryConstraint tables" begin
+@testitem "SymmetryConstraint tables" setup = [Si2HSE] begin
     using WannierIO, LinearAlgebra
     using Wannier.Datasets
 
-    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kneighbors = Wannier.KpointNeighbors(
-        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
-    )
-    isym = read_isym(dataset"Si2_hse/Si2.isym")
-    Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
+    (; nnkp, kneighbors, centers) = Si2HSE
+    isym, sc = Si2HSE.isym, Si2HSE.sc
 
     @test sc.wannier_symmetry isa WannierSymmetry
     @test sc.wannier_symmetry.centers == centers
@@ -59,19 +53,13 @@
     @test isapprox(ip(G, Wannier.reconstruct_gauges(U, sc)), ip(Gi, U); rtol = 1.0e-12)
 end
 
-@testitem "covariance projector" begin
+@testitem "covariance projector" setup = [Si2HSE] begin
     using WannierIO, LinearAlgebra
     using Wannier.Datasets
 
-    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kneighbors = Wannier.KpointNeighbors(
-        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
-    )
-    isym = read_isym(dataset"Si2_hse/Si2.isym")
-    Ei = read_eig(dataset"Si2_hse/Si2.ieig")
-    clean_littlegroup_reps!(isym.littlegroup_reps, Ei)
-    centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
+    (; nnkp, kneighbors, centers) = Si2HSE
+    isym, sc = Si2HSE.isym_cleaned, Si2HSE.sc_cleaned
+    Ei = Si2HSE.eigenvalues_ibz
 
     X = randn(ComplexF64, Wannier.n_bands(sc), Wannier.n_wannier(sc), Wannier.n_kpoints(sc))
     PX = Wannier.project_covariant(X, sc)
@@ -95,17 +83,12 @@ end
     end
 end
 
-@testitem "SymmetryConstraint display" begin
+@testitem "SymmetryConstraint display" setup = [Si2HSE] begin
     using WannierIO
     using Wannier.Datasets
 
-    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kneighbors = Wannier.KpointNeighbors(
-        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
-    )
-    isym = read_isym(dataset"Si2_hse/Si2.isym")
-    clean_littlegroup_reps!(isym.littlegroup_reps, read_eig(dataset"Si2_hse/Si2.ieig"))
-    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, [p.center for p in nnkp.projections]))
+    (; nnkp, kneighbors, centers) = Si2HSE
+    isym, sc = Si2HSE.isym_cleaned, Si2HSE.sc_cleaned
 
     shown = sprint(show, MIME"text/plain"(), sc)
     lines = split(shown, '\n')
@@ -168,7 +151,7 @@ end
 # A window that cuts an accidental degeneracy of inequivalent irreps: the
 # retained states need not be aligned with the irreps, so every row of d(s)
 # fails the unit-norm test although an invariant direction survives.
-@testitem "invariant subspace of a cut accidental degeneracy" begin
+@testitem "invariant subspace of a cut accidental degeneracy" setup = [Si2HSE] begin
     using LinearAlgebra
     using Wannier.Datasets
     using WannierIO
@@ -205,16 +188,9 @@ end
 
     # real data: Si2_hse cuts only irreducible multiplets, so the subspace
     # path is never taken and the band mask is the coordinate mask
-    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kneighbors = Wannier.KpointNeighbors(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
-    isym = read_isym(dataset"Si2_hse/Si2.isym")
-    Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    centers = [p.center for p in nnkp.projections]
-    Ei = read_eig(dataset"Si2_hse/Si2.ieig")
-    for sc in (
-            Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers)),
-            Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers); eig_ibz = Ei),
-        )
+    (; kneighbors, sc) = Si2HSE
+    Ei = Si2HSE.eigenvalues_ibz
+    for sc in (sc, SymmetryConstraint(kneighbors, sc.bloch_symmetry, sc.wannier_symmetry; eig_ibz = Ei))
         @test any(iki -> !all(sc.projector.covariant_bands[iki]), 1:Wannier.n_kpoints(sc))
         @test all(isempty, sc.projector.covariant_subspaces)
     end
@@ -269,18 +245,12 @@ end
     @test kramers_overlap(Um, sm) == κ
 end
 
-@testitem "hermiticity-pair identity" begin
+@testitem "hermiticity-pair identity" setup = [Si2HSE] begin
     using WannierIO, LinearAlgebra
     using Wannier.Datasets
 
-    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kneighbors = Wannier.KpointNeighbors(
-        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
-    )
-    isym = read_isym(dataset"Si2_hse/Si2.isym")
-    Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
+    (; nnkp, kneighbors, centers) = Si2HSE
+    isym, sc = Si2HSE.isym, Si2HSE.sc
 
     # table consistency: minus_b is the −b involution, ikpb_fbz points at ki+bi
     bvecs = bvectors(kneighbors; fractional = true)
@@ -331,13 +301,11 @@ end
     @test n2cycle > 0.5 * nbv * nki
 end
 
-@testitem "KpointStars pins the identity at the representatives" begin
+@testitem "KpointStars pins the identity at the representatives" setup = [Si2HSE] begin
     using LinearAlgebra
     using WannierIO, Wannier.Datasets
 
-    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kneighbors = Wannier.KpointNeighbors(nnkp)
-    isym = read_isym(dataset"Si2_hse/Si2.isym")
+    (; kneighbors, isym) = Si2HSE
     stars = Wannier.KpointStars(kneighbors.kpoints, isym.kpoints_ibz, isym.symops; kgrid = Wannier.kgrid(kneighbors))
 
     ig_identity = findfirst(op -> op.W == I && iszero(op.v) && !op.time_reversal, isym.symops)

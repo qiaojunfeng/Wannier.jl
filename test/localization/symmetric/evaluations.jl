@@ -1,15 +1,9 @@
-@testitem "fullmesh symmetric fg" begin
+@testitem "fullmesh symmetric fg" setup = [Si2HSE] begin
     using WannierIO, LinearAlgebra, Random
     using Wannier.Datasets
 
-    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kneighbors = Wannier.KpointNeighbors(
-        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
-    )
-    isym = read_isym(dataset"Si2_hse/Si2.isym")
-    Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
+    (; nnkp, kneighbors, centers) = Si2HSE
+    isym, sc = Si2HSE.isym, Si2HSE.sc
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)
@@ -57,19 +51,13 @@
     end
 end
 
-@testitem "factorized equals fullmesh" begin
+@testitem "factorized equals fullmesh" setup = [Si2HSE] begin
     using WannierIO, LinearAlgebra
     using Wannier.Datasets
 
-    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kneighbors = Wannier.KpointNeighbors(
-        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
-    )
-    isym = read_isym(dataset"Si2_hse/Si2.isym")
-    Ei = read_eig(dataset"Si2_hse/Si2.ieig")
-    clean_littlegroup_reps!(isym.littlegroup_reps, Ei)
-    centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
+    (; nnkp, kneighbors, centers) = Si2HSE
+    isym, sc = Si2HSE.isym_cleaned, Si2HSE.sc_cleaned
+    Ei = Si2HSE.eigenvalues_ibz
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)
@@ -145,21 +133,14 @@ end
     end
 end
 
-@testitem "energy masking" begin
+@testitem "energy masking" setup = [Si2HSE] begin
     using WannierIO, LinearAlgebra
     using Wannier.Datasets
 
-    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kneighbors = Wannier.KpointNeighbors(
-        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
-    )
-    isym = read_isym(dataset"Si2_hse/Si2.isym")
-    Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    centers = [p.center for p in nnkp.projections]
-    Ei = read_eig(dataset"Si2_hse/Si2.ieig")
-
-    sc0 = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
-    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers); eig_ibz = Ei)
+    (; nnkp, kneighbors, centers) = Si2HSE
+    isym, sc0 = Si2HSE.isym, Si2HSE.sc
+    Ei = Si2HSE.eigenvalues_ibz
+    sc = SymmetryConstraint(kneighbors, sc0.bloch_symmetry, sc0.wannier_symmetry; eig_ibz = Ei)
     # energy-based masking can only extend the d-norm-based mask, and it
     # masks whole degenerate clusters
     for iki in 1:Wannier.n_kpoints(sc)

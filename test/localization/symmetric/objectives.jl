@@ -1,15 +1,9 @@
-@testitem "localize on SymmetricModel" begin
+@testitem "localize on SymmetricModel" setup = [Si2HSE] begin
     using WannierIO, LinearAlgebra
     using Wannier.Datasets
 
-    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kneighbors = Wannier.KpointNeighbors(
-        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
-    )
-    isym = read_isym(dataset"Si2_hse/Si2.isym")
-    Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
+    (; nnkp, kneighbors, centers) = Si2HSE
+    isym, sc = Si2HSE.isym, Si2HSE.sc
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)
@@ -142,18 +136,12 @@
     @test isapprox(Ω1, Ω; atol = 1.0e-5)
 end
 
-@testitem "CenteredVariance on SymmetricModel" begin
+@testitem "CenteredVariance on SymmetricModel" setup = [Si2HSE] begin
     using WannierIO, LinearAlgebra, Random
     using Wannier.Datasets
 
-    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kneighbors = Wannier.KpointNeighbors(
-        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
-    )
-    isym = read_isym(dataset"Si2_hse/Si2.isym")
-    Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
+    (; nnkp, kneighbors, centers) = Si2HSE
+    isym, sc = Si2HSE.isym, Si2HSE.sc
 
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)

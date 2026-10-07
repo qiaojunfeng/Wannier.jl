@@ -1,14 +1,10 @@
-@testitem "symmetry_cost" begin
+@testitem "symmetry_cost" setup = [Si2HSE] begin
     using WannierIO, LinearAlgebra, Random
     using Wannier.Datasets
 
-    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kneighbors = Wannier.KpointNeighbors(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
-    isym = read_isym(dataset"Si2_hse/Si2.isym")
-    Ei = read_eig(dataset"Si2_hse/Si2.ieig")
-    clean_littlegroup_reps!(isym.littlegroup_reps, Ei)
-    centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
+    (; nnkp, kneighbors, centers) = Si2HSE
+    isym, sc = Si2HSE.isym_cleaned, Si2HSE.sc_cleaned
+    Ei = Si2HSE.eigenvalues_ibz
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     win = read_win(dataset"Si2_hse/Si2.win")

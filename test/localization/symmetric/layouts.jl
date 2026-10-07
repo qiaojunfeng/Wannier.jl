@@ -1,15 +1,9 @@
-@testitem "schur block parametrization" begin
+@testitem "schur block parametrization" setup = [Si2HSE] begin
     using WannierIO, LinearAlgebra, Random
     using Wannier.Datasets
 
-    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
-    kneighbors = Wannier.KpointNeighbors(
-        nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G
-    )
-    isym = read_isym(dataset"Si2_hse/Si2.isym")
-    Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    centers = [p.center for p in nnkp.projections]
-    sc = Wannier.SymmetryConstraint(kneighbors, BlochSymmetry(isym), WannierSymmetry(isym, centers))
+    (; nnkp, kneighbors, centers) = Si2HSE
+    isym, sc = Si2HSE.isym, Si2HSE.sc
 
     Ei = read_eig(dataset"Si2_hse/Si2.ieig")
     win = read_win(dataset"Si2_hse/Si2.win")
@@ -102,10 +96,12 @@
     end
 
     # A broken antiunitary action must fail at construction, not silently
-    # enable a coset average that invalidates the gauge constraints.
-    iki = findfirst(entries -> any(e -> e[3], entries), sc.projector.entries)
-    for (d, _, trev) in sc.projector.entries[iki]
+    # enable a coset average that invalidates the gauge constraints. The shared
+    # constraint is broken on a copy, never in place.
+    broken = deepcopy(sc)
+    iki = findfirst(entries -> any(e -> e[3], entries), broken.projector.entries)
+    for (d, _, trev) in broken.projector.entries[iki]
         trev && (d .*= 0.5)
     end
-    @test_throws r"corepresentation classification failed at IBZ kpoint" Wannier.schur_basis(sc, frozen_ibz)
+    @test_throws r"corepresentation classification failed at IBZ kpoint" Wannier.schur_basis(broken, frozen_ibz)
 end
