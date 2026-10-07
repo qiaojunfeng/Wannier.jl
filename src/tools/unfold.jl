@@ -37,12 +37,10 @@ function unfold(
     # energy-informed representation cleaning.
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
 
-    kpoints_ibz = isym.kpoints_ibz
-    symops = isym.symops
-    littlegroup_reps = isym.littlegroup_reps
-    orbital_reps = isym.orbital_reps
-
-    f2i = map_fbz_to_ibz(kneighbors.kpoints, kpoints_ibz, symops)
+    bloch_symmetry = Wannier.BlochSymmetry(isym)
+    (; kpoints_ibz, symops, littlegroup_reps, orbital_reps) = isym
+    stars = Wannier.KpointStars(kneighbors.kpoints, kpoints_ibz, symops)
+    f2i = stars.fbz2ibz
 
     # eig
     Ei = read_eig("$prefix.ieig")
@@ -62,11 +60,10 @@ function unfold(
     # The IBZ mmn lists the neighbors of every IBZ kpoint in the global b order
     # of the stencil, i.e. the order of the nnkp file at its first kpoint.
     mmn_i = read_mmn("$prefix.immn")
-    Mf = Wannier.reconstruct_overlaps(
-        mmn_i.M, mmn_i.kpb_k, mmn_i.kpb_G, kpoints_ibz,
-        bvectors(kneighbors; fractional = true), kneighbors.kpoints,
-        f2i, isym.spinors, symops, littlegroup_reps,
-    )
+    neighbor_stars = Wannier.NeighborStars(kneighbors, stars, bloch_symmetry)
+    mmn_i.kpb_k == [first(f2i[ikf]) for ikf in neighbor_stars.ikpb_fbz] ||
+        error("$prefix.immn does not list the neighbors in the b-vector order of $prefix.nnkp")
+    Mf = Wannier.reconstruct_overlaps(mmn_i.M, stars, neighbor_stars, bloch_symmetry)
     order = Wannier.bvector_order(kneighbors, nnkp.kpb_k, nnkp.kpb_G)
     write_mmn("$out_prefix.mmn", Mf, kneighbors; order)
 

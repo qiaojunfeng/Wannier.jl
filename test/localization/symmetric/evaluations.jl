@@ -137,10 +137,10 @@ end
         ibi = sc.neighbor_stars.ibi_of[ibf, ikf]
         ikpb = sc.neighbor_stars.ikpb_fbz[ibi, iki]
         ikb = first(sc.kpoint_stars.fbz2ibz[ikpb])
-        Ukb = Wannier._kconj(U_ibz[:, :, ikb] * sc.kpoint_star_reps.Lmat[ikpb], sc.kpoint_star_reps.trev[ikpb])
+        Ukb = Wannier._kconj(U_ibz[:, :, ikb] * sc.kpoint_star_reps.Lmat[ikpb], sc.kpoint_stars.trev[ikpb])
         Mt_i = U_ibz[:, :, iki]' * mmn_i.M[:, :, ibi, iki] * Ukb
-        Mt_trans = sc.neighbor_star_reps.phase[ibf, ikf] .*
-            Wannier._kconj(Matrix(sc.kpoint_star_reps.Lmat[ikf])' * Mt_i * Matrix(sc.neighbor_star_reps.Rmat[ibf, ikf]), sc.kpoint_star_reps.trev[ikf])
+        Mt_trans = sc.neighbor_stars.phase[ibf, ikf] .*
+            Wannier._kconj(Matrix(sc.kpoint_star_reps.Lmat[ikf])' * Mt_i * Matrix(sc.neighbor_star_reps.Rmat[ibf, ikf]), sc.kpoint_stars.trev[ikf])
         @test norm(Mt_trans - Mt_direct) < 1.0e-5
     end
 end

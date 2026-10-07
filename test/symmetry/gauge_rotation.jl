@@ -71,26 +71,17 @@ end
     )
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
-    f2i = map_fbz_to_ibz(kneighbors.kpoints, isym.kpoints_ibz, isym.symops)
+    bloch = BlochSymmetry(isym)
+    stars = Wannier.KpointStars(kneighbors.kpoints, isym.kpoints_ibz, isym.symops)
+    neighbor_stars = Wannier.NeighborStars(kneighbors, stars, bloch)
 
+    # the Wannier basis plays no part: the tables of a constraint give the same
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
-    Mi = mmn_i.M
-    kpb_k_i = mmn_i.kpb_k
-    kpb_G_i = mmn_i.kpb_G
-
-    bvecs = bvectors(kneighbors; fractional = true)
-    Mf = Wannier.reconstruct_overlaps(
-        Mi,
-        kpb_k_i,
-        kpb_G_i,
-        isym.kpoints_ibz,
-        bvecs,
-        kneighbors.kpoints,
-        f2i,
-        isym.spinors,
-        isym.symops,
-        isym.littlegroup_reps,
-    )
+    @test mmn_i.kpb_k == [first(stars.fbz2ibz[ikf]) for ikf in neighbor_stars.ikpb_fbz]
+    Mf = Wannier.reconstruct_overlaps(mmn_i.M, stars, neighbor_stars, bloch)
+    centers = [p.center for p in nnkp.projections]
+    sc = SymmetryConstraint(kneighbors, bloch, WannierSymmetry(isym, centers))
+    @test Wannier.reconstruct_overlaps(mmn_i.M, sc) == Mf
 
     mmn_ref = read_mmn(dataset"Si2_hse/Si2.mmn")
     order = Wannier.bvector_order(kneighbors, mmn_ref.kpb_k, mmn_ref.kpb_G)

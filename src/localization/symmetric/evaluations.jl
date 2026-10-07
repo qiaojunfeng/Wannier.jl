@@ -262,10 +262,10 @@ function _fg_factorized_core!(
     ) where {T}
     nw, nki, nkf, nbv = n_wannier(sc), n_kpoints(sc), n_kpoints_fbz(sc), n_bvectors(sc)
     (; fbz2ibz) = sc.kpoint_stars
-    (; ibi_of, ikpb_fbz, minus_b) = sc.neighbor_stars
+    (; ibi_of, ikpb_fbz, minus_b, phase) = sc.neighbor_stars
+    trev_f = sc.kpoint_stars.trev
     (; Lmat) = sc.kpoint_star_reps
-    trev_f = sc.kpoint_star_reps.trev
-    (; phase, Rmat) = sc.neighbor_star_reps
+    (; Rmat) = sc.neighbor_star_reps
     bvecs, wb = sc.neighbor_stars.kstencil.bvectors, sc.neighbor_stars.kstencil.bweights
 
     # Pass 0 (heavy, IBZ only): U(ki+bi), MU_i, M̃_i — with Hermiticity-pair

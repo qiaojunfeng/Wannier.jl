@@ -449,14 +449,17 @@ depending only on those before it:
 SymmetryConstraint
    bloch_symmetry       :: BlochSymmetry        little-group reps d(ĥ, ki) of the bands
    wannier_symmetry     :: WannierSymmetry      orbital reps, no k
-   kpoint_stars         :: KpointStars          ki, kf and their index maps
-   neighbor_stars       :: NeighborStars        (ki, bi) ↔ (kf, bf) index maps
+   kpoint_stars         :: KpointStars          ki, kf, their index maps and 𝒦_f
+   neighbor_stars       :: NeighborStars        (ki, bi) ↔ (kf, bf) index maps, ĥ and phases
    projector            :: CovarianceProjector  little-group reps at ki
    kpoint_star_reps     :: KpointStarReps       star reps at kf       (𝓛, `Lmat`)
    neighbor_star_reps   :: NeighborStarReps     star reps at (kf, bf) (𝓡, `Rmat`)
 ```
 
-The stars are index maps only, the reps the matrices; `neighbor_stars` plays
+The stars hold what the operations and the Bloch symmetry fix (index maps,
+conjugation flags, phases and little-group elements), the reps the matrices
+of the Wannier basis; `reconstruct_overlaps` needs only the stars and the
+`BlochSymmetry`, and `neighbor_stars` plays
 for the IBZ the role the `kpb_k`/`kpb_G` tables of `KpointNeighbors` play on
 the full mesh. Nothing on the localization path needs the full mesh: the
 IBZ-factorized kernels reach every star member through the star reps.

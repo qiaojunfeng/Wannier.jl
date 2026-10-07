@@ -41,17 +41,27 @@ export reconstruct_gauges, extract_ibz_gauges, project_covariant
 
 # `SymmetryConstraint` is assembled from components, each depending only on
 # those before it: the two symmetries it pairs, of the Bloch states at the IBZ
-# kpoints and of the Wannier basis (no k), the star geometry of the
-# kpoints and of the neighbor pairs (k, k + b) (index maps only, no Wannier
-# basis), then the representation matrices at the IBZ kpoints (the little-group
-# projector), at the star members kf and at the star members (kf, bf). The
-# star reps are the expansion matrix 𝓛 (`Lmat`, SM Eq. (C2)) and the composite
-# expansion matrix 𝓡 (`Rmat`, SM Eq. (Rdef)), together the star expansion matrices.
+# kpoints and of the Wannier basis (no k), the stars of the kpoints and of the
+# neighbor pairs (k, k + b) (index maps, conjugation flags and phases, built
+# from the operations and the Bloch symmetry alone, no Wannier basis), then the
+# representation matrices at the IBZ kpoints (the little-group projector), at
+# the star members kf and at the star members (kf, bf). The star reps are the
+# expansion matrix 𝓛 (`Lmat`, SM Eq. (C2)) and the composite expansion matrix
+# 𝓡 (`Rmat`, SM Eq. (Rdef)), together the star expansion matrices: the only
+# star tables that need the Wannier basis.
 
 """
+    KpointStars(kpoints_fbz, kpoints_ibz, symops)
+
 Stars of the kpoints: the full-mesh kpoints `kpoints_fbz`, their IBZ
-representatives `kpoints_ibz`, and the index maps between them. The matrices
-that carry a gauge along a star are the [`KpointStarReps`](@ref).
+representatives `kpoints_ibz`, the index maps between them and the
+conjugation flag of each star member. The matrices that carry a gauge along a
+star are the [`KpointStarReps`](@ref).
+
+Every star representative is reached from itself by the identity, so
+[`reconstruct_overlaps`](@ref) copies the IBZ data verbatim to the
+representatives and the IBZ overlaps are an index slice of the full-mesh ones
+(the restriction `SymmetricModel(model, sc)` relies on it).
 
 # Fields
 $(FIELDS)
@@ -76,14 +86,50 @@ struct KpointStars{T <: Real}
 
     """`iki ->` all star members `ikf`"""
     members::Vector{Vector{Int}}
+
+    """per full-mesh kpoint ikf: the conjugation flag 𝒦_f, set when
+    `g₀(kf)` is antiunitary"""
+    trev::BitVector
+end
+
+function KpointStars(
+        kpoints_fbz::AbstractVector, kpoints_ibz::AbstractVector, symops::AbstractVector{SymOp}
+    )
+    T = float(eltype(eltype(kpoints_fbz)))
+    kpts = Vector{Vec3{T}}(kpoints_fbz)
+    fbz2ibz = [Tuple(x) for x in map_fbz_to_ibz(kpts, kpoints_ibz, symops)]
+    members = [Int[] for _ in eachindex(kpoints_ibz)]
+    for (ikf, (iki, _)) in enumerate(fbz2ibz)
+        push!(members[iki], ikf)
+    end
+    ig_identity = findfirst(op -> op.W == I && all(iszero, op.v) && !op.time_reversal, symops)
+    isnothing(ig_identity) && error("symmetry operations do not contain the identity")
+    ibz2fbz = map(enumerate(kpoints_ibz)) do (iki, ki)
+        ikf = findfirst(isequivalent(ki), kpts)
+        isnothing(ikf) && error("IBZ kpoint $iki not found in the FBZ mesh")
+        fbz2ibz[ikf] = (iki, ig_identity)
+        ikf
+    end
+    trev = BitVector([symops[ig].time_reversal for (_, ig) in fbz2ibz])
+    return KpointStars{T}(kpts, kpts[ibz2fbz], fbz2ibz, ibz2fbz, members, trev)
 end
 
 """
+    NeighborStars(kneighbors, kpoint_stars, bloch_symmetry)
+
 Stars of the neighbor pairs (k, k + b): for every full-mesh pair (kf, bf) its
-IBZ representative (ki, bi), and for every IBZ pair the full-mesh point
-ki + bi. Index maps only, in the b order of `kstencil`; the matrices are the
-[`NeighborStarReps`](@ref). The IBZ counterpart of the `kpb_k`/`kpb_G` tables
-of [`KpointNeighbors`](@ref).
+IBZ representative (ki, bi), the little-group element ĥ and the phase that
+carry the overlaps between them, and for every IBZ pair the full-mesh point
+ki + bi. In the b order of `kstencil`; the matrices that need the Wannier
+basis are the [`NeighborStarReps`](@ref). The IBZ counterpart of the
+`kpb_k`/`kpb_G` tables of [`KpointNeighbors`](@ref).
+
+With `ikb = first(fbz2ibz[ikpb_fbz[ibi, iki]])`, the IBZ representative kb of
+ki + bi, the overlaps unfold as (SM Eq. (F3))
+`M^{(kf,bf)} = phase · 𝒦_f[ M^{(ki,bi)} · 𝒦_bi[d(ĥ, kb)] ]`, where
+`d(ĥ, kb) = bloch_symmetry.littlegroup_d[ikb][jh[ibf, ikf]]` and 𝒦_bi is the
+conjugation flag of the full-mesh point ki + bi
+([`reconstruct_overlaps`](@ref)).
 
 The gauge at ki + bi is that of any full-mesh point, read through the
 [`KpointStars`](@ref) and [`KpointStarReps`](@ref) of `ikf = ikpb_fbz[ibi, iki]`:
@@ -113,6 +159,72 @@ struct NeighborStars{T <: Real}
     """Hermiticity-pair table: `minus_b[ib]` is the index of −b[ib] in the
     global b shell"""
     minus_b::Vector{Int}
+
+    """per (ibf, ikf): the position `jh` of
+    ĥ = g₀⁻¹(ki+bi) ∘ g₀⁻¹(kf) ∘ g₀(kf+bf) in the little group of kb, the IBZ
+    representative of ki + bi"""
+    jh::Matrix{Int}
+
+    """per (ibf, ikf): the unfolding phase, with the ± sign of
+    `compose_symops` folded in"""
+    phase::Matrix{Complex{T}}
+end
+
+function NeighborStars(
+        kneighbors::KpointNeighbors{T}, stars::KpointStars, bloch_symmetry::BlochSymmetry
+    ) where {T}
+    symops = symmetry_operations(bloch_symmetry)
+    kpts_ibz = bloch_symmetry.kpoints_ibz
+    (; fbz2ibz, ibz2fbz) = stars
+    nk_fbz, nk_ibz = length(fbz2ibz), length(ibz2fbz)
+    nk_fbz == length(kneighbors.kpoints) || throw(DimensionMismatch("the stars and the neighbors have different meshes"))
+
+    # The b shell of the stencil, in its global order: all symmetry tables (and
+    # the IBZ overlaps, cf. `reconstruct_overlaps`) index b by this order at
+    # every kpoint, as do the `kpb_k` tables of `kneighbors`.
+    bvecs_frac = bvectors(kneighbors; fractional = true)
+    nbvecs = length(bvecs_frac)
+    b2b = bvector_permutations(bvecs_frac, symops)
+    ig2jh = _littlegroup_positions(bloch_symmetry)
+
+    ibi_of = zeros(Int, nbvecs, nk_fbz)
+    ikpb_fbz = zeros(Int, nbvecs, nk_ibz)
+    jh = zeros(Int, nbvecs, nk_fbz)
+    phase = zeros(Complex{T}, nbvecs, nk_fbz)
+    for ikf in 1:nk_fbz
+        iki, ig_kf = fbz2ibz[ikf]
+        for (ibf, bf) in enumerate(bvecs_frac)
+            ibi = b2b[ibf, ig_kf]
+            ikbi_fbz = kneighbors.kpb_k[ibi, ibz2fbz[iki]]
+            ikbi_ibz, ig_kbi = fbz2ibz[ikbi_fbz]
+            ig_kbf = fbz2ibz[kneighbors.kpb_k[ibf, ikf]][2]
+
+            # ĥ = g₀⁻¹(ki+bi) ∘ g₀⁻¹(kf) ∘ g₀(kf+bf) ∈ G_kb  (up to t_T)
+            ih, factor, T_lat = compose_symops(
+                isspinor(bloch_symmetry), symops, [ig_kbi, ig_kf, ig_kbf], [true, true, false]
+            )
+            jh[ibf, ikf] = ig2jh[ikbi_ibz][ih]
+            jh[ibf, ikf] == 0 && error("ĥ is not in the little group of kb")
+
+            # Phase e^{-i b_f·v₀} with v₀ the translation of g₀(k_f), identical
+            # for unitary and antiunitary g₀(k_f), and e^{-i k_b·T} from the
+            # lattice translation t_T, conjugated once for each antiunitary
+            # operation it passes through (g₀(ki+bi), ĥ, and the final g₀(k_f)
+            # conjugation): a net sign (-1)^(trev_kbi ⊻ trev_h ⊻ trev_kf) =
+            # (-1)^(trev_kbf). The double-group sign `factor` is part of it, so
+            # it enters exactly once.
+            θ1 = dot(bf, symops[ig_kf].v)
+            θ2 = dot(kpts_ibz[ikbi_ibz], T_lat)
+            symops[ig_kbf].time_reversal && (θ2 = -θ2)
+            phase[ibf, ikf] = factor * cispi(-2 * (θ1 + θ2))
+
+            ibi_of[ibf, ikf] = ibi
+            # every star member of (ki, bi) reaches the same point ki + bi
+            ikpb_fbz[ibi, iki] = ikbi_fbz
+        end
+    end
+    any(iszero, ikpb_fbz) && error("Some (ibi, iki) pass-0 entries were never filled")
+    return NeighborStars{T}(kneighbors.kstencil, ibi_of, ikpb_fbz, _opposite_bvector_indices(bvecs_frac), jh, phase)
 end
 
 """
@@ -157,7 +269,8 @@ end
 """
 Representations of the star operations at the full-mesh kpoints: the
 phase-dressed orbital representation that carries a gauge from its IBZ
-representative, U(kf) = 𝒦_f[U(ki) · Lmat[ikf]] (C2).
+representative, U(kf) = 𝒦_f[U(ki) · Lmat[ikf]] (C2), with the conjugation
+flag 𝒦_f of the [`KpointStars`](@ref).
 
 # Fields
 $(FIELDS)
@@ -168,35 +281,23 @@ struct KpointStarReps{T <: Real}
     blocks × small dense blocks), hence stored sparse; same for the
     composite expansion matrices `Rmat` of [`NeighborStarReps`](@ref)."""
     Lmat::Vector{SparseMatrixCSC{Complex{T}, Int}}
-
-    """the conjugation flag 𝒦_f of each star member"""
-    trev::BitVector
 end
 
 """
 Representations of the star operations at the full-mesh neighbor pairs: the
-matrices that carry the overlaps and the Wannier-gauge overlaps M̃ along the
-[`NeighborStars`](@ref).
+matrices that carry the Wannier-gauge overlaps M̃ along the
+[`NeighborStars`](@ref), whose phases they share.
 
-All tables are indexed per (ibf, ikf); the expansion matrix of the pass-0
-neighbor ki + bi is that of its full-mesh point, see [`NeighborStars`](@ref).
+Indexed per (ibf, ikf); the expansion matrix of the pass-0 neighbor ki + bi is
+that of its full-mesh point, see [`NeighborStars`](@ref).
 
 # Fields
 $(FIELDS)
 """
 struct NeighborStarReps{T <: Real}
-    """per (ibf, ikf): the unfolding phase (± sign of `compose_symops` folded
-    in)"""
-    phase::Matrix{Complex{T}}
-
     """per (ibf, ikf): the composite expansion matrix R (𝓡 of the SM), stored sparse
     like `Lmat` of [`KpointStarReps`](@ref)"""
     Rmat::Matrix{SparseMatrixCSC{Complex{T}, Int}}
-
-    """per (ibf, ikf): the band-space d(ĥ, kb), stored already conjugated when
-    it passes through an antiunitary operation (needed to reconstruct the full
-    M^{(kf,bf)}; the IBZ-factorized evaluation itself only needs R)"""
-    dmat::Matrix{Matrix{Complex{T}}}
 end
 
 """
@@ -209,8 +310,8 @@ each depending only on those before it:
 - `bloch_symmetry`: the [`BlochSymmetry`](@ref) of the bands, the little-group
   representations at the IBZ kpoints;
 - `wannier_symmetry`: the [`WannierSymmetry`](@ref) of the Wannier basis, no k;
-- `kpoint_stars`, `neighbor_stars`: the star geometry of the kpoints and of
-  the neighbor pairs (k, k + b), index maps only;
+- `kpoint_stars`, `neighbor_stars`: the stars of the kpoints and of the
+  neighbor pairs (k, k + b): index maps, conjugation flags and phases;
 - `projector`: the [`CovarianceProjector`](@ref), the masked little-group
   representations at the IBZ kpoints fused with the expansion matrices;
 - `kpoint_star_reps`, `neighbor_star_reps`: the representations of the star
@@ -295,7 +396,7 @@ function Base.show(io::IO, reps::KpointStarReps)
 end
 
 function Base.show(io::IO, reps::NeighborStarReps)
-    n_bvecs, n_kpts = size(reps.phase)
+    n_bvecs, n_kpts = size(reps.Rmat)
     return print(io, "NeighborStarReps(", n_kpts, " kpoints × ", n_bvecs, " b-vectors)")
 end
 
@@ -380,14 +481,6 @@ function _opposite_bvector_indices(bvecs_frac)
     return minus_b
 end
 
-function _overlap_factorized_seed(factor, θ1, θ2, d, trev)
-    # The double-group composition sign is part of the scalar unfolding phase.
-    # Keep the little-group matrix free of that factor so it enters exactly once.
-    phase = factor * exp(-im * 2π * (θ1 + θ2))
-    dmat = _kconj(d, trev)
-    return phase, dmat
-end
-
 """
     $(SIGNATURES)
 
@@ -425,47 +518,18 @@ function SymmetryConstraint(
     symops = wannier_symmetry.symops
     kpts_ibz = bloch_symmetry.kpoints_ibz
     kpts_fbz = kneighbors.kpoints
-    spinors = wannier_symmetry.spinors
 
     nk_fbz = length(kpts_fbz)
     nk_ibz = length(kpts_ibz)
     nwann = n_wannier(wannier_symmetry)
     nbands = n_bands(bloch_symmetry)
 
-    Rs = wannier_symmetry.translations
-    f2i_raw = map_fbz_to_ibz(kpts_fbz, kpts_ibz, symops)
-    fbz2ibz = [Tuple(x) for x in f2i_raw]
-
-    # The b shell of the stencil, in its global order: all symmetry tables (and
-    # the IBZ overlaps, cf. `reconstruct_overlaps`) index b by this order at
-    # every kpoint.
-    bvecs_frac = bvectors(kneighbors; fractional = true)
-    nbvecs = length(bvecs_frac)
-
-    # stars and IBZ representatives inside the FBZ mesh
-    stars = [Int[] for _ in 1:nk_ibz]
-    for (ikf, (iki, _)) in enumerate(fbz2ibz)
-        push!(stars[iki], ikf)
-    end
-    ibz2fbz = zeros(Int, nk_ibz)
-    # Every star representative is reached from itself by the identity. Pinning
-    # that choice (rather than whichever little-group element `map_fbz_to_ibz`
-    # met first) makes `reconstruct_overlaps` copy the IBZ data verbatim to the
-    # representatives, so the IBZ overlaps are an index slice of the full-mesh
-    # ones — the restriction `SymmetricModel(model, sc)` relies on it.
-    ig_identity = findfirst(
-        op -> op.W == I && all(iszero, op.v) && !op.time_reversal, symops
-    )
-    isnothing(ig_identity) && error("symmetry operations do not contain the identity")
-    for (iki, ki) in enumerate(kpts_ibz)
-        ikf = findfirst(isequivalent(ki), kpts_fbz)
-        isnothing(ikf) && error("IBZ kpoint $iki not found in the FBZ mesh")
-        ibz2fbz[iki] = ikf
-        fbz2ibz[ikf] = (iki, ig_identity)
-    end
+    kpoint_stars = KpointStars(kpts_fbz, kpts_ibz, symops)
+    neighbor_stars = NeighborStars(kneighbors, kpoint_stars, bloch_symmetry)
+    (; fbz2ibz) = kpoint_stars
+    nbvecs = n_bvectors(kneighbors)
 
     # little-group (projector) tables
-    ig2jh = _littlegroup_positions(bloch_symmetry)
     CT = Complex{T}
     SM = SparseMatrixCSC{CT, Int}
     projector = Vector{Vector{Tuple{SM, SM, Bool}}}(undef, nk_ibz)
@@ -546,87 +610,38 @@ function SymmetryConstraint(
     end
 
     # gauge expansion tables (C2)
-    Lmat = Vector{SM}(undef, nk_fbz)
-    trev_f = falses(nk_fbz)
-    for ikf in 1:nk_fbz
-        iki, ig = fbz2ibz[ikf]
-        Lmat[ikf] = droptol!(
-            sparse(_expansion_matrix(wannier_symmetry, ig, kpts_ibz[iki])),
-            1.0e-12,
-        )
-        trev_f[ikf] = symops[ig].time_reversal
+    Lmat = map(fbz2ibz) do (iki, ig)
+        droptol!(sparse(_expansion_matrix(wannier_symmetry, ig, kpts_ibz[iki])), 1.0e-12)
     end
 
-    # per-(ibf, ikf) star tables and per-(ibi, iki) pass-0 tables
-    b2b = bvector_permutations(bvecs_frac, symops)
-    ikpb_fbz = zeros(Int, nbvecs, nk_ibz)
-    minus_b = _opposite_bvector_indices(bvecs_frac)
-    ibi_of = zeros(Int, nbvecs, nk_fbz)
-    phase = zeros(CT, nbvecs, nk_fbz)
+    # composite expansion matrices R = 𝒦_bi[ L_bi† · 𝒦_h[ L_h† · L_bf ] ]
+    # (SM Eq. (Rdef)): L_bi = 𝓛(ki+bi), L_h = 𝓛_ĥ(kb), L_bf = 𝓛(kf+bf)
+    (; ibi_of, ikpb_fbz, jh) = neighbor_stars
     Rmat = Matrix{SM}(undef, nbvecs, nk_fbz)
-    dmat = Matrix{Matrix{CT}}(undef, nbvecs, nk_fbz)
-
-    for (ikf, kf) in enumerate(kpts_fbz)
-        iki, ig_kf = fbz2ibz[ikf]
-        ki = kpts_ibz[iki]
-        for (ibf, bf) in enumerate(bvecs_frac)
-            ibi = b2b[ibf, ig_kf]
-            bi = bvecs_frac[ibi]
-
-            ikbi_fbz = findfirst(isequivalent(ki + bi), kpts_fbz)
-            ikbi_ibz, ig_kbi = fbz2ibz[ikbi_fbz]
-            kb = kpts_ibz[ikbi_ibz]
-            ikbf_fbz = findfirst(isequivalent(kf + bf), kpts_fbz)
-            ig_kbf = fbz2ibz[ikbf_fbz][2]
-
-            # ĥ = g₀⁻¹(ki+bi) ∘ g₀⁻¹(kf) ∘ g₀(kf+bf) ∈ G_kb  (up to t_T)
-            ih, factor, T_lat = compose_symops(
-                spinors, symops, [ig_kbi, ig_kf, ig_kbf], [true, true, false]
-            )
-            jh = ig2jh[ikbi_ibz][ih]
-            jh == 0 && error("ĥ is not in the little group of kb")
-
-            # phases exactly as in `reconstruct_overlaps`
-            θ1 = dot(bf, symops[ig_kf].v)
-            θ2 = dot(kb, T_lat)
-            if symops[ig_kbf].time_reversal
-                θ2 = -θ2
-            end
-
-            # composite expansion matrix R = 𝒦_bi[ L_bi† · 𝒦_h[ L_h† · L_bf ] ]
-            # (SM Eq. (Rdef)): L_bi = 𝓛(ki+bi), L_h = 𝓛_ĥ(kb), L_bf = 𝓛(kf+bf)
-            L_h = _expansion_matrix(wannier_symmetry, ih, kb)
-            L_bi = _expansion_matrix(wannier_symmetry, ig_kbi, kb)
-            L_bf = _expansion_matrix(wannier_symmetry, ig_kbf, kb)
-            inner = _kconj(L_h' * L_bf, symops[ih].time_reversal)
-            R = _kconj(L_bi' * inner, symops[ig_kbi].time_reversal)
-
-            ibi_of[ibf, ikf] = ibi
-            Rmat[ibf, ikf] = droptol!(sparse(R), 1.0e-12)
-            phase[ibf, ikf], dmat[ibf, ikf] = _overlap_factorized_seed(
-                factor,
-                θ1,
-                θ2,
-                Matrix{CT}(bloch_symmetry.littlegroup_d[ikbi_ibz][jh]),
-                symops[ig_kbi].time_reversal,
-            )
-
-            # every star member of (ki, bi) reaches the same point ki + bi
-            ikpb_fbz[ibi, iki] = ikbi_fbz
-        end
+    for ikf in 1:nk_fbz, ibf in 1:nbvecs
+        iki = fbz2ibz[ikf][1]
+        ikbi_ibz, ig_kbi = fbz2ibz[ikpb_fbz[ibi_of[ibf, ikf], iki]]
+        ig_kbf = fbz2ibz[kneighbors.kpb_k[ibf, ikf]][2]
+        ih = bloch_symmetry.littlegroup_ops[ikbi_ibz][jh[ibf, ikf]]
+        kb = kpts_ibz[ikbi_ibz]
+        L_h = _expansion_matrix(wannier_symmetry, ih, kb)
+        L_bi = _expansion_matrix(wannier_symmetry, ig_kbi, kb)
+        L_bf = _expansion_matrix(wannier_symmetry, ig_kbf, kb)
+        inner = _kconj(L_h' * L_bf, symops[ih].time_reversal)
+        R = _kconj(L_bi' * inner, symops[ig_kbi].time_reversal)
+        Rmat[ibf, ikf] = droptol!(sparse(R), 1.0e-12)
     end
-    any(iszero, ikpb_fbz) && error("Some (ibi, iki) pass-0 entries were never filled")
 
     return SymmetryConstraint{T}(
         bloch_symmetry,
         wannier_symmetry,
-        KpointStars{T}(kpts_fbz, kpts_fbz[ibz2fbz], fbz2ibz, ibz2fbz, stars),
-        NeighborStars{T}(kneighbors.kstencil, ibi_of, ikpb_fbz, minus_b),
+        kpoint_stars,
+        neighbor_stars,
         CovarianceProjector{T}(
             projector, covariant_bands, covariant_subspaces, projector_iterations,
         ),
-        KpointStarReps{T}(Lmat, trev_f),
-        NeighborStarReps{T}(phase, Rmat, dmat),
+        KpointStarReps{T}(Lmat),
+        NeighborStarReps{T}(Rmat),
     )
 end
 
@@ -974,7 +989,7 @@ function reconstruct_gauges!(
     )
     (; fbz2ibz) = sc.kpoint_stars
     (; Lmat) = sc.kpoint_star_reps
-    trev_f = sc.kpoint_star_reps.trev
+    trev_f = sc.kpoint_stars.trev
     for ikf in 1:n_kpoints_fbz(sc)
         iki = fbz2ibz[ikf][1]
         Uf = view(U_fbz, :, :, ikf)
@@ -1019,7 +1034,7 @@ function pullback_gauges!(
     fill!(G_ibz, 0)
     (; fbz2ibz) = sc.kpoint_stars
     (; Lmat) = sc.kpoint_star_reps
-    trev_f = sc.kpoint_star_reps.trev
+    trev_f = sc.kpoint_stars.trev
     for ikf in 1:n_kpoints_fbz(sc)
         iki = fbz2ibz[ikf][1]
         Gf = _kconj(view(G_fbz, :, :, ikf), trev_f[ikf])
@@ -1039,33 +1054,44 @@ function extract_ibz_gauges(U_fbz::AbstractArray{<:Complex, 3}, sc::SymmetryCons
 end
 
 """
-    $(SIGNATURES)
+    reconstruct_overlaps(M_ibz, sc::SymmetryConstraint)
+    reconstruct_overlaps(M_ibz, kpoint_stars, neighbor_stars, bloch_symmetry)
 
-Reconstruct the full-mesh overlaps from the IBZ overlaps using the cached
-[`SymmetryConstraint`](@ref) tables,
-`M^{(kf,bf)} = phase · 𝒦_f[M^{(ki,bi)} · d]` — the same result as the
-symop-driven `reconstruct_overlaps` methods of src/symmetry/gauge_rotation.jl, but
-table-driven. Returns only `M_fbz` (the k+b bookkeeping is already fixed by
-the constraint's global b ordering).
+Reconstruct the full-mesh overlaps from the IBZ overlaps `M_ibz`, with the b
+vectors in the global order of the stencil at every kpoint (that of the
+`.immn` file):
+```math
+M^{(k_f, b_f)} = \\mathrm{phase} · 𝒦_f\\big[M^{(k_i, b_i)} · 𝒦_{bi}[d(\\hat{h}, k_b)]\\big]
+```
+(SM Eq. (F3)), with the phases and little-group elements of the
+[`NeighborStars`](@ref), the conjugation flags of the [`KpointStars`](@ref)
+and the little-group matrices ``d`` of the [`BlochSymmetry`](@ref). The
+Wannier basis plays no part: the second form needs no
+[`WannierSymmetry`](@ref).
 """
 function reconstruct_overlaps(
-        M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint
+        M_ibz::AbstractArray{<:Complex, 4}, stars::KpointStars, neighbor_stars::NeighborStars,
+        bloch_symmetry::BlochSymmetry,
     )
-    nb = size(M_ibz, 1)
-    (; fbz2ibz) = sc.kpoint_stars
-    (; ibi_of) = sc.neighbor_stars
-    trev_f = sc.kpoint_star_reps.trev
-    (; phase, dmat) = sc.neighbor_star_reps
-    Mf = zeros_overlap(eltype(M_ibz), nb, n_bvectors(sc), n_kpoints_fbz(sc))
-    for ikf in 1:n_kpoints_fbz(sc)
+    (; fbz2ibz, trev) = stars
+    (; ibi_of, ikpb_fbz, jh, phase) = neighbor_stars
+    nbvecs, nk_fbz = size(ibi_of)
+    Mf = zeros_overlap(eltype(M_ibz), size(M_ibz, 1), nbvecs, nk_fbz)
+    for ikf in 1:nk_fbz
         iki = fbz2ibz[ikf][1]
-        for ibf in 1:n_bvectors(sc)
+        for ibf in 1:nbvecs
             ibi = ibi_of[ibf, ikf]
+            ikpb = ikpb_fbz[ibi, iki]
+            # d(ĥ, kb) passes through g₀(ki+bi): conjugate when antiunitary
+            d = _kconj(bloch_symmetry.littlegroup_d[first(fbz2ibz[ikpb])][jh[ibf, ikf]], trev[ikpb])
             Mv = view(Mf, :, :, ibf, ikf)
-            mul!(Mv, view(M_ibz, :, :, ibi, iki), dmat[ibf, ikf])
-            trev_f[ikf] && (Mv .= conj.(Mv))
+            mul!(Mv, view(M_ibz, :, :, ibi, iki), d)
+            trev[ikf] && (Mv .= conj.(Mv))
             Mv .*= phase[ibf, ikf]
         end
     end
     return Mf
 end
+
+reconstruct_overlaps(M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint) =
+    reconstruct_overlaps(M_ibz, sc.kpoint_stars, sc.neighbor_stars, sc.bloch_symmetry)

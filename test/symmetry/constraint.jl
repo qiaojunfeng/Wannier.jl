@@ -41,14 +41,14 @@
     )
     @test Wannier.reconstruct_gauges(Ai, sc) ≈ Af_ref
 
-    # cached overlap reconstruction reproduces reconstruct_overlaps
+    # table-driven overlap reconstruction reproduces the full-mesh mmn, up to
+    # the ~1e-8 b-vector noise of the python reference (see gauge_rotation.jl)
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
-    bvecs = bvectors(kneighbors; fractional = true)
-    Mf_ref = Wannier.reconstruct_overlaps(
-        mmn_i.M, mmn_i.kpb_k, mmn_i.kpb_G, isym.kpoints_ibz, bvecs,
-        kneighbors.kpoints, f2i, isym.spinors, isym.symops, isym.littlegroup_reps,
-    )
-    @test Wannier.reconstruct_overlaps(mmn_i.M, sc) ≈ Mf_ref
+    mmn_ref = read_mmn(dataset"Si2_hse/Si2.mmn")
+    order = Wannier.bvector_order(kneighbors, mmn_ref.kpb_k, mmn_ref.kpb_G)
+    Mf_ref = Wannier.invpermute_bvectors(mmn_ref.M, order)
+    Mf = Wannier.reconstruct_overlaps(mmn_i.M, sc)
+    @test maximum(maximum(maximum(norm, mkb) for mkb in mk) for mk in Mf - Mf_ref) < 1.0e-7
 
     # pullback is the adjoint of the expansion: Re⟨G, expand(U)⟩ = Re⟨pullback(G), U⟩
     U = randn(ComplexF64, Wannier.n_bands(sc), Wannier.n_wannier(sc), Wannier.n_kpoints(sc))
@@ -163,23 +163,6 @@ end
     minus_b = Wannier._opposite_bvector_indices(bvecs)
     @test minus_b == [2, 1, 4, 3]
     @test minus_b[minus_b] == eachindex(bvecs)
-end
-
-@testitem "spinor sign of the factorized seed is carried once" begin
-    d = ComplexF64[1 + 2im 3 + 4im; 5 + 6im 7 + 8im]
-    factor = -1
-    θ1, θ2 = 1 / 8, -1 / 4
-    phase_ref = factor * exp(-im * 2π * (θ1 + θ2))
-
-    phase, dmat = Wannier._overlap_factorized_seed(factor, θ1, θ2, d, false)
-    @test phase ≈ phase_ref
-    @test dmat == d
-    @test phase .* dmat ≈ phase_ref .* d
-
-    phase_trev, dmat_trev = Wannier._overlap_factorized_seed(factor, θ1, θ2, d, true)
-    @test phase_trev ≈ phase_ref
-    @test dmat_trev == conj.(d)
-    @test phase_trev .* dmat_trev ≈ phase_ref .* conj.(d)
 end
 
 # A window that cuts an accidental degeneracy of inequivalent irreps: the
@@ -327,7 +310,7 @@ end
     for iki in 1:nki, ibi in 1:nbv
         ikpb = sc.neighbor_stars.ikpb_fbz[ibi, iki]
         kb = first(sc.kpoint_stars.fbz2ibz[ikpb])
-        Ukb = Wannier._kconj(U_i[:, :, kb] * sc.kpoint_star_reps.Lmat[ikpb], sc.kpoint_star_reps.trev[ikpb])
+        Ukb = Wannier._kconj(U_i[:, :, kb] * sc.kpoint_star_reps.Lmat[ikpb], sc.kpoint_stars.trev[ikpb])
         Mt[:, :, ibi, iki] = U_i[:, :, iki]' * mmn_i.M[:, :, ibi, iki] * Ukb
     end
     partner(iki, ibi) = (first(sc.kpoint_stars.fbz2ibz[sc.neighbor_stars.ikpb_fbz[ibi, iki]]), sc.neighbor_stars.ibi_of[sc.neighbor_stars.minus_b[ibi], sc.neighbor_stars.ikpb_fbz[ibi, iki]])
@@ -338,12 +321,28 @@ end
         global n2cycle += 1
         ikpb = sc.neighbor_stars.ikpb_fbz[ibi, iki]
         ib2 = sc.neighbor_stars.minus_b[ibi]
-        pred = conj(sc.neighbor_star_reps.phase[ib2, ikpb]) .* Wannier._kconj(
+        pred = conj(sc.neighbor_stars.phase[ib2, ikpb]) .* Wannier._kconj(
             Matrix(sc.neighbor_star_reps.Rmat[ib2, ikpb])' * Mt[:, :, ibi2, kb]' * Matrix(sc.kpoint_star_reps.Lmat[ikpb]),
-            sc.kpoint_star_reps.trev[ikpb],
+            sc.kpoint_stars.trev[ikpb],
         )
         @test norm(pred - Mt[:, :, ibi, iki]) < 1.0e-4
     end
     # the halving must actually kick in: Si2_hse has 144 2-cycle pairs of 232
     @test n2cycle > 0.5 * nbv * nki
+end
+
+@testitem "KpointStars pins the identity at the representatives" begin
+    using LinearAlgebra
+    using WannierIO, Wannier.Datasets
+
+    nnkp = read_nnkp(dataset"Si2_hse/outputs/Si2.nnkp")
+    kneighbors = Wannier.KpointNeighbors(nnkp)
+    isym = read_isym(dataset"Si2_hse/Si2.isym")
+    stars = Wannier.KpointStars(kneighbors.kpoints, isym.kpoints_ibz, isym.symops)
+
+    ig_identity = findfirst(op -> op.W == I && iszero(op.v) && !op.time_reversal, isym.symops)
+    @test all(stars.fbz2ibz[ikf] == (iki, ig_identity) for (iki, ikf) in enumerate(stars.ibz2fbz))
+    @test stars.kpoints_ibz == kneighbors.kpoints[stars.ibz2fbz]
+    @test sort(reduce(vcat, stars.members)) == 1:length(kneighbors.kpoints)
+    @test stars.trev == [isym.symops[ig].time_reversal for (_, ig) in stars.fbz2ibz]
 end
