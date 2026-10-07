@@ -4,6 +4,8 @@ export KaneMele
 # symmetry-reduced example of the SAWF pipeline (constructive
 # band-representation tests of the SAWF paper) and a regression fixture.
 #
+# Eq. (1) of Kane and Mele, Phys. Rev. Lett. 95, 226801 (2005), without the
+# Rashba term λ_R:
 # H = t Σ_<ij> c†_i c_j + i λ_SO Σ_<<ij>> ν_ij c†_i s_z c_j + λ_v Σ_i ξ_i c†_i c_i,
 # ξ = +1 on A, −1 on B. Lattice a₁ = a(1,0,0), a₂ = a(−1/2, √3/2, 0), a₃ = (0,0,c)
 # (vacuum axis); A at (1/3, 2/3, 0), B at (2/3, 1/3, 0); basis A↑, A↓, B↑, B↓.
@@ -21,8 +23,9 @@ export KaneMele
 Parameters of the Kane–Mele honeycomb model with a staggered sublattice
 potential, `H = t Σ c†c + i λ_SO Σ ν c† s_z c + λ_v Σ ξ c†c` (`ξ = +1` on A,
 `−1` on B), with `t = hopping`, `λ_SO = spin_orbit` and
-`λ_v = sublattice_potential`, embedded in a 3D cell with a vacuum axis of
-length `vacuum`. Topological (Z₂) for `|λ_v| < 3√3 λ_SO`.
+`λ_v = sublattice_potential` as in Eq. (1) of Kane and Mele, Phys. Rev.
+Lett. 95, 226801 (2005) without the Rashba term, embedded in a 3D cell
+with a vacuum axis of length `vacuum`. Topological (Z₂) for `|λ_v| < 3√3 λ_SO`.
 `TightBindingModel(km)` builds its R-space Hamiltonian,
 [`SymmetricModel(::KaneMele, ::Integer)`](@ref) the symmetry-reduced
 localization input.
