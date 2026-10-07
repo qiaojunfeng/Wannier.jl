@@ -163,6 +163,11 @@ package's only solver hierarchy.
   symmetric in its two inputs (`eigenvalue_mismatch`,
   `orbital_reps_mismatch`). Do not coin other words (`defect`, `error`,
   `deviation`) for either
+- `reconstruct` — map IBZ quantities to the full mesh through the symmetry
+  operations (`reconstruct_overlaps`, `reconstruct_gauges`,
+  `reconstruct_fbz_files`). The full-mesh states ψ(k) = ĝ₀(k) ψ(ki) it
+  assumes are the *reconstructed* states, in the reconstructed gauge. Never
+  "unfold", which means supercell band unfolding
 - `setting` — an ITA crystallographic setting: cell basis and origin,
   related to the input setting by `x_std = P x + p` (`standard_setting`,
   `StandardSetting`). Never configuration; a configurable value is an
