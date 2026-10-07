@@ -126,19 +126,6 @@ end
         reciprocal_lattice(real_lattice(sm)), map(Vector{Float64}, qe.kpoints),
         [1, 41, 81, 137, 206, 262, 263, 303], ["Γ", "X", "M", "Γ", "R", "X", "M", "R"],
     )
-    # one-to-one match of the frozen DFT states to a block of interpolated bands, as reference/generate.jl
-    function frozen_window_error(E_tb, frozen)
-        errors = Float64[]
-        for ik in axes(E_dft, 2)
-            inside = [E_dft[n, ik] for n in axes(E_dft, 1) if frozen[1] <= E_dft[n, ik] <= frozen[2]]
-            m = length(inside)
-            m == 0 && continue
-            tb = sort(E_tb[:, ik])
-            best = argmin(j -> sum(abs, view(tb, j:(j + m - 1)) .- inside), 1:(length(tb) - m + 1))
-            append!(errors, abs.(view(tb, best:(best + m - 1)) .- inside))
-        end
-        return sqrt(sum(abs2, errors) / length(errors)), maximum(errors)
-    end
     for i in eachindex(spreads.mesh)
         mesh, name = Int(spreads.mesh[i]), String(spreads.candidate[i])
         c = CANDIDATES[findfirst(c -> c.name == name, CANDIDATES)]
@@ -152,9 +139,11 @@ end
         frac = [inv(real_lattice(model)) * r for r in sp.r]
         @test all(f -> all(x -> isapprox(x, round(2x) / 2; atol = 1.0e-5), f), frac)
         tb = TightBindingModel(model, U_ibz; centers = :target)
-        rms, worst = frozen_window_error(band_structure(tb, kpath).band_energy, c.frozen)
-        @test 1000 * rms ≈ spreads.bands_rms_meV[i] atol = 0.01
-        @test 1000 * worst ≈ spreads.bands_max_meV[i] atol = 0.01
+        # the frozen DFT states, matched one to one to a block of interpolated bands
+        residual = band_energy_residual(band_structure(tb, kpath).band_energy, E_dft; window = c.frozen, block_search = true)
+        @test 1000 * residual.rms ≈ spreads.bands_rms_meV[i] atol = 0.01
+        @test 1000 * residual.max ≈ spreads.bands_max_meV[i] atol = 0.01
+        @test residual.weight == spreads.n_compared[i]
     end
     # the gap-edge basis: the three p functions share one spread, the s one
     # is distinct; the 12- and 13-function bases interpolate the frozen bands

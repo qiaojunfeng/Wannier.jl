@@ -148,20 +148,19 @@ bands = (;
     sawf_raw = interpolate(tb_raw, BandEnergy(), points).band_energy,
     sawf_closed = interpolate(tb_sawf, BandEnergy(), points).band_energy,
 )
+# The DFT states below the cutoff, above the excluded bands, are paired by
+# index with the Wannier bands: the lowest Wannier band belongs to the lowest
+# DFT band that is not excluded.
 excluded = length(win["exclude_bands"])
-function rms_meV(E, cutoff)
-    reference = E_dft[(excluded + 1):end, :]
-    n = min(size(E, 1), size(reference, 1))
-    mask = reference[1:n, :] .<= cutoff
-    return 1000 * sqrt(sum(abs2, (E[1:n, :] - reference[1:n, :])[mask]) / count(mask)), count(mask)
-end
 rms = read_table(joinpath(reference_dir, "bands", "rms.csv"))
 rms_reference(name, cutoff) = rms.rms_meV[findfirst(i -> rms.method[i] == name && rms.cutoff_eV[i] == cutoff, eachindex(rms.method))]
 for cutoff in (E_F, win["dis_froz_max"]), key in keys(bands)
-    value, n = rms_meV(getproperty(bands, key), cutoff)
+    residual = band_energy_residual(
+        getproperty(bands, key), E_dft; bands = (excluded + 1):size(E_dft, 1), window = (-Inf, cutoff),
+    )
     @printf(
         "%-20s cutoff %.4f eV: RMS = %7.4f meV over %d states   reference %7.4f\n",
-        key, cutoff, value, n, rms_reference(String(key), cutoff)
+        key, cutoff, 1000 * residual.rms, residual.weight, rms_reference(String(key), cutoff)
     )
 end
 

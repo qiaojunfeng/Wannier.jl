@@ -178,16 +178,14 @@ maximum(abs, bands.sawf - reference_sawf)
 
 #=
 The interpolation error is measured as the RMS over every DFT state below
-the frozen-window cutoff, comparing energy-ordered eigenvalues directly,
-without any matching. The SAWF interpolant is slightly *worse* by this
-metric, as the paper reports: the constraint costs a few meV of RMS.
+the frozen-window cutoff, [`band_energy_residual`](@ref), comparing
+energy-ordered eigenvalues by index: the lowest Wannier band belongs to the
+lowest DFT band above the excluded ones. The SAWF interpolant is slightly
+*worse* by this metric, as the paper reports: the constraint costs a few meV
+of RMS.
 =#
-function frozen_rms_meV(E, E_dft, excluded, energy_max)
-    reference = E_dft[(excluded + 1):end, :]
-    n = min(size(E, 1), size(reference, 1))
-    mask = reference[1:n, :] .<= energy_max
-    return 1000 * sqrt(sum(abs2, (E[1:n, :] - reference[1:n, :])[mask]) / count(mask))
-end
+frozen_rms_meV(E, E_dft, excluded, energy_max) =
+    1000 * band_energy_residual(E, E_dft; bands = (excluded + 1):size(E_dft, 1), window = (-Inf, energy_max)).rms
 interpolation = read_table(joinpath(reference_dir, "table_interpolation.csv"))
 rms_reference(name) = interpolation.frozen_rms_meV[findfirst(==(name), interpolation.method)]
 for (label, E, key) in (
@@ -207,35 +205,15 @@ end
 
 The reference states are DFT bands 37–48, three quartets around the Fermi
 level at each of the four boundary points. To compare, the twelve DFT states
-at a k-point are assigned to Wannier eigenvalues by an order-preserving
-minimum-squared-error matching, the same rule as the paper; the width of a
-matched quartet is then the largest minus the smallest of its four Wannier
-energies.
+at a k-point are matched to Wannier eigenvalues by an order-preserving
+minimum-squared-error matching, the same rule as the paper: the contiguous
+block of twelve Wannier bands of least squared error
+(`band_energy_residual` with `block_search = true`); the width of a matched
+quartet is then the largest minus the smallest of its four Wannier energies.
 =#
-function ordered_assignment(values, reference)
-    n, m = length(reference), length(values)
-    cost = fill(Inf, n + 1, m + 1)
-    take = falses(n + 1, m + 1)
-    cost[1, :] .= 0
-    for i in 2:(n + 1), j in 2:(m + 1)
-        candidate = cost[i - 1, j - 1] + (reference[i - 1] - values[j - 1])^2
-        if candidate < cost[i, j - 1]
-            cost[i, j], take[i, j] = candidate, true
-        else
-            cost[i, j] = cost[i, j - 1]
-        end
-    end
-    indices = Int[]
-    i, j = n + 1, m + 1
-    while i > 1
-        j > 1 || error("not enough Wannier states for a unique assignment")
-        if take[i, j]
-            pushfirst!(indices, j - 1)
-            i -= 1
-        end
-        j -= 1
-    end
-    return indices
+function matched_bands(E, ik, selected)
+    residual = band_energy_residual(view(E, :, ik:ik), view(E_dft, :, ik:ik); bands = selected, block_search = true)
+    return only(residual.first_band) .+ (0:(length(selected) - 1))
 end
 
 selected = 37:48     # the DFT bands of the three quartets
@@ -247,7 +225,7 @@ for point in ("X", "M", "R", "A"), quartet in quartets
     ik = tick_index[point]
     row = findfirst(i -> degeneracies.point[i] == point && degeneracies.bands[i] == "$(first(quartet))-$(last(quartet))", eachindex(degeneracies.point))
     local widths = map((E_direct, bands.reconstructed, bands.raw_sawf, bands.sawf)) do E
-        matched = ordered_assignment(E[:, ik], E_dft[selected, ik])
+        matched = matched_bands(E, ik, selected)
         width(E, ik, matched[indexin(quartet, selected)])
     end
     @printf(
@@ -288,7 +266,7 @@ for (E, label, color, marker) in (
     values = [
         begin
             ik = tick_index[point]
-            matched = ordered_assignment(E[:, ik], E_dft[selected, ik])
+            matched = matched_bands(E, ik, selected)
             max(width(E, ik, matched[indexin(quartet, selected)]), 1.0e-12)
         end for point in ("X", "M", "R", "A") for quartet in quartets
     ]

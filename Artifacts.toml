@@ -31,11 +31,11 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/CsAu3S2_soc.tar.gz"
 
 [CsSnI3]
-git-tree-sha1 = "502b7df866e97c8714c9cb6bf3cb5f6225bf7b1f"
+git-tree-sha1 = "a0d8c247e4da24abb0e3bc4eee9ff8319912f6a0"
 lazy = true
 
     [[CsSnI3.download]]
-    sha256 = "f3975cc13db7a2f8186b2cfde5674098fc3868dbe7f1d2f6661ebd71c3a4a2db"
+    sha256 = "163306178c8c8fb3d294cf93c17fb0c0396afd9f31427a6008006286a89560dd"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/CsSnI3.tar.gz"
 
 [Cu]
@@ -231,11 +231,11 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/TiO2.tar.gz"
 
 [ZrSiS_soc]
-git-tree-sha1 = "2850e0e2362b1f242fe62a049b1e4c04b6c97bfd"
+git-tree-sha1 = "de226bf4da32d83abd8264157b7c7cb90cd38c79"
 lazy = true
 
     [[ZrSiS_soc.download]]
-    sha256 = "79dabec8796b1bcd44f51ee3ce22fdfffd9d7b51d922775c7176c3bb687f0b8f"
+    sha256 = "ecb71acf85c5a62206763cdaeb3ed4e8f066833c6947dff148bbea8d72bb7b18"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/ZrSiS_soc.tar.gz"
 
 [graphene]

@@ -287,7 +287,8 @@ end
 # meV on the ``6^3`` mesh:
 E_tb = band_structure(tb, kpath).band_energy
 E_dft = qe.eigenvalues
-@printf("RMS %.2f meV, max %.2f meV\n", 1000 * sqrt(sum(abs2, E_tb - E_dft[21:23, :]) / length(E_tb)), 1000 * maximum(abs, E_tb - E_dft[21:23, :]))
+residual = band_energy_residual(E_tb, E_dft; bands = 21:23)   # the t2g bands of DFT
+@printf("RMS %.2f meV, max %.2f meV\n", 1000 * residual.rms, 1000 * residual.max)
 
 #=
 The figure shows the continuous part of the path, Γ–X–M–Γ–R–X: the DFT

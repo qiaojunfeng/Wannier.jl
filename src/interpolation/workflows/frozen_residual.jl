@@ -5,11 +5,15 @@ export frozen_eigenvalue_residual
     frozen_eigenvalue_residual(model::Model, tb::TightBindingModel) -> Float64
 
 How well the frozen states of `model` survive in the Wannier subspace, in eV.
-At every kpoint, each frozen eigenvalue is compared with the nearest
-eigenvalue of the projected Hamiltonian `U(k)† diag(ε(k)) U(k)`, and the
-largest distance over all frozen states and kpoints is returned; 0 means
+At every kpoint, the frozen eigenvalues are paired one to one with the
+eigenvalues of the projected Hamiltonian `U(k)† diag(ε(k)) U(k)`, and the
+largest difference over all frozen states and kpoints is returned; 0 means
 every frozen state lies exactly in the span of the gauge `U`
-(`n_bands × n_wannier × n_kpoints`).
+(`n_bands × n_wannier × n_kpoints`). The pairing is by index where the
+frozen states of a kpoint start at its lowest band, and by the closest
+contiguous block elsewhere, as in [`band_energy_residual`](@ref); a frozen
+state the subspace misses is charged even when another frozen state sits
+close to the eigenvalue that replaces it.
 
 With a [`TightBindingModel`](@ref) instead of a gauge, the projected
 Hamiltonian is replaced by the model's interpolated band energies at the
@@ -39,14 +43,9 @@ end
 
 # `energies` is `n_wannier × n_kpoints`, sorted or not
 function _frozen_eigenvalue_residual(model::Model, energies::AbstractMatrix{<:Real})
-    residual = zero(eltype(model.eigenvalues))
-    for ik in 1:n_kpoints(model)
-        εk = view(energies, :, ik)
-        for n in 1:n_bands(model)
-            model.frozen_states[n, ik] || continue
-            ε = model.eigenvalues[n, ik]
-            residual = max(residual, minimum(abs(e - ε) for e in εk))
-        end
-    end
-    return residual
+    any(model.frozen_states) || return zero(eltype(model.eigenvalues))
+    residual = _band_energy_residual(
+        sort(energies; dims = 1), model.eigenvalues, model.frozen_states, (_, _, frozen) -> frozen, :auto,
+    )
+    return residual.max
 end

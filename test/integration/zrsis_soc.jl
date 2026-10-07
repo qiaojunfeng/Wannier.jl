@@ -4,7 +4,7 @@
     # same quantities with prose. Both must agree with reference/ in the artifact.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
     export sm, model, U_recon, U_sawf, U_sawf_ibz, reference_dir, win, metrics, points, kpath, E_dft,
-        E_direct, reference_bands, tick_index, ordered_assignment, read_table
+        E_direct, reference_bands, tick_index, matched_bands, read_table
 
     dataset_dir = dataset"ZrSiS_soc"
     prefix = joinpath(dataset_dir, "ZrSiS")
@@ -45,28 +45,11 @@
     # the reference path is the one generated above
     @assert maximum(maximum(abs, Wannier.Vec3(table.kx[i], table.ky[i], table.kz[i]) - points[i]) for i in eachindex(table.kx)) < 1.0e-13
 
-    # order-preserving minimum-squared-error assignment of reference states (paper rule)
-    function ordered_assignment(values, reference)
-        n, m = length(reference), length(values)
-        cost = fill(Inf, n + 1, m + 1)
-        take = falses(n + 1, m + 1)
-        cost[1, :] .= 0
-        for i in 2:(n + 1), j in 2:(m + 1)
-            candidate = cost[i - 1, j - 1] + (reference[i - 1] - values[j - 1])^2
-            if candidate < cost[i, j - 1]
-                cost[i, j], take[i, j] = candidate, true
-            else
-                cost[i, j] = cost[i, j - 1]
-            end
-        end
-        indices = Int[]
-        i, j = n + 1, m + 1
-        while i > 1
-            j > 1 || error("not enough states")
-            take[i, j] && (pushfirst!(indices, j - 1); i -= 1)
-            j -= 1
-        end
-        return indices
+    # the interpolated bands matched one to one to the DFT bands `selected` at
+    # kpoint `ik`: the contiguous block of least squared error (paper rule)
+    function matched_bands(E, ik, selected)
+        residual = band_energy_residual(view(E, :, ik:ik), view(E_dft, :, ik:ik); bands = selected, block_search = true)
+        return only(residual.first_band) .+ (0:(length(selected) - 1))
     end
 end
 
@@ -121,12 +104,7 @@ end
     # RMS against DFT over every state below the frozen cutoff (table_interpolation.csv)
     excluded = length(win["exclude_bands"])
     energy_max = win["dis_froz_max"]
-    function frozen_rms_meV(E)
-        reference = E_dft[(excluded + 1):end, :]
-        n = min(size(E, 1), size(reference, 1))
-        mask = reference[1:n, :] .<= energy_max
-        return 1000 * sqrt(sum(abs2, (E[1:n, :] - reference[1:n, :])[mask]) / count(mask))
-    end
+    frozen_rms_meV(E) = 1000 * band_energy_residual(E, E_dft; bands = (excluded + 1):size(E_dft, 1), window = (-Inf, energy_max)).rms
     interpolation = read_table(joinpath(reference_dir, "table_interpolation.csv"))
     rms(name) = interpolation.frozen_rms_meV[findfirst(==(name), interpolation.method)]
     @test isapprox(frozen_rms_meV(E_direct), rms("direct_fbz_mlwf"); rtol = 1.0e-8)
@@ -143,7 +121,7 @@ end
         @test width(E_dft, ik, quartet) < 1.0e-9                      # exactly degenerate in DFT
         row = findfirst(i -> degeneracies.point[i] == point && degeneracies.bands[i] == "$(first(quartet))-$(last(quartet))", eachindex(degeneracies.point))
         for (key, E) in (("direct", E_direct), ("reconstructed", bands["reconstructed"]), ("sawf", bands["sawf"]), ("raw_sawf", bands["raw_sawf"]))
-            matched = ordered_assignment(E[:, ik], E_dft[selected, ik])
+            matched = matched_bands(E, ik, selected)
             w = width(E, ik, matched[indexin(quartet, selected)])
             @test isapprox(w, getproperty(degeneracies, Symbol("$(key)_gap_meV"))[row]; atol = 1.0e-9, rtol = 1.0e-6)
             key == "sawf" && @test w < 1.0e-9
@@ -155,7 +133,7 @@ end
     iz = tick_index["Z"]
     doublets = read_table(joinpath(reference_dir, "table_Z_doublets.csv"))
     for (key, E) in (("reconstructed", bands["reconstructed"]), ("sawf", bands["sawf"]), ("raw_sawf", bands["raw_sawf"]))
-        matched = ordered_assignment(E[:, iz], E_dft[selected, iz])
+        matched = matched_bands(E, iz, selected)
         for pair in (45:46, 47:48)
             idx = matched[indexin(pair, selected)]
             splitting = width(E, iz, idx)

@@ -271,25 +271,13 @@ The shipped gauges are the converged symmetry-adapted Wannier functions
 mesh; set `WANNIER_TUTORIAL_OPTIMIZE=1` to re-optimize (a few minutes).
 Two numbers judge a basis: the spread, and the error of its interpolated
 bands against the DFT bands inside the frozen window along the DFT path
-above. At each kpoint the DFT states inside the window are matched one to
-one, in energy order, to the interpolated bands that deviate least from
-them, so a basis that misses a state is charged for it (a nearest-band
-match would let two states share one band).
+above, [`band_energy_residual`](@ref). The window sits in the middle of the
+spectrum, so it is not known which interpolated band is the lowest one inside:
+at each kpoint the DFT states inside the window are matched one to one, in
+energy order, to the contiguous block of interpolated bands of least squared
+error (`block_search = true`). A basis that misses a state is charged for it,
+where a nearest-band match would let two states share one band.
 =#
-function frozen_window_error(E_tb, E_dft, frozen)
-    errors = Float64[]
-    for ik in axes(E_dft, 2)
-        inside = [E_dft[n, ik] for n in axes(E_dft, 1) if frozen[1] <= E_dft[n, ik] <= frozen[2]]
-        m = length(inside)
-        m == 0 && continue
-        ## the frozen states are contiguous in energy: match them one to one to
-        ## the block of m interpolated bands that deviates least
-        tb = sort(E_tb[:, ik])
-        best = argmin(j -> sum(abs, view(tb, j:(j + m - 1)) .- inside), 1:(length(tb) - m + 1))
-        append!(errors, abs.(view(tb, best:(best + m - 1)) .- inside))
-    end
-    return (; rms = sqrt(sum(abs2, errors) / length(errors)), max = maximum(errors), n = length(errors))
-end
 
 spreads = read_table(joinpath(reference_dir, "spreads.csv"))
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
@@ -304,7 +292,7 @@ for i in eachindex(spreads.mesh)
     sp = spread(model, U_ibz)   # evaluated on the IBZ
     tb = TightBindingModel(model, U_ibz; centers = :target)
     E_tb = band_structure(tb, kpath).band_energy
-    err = frozen_window_error(E_tb, E_dft, c.frozen)
+    err = band_energy_residual(E_tb, E_dft; window = c.frozen, block_search = true)
     results[(mesh, name)] = (; model, U_ibz, sp, E_tb, err)
     @printf(
         "%-5d %-9s %-4d %10.4f %10.4f %8.3f %8.3f %10.1f %10.1f\n", mesh, name, Wannier.n_wannier(model), sp.Ω,

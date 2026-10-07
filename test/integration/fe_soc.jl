@@ -73,12 +73,6 @@ end
     E_dft = band_energies(dft)   # the eight excluded bands are already dropped
     @test size(E_dft, 2) == length(points)
 
-    function rms_meV(E, cutoff)
-        reference = E_dft
-        n = min(size(E, 1), size(reference, 1))
-        mask = reference[1:n, :] .<= cutoff
-        return 1000 * sqrt(sum(abs2, (E[1:n, :] - reference[1:n, :])[mask]) / count(mask)), count(mask)
-    end
     rms = read_table(joinpath(reference_dir, "bands", "rms.csv"))
     for (name, tb) in (("reconstructed_mlwf", tb_recon), ("sawf_raw", tb_raw), ("sawf_closed", tb_sawf))
         E = interpolate(tb, BandEnergy(), points).band_energy
@@ -86,9 +80,10 @@ end
         @test maximum(abs, E - band_energies(reference)) < 1.0e-8
         for cutoff in (win["fermi_energy"], win["dis_froz_max"])
             i = findfirst(j -> rms.method[j] == name && rms.cutoff_eV[j] == cutoff, eachindex(rms.method))
-            value, n = rms_meV(E, cutoff)
-            @test isapprox(value, rms.rms_meV[i]; rtol = 1.0e-6)
-            @test n == Int(rms.selected_states[i])
+            residual = band_energy_residual(E, E_dft; window = (-Inf, cutoff))
+            @test isapprox(1000 * residual.rms, rms.rms_meV[i]; rtol = 1.0e-6)
+            @test residual.weight == rms.selected_states[i]
+            @test all(==(1), residual.first_band)
         end
     end
 end

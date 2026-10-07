@@ -265,7 +265,7 @@ E_dft = qe.eigenvalues
 size(E_dft)
 
 #
-rms_meV(E) = 1000 * sqrt(sum(abs2, E[1:4, on_base_path] - E_dft[1:4, on_base_path]) / (4 * count(on_base_path)))
+rms_meV(E) = 1000 * band_energy_residual(E[:, on_base_path], E_dft[:, on_base_path]; bands = 1:4).rms
 table = read_table(joinpath(reference_dir, "table_interpolation.csv"))
 rms_reference(method) = table.rms_frozen_meV[findfirst(==(method), table.method)]
 for (name, E, method) in (
