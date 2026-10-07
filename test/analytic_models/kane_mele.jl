@@ -13,7 +13,7 @@
     basis = Wannier.AnalyticModels.km_basis_symmetry(km, symops)
     sm = SymmetricModel(km, 6; target = :B, group = :p3m1)
     model, sc = Wannier.Model(sm), sm.constraint
-    states = Wannier._tb_unfolded_states(tb, basis, Wannier.uniform_kpoints([6, 6, 1]), 1:2)
+    states = Wannier._tb_unfolded_states(tb, basis, IrreducibleKpoints([6, 6, 1], symops), 1:2)
 
     @test isspinor(sm) && isspinor(sc)
     @test symmetry_operations(sm) == symops

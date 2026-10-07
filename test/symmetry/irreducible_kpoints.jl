@@ -53,3 +53,43 @@ end
     @test n_kpoints(identity_only) == 27
     @test all(==(1 / 27), identity_only.weights)
 end
+
+@testitem "IrreducibleKpoints is independent of the order and range of the kpoint list" begin
+    using Wannier.Datasets
+    sm = read_w90_ibz(dataset"Si2_hse/Si2")
+    symops = symmetry_operations(sm)
+    kgrid = [4, 4, 4]
+    reference = IrreducibleKpoints(kgrid, symops)
+    @test reference.kpoints_fbz == Wannier.uniform_kpoints(kgrid)
+    @test Wannier.n_kpoints_fbz(reference) == prod(kgrid)
+    @test Wannier.kpoints(reference) === reference.kpoints
+
+    x_fastest = [
+        Wannier.Vec3(ikx, iky, ikz) ./ kgrid for ikz in 0:(kgrid[3] - 1)
+            for iky in 0:(kgrid[2] - 1) for ikx in 0:(kgrid[1] - 1)
+    ]
+    lists = Dict(
+        "reversed" => reverse(Wannier.uniform_kpoints(kgrid)),
+        "x fastest" => x_fastest,
+        "[-0.5, 0.5)" => Wannier.uniform_kpoints(kgrid; negative = true),
+    )
+    for (name, kpoints_fbz) in lists
+        ibz = IrreducibleKpoints(kgrid, symops, kpoints_fbz)
+        @test ibz.kpoints_fbz == kpoints_fbz
+        @test ibz.kpoints == kpoints_fbz[ibz.ibz2fbz]
+        @test all(ibz.fbz2ibz[ikf] == (iki, ibz.fbz2ibz[ikf][2]) for (iki, ikf) in enumerate(ibz.ibz2fbz))
+        for (ikf, (iki, ig)) in enumerate(ibz.fbz2ibz)
+            @test Wannier.isequivalent(Wannier.rotate_kpoint(ibz.kpoints[iki], symops[ig]), kpoints_fbz[ikf])
+        end
+        # the same orbits as the reference, with the same weights
+        @test n_kpoints(ibz) == n_kpoints(reference)
+        mapping = match_kpoints(kpoints_fbz, reference.kpoints_fbz)
+        labels = first.(ibz.fbz2ibz)
+        labels_ref = first.(reference.fbz2ibz[mapping])
+        @test length(unique(zip(labels, labels_ref))) == n_kpoints(reference)
+        @test ibz.weights[labels] == reference.weights[labels_ref]
+    end
+    # the irreducible kpoints keep the coordinate range of the list
+    negative = IrreducibleKpoints(kgrid, symops, lists["[-0.5, 0.5)"])
+    @test all(all(-0.5 .<= k .< 0.5) for k in negative.kpoints)
+end

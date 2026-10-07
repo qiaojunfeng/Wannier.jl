@@ -26,37 +26,37 @@ end
 Get the mappings between kpoint indices and kpoint coordinates.
 
 # Arguments
-- `kpoints`: length-`n_kpts` vector of fractional coordinates, e.g. `Vec3`.
-    The kpoint fractional coordinates should be
-    `[(ikx - 1)/n_kx, (iky - 1)/n_ky, (ikz - 1)/n_kz]` where `n_kx, n_ky, n_kz = kgrid`
-    are the number of kpoints along each reciprocal lattice vector, and
-    `ikx`, `iky`, `ikz` are integers in `1:n_kx`, `1:n_ky`, `1:n_kz`, respectively.
+- `kpoints`: length-`n_kpts` vector of fractional coordinates, e.g. `Vec3`,
+    each point of the uniform Γ-centered mesh `kgrid` exactly once, in any
+    order and any coordinate range (e.g. `[0, 1)` or `[-0.5, 0.5)`)
 - `kgrid`: length-`3` vector, number of kpoints along each reciprocal lattice vector
+
+# Keyword arguments
+- `atol`: tolerance on the fractional coordinates for a kpoint to lie on the mesh
 
 # Return
 - `k_xyz`: mapping from linear index to Cartesian index, such that
-    `ix, iy, iz = k_xyz[ik]` maps kpoint `kpoints[ik]` to kpoint fractional coordinate
-    `[ix, iy, iz] ./ kgrid`
+    `ix, iy, iz = k_xyz[ik]` maps kpoint `kpoints[ik]` to the mesh point
+    `[ix - 1, iy - 1, iz - 1] ./ kgrid`, modulo a reciprocal lattice vector
 - `xyz_k`: `xyz_k[ikx, iky, ikz]` maps kpoint coordinates `[ikx, iky, ikz]` to kpoint index `ik`
 """
-function kpoint_mappings(kpoints::AbstractVector, kgrid::AbstractVector)
+function kpoint_mappings(kpoints::AbstractVector, kgrid::AbstractVector; atol::Real = 1.0e-5)
     n_kpts = prod(kgrid)
+    length(kpoints) == n_kpts || throw(
+        DimensionMismatch("expected $(n_kpts) kpoints for the mesh $(kgrid), got $(length(kpoints))"),
+    )
     n_kx, n_ky, n_kz = kgrid
-    dk = Vec3(1 / n_kx, 1 / n_ky, 1 / n_kz)
-
-    kpoints_int = map(kpoints) do k
-        t = round.(Int, k ./ dk)
-        # I assume the fractional kpoints are in [0, 1), so plus 1 to make sure
-        # the integer indices are in 1:n_k
-        t = mod.(t, kgrid) .+ 1
-        return t
-    end
 
     k_xyz = zeros(Vec3{Int}, n_kpts)
     xyz_k = zeros(Int, n_kx, n_ky, n_kz)
 
-    for ik in 1:n_kpts
-        k_xyz[ik] = Vec3(kpoints_int[ik]...)
+    for (ik, k) in enumerate(kpoints)
+        n = round.(Int, k .* kgrid)
+        all(abs.(k .- n ./ kgrid) .<= atol) ||
+            throw(ArgumentError("kpoint $ik, $(k), is not on the mesh $(kgrid)"))
+        k_xyz[ik] = Vec3(mod.(n, kgrid) .+ 1)
+        xyz_k[k_xyz[ik]...] == 0 ||
+            throw(ArgumentError("kpoints $(xyz_k[k_xyz[ik]...]) and $ik are the same mesh point"))
         xyz_k[k_xyz[ik]...] = ik
     end
 

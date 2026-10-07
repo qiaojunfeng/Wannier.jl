@@ -27,6 +27,18 @@
     @test xyz_k == xyz_k_ref
 end
 
+@testitem "kpoint_mappings rejects a list that is not the mesh" begin
+    kgrid = [2, 2, 2]
+    kpoints = Wannier.uniform_kpoints(kgrid)
+    _, xyz_k = Wannier.kpoint_mappings(Wannier.uniform_kpoints(kgrid; negative = true), kgrid)
+    @test sort(vec(xyz_k)) == 1:8
+    @test_throws DimensionMismatch Wannier.kpoint_mappings(kpoints[1:7], kgrid)
+    @test_throws ArgumentError Wannier.kpoint_mappings([kpoints[1:7]; [kpoints[1]]], kgrid)
+    off_mesh = copy(kpoints)
+    off_mesh[2] = off_mesh[2] .+ 0.1
+    @test_throws ArgumentError Wannier.kpoint_mappings(off_mesh, kgrid)
+end
+
 @testitem "uniform_kpoints" begin
     using Wannier: Vec3
     kpoints = Wannier.uniform_kpoints([2, 2, 2])

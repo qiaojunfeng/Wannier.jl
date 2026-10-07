@@ -33,34 +33,24 @@ function _tb_symmetry_operator(basis::WannierSymmetry, ig::Integer, kf::Abstract
     return Diagonal(phases) * basis.orbital_reps[ig].D
 end
 
-# Kpoint stars of the magnetic group of `basis` on the mesh `kpts` and the
-# Bloch states of `bands`: eigenvalues `E` and eigenvectors `C` at every mesh
-# point (eigensolver gauge), and the symmetry-unfolded states
+# Bloch states of `bands` on the full mesh of `ibz`, the reduction of the mesh
+# under the magnetic group of `basis`: eigenvalues `E` and eigenvectors `C` at
+# every mesh point (eigensolver gauge), and the symmetry-unfolded states
 # `Csym[ikf] = ĝ₀(kf) ψ_ki`, which `reconstruct_overlaps` assumes for the
 # states at k + b.
 function _tb_unfolded_states(
-        tb::TightBindingModel, basis::WannierSymmetry, kpts::AbstractVector, bands::AbstractUnitRange,
+        tb::TightBindingModel, basis::WannierSymmetry, ibz::IrreducibleKpoints, bands::AbstractUnitRange,
     )
     symops = symmetry_operations(basis)
-    C, E = _tb_bloch_states(tb, bands, kpts)
-    visited = falses(length(kpts))
-    kpts_ibz = Vec3{Float64}[]
-    for (ik, k) in enumerate(kpts)
-        visited[ik] && continue
-        push!(kpts_ibz, k)
-        for op in symops
-            ikf = findfirst(isequivalent(rotate_kpoint(k, op)), kpts)
-            isnothing(ikf) && error("mesh is not closed under $(op.comment)")
-            visited[ikf] = true
-        end
-    end
-    ibz2fbz = [findfirst(isequivalent(k), kpts) for k in kpts_ibz]
-    fbz2ibz = map_fbz_to_ibz(kpts, kpts_ibz, symops)
-    Csym = map(enumerate(kpts)) do (ikf, kf)
+    ibz.symops == symops ||
+        throw(ArgumentError("the kpoints must be reduced under the operations of the basis symmetry"))
+    (; kpoints_fbz, fbz2ibz, ibz2fbz) = ibz
+    C, E = _tb_bloch_states(tb, bands, kpoints_fbz)
+    Csym = map(enumerate(kpoints_fbz)) do (ikf, kf)
         iki, ig = fbz2ibz[ikf]
         _tb_symmetry_operator(basis, ig, kf) * _kconj(C[ibz2fbz[iki]], symops[ig].time_reversal)
     end
-    return (; kpts, kpts_ibz, ibz2fbz, fbz2ibz, C, E, Csym)
+    return (; kpts = kpoints_fbz, kpts_ibz = kpoints(ibz), ibz2fbz, fbz2ibz, C, E, Csym)
 end
 
 # Little-group representations d(ĥ,k) = ⟨ψ_mk|ĥψ_nk⟩ at the IBZ kpoints, in
@@ -150,9 +140,10 @@ function SymmetricModel(
     isspinor(target) == isspinor(basis) ||
         throw(ArgumentError("the target and the basis must both be spinors or both not"))
 
-    kpts = uniform_kpoints(kgrid)
+    ibz = IrreducibleKpoints(kgrid, symops)
+    kpts = ibz.kpoints_fbz
     kneighbors = KpointNeighbors(kspace_stencil(reciprocal_lattice(tb.crystal.lattice), kgrid, kpts), kpts)
-    states = _tb_unfolded_states(tb, basis, kpts, bands)
+    states = _tb_unfolded_states(tb, basis, ibz, bands)
     eig_ibz = states.E[:, states.ibz2fbz]
     isym = Isym(
         "tight-binding model", length(symops), isspinor(basis), collect(symops),

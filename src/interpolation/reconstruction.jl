@@ -93,9 +93,8 @@ end
     interpolate(tb, observables, ibz::IrreducibleKpoints)
 
 Evaluate the observables on the irreducible kpoints of the mesh only and
-reconstruct the full mesh from them, in [`uniform_kpoints`](@ref) order of
-`ibz.kgrid`. The result has the layout of a direct evaluation on the full
-mesh. Exact for a symmetrized [`TightBindingModel`](@ref), where it saves a
+reconstruct the full mesh from them, in the order of `ibz.kpoints_fbz`. The
+result has the layout of a direct evaluation on `ibz.kpoints_fbz`. Exact for a symmetrized [`TightBindingModel`](@ref), where it saves a
 factor of up to the number of symmetry operations; for an unsymmetrized
 model it differs from the direct evaluation by the covariance residual of
 the interpolant.

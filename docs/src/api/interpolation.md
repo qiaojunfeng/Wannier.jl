@@ -171,7 +171,8 @@ ibz = IrreducibleKpoints(tb, [60, 60, 60])
 result = interpolate(tb, (BandEnergy(), BerryCurvature(fermi_energy)), ibz)
 ```
 
-The result has the layout of a direct evaluation on `uniform_kpoints(kgrid)`, so
+The result has the layout of a direct evaluation on `ibz.kpoints_fbz`, by
+default `Wannier.uniform_kpoints(kgrid)`, so
 Brillouin-zone sums run over it unchanged, at the cost of the irreducible
 points only. `ibz.weights` are the orbit sizes over the mesh size, for sums
 of invariant quantities that never need the full mesh;
