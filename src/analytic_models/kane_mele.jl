@@ -135,6 +135,10 @@ function km_pointgroup(group::Symbol)
         changed = false
         for (W, u) in copy(ops), (Wg, ug) in gens
             Wn, un = W * Wg, u * ug
+            # Match on W alone: the point group has one op per W, so keep the
+            # first SU(2) lift reached for it. Matching on (W, u) would close
+            # the double group instead, twice the ops with u and -u for each W.
+            # The u that wins is fixed by the traversal order (see above).
             if !any(o -> o[1] == Wn, ops)
                 push!(ops, (Wn, un))
                 changed = true
