@@ -67,9 +67,7 @@ end
     # level of its irreps (the empty hexagon center) and eigenvalue-invisible
     for (λ_v, target, group, sgnum) in ((0.1, :B, :p3m1, 156), (0.0, :center, :p6mm, 183))
         sm = SymmetricModel(KaneMele(; sublattice_potential = λ_v), 6; target, group)
-        c = sm.crystal
-        labels = iszero(λ_v) ? fill("X", 2) : c.atom_labels
-        setting = standard_setting(c.lattice, c.atom_positions, labels; symops = symmetry_operations(sm))
+        setting = standard_setting(sm.crystal; symops = symmetry_operations(sm))
         @test setting.spacegroup_number == sgnum
         bands = classify_band_topology(bloch_irreps(sm, setting); allow_missing_kpoints = true)
         @test bands.kind === :band_representation
@@ -86,8 +84,7 @@ end
     # Θ² = −1 into a Kramers pair (Wigner type b, label `Γ[1a]Γ[1a]`); counting
     # it twice would leave a spurious ℤ₂ in the indicator group
     sm = SymmetricModel(KaneMele(; sublattice_potential = 0.1), 6; target = :A, group = :p1)
-    c = sm.crystal
-    setting = standard_setting(c.lattice, c.atom_positions, c.atom_labels; symops = symmetry_operations(sm))
+    setting = standard_setting(sm.crystal; symops = symmetry_operations(sm))
     @test setting.spacegroup_number == 1
     bands = bloch_irreps(sm, setting)
     @test all(content == ["$(k)[1a]$(k)[1a]" => 1] for (k, content) in zip(bands.klabels, bands.irreps))

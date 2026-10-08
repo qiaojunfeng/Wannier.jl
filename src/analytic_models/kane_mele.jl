@@ -105,8 +105,11 @@ function km_hoppings(km::KaneMele)
     return table
 end
 
+# the sublattices are equivalent (one species) without the staggered potential
+km_labels(km::KaneMele) = iszero(km.sublattice_potential) ? ["X", "X"] : ["X1", "X2"]
+
 TightBindingModel(km::KaneMele) = TightBindingModel(
-    Crystal(km_lattice(km), collect(KM_SITES), ["X1", "X2"]), km_centers(), km_hoppings(km)
+    Crystal(km_lattice(km), collect(KM_SITES), km_labels(km)), km_centers(), km_hoppings(km)
 )
 
 # ---------------------------------------------------------------------------

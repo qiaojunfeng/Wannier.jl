@@ -211,12 +211,9 @@ relations is an integer combination of elementary band representations. The
 particular targets are eigenvalue-detectable.
 =#
 import Crystalline, Spglib
-## the sublattices carry one label when λ_v = 0, where they are equivalent
 function constraint_setting(λ_v, target, group)
     sm = SymmetricModel(KaneMele(; sublattice_potential = λ_v), 6; target, group)
-    c = sm.crystal
-    labels = iszero(λ_v) ? fill("X", 2) : c.atom_labels
-    return sm, standard_setting(c.lattice, c.atom_positions, labels; symops = symmetry_operations(sm))
+    return sm, standard_setting(sm.crystal; symops = symmetry_operations(sm))
 end
 function band_representations(λ_v, target, group)
     sm, setting = constraint_setting(λ_v, target, group)
