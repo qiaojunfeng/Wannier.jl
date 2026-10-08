@@ -723,17 +723,26 @@ of [`decompose_band_representation`](@ref)):
 3. an integer solution, but none with all `c_j ≥ 0`: `:fragile`;
 4. a non-negative integer solution: `:band_representation`.
 
-Steps 1 and 2 use the Smith normal form `B = S Λ T` of the matrix `B` of the
-`n_j`: with `y = S⁻¹ n`, `n` is a rational combination iff `y_i = 0` beyond
-the rank of `B`, and an integer one iff `y_i ≡ 0 (mod λ_i)` for the invariant
-factors `λ_i`; the indicators are `y_i mod λ_i` (Po, Vishwanath, Watanabe,
-Nat. Commun. 8, 50 (2017)). Step 3 is the search of
-[`decompose_band_representation`](@ref), stopped at the first solution.
+Steps 1 and 2 are the symmetry indicators of Po, Vishwanath, Watanabe,
+Nat. Commun. 8, 50 (2017): is `n` in the lattice `ℤ-span(B)` of the matrix
+`B` of the `n_j`? The Smith normal form `B = S Λ T` answers it: with
+`y = S⁻¹ n`, `n` is a rational combination iff `y_i = 0` beyond the rank of
+`B`, and an integer one iff `y_i ≡ 0 (mod λ_i)` for the invariant factors
+`λ_i`; the indicators are `y_i mod λ_i`, elements of the indicator group
+`ℤ_{λ_1} × ℤ_{λ_2} × …` of the `λ_i > 1`. Step 3 is the question of
+topological quantum chemistry (Bradlyn et al., Nature 547, 298 (2017)): is
+`n` in the cone `ℤ₊-span(B)`, i.e. an atomic insulator? It is the search of
+[`decompose_band_representation`](@ref), stopped at the first solution. The
+cone lies inside the lattice, and the difference between the two answers is
+exactly fragile topology: a trivial indicator group (every `λ_i = 1`, e.g.
+`P3m1` with spin and time reversal) means the lattice is the whole
+compatible set, not that the cone is.
 
 The classification sees only the maximal kpoints: `:band_representation` is
 necessary, not sufficient, for symmetric Wannier functions (obstructions
 invisible to the irreps pass), and a stable phase without indicators
-(e.g. a Chern insulator in a group without them) is not detected.
+(e.g. a Chern insulator in a group without them, or the ``\\mathbb{Z}_2``
+phase of the Kane-Mele model in `P3m1`) is not detected.
 
 When the mesh misses maximal kpoints this throws unless
 `allow_missing_kpoints = true`.
