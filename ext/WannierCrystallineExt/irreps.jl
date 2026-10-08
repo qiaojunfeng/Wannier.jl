@@ -449,8 +449,8 @@ function Wannier.induced_irreps(sites::AbstractVector{<:Pair}, setting::Standard
     wyckoffs_of = [_wyckoff_label(Crystalline.position(group(b.siteir))) for b in brs]
     counts = Dict{Int, Int}()
     for (site, irrep) in sites
-        site isa Union{Integer, AbstractString} && irrep isa AbstractString || throw(
-            ArgumentError("expected `site => site irrep` with an atom index or Wyckoff label and a label string, got $(repr(site => irrep))")
+        irrep isa AbstractString || throw(
+            ArgumentError("expected `site => site irrep` with a label string, got $(repr(site => irrep))")
         )
         wp, _, _ = _find_site(setting, site, wps)
         wyckoff = _wyckoff_label(wp)

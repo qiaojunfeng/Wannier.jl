@@ -587,8 +587,8 @@ representation its constraint enforces on the Wannier functions,
 The last three induce from site irreps directly, so also from those no
 orbital carries (A₂ of -43m, see [`site_irreps`](@ref)); they are spinless,
 with time reversal. `sites` lists `site => site irrep` pairs, the `site` an
-atom index or a Wyckoff label as in [`site_irreps`](@ref), at any Wyckoff
-position, and the label as it prints or typed in ASCII (`"A2"`, `"A1g"`,
+atom index, a Wyckoff label or a fractional point as in [`site_irreps`](@ref),
+at any Wyckoff position, and the label as it prints or typed in ASCII (`"A2"`, `"A1g"`,
 `"T2u"`, `"A''"`); repeat a pair for a multiplicity, e.g.
 `induced_irreps(["8a" => "A1", "8a" => "A2"], setting)`. `SiteIrreps` gives
 one result per site irrep of its position, the table of what each induces.
@@ -763,8 +763,8 @@ from; those with `lowest_l ≤ 3` are the ones [`decompose_site_orbitals`](@ref)
 can return, and the others can be carried by no w90 projection.
 
 `site` and the labels are as in [`decompose_site_orbitals`](@ref): an atom
-index into `setting.atom_positions` or a Wyckoff label of the standard
-setting, and the time-reversal coreps (physically real irreps) of the site
+index into `setting.atom_positions`, a Wyckoff label of the standard
+setting or a point in the user's fractional coordinates, and the time-reversal coreps (physically real irreps) of the site
 symmetry, with BCS names at the maximal Wyckoff positions.
 
 Requires `using Crystalline, Spglib` (package extension).
@@ -781,10 +781,12 @@ shell, e.g. V d at the m-3m site of cubic SrVO₃ (`1b` when Sr is on `1a`)
 → Eg + T₂g, d at a -3m site → A₁g + 2Eg. The irreps are the time-reversal coreps (physically
 real irreps) of the site-symmetry group, as appropriate for real orbitals.
 
-`site` is an atom index into `setting.atom_positions`, or a Wyckoff label of
-the standard setting such as `"16c"`: the first atom on that position, or,
+`site` is an atom index into `setting.atom_positions`, a Wyckoff label of
+the standard setting such as `"16c"` (the first atom on that position, or,
 when no atom occupies it, its representative with free parameters set to
-zero (the site symmetry is the same along the whole position).
+zero, as the site symmetry is the same along the whole position), or a
+point in the user's fractional coordinates, like `setting.atom_positions`,
+whose Wyckoff position [`wyckoff_position`](@ref) finds.
 
 For every site irrep, the copies that are a set of w90 real harmonics
 `(l, mr)` in one choice of local axes are returned as `HydrogenOrbital`s at

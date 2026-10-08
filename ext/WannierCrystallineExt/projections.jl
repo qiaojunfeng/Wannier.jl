@@ -187,32 +187,42 @@ end
 # decompose_site_orbitals
 
 """
-The site of `setting` named by an atom index or a Wyckoff label: its
-Wyckoff position, the standard-setting point and the user's fractional
-center.
+The Wyckoff position of a `site` of `setting`, its standard-setting point
+and its point in the user's fractional coordinates. A site is an atom index,
+a Wyckoff label (its first atom, or the representative with zero free
+parameters of an empty position) or fractional coordinates in the user's
+cell.
 """
-function _find_site(setting::StandardSetting, site, wps)
-    P, p = M3(setting.transformation), V3(setting.origin_shift)
-    atom = if site isa Integer
-        checkbounds(Bool, setting.atom_positions, site) ||
-            throw(ArgumentError("atom index $site outside 1:$(length(setting.atom_positions))"))
-        site
-    else
-        labels = _wyckoff_label.(wps)
-        site in labels || throw(
-            ArgumentError("space group $(setting.spacegroup_number) has no Wyckoff position $site; it has $(join(reverse(labels), ", "))")
-        )
-        findfirst(==(site), setting.atom_wyckoff)
-    end
-    if isnothing(atom)
-        wp = wps[findfirst(w -> _wyckoff_label(w) == site, wps)]
-        x = V3(parent(wp).cnst)
-        return wp, x, V3(mod.(P \ (x - p) .+ 1.0e-10, 1) .- 1.0e-10)
-    end
-    wp = wps[findfirst(w -> _wyckoff_label(w) == setting.atom_wyckoff[atom], wps)]
-    x_user = V3(setting.atom_positions[atom])
-    return wp, P * x_user + p, x_user
+function _find_site(setting::StandardSetting, site::Integer, wps)
+    checkbounds(Bool, setting.atom_positions, site) ||
+        throw(ArgumentError("atom index $site outside 1:$(length(setting.atom_positions))"))
+    return _find_site(setting, V3(setting.atom_positions[site]), wps)
 end
+function _find_site(setting::StandardSetting, site::AbstractString, wps)
+    P, p = M3(setting.transformation), V3(setting.origin_shift)
+    labels = _wyckoff_label.(wps)
+    site in labels || throw(
+        ArgumentError("space group $(setting.spacegroup_number) has no Wyckoff position $site; it has $(join(reverse(labels), ", "))")
+    )
+    atom = findfirst(==(site), setting.atom_wyckoff)
+    isnothing(atom) || return _find_site(setting, atom, wps)
+    wp = wps[findfirst(==(site), labels)]
+    x = V3(parent(wp).cnst)
+    return wp, x, V3(mod.(P \ (x - p) .+ 1.0e-10, 1) .- 1.0e-10)
+end
+function _find_site(setting::StandardSetting, site::AbstractVector{<:Real}, wps)
+    length(site) == 3 || throw(ArgumentError("a site is three fractional coordinates, got $site"))
+    P, p = M3(setting.transformation), V3(setting.origin_shift)
+    sg = _spacegroup(setting.spacegroup_number)
+    x_user = V3(float.(site))
+    x = P * x_user + p
+    atol = _position_atol(setting.symprec)
+    wp = _wyckoff_position(sg, wps, [orbit(sg, w) for w in wps], V3(mod.(x, 1)); atol)
+    return wp, x, x_user
+end
+_find_site(::StandardSetting, site, wps) = throw(
+    ArgumentError("a site is an atom index, a Wyckoff label or fractional coordinates, got $(repr(site))")
+)
 
 """
 The realified site irreps of the Wyckoff position `wp` of `sg` and their
@@ -228,7 +238,7 @@ function _site_irreps(sg, wp)
     return collect(siteirs), Crystalline.label.(siteirs)
 end
 
-function Wannier.decompose_site_orbitals(setting::StandardSetting, site::Union{Integer, AbstractString}, l::Integer)
+function Wannier.decompose_site_orbitals(setting::StandardSetting, site, l::Integer)
     0 <= l <= _MAX_L_HARMONICS || throw(ArgumentError("l = $l: real harmonics are supported for 0 ≤ l ≤ $_MAX_L_HARMONICS"))
     sgnum = setting.spacegroup_number
     P, p, A = M3(setting.transformation), V3(setting.origin_shift), M3(setting.lattice)
@@ -277,7 +287,7 @@ end
 # every irrep of a crystallographic point group is in an l shell below this
 const _MAX_L_SITE_IRREP = 24
 
-function Wannier.site_irreps(setting::StandardSetting, site::Union{Integer, AbstractString})
+function Wannier.site_irreps(setting::StandardSetting, site)
     sgnum = setting.spacegroup_number
     wps = wyckoffs(sgnum, Val(3))
     wp, _, center = _find_site(setting, site, wps)

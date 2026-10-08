@@ -544,9 +544,16 @@ end
     @test only(t.multiplicity for t in h.terms if t.site_irrep == "A₁") == 2
     @test sum(length, [t.orbitals for t in h.terms]) == 5
 
+    # fractional coordinates in the user's cell select the position they lie on
+    x = setting.atom_positions[3]
+    @test content(decompose_site_orbitals(setting, x, 2)) == content(o)
+    @test decompose_site_orbitals(setting, x, 2).center == x
+    @test decompose_site_orbitals(setting, [0.5, 0.5, 0.5] - x, 2).wyckoff == wyckoff_position(setting, [0.5, 0.5, 0.5] - x)
+
     @test_throws ArgumentError decompose_site_orbitals(setting, 6, 2)
     @test_throws ArgumentError decompose_site_orbitals(setting, "9z", 2)
     @test_throws ArgumentError decompose_site_orbitals(setting, 1, 4)
+    @test_throws ArgumentError decompose_site_orbitals(setting, [0.0, 0.0], 2)
 end
 
 @testitem "decompose_site_orbitals: diamond Si 8a and the 16c bond centers" setup = [BandRepresentationSi] begin
@@ -589,6 +596,14 @@ end
         "A₁" => (1, 0), "A₂" => (1, 6), "E" => (2, 2), "T₂" => (3, 1), "T₁" => (3, 3)
     )
     @test site_irreps(setting, 1).center == setting.atom_positions[1]
+    # a fractional point: an atom, a bond center on 16c, and a general point
+    @test site_irreps(setting, setting.atom_positions[1]).wyckoff == "8a"
+    bond = (setting.atom_positions[1] + setting.atom_positions[2]) / 2
+    c = site_irreps(setting, bond)
+    @test (c.wyckoff, c.center) == ("16c", bond) && c.labels == site_irreps(setting, "16c").labels
+    g = site_irreps(setting, [0.11, 0.23, 0.37])
+    @test (g.wyckoff, g.site_symmetry, g.labels) == ("192i", "1", ["A"])
+    @test induced_irreps([bond => "A1g"], setting).irreps == induced_irreps(["16c" => "A1g"], setting).irreps
     @test sprint(show, s) == "SiteIrreps(8a (-43m): $(join(s.labels, ", ")))"
     shown = sprint(show, MIME"text/plain"(), s)
     @test occursin("lowest l = 6\n", shown) && occursin("lowest l = 2 (d)", shown)
