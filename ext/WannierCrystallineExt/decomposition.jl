@@ -273,17 +273,23 @@ function _projection_representations(setting, ops, time_reversal)
     return out
 end
 
-# labels of the elementary site coreps: dimension, a letter per Wyckoff
-# position in order of appearance, and the lowest spinor shell containing it
+# labels and site-symmetry labels of the elementary site coreps
 function _elementary_labels(setting, ebrs)
     brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = true)
     pglabel = Dict(_wyckoff_label(Crystalline.position(group(b.siteir))) => b.siteir.pglabel for b in brs)
+    return [(label, pglabel[e.wyckoff]) for (e, label) in zip(ebrs, _corep_labels(ebrs))]
+end
+
+# provisional labels of site coreps, `"2c(d½)"`: the dimension, a letter per
+# Wyckoff position and dimension in order of appearance, and the lowest
+# spinor shell containing the corep
+function _corep_labels(reps)
     counts = Dict{Tuple{String, Int}, Int}()
-    return map(ebrs) do e
+    return map(reps) do e
         d = length(e.site_character) > 0 ? round(Int, real(e.site_character[1])) : 0
         key = (e.wyckoff, d)
         counts[key] = get(counts, key, 0) + 1
-        ("$(d)$('a' + counts[key] - 1)($("spdf"[e.l + 1])½)", pglabel[e.wyckoff])
+        "$(d)$('a' + counts[key] - 1)($("spdf"[e.l + 1])½)"
     end
 end
 

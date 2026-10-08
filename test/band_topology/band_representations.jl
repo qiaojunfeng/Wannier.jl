@@ -501,15 +501,29 @@ end
     # first appears in the d ⊗ ½ shell: the m_j = ±5/2 corep of the sixfold
     # axis, χ(C₆) = 2 cos(5π/6) = −√3 (±1/2 has +√3, ±3/2 has 0)
     @test decompositions(0.0, :center, :p6mm) == (183, ["(1a|2c(d½)) [2 bands]"])
-    Ext = Base.get_extension(Wannier, :WannierCrystallineExt)
     sm = SymmetricModel(KaneMele(; sublattice_potential = 0.0), 6; target = :center, group = :p6mm)
     setting = standard_setting(sm.crystal; symops = symmetry_operations(sm))
+    s = site_irreps(setting, "1a"; spinful = true)
+    @test s.spinful && s.labels == ["2a(s½)", "2b(p½)", "2c(d½)"]
+    @test s.dimensions == [2, 2, 2] && s.lowest_l == [0, 1, 2]
+    @test sprint(show, s) == "SiteIrreps(1a (6mm), double-valued: 2a(s½), 2b(p½), 2c(d½))"
+    @test occursin("lowest l = 2 (d ⊗ ½)", sprint(show, MIME"text/plain"(), s))
+    @test !site_irreps(setting, "1a").spinful
+    # the bands carry 2c, the s-like target 2a, and they differ at Γ only
+    bands = bloch_irreps(sm, setting)
+    present(r) = [r.irreps[findfirst(==(k), r.klabels)] for k in bands.klabels]
+    induced = induced_irreps(s, setting)
+    @test all(r.spinful && r.dimension == 2 for r in induced)
+    @test present(induced[3]) == bands.irreps
+    @test present(induced[1]) == present(induced_irreps(sm, setting))
+    @test present(induced[1])[1] != bands.irreps[1] && present(induced[1])[2:3] == bands.irreps[2:3]
+    # the m_j of each pair from its character under C₆ (SU(2) trace √3)
+    Ext = Base.get_extension(Wannier, :WannierCrystallineExt)
     ops = Ext._operations(Ext._setting_symops(setting), setting.lattice)
-    ebrs = filter(e -> e.wyckoff == "1a", Ext._elementary_representations(setting, ops, true, true))
+    reps = Ext._site_representations(ops, "1a", [0.0, 0.0, 0.0], true, true)
     _, _, stabilizer = Ext._orbit(ops, [0.0, 0.0, 0.0])
-    C6 = findfirst(i -> ops[i].W^6 == I && ops[i].W^3 != I && ops[i].W^2 != I, stabilizer)
-    @test [e.l for e in ebrs] == [0, 1, 2]
-    @test real.([e.site_character[C6] for e in ebrs]) ≈ 2 .* cos.([π / 6, π / 2, 5π / 6])
+    C6 = findfirst(i -> isapprox(tr(ops[i].S), sqrt(3); atol = 1.0e-8), stabilizer)
+    @test real.([e.site_character[C6] for e in reps]) ≈ 2 .* cos.([π / 6, π / 2, 5π / 6])
 end
 
 @testitem "decompose_site_orbitals: cubic perovskite (SrVO₃-like)" begin
@@ -610,6 +624,15 @@ end
         "A₁" => (1, 0), "A₂" => (1, 6), "E" => (2, 2), "T₂" => (3, 1), "T₁" => (3, 3)
     )
     @test site_irreps(setting, 1).center == setting.atom_positions[1]
+    # double-valued coreps of -43m × Θ: Γ̄₆ from s ⊗ ½, Γ̄₇ and Γ̄₈ both from
+    # p ⊗ ½ (T₂ ⊗ Γ̄₆ = Γ̄₇ + Γ̄₈); d ⊗ ½ adds none. Two sites per primitive cell
+    d = site_irreps(setting, "8a"; spinful = true)
+    @test d.spinful && d.labels == ["2a(s½)", "2b(p½)", "4a(p½)"]
+    @test d.dimensions == [2, 2, 4] && d.lowest_l == [0, 1, 1]
+    @test [r.dimension for r in induced_irreps(d, setting)] == [4, 4, 8]
+    # -3m × Θ at 16c: Γ̄₄⁺ (s), Γ̄₄⁻ and the Γ̄₅⁻Γ̄₆⁻ pair (p), the Γ̄₅⁺Γ̄₆⁺ pair (d)
+    c = site_irreps(setting, "16c"; spinful = true)
+    @test c.labels == ["2a(s½)", "2b(p½)", "2c(p½)", "2d(d½)"] && c.lowest_l == [0, 1, 1, 2]
     # a fractional point: an atom, a bond center on 16c, and a general point
     @test site_irreps(setting, setting.atom_positions[1]).wyckoff == "8a"
     bond = (setting.atom_positions[1] + setting.atom_positions[2]) / 2

@@ -325,10 +325,19 @@ function Wannier.induced_irreps(
         projections::AbstractVector{SpinorHydrogenOrbital}, setting::StandardSetting;
         time_reversal::Bool = true,
     )
-    P = M3(setting.transformation)
     symops = _setting_symops(setting)
     ops = _operations(symops, setting.lattice)
     ebrs = _elementary_representations(setting, ops, true, time_reversal)
+    return _spinful_induced_irreps(setting, symops, ops, ebrs, time_reversal, length(projections)) do hs, k
+        [_orbital_list_character(projections, ops[h], k) for h in hs]
+    end
+end
+
+# irreps at the maximal kpoints of a spinful representation of `dimension`
+# bands with characters `χ(hs, k)` on `ops[hs]`, in the provisional labels of
+# the irreducible basis that `ebrs` induce
+function _spinful_induced_irreps(χ, setting, symops, ops, ebrs, time_reversal, dimension)
+    P = M3(setting.transformation)
     brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
     klabels, kpoints, irreps = String[], Wannier.Vec3{Float64}[], Vector{Pair{String, Int}}[]
     for lgirs in Crystalline.irreps(first(brs).n)
@@ -336,13 +345,12 @@ function Wannier.induced_irreps(
         k = transpose(P) * V3(Crystalline.position(lg)())
         hs = _littlegroup(ops, k)
         basis, labels = _irreducible_basis(ebrs, ops, hs, true, k, klabel(lg); time_reversal)
-        χ = [_orbital_list_character(projections, ops[h], k) for h in hs]
         push!(klabels, klabel(lg))
         push!(kpoints, k)
-        push!(irreps, _basis_multiplicities(basis, labels, χ, "orbitals at $(klabel(lg))"))
+        push!(irreps, _basis_multiplicities(basis, labels, χ(hs, k), "orbitals at $(klabel(lg))"))
     end
     return MaximalKpointIrreps(
-        setting, time_reversal, true, length(projections), klabels, kpoints, Int[], irreps,
+        setting, time_reversal, true, dimension, klabels, kpoints, Int[], irreps,
         Dict{String, Int}(), Vector{IrrepMultiplet}[], String[], symops,
     )
 end
@@ -471,7 +479,16 @@ function Wannier.induced_irreps(irreps::Wannier.SiteIrreps, setting::StandardSet
     irreps.spacegroup_number == setting.spacegroup_number || throw(
         ArgumentError("the site irreps are of space group $(irreps.spacegroup_number), the setting of $(setting.spacegroup_number)")
     )
-    return [Wannier.induced_irreps([irreps.wyckoff => label], setting) for label in irreps.labels]
+    irreps.spinful || return [Wannier.induced_irreps([irreps.wyckoff => label], setting) for label in irreps.labels]
+    symops = _setting_symops(setting)
+    ops = _operations(symops, setting.lattice)
+    ebrs = _elementary_representations(setting, ops, true, true)
+    reps = _site_representations(ops, irreps.wyckoff, V3(irreps.center), true, true)
+    return map(reps) do e
+        _spinful_induced_irreps(setting, symops, ops, ebrs, true, size(e.V, 2)) do hs, k
+            _induced_characters(e, ops, hs, true, k)
+        end
+    end
 end
 
 function Wannier.induced_irreps(combination::BandRepresentationCombination, setting::StandardSetting)

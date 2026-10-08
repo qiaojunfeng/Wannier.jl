@@ -309,10 +309,16 @@ struct SiteIrreps
     """its site-symmetry point group, e.g. `"-43m"`"""
     site_symmetry::String
 
+    """whether the irreps are double-valued (the site coreps of spinor
+    shells, with provisional labels) or single-valued"""
+    spinful::Bool
+
     """the site in the user's fractional coordinates"""
     center::Vec3{Float64}
 
-    """the labels of the site irreps, as in [`SiteIrrepTerm`](@ref)"""
+    """the labels of the site irreps, as in [`SiteIrrepTerm`](@ref): BCS
+    or Mulliken names when single-valued, provisional `"2c(d½)"` labels when
+    double-valued (see [`decompose_band_representation`](@ref))"""
     labels::Vector{String}
 
     """the dimension of each site irrep"""
@@ -321,7 +327,8 @@ struct SiteIrreps
     """for each site irrep, the lowest angular momentum `l` whose `2l + 1`
     real harmonics contain it. Above 3 no s, p, d or f orbital spans it, nor
     a w90 hybrid (a combination of s, p and d), so no projection carries it,
-    e.g. A₂ of -43m at `l = 6`"""
+    e.g. A₂ of -43m at `l = 6`. Double-valued: the lowest spinor shell
+    `l ⊗ ½` containing the corep, always at most 3"""
     lowest_l::Vector{Int}
 end
 
@@ -399,17 +406,20 @@ _harmonic_name(o::WannierIO.HydrogenOrbital) = _REAL_HARMONIC_NAMES[o.l + 1][o.m
 const _SHELL_NAMES = ("s", "p", "d", "f")
 
 function Base.show(io::IO, s::SiteIrreps)
-    return print(io, "SiteIrreps(", s.wyckoff, " (", s.site_symmetry, "): ", join(s.labels, ", "), ")")
+    return print(
+        io, "SiteIrreps(", s.wyckoff, " (", s.site_symmetry, ")", s.spinful ? ", double-valued" : "", ": ",
+        join(s.labels, ", "), ")"
+    )
 end
 
 function Base.show(io::IO, ::MIME"text/plain", s::SiteIrreps)
     @printf(
-        io, "SiteIrreps: %s (%s), space group %d, center (%.5f %.5f %.5f)",
-        s.wyckoff, s.site_symmetry, s.spacegroup_number, s.center...
+        io, "SiteIrreps: %s (%s)%s, space group %d, center (%.5f %.5f %.5f)",
+        s.wyckoff, s.site_symmetry, s.spinful ? ", double-valued" : "", s.spacegroup_number, s.center...
     )
     width = maximum(length, s.labels)
     for (label, dimension, l) in zip(s.labels, s.dimensions, s.lowest_l)
-        shell = l < length(_SHELL_NAMES) ? " ($(_SHELL_NAMES[l + 1]))" : ""
+        shell = l < length(_SHELL_NAMES) ? " ($(_SHELL_NAMES[l + 1])$(s.spinful ? " ⊗ ½" : ""))" : ""
         print(io, "\n  ", rpad(label, width), "  dimension ", dimension, ", lowest l = ", l, shell)
     end
     return nothing
@@ -759,7 +769,7 @@ Requires `using Crystalline, Spglib` (package extension).
 function classify_band_topology end
 
 """
-    site_irreps(setting, site) -> SiteIrreps
+    site_irreps(setting, site; spinful = false) -> SiteIrreps
 
 The irreps of the site-symmetry group at a site of the crystal of `setting`
 ([`standard_setting`](@ref)), each with the lowest angular momentum `l` whose
@@ -768,6 +778,16 @@ real harmonics carry it, e.g. at the -43m atoms of diamond Si (`8a`): A₁
 band representations of [`decompose_band_representation`](@ref) are induced
 from; those with `lowest_l ≤ 3` are the ones [`decompose_site_orbitals`](@ref)
 can return, and the others can be carried by no w90 projection.
+
+With `spinful = true`, the double-valued coreps (with time reversal) of the
+site symmetry, found numerically in the spinor shells s ⊗ ½ to f ⊗ ½ as
+Crystalline tabulates none, with the provisional labels of the spinful
+`:elementary` basis of [`decompose_band_representation`](@ref) and
+`lowest_l` the shell each first appears in. At the hexagon center `1a` of
+p6mm they are `2a(s½)`, `2b(p½)` and `2c(d½)`, the Kramers pairs with
+``m_j = ±1/2``, ``±3/2`` and ``±5/2`` under the sixfold axis.
+[`induced_irreps`](@ref) of the result gives what each induces, in the
+labels of the same basis.
 
 `site` and the labels are as in [`decompose_site_orbitals`](@ref): an atom
 index into `setting.atom_positions`, a Wyckoff label of the standard
@@ -790,10 +810,10 @@ real irreps) of the site-symmetry group, as appropriate for real orbitals.
 
 `site` is an atom index into `setting.atom_positions`, a Wyckoff label of
 the standard setting such as `"16c"` (the first atom on that position, or,
-when no atom occupies it, its representative with free parameters set to
-zero, as the site symmetry is the same along the whole position), or a
-point in the user's fractional coordinates, like `setting.atom_positions`,
-whose Wyckoff position [`wyckoff_position`](@ref) finds.
+when no atom occupies it, a generic point of the position, as the site
+symmetry is the same along the whole position), or a point in the user's
+fractional coordinates, like `setting.atom_positions`, whose Wyckoff
+position [`wyckoff_position`](@ref) finds.
 
 For every site irrep, the copies that are a set of w90 real harmonics
 `(l, mr)` in one choice of local axes are returned as `HydrogenOrbital`s at

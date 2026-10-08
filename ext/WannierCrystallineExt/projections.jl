@@ -189,9 +189,8 @@ end
 """
 The Wyckoff position of a `site` of `setting`, its standard-setting point
 and its point in the user's fractional coordinates. A site is an atom index,
-a Wyckoff label (its first atom, or the representative with zero free
-parameters of an empty position) or fractional coordinates in the user's
-cell.
+a Wyckoff label (its first atom, or a generic point of an empty position)
+or fractional coordinates in the user's cell.
 """
 function _find_site(setting::StandardSetting, site::Integer, wps)
     checkbounds(Bool, setting.atom_positions, site) ||
@@ -207,7 +206,7 @@ function _find_site(setting::StandardSetting, site::AbstractString, wps)
     atom = findfirst(==(site), setting.atom_wyckoff)
     isnothing(atom) || return _find_site(setting, atom, wps)
     wp = wps[findfirst(==(site), labels)]
-    x = V3(parent(wp).cnst)
+    x = V3(parent(wp).cnst) + M3(parent(wp).free) * _GENERIC_PARAMETERS
     return wp, x, V3(mod.(P \ (x - p) .+ 1.0e-10, 1) .- 1.0e-10)
 end
 function _find_site(setting::StandardSetting, site::AbstractVector{<:Real}, wps)
@@ -287,11 +286,19 @@ end
 # every irrep of a crystallographic point group is in an l shell below this
 const _MAX_L_SITE_IRREP = 24
 
-function Wannier.site_irreps(setting::StandardSetting, site)
+function Wannier.site_irreps(setting::StandardSetting, site; spinful::Bool = false)
     sgnum = setting.spacegroup_number
     wps = wyckoffs(sgnum, Val(3))
     wp, _, center = _find_site(setting, site, wps)
     siteirs, labels = _site_irreps(_spacegroup(sgnum), wp)
+    if spinful
+        ops = _operations(_setting_symops(setting), setting.lattice)
+        reps = _site_representations(ops, _wyckoff_label(wp), center, true, true)
+        return Wannier.SiteIrreps(
+            sgnum, _wyckoff_label(wp), first(siteirs).pglabel, true, center, _corep_labels(reps),
+            [size(e.V, 2) ÷ length(e.sites) for e in reps], [e.l for e in reps],
+        )
+    end
     Ws = [rotation(h) for h in operations(group(first(siteirs)))]
     irreps = [_site_irrep([tr(m) for m in ir.matrices], Ws) for ir in siteirs]
     lowest_l = map(irreps) do irrep
@@ -301,7 +308,7 @@ function Wannier.site_irreps(setting::StandardSetting, site)
         error("a site irrep of $(_wyckoff_label(wp)) is in no l shell up to $_MAX_L_SITE_IRREP")
     end
     return Wannier.SiteIrreps(
-        sgnum, _wyckoff_label(wp), first(siteirs).pglabel, center, labels,
+        sgnum, _wyckoff_label(wp), first(siteirs).pglabel, false, center, labels,
         getfield.(irreps, :dimension), lowest_l,
     )
 end

@@ -215,20 +215,33 @@ corep of the s, p, d and f shells (spinor shells when `spinful`) at every
 maximal Wyckoff position, lowest `l` first.
 """
 function _elementary_representations(setting, ops, spinful, time_reversal; max_l = 3)
-    rng = Random.MersenneTwister(20260923)
     ebrs = _InducedRep[]
     for (wyckoff, τ0, n_sites) in _maximal_positions(setting)
-        sites, _, stabilizer = _orbit(ops, τ0)
-        length(sites) == n_sites ||
-            error("the orbit of $wyckoff has $(length(sites)) sites under the constraint group, expected $n_sites")
-        characters = Vector{ComplexF64}[]
-        for l in 0:max_l, (V0, χ) in _site_coreps(ops, stabilizer, l, spinful, time_reversal, rng)
-            any(c -> isapprox(c, χ; atol = 1.0e-6), characters) && continue
-            push!(characters, χ)
-            push!(ebrs, _induce(ops, wyckoff, τ0, l, V0, spinful))
-        end
+        reps = _site_representations(ops, wyckoff, τ0, spinful, time_reversal; max_l)
+        length(first(reps).sites) == n_sites ||
+            error("the orbit of $wyckoff has $(length(first(reps).sites)) sites under the constraint group, expected $n_sites")
+        append!(ebrs, reps)
     end
     return ebrs
+end
+
+"""
+The distinct site coreps of the s to f shells (spinor shells when `spinful`)
+at the site `τ0` (fractional, input setting) of Wyckoff position `wyckoff`,
+each induced to a band representation, lowest `l` first. The random draws
+that split a shell are seeded per site, so the list and the letters of
+`_corep_labels` do not depend on which other sites are computed.
+"""
+function _site_representations(ops, wyckoff, τ0, spinful, time_reversal; max_l = 3)
+    rng = Random.MersenneTwister(20260923)
+    _, _, stabilizer = _orbit(ops, τ0)
+    reps, characters = _InducedRep[], Vector{ComplexF64}[]
+    for l in 0:max_l, (V0, χ) in _site_coreps(ops, stabilizer, l, spinful, time_reversal, rng)
+        any(c -> isapprox(c, χ; atol = 1.0e-6), characters) && continue
+        push!(characters, χ)
+        push!(reps, _induce(ops, wyckoff, τ0, l, V0, spinful))
+    end
+    return reps
 end
 
 # ---------------------------------------------------------------- irreducible basis at k

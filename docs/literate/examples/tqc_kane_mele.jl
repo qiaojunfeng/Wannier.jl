@@ -229,6 +229,18 @@ for (λ_v, target, group) in ((0.5, :B, :p3m1), (0.1, :B, :p3m1), (0.0, :center,
     )
 end
 
+#=
+The `p6mm` decomposition names its band representation `(1a|2c(d½))`, the
+third Kramers pair at the hexagon center. Crystalline tabulates no
+double-valued site irreps, so [`site_irreps`](@ref) with `spinful = true`
+finds them numerically, labelled by dimension, a letter in order of first
+appearance and the spinor shell they first appear in. The bands carry the
+pair that first appears in ``d \otimes \tfrac12``, the ``m_j = \pm 5/2`` pair
+of the sixfold axis, not the s-like `2a(s½)` the target induces: the
+rejection at Γ excludes the chosen target, not every atomic limit.
+=#
+site_irreps(constraint_setting(0.0, :center, :p6mm)[2], "1a"; spinful = true)
+
 # The mesh sees only the kz = 0 kpoints Γ, K and M, so the indicator group
 # above is that of the rows present. The irreps a target induces need no mesh
 # and carry every maximal kpoint of the 3D space groups P3m1 (156) and P6mm
