@@ -618,7 +618,14 @@ Spinless: the band representations of Crystalline's `calc_bandreps`.
 Spinful, two bases:
 - `basis = :elementary`: every elementary band representation (the site
   coreps of the s to f spinor shells). This is the statement of topological
-  quantum chemistry: an empty result is evidence of topology.
+  quantum chemistry: an empty result is evidence of topology. Crystalline
+  tabulates no double-valued site irreps, so these coreps carry provisional
+  labels `"2c(d½)"`: the dimension, a letter counting the coreps of that
+  dimension at the Wyckoff position in order of first appearance when the
+  shells s⊗½, p⊗½, d⊗½, f⊗½ are scanned in turn, and the shell where it
+  first appears. At `1a` of p6mm the three Kramers pairs are `2a(s½)`,
+  `2b(p½)` and `2c(d½)`, the m_j = ±1/2, ±3/2 and ±5/2 pairs of the sixfold
+  axis; [`site_irreps`](@ref) lists only the single-valued irreps.
 - `basis = :projections`: spinless site irrep ⊗ spin ½, the targets w90
   spinor projections can express (see [`suggest_projections`](@ref)), with
   each multiplicity bounded by the independent s, p, d orbitals available.
