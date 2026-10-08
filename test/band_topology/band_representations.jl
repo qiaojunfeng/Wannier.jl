@@ -290,7 +290,7 @@ end
     @test isempty(topology.missing_klabels)
     # Fd-3m without spin has no symmetry indicators
     @test isempty(topology.indicator_group) && isempty(topology.indicators)
-    @test sprint(show, topology) == "BandTopology(band_representation)"
+    @test sprint(show, topology) == "BandTopology(band_representation, trivial indicator group)"
 
     # synthetic content: replace the irreps at L and keep the rest
     with_L(content) = MaximalKpointIrreps(

@@ -59,3 +59,38 @@
     mlwf = [table.omega_mlwf[i] for i in eachindex(table.N) if table.lambda_v[i] == 0.1 && table.target[i] == "A" && table.group[i] == "p1"]
     @test maximum(mlwf[2:end]) < 0.7 && Ω(0.1, "A", "p1")[end] > 1.3
 end
+
+@testitem "Kane-Mele: trivial indicator group of p3m1 and p6mm with spin and Θ" begin
+    using Wannier.AnalyticModels, Crystalline, Spglib
+    # Po, Vishwanath, Watanabe (2017): without inversion P3m1 (156) and P6mm (183)
+    # have no symmetry indicators, so the Z2 phase is a band representation at the
+    # level of its irreps (the empty hexagon center) and eigenvalue-invisible
+    for (λ_v, target, group, sgnum) in ((0.1, :B, :p3m1, 156), (0.0, :center, :p6mm, 183))
+        sm = SymmetricModel(KaneMele(; sublattice_potential = λ_v), 6; target, group)
+        c = sm.crystal
+        labels = iszero(λ_v) ? fill("X", 2) : c.atom_labels
+        setting = standard_setting(c.lattice, c.atom_positions, labels; symops = symmetry_operations(sm))
+        @test setting.spacegroup_number == sgnum
+        bands = classify_band_topology(bloch_irreps(sm, setting); allow_missing_kpoints = true)
+        @test bands.kind === :band_representation
+        @test isempty(bands.indicator_group) && isempty(bands.indicators)
+        @test sort(bands.missing_klabels) == sort(["H", "A", "L"])
+        # the induced irreps of the target carry all six maximal kpoints of the 3D group
+        full = classify_band_topology(induced_irreps(sm, setting))
+        @test full.kind === :band_representation && isempty(full.indicator_group) && isempty(full.missing_klabels)
+        @test sprint(show, full) == "BandTopology(band_representation, trivial indicator group)"
+        # Crystalline's tabulated spinful band representations agree
+        @test isempty(Crystalline.nontrivial_factors(Crystalline.bandreps(sgnum, 3; spinful = true, timereversal = true)))
+    end
+    # Θ alone (P1): the trivial little group has one real irrep, doubled by
+    # Θ² = −1 into a Kramers pair (Wigner type b, label `Γ[1a]Γ[1a]`); counting
+    # it twice would leave a spurious ℤ₂ in the indicator group
+    sm = SymmetricModel(KaneMele(; sublattice_potential = 0.1), 6; target = :A, group = :p1)
+    c = sm.crystal
+    setting = standard_setting(c.lattice, c.atom_positions, c.atom_labels; symops = symmetry_operations(sm))
+    @test setting.spacegroup_number == 1
+    bands = bloch_irreps(sm, setting)
+    @test all(content == ["$(k)[1a]$(k)[1a]" => 1] for (k, content) in zip(bands.klabels, bands.irreps))
+    @test isempty(classify_band_topology(bands; allow_missing_kpoints = true).indicator_group)
+    @test isempty(classify_band_topology(induced_irreps(sm, setting)).indicator_group)
+end

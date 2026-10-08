@@ -240,38 +240,58 @@ their labels `"$(klabel)[d<letter>]"` (provisional, not BCS).
 """
 function _irreducible_basis(ebrs, ops, hs, spinful, k, klabel; time_reversal = true)
     rng = Random.MersenneTwister(20260924)
-    basis = Tuple{Vector{ComplexF64}, Int, Int}[]    # (χ, dim, first ebr)
+    basis = Tuple{Vector{ComplexF64}, Int, Int, Int}[]    # (χ, dim, first ebr, Wigner η)
     for (e, ebr) in enumerate(ebrs)
         for (Q, ρQ) in Wannier._irrep_copies(_induced_matrices(ebr, ops, hs, spinful, k), rng)
             χ = [tr(ρ) for ρ in ρQ]
-            any(b -> isapprox(b[1], χ; atol = 1.0e-6), basis) || push!(basis, (χ, size(Q, 2), e))
+            any(b -> isapprox(b[1], χ; atol = 1.0e-6), basis) || push!(basis, (χ, size(Q, 2), e, _wigner_type(ρQ, spinful)))
         end
     end
     counts = Dict{Int, Int}()
-    labels = map(basis) do (_, dim, _)
+    labels = map(basis) do (_, dim, _, _)
         counts[dim] = get(counts, dim, 0) + 1
         "$(klabel)[$(dim)$('a' + counts[dim] - 1)]"
     end
     characters = [b[1] for b in basis]
-    # at a time-reversal-invariant kpoint (k ≡ −k), a pair of complex-
-    # conjugate irreps is one corep: merge it (label `X[1a]X[1b]`, like the
-    # BCS `¹E²E`); bands and band representations always contain both
+    # at a time-reversal-invariant kpoint (k ≡ −k) the coreps follow Wigner's
+    # test η: a type-(c) pair of complex-conjugate irreps is one corep (label
+    # `X[1a]X[1b]`, like the BCS `¹E²E`), and a type-(b) irrep is doubled
+    # (`X[1a]X[1a]`, the Kramers pair of a real irrep when Θ² = −1); bands
+    # and band representations always contain the whole corep
     if time_reversal && _isint(2 .* k)
         merged, merged_labels, used = Vector{ComplexF64}[], String[], falses(length(characters))
         for a in eachindex(characters)
             used[a] && continue
             partner = findfirst(b -> b != a && !used[b] && isapprox(characters[b], conj.(characters[a]); atol = 1.0e-6), eachindex(characters))
-            if isnothing(partner)
-                push!(merged, characters[a]); push!(merged_labels, labels[a])
-            else
+            if !isnothing(partner)
                 used[partner] = true
                 push!(merged, characters[a] .+ characters[partner]); push!(merged_labels, labels[a] * labels[partner])
+            elseif basis[a][4] == -1
+                push!(merged, 2 .* characters[a]); push!(merged_labels, labels[a] * labels[a])
+            else
+                push!(merged, characters[a]); push!(merged_labels, labels[a])
             end
             used[a] = true
         end
         characters, labels = merged, merged_labels
     end
     return characters, labels
+end
+
+"""
+Wigner's test of the irrep `ρ` of the unitary little group of a
+time-reversal-invariant kpoint under Θ with Θ² = ∓1 (spinful / spinless):
+`η = Θ² ⋅ (1/|G|) Σ_h tr(ρ(h)²)`, which is `1` for a corep of type (a)
+(the irrep alone), `-1` for type (b) (the irrep doubled), `0` for type (c)
+(paired with its complex conjugate). Θ commutes with every `ρ(h)` (real
+orbital rotations ⊗ SU(2) matrices, real phases at k ≡ −k), so
+`(Θh)² = Θ² h²`.
+"""
+function _wigner_type(ρ, spinful)
+    η = (spinful ? -1 : 1) * real(sum(tr(m * m) for m in ρ)) / length(ρ)
+    abs(η - round(η)) < 1.0e-3 && -1 <= round(Int, η) <= 1 ||
+        error("Wigner's test gave η = $η, not 0 or ±1; check the little-group matrices")
+    return round(Int, η)
 end
 
 """

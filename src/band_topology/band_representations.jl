@@ -696,8 +696,13 @@ end
 
 function Base.show(io::IO, t::BandTopology)
     print(io, "BandTopology(", t.kind)
-    if !isempty(t.indicator_group) && !isempty(t.indicators)
-        print(io, ", indicators (", join(t.indicators, ", "), ") in ", join(["ℤ$(λ)" for λ in t.indicator_group], "×"))
+    group = join(["ℤ$(λ)" for λ in t.indicator_group], "×")
+    if isempty(t.indicator_group)
+        print(io, ", trivial indicator group")
+    elseif isempty(t.indicators)
+        print(io, ", indicator group ", group)
+    else
+        print(io, ", indicators (", join(t.indicators, ", "), ") in ", group)
     end
     isempty(t.missing_klabels) || print(io, ", without ", join(t.missing_klabels, ", "))
     return print(io, ")")
