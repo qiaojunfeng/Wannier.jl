@@ -5,6 +5,8 @@
     @test n_bands(model) == 16
     @test n_wannier(model) == 8
     @test n_kpoints(model) == 9^3
+    # the kpoints are the exact mesh, not the digits of the win file
+    @test all(k -> k .* 9 == round.(k .* 9), model.kneighbors.kpoints)
 end
 
 @testitem "write_w90" begin

@@ -28,6 +28,13 @@ symmetry constraint, and keeps the overlaps, eigenvalues and initial gauge on
 the IBZ kpoints; [`Model(::SymmetricModel)`](@ref) reconstructs the full mesh
 when needed.
 
+The full mesh is the `kpoints` block of `.win` and the irreducible points
+are those of `.isym`, both restored to the exact `mp_grid` mesh by
+[`snap_kpoints`](@ref): the `.nnkp` prints eight decimals and the `.isym`
+ten, and a rounding of ``10^{-8}`` in a kpoint leaves symmetry defects of
+order ``10^{-7}`` eV in every interpolant. The `.nnkp` contributes only the
+neighbor tables and the projections.
+
 By default, WF centers come from the projections in `.nnkp` (the
 `spinor_projections` block when present, `projections` otherwise), restored
 to full precision by [`snap_centers`](@ref) with the `atoms_frac` of `.win`
@@ -76,8 +83,21 @@ function read_w90_ibz(
     end
 
     nnkp = read_nnkp("$prefix.nnkp")
-    kneighbors = KpointNeighbors(nnkp)
+    win = read_win("$prefix.win")
+    # the full mesh comes from the .win, restored to the exact mp_grid: the
+    # .nnkp prints eight decimals and the .isym ten, and either rounding
+    # enters the phases of every expansion matrix and Fourier sum
+    kpoints = snap_kpoints(win["kpoints"], win["mp_grid"])
+    length(nnkp.kpoints) == length(kpoints) || error(
+        "$prefix.nnkp and $prefix.win list different numbers of kpoints"
+    )
+    all(isapprox.(nnkp.kpoints, kpoints; atol = 1.0e-5)) ||
+        error("$prefix.nnkp and $prefix.win list different kpoints")
+    kneighbors = KpointNeighbors(
+        reciprocal_lattice(win["unit_cell_cart"]), kpoints, nnkp.kpb_k, nnkp.kpb_G
+    )
     isym = read_isym("$prefix.isym")
+    kpoints_ibz = snap_kpoints(isym.kpoints_ibz, win["mp_grid"])
     eigenvalues_ibz = read_eig("$prefix.ieig")
     if clean_representations
         clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues_ibz)
@@ -87,14 +107,14 @@ function read_w90_ibz(
 
     reps = _select_orbital_reps(nnkp, isym, orbital_reps, atol_orbital_reps)
 
-    win = read_win("$prefix.win")
     target_centers = if isnothing(centers)
         snap_centers(projection_centers(nnkp), win["atoms_frac"])
     else
         collect(centers)
     end
     wannier_symmetry = WannierSymmetry(isym.symops, reps, target_centers; isym.spinors)
-    constraint = SymmetryConstraint(kneighbors, BlochSymmetry(isym), wannier_symmetry)
+    bloch_symmetry = BlochSymmetry(isym.symops, isym.littlegroup_reps, kpoints_ibz; isym.spinors)
+    constraint = SymmetryConstraint(kneighbors, bloch_symmetry, wannier_symmetry)
 
     # The .immn lists the neighbors of every IBZ kpoint in the global b order of
     # the stencil. Its headers name only the IBZ representative of k + b, which

@@ -1,4 +1,4 @@
-export kpoint_mappings, match_kpoints
+export kpoint_mappings, match_kpoints, snap_kpoints
 
 """
     match_kpoints(kpoints_a, kpoints_b; atol = 1e-6) -> Vector{Int}
@@ -195,6 +195,41 @@ floating point representation, e.g.
 function rationalize_points(points::AbstractVector; atol::Real = 1.0e-5)
     return map(points) do p
         rationalize.(p; tol = atol)
+    end
+end
+
+"""
+    snap_kpoints(kpoints, kgrid; atol = 1e-5)
+
+Restore the full precision of the kpoints of a uniform `kgrid` mesh printed
+with a few decimals in a file (`0.14285714` for 1/7 in a `.nnkp`, ten
+decimals in a `.isym`). Each fractional coordinate is replaced by the nearest
+`i / N` of its grid direction, keeping the point's own cell image. A mesh
+shifted off ``Γ`` keeps the shift of its first point, so only the common
+offset keeps the file's precision. Throws an `ArgumentError` when a point is
+farther than `atol` from the mesh.
+
+The readers `read_w90` and `read_w90_ibz` apply this to the `.win` and
+`.isym` kpoints: a rounding of ``10^{-8}`` in a kpoint enters the phases
+``e^{-2πi\\,\\mathbf{k}·\\mathbf{R}}`` of every Fourier sum and symmetry
+operation and leaves symmetry defects of order ``10^{-7}`` eV in the
+interpolated bands, visible as splittings of protected degeneracies off the
+mesh.
+"""
+function snap_kpoints(kpoints::AbstractVector, kgrid::AbstractVector{<:Integer}; atol::Real = 1.0e-5)
+    isempty(kpoints) && throw(ArgumentError("kpoints is empty"))
+    length(kgrid) == 3 || throw(DimensionMismatch("kgrid must have 3 entries"))
+    N = Vec3{Float64}(kgrid)
+    k1 = Vec3{Float64}(first(kpoints))
+    shift = k1 - round.(k1 .* N) ./ N
+    maximum(abs, shift) <= atol && (shift = zero(Vec3{Float64}))
+    return map(kpoints) do k
+        k = Vec3{Float64}(k)
+        snapped = round.((k - shift) .* N) ./ N + shift
+        maximum(abs, k - snapped) <= atol || throw(
+            ArgumentError("kpoint $k is not on the $(Tuple(kgrid)) mesh within atol = $atol"),
+        )
+        snapped
     end
 end
 

@@ -33,6 +33,10 @@
                 for k in axes(gauge_ibz, 3)
         ) < 1.0e-12
         @test Wannier.covariance_residual(gauge_ibz, constraint) < 1.0e-7
+        # the kpoints are the exact mesh, not the digits of the nnkp or isym
+        kgrid = Wannier.kgrid(constraint.neighbor_stars.kstencil)
+        @test all(k -> k .* kgrid == round.(k .* kgrid), constraint.kpoint_stars.kpoints_fbz)
+        @test all(k -> k .* kgrid == round.(k .* kgrid), constraint.bloch_symmetry.kpoints_ibz)
 
         # a missing Bloch-only file is reported
         mv("$prefix.immn", "$prefix.immn.bak")

@@ -100,8 +100,10 @@ end
     win = read_win(dataset"Si2_valence/Si2_valence.win")
     path = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
     result = interpolate(tb, (BandEnergy(),), kpoints(path))
+    # wannier90 Fourier-transforms with the kpoints as printed in the .win,
+    # read_w90 with the exact mesh (snap_kpoints): the bands differ by ~1e-6 eV
     @test all(
-        isapprox(view(result.band_energy, :, index), view(reference.eigenvalues, :, index); atol = 1.0e-7)
+        isapprox(view(result.band_energy, :, index), view(reference.eigenvalues, :, index); atol = 2.0e-6)
             for index in axes(result.band_energy, 2)
     )
 end

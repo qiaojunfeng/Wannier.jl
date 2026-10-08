@@ -167,3 +167,22 @@ end
         [kpoints[1] + Wannier.Vec3(1.0e-3, 0, 0)], kpoints
     )
 end
+
+@testitem "snap_kpoints restores the exact mesh" begin
+    using Wannier: Vec3
+    kgrid = [7, 7, 1]
+    exact = Wannier.uniform_kpoints(kgrid)
+    # the eight decimals of a .nnkp
+    printed = [Vec3(round.(k; digits = 8)) for k in exact]
+    @test maximum(maximum(abs, k - e) for (k, e) in zip(printed, exact)) > 1.0e-9
+    @test snap_kpoints(printed, kgrid) == exact
+    # a point outside [0, 1) keeps its cell image
+    @test snap_kpoints([Vec3(-0.14285714, 1.0, 0.0)], kgrid) == [Vec3(-1 / 7, 1.0, 0.0)]
+    # a shifted mesh keeps the shift of its first point
+    shifted = [k + Vec3(0.05, 0.0, 0.0) for k in printed]
+    snapped = snap_kpoints(shifted, kgrid)
+    @test snapped[1] == shifted[1]
+    @test snapped[2] ≈ exact[2] + Vec3(0.05, 0.0, 0.0) atol = 1.0e-15
+    @test_throws ArgumentError snap_kpoints([exact[1], Vec3(0.1, 0.0, 0.0)], kgrid)
+    @test_throws ArgumentError snap_kpoints(Vec3{Float64}[], kgrid)
+end

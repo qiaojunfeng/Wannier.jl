@@ -44,6 +44,11 @@ which case `amn` is not read.
 - use_mmn_bvectors: use the b-vectors in `mmn` file instead of regenerating them.
 - kstencil_algorithm: algorithm of [`kspace_stencil`](@ref) when
     `use_mmn_bvectors` is `false`. Default is `FirstOrderKSpaceStencil()`.
+
+The kpoints are those of the `win` file restored to the exact `mp_grid` mesh
+by [`snap_kpoints`](@ref), so that the digits they were printed with do not
+enter the Fourier phases (wannier90 uses them as printed, which differs at
+the ``10^{-7}`` eV level for eight decimals).
 """
 function read_w90(
         prefix::AbstractString;
@@ -63,7 +68,9 @@ function read_w90(
     nwann = win["num_wann"]
     lattice = win["unit_cell_cart"]
     recip_lattice = reciprocal_lattice(lattice)
-    nkpts = length(win["kpoints"])
+    # the file digits of the kpoints would enter every phase e^{-2πi k·R}
+    kpoints = snap_kpoints(win["kpoints"], win["mp_grid"])
+    nkpts = length(kpoints)
 
     isfile(prefix * ".mmn") || error("$(prefix).mmn file does not exist")
     mmn = read_mmn(prefix * ".mmn")
@@ -73,14 +80,12 @@ function read_w90(
     @assert size(mmn.M, 1) == nbands && size(mmn.M, 2) == nbands "different n_bands in mmn and win files"
 
     if use_mmn_bvectors
-        kneighbors = KpointNeighbors(recip_lattice, win["kpoints"], mmn.kpb_k, mmn.kpb_G)
+        kneighbors = KpointNeighbors(recip_lattice, kpoints, mmn.kpb_k, mmn.kpb_G)
     else
         atol = get(win, "kmesh_tol", default_w90_kmesh_tol())
-        kstencil = kspace_stencil(
-            recip_lattice, win["mp_grid"], win["kpoints"], kstencil_algorithm; atol
-        )
+        kstencil = kspace_stencil(recip_lattice, win["mp_grid"], kpoints, kstencil_algorithm; atol)
         @assert n_bvectors(kstencil) == nbvecs "different n_bvectors in mmn and win files"
-        kneighbors = KpointNeighbors(kstencil, win["kpoints"])
+        kneighbors = KpointNeighbors(kstencil, kpoints)
     end
     # the file lists the neighbors of each kpoint in its own order; throws if
     # a generated stencil misses one of them
