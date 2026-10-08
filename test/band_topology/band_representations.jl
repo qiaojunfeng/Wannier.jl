@@ -477,7 +477,7 @@ end
 
 @testitem "spinful band representations: Kane-Mele (subgroup constraints)" begin
     using Wannier.AnalyticModels
-    using Wannier, Crystalline, Spglib
+    using Wannier, Crystalline, Spglib, LinearAlgebra
     function decompositions(λ_v, target, group)
         kane_mele = KaneMele(; sublattice_potential = λ_v)
         sm = SymmetricModel(kane_mele, 6; target, group)
@@ -496,6 +496,20 @@ end
     # Θ only: a Kramers pair at 1a of P1 in both phases (eigenvalue-invisible)
     @test decompositions(0.5, :B, :p1) == (1, ["(1a|2a(s½)) [2 bands]"])
     @test decompositions(0.1, :B, :p1) == (1, ["(1a|2a(s½)) [2 bands]"])
+    # C6v × Θ, λ_v = 0: the s-like hexagon-center pair is rejected at Γ, but
+    # the irreps are those of the third Kramers pair at the center, which
+    # first appears in the d ⊗ ½ shell: the m_j = ±5/2 corep of the sixfold
+    # axis, χ(C₆) = 2 cos(5π/6) = −√3 (±1/2 has +√3, ±3/2 has 0)
+    @test decompositions(0.0, :center, :p6mm) == (183, ["(1a|2c(d½)) [2 bands]"])
+    Ext = Base.get_extension(Wannier, :WannierCrystallineExt)
+    sm = SymmetricModel(KaneMele(; sublattice_potential = 0.0), 6; target = :center, group = :p6mm)
+    setting = standard_setting(sm.crystal; symops = symmetry_operations(sm))
+    ops = Ext._operations(Ext._setting_symops(setting), setting.lattice)
+    ebrs = filter(e -> e.wyckoff == "1a", Ext._elementary_representations(setting, ops, true, true))
+    _, _, stabilizer = Ext._orbit(ops, [0.0, 0.0, 0.0])
+    C6 = findfirst(i -> ops[i].W^6 == I && ops[i].W^3 != I && ops[i].W^2 != I, stabilizer)
+    @test [e.l for e in ebrs] == [0, 1, 2]
+    @test real.([e.site_character[C6] for e in ebrs]) ≈ 2 .* cos.([π / 6, π / 2, 5π / 6])
 end
 
 @testitem "decompose_site_orbitals: cubic perovskite (SrVO₃-like)" begin
