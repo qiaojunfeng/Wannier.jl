@@ -63,7 +63,7 @@ function _time_reversal(symops)
     isempty(antiunitary) && return false
     grey = length(antiunitary) == length(unitary) &&
         all(a -> any(u -> u.W == a.W && _isint(u.v - a.v), unitary), antiunitary)
-    grey || throw(ArgumentError("magnetic space groups are not supported: the antiunitary operations of the .isym are not the unitary ones times time reversal"))
+    grey || throw(ArgumentError("magnetic space groups are not supported: the antiunitary symmetry operations are not the unitary ones times time reversal"))
     return true
 end
 
@@ -77,14 +77,14 @@ function _check_symops(sg, P, p, symops)
     unitary = [op for op in symops if !op.time_reversal]
     length(unitary) == length(ops) || throw(
         ArgumentError(
-            "the .isym has $(length(unitary)) unitary operations, the space group " *
+            "the symmetry operations have $(length(unitary)) unitary ones, the space group " *
                 "$(Crystalline.num(sg)) of the standard setting has $(length(ops)) per primitive cell" *
                 (_n_primitive_cells(sg, P) > 1 ? "; the user's cell holds $(_n_primitive_cells(sg, P)) primitive cells, use a primitive cell" : ""),
         ),
     )
     for op in unitary
         any(o -> o[1] == op.W && _isint(o[2] - op.v), ops) || throw(
-            ArgumentError("operation $(op.ig) of the .isym is not an operation of space group $(Crystalline.num(sg)) in this standard setting")
+            ArgumentError("symmetry operation $(op.ig) is not an operation of space group $(Crystalline.num(sg)) in this standard setting")
         )
     end
     return nothing
@@ -131,8 +131,8 @@ function Wannier.bloch_irreps(
     )
 end
 
-# the little-group matrices kept by the constraint are those of the `.isym`,
-# cleaned by `read_w90_ibz`
+# the little-group matrices kept by the constraint (those of the `.isym`,
+# cleaned by `read_w90_ibz`, or of an analytic model)
 Wannier.bloch_irreps(sm::Wannier.SymmetricModel, setting::StandardSetting; kwargs...) =
     Wannier.bloch_irreps(sm.constraint.bloch_symmetry, sm.eigenvalues, setting; kwargs...)
 
@@ -177,7 +177,7 @@ function _bloch_irreps(
         g, iki, via_tr = found
         hs = [ih for ih in eachindex(all_symops) if !all_symops[ih].time_reversal && !isnothing(dmat(iki, ih))]
         length(hs) == length(operations(lg)) || error(
-            "the .isym little group of IBZ kpoint $iki has $(length(hs)) unitary operations, $(klabel(lg)) has $(length(operations(lg)))"
+            "the little group of IBZ kpoint $iki has $(length(hs)) unitary operations, $(klabel(lg)) has $(length(operations(lg)))"
         )
         context = "bands at $(klabel(lg)) (IBZ kpoint $iki)"
         trace(ih, bs) = tr(Matrix(dmat(iki, ih))[bs, bs])
@@ -260,7 +260,7 @@ function _to_isym(ops, all_symops)
         ig = unitary[findfirst(i -> all_symops[i].W == o.W && _isint(all_symops[i].v - o.v), unitary)]
         u = SMatrix{2, 2, ComplexF64, 4}(all_symops[ig].u)
         σ = real(tr(u * o.S')) / 2
-        isapprox(abs(σ), 1; atol = 1.0e-6) || error("the .isym SU(2) matrix is not ± find_u(R)")
+        isapprox(abs(σ), 1; atol = 1.0e-6) || error("the SU(2) matrix of symmetry operation $ig is not ± find_u(R)")
         (ig, round(Int, σ), round.(all_symops[ig].v - o.v))
     end
 end

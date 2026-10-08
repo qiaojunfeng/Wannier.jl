@@ -70,8 +70,8 @@ struct MaximalKpointIrreps
     """those kpoints in the user's fractional coordinates"""
     kpoints::Vector{Vec3{Float64}}
 
-    """their IBZ indices in the `.isym` file for Bloch bands; empty for trial
-    orbitals, which need no mesh"""
+    """their IBZ indices (into the `kpoints_ibz` of the [`BlochSymmetry`](@ref))
+    for Bloch bands; empty for trial orbitals, which need no mesh"""
     kpoint_indices::Vector{Int}
 
     """irrep content per kpoint as `label => multiplicity` pairs"""
@@ -527,16 +527,16 @@ The first form takes the little-group representation matrices of a
 [`BlochSymmetry`](@ref), for a `.isym` file `BlochSymmetry(read_isym(...))`,
 and the IBZ eigenvalues (`read_eig` of the `.ieig`). The second form takes
 the same data from a [`SymmetricModel`](@ref), as kept by its constraint:
-the little-group matrices of its `.isym`, cleaned by
-[`read_w90_ibz`](@ref) with the eigenvalues (no
-[`clean_littlegroup_reps!`](@ref) call is needed), and its IBZ eigenvalues.
+its little-group matrices (for a `.isym` file, cleaned by
+[`read_w90_ibz`](@ref) with the eigenvalues, so no
+[`clean_littlegroup_reps!`](@ref) call is needed) and its IBZ eigenvalues.
 These are the bands of the model, not its Wannier representation, whose
 irreps [`induced_irreps`](@ref) gives. Time reversal is taken from the
 operations. The mesh must contain the maximal kpoints to label them; those
 it misses are listed in `missing_klabels`.
 
-Spinless characters are compared in the convention of the `.isym` file (the
-physical action ``ĝ ψ(r) = ψ(ĝ^{-1} r)``) with the BCS irreps of
+Spinless characters are compared in the convention of the operations (that
+of the `.isym` file, the physical action ``ĝ ψ(r) = ψ(ĝ^{-1} r)``) with the BCS irreps of
 Crystalline, which use ``D(\\{E|t\\}) = e^{+ik·t}`` and are complex
 conjugated for the comparison.
 
@@ -544,8 +544,8 @@ Spinful (double-valued) irreps are not tabulated by Crystalline. They are
 identified numerically instead, as the irreducible characters of the
 elementary band representations induced from the site coreps of the s to f
 spinor shells at the maximal Wyckoff positions, with the SU(2) sign choice
-of the `u` field of the `.isym` operations (that of the little-group
-matrices; pw2wannier90 writes find_u(R)). Labels such as `"Γ[2a]"` give the
+of the `u` field of the operations (that of the little-group matrices;
+pw2wannier90 writes find_u(R) to the `.isym`). Labels such as `"Γ[2a]"` give the
 kpoint, the dimension and a letter in order of first appearance; a pair of
 complex-conjugate irreps at a time-reversal-invariant kpoint is one corep,
 labeled `"Γ[1a]Γ[1b]"`. The labels are provisional (not BCS names) but
@@ -640,7 +640,7 @@ at every maximal kpoint: every combination whose irrep content contains that
 of the frozen multiplets and is contained in that of the window. `frozen` is
 an energy window `(min, max)` in eV (a multiplet is frozen when its energy
 lies inside) or a `n_bands × nk_ibz` `Bool` mask on the IBZ kpoints of the
-`.isym`, e.g. `sm.frozen_states`; a mask that cuts a multiplet throws. The
+[`BlochSymmetry`](@ref), e.g. `sm.frozen_states`; a mask that cuts a multiplet throws. The
 number of Wannier functions is free: `dimension` is an integer or a range;
 by default the search returns the combinations of the smallest dimension
 that has any, from the largest frozen count at a maximal kpoint up to the
