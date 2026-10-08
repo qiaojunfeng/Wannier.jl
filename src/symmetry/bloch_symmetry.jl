@@ -20,7 +20,10 @@ representation carried by the Wannier functions; a
 [`SymmetryConstraint`](@ref) pairs the two. `littlegroup_reps` is the flat
 `WannierIO.LittleGroupRep` list of a `.isym` file; the second form takes the
 operations, little-group representations, IBZ kpoints and `spinors` flag of a
-`WannierIO.read_isym` result.
+`WannierIO.read_isym` result, with the kpoints restored from the ten decimals
+of the file to the exact mesh by [`snap_kpoints`](@ref). The file's
+representation matrices are used as they are; `read_w90_ibz` cleans them
+with [`clean_littlegroup_reps!`](@ref) first, which needs the eigenvalues.
 
 # Fields
 $(FIELDS)
@@ -79,8 +82,9 @@ function BlochSymmetry(
     )
 end
 
-BlochSymmetry(isym::WannierIO.Isym) =
-    BlochSymmetry(isym.symops, isym.littlegroup_reps, isym.kpoints_ibz; isym.spinors)
+BlochSymmetry(isym::WannierIO.Isym) = BlochSymmetry(
+    isym.symops, isym.littlegroup_reps, snap_kpoints(isym.kpoints_ibz); isym.spinors
+)
 
 n_bands(symmetry::BlochSymmetry) = size(first(first(symmetry.littlegroup_d)), 1)
 n_kpoints(symmetry::BlochSymmetry) = length(symmetry.kpoints_ibz)

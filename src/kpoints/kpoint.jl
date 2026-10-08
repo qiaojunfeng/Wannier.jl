@@ -200,17 +200,23 @@ end
 
 """
     snap_kpoints(kpoints, kgrid; atol = 1e-5)
+    snap_kpoints(kpoints; atol = 1e-5)
 
-Restore the full precision of the kpoints of a uniform `kgrid` mesh printed
-with a few decimals in a file (`0.14285714` for 1/7 in a `.nnkp`, ten
-decimals in a `.isym`). Each fractional coordinate is replaced by the nearest
-`i / N` of its grid direction, keeping the point's own cell image. A mesh
-shifted off ``Γ`` keeps the shift of its first point, so only the common
-offset keeps the file's precision. Throws an `ArgumentError` when a point is
-farther than `atol` from the mesh.
+Restore the full precision of the kpoints of a uniform mesh printed with a
+few decimals in a file (`0.14285714` for 1/7 in a `.nnkp`, ten decimals in a
+`.isym`). With the mesh size `kgrid`, each fractional coordinate is replaced
+by the nearest `i / N` of its grid direction, keeping the point's own cell
+image; a mesh shifted off ``Γ`` keeps the shift of its first point, so only
+the common offset keeps the file's precision. Throws an `ArgumentError` when
+a point is farther than `atol` from the mesh. Without `kgrid`, as for the
+irreducible points of a `.isym`, which do not reveal the mesh, each
+coordinate is replaced by the simplest fraction within `atol`
+(`rationalize`), which is the mesh fraction for any mesh of fewer than
+about ``1/\\sqrt{2\\,\\mathrm{atol}}`` points per direction.
 
-The readers `read_w90` and `read_w90_ibz` apply this to the `.win` and
-`.isym` kpoints: a rounding of ``10^{-8}`` in a kpoint enters the phases
+`read_w90`, `read_w90_ibz`, `KpointNeighbors(nnkp)` and
+`BlochSymmetry(isym)` apply this to the `.win`, `.nnkp` and `.isym`
+kpoints: a rounding of ``10^{-8}`` in a kpoint enters the phases
 ``e^{-2πi\\,\\mathbf{k}·\\mathbf{R}}`` of every Fourier sum and symmetry
 operation and leaves symmetry defects of order ``10^{-7}`` eV in the
 interpolated bands, visible as splittings of protected degeneracies off the
@@ -230,6 +236,13 @@ function snap_kpoints(kpoints::AbstractVector, kgrid::AbstractVector{<:Integer};
             ArgumentError("kpoint $k is not on the $(Tuple(kgrid)) mesh within atol = $atol"),
         )
         snapped
+    end
+end
+
+function snap_kpoints(kpoints::AbstractVector; atol::Real = 1.0e-5)
+    isempty(kpoints) && throw(ArgumentError("kpoints is empty"))
+    return map(kpoints) do k
+        Vec3{Float64}(rationalize.(Vec3{Float64}(k); tol = atol))
     end
 end
 

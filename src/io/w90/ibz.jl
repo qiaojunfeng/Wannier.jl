@@ -85,8 +85,9 @@ function read_w90_ibz(
     nnkp = read_nnkp("$prefix.nnkp")
     win = read_win("$prefix.win")
     # the full mesh comes from the .win, restored to the exact mp_grid: the
-    # .nnkp prints eight decimals and the .isym ten, and either rounding
-    # enters the phases of every expansion matrix and Fourier sum
+    # .nnkp prints eight decimals, and the rounding would enter the phases of
+    # every expansion matrix and Fourier sum (the .isym kpoints are restored
+    # by BlochSymmetry)
     kpoints = snap_kpoints(win["kpoints"], win["mp_grid"])
     length(nnkp.kpoints) == length(kpoints) || error(
         "$prefix.nnkp and $prefix.win list different numbers of kpoints"
@@ -97,7 +98,6 @@ function read_w90_ibz(
         reciprocal_lattice(win["unit_cell_cart"]), kpoints, nnkp.kpb_k, nnkp.kpb_G
     )
     isym = read_isym("$prefix.isym")
-    kpoints_ibz = snap_kpoints(isym.kpoints_ibz, win["mp_grid"])
     eigenvalues_ibz = read_eig("$prefix.ieig")
     if clean_representations
         clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues_ibz)
@@ -113,8 +113,7 @@ function read_w90_ibz(
         collect(centers)
     end
     wannier_symmetry = WannierSymmetry(isym.symops, reps, target_centers; isym.spinors)
-    bloch_symmetry = BlochSymmetry(isym.symops, isym.littlegroup_reps, kpoints_ibz; isym.spinors)
-    constraint = SymmetryConstraint(kneighbors, bloch_symmetry, wannier_symmetry)
+    constraint = SymmetryConstraint(kneighbors, BlochSymmetry(isym), wannier_symmetry)
 
     # The .immn lists the neighbors of every IBZ kpoint in the global b order of
     # the stencil. Its headers name only the IBZ representative of k + b, which

@@ -16,15 +16,20 @@ A `nnkp` file stores no b-vector weights: by default they are computed with
 6 cubic neighbors of [`generate_nnkp`](@ref) with `CubicNearestKSpaceStencil()`
 are not a complete stencil and [`parallel_transport`](@ref) does not need
 weights, so `zeros(6)` will do.
+
+The kpoints are restored from the eight decimals of the file to the exact
+mesh by [`snap_kpoints`](@ref).
 """
 function KpointNeighbors(nnkp::WannierIO.Nnkp)
     return KpointNeighbors(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
 end
 
 function KpointNeighbors(nnkp::WannierIO.Nnkp, bweights::AbstractVector)
-    recip_lattice, kpoints = nnkp.recip_lattice, nnkp.kpoints
+    recip_lattice = nnkp.recip_lattice
+    kgrid = vec3(guess_kgrid(nnkp.kpoints))
+    kpoints = snap_kpoints(nnkp.kpoints, kgrid)
     bvecs = bvectors(recip_lattice, kpoints, nnkp.kpb_k, nnkp.kpb_G)
-    kstencil = KSpaceStencil(recip_lattice, vec3(guess_kgrid(kpoints)), bvecs, bweights)
+    kstencil = KSpaceStencil(recip_lattice, kgrid, bvecs, bweights)
     return KpointNeighbors(kstencil, kpoints)
 end
 

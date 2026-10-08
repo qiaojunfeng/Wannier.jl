@@ -64,3 +64,12 @@ end
     fewer = WannierSymmetry(isym.symops[1:48], isym.orbital_reps[1:48], centers; spinors = false)
     @test_throws ArgumentError SymmetryConstraint(kneighbors, bloch, fewer)
 end
+
+@testitem "BlochSymmetry(isym) restores the exact IBZ kpoints" begin
+    using Wannier.Datasets
+    isym = read_isym(dataset"Si2_hse/Si2.isym")
+    bloch = BlochSymmetry(isym)
+    kgrid = read_win(dataset"Si2_hse/Si2.win")["mp_grid"]
+    @test all(k -> k .* kgrid == round.(k .* kgrid), bloch.kpoints_ibz)
+    @test bloch.kpoints_ibz ≈ isym.kpoints_ibz atol = 1.0e-9
+end

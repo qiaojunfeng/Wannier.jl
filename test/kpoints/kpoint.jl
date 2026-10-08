@@ -185,4 +185,9 @@ end
     @test snapped[2] ≈ exact[2] + Vec3(0.05, 0.0, 0.0) atol = 1.0e-15
     @test_throws ArgumentError snap_kpoints([exact[1], Vec3(0.1, 0.0, 0.0)], kgrid)
     @test_throws ArgumentError snap_kpoints(Vec3{Float64}[], kgrid)
+    # without the mesh, as for the IBZ points of a .isym (ten decimals)
+    ibz = [Vec3(round.(k; digits = 10)) for k in exact[[1, 2, 10, 23]]]
+    @test snap_kpoints(ibz) == exact[[1, 2, 10, 23]]
+    @test snap_kpoints([Vec3(0.58333333, 0.0, 0.0)]) == [Vec3(7 / 12, 0.0, 0.0)]
+    @test_throws ArgumentError snap_kpoints(Vec3{Float64}[])
 end

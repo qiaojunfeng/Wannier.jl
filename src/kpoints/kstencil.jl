@@ -145,9 +145,10 @@ function KpointNeighbors(
         recip_lattice::AbstractMatrix, kpoints::AbstractVector,
         kpb_k::AbstractMatrix, kpb_G::AbstractMatrix,
     )
+    kgrid = vec3(guess_kgrid(kpoints))
+    kpoints = snap_kpoints(kpoints, kgrid)
     bvecs = bvectors(recip_lattice, kpoints, kpb_k, kpb_G)
     bweights = compute_bweights(bvecs)
-    kgrid = vec3(guess_kgrid(kpoints))
     return KpointNeighbors(KSpaceStencil(recip_lattice, kgrid, bvecs, bweights), kpoints)
 end
 

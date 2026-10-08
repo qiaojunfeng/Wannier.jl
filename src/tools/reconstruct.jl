@@ -38,7 +38,8 @@ function reconstruct_fbz_files(
     Wannier.normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
 
     bloch_symmetry = Wannier.BlochSymmetry(isym)
-    (; kpoints_ibz, symops, littlegroup_reps, orbital_reps) = isym
+    (; symops, littlegroup_reps, orbital_reps) = isym
+    kpoints_ibz = bloch_symmetry.kpoints_ibz
     stars = Wannier.KpointStars(kneighbors.kpoints, kpoints_ibz, symops; kneighbors.kstencil.kgrid)
     f2i = stars.fbz2ibz
 

@@ -110,3 +110,13 @@ end
     @test zero_weights.kstencil.bvectors ≈ kneighbors.kstencil.bvectors
     @test all(iszero, zero_weights.kstencil.bweights)
 end
+
+@testitem "KpointNeighbors(nnkp) restores the exact mesh" begin
+    using Wannier.Datasets
+    nnkp = read_nnkp(dataset"graphene/outputs/graphene.nnkp")
+    kneighbors = Wannier.KpointNeighbors(nnkp)
+    kgrid = Wannier.kgrid(kneighbors.kstencil)
+    @test any(k -> k .* kgrid != round.(k .* kgrid), nnkp.kpoints)
+    @test all(k -> k .* kgrid == round.(k .* kgrid), kneighbors.kpoints)
+    @test kneighbors.kpoints ≈ nnkp.kpoints atol = 1.0e-7
+end
