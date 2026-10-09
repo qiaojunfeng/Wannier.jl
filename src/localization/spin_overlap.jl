@@ -18,7 +18,7 @@ struct SpinCoupledSpread{T <: Real, S <: AbstractSpread} <: AbstractSpread
     """spread of the spin-down channel"""
     dn::S
 
-    """the ↑↓ overlap penalty Ω↑↓, see [`omega_updn`](@ref); dimensionless"""
+    """the ↑↓ overlap penalty Ω↑↓, QPPM Eq. 8; dimensionless"""
     Ωupdn::T
 
     """total spread `Ωtotal = up.Ω + dn.Ω + λ * Ω↑↓`"""
@@ -86,7 +86,7 @@ function overlap_updn(model::SpinModel)
 end
 
 """
-    omega_updn(M)
+    _omega_updn(M)
 
 Compute QPPM Eq. 8.
 
@@ -94,24 +94,15 @@ Compute QPPM Eq. 8.
 - `M`: the overlap matrix between up and down WFs, size: (n_wann, n_wann),
     should be the matrix returned from [`overlap_updn`](@ref).
 """
-function omega_updn(M::AbstractMatrix)
+function _omega_updn(M::AbstractMatrix)
     n_wann = size(M, 1)
     # I am using minus sign here because the optimizer is minimizing total spread,
     # thus maximizing the ↑↓ overlap.
     return n_wann - sum(diag(M))
 end
 
-function omega_updn(model::SpinModel, Uup, Udn)
-    return omega_updn(overlap_updn(model, Uup, Udn))
-end
-
-function omega_updn(model::SpinModel)
-    return omega_updn(overlap_updn(model))
-end
-
-# Overload accepting M directly (for solver workspace use)
-function omega_updn(M::AbstractArray{<:Complex, 3}, Uup::AbstractArray{<:Complex, 3}, Udn::AbstractArray{<:Complex, 3})
-    return omega_updn(overlap_updn(M, Uup, Udn))
+function _omega_updn(M::AbstractArray{<:Complex, 3}, Uup::AbstractArray{<:Complex, 3}, Udn::AbstractArray{<:Complex, 3})
+    return _omega_updn(overlap_updn(M, Uup, Udn))
 end
 
 @doc raw"""
@@ -163,16 +154,11 @@ function overlap_updn_grad(model::SpinModel, Uup, Udn)
     return overlap_updn_grad(model.overlaps_updn, Uup, Udn)
 end
 
-function omega_updn_grad(model::SpinModel, Uup, Udn)
-    # Internal gradient convention is df = 2 Re⟨∇f, dx⟩ (see module docstring
-    # on gradient conventions). The minus sign is baked in because
-    # `omega_updn` is defined as `n_wann - sum(diag(M))`.
-    GUup, GUdn = overlap_updn_grad(model, Uup, Udn)
-    return -2 .* GUup, -2 .* GUdn
-end
-
 # Canonical-coordinate coupling gradient, taking the ↑↓ overlap directly.
-function omega_updn_grad(
+# Internal gradient convention is df = 2 Re⟨∇f, dx⟩ (see module docstring on
+# gradient conventions). The minus sign is baked in because `_omega_updn` is
+# defined as `n_wann - sum(diag(M))`.
+function _omega_updn_grad(
         M::AbstractArray{<:Complex, 3},
         Uup::AbstractArray{<:Complex, 3},
         Udn::AbstractArray{<:Complex, 3},

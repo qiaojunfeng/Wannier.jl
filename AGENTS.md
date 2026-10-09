@@ -62,10 +62,12 @@ function that returns it (`spread` → `Spread`, `symmetry_cost` →
 holding a quantity that has a standard symbol in a cited formula uses that
 symbol, under the anchor rule (`Spread.Ω`, `ΩI`, `ω`, as `SVD.U`, `S`); a
 quantity without one uses a word (`force`, `gain`, `step`). Every function
-name is ASCII and spells a symbol out (`omega_grad`, `omega_updn`), since
+name is ASCII and spells a symbol out (`_omega_grad`, `_omega_updn`), since
 call sites must be typed and grepped. So the Marzari-Vanderbilt spread is
 `spread` in the API and in prose, `Ω` as a value, and `omega` in a function
-name.
+name. `spread` is the API; the `_omega*` functions are the kernels behind
+`fg!` and `evaluate`, underscored so that nobody mistakes them for a second
+way to get the spread.
 
 Abstract types take the bare noun (`Objective`, `Layout`, `Solver`,
 `Observable`, `SmearingFunction`); the `Abstract` prefix is reserved for when
@@ -109,7 +111,7 @@ package's only solver hierarchy.
 - `cart` / `frac` — Cartesian (Å, Å⁻¹) / fractional (lattice-relative)
   coordinates; every position-like name says which it is
 - `up` / `dn` / `updn` — spin-up channel, spin-down channel, and the
-  cross-channel ↑↓ quantity (`overlaps_updn`, `omega_updn`)
+  cross-channel ↑↓ quantity (`overlaps_updn`, `_omega_updn`)
 - `symop` — one Seitz symmetry operation `{W|v}` (`WannierIO.SymOp`)
 - `ig` / `ih` / `jh` — operation indices: `ig` is the position of ĝ in
   `symops` (`symops[ig].ig == ig`, also the `ig` field of `LittleGroupRep`),

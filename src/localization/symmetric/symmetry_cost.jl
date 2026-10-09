@@ -97,7 +97,7 @@ function symmetry_cost(
 
     # Riemannian gradient on the full-mesh admissible manifold, in the
     # kpoint-averaged metric (hence the factor nk)
-    G = omega_grad(model.kneighbors, model.overlaps, U)
+    G = _omega_grad(model.kneighbors, model.overlaps, U)
     g = similar(G)
     for ik in 1:nk
         view(g, :, :, ik) .= nk .* _admissible_tangent(

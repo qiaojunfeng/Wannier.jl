@@ -39,7 +39,7 @@
     @test !all(covariant_ibz)
     included_ibz = sm.included_states .& covariant_ibz
     included = included_ibz[:, [first(p) for p in sc.kpoint_stars.fbz2ibz]]
-    G = Wannier.omega_grad(full.kneighbors, full.overlaps, U)
+    G = Wannier._omega_grad(full.kneighbors, full.overlaps, U)
     g = similar(G)
     for ik in 1:nk
         view(g, :, :, ik) .= nk .* Wannier._admissible_tangent(

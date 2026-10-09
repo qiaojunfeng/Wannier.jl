@@ -17,7 +17,7 @@
 # ∂Q4/∂conj(M̃); the canonical gradient `GU` of this package is the real
 # gradient 2 ∂Q4/∂conj(U) (see "Gradient convention" in the architecture
 # docs), hence the factor 2 on the endpoint assembly. Both endpoints are
-# assembled: the bra-only shortcut of `omega_grad!` needs K paired across
+# assembled: the bra-only shortcut of `_omega_grad!` needs K paired across
 # reverse links, which Q4 is not (Q4 note, Sec. "Reverse links").
 #
 # Bridge: `Quartic.centering` ∈ (:actual, :raw, :fixed) are the modes of the
@@ -196,7 +196,7 @@ function quartic_fg!(
             K[n] = -(2 * wb[ib] * ρ[ik] / nk) * cis(-(b ⋅ c[n]))
             if centering == :actual && chain
                 # the phase term is undefined where the diagonal overlap
-                # vanishes, as for the spread (see `omega_grad!`)
+                # vanishes, as for the spread (see `_omega_grad!`)
                 isfinite(1 / abs(t)) || throw(_vanishing_overlap_error(abs(t), n, ik, ib))
                 K[n] -= im * wb[ib] * (b ⋅ B[n]) / (2 * nk * conj(t))
             end

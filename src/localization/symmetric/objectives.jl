@@ -25,7 +25,7 @@ spread(sm::SymmetricModel) = spread(sm, _initial_U_ibz(sm))
 
 evaluate(sm::SymmetricModel, ::Variance, U_ibz::AbstractArray{<:Complex, 3}) = spread(sm, U_ibz)
 evaluate(sm::SymmetricModel, obj::CenteredVariance, U_ibz::AbstractArray{<:Complex, 3}) =
-    omega_center(spread(sm, U_ibz); obj.r0, obj.λ)
+    _omega_center(spread(sm, U_ibz); obj.r0, obj.λ)
 evaluate(sm::SymmetricModel, obj::Union{Variance, CenteredVariance}) =
     evaluate(sm, obj, _initial_U_ibz(sm))
 
@@ -96,8 +96,8 @@ end
 # -----------------------------------------------------------------------------
 
 # The center penalty rides along inside the penalty-aware gradient kernels
-# (the same hook as `omega_grad!` in src/spread.jl); its value term is the
-# same `Ωc = λ Σₙ |rₙ − r0ₙ|²` as `omega_center`, computed from the WF
+# (the same hook as `_omega_grad!` in src/spread.jl); its value term is the
+# same `Ωc = λ Σₙ |rₙ − r0ₙ|²` as `_omega_center`, computed from the WF
 # centers the core leaves behind.
 _omega_center_value(r, r0, λ) = λ * sum(n -> sum(abs2, r[n] - r0[n]), eachindex(r0))
 

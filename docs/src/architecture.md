@@ -521,7 +521,7 @@ abstraction levels, and pretending otherwise would only blur both.
 
 ## Gradient convention
 
-The derivation behind `omega_grad!` uses the physics convention
+The derivation behind `_omega_grad!` uses the physics convention
 
 ```math
 \mathrm{d}f(x) = 2\,\mathrm{Re}\langle \nabla f, \mathrm{d}x \rangle

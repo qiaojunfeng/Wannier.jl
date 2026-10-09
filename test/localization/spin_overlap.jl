@@ -44,14 +44,14 @@ end
     using NLSolversBase
 
     function fup(Uup)
-        return Wannier.omega_updn(model, Uup, model.dn.gauges)
+        return Wannier._omega_updn(model.overlaps_updn, Uup, model.dn.gauges)
     end
     function fdn(Udn)
-        return Wannier.omega_updn(model, model.up.gauges, Udn)
+        return Wannier._omega_updn(model.overlaps_updn, model.up.gauges, Udn)
     end
 
     # analytical gradient
-    Gup, Gdn = Wannier.omega_updn_grad(model, model.up.gauges, model.dn.gauges)
+    Gup, Gdn = Wannier._omega_updn_grad(model.overlaps_updn, model.up.gauges, model.dn.gauges)
     Gup *= λ
     Gdn *= λ
 

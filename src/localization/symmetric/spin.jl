@@ -5,7 +5,7 @@
 # The canonical gauge is the pair of IBZ gauges `(U↑_ibz, U↓_ibz)`; each channel
 # spread is evaluated by that channel's own `Variance` kernel (IBZ-factorized or
 # full-mesh, chosen by its evaluation), with its own `SymmetryConstraint`. The
-# ↑↓ coupling Ω↑↓ (QPPM Eq. 8, `omega_updn`) is a plain k sum without
+# ↑↓ coupling Ω↑↓ (QPPM Eq. 8, `_omega_updn`) is a plain k sum without
 # b-vectors, so it is evaluated on the reconstructed full-mesh gauges
 # `U(kf) = 𝒦_f[U(ki) Lmat(kf)]` and its gradient pulled back to the IBZ with
 # the adjoint `pullback_gauges!`. This costs O(N_k n_b n_w²), small next to
@@ -69,14 +69,14 @@ function _fg_symmetric_coupling!(
     reconstruct_gauges!(cw.Uup, U_ibz[1], sc_up)
     reconstruct_gauges!(cw.Udn, U_ibz[2], sc_dn)
     if Gup !== nothing
-        Cup, Cdn = omega_updn_grad(ws.overlaps_updn, cw.Uup, cw.Udn)
+        Cup, Cdn = _omega_updn_grad(ws.overlaps_updn, cw.Uup, cw.Udn)
         pullback_gauges!(cw.Gup, Cup, sc_up)
         pullback_gauges!(cw.Gdn, Cdn, sc_dn)
         Gup .+= λ .* cw.Gup
         Gdn .+= λ .* cw.Gdn
     end
     F === nothing && return nothing
-    return λ * omega_updn(ws.overlaps_updn, cw.Uup, cw.Udn)
+    return λ * _omega_updn(ws.overlaps_updn, cw.Uup, cw.Udn)
 end
 
 function _fg_symmetric_spin!(

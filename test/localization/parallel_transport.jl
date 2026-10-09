@@ -309,11 +309,11 @@ end
     # vanishing diagonal overlaps at some kpoints: the spread is not differentiable
     # there, and the gradient refuses instead of producing NaN
     ti = bhz3d(; m = -2.0, N = 4)
-    @test_throws DomainError Wannier.omega_grad(ti.kneighbors, ti.overlaps, ti.gauges)
+    @test_throws DomainError Wannier._omega_grad(ti.kneighbors, ti.overlaps, ti.gauges)
     @test_throws DomainError localize(ti; max_iter = 5, show_every = 0)
     # a parallel-transport gauge of the same model has no vanishing overlaps
     U = redirect_stdout(() -> localize(ti, ParallelTransport(; use_U = true)), devnull)
-    @test all(isfinite, Wannier.omega_grad(ti.kneighbors, ti.overlaps, U))
+    @test all(isfinite, Wannier._omega_grad(ti.kneighbors, ti.overlaps, U))
 end
 
 @testitem "foster_boys_rotation: closed-form constant rotation of a transport gauge" setup = [BHZ3D] begin

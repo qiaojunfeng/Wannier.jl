@@ -7,11 +7,11 @@ export spread, center
 #
 # Internally, every spread-related gradient follows the physics convention
 #     df(x) = 2 Re⟨∇f, dx⟩
-# i.e. `omega_grad!` and `omega_updn_grad` both return ∇f *in this convention*
-# (hence the explicit factor of 2 and the factor of 4 inside `omega_grad!`).
+# i.e. `_omega_grad!` and `_omega_updn_grad` both return ∇f *in this convention*
+# (hence the explicit factor of 2 and the factor of 4 inside `_omega_grad!`).
 #
 # That is a statement about the *derivation*, not about a mismatch to correct:
-# the explicit factors of 2 and 4 inside `omega_grad!` are exactly what make the
+# the explicit factors of 2 and 4 inside `_omega_grad!` are exactly what make the
 # emitted gradient the true derivative of the spread in the real-inner-product
 # convention Optim.jl / NLSolversBase.jl consume. No rescaling is applied — or
 # needed — at the solver boundary, and the finite-difference gradient checks in
@@ -114,18 +114,18 @@ has_center_penalty(Ω::Spread) = Ω.Ωc !== nothing
 center_penalty(r0, λ) = (r, n) -> (r - λ * (r - r0[n]))
 
 """
-    omega_center(Ω::Spread; r0, λ)
+    _omega_center(Ω::Spread; r0, λ)
 
 Add the WF-center penalty `ωc = λ |r - r0|²` to the spread `Ω`; the public
 entry point is `evaluate(model, CenteredVariance(r0, λ), U)`.
 """
-function omega_center(Ω::Spread; r0::Vector{Vec3{T}}, λ::T) where {T <: Real}
+function _omega_center(Ω::Spread; r0::Vector{Vec3{T}}, λ::T) where {T <: Real}
     ωc = λ .* map(i -> (t = Ω.r[i] - r0[i]; sum(t .^ 2)), 1:length(r0))
     Ωc = sum(ωc)
     return Spread(Ω.Ω, Ω.ΩI, Ω.ΩOD, Ω.ΩD, Ω.Ωtilde, Ω.ω, Ω.r, Ωc, Ω.Ω + Ωc, ωc)
 end
 
-function omega!(
+function _omega!(
         r::Vector{<:Vec3{FT}},
         kneighbors::KpointNeighbors{FT},
         M,
@@ -210,8 +210,8 @@ function omega!(
     return Spread(Ω, ΩI, ΩOD, ΩD, Ωtilde, ω, r)
 end
 
-function omega!(kneighbors::KpointNeighbors{FT}, M, ws::FullMeshWorkspace) where {FT <: Real}
-    return omega!(ws.r, kneighbors, M, ws.Mt, ws.MU; guide = ws.guiding_centers)
+function _omega!(kneighbors::KpointNeighbors{FT}, M, ws::FullMeshWorkspace) where {FT <: Real}
+    return _omega!(ws.r, kneighbors, M, ws.Mt, ws.MU; guide = ws.guiding_centers)
 end
 
 """
@@ -234,7 +234,7 @@ function spread(kneighbors::KpointNeighbors, M::AbstractArray{<:Complex, 4}, U::
     r = zeros(Vec3{FT}, n_wann)
 
     compute_MU_Mt!(MU, Mt, kneighbors, M, U)
-    return omega!(r, kneighbors, M, Mt, MU)
+    return _omega!(r, kneighbors, M, Mt, MU)
 end
 
 function Base.show(io::IO, ::MIME"text/plain", Ω::Spread)
@@ -259,16 +259,16 @@ function Base.show(io::IO, ::MIME"text/plain", Ω::Spread)
     return show_labelled_values(io, labels, values)
 end
 
-omega_grad!(kneighbors, M, ws::FullMeshWorkspace) = omega_grad!((r, _) -> r, kneighbors, M, ws)
+_omega_grad!(kneighbors, M, ws::FullMeshWorkspace) = _omega_grad!((r, _) -> r, kneighbors, M, ws)
 
 """Gradient with an externally-provided buffer `G`; leaves `ws.GU` untouched."""
-omega_grad!(G::AbstractArray{<:Complex, 3}, kneighbors, M, ws::FullMeshWorkspace) =
-    omega_grad!((r, _) -> r, G, ws.r, kneighbors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
+_omega_grad!(G::AbstractArray{<:Complex, 3}, kneighbors, M, ws::FullMeshWorkspace) =
+    _omega_grad!((r, _) -> r, G, ws.r, kneighbors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
 
-omega_grad!(penalty::Function, G::AbstractArray{<:Complex, 3}, kneighbors, M, ws::FullMeshWorkspace) =
-    omega_grad!(penalty, G, ws.r, kneighbors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
+_omega_grad!(penalty::Function, G::AbstractArray{<:Complex, 3}, kneighbors, M, ws::FullMeshWorkspace) =
+    _omega_grad!(penalty, G, ws.r, kneighbors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
 
-function omega_grad!(
+function _omega_grad!(
         penalty::Function,
         G::AbstractArray{<:Complex, 3},
         r,
@@ -336,12 +336,12 @@ function omega_grad!(
     return G
 end
 
-function omega_grad!(penalty::Function, kneighbors, M, ws::FullMeshWorkspace{T}) where {T}
-    return omega_grad!(penalty, ws.GU, ws.r, kneighbors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
+function _omega_grad!(penalty::Function, kneighbors, M, ws::FullMeshWorkspace{T}) where {T}
+    return _omega_grad!(penalty, ws.GU, ws.r, kneighbors, M, ws.Mt, ws.MU; rg = ws.guiding_centers)
 end
 
 """
-    omega_grad(kneighbors, M, U, r)
+    _omega_grad(kneighbors, M, U, r)
 
 Compute gradient of WF spread.
 
@@ -353,7 +353,7 @@ Size of output `dΩ/dU` = `n_bands * n_wann * n_kpts`.
 - `U`: `n_wann * n_wann * n_kpts` array
 - `r`: `3 * n_wann`, the current WF centers in cartesian coordinates
 """
-function omega_grad(penalty::Function, kneighbors::KpointNeighbors, M::AbstractArray{<:Complex, 4}, U::AbstractArray{<:Complex, 3})
+function _omega_grad(penalty::Function, kneighbors::KpointNeighbors, M::AbstractArray{<:Complex, 4}, U::AbstractArray{<:Complex, 3})
     n_kpts = size(M, 4)
     n_bvecs = size(M, 3)
     n_bands = size(U, 1)
@@ -364,9 +364,9 @@ function omega_grad(penalty::Function, kneighbors::KpointNeighbors, M::AbstractA
     G = zeros(Complex{FT}, n_bands, n_wann, n_kpts)
 
     compute_MU_Mt!(MU, Mt, kneighbors, M, U)
-    return omega_grad!(penalty, G, r, kneighbors, M, Mt, MU)
+    return _omega_grad!(penalty, G, r, kneighbors, M, Mt, MU)
 end
-omega_grad(kneighbors::KpointNeighbors, M, U) = omega_grad((r, _) -> r, kneighbors, M, U)
+_omega_grad(kneighbors::KpointNeighbors, M, U) = _omega_grad((r, _) -> r, kneighbors, M, U)
 
 """
     center(kneighbors, M, U; fractional = false)
@@ -537,7 +537,7 @@ function position_operator(model::Model, U::AbstractArray{<:Complex, 3})
 end
 
 """
-    omega_local(kneighbors, M, U)
+    _omega_local(kneighbors, M, U)
 
 Local part of the contribution to `r^2`.
 
@@ -546,7 +546,7 @@ Local part of the contribution to `r^2`.
 - `M`: `n_bands * n_bands * n_bvecs * n_kpts` overlap array
 - `U`: `n_bands × n_wann × n_kpts` array
 """
-function omega_local(
+function _omega_local(
         kneighbors::KpointNeighbors{FT},
         M::AbstractArray{Complex{FT}, 4},
         U::AbstractArray{Complex{FT}, 3},

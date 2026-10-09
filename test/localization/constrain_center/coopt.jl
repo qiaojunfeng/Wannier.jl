@@ -22,10 +22,10 @@ end
 @testitem "coopt center spread" setup = [CooptCenterEnv] begin
     Ω_up = Wannier.spread(model.up)
     Ω_dn = Wannier.spread(model.dn)
-    Ω_up_c = Wannier.omega_center(Ω_up; r0 = obj.r0, λ = obj.λ)
-    Ω_dn_c = Wannier.omega_center(Ω_dn; r0 = obj.r0, λ = obj.λ)
+    Ω_up_c = Wannier._omega_center(Ω_up; r0 = obj.r0, λ = obj.λ)
+    Ω_dn_c = Wannier._omega_center(Ω_dn; r0 = obj.r0, λ = obj.λ)
     M_overlap = Wannier.overlap_updn(model)
-    Ωupdn = Wannier.omega_updn(M_overlap)
+    Ωupdn = Wannier._omega_updn(M_overlap)
     Ωtotal = Ω_up_c.Ωtotal + Ω_dn_c.Ωtotal + λ_spin * Ωupdn
 
     @test isapprox(Ω_up.Ω, 5.962059896476422; atol = 1.0e-10)
@@ -53,13 +53,13 @@ end
     using NLSolversBase
 
     function fup(Uup)
-        return Wannier.omega_updn(model, Uup, model.dn.gauges)
+        return Wannier._omega_updn(model.overlaps_updn, Uup, model.dn.gauges)
     end
     function fdn(Udn)
-        return Wannier.omega_updn(model, model.up.gauges, Udn)
+        return Wannier._omega_updn(model.overlaps_updn, model.up.gauges, Udn)
     end
 
-    Gup, Gdn = Wannier.omega_updn_grad(model, model.up.gauges, model.dn.gauges)
+    Gup, Gdn = Wannier._omega_updn_grad(model.overlaps_updn, model.up.gauges, model.dn.gauges)
     Gup *= λ_spin
     Gdn *= λ_spin
 

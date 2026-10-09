@@ -84,7 +84,7 @@ _smallest_diagonal_overlap(ws::SymmetricFullMeshWorkspace) = _smallest_diagonal_
 # NOTE: the full-mesh path (this workspace + `_fg_fullmesh_core!`) is the only place in
 # this file that takes a `Model`, and it reads nothing beyond the size
 # accessors, `model.kneighbors`, `model.overlaps`, and `model.frozen_states`
-# (via `FullMeshWorkspace(model)` and `compute_MU_Mt!`/`omega_grad!`). Everything
+# (via `FullMeshWorkspace(model)` and `compute_MU_Mt!`/`_omega_grad!`). Everything
 # else in this file acts on gauge arrays + `SymmetryConstraint` only. The
 # workspace keeps `model`, e.g. `Model(sm)` reconstructed once from a
 # `SymmetricModel`.
@@ -126,14 +126,14 @@ function _fg_fullmesh_core!(
     compute_MU_Mt!(ws.full, kneighbors, overlaps, ws.full.U)
 
     if G_ibz !== nothing
-        omega_grad!(penalty, ws.full.GU, kneighbors, overlaps, ws.full)
+        _omega_grad!(penalty, ws.full.GU, kneighbors, overlaps, ws.full)
         pullback_gauges!(G_ibz, ws.full.GU, sc)
     end
 
     F === nothing && return nothing
     # value of the *plain* spread; penalty terms are the objective's to add
     # (the WF centers are left in `ws.full.r` for it)
-    return omega!(kneighbors, overlaps, ws.full).Ω
+    return _omega!(kneighbors, overlaps, ws.full).Ω
 end
 
 # -----------------------------------------------------------------------------
@@ -245,7 +245,7 @@ end
 IBZ-factorized core: value and (unprojected) canonical gradient `dΩ/dU*(ki)` for the
 covariant gauge already stored in `ws.U_ibz`. Writes the gradient into
 `G_ibz` when given. The `penalty` function hooks a WF-center penalty into the
-gradient seeds' `q_n`, exactly as in the penalty-aware `omega_grad!` of
+gradient seeds' `q_n`, exactly as in the penalty-aware `_omega_grad!` of
 src/spread.jl (the value of the penalty term is the objective's to add; the
 WF centers are left in `ws.r` for it). The identity default is a no-op.
 """
@@ -587,7 +587,7 @@ end
 
 The full-mesh MV spread of the covariant IBZ gauge `U_ibz`, evaluated on the
 IBZ: the value sweep of [`_fg_factorized_core!`](@ref) followed by the
-decomposition of `omega!` (src/spread.jl). The full-mesh overlaps
+decomposition of `_omega!` (src/spread.jl). The full-mesh overlaps
 `M̃^{(kf,bf)} = phase · 𝒦_f[L† M̃_i R]` have the Frobenius norm of their IBZ
 source `M̃_i`, since the expansion matrices `L`, `R` are unitary and `|phase| = 1`; so
 ΩI and the off-diagonal sum come from the IBZ `M̃`, and the diagonal parts
