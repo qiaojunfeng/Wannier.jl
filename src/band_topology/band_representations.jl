@@ -864,8 +864,15 @@ For a spinful combination of the `:projections` basis (site irrep ⊗ spin ½)
 the result is a `Vector{SpinorHydrogenOrbital}`: the orbitals of the spinless
 site irreps, each as a spin-up and a spin-down spinor quantized along z,
 checked by numerical induction at every maximal kpoint. A spinful
-combination of the `:elementary` basis throws: its site coreps need not be
-(site irrep) ⊗ spin ½ and cannot in general be written as w90 projections.
+combination of the `:elementary` basis carries site coreps that need not be
+(site irrep) ⊗ spin ½; each copy is looked for as a pure subset, in
+symmetry-adapted local axes, of the w90 spinor projections ``Y_{lm} χ`` of a
+shell or of its relativistic orbitals ``Ω_{j l m_j}``
+([`RelativisticHydrogenOrbital`](@ref), ``j = l ± ½``), e.g. ``p_{1/2}`` and
+``p_{3/2}`` at a cubic site or the ``m_j = ±5/2`` pair of ``d_{5/2}`` on a
+sixfold axis. The result is a `Vector{SpinorHydrogenOrbital}` when spinor
+projections suffice, else a vector mixing both kinds; it throws when a corep
+is neither (a general spin-orbital combination would be needed).
 
 Requires `using Crystalline, Spglib` (package extension).
 """
@@ -896,9 +903,9 @@ Wyckoff label of a position that no atom occupies, to its allowed angular moment
 must be asked for), e.g. `Dict("Ru" => [2], "Ge" => [0, 1])`; sites without
 an entry allow s, p and d. Throws an `ArgumentError` for an unknown key, or
 when the allowed orbitals cannot realize a term. At most `max_options` sets
-are returned, with a warning when more exist. Spinful `:projections`
-combinations give sets of `SpinorHydrogenOrbital`s, as in
-[`suggest_projections`](@ref).
+are returned, with a warning when more exist. Spinful combinations give
+sets of `SpinorHydrogenOrbital`s, and for the `:elementary` basis also of
+[`RelativisticHydrogenOrbital`](@ref)s, as in [`suggest_projections`](@ref).
 
 Requires `using Crystalline, Spglib` (package extension).
 """

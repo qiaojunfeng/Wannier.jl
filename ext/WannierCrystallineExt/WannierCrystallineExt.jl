@@ -21,7 +21,7 @@ module WannierCrystallineExt
 using Wannier
 using Wannier.DocStringExtensions: FIELDS
 using Wannier: StandardSetting, IrrepMultiplet, MaximalKpointIrreps
-using Wannier: BandRepresentationTerm, BandRepresentationCombination
+using Wannier: BandRepresentationTerm, BandRepresentationCombination, RelativisticHydrogenOrbital
 using WannierIO: WannierIO, SymOp, HydrogenOrbital, SpinorHydrogenOrbital
 using Crystalline: Crystalline, SymOperation, LGIrrep, NewBandRep, SiteGroup,
     WyckoffPosition, calc_bandreps, wyckoffs, orbit, operations, rotation,

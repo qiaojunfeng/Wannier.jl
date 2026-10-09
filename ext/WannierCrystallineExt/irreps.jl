@@ -322,7 +322,7 @@ end
 # spinor trial orbitals: induced characters against the numerically induced
 # elementary band representations, with the SU(2) sign choice pw2wannier90 makes
 function Wannier.induced_irreps(
-        projections::AbstractVector{SpinorHydrogenOrbital}, setting::StandardSetting;
+        projections::AbstractVector{<:Union{SpinorHydrogenOrbital, RelativisticHydrogenOrbital}}, setting::StandardSetting;
         time_reversal::Bool = true,
     )
     symops = _setting_symops(setting)

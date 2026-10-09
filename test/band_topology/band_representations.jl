@@ -471,8 +471,74 @@ end
     @test orbitals isa Vector{WannierIO.SpinorHydrogenOrbital} && length(orbitals) == 42
     block_text = format_projections(orbitals)
     @test count("(u,d)[", block_text) == 21
-    # an :elementary combination need not be spinor projections
-    @test_throws ArgumentError suggest_projections(first(elementary), setting)
+    # the :elementary combination (site coreps) is realized here by spinor
+    # projections as well, and induces the block
+    from_elementary = suggest_projections(first(elementary), setting)
+    @test from_elementary isa Vector{WannierIO.SpinorHydrogenOrbital} && length(from_elementary) == 42
+    @test isempty(irreps_mismatch(induced_irreps(from_elementary, setting), block))
+end
+
+# Site coreps that are not (site irrep) ⊗ ½ need the relativistic orbitals
+# Ω_{j l m_j}: the j = l ± ½ multiplets at a cubic site, pure m_j subsets
+# along a rotation axis elsewhere; spinor projections are still preferred
+# when they carry a copy.
+@testitem "suggest_projections: spinful :elementary coreps via relativistic orbitals" setup = [BandRepresentationSi] begin
+    using Wannier.AnalyticModels
+    using Crystalline, Spglib, LinearAlgebra
+    const Rel = RelativisticHydrogenOrbital
+    const Spinor = WannierIO.SpinorHydrogenOrbital
+
+    function suggested(setting, wyckoff)
+        s = site_irreps(setting, wyckoff; spinful = true)
+        return Dict(
+            label => begin
+                c = first(decompose_band_representation(irreps))
+                orbitals = suggest_projections(c, setting)
+                @test length(orbitals) == c.dimension
+                # the suggested set induces exactly the corep's band representation
+                @test isempty(irreps_mismatch(induced_irreps(orbitals, setting), irreps))
+                orbitals
+            end for (label, irreps) in zip(s.labels, induced_irreps(s, setting))
+        )
+    end
+    quantum_numbers(orbitals) = sort(unique((o.l, o.j, abs(o.mj)) for o in orbitals))
+
+    # -43m at 8a: Γ̄₆ = s ⊗ ½ (spinor projections), Γ̄₇ = p₁/₂, Γ̄₈ = p₃/₂, two sites
+    si = suggested(setting, "8a")
+    @test si["2a(s½)"] isa Vector{Spinor} && length(si["2a(s½)"]) == 4
+    @test all(o -> o isa Rel, si["2b(p½)"]) && quantum_numbers(si["2b(p½)"]) == [(1, 1 // 2, 1 // 2)]
+    @test all(o -> o isa Rel, si["4a(p½)"]) && quantum_numbers(si["4a(p½)"]) == [(1, 3 // 2, 1 // 2), (1, 3 // 2, 3 // 2)]
+    # -3m at 16c: Γ̄₄⁻ has a spinor-projection copy, p_z ⊗ ½ along the threefold
+    # axis, preferred over p₁/₂; Γ̄₅⁻Γ̄₆⁻ is the m_j = ±3/2 pair of p₃/₂ on that axis
+    bond = suggested(setting, "16c")
+    @test bond["2a(s½)"] isa Vector{Spinor}
+    @test bond["2b(p½)"] isa Vector{Spinor} && all(o -> o.l == 1 && o.m == 1 && o.spin_qaxis == o.zaxis, bond["2b(p½)"])
+    @test all(o -> all(abs.(normalize(o.zaxis)) .≈ 1 / sqrt(3)), bond["2b(p½)"])   # along a ⟨111⟩ axis
+    @test all(o -> o isa Rel, bond["2c(p½)"]) && quantum_numbers(bond["2c(p½)"]) == [(1, 3 // 2, 3 // 2)]
+    @test all(o -> o isa Rel && o.l == 2 && abs(o.mj) == 3 // 2, bond["2d(d½)"])
+
+    # 6mm at 1a of the Kane-Mele layer: the m_j = ±3/2 pair of p₃/₂ and the
+    # m_j = ±5/2 pair of d₅/₂ along the sixfold axis
+    sm = SymmetricModel(KaneMele(; sublattice_potential = 0.0), 6; target = :center, group = :p6mm)
+    setting_km = standard_setting(sm.crystal; symops = symmetry_operations(sm))
+    km = suggested(setting_km, "1a")
+    @test km["2a(s½)"] isa Vector{Spinor}
+    @test quantum_numbers(km["2b(p½)"]) == [(1, 3 // 2, 3 // 2)] && all(o -> o.zaxis ≈ [0, 0, 1], km["2b(p½)"])
+    @test quantum_numbers(km["2c(d½)"]) == [(2, 5 // 2, 5 // 2)]
+    # a mixed set: the s pair as spinor projections, the d pair relativistic
+    s = site_irreps(setting_km, "1a"; spinful = true)
+    both = induced_irreps(s, setting_km)
+    mixed = Wannier.MaximalKpointIrreps(
+        setting_km, true, true, 4, both[1].klabels, both[1].kpoints, Int[],
+        [[k => get(Dict(a), k, 0) + get(Dict(b), k, 0) for k in union(first.(a), first.(b))] for (a, b) in zip(both[1].irreps, both[3].irreps)],
+        Dict{String, Int}(), Vector{Wannier.IrrepMultiplet}[], String[], both[1].symops,
+    )
+    c = first(decompose_band_representation(mixed))
+    orbitals = suggest_projections(c, setting_km)
+    @test count(o -> o isa Spinor, orbitals) == 2 && count(o -> o isa Rel, orbitals) == 2
+    @test isempty(irreps_mismatch(induced_irreps(orbitals, setting_km), mixed))
+    # orbital preferences apply to the spinful terms too
+    @test_throws ArgumentError suggest_projections(c, setting_km; orbitals = Dict("1a" => [0, 1]))
 end
 
 @testitem "spinful band representations: Kane-Mele (subgroup constraints)" begin

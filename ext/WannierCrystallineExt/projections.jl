@@ -456,19 +456,33 @@ function _projection_options(combination::BandRepresentationCombination, setting
     preferences = _orbital_preferences(orbitals, setting)
     sg = _spacegroup(sgnum)
     brs = calc_bandreps(sgnum, Val(3); timereversal = combination.time_reversal)
-    # a spinful term (site irrep ⊗ ½) is realized by the orbitals of the
-    # spinless site irrep, each as a Kramers pair of spinors
-    spinless = combination.spinful ? _spinless_terms(combination) : combination.terms
-    terms = [_term_choices(brs[t.index], t, setting, sg, preferences) for t in spinless]
-    check = combination.spinful ? _spinor_induction_check(combination, setting) :
-        let expected = Wannier.induced_irreps(combination, setting)
-            projections -> _check_induced(projections, setting, combination, expected)
+    elementary = combination.spinful && combination.basis === :elementary
+    if elementary
+        # a spinful term of the :elementary basis is a site corep, realized
+        # by pure subsets of a spinor basis (`_spinor_term_choices`)
+        ops = _operations(_setting_symops(setting), setting.lattice)
+        ebrs = _elementary_representations(setting, ops, true, combination.time_reversal)
+        terms = [_spinor_term_choices(ebrs[t.index], t, setting, ops, sg, preferences) for t in combination.terms]
+        check = _spinor_induction_check(combination, setting, Dict(j => e for (j, e) in enumerate(ebrs)))
+    elseif combination.spinful
+        # a spinful term (site irrep ⊗ ½) is realized by the orbitals of the
+        # spinless site irrep, each as a Kramers pair of spinors
+        terms = [_term_choices(brs[t.index], t, setting, sg, preferences) for t in _spinless_terms(combination)]
+        ops = _operations(_setting_symops(setting), setting.lattice)
+        candidates = Dict(j => e for (e, j, _, _, _) in _projection_representations(setting, ops, combination.time_reversal))
+        check = _spinor_induction_check(combination, setting, candidates)
+    else
+        terms = [_term_choices(brs[t.index], t, setting, sg, preferences) for t in combination.terms]
+        expected = Wannier.induced_irreps(combination, setting)
+        check = projections -> _check_induced(projections, setting, combination, expected)
     end
     # the key only grows along each index, so the frontier pops in key order
     key(index) = (sum(terms[t].choices[index[t]].l_total for t in eachindex(terms)), index)
     start = ones(Int, length(terms))
     frontier, seen = [key(start)], Set([start])
-    options = Vector{combination.spinful ? SpinorHydrogenOrbital : HydrogenOrbital}[]
+    eltype = elementary ? Union{SpinorHydrogenOrbital, RelativisticHydrogenOrbital} :
+        combination.spinful ? SpinorHydrogenOrbital : HydrogenOrbital
+    options = Vector{eltype}[]
     while !isempty(frontier) && length(options) < max_options
         _, index = popfirst!(frontier)
         projections = reduce(
@@ -476,7 +490,7 @@ function _projection_options(combination::BandRepresentationCombination, setting
                 terms[t].pieces[i].orbitals for t in eachindex(terms) for i in terms[t].choices[index[t]].pieces
             ]
         )
-        combination.spinful && (projections = [_with_spin(o, spin) for o in projections for spin in (1, -1)])
+        combination.spinful && !elementary && (projections = [_with_spin(o, spin) for o in projections for spin in (1, -1)])
         check(projections)
         push!(options, projections)
         for t in eachindex(terms)
@@ -498,15 +512,20 @@ function Wannier.projection_options(
     )
     options, more = _projection_options(combination, setting, orbitals, max_options)
     more && @warn "stopped at max_options = $max_options orbital sets"
-    return options
+    return _narrow_orbitals.(options)
 end
 
 function Wannier.suggest_projections(
         combination::BandRepresentationCombination, setting::StandardSetting;
         orbitals::AbstractDict = Dict{String, Vector{Int}}(),
     )
-    return first(first(_projection_options(combination, setting, orbitals, 1)))
+    return _narrow_orbitals(first(first(_projection_options(combination, setting, orbitals, 1))))
 end
+
+# a set of spinor orbitals that are all w90 spinor projections as such
+_narrow_orbitals(orbitals::Vector{Union{SpinorHydrogenOrbital, RelativisticHydrogenOrbital}}) =
+    all(o -> o isa SpinorHydrogenOrbital, orbitals) ? Vector{SpinorHydrogenOrbital}(orbitals) : orbitals
+_narrow_orbitals(orbitals::Vector) = orbitals
 
 # -----------------------------------------------------------------------------
 # spinful combinations (basis :projections): site irrep ⊗ spin ½
@@ -518,13 +537,8 @@ _with_spin(o::HydrogenOrbital, spin) = SpinorHydrogenOrbital(;
 
 """The spinless terms (site irrep, half the dimension) of a spinful `:projections` combination."""
 function _spinless_terms(combination::BandRepresentationCombination)
-    combination.basis === :projections || throw(
-        ArgumentError(
-            "the spinful combination $combination is drawn from the :elementary basis, whose site " *
-                "representations need not be (site irrep) ⊗ spin ½ and cannot in general be written as " *
-                "w90 spinor projections; decompose with `basis = :projections`",
-        ),
-    )
+    combination.basis === :projections ||
+        throw(ArgumentError("the spinful combination $combination is not drawn from the :projections basis"))
     return [
         BandRepresentationTerm(t.wyckoff, t.site_symmetry, replace(t.site_irrep, "⊗½" => ""), t.multiplicity, t.dimension ÷ 2, t.index)
             for t in combination.terms
@@ -533,12 +547,13 @@ end
 
 """
 A check that spinor orbitals induce `combination` at every maximal kpoint:
-their characters against those of its terms, induced numerically with the
-SU(2) sign choice pw2wannier90 makes (the setting's operations).
+their characters against those of its terms (`candidates[index]`, the
+`_InducedRep` of each term index of the combination's basis), induced
+numerically with the SU(2) sign choice pw2wannier90 makes (the setting's
+operations).
 """
-function _spinor_induction_check(combination::BandRepresentationCombination, setting::StandardSetting)
+function _spinor_induction_check(combination::BandRepresentationCombination, setting::StandardSetting, candidates::AbstractDict)
     ops = _operations(_setting_symops(setting), setting.lattice)
-    candidates = Dict(j => e for (e, j, _, _, _) in _projection_representations(setting, ops, combination.time_reversal))
     P = M3(setting.transformation)
     brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = combination.time_reversal)
     kpoints = map(Crystalline.irreps(first(brs).n)) do lgirs
@@ -556,4 +571,145 @@ function _spinor_induction_check(combination::BandRepresentationCombination, set
         end
         return nothing
     end
+end
+
+# -----------------------------------------------------------------------------
+# spinful combinations (basis :elementary): site coreps as pure subsets of a
+# spinor basis
+#
+# A double-valued site corep need not be (site irrep) ⊗ ½. Its copies in the
+# spinor shell (l, mr, σ) are looked for as pure index subsets of two bases
+# in candidate local axes, as `_isolated_copies` does with the real
+# harmonics: the product basis Y_{l,mr} χ_σ (w90 spinor projections, spin
+# along the local z) and the coupled basis Ω_{j l m_j} of
+# `RelativisticHydrogenOrbital` (j = l ± ½, quantized along the local z),
+# e.g. p₁/₂ and p₃/₂ at a cubic site, or the m_j = ±5/2 pair of d₅/₂ along a
+# sixfold axis. Time reversal pairs the indices of a block (Kramers partners
+# m_j ↔ −m_j), so a block of the dimension of the corep is a corep.
+
+_spinor_specs(::Val{:product}, l) = [(mr, spin) for mr in 1:(2l + 1) for spin in (1, -1)]
+_spinor_specs(::Val{:coupled}, l) = [(j, mj) for j in (l - 1 // 2, l + 1 // 2) if j > 0 for mj in j:-1:(-j)]
+
+"""The orbital of the spinor basis `family` with quantum numbers `spec` at `center`, local axes `(z, x)`."""
+_spinor_orbital(::Val{:product}, l, (mr, spin), center, z, x) = SpinorHydrogenOrbital(;
+    center, n = 1, l, m = mr, α = 1.0, zaxis = z, xaxis = x, spin, spin_qaxis = z,
+)
+_spinor_orbital(::Val{:coupled}, l, (j, mj), center, z, x) = RelativisticHydrogenOrbital(;
+    center, n = 1, l, j, mj, α = 1.0, zaxis = z, xaxis = x,
+)
+
+"""Columns of the spinor basis `family` of the `l` shell in local axes `(z, x)`, in the Cartesian `(mr, σ)` coefficients of `_shell_block`."""
+function _spinor_basis(family::Val, l, (z, x))
+    columns = map(_spinor_specs(family, l)) do spec
+        o = _spinor_orbital(family, l, spec, zero(V3), z, x)
+        vec(transpose(Wannier._spinor_coefficients(o)[l]))
+    end
+    return Matrix{ComplexF64}(reduce(hcat, columns))
+end
+
+"""
+Pure index subsets of a spinor basis spanning copies of `corep`, given the
+site operations `Ms` and the time-reversal matrix `MΘ` in that basis: the
+basis vectors lying entirely in the isotypic component of the corep and
+decoupled from the rest of it (the component splits as their span plus a
+remainder), grouped into invariant blocks with time reversal connecting the
+indices. Unlike `_isolated_copies`, the remainder need not be spanned by
+basis vectors: ``p_z ⊗ ½`` at a site of symmetry ``\\bar{3}m`` is a copy of
+the doublet that ``p_x, p_y ⊗ ½`` also contain in a mixed way.
+"""
+function _isolated_spinor_copies(Ms, MΘ, corep)
+    (; χ, dimension, ν) = corep
+    projector = (dimension / (length(Ms) * ν)) * sum(conj(χ[g]) * Ms[g] for g in eachindex(Ms))
+    inside = findall(w -> abs(w - 1) < 1.0e-6, real(diag(projector)))
+    rest = setdiff(axes(projector, 1), inside)
+    norm(projector[inside, rest]) < 1.0e-6 || return Vector{Int}[]
+    blocks = _invariant_blocks(vcat(Ms, [MΘ]), inside)
+    return filter(b -> length(b) == dimension, blocks)
+end
+
+"""
+Orbital options `(l, family, specs, zaxis, xaxis)` carrying the site corep
+`corep` (characters on `ops[stabilizer]`) for the angular momenta `ls`:
+per shell, the product basis first, then the coupled one, each in the
+first candidate local axes isolating the most copies; options spanning the
+space of an earlier one (an s shell is the same in both bases) are dropped.
+"""
+function _spinor_site_options(ops, stabilizer, corep, ls)
+    Rs = [ops[i].R for i in stabilizer]
+    candidates = _candidate_local_axes(Rs)
+    T = Matrix(Wannier._TIME_REVERSAL_SPIN)
+    options = NamedTuple[]
+    for l in sort!(collect(ls))
+        Bs = [_shell_block(ops[i], l, true) for i in stabilizer]
+        m = _character_multiplicity(tr.(Bs), corep)
+        m == 0 && continue
+        J = kron(Matrix{ComplexF64}(I, 2l + 1, 2l + 1), T)
+        for family in (Val(:product), Val(:coupled))
+            specs = _spinor_specs(family, l)
+            best = (0, Vector{Int}[], zeros(ComplexF64, 0, 0), first(candidates))
+            for axes in candidates
+                B = _spinor_basis(family, l, axes)
+                blocks = _isolated_spinor_copies([B' * Bg * B for Bg in Bs], B' * J * conj(B), corep)
+                length(blocks) > best[1] && (best = (length(blocks), blocks, B, axes))
+                best[1] == m && break
+            end
+            _, blocks, B, (z, x) = best
+            for b in blocks
+                projector = B[:, b] * B[:, b]'
+                any(o -> o.l == l && norm(o.projector - projector) < 1.0e-6, options) && continue
+                push!(options, (; l, family, specs = specs[b], z, x, projector))
+            end
+        end
+    end
+    return options
+end
+
+"""
+The ways to realize the `multiplicity` copies of a spinful `:elementary`
+term, the site corep `e` (see `_term_choices`): `pieces`, the spinor
+orbitals of one option on one orbit, and `choices`, the subsets of
+`multiplicity` distinct pieces sorted by their total angular momentum.
+"""
+function _spinor_term_choices(e::_InducedRep, term::BandRepresentationTerm, setting::StandardSetting, ops, sg, preferences)
+    P, p = M3(setting.transformation), V3(setting.origin_shift)
+    wp = only(filter(w -> _wyckoff_label(w) == term.wyckoff, wyckoffs(setting.spacegroup_number, Val(3))))
+    sites = _term_sites(sg, wp, setting, term.wyckoff)
+    allowed(key) = get(preferences, key, collect(0:_MAX_L))
+    _, _, stabilizer = _orbit(ops, e.τ0)
+    identity = findfirst(i -> ops[i].W == I && _isint(ops[i].v), stabilizer)
+    χ = e.site_character
+    corep = (; χ, dimension = round(Int, real(χ[identity])), ν = sum(abs2, χ) / length(stabilizer))
+    options = _spinor_site_options(ops, stabilizer, corep, union((allowed(key) for (_, key) in sites)...))
+    pieces = NamedTuple[]
+    for (io, option) in enumerate(options), (is, (x0, key)) in enumerate(sites)
+        option.l in allowed(key) || continue
+        orbit_sites, cosets, stab = _orbit(ops, P \ (x0 - p))
+        stab == stabilizer || error("the site $(x0) of $(term.wyckoff) has another site group than the induced band representation")
+        orbitals = Union{SpinorHydrogenOrbital, RelativisticHydrogenOrbital}[
+            _spinor_orbital(option.family, option.l, spec, orbit_sites[j], ops[c].R * option.z, ops[c].R * option.x)
+                for (j, c) in enumerate(cosets) for spec in option.specs
+        ]
+        push!(pieces, (; l = option.l, rank = (option.l, io, is), orbitals))
+    end
+    if length(pieces) < term.multiplicity
+        restricted = [key for (_, key) in sites if haskey(preferences, key)]
+        reason = isempty(restricted) ?
+            " by s, p or d spinor projections or relativistic (l, j, m_j) orbitals in symmetry-adapted local axes " *
+            "(a general spin-orbital combination, or l = 3, would be needed)" :
+            " by the orbitals allowed on its sites (" *
+            join(["$key: l ∈ $(allowed(key))" for key in unique(last.(sites))], "; ") *
+            ") as spinor projections or relativistic orbitals in symmetry-adapted local axes, which give " *
+            "$(length(pieces)) independent option(s)"
+        throw(
+            ArgumentError(
+                "the site corep $(term.site_irrep) of site symmetry $(term.site_symmetry) at $(term.wyckoff) " *
+                    "cannot be expressed" * (term.multiplicity > 1 ? " $(term.multiplicity) times" : "") * reason,
+            ),
+        )
+    end
+    choices = map(_subsets(length(pieces), term.multiplicity)) do s
+        (; l_total = sum(pieces[i].l * length(pieces[i].orbitals) for i in s), pieces = s)
+    end
+    sort!(choices; by = c -> (c.l_total, sort([pieces[i].rank for i in c.pieces])))
+    return (; pieces, choices)
 end

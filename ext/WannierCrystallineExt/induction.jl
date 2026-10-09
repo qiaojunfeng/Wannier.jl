@@ -344,11 +344,15 @@ function _orbital_list_character(orbitals, op::_Operation, k)
         τ = V3(o.center)
         R = op.W * τ + op.v - τ
         _isint(R; atol = 1.0e-4) || continue   # `.nnkp` centers carry 5 decimals
-        a = Wannier._orbital_coefficients(o.l, o.m, Wannier._local_axes(o.zaxis, o.xaxis))
-        orbital = sum(dot(c, Wannier._block_rotation(l, op.R), c) for (l, c) in a)
-        spin = o isa SpinorHydrogenOrbital ?
-            (s = Wannier._spinor(o.spin_qaxis, o.spin); dot(s, op.S, s)) : one(ComplexF64)
-        χ += cispi(-2 * dot(k, round.(R))) * orbital * spin
+        # ⟨w|ĝ w⟩: Σ_l aᵀ Δ^l a for a scalar orbital, Σ_l tr(c† Δ^l c Sᵀ) for
+        # the coefficient matrices c[mr, σ] of a spinor one (`_spinor_coefficients`)
+        value = if o isa HydrogenOrbital
+            a = Wannier._orbital_coefficients(o.l, o.m, Wannier._local_axes(o.zaxis, o.xaxis))
+            sum(dot(c, Wannier._block_rotation(l, op.R), c) for (l, c) in a)
+        else
+            sum(dot(c, Wannier._block_rotation(l, op.R), c * transpose(op.S)) for (l, c) in Wannier._spinor_coefficients(o))
+        end
+        χ += cispi(-2 * dot(k, round.(R))) * value
     end
     return χ
 end
