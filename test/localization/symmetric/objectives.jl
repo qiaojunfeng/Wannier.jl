@@ -177,7 +177,7 @@ end
     # gauge exactly; IBZ-factorized evaluation agrees to the `.isym` data noise
     # (as for Variance)
     Uf = Wannier.reconstruct_gauges(Wannier.finalize_result(sm, prob2.layout, x), sc)
-    Ωt_ref = spread(model, CenteredVariance(r0, λ), Uf).Ωtotal
+    Ωt_ref = evaluate(model, CenteredVariance(r0, λ), Uf).Ωtotal
     @test isapprox(Ω1, Ωt_ref; atol = 1.0e-10)
     @test isapprox(Ω2, Ω1; atol = 1.0e-6)
     @test norm(g1 - g2) / norm(g1) < 1.0e-4
@@ -200,6 +200,6 @@ end
     Uc_ibz = localize(sm, obj; max_iter = 3, show_every = 0)
     Uc_fbz = Wannier.reconstruct_gauges(Uc_ibz, sc)
     @test Wannier.covariance_residual(Uc_ibz, sc) < 1.0e-3
-    Ωc = spread(model, CenteredVariance(r0, λ), Uc_fbz).Ωtotal
+    Ωc = evaluate(model, CenteredVariance(r0, λ), Uc_fbz).Ωtotal
     @test Ωc < Ωt_ref
 end

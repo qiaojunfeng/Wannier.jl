@@ -117,7 +117,7 @@ center_penalty(r0, λ) = (r, n) -> (r - λ * (r - r0[n]))
     omega_center(Ω::Spread; r0, λ)
 
 Add the WF-center penalty `ωc = λ |r - r0|²` to the spread `Ω`; the public
-entry point is `spread(model, CenteredVariance(r0, λ), U)`.
+entry point is `evaluate(model, CenteredVariance(r0, λ), U)`.
 """
 function omega_center(Ω::Spread; r0::Vector{Vec3{T}}, λ::T) where {T <: Real}
     ωc = λ .* map(i -> (t = Ω.r[i] - r0[i]; sum(t .^ 2)), 1:length(r0))

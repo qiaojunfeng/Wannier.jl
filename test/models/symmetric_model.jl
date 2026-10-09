@@ -47,7 +47,7 @@
     r0 = [c + Wannier.Vec3(0.1, 0.0, 0.0) for c in Ω_fbz.r]
     obj = CenteredVariance(r0, 2.0)
     @test isapprox(
-        spread(sm, obj, U_ibz).Ωtotal, spread(model, obj, Wannier.reconstruct_gauges(U_ibz, sc)).Ωtotal;
+        evaluate(sm, obj, U_ibz).Ωtotal, evaluate(model, obj, Wannier.reconstruct_gauges(U_ibz, sc)).Ωtotal;
         rtol = 1.0e-6,
     )
 

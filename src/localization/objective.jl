@@ -1,5 +1,5 @@
 export Variance, CenteredVariance, SpinCoupledVariance, CenteredSpinCoupledVariance
-export Problem, default_objective, default_layout, default_evaluation
+export Problem, default_objective, default_layout, default_evaluation, evaluate
 
 """
     CPU()
@@ -439,24 +439,36 @@ function fg!(F, GU, model::SpinModel, obj::CenteredSpinCoupledVariance, U::Tuple
 end
 
 # -------------------------------------------------------------------------
-# Spread breakdown of an objective
+# evaluate: the breakdown of an objective at a gauge
 # -------------------------------------------------------------------------
 
 """
-    spread(model, obj, [U])
+    evaluate(model, obj, [U])
 
-Spread breakdown of the objective `obj` at the gauge `U` (default: the gauge
-stored in `model`): a `Spread` for [`Variance`](@ref), a `Spread` carrying the
-center penalty for [`CenteredVariance`](@ref), and a `SpinCoupledSpread` for
+Evaluate the objective `obj` at the gauge `U` (default: the gauge stored in
+`model`) and return its breakdown, a result type that depends on `obj`: a
+[`Spread`](@ref) for [`Variance`](@ref), a `Spread` carrying the center
+penalty for [`CenteredVariance`](@ref), and a [`SpinCoupledSpread`](@ref) for
 [`SpinCoupledVariance`](@ref), whose gauge is the `(U_up, U_dn)` pair. The
-objective carries its own parameters, e.g. `spread(sm, SpinCoupledVariance(λ),
-(U_up, U_dn))`.
+objective carries its own parameters, e.g.
+`evaluate(sm, SpinCoupledVariance(λ), (U_up, U_dn))`.
+
+`evaluate` is the report that [`fg!`](@ref) is the kernel of: the same
+functional, in the caller's coordinates, without a gradient or a workspace,
+and with every component the objective breaks into. Like `factorize` in
+LinearAlgebra, it is a verb because its return type follows its argument;
+the fixed observables keep their nouns — [`spread`](@ref) is always the
+Marzari–Vanderbilt spread of a gauge, whatever objective is being minimized.
+It is what `show_every` prints during a run, so a new objective that defines
+it gets its progress report for free.
 """
-spread(model::Model, ::Variance, U::AbstractArray{<:Complex, 3}) = spread(model, U)
-spread(model::Model, obj::CenteredVariance, U::AbstractArray{<:Complex, 3}) =
+function evaluate end
+
+evaluate(model::Model, ::Variance, U::AbstractArray{<:Complex, 3}) = spread(model, U)
+evaluate(model::Model, obj::CenteredVariance, U::AbstractArray{<:Complex, 3}) =
     omega_center(spread(model, U); obj.r0, obj.λ)
 
-function spread(model::SpinModel{<:Model}, obj::SpinCoupledVariance, (Uup, Udn)::Tuple)
+function evaluate(model::SpinModel{<:Model}, obj::SpinCoupledVariance, (Uup, Udn)::Tuple)
     up = spread(model.up, Uup)
     dn = spread(model.dn, Udn)
     M = overlap_updn(model, Uup, Udn)
@@ -465,7 +477,6 @@ function spread(model::SpinModel{<:Model}, obj::SpinCoupledVariance, (Uup, Udn):
     return SpinCoupledSpread(up, dn, Ωupdn, up.Ω + dn.Ω + λ * Ωupdn, M, λ)
 end
 
-spread(model::Model, obj::Union{Variance, CenteredVariance}) = spread(model, obj, model.gauges)
-spread(model::SpinModel{<:Model}, obj::SpinCoupledVariance) =
-    spread(model, obj, (model.up.gauges, model.dn.gauges))
-spread(model::SpinModel{<:Model}) = spread(model, default_objective(model))
+evaluate(model::Model, obj::Union{Variance, CenteredVariance}) = evaluate(model, obj, model.gauges)
+evaluate(model::SpinModel{<:Model}, obj::SpinCoupledVariance) =
+    evaluate(model, obj, (model.up.gauges, model.dn.gauges))

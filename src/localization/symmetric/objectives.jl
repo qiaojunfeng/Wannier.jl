@@ -6,26 +6,28 @@
 # -----------------------------------------------------------------------------
 
 """
-    spread(sm::SymmetricModel, [obj], U_ibz)
+    spread(sm::SymmetricModel, [U_ibz])
 
 The spread of the covariant IBZ gauge `U_ibz` on the full mesh, i.e. that of
 `reconstruct_gauges(U_ibz, sm.constraint)` on [`Model(sm)`](@ref), evaluated on
 the IBZ. Without `U_ibz`, the spread of the starting gauge: `sm.gauges`
 projected onto the covariant subspace.
 
-This is the value the IBZ-factorized objective minimizes. It agrees with the
-full-mesh spread to the precision of the little-group representations of the
-`.isym` data (typically ``10^{-7}`` relative), which limits how covariant
-`U_ibz` can be.
+This is the value the IBZ-factorized `Variance` objective minimizes. It agrees
+with the full-mesh spread to the precision of the little-group representations
+of the `.isym` data (typically ``10^{-7}`` relative), which limits how
+covariant `U_ibz` can be. [`evaluate`](@ref) reports the breakdown of any
+objective at `U_ibz`.
 """
 spread(sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3}) =
     spread_ibz(sm.overlaps, U_ibz, sm.constraint)
 spread(sm::SymmetricModel) = spread(sm, _initial_U_ibz(sm))
-spread(sm::SymmetricModel, ::Variance, U_ibz::AbstractArray{<:Complex, 3}) = spread(sm, U_ibz)
-spread(sm::SymmetricModel, obj::CenteredVariance, U_ibz::AbstractArray{<:Complex, 3}) =
+
+evaluate(sm::SymmetricModel, ::Variance, U_ibz::AbstractArray{<:Complex, 3}) = spread(sm, U_ibz)
+evaluate(sm::SymmetricModel, obj::CenteredVariance, U_ibz::AbstractArray{<:Complex, 3}) =
     omega_center(spread(sm, U_ibz); obj.r0, obj.λ)
-spread(sm::SymmetricModel, obj::Union{Variance, CenteredVariance}) =
-    spread(sm, obj, _initial_U_ibz(sm))
+evaluate(sm::SymmetricModel, obj::Union{Variance, CenteredVariance}) =
+    evaluate(sm, obj, _initial_U_ibz(sm))
 
 # the canonical gradient of the constrained problem lives at the IBZ kpoints
 _canonical_gradient(ws::SymmetricFullMeshWorkspace) = ws.G_ibz

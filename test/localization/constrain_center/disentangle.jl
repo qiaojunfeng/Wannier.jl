@@ -49,7 +49,7 @@ end
     using Wannier: Vec3
 
     Umin = Wannier.localize(model, obj; max_iter = 4, show_every = 0)
-    Ω = Wannier.spread(model, obj, Umin)
+    Ω = Wannier.evaluate(model, obj, Umin)
 
     @test Ω.Ω ≈ Ω.ΩI + Ω.Ωtilde
     @test Ω.Ωtilde ≈ Ω.ΩOD + Ω.ΩD

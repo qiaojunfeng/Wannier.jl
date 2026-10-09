@@ -227,7 +227,7 @@ objectives implement:
 | objective | `Objective` (`Variance`, …), `fg!(F, GU, model, obj, U, ws)`, `default_layout`, `default_evaluation`, `allocate_workspace` | canonical gauge `U`, gradient `GU = dΩ/dU*` | value and gradient of one functional |
 | layout | `Layout` (`ULayout`, `SchurLayout`, …), `initial_variables`, `assemble_gauge!`, `pullback_gradient!`, `finalize_result`, `manifold` | `x` ↔ `U` | parameterization, masks and constraints |
 | evaluation | `SymmetricEvaluation` (`FullMeshEvaluation`, `IBZFactorizedEvaluation`), `Workspace` | scratch buffers | how a `SymmetricModel` objective is computed |
-| observables | `spread`, `center`, `symmetry_cost` | a gauge `U` | reports on a gauge, no gradient, no solver |
+| observables | `evaluate(model, obj, U)`, `spread`, `center`, `symmetry_cost` | a gauge `U` | reports on a gauge, no gradient, no solver |
 
 The two value-and-gradient functions sit on different tiers and must not be
 confused. `fg!` is the *objective's* kernel: it sees the canonical gauge and
@@ -235,6 +235,13 @@ never the layout, and is what a new functional implements.
 `objective_and_gradient!` is the *problem's* bridge: it sees the optimizer's
 variables, assembles the gauge through the layout, calls `fg!`, and pulls the
 gradient back; it is what a solver calls, and no objective ever overrides it.
+`evaluate(model, obj, U)` is the gradient-free report of `fg!`, in the
+caller's coordinates: its return type follows the objective (`Spread` for
+`Variance`, `SpinCoupledSpread` for `SpinCoupledVariance`), which is why it
+is a verb while the fixed observables (`spread`, `center`) keep their nouns,
+as `factorize` beside `eigvals` in LinearAlgebra. `spread` never takes an
+objective: it is the Marzari–Vanderbilt spread of a gauge, whatever is being
+minimized.
 
 ### Objective — what is minimized
 
@@ -520,7 +527,7 @@ elementwise against finite differences of the same value function.
 
 | You want to… | Do this |
 |---|---|
-| add a new functional (symmetry, custom penalty, …) | define a new `Objective` subtype with one `fg!` method plus `default_layout`, `default_evaluation`, and `allocate_workspace`. It then works with every compatible layout, evaluation, and solver backend |
+| add a new functional (symmetry, custom penalty, …) | define a new `Objective` subtype with one `fg!` method plus `default_layout`, `default_evaluation`, and `allocate_workspace`. It then works with every compatible layout, evaluation, and solver backend. Add an `evaluate` method returning its breakdown and `show_every` reports it |
 | add a new parameterization | define a new `Layout` with `initial_variables` / `assemble_gauge!` / `pullback_gradient!` / `finalize_result` / `manifold`. It then works with every objective |
 | add a symmetry evaluation strategy | define a `SymmetricEvaluation` subtype and its `allocate_workspace` methods; layouts and solvers remain unchanged |
 | add a new optimizer backend | define `S <: Solver` and `solve(::Problem, ::S)` returning `LocalizationResult` |

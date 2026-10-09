@@ -117,6 +117,9 @@ SymmetricXYLayout(:fullmesh)                    SymmetricXYLayout(); evaluation=
 
 get_fg!_disentangle(model)                 prob = Problem(model, Variance())
 get_fg!_maxloc(model)                      Ω = objective_and_gradient!(G, prob, x)
+
+# The breakdown of an objective at a gauge; spread(model, U) is the MV spread alone:
+spread(model, obj, U)                      evaluate(model, obj, U)
 ```
 
 The legacy symbol-keyed `LocalizationProblem(:disentangle, …)` / `build_fg!` / `_build_fg_*` / `AbstractLocalizationTerm` / `VarianceTerm` / `CenterConstraintTerm` / `omega(terms, …)` surface no longer exists — every gradient-based driver now routes through `Problem` + `solve`.

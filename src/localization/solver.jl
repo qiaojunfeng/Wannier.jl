@@ -299,21 +299,23 @@ end
 # -------------------------------------------------------------------------
 
 """
-Spread of `solution`, the user-facing result [`finalize_result`](@ref) builds
-for `prob`, as reported by `show_every`; `nothing` when no spread breakdown is
-defined for the problem (e.g. a `WLayout` rotation, or a centered spin
-objective), in which case only the objective value is reported.
+Breakdown ([`evaluate`](@ref)) of the objective at `solution`, the user-facing
+result [`finalize_result`](@ref) builds for `prob`, as reported by
+`show_every`; `nothing` when the objective defines no `evaluate` for the
+problem (e.g. a `WLayout` rotation, or a centered spin objective), in which
+case only the objective value is reported.
 """
-_progress_spread(prob::Problem, solution) = _spread_or_nothing(prob.model, prob.objective, solution)
+_progress_spread(prob::Problem, solution) = _evaluate_or_nothing(prob.model, prob.objective, solution)
 
 """
-Spread of the gauge stored in `prob.model`, before [`initial_variables`](@ref)
-projects it onto the constraints of the layout (frozen and included states,
-symmetry); `nothing` when [`_progress_spread`](@ref) reports none.
+Breakdown of the objective at the gauge stored in `prob.model`, before
+[`initial_variables`](@ref) projects it onto the constraints of the layout
+(frozen and included states, symmetry); `nothing` when
+[`_progress_spread`](@ref) reports none.
 """
-_input_spread(prob::Problem) = _spread_or_nothing(prob.model, prob.objective)
+_input_spread(prob::Problem) = _evaluate_or_nothing(prob.model, prob.objective)
 
-_spread_or_nothing(args...) = applicable(spread, args...) ? spread(args...) : nothing
+_evaluate_or_nothing(args...) = applicable(evaluate, args...) ? evaluate(args...) : nothing
 
 """The `label => value` columns of one progress line; the first is the objective."""
 function _progress_columns(Ω::Spread, value)
