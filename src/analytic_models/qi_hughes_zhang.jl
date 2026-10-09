@@ -10,12 +10,20 @@ export QiHughesZhang
 # point of a 3D zone has finite H¹ norm, so a finite quadratic spread does
 # not imply a continuous (let alone analytic) frame.
 #
-# Two orbitals τ = 1, 2 of opposite inversion parity, each a spinor, on the
-# site of a simple cubic lattice; basis (1↑, 1↓, 2↑, 2↓), τ outer and spin
-# inner. With k in [−π, π)³ and the lattice constant one,
-#   H(k) = τ_x ⊗ s(k)·σ + M(k) τ_z ⊗ I₂,
+# Two Kramers doublets τ = 1, 2 of opposite inversion parity on the site of
+# a simple cubic lattice, the relativistic s_{1/2} and p_{1/2} orbitals
+# (`RelativisticHydrogenOrbital`, Condon–Shortley phases); basis
+# (s↑, s↓, p↑, p↓) with ↑↓ the m_j = ±1/2 states, τ outer and m_j inner. With
+# k in [−π, π)³ and the lattice constant one,
+#   H(k) = τ_y ⊗ s(k)·σ + M(k) τ_z ⊗ I₂,
 #   s(k) = (sin k_x, sin k_y, sin k_z),  M(k) = m₀ + cos k_x + cos k_y + cos k_z,
-# with eigenvalues ±E, E = √(M² + |s|²), each a Kramers pair. The gap closes
+# with eigenvalues ±E, E = √(M² + |s|²), each a Kramers pair. In the basis
+# (s↑, s↓, i p↑, i p↓) the same operator reads τ_x ⊗ s·σ + M τ_z, the form of
+# Qi, Hughes and Zhang and of the usual BHZ-type models: with
+# Condon–Shortley phases time reversal acts on a p_{1/2} doublet as
+# (−1)^l (iσ_y) K = −(iσ_y) K, and the factor i on the odd doublet (as the
+# −i|P2⁻⟩ basis states of Liu et al., Phys. Rev. B 82, 045122 (2010)) makes
+# it act uniformly. Spreads and feasibility do not see the phase. The gap closes
 # only at |m₀| = 1, 3. At a TRIM, H = M τ_z, so the occupied pair has
 # inversion parity −sgn M; the Fu–Kane parity product gives the strong Z₂
 # phase (ν₀ = 1) for 1 < |m₀| < 3, the trivial one for |m₀| > 3, and the weak
@@ -23,10 +31,10 @@ export QiHughesZhang
 # and −5 at R, so the occupied pair is odd at Γ and even elsewhere, (1;000),
 # and E ≥ 1 on the whole zone.
 #
-# Symmetry: Θ = (I₂ ⊗ iσ_y) K and the whole O_h × Θ of the cubic site,
+# Symmetry: Θ = (τ_z ⊗ iσ_y) K and the whole O_h × Θ of the cubic site,
 # D(W) = (det W < 0 ? τ_z : I₂) ⊗ u(W⁺) for the proper part W⁺ of W, times
-# the time-reversal spin matrix for antiunitary operations
-# (`_TIME_REVERSAL_SPIN · conj(u)`, as `orbital_reps`).
+# τ_z ⊗ (time-reversal spin matrix) for antiunitary operations, all from
+# `orbital_reps` of the two doublets.
 #
 # Bridge: the fields of `QiHughesZhang` are `mass` = m₀ and
 # `lattice_constant` = a; the kernels below bind these short names.
@@ -36,10 +44,12 @@ export QiHughesZhang
 
 Parameters of the lattice Dirac model of a 3D topological insulator (the 3D
 BHZ model) of Qi, Hughes and Zhang, Phys. Rev. B 78, 195424 (2008), Sec. VI:
-two spinor orbitals of opposite parity on a simple cubic site, with
-`H(k) = τ_x ⊗ (sin k_x σ_x + sin k_y σ_y + sin k_z σ_z) + M(k) τ_z ⊗ I₂` and
+the relativistic ``s_{1/2}`` and ``p_{1/2}`` doublets
+([`RelativisticHydrogenOrbital`](@ref)) of a simple cubic site, with
+`H(k) = τ_y ⊗ (sin k_x σ_x + sin k_y σ_y + sin k_z σ_z) + M(k) τ_z ⊗ I₂` and
 `M(k) = m₀ + cos k_x + cos k_y + cos k_z`, `m₀ = mass`, in the units of the
-spin-orbit hopping. The two occupied bands form a Kramers pair, in the
+spin-orbit hopping (`τ_x` in place of `τ_y` after the phase `i` on the
+``p_{1/2}`` doublet, the form of the paper). The two occupied bands form a Kramers pair, in the
 strong ``\\mathbb{Z}_2`` phase for `1 < |m₀| < 3` (with ``(1;000)`` and a gap of
 at least 2 at the default `m₀ = −2`), trivial for `|m₀| > 3`, in the weak
 ``(0;111)`` phase for `|m₀| < 1`. `TightBindingModel(qhz)` builds its R-space
@@ -64,7 +74,7 @@ const QHZ_SIGMA = (
     SMatrix{2, 2, ComplexF64}(0, 1, 1, 0), SMatrix{2, 2, ComplexF64}(0, im, -im, 0),
     SMatrix{2, 2, ComplexF64}(1, 0, 0, -1),
 )
-const QHZ_TAU_X = SMatrix{2, 2, ComplexF64}(0, 1, 1, 0)
+const QHZ_TAU_Y = SMatrix{2, 2, ComplexF64}(0, im, -im, 0)
 const QHZ_TAU_Z = SMatrix{2, 2, ComplexF64}(1, 0, 0, -1)
 const QHZ_ID2 = SMatrix{2, 2, ComplexF64}(I)
 const QHZ_ORIGIN = Vec3(0.0, 0.0, 0.0)
@@ -75,7 +85,7 @@ qhz_centers() = fill(QHZ_ORIGIN, 4)
 """
 Hopping table `H(R) = ⟨0α|H|Rβ⟩` of `H(k) = Σ_R e^{2πi k·R} H(R)` (Wannier90
 Bloch convention, `k` fractional): `cos k_j` gives `τ_z ⊗ I₂ / 2` on `±e_j`,
-`sin k_j` gives `∓(i/2) τ_x ⊗ σ_j` on `±e_j`, and `m₀ τ_z ⊗ I₂` is on site.
+`sin k_j` gives `∓(i/2) τ_y ⊗ σ_j` on `±e_j`, and `m₀ τ_z ⊗ I₂` is on site.
 """
 function qhz_hoppings(qhz::QiHughesZhang)
     m₀ = qhz.mass
@@ -83,8 +93,8 @@ function qhz_hoppings(qhz::QiHughesZhang)
     table[Vec3{Int}(0, 0, 0)] = Matrix(m₀ * kron(QHZ_TAU_Z, QHZ_ID2))
     for j in 1:3
         e = Vec3{Int}(ntuple(i -> i == j ? 1 : 0, 3))
-        table[e] = Matrix(kron(QHZ_TAU_Z, QHZ_ID2) / 2 - im / 2 * kron(QHZ_TAU_X, QHZ_SIGMA[j]))
-        table[-e] = Matrix(kron(QHZ_TAU_Z, QHZ_ID2) / 2 + im / 2 * kron(QHZ_TAU_X, QHZ_SIGMA[j]))
+        table[e] = Matrix(kron(QHZ_TAU_Z, QHZ_ID2) / 2 - im / 2 * kron(QHZ_TAU_Y, QHZ_SIGMA[j]))
+        table[-e] = Matrix(kron(QHZ_TAU_Z, QHZ_ID2) / 2 + im / 2 * kron(QHZ_TAU_Y, QHZ_SIGMA[j]))
     end
     return table
 end
@@ -97,9 +107,8 @@ TightBindingModel(qhz::QiHughesZhang) = TightBindingModel(
 # Symmetry operations: (W, u) pairs with u the SU(2) lift of the proper part
 # of W (`_spin_rotation`; inversion lifts to the identity); closure by
 # products as `km_pointgroup`, matching on W alone so that one lift per W
-# survives, fixed by the traversal order. `orbital_reps` are hand-built from
-# the same u (see the header), so D and the little-group matrices share its
-# factor system.
+# survives, fixed by the traversal order. `orbital_reps` follows the `u` of
+# each operation, so D and the little-group matrices share its factor system.
 # ---------------------------------------------------------------------------
 function qhz_pointgroup(group::Symbol)
     W4 = Mat3{Int}([0 -1 0; 1 0 0; 0 0 1])      # C4z
@@ -146,33 +155,32 @@ function qhz_symops(group::Symbol; time_reversal::Bool = true)
     return ops
 end
 
-"""
-[`WannierSymmetry`](@ref) of the basis (1↑, 1↓, 2↑, 2↓) under `symops`:
-`D = (det W < 0 ? τ_z : I₂) ⊗ u`, with `u` the `u` of the operation, after
-the time-reversal spin matrix for antiunitary ones (see the header). Built by
-hand since `orbital_reps` cannot tell two `s`-like spinors on one site apart.
-"""
-function qhz_basis_symmetry(symops)
-    reps = map(symops) do op
-        u = op.time_reversal ? Wannier._TIME_REVERSAL_SPIN * conj.(op.u) : op.u
-        parity = det(op.W) < 0 ? QHZ_TAU_Z : QHZ_ID2
-        OrbitalRep(Matrix(kron(parity, u)))
-    end
+"""The relativistic ``s_{1/2}`` and ``p_{1/2}`` doublets of the site, `m_j = +1/2, −1/2` each."""
+qhz_orbitals() = [
+    RelativisticHydrogenOrbital(; center = QHZ_ORIGIN, n = 1, l, j = 1 // 2, mj)
+        for l in (0, 1) for mj in (1 // 2, -1 // 2)
+]
+
+"""[`WannierSymmetry`](@ref) of the basis (s↑, s↓, p↑, p↓) under `symops`, D from [`orbital_reps`](@ref)."""
+function qhz_basis_symmetry(qhz::QiHughesZhang, symops)
+    reps = orbital_reps(qhz_orbitals(), symops, qhz_lattice(qhz))
     return WannierSymmetry(symops, reps, qhz_centers(); spinors = true)
 end
 
 # ---------------------------------------------------------------------------
-# Targets: the Kramers pair of orbital 1 (even, basis orbitals 1:2) or of
-# orbital 2 (odd, 3:4), both at the site. Their onsite projection onto the
+# Targets: the s_{1/2} doublet (even, basis orbitals 1:2) or the p_{1/2}
+# doublet (odd, 3:4), both at the site. Their onsite projection onto the
 # occupied bands vanishes at the TRIMs where the occupied parity −sgn M is
 # the opposite one (the even pair only at Γ for the default mass), where the
-# Löwdin start would be arbitrary: there the trial is the other pair rotated
-# by Q = (I₂ + i σ_x + i σ_y + i σ_z)/2 ∈ SU(2), which is Kramers-paired
-# (iσ_y conj(Q) = Q iσ_y) and whose overlaps with the ±k̂·σ frame of the
-# neighboring kpoints have nonvanishing diagonal in all six directions, so
-# the discretized spread of the start is regular.
+# Löwdin start would be arbitrary: there the trial is the other doublet
+# rotated by iQ, Q = (I₂ + i σ_x + i σ_y + i σ_z)/2 ∈ SU(2). It is
+# Kramers-covariant from the other doublet onto the target, whose Θ matrices
+# differ by the sign (−1)^l: (−iσ_y) conj(iQ) = (iQ) (iσ_y) since
+# iσ_y conj(Q) = Q iσ_y. Its overlaps with the ±k̂·σ frame of the neighboring
+# kpoints have nonvanishing diagonal in all six directions, so the
+# discretized spread of the start is regular.
 # ---------------------------------------------------------------------------
-const QHZ_COMPLETION = (QHZ_ID2 + im * (QHZ_SIGMA[1] + QHZ_SIGMA[2] + QHZ_SIGMA[3])) / 2
+const QHZ_COMPLETION = im * (QHZ_ID2 + im * (QHZ_SIGMA[1] + QHZ_SIGMA[2] + QHZ_SIGMA[3])) / 2
 
 qhz_mass_term(qhz::QiHughesZhang, k) = qhz.mass + sum(cos(2π * kj) for kj in k)
 qhz_is_trim(k) = all(isapprox(2kj, round(2kj); atol = 1.0e-8) for kj in k)
@@ -212,8 +220,8 @@ Symmetry-reduced in-memory dataset of the [`QiHughesZhang`](@ref) model on an
 occupied bands. `Model(sm)` reconstructs the full-mesh model and
 `sm.constraint` is its [`SymmetryConstraint`](@ref).
 
-- `target`: `:even` or `:odd`, the Kramers pair of the even (`τ_z = +1`) or
-  odd orbital at the site (Wyckoff `1a`).
+- `target`: `:even` or `:odd`, the ``s_{1/2}`` (`τ_z = +1`) or ``p_{1/2}``
+  doublet of the site (Wyckoff `1a`).
 - `group`: the constraint group, `:P1` (translations), `Symbol("P-1")`
   (inversion) or `Symbol("Pm-3m")` (the full ``O_h`` of the cubic site);
   `time_reversal = true` adds Θ. The default is Θ alone, the constraint
@@ -239,8 +247,8 @@ minimized to a gradient norm below ``10^{-8}`` on even meshes
 | 20 | 0.305   | 0.544             | 0.527               | 0.482            |
 | 24 | 0.306   | 0.546             | 0.531               | 0.485            |
 
-- The start is the Löwdin-orthonormalized projection of the even pair,
-  completed at Γ (`qhz_trial`): an exactly Kramers-paired frame whose
+- The start is the Löwdin-orthonormalized projection of the ``s_{1/2}``
+  doublet, completed at Γ (`qhz_trial`): an exactly Kramers-paired frame whose
   continuum second moment is finite, about 0.553.
 - Every column converges with `N`, the Θ-symmetric minimum from below
   the start, the Θ-broken one below both. A converging spread is therefore no
@@ -253,7 +261,7 @@ function SymmetricModel(
         qhz::QiHughesZhang, N::Integer;
         target::Symbol = :even, group::Symbol = :P1, time_reversal::Bool = true,
     )
-    basis = qhz_basis_symmetry(qhz_symops(group; time_reversal))
+    basis = qhz_basis_symmetry(qhz, qhz_symops(group; time_reversal))
     return SymmetricModel(
         TightBindingModel(qhz), basis, [N, N, N]; bands = 1:2, qhz_target(qhz, basis, target)...,
     )

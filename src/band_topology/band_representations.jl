@@ -924,7 +924,7 @@ from it.
 """
 function wannier_feasibility(
         kneighbors::KpointNeighbors, bloch_symmetry::BlochSymmetry,
-        projections::AbstractVector{<:Union{WannierIO.HydrogenOrbital, WannierIO.SpinorHydrogenOrbital}},
+        projections::AbstractVector{<:WannierIO.Orbital},
         lattice::AbstractMatrix;
         frozen_ibz::AbstractMatrix{Bool} = falses(n_bands(bloch_symmetry), n_kpoints(bloch_symmetry)),
         kwargs...,

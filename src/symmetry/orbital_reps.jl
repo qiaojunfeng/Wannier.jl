@@ -1,6 +1,6 @@
-using WannierIO: HydrogenOrbital, SpinorHydrogenOrbital
+using WannierIO: Orbital, HydrogenOrbital, SpinorHydrogenOrbital
 
-export orbital_reps, orbital_reps_mismatch, snap_centers
+export RelativisticHydrogenOrbital, orbital_reps, orbital_reps_mismatch, snap_centers
 
 # Analytic orbital representation matrices D(ĝ) of the trial orbitals.
 #
@@ -22,7 +22,12 @@ export orbital_reps, orbital_reps_mismatch, snap_centers
 #   when ĝ τ_j = τ_i + R_i with R_i a lattice vector.
 # - for spinor orbitals w_j = Y_j χ_j the entry is multiplied by the spin
 #   factor `χ_i† U(R) χ_j` for unitary ĝ and `χ_i† (−iσ_y) conj(U(R)) conj(χ_j)`
-#   for antiunitary ĝ (which acts as `D K`), where `U` is QE's `find_u` (the
+#   for antiunitary ĝ (which acts as `D K`); in general a spinor orbital is a
+#   coefficient matrix `c[mr, s]` per l block (real harmonic × spin), a
+#   product `a χᵀ` for `SpinorHydrogenOrbital`, a spherical spinor Ω_{jlm_j}
+#   for `RelativisticHydrogenOrbital`, and ĝ acts as `c ↦ Δ^l 𝒦_g[c] Uᵀ`
+#   (`U ↦ (−iσ_y) conj(U)` when antiunitary), the entry being
+#   `Σ_l tr(c_i† Δ^l 𝒦_g[c_j] Uᵀ)`. `U` is QE's `find_u` (the
 #   SU(2) matrix with positive cos(θ/2), improper R replaced by −R). This is
 #   the SU(2) sign choice of the little-group matrices (u(R) or −u(R) for
 #   each operation): pw2wannier90's `rotate_evc` rotates the wave functions
@@ -187,6 +192,124 @@ function _spinor(qaxis, spin::Integer)
 end
 
 """
+    RelativisticHydrogenOrbital(; center, n, l, j, mj, α = 1.0,
+                                zaxis = [0, 0, 1], xaxis = [1, 0, 0])
+
+A spin-orbit eigenstate trial orbital: the hydrogen-like radial function of
+the Wannier90 projections times the spherical spinor ``Ω_{j l m_j}(θ, φ)``
+``= Σ_s ⟨l, m_j − s; ½, s | j, m_j⟩ Y_l^{m_j − s} χ_s`` (complex harmonics
+and Clebsch–Gordan coefficients in the Condon–Shortley convention), with
+``j = l ± ½``, quantized along the local `zaxis` (azimuth from `xaxis`), the
+relativistic ``s_{1/2}, p_{1/2}, p_{3/2}, …`` orbitals. Beside
+`WannierIO.HydrogenOrbital` (``Y_{lm}``, no spin) and
+`WannierIO.SpinorHydrogenOrbital` (``Y_{lm} χ``, a product with a fixed
+spinor), it is the third member of the family, with the same radial labels
+`n`, `α`. [`orbital_reps`](@ref) accepts it in place of, or mixed with,
+`SpinorHydrogenOrbital`s. Under rotations a ``j = ½`` doublet transforms
+with the SU(2) matrix of the operation itself, whatever `l`, and under
+inversion with ``(−1)^l``; under time reversal with
+``(−1)^l (−iσ_y) K`` relative to a spin-½ pair. Real spherical harmonics
+`l ≤ 3` only, no hybrids.
+
+# Fields
+$(FIELDS)
+"""
+Base.@kwdef struct RelativisticHydrogenOrbital <: Orbital
+    """projection center, in fractional coordinates"""
+    center::Vec3{Float64}
+
+    """principal quantum number ``n > 0`` of the radial function"""
+    n::Int
+
+    """orbital angular momentum ``0 ≤ l ≤ 3``"""
+    l::Int
+
+    """total angular momentum ``j = l ± 1/2``, as a `Rational` (`1//2`, `3//2`, …)"""
+    j::Rational{Int}
+
+    """its projection ``m_j = −j, …, j`` on the local `zaxis`"""
+    mj::Rational{Int}
+
+    """positive real number controlling the spread of the radial function"""
+    α::Float64 = 1.0
+
+    """quantization axis of ``j``, the polar axis of the harmonics"""
+    zaxis::Vec3{Float64} = Vec3(0.0, 0.0, 1.0)
+
+    """axis the azimuthal angle is measured from, orthogonal to `zaxis`"""
+    xaxis::Vec3{Float64} = Vec3(1.0, 0.0, 0.0)
+
+    function RelativisticHydrogenOrbital(center, n, l, j, mj, α, zaxis, xaxis)
+        0 <= l <= 3 || throw(ArgumentError("l = $l: only 0 ≤ l ≤ 3 is supported, no hybrids"))
+        (j == l + 1 // 2 || j == l - 1 // 2) && j > 0 ||
+            throw(ArgumentError("j = $j must be l ± 1/2 with l = $l"))
+        abs(mj) <= j && denominator(mj) == 2 ||
+            throw(ArgumentError("mj = $mj must be a half-odd integer with |mj| ≤ j = $j"))
+        return new(center, n, l, j, mj, α, zaxis, xaxis)
+    end
+end
+
+Base.NamedTuple(o::RelativisticHydrogenOrbital) = (; o.center, o.n, o.l, o.j, o.mj, o.α, o.zaxis, o.xaxis)
+
+"""
+Complex spherical harmonics in the real ones of w90's table, per l block:
+`Y_l^m = Σ_mr C[mr, m + l + 1] Y_{l,mr}`, Condon–Shortley phase; the real
+harmonics `mr = 2m` and `2m + 1` are the cos and sin partners of `|m|`.
+"""
+function _complex_harmonics(l::Integer)
+    C = zeros(ComplexF64, 2l + 1, 2l + 1)
+    C[1, l + 1] = 1
+    for m in 1:l
+        C[2m, l + 1 + m] = (-1)^m / sqrt(2)
+        C[2m + 1, l + 1 + m] = (-1)^m * im / sqrt(2)
+        C[2m, l + 1 - m] = 1 / sqrt(2)
+        C[2m + 1, l + 1 - m] = -im / sqrt(2)
+    end
+    return C
+end
+
+"""Clebsch–Gordan coefficient ``⟨l, m_l; ½, s | j, m_j⟩`` for ``j = l ± ½``."""
+function _clebsch_gordan_half(l::Integer, j::Rational, mj::Rational, s::Rational)
+    ml = mj - s
+    abs(ml) <= l || return 0.0
+    plus = sqrt(Float64((l + 2s * mj + 1 // 2) / (2l + 1)))
+    minus = sqrt(Float64((l - 2s * mj + 1 // 2) / (2l + 1)))
+    return j == l + 1 // 2 ? plus : (s > 0 ? -minus : minus)
+end
+
+"""
+Coefficient matrices `c[mr, s]` of a spinor orbital per l block, in the real
+harmonics of the Cartesian axes and the spin basis of the Cartesian z axis
+(`Dict(l => c)`), see the header.
+"""
+function _spinor_coefficients(p::SpinorHydrogenOrbital)
+    χ = _spinor(p.spin_qaxis, p.spin)
+    return Dict(
+        l => Matrix{ComplexF64}(a * transpose(χ))
+            for (l, a) in _orbital_coefficients(p.l, p.m, _local_axes(p.zaxis, p.xaxis))
+    )
+end
+
+function _spinor_coefficients(p::RelativisticHydrogenOrbital)
+    V = _local_axes(p.zaxis, p.xaxis)
+    # the orbital is defined in its local axes: the harmonics of the local
+    # frame are Y(V x), and the local spin basis is the Cartesian one rotated
+    # by the same rotation R = Vᵀ (either sign of the lift, a common phase)
+    u = _spin_rotation(transpose(V))
+    harmonics = _complex_harmonics(p.l)
+    local_real = [_orbital_coefficients(p.l, mr, V)[p.l] for mr in 1:(2p.l + 1)]
+    c = zeros(ComplexF64, 2p.l + 1, 2)
+    for (is, s) in enumerate((1 // 2, -1 // 2))
+        cg = _clebsch_gordan_half(p.l, p.j, p.mj, s)
+        iszero(cg) && continue
+        ml = Int(p.mj - s)
+        orbital = sum(harmonics[mr, ml + p.l + 1] * local_real[mr] for mr in 1:(2p.l + 1))
+        c .+= cg * orbital * transpose(u[:, is])
+    end
+    return Dict(p.l => c)
+end
+
+"""
 Rotation axis (QE `versor` orientation: tip in z > 0, else x > 0, else
 y > 0) and angle in degrees (QE `angle_rot`) of a proper rotation `s`.
 """
@@ -313,8 +436,10 @@ symmetry operation, a drop-in replacement for the numerically integrated
 `orbital_reps` of a `.isym` file (`WannierIO.Isym`).
 
 `projections` are the `HydrogenOrbital`s (or `SpinorHydrogenOrbital`s) of the
-`.nnkp` file, `symops` the operations of `read_isym` (standard Seitz
-convention), and `lattice` has the lattice vectors as columns. The
+`.nnkp` file, or spinor orbitals mixing `SpinorHydrogenOrbital`s and
+[`RelativisticHydrogenOrbital`](@ref)s, `symops` the operations of
+`read_isym` (standard Seitz convention), and `lattice` has the lattice
+vectors as columns. The
 second form takes the parsed `.nnkp` dictionary (`read_nnkp`) and uses its
 `spinor_projections` block when present, `projections` otherwise.
 
@@ -331,7 +456,9 @@ spinors it is multiplied by ``χ_i^† U(R) χ_j`` for unitary ĝ and
 ``χ_i^† (−iσ_y) \\overline{U(R)}\\, \\overline{χ_j}`` for antiunitary
 (time-reversal) ĝ, with `U(R)` the SU(2) matrix of the rotation, of the sign
 of the `u` field of the operation, and ``χ`` the spinor of
-`spin_qaxis`/`spin`. For `.isym` operations `u` is QE's choice (`find_u`) and
+`spin_qaxis`/`spin` (for a `RelativisticHydrogenOrbital` the spherical
+spinor takes the place of ``Y χ``, see its docstring). For `.isym`
+operations `u` is QE's choice (`find_u`) and
 the SU(2) sign choice of the little-group matrices, so `d` and `D` share one
 double-group factor system; operations built by hand carry their own sign
 choice in `u`, which `D` follows. Unlike the file, the
@@ -353,7 +480,7 @@ symmetric set), when the orbitals on a site are not closed under an
 operation (a non-unitary `D`), or for unsupported `l`.
 """
 function orbital_reps(
-        projections::AbstractVector{<:Union{HydrogenOrbital, SpinorHydrogenOrbital}},
+        projections::AbstractVector{<:Orbital},
         symops::AbstractVector{SymOp},
         lattice::AbstractMatrix;
         atol::Real = 1.0e-4,
@@ -361,14 +488,16 @@ function orbital_reps(
     )
     n = length(projections)
     n > 0 || throw(ArgumentError("need at least one projection"))
-    spinors = eltype(projections) <: SpinorHydrogenOrbital
+    spinors = all(p -> p isa Union{SpinorHydrogenOrbital, RelativisticHydrogenOrbital}, projections)
+    spinors || all(p -> p isa HydrogenOrbital, projections) ||
+        throw(ArgumentError("the projections must all be spinor orbitals or all HydrogenOrbitals"))
     centers = [Vec3{Float64}(p.center) for p in projections]
-    coefficients = [
-        _orbital_coefficients(p.l, p.m, _local_axes(p.zaxis, p.xaxis))
-            for p in projections
-    ]
+    coefficients = if spinors
+        [_spinor_coefficients(p) for p in projections]
+    else
+        [_orbital_coefficients(p.l, p.m, _local_axes(p.zaxis, p.xaxis)) for p in projections]
+    end
     ls = sort!(unique(l for c in coefficients for l in keys(c)))
-    χ = spinors ? [_spinor(p.spin_qaxis, p.spin) for p in projections] : nothing
 
     return map(symops) do op
         R = _cartesian_rotation(op.W, lattice)
@@ -395,10 +524,11 @@ function orbital_reps(
                         "(modulo lattice vectors, atol = $atol)",
                 ),
             )
-            χj = if spinors
-                _kconj(χ[j], op.time_reversal)
+            # the operation acting on the coefficients of orbital j (spin part)
+            cj = if spinors
+                Dict(l => _kconj(c, op.time_reversal) * transpose(spin_rotation) for (l, c) in coefficients[j])
             else
-                nothing
+                coefficients[j]
             end
             for i in partners
                 # orbitals of different radial functions (`n`, `α`) on one site
@@ -408,12 +538,11 @@ function orbital_reps(
                 pi, pj = projections[i], projections[j]
                 pi.n == pj.n && isapprox(pi.α, pj.α; atol) || continue
                 value = zero(ComplexF64)
-                for (l, aj) in coefficients[j]
+                for (l, aj) in cj
                     ai = get(coefficients[i], l, nothing)
                     isnothing(ai) && continue
-                    value += dot(ai, Δ[l], aj)
+                    value += dot(ai, Δ[l], aj)   # tr(aᵢ† Δ aⱼ) for coefficient matrices
                 end
-                spinors && (value *= dot(χ[i], spin_rotation, χj))
                 D[i, j] = abs(value) < atol_zero ? zero(value) : value
             end
         end

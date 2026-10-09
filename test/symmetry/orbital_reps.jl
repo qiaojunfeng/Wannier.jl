@@ -262,16 +262,94 @@ end
     )
     two_shells = [orbital(n, spin) for n in (1, 2) for spin in (1, -1)]
     reps = Wannier.orbital_reps(two_shells, symops, lattice)
-    even = AM.qhz_basis_symmetry(symops).orbital_reps
-    for (op, rep, ref) in zip(symops, reps, even)
+    T = Matrix(Wannier._TIME_REVERSAL_SPIN)
+    for (op, rep) in zip(symops, reps)
         @test rep.D' * rep.D ≈ I
         @test iszero(rep.D[1:2, 3:4]) && iszero(rep.D[3:4, 1:2])
-        # both shells are even s-spinors: each block is the `u` of the hand-built
-        # even block of the Qi-Hughes-Zhang basis
-        @test rep.D[1:2, 1:2] ≈ ref.D[1:2, 1:2]
-        @test rep.D[3:4, 3:4] ≈ ref.D[1:2, 1:2]
+        # both shells are even s-spinors: each block is the `u` of the operation
+        u = op.time_reversal ? T * conj(Matrix(op.u)) : Matrix(op.u)
+        @test rep.D[1:2, 1:2] ≈ u
+        @test rep.D[3:4, 3:4] ≈ u
     end
     # the same two shells with one radial label still throw
     one_shell = [orbital(1, spin) for _ in 1:2 for spin in (1, -1)]
     @test_throws ArgumentError Wannier.orbital_reps(one_shell, symops, lattice)
+end
+
+# Spin-orbit eigenstate orbitals: the j = 1/2 doublet of any l transforms with
+# the SU(2) matrix of the operation times (−1)^l under inversion and time
+# reversal, j = 3/2 is the four-dimensional irrep, and the coupled p shell is
+# the Clebsch–Gordan rotation of the product (Y_lm χ) shell.
+@testitem "orbital_reps: RelativisticHydrogenOrbital" setup = [OrbitalRepsData] begin
+    using LinearAlgebra
+    using Wannier.AnalyticModels
+    const AM = Wannier.AnalyticModels
+
+    lattice = AM.qhz_lattice(QiHughesZhang())
+    symops = AM.qhz_symops(Symbol("Pm-3m"))
+    unitary = [ig for (ig, op) in enumerate(symops) if !op.time_reversal]
+    origin = [0.0, 0.0, 0.0]
+    rel(l, j, mj; kw...) = RelativisticHydrogenOrbital(; center = origin, n = 1, l, j, mj, kw...)
+    sp(l, m, spin; zaxis = [0.0, 0.0, 1.0], xaxis = [1.0, 0.0, 0.0]) = WannierIO.SpinorHydrogenOrbital(;
+        center = origin, n = 1, l, m, α = 1.0, zaxis, xaxis, spin, spin_qaxis = zaxis,
+    )
+    sign(op) = det(op.W) * (op.time_reversal ? -1 : 1)
+
+    s12 = [sp(0, 1, 1), sp(0, 1, -1)]
+    p12 = [rel(1, 1 // 2, mj) for mj in (1 // 2, -1 // 2)]
+    p32 = [rel(1, 3 // 2, mj) for mj in (3 // 2, 1 // 2, -1 // 2, -3 // 2)]
+    d32 = [rel(2, 3 // 2, mj) for mj in (3 // 2, 1 // 2, -1 // 2, -3 // 2)]
+    f52 = [rel(3, 5 // 2, mj) for mj in (5 // 2):-1:(-5 // 2)]
+    D_s12 = orbital_reps(s12, symops, lattice)
+    D_p12 = orbital_reps(p12, symops, lattice)
+    for D in (D_p12, orbital_reps(p32, symops, lattice), orbital_reps(d32, symops, lattice), orbital_reps(f52, symops, lattice))
+        @test unitarity_error(D) < 1.0e-12
+        @test closure_error(symops, D) < 1.0e-12
+    end
+    # p1/2 = (−1)^l s1/2, entrywise (same spin basis, Condon–Shortley phases)
+    @test maximum(norm(b.D - sign(op) * a.D) for (op, a, b) in zip(symops, D_s12, D_p12)) < 1.0e-12
+    # characters of C4z: j = 1/2 gives 2cos(π/4) = √2, j = 3/2 gives 0, so the
+    # product p shell (√2) splits as p1/2 ⊕ p3/2
+    ic4 = findfirst(op -> op.W == [0 -1 0; 1 0 0; 0 0 1] && !op.time_reversal, symops)
+    @test tr(D_p12[ic4].D) ≈ sqrt(2)
+    @test abs(tr(orbital_reps(p32, symops, lattice)[ic4].D)) < 1.0e-12
+    @test abs(tr(orbital_reps(d32, symops, lattice)[ic4].D)) < 1.0e-12
+    # the coupled p shell is the Clebsch–Gordan rotation C of the product shell
+    product = [sp(1, m, spin) for m in 1:3 for spin in (1, -1)]
+    D_product = orbital_reps(product, symops, lattice)
+    coupled = vcat(p12, p32)
+    D_coupled = orbital_reps(coupled, symops, lattice)
+    C = reduce(hcat, [vec(transpose(Wannier._spinor_coefficients(o)[1])) for o in coupled])
+    @test norm(C' * C - I) < 1.0e-12
+    @test maximum(norm(Matrix(d.D) - C' * dp.D * (op.time_reversal ? conj(C) : C)) for (op, d, dp) in zip(symops, D_coupled, D_product)) < 1.0e-12
+
+    # local axes: the pair quantized along [111] is unitarily equivalent (same
+    # characters of the unitary operations) and keeps the (−1)^l relation to an
+    # s1/2 pair with the same axes
+    axes = (zaxis = [1.0, 1.0, 1.0], xaxis = [1.0, -1.0, 0.0])
+    p12r = [rel(1, 1 // 2, mj; axes...) for mj in (1 // 2, -1 // 2)]
+    s12r = [rel(0, 1 // 2, mj; axes...) for mj in (1 // 2, -1 // 2)]
+    D_p12r = orbital_reps(p12r, symops, lattice)
+    D_s12r = orbital_reps(s12r, symops, lattice)
+    @test unitarity_error(D_p12r) < 1.0e-12
+    @test maximum(abs(tr(D_p12r[ig].D) - tr(D_p12[ig].D)) for ig in unitary) < 1.0e-12
+    @test maximum(norm(b.D - sign(op) * a.D) for (op, a, b) in zip(symops, D_s12r, D_p12r)) < 1.0e-12
+    # a relativistic s1/2 pair is the product s pair of the same quantization axis
+    # (up to the phase convention of pw2wannier90's `spinor`): equal characters
+    @test maximum(abs(tr(D_s12r[ig].D) - tr(D_s12[ig].D)) for ig in unitary) < 1.0e-12
+
+    # mixed shells: s1/2 (product form) ⊕ p1/2 (relativistic), the basis of the
+    # Qi-Hughes-Zhang model, D(Θ) = diag(1, −1) ⊗ (−iσ_y)
+    mixed = orbital_reps(vcat(s12, p12), symops, lattice)
+    iΘ = findfirst(op -> op.W == I && op.time_reversal, symops)
+    @test mixed[iΘ].D ≈ kron([1 0; 0 -1], Matrix(Wannier._TIME_REVERSAL_SPIN))
+    @test_throws ArgumentError orbital_reps(vcat(s12, [WannierIO.HydrogenOrbital(; center = origin, n = 1, l = 0, m = 1, α = 1.0, zaxis = [0.0, 0.0, 1.0], xaxis = [1.0, 0.0, 0.0])]), symops, lattice)
+
+    # invalid quantum numbers
+    @test_throws ArgumentError rel(1, 5 // 2, 1 // 2)
+    @test_throws ArgumentError rel(0, -1 // 2, 1 // 2)
+    @test_throws ArgumentError rel(1, 3 // 2, 5 // 2)
+    @test_throws ArgumentError rel(1, 3 // 2, 1 // 1)
+    @test_throws ArgumentError rel(-1, 1 // 2, 1 // 2)
+    @test_throws ArgumentError rel(4, 7 // 2, 1 // 2)
 end

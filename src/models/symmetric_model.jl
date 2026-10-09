@@ -305,7 +305,7 @@ wannier_feasibility(sm::SymmetricModel; kwargs...) = wannier_feasibility(
 
 function wannier_feasibility(
         sm::SymmetricModel,
-        projections::AbstractVector{<:Union{WannierIO.HydrogenOrbital, WannierIO.SpinorHydrogenOrbital}};
+        projections::AbstractVector{<:WannierIO.Orbital};
         frozen_ibz::AbstractMatrix{Bool} = sm.frozen_states, kwargs...,
     )
     sc = sm.constraint

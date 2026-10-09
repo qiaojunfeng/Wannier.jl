@@ -9,7 +9,7 @@
     const AM = Wannier.AnalyticModels
 
     σ = (ComplexF64[0 1; 1 0], ComplexF64[0 -im; im 0], ComplexF64[1 0; 0 -1])
-    τx, τz, I2 = ComplexF64[0 1; 1 0], ComplexF64[1 0; 0 -1], Matrix{ComplexF64}(I, 2, 2)
+    τy, τz, I2 = ComplexF64[0 -im; im 0], ComplexF64[1 0; 0 -1], Matrix{ComplexF64}(I, 2, 2)
     qhz = QiHughesZhang()
     tb = TightBindingModel(qhz)
     @test Wannier.n_wannier(tb) == 4
@@ -17,7 +17,7 @@
     # H(k) of the header, k in [−π, π)³ = 2π × fractional
     for k in ([0.1, 0.2, 0.3], [0.5, 0.0, 0.0], [-0.25, 0.4, 0.05])
         Hk = bloch_hamiltonians(tb, [k])[:, :, 1]
-        Href = sum(sin(2π * k[j]) * kron(τx, σ[j]) for j in 1:3) + (qhz.mass + sum(cos.(2π .* k))) * kron(τz, I2)
+        Href = sum(sin(2π * k[j]) * kron(τy, σ[j]) for j in 1:3) + (qhz.mass + sum(cos.(2π .* k))) * kron(τz, I2)
         @test norm(Hk - Href) < 1.0e-12
         E = sqrt((qhz.mass + sum(cos.(2π .* k)))^2 + sum(abs2, sin.(2π .* k)))
         @test eigvals(Hermitian(Hk)) ≈ [-E, -E, E, E]
@@ -48,10 +48,18 @@
     # S(g,k) K_g[H(k)] S(g,k)† = H(gk)
     kpoints = Wannier.uniform_kpoints([4, 4, 4])
     H = bloch_hamiltonians(tb, kpoints)
+    T = Matrix(Wannier._TIME_REVERSAL_SPIN)
     for group in keys(orders)
         symops = AM.qhz_symops(group)
-        basis = AM.qhz_basis_symmetry(symops)
+        basis = AM.qhz_basis_symmetry(qhz, symops)
         @test n_symmetry_operations(basis) == 2 * orders[group]
+        # D = (det W < 0 ? τ_z : I) ⊗ u, times τ_z for antiunitary operations
+        # (the (−1)^l of time reversal on the p_{1/2} doublet)
+        for (op, rep) in zip(symops, basis.orbital_reps)
+            parity = (det(op.W) < 0) ⊻ op.time_reversal ? τz : I2
+            u = op.time_reversal ? T * conj(Matrix(op.u)) : Matrix(op.u)
+            @test rep.D ≈ kron(parity, u)
+        end
         residual = maximum(Iterators.product(eachindex(kpoints), symops)) do (ik, op)
             kf = Wannier.rotate_kpoint(kpoints[ik], op)
             S = Wannier._tb_symmetry_operator(basis, op.ig, kf)
@@ -60,10 +68,10 @@
         end
         @test residual < 1.0e-12
     end
-    # the check has teeth: with the sign of the odd orbital's parity flipped,
-    # inversion is no longer a symmetry
+    # the check has teeth: with two s_{1/2} doublets (no parity on the odd
+    # one), inversion is no longer a symmetry
     symops = AM.qhz_symops(Symbol("P-1"); time_reversal = false)
-    wrong = WannierSymmetry(symops, [Wannier.OrbitalRep(Matrix{ComplexF64}(I, 4, 4)) for _ in symops], AM.qhz_centers(); spinors = true)
+    wrong = WannierSymmetry(symops, [WannierIO.OrbitalRep(Matrix{ComplexF64}(I, 4, 4)) for _ in symops], AM.qhz_centers(); spinors = true)
     @test norm(
         Wannier._tb_symmetry_operator(wrong, 2, -kpoints[2]) * H[:, :, 2] * Wannier._tb_symmetry_operator(wrong, 2, -kpoints[2])' -
             bloch_hamiltonians(tb, [-kpoints[2]])[:, :, 1]
