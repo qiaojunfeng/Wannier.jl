@@ -109,19 +109,19 @@ function Model(
     n = n_wannier(tb)
     # overlaps with the stencil's b-vectors, the same at every kpoint
     bvecs = bvectors(kneighbors; fractional = true)
-    nb = length(bvecs)
-    nbands = length(bands)
-    M = zeros(ComplexF64, nbands, nbands, nb, length(kpts))
-    for (ik, k) in enumerate(kpts), ib in 1:nb
+    n_bvecs = length(bvecs)
+    n_bands = length(bands)
+    M = zeros(ComplexF64, n_bands, n_bands, n_bvecs, length(kpts))
+    for (ik, k) in enumerate(kpts), ib in 1:n_bvecs
         ikpb = kneighbors.kpb_k[ib, ik]
         b = bvecs[ib]
         M[:, :, ib, ik] .= C[ik]' * _tb_shift_matrix(tb, position, k, b) * C[ikpb]
     end
     T0 = _tb_trial_matrix(projections, n, kpts[1])
-    A = zeros(ComplexF64, nbands, size(T0, 2), length(kpts))
+    A = zeros(ComplexF64, n_bands, size(T0, 2), length(kpts))
     for (ik, k) in enumerate(kpts)
         A[:, :, ik] .= C[ik]' * _tb_trial_matrix(projections, n, k)
     end
-    frozen = falses(nbands, length(kpts))
+    frozen = falses(n_bands, length(kpts))
     return Model(tb.crystal, kneighbors, M, lowdin_orthonormalize(A), E, frozen)
 end

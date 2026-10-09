@@ -64,27 +64,27 @@ function read_w90(
         ),
     )
     win = read_win(prefix * ".win")
-    nbands = win["num_bands"]
-    nwann = win["num_wann"]
+    n_bands = win["num_bands"]
+    n_wann = win["num_wann"]
     lattice = win["unit_cell_cart"]
     recip_lattice = reciprocal_lattice(lattice)
     # the file digits of the kpoints would enter every phase e^{-2πi k·R}
     kpoints = snap_kpoints(win["kpoints"], win["mp_grid"])
-    nkpts = length(kpoints)
+    n_kpts = length(kpoints)
 
     isfile(prefix * ".mmn") || error("$(prefix).mmn file does not exist")
     mmn = read_mmn(prefix * ".mmn")
-    nbvecs = size(mmn.M, 3)
+    n_bvecs = size(mmn.M, 3)
     # check consistency for mmn
-    @assert size(mmn.M, 4) == nkpts "different n_kpoints in mmn and win files"
-    @assert size(mmn.M, 1) == nbands && size(mmn.M, 2) == nbands "different n_bands in mmn and win files"
+    @assert size(mmn.M, 4) == n_kpts "different n_kpoints in mmn and win files"
+    @assert size(mmn.M, 1) == n_bands && size(mmn.M, 2) == n_bands "different n_bands in mmn and win files"
 
     if use_mmn_bvectors
         kneighbors = KpointNeighbors(recip_lattice, kpoints, mmn.kpb_k, mmn.kpb_G)
     else
         atol = get(win, "kmesh_tol", default_w90_kmesh_tol())
         kstencil = kspace_stencil(recip_lattice, win["mp_grid"], kpoints, kstencil_algorithm; atol)
-        @assert n_bvectors(kstencil) == nbvecs "different n_bvectors in mmn and win files"
+        @assert n_bvectors(kstencil) == n_bvecs "different n_bvectors in mmn and win files"
         kneighbors = KpointNeighbors(kstencil, kpoints)
     end
     # the file lists the neighbors of each kpoint in its own order; throws if
@@ -93,29 +93,29 @@ function read_w90(
 
     if !isnothing(chk)
         gauges = WannierIO.gauge_matrices(read_chk(chk))
-        @assert size(gauges, 3) == nkpts "different n_kpoints in chk and win files"
-        @assert size(gauges, 1) == nbands && size(gauges, 2) == nwann "different n_bands or n_wannier in chk and win files"
+        @assert size(gauges, 3) == n_kpts "different n_kpoints in chk and win files"
+        @assert size(gauges, 1) == n_bands && size(gauges, 2) == n_wann "different n_bands or n_wannier in chk and win files"
     elseif isfile(prefix * ".amn")
         if orthonormalize_projections
             gauges = read_amn_ortho("$prefix.amn")
         else
             gauges = read_amn("$prefix.amn").A
         end
-        @assert size(gauges, 3) == nkpts "different n_kpoints in amn and win files"
-        @assert size(gauges, 1) == nbands && size(gauges, 2) == nwann "different n_bands or n_wannier in amn and win files"
+        @assert size(gauges, 3) == n_kpts "different n_kpoints in amn and win files"
+        @assert size(gauges, 1) == n_bands && size(gauges, 2) == n_wann "different n_bands or n_wannier in amn and win files"
     else
-        gauges = zeros_gauge(ComplexF64, nbands, nwann, nkpts)
+        gauges = zeros_gauge(ComplexF64, n_bands, n_wann, n_kpts)
         @warn "$prefix.amn file does not exist, set U to zeros"
     end
 
-    disentangle = nbands != nwann
+    disentangle = n_bands != n_wann
     if isfile(prefix * ".eig")
         eigenvalues = read_eig(prefix * ".eig")
-        @assert size(eigenvalues, 2) == nkpts "different n_kpoints in eig and win files"
-        @assert size(eigenvalues, 1) == nbands "different n_bands in eig and win files"
+        @assert size(eigenvalues, 2) == n_kpts "different n_kpoints in eig and win files"
+        @assert size(eigenvalues, 1) == n_bands "different n_bands in eig and win files"
     else
         @assert !disentangle "eig file is required for disentanglement"
-        eigenvalues = zeros(Float64, nbands, nkpts)
+        eigenvalues = zeros(Float64, n_bands, n_kpts)
         @warn "$prefix.eig file does not exist, set eigenvalues to zeros"
     end
 
@@ -131,8 +131,8 @@ function read_w90(
         )
     else
         # isolated: every state is frozen (the Model constructor enforces it)
-        frozen_states = trues(nbands, nkpts)
-        included_states = trues(nbands, nkpts)
+        frozen_states = trues(n_bands, n_kpts)
+        included_states = trues(n_bands, n_kpts)
     end
 
     return Model(

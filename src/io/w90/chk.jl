@@ -53,15 +53,15 @@ function write_chk(
             Udis = gauges
             Uml = identity_gauge(eltype(gauges), n_wannier(model), n_kpoints(model))
         else
-            nkpts = size(H, 3)
-            nwann = size(H, 1)
-            V = zeros(eltype(H), nwann, nwann, nkpts)
-            for ik in 1:nkpts
+            n_kpts = size(H, 3)
+            n_wann = size(H, 1)
+            V = zeros(eltype(H), n_wann, n_wann, n_kpts)
+            for ik in 1:n_kpts
                 V[:, :, ik] .= eigen(Hermitian(H[:, :, ik])).vectors
             end
             Udis = merge_gauge(gauges, V)
-            Uml = zeros(eltype(V), nwann, nwann, nkpts)
-            for ik in 1:nkpts
+            Uml = zeros(eltype(V), n_wann, n_wann, n_kpts)
+            for ik in 1:n_kpts
                 Uml[:, :, ik] .= view(V, :, :, ik)'
             end
         end

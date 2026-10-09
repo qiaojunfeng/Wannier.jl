@@ -138,15 +138,15 @@ function TightBindingModel(
         throw(ArgumentError("all interpolation-model operators must be WannierOperator values"))
 
     first_operator = first(values(operators))
-    nwann = n_wannier(first_operator)
+    n_wann = n_wannier(first_operator)
     for (name, operator) in pairs(operators)
-        n_wannier(operator) == nwann ||
+        n_wannier(operator) == n_wann ||
             throw(ArgumentError("operator :$name has a different Wannier dimension"))
         n_Rvectors(operator) == length(Rspace) ||
             throw(ArgumentError("operator :$name does not use the common R-space domain"))
     end
-    length(centers) == nwann || throw(
-        DimensionMismatch("expected $nwann Wannier centers, got $(length(centers))"),
+    length(centers) == n_wann || throw(
+        DimensionMismatch("expected $n_wann Wannier centers, got $(length(centers))"),
     )
     stored_centers = Vector{Vec3{T}}(centers)
     isnothing(symmetry) || _check_symmetry_centers(stored_centers, symmetry)

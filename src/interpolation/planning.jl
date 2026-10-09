@@ -184,12 +184,12 @@ end
 function _allocate_interpolation_workspace(plan::_InterpolationPlan)
     model = plan.model
     n_wann = n_wannier(model)
-    n_Rvectors = length(model.Rspace)
+    n_Rvecs = n_Rvectors(model)
     batch_size = plan.batch_size
     T = eltype(model.operators.hamiltonian.coefficients)
     RT = typeof(real(zero(T)))
 
-    phase = Matrix{T}(undef, n_Rvectors, batch_size)
+    phase = Matrix{T}(undef, n_Rvecs, batch_size)
     hamiltonian = Array{T}(undef, n_wann, n_wann, batch_size)
     additional_operator_names = Tuple(
         name for name in plan.primitive_operators if name != :hamiltonian

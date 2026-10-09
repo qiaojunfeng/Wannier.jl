@@ -76,8 +76,8 @@ function _tb_ibz_overlaps(
     )
     (; kpts_ibz, ibz2fbz, C_ibz, Csym) = states
     bvecs = bvectors(kneighbors; fractional = true)
-    nbands = size(first(C_ibz), 2)
-    M_ibz = zeros(ComplexF64, nbands, nbands, length(bvecs), length(kpts_ibz))
+    n_bands = size(first(C_ibz), 2)
+    M_ibz = zeros(ComplexF64, n_bands, n_bands, length(bvecs), length(kpts_ibz))
     for (iki, k) in enumerate(kpts_ibz), (ib, b) in enumerate(bvecs)
         ikpb = kneighbors.kpb_k[ib, ibz2fbz[iki]]
         M_ibz[:, :, ib, iki] .= C_ibz[iki]' * _tb_shift_matrix(tb, position, k, b) * Csym[ikpb]

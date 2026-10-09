@@ -108,9 +108,9 @@ end
 
 function _tb_position(tbdat::WannierIO.TbDat)
     n_wann = WannierIO.n_wannier(tbdat)
-    n_Rvectors = WannierIO.n_Rvectors(tbdat)
+    n_Rvecs = WannierIO.n_Rvectors(tbdat)
     T = promote_type(eltype(tbdat.rx), eltype(tbdat.ry), eltype(tbdat.rz))
-    position = Array{T}(undef, n_wann, n_wann, 3, n_Rvectors)
+    position = Array{T}(undef, n_wann, n_wann, 3, n_Rvecs)
     view(position, :, :, 1, :) .= tbdat.rx
     view(position, :, :, 2, :) .= tbdat.ry
     view(position, :, :, 3, :) .= tbdat.rz

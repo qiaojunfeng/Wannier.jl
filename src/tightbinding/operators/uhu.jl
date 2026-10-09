@@ -67,8 +67,8 @@ function compute_uHu(
         eigenvalues::AbstractVector,
     )
     WannierIO._check_dimensions_M_kpb(overlaps, kpb_k, kpb_G)
-    nkpts = length(kpb_k)
-    @assert nkpts == length(eigenvalues) "wrong n_kpoints in eigenvalues"
+    n_kpts = length(kpb_k)
+    @assert n_kpts == length(eigenvalues) "wrong n_kpoints in eigenvalues"
 
     uHu = map(zip(overlaps, eigenvalues)) do (Mₖ, εₖ)
         # note I need to use reshape to convert it into a row vector,
@@ -104,8 +104,8 @@ function _hamiltonian_times_position_kspace(
         eigenvalues::AbstractVector,
     )
     WannierIO._check_dimensions_M_kpb(overlaps, kpb_k, kpb_G)
-    nkpts = length(kpb_k)
-    @assert nkpts == length(eigenvalues) "wrong n_kpoints in eigenvalues"
+    n_kpts = length(kpb_k)
+    @assert n_kpts == length(eigenvalues) "wrong n_kpoints in eigenvalues"
 
     Hkb = map(zip(eigenvalues, overlaps)) do (εₖ, Mₖ)
         Ref(Diagonal(εₖ)) .* Mₖ

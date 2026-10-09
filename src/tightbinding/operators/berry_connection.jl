@@ -64,10 +64,10 @@ function _berry_connection_kspace(
         imlog_diag::Bool = true,
         force_hermiticity::Bool = default_w90_berry_position_force_hermiticity(),
     )
-    nkpts = size(gauges, 3)
-    @assert nkpts > 0 "empty gauges"
-    nwann = size(gauges, 2)
-    nbvecs = size(overlaps, 3)
+    n_kpts = size(gauges, 3)
+    @assert n_kpts > 0 "empty gauges"
+    n_wann = size(gauges, 2)
+    n_bvecs = size(overlaps, 3)
 
     # the b-vectors are the same at every kpoint (see the note on kpoint
     # coordinate precision in the `KSpaceStencil` docstring)
@@ -78,10 +78,10 @@ function _berry_connection_kspace(
     # - ik: kpoint index
     # - m, n: WF indices
     # - α ∈ {1, 2, 3} for x, y, z directions
-    Aᵂ = map(1:nkpts) do ik
+    Aᵂ = map(1:n_kpts) do ik
         Uₖ = view(gauges, :, :, ik)
-        Aᵂₖ = zeros(Vec3{eltype(Uₖ)}, nwann, nwann)
-        for ib in 1:nbvecs
+        Aᵂₖ = zeros(Vec3{eltype(Uₖ)}, n_wann, n_wann)
+        for ib in 1:n_bvecs
             ik2 = kneighbors.kpb_k[ib, ik]
             Mᴴ = view(overlaps, :, :, ib, ik)
             Uₖ₂ = view(gauges, :, :, ik2)
