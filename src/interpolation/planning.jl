@@ -124,7 +124,7 @@ end
 function _plan_interpolation(
         tb::TightBindingModel,
         observables::Tuple,
-        number_kpoints::Integer,
+        n_kpts::Integer,
     )
     recipes = _normalize_observables(observables)
 
@@ -167,7 +167,7 @@ function _plan_interpolation(
     )
     batch_size = _interpolation_batch_size(
         tb,
-        number_kpoints;
+        n_kpts;
         operator_names = primitive_operators,
         derivative_operator_names = derivative_operators,
     )
@@ -183,14 +183,14 @@ end
 
 function _allocate_interpolation_workspace(plan::_InterpolationPlan)
     model = plan.model
-    number_wannier = n_wannier(model)
-    number_vectors = n_Rvectors(model)
+    n_wann = n_wannier(model)
+    n_Rvectors = length(model.Rspace)
     batch_size = plan.batch_size
     T = eltype(model.operators.hamiltonian.coefficients)
     RT = typeof(real(zero(T)))
 
-    phase = Matrix{T}(undef, number_vectors, batch_size)
-    hamiltonian = Array{T}(undef, number_wannier, number_wannier, batch_size)
+    phase = Matrix{T}(undef, n_Rvectors, batch_size)
+    hamiltonian = Array{T}(undef, n_wann, n_wann, batch_size)
     additional_operator_names = Tuple(
         name for name in plan.primitive_operators if name != :hamiltonian
     )
@@ -221,12 +221,12 @@ function _allocate_interpolation_workspace(plan::_InterpolationPlan)
             undef, maximum_values, batch_size
         )
     end
-    eigenvalues = Matrix{RT}(undef, number_wannier, batch_size)
+    eigenvalues = Matrix{RT}(undef, n_wann, batch_size)
     eigenvectors = similar(hamiltonian)
-    diagonalization = _HermitianDiagonalizationWorkspace(T, number_wannier)
+    diagonalization = _HermitianDiagonalizationWorkspace(T, n_wann)
     operator_product = if !isempty(plan.derivative_operators) ||
             :operator_rotation in plan.intermediates
-        Matrix{T}(undef, number_wannier, number_wannier)
+        Matrix{T}(undef, n_wann, n_wann)
     else
         nothing
     end
@@ -251,10 +251,10 @@ end
 function _allocate_interpolation_result(
         tb::TightBindingModel,
         observables::Tuple,
-        number_kpoints::Integer,
+        n_kpts::Integer,
     )
     arrays = map(observables) do observable
-        _allocate_observable_result(tb, observable, number_kpoints)
+        _allocate_observable_result(tb, observable, n_kpts)
     end
     return NamedTuple{map(result_name, observables)}(arrays)
 end
@@ -274,18 +274,18 @@ function _interpolation_intermediates!(
         kpoint_batch::AbstractVector,
         workspace::_InterpolationWorkspace,
     )
-    number_kpoints = length(kpoint_batch)
-    number_kpoints <= plan.batch_size ||
+    n_kpts = length(kpoint_batch)
+    n_kpts <= plan.batch_size ||
         throw(DimensionMismatch("k-point batch exceeds the planned batch size"))
 
-    phase = view(workspace.phase, :, 1:number_kpoints)
+    phase = view(workspace.phase, :, 1:n_kpts)
     _fourier_phase_block!(phase, plan.model.Rspace, kpoint_batch)
-    hamiltonian = view(workspace.hamiltonian, :, :, 1:number_kpoints)
+    hamiltonian = view(workspace.hamiltonian, :, :, 1:n_kpts)
     _evaluate_wannier_operator!(
         hamiltonian, plan.model.operators.hamiltonian, phase
     )
     primitive_values = map(workspace.primitive_values) do buffer
-        _last_axis_view(buffer, 1:number_kpoints)
+        _last_axis_view(buffer, 1:n_kpts)
     end
     for operator_name in keys(primitive_values)
         _evaluate_wannier_operator!(
@@ -296,11 +296,11 @@ function _interpolation_intermediates!(
     end
 
     primitive_derivatives = map(workspace.primitive_derivatives) do buffer
-        _last_axis_view(buffer, 1:number_kpoints)
+        _last_axis_view(buffer, 1:n_kpts)
     end
     if !isempty(plan.derivative_operators)
-        derivative_phase = view(workspace.derivative_phase, :, 1:number_kpoints)
-        derivative_values = view(workspace.derivative_values, :, 1:number_kpoints)
+        derivative_phase = view(workspace.derivative_phase, :, 1:n_kpts)
+        derivative_values = view(workspace.derivative_values, :, 1:n_kpts)
         for operator_name in keys(primitive_derivatives)
             _evaluate_wannier_operator_gradient!(
                 getproperty(primitive_derivatives, operator_name),
@@ -313,8 +313,8 @@ function _interpolation_intermediates!(
         end
     end
 
-    eigenvalues = view(workspace.eigenvalues, :, 1:number_kpoints)
-    eigenvectors = view(workspace.eigenvectors, :, :, 1:number_kpoints)
+    eigenvalues = view(workspace.eigenvalues, :, 1:n_kpts)
+    eigenvectors = view(workspace.eigenvectors, :, :, 1:n_kpts)
     _diagonalize_hermitian_batch!(
         eigenvalues, eigenvectors, hamiltonian, workspace.diagonalization
     )
@@ -364,14 +364,14 @@ function interpolate(
         observables::Tuple,
         kpoints::AbstractVector,
     )
-    number_kpoints = length(kpoints)
-    number_kpoints > 0 || throw(ArgumentError("kpoints cannot be empty"))
-    plan = _plan_interpolation(tb, observables, number_kpoints)
-    result = _allocate_interpolation_result(tb, plan.observables, number_kpoints)
+    n_kpts = length(kpoints)
+    n_kpts > 0 || throw(ArgumentError("kpoints cannot be empty"))
+    plan = _plan_interpolation(tb, observables, n_kpts)
+    result = _allocate_interpolation_result(tb, plan.observables, n_kpts)
     workspace = _allocate_interpolation_workspace(plan)
 
-    for first_index in 1:plan.batch_size:number_kpoints
-        indices = first_index:min(first_index + plan.batch_size - 1, number_kpoints)
+    for first_index in 1:plan.batch_size:n_kpts
+        indices = first_index:min(first_index + plan.batch_size - 1, n_kpts)
         interpolate!(
             _result_batch_view(result, indices),
             plan,

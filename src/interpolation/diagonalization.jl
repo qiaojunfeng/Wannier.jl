@@ -15,9 +15,9 @@ struct _HermitianDiagonalizationWorkspace{W}
 end
 
 function _HermitianDiagonalizationWorkspace(
-        ::Type{T}, number_wannier::Integer
+        ::Type{T}, n_wann::Integer
     ) where {T <: Complex}
-    matrix = zeros(T, number_wannier, number_wannier)
+    matrix = zeros(T, n_wann, n_wann)
     return _HermitianDiagonalizationWorkspace(HermitianEigenWs(matrix))
 end
 

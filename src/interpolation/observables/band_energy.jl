@@ -16,10 +16,10 @@ requirements(::BandEnergy) = _ObservableRequirements(
 function _allocate_observable_result(
         tb::TightBindingModel,
         ::BandEnergy,
-        number_kpoints::Integer,
+        n_kpts::Integer,
     )
     T = typeof(real(zero(eltype(tb.operators.hamiltonian.coefficients))))
-    return Matrix{T}(undef, n_wannier(tb), number_kpoints)
+    return Matrix{T}(undef, n_wannier(tb), n_kpts)
 end
 
 function _assemble_observable!(

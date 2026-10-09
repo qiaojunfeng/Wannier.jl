@@ -51,10 +51,10 @@ requirements(::OrbitalMagnetization) = _ObservableRequirements(
 function _allocate_observable_result(
         tb::TightBindingModel,
         ::OrbitalMagnetization,
-        number_kpoints::Integer,
+        n_kpts::Integer,
     )
     T = typeof(real(zero(eltype(tb.operators.hamiltonian.coefficients))))
-    return Array{T}(undef, 3, 3, number_kpoints)
+    return Array{T}(undef, 3, 3, n_kpts)
 end
 
 """
@@ -83,7 +83,7 @@ function _allocate_observable_workspace(
         tb::TightBindingModel,
         ::OrbitalMagnetization,
     )
-    number_wannier = n_wannier(tb)
+    n_wann = n_wannier(tb)
     berry = _allocate_berry_curvature_workspace(tb)
     T = promote_type(
         eltype(tb.operators.hamiltonian_position.coefficients),
@@ -92,19 +92,19 @@ function _allocate_observable_workspace(
     )
     return _OrbitalMagnetizationWorkspace(
         berry,
-        Array{T}(undef, number_wannier, number_wannier, 3),
-        Array{T}(undef, number_wannier, number_wannier, 3, 3),
+        Array{T}(undef, n_wann, n_wann, 3),
+        Array{T}(undef, n_wann, n_wann, 3, 3),
     )
 end
 
 function _prepare_orbital_magnetization_workspace!(
         workspace::_OrbitalMagnetizationWorkspace,
         intermediates,
-        kpoint_index::Integer,
+        ik::Integer,
     )
     berry = workspace.berry
-    _prepare_berry_workspace!(berry, intermediates, kpoint_index)
-    eigenvectors = view(intermediates.eigenvectors, :, :, kpoint_index)
+    _prepare_berry_workspace!(berry, intermediates, ik)
+    eigenvectors = view(intermediates.eigenvectors, :, :, ik)
     hamiltonian_position = intermediates.primitive_values.hamiltonian_position
     position_hamiltonian_position =
         intermediates.primitive_values.position_hamiltonian_position
@@ -117,7 +117,7 @@ function _prepare_orbital_magnetization_workspace!(
                 :,
                 :,
                 component_index,
-                kpoint_index,
+                ik,
             ),
             eigenvectors,
             berry.product,
@@ -131,7 +131,7 @@ function _prepare_orbital_magnetization_workspace!(
                     column,
                     first_component,
                     second_component,
-                    kpoint_index,
+                    ik,
                 ] -
                     conj(
                     position_hamiltonian_position[
@@ -139,7 +139,7 @@ function _prepare_orbital_magnetization_workspace!(
                         row,
                         first_component,
                         second_component,
-                        kpoint_index,
+                        ik,
                     ],
                 )
             )
@@ -166,20 +166,20 @@ function _orbital_magnetization!(
         intermediates,
         workspace::_OrbitalMagnetizationWorkspace,
     )
-    number_wannier, number_kpoints = size(intermediates.eigenvalues)
-    size(destination) == (3, 3, number_kpoints) || throw(
+    n_wann, n_kpts = size(intermediates.eigenvalues)
+    size(destination) == (3, 3, n_kpts) || throw(
         DimensionMismatch("orbital-magnetization destination has the wrong shape"),
     )
 
-    for kpoint_index in 1:number_kpoints
+    for ik in 1:n_kpts
         _prepare_orbital_magnetization_workspace!(
-            workspace, intermediates, kpoint_index
+            workspace, intermediates, ik
         )
         berry = workspace.berry
-        eigenvalues = view(intermediates.eigenvalues, :, kpoint_index)
-        for band_index in eachindex(eigenvalues)
-            berry.occupation[band_index] =
-                eigenvalues[band_index] <= observable.fermi_energy
+        eigenvalues = view(intermediates.eigenvalues, :, ik)
+        for ib in eachindex(eigenvalues)
+            berry.occupation[ib] =
+                eigenvalues[ib] <= observable.fermi_energy
         end
 
         connection = berry.connection
@@ -196,7 +196,7 @@ function _orbital_magnetization!(
             energy_mixed_pair = zero(eltype(connection))
             hamiltonian_connection_pair = zero(eltype(connection))
 
-            for occupied_band in 1:number_wannier
+            for occupied_band in 1:n_wann
                 berry.occupation[occupied_band] || continue
                 occupied_energy = eigenvalues[occupied_band]
                 curvature_element = curvature[
@@ -214,7 +214,7 @@ function _orbital_magnetization!(
                     second_component,
                 ]
 
-                for inner_band in 1:number_wannier
+                for inner_band in 1:n_wann
                     if berry.occupation[inner_band]
                         connection_pair +=
                             occupied_energy *
@@ -293,7 +293,7 @@ function _orbital_magnetization!(
             local_circulation =
                 real(lambda_trace) - 2imag(connection_pair) -
                 2imag(hamiltonian_connection_pair)
-            destination[first_component, second_component, kpoint_index] =
+            destination[first_component, second_component, ik] =
                 itinerant + local_circulation -
                 2observable.fermi_energy * berry_curvature
         end

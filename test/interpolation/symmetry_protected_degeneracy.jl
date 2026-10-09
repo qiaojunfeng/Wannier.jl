@@ -16,32 +16,32 @@
             kpoints,
             Wannier.CubicNearestKSpaceStencil(),
         )
-        number_bands = 2
-        number_kpoints = length(kpoints)
+        n_bands = 2
+        n_kpts = length(kpoints)
         overlaps = zeros(
             ComplexF64,
-            number_bands,
-            number_bands,
+            n_bands,
+            n_bands,
             Wannier.n_bvectors(stencil),
-            number_kpoints,
+            n_kpts,
         )
-        gauges = zeros(ComplexF64, number_bands, number_bands, number_kpoints)
-        identity_2 = Matrix{ComplexF64}(I, number_bands, number_bands)
-        for kpoint_index in 1:number_kpoints
-            gauges[:, :, kpoint_index] .= identity_2
+        gauges = zeros(ComplexF64, n_bands, n_bands, n_kpts)
+        identity_2 = Matrix{ComplexF64}(I, n_bands, n_bands)
+        for ik in 1:n_kpts
+            gauges[:, :, ik] .= identity_2
             for neighbor_index in 1:Wannier.n_bvectors(stencil)
-                overlaps[:, :, neighbor_index, kpoint_index] .= identity_2
+                overlaps[:, :, neighbor_index, ik] .= identity_2
             end
         end
 
-        eigenvalues = Matrix{Float64}(undef, number_bands, number_kpoints)
-        for (kpoint_index, kpoint) in enumerate(kpoints)
+        eigenvalues = Matrix{Float64}(undef, n_bands, n_kpts)
+        for (ik, kpoint) in enumerate(kpoints)
             kpoint_1, kpoint_2, kpoint_3 = kpoint
-            eigenvalues[1, kpoint_index] =
+            eigenvalues[1, ik] =
                 cospi(2kpoint_1) +
                 0.37sinpi(2kpoint_2) +
                 0.11cospi(2kpoint_3)
-            eigenvalues[2, kpoint_index] =
+            eigenvalues[2, ik] =
                 -0.43cospi(2kpoint_1) +
                 0.29sinpi(2(kpoint_1 + kpoint_2)) -
                 0.07cospi(2kpoint_3)
@@ -52,7 +52,7 @@
             overlaps,
             gauges,
             eigenvalues,
-            falses(number_bands, number_kpoints),
+            falses(n_bands, n_kpts),
         )
     end
 

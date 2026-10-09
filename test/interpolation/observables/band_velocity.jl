@@ -74,18 +74,18 @@
     @test occursin("BandEnergy", sprint(showerror, missing_operator_error))
     @test occursin(":hamiltonian", sprint(showerror, missing_operator_error))
 
-    function steady_state_allocations(number_kpoints)
-        repeated_kpoints = fill(first(kpoints), number_kpoints)
+    function steady_state_allocations(n_kpts)
+        repeated_kpoints = fill(first(kpoints), n_kpts)
         allocation_plan = Wannier._plan_interpolation(
             tb,
             (BandEnergy(), BandVelocity()),
-            number_kpoints,
+            n_kpts,
         )
         allocation_workspace = Wannier._allocate_interpolation_workspace(
             allocation_plan
         )
         allocation_result = Wannier._allocate_interpolation_result(
-            tb, allocation_plan.observables, number_kpoints
+            tb, allocation_plan.observables, n_kpts
         )
         Wannier.interpolate!(
             allocation_result,

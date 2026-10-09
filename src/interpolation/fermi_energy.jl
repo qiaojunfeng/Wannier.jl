@@ -276,7 +276,7 @@ function _interpolated_band_energy(
         kpoints::AbstractVector,
     )
     energy = interpolate(tb, BandEnergy(), kpoints).band_energy
-    return [collect(view(energy, :, kpoint_index)) for kpoint_index in axes(energy, 2)]
+    return [collect(view(energy, :, ik)) for ik in axes(energy, 2)]
 end
 
 """

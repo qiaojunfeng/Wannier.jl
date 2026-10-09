@@ -20,10 +20,10 @@ requirements(::BandVelocity) = _ObservableRequirements(
 function _allocate_observable_result(
         tb::TightBindingModel,
         ::BandVelocity,
-        number_kpoints::Integer,
+        n_kpts::Integer,
     )
     T = typeof(real(zero(eltype(tb.operators.hamiltonian.coefficients))))
-    return Array{T}(undef, 3, n_wannier(tb), number_kpoints)
+    return Array{T}(undef, 3, n_wannier(tb), n_kpts)
 end
 
 function _band_velocity!(
@@ -32,24 +32,24 @@ function _band_velocity!(
         eigenvectors::AbstractArray{<:Complex, 3},
         product::AbstractMatrix,
     )
-    number_wannier, _, _, number_kpoints = size(hamiltonian_gradient)
-    size(destination) == (3, number_wannier, number_kpoints) ||
+    n_wann, _, _, n_kpts = size(hamiltonian_gradient)
+    size(destination) == (3, n_wann, n_kpts) ||
         throw(DimensionMismatch("band-velocity destination has the wrong shape"))
-    size(eigenvectors) == (number_wannier, number_wannier, number_kpoints) ||
+    size(eigenvectors) == (n_wann, n_wann, n_kpts) ||
         throw(DimensionMismatch("Hamiltonian-gradient and eigenvector batches differ"))
-    size(product) == (number_wannier, number_wannier) ||
+    size(product) == (n_wann, n_wann) ||
         throw(DimensionMismatch("band-velocity matrix buffer has the wrong shape"))
 
-    for kpoint_index in 1:number_kpoints
-        vectors = view(eigenvectors, :, :, kpoint_index)
+    for ik in 1:n_kpts
+        vectors = view(eigenvectors, :, :, ik)
         for cartesian_component in 1:3
             derivative = view(
-                hamiltonian_gradient, :, :, cartesian_component, kpoint_index
+                hamiltonian_gradient, :, :, cartesian_component, ik
             )
             mul!(product, derivative, vectors)
-            for band_index in 1:number_wannier
-                destination[cartesian_component, band_index, kpoint_index] = real(
-                    dot(view(vectors, :, band_index), view(product, :, band_index))
+            for ib in 1:n_wann
+                destination[cartesian_component, ib, ik] = real(
+                    dot(view(vectors, :, ib), view(product, :, ib))
                 )
             end
         end

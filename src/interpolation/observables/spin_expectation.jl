@@ -45,12 +45,12 @@ requirements(::SpinExpectation) = _ObservableRequirements(
 function _allocate_observable_result(
         tb::TightBindingModel,
         observable::SpinExpectation,
-        number_kpoints::Integer,
+        n_kpts::Integer,
     )
     T = typeof(real(zero(eltype(tb.operators.spin.coefficients))))
     isnothing(observable.direction) &&
-        return Array{T}(undef, 3, n_wannier(tb), number_kpoints)
-    return Matrix{T}(undef, n_wannier(tb), number_kpoints)
+        return Array{T}(undef, 3, n_wannier(tb), n_kpts)
+    return Matrix{T}(undef, n_wannier(tb), n_kpts)
 end
 
 function _spin_expectation!(
@@ -60,36 +60,36 @@ function _spin_expectation!(
         eigenvectors::AbstractArray{<:Complex, 3},
         product::AbstractMatrix,
     )
-    number_wannier, _, number_components, number_kpoints = size(spin)
-    number_components == 3 ||
+    n_wann, _, n_components, n_kpts = size(spin)
+    n_components == 3 ||
         throw(DimensionMismatch("the primitive spin operator must have three components"))
-    size(eigenvectors) == (number_wannier, number_wannier, number_kpoints) ||
+    size(eigenvectors) == (n_wann, n_wann, n_kpts) ||
         throw(DimensionMismatch("spin and eigenvector batches differ"))
-    size(product) == (number_wannier, number_wannier) ||
+    size(product) == (n_wann, n_wann) ||
         throw(DimensionMismatch("spin-rotation matrix buffer has the wrong shape"))
 
     if isnothing(observable.direction)
-        size(destination) == (3, number_wannier, number_kpoints) ||
+        size(destination) == (3, n_wann, n_kpts) ||
             throw(DimensionMismatch("spin-expectation destination has the wrong shape"))
     else
-        size(destination) == (number_wannier, number_kpoints) ||
+        size(destination) == (n_wann, n_kpts) ||
             throw(DimensionMismatch("projected-spin destination has the wrong shape"))
         fill!(destination, 0)
     end
 
-    for kpoint_index in 1:number_kpoints
-        vectors = view(eigenvectors, :, :, kpoint_index)
+    for ik in 1:n_kpts
+        vectors = view(eigenvectors, :, :, ik)
         for component_index in 1:3
-            component = view(spin, :, :, component_index, kpoint_index)
+            component = view(spin, :, :, component_index, ik)
             mul!(product, component, vectors)
-            for band_index in 1:number_wannier
+            for ib in 1:n_wann
                 expectation = real(
-                    dot(view(vectors, :, band_index), view(product, :, band_index))
+                    dot(view(vectors, :, ib), view(product, :, ib))
                 )
                 if isnothing(observable.direction)
-                    destination[component_index, band_index, kpoint_index] = expectation
+                    destination[component_index, ib, ik] = expectation
                 else
-                    destination[band_index, kpoint_index] +=
+                    destination[ib, ik] +=
                         observable.direction[component_index] * expectation
                 end
             end

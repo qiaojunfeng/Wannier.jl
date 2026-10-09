@@ -97,12 +97,12 @@ requirements(::BerryCurvature) = _ObservableRequirements(
 function _allocate_observable_result(
         tb::TightBindingModel,
         observable::BerryCurvature,
-        number_kpoints::Integer,
+        n_kpts::Integer,
     )
     T = typeof(real(zero(eltype(tb.operators.hamiltonian.coefficients))))
     observable.formulation isa WYSV06BandResolved &&
-        return Array{T}(undef, 3, 3, n_wannier(tb), number_kpoints)
-    return Array{T}(undef, 3, 3, number_kpoints)
+        return Array{T}(undef, 3, 3, n_wannier(tb), n_kpts)
+    return Array{T}(undef, 3, 3, n_kpts)
 end
 
 """
@@ -164,24 +164,24 @@ struct _BerryCurvatureWorkspace{T <: Complex}
 end
 
 function _allocate_berry_curvature_workspace(tb::TightBindingModel)
-    number_wannier = n_wannier(tb)
+    n_wann = n_wannier(tb)
     T = promote_type(
         eltype(tb.operators.hamiltonian.coefficients),
         eltype(tb.operators.berry_connection.coefficients),
     )
     return _BerryCurvatureWorkspace(
-        Array{T}(undef, number_wannier, number_wannier, 3),
-        Array{T}(undef, number_wannier, number_wannier, 3),
-        Array{T}(undef, number_wannier, number_wannier, 3, 3),
-        Array{T}(undef, number_wannier, number_wannier, 3, 3),
-        Array{T}(undef, number_wannier, number_wannier, 3),
-        falses(number_wannier),
-        Matrix{T}(undef, number_wannier, number_wannier),
-        Array{T}(undef, number_wannier, number_wannier, 3),
-        Array{T}(undef, number_wannier, number_wannier, 3),
-        Array{T}(undef, number_wannier, number_wannier, 3),
-        Matrix{T}(undef, number_wannier, number_wannier),
-        Matrix{T}(undef, number_wannier, number_wannier),
+        Array{T}(undef, n_wann, n_wann, 3),
+        Array{T}(undef, n_wann, n_wann, 3),
+        Array{T}(undef, n_wann, n_wann, 3, 3),
+        Array{T}(undef, n_wann, n_wann, 3, 3),
+        Array{T}(undef, n_wann, n_wann, 3),
+        falses(n_wann),
+        Matrix{T}(undef, n_wann, n_wann),
+        Array{T}(undef, n_wann, n_wann, 3),
+        Array{T}(undef, n_wann, n_wann, 3),
+        Array{T}(undef, n_wann, n_wann, 3),
+        Matrix{T}(undef, n_wann, n_wann),
+        Matrix{T}(undef, n_wann, n_wann),
     )
 end
 
@@ -213,9 +213,9 @@ end
 function _prepare_berry_workspace!(
         workspace::_BerryCurvatureWorkspace,
         intermediates,
-        kpoint_index::Integer,
+        ik::Integer,
     )
-    eigenvectors = view(intermediates.eigenvectors, :, :, kpoint_index)
+    eigenvectors = view(intermediates.eigenvectors, :, :, ik)
     hamiltonian_gradient = intermediates.primitive_derivatives.hamiltonian
     connection = intermediates.primitive_values.berry_connection
     connection_gradient = intermediates.primitive_derivatives.berry_connection
@@ -223,13 +223,13 @@ function _prepare_berry_workspace!(
     for component_index in 1:3
         _rotate_operator_component!(
             view(workspace.hamiltonian_gradient, :, :, component_index),
-            view(hamiltonian_gradient, :, :, component_index, kpoint_index),
+            view(hamiltonian_gradient, :, :, component_index, ik),
             eigenvectors,
             workspace.product,
         )
         _rotate_operator_component!(
             view(workspace.connection, :, :, component_index),
-            view(connection, :, :, component_index, kpoint_index),
+            view(connection, :, :, component_index, ik),
             eigenvectors,
             workspace.product,
         )
@@ -242,10 +242,10 @@ function _prepare_berry_workspace!(
         for column in axes(workspace.source, 2), row in axes(workspace.source, 1)
             curvature_wannier[row, column] =
                 connection_gradient[
-                row, column, second_component, first_component, kpoint_index,
+                row, column, second_component, first_component, ik,
             ] -
                 connection_gradient[
-                row, column, first_component, second_component, kpoint_index,
+                row, column, first_component, second_component, ik,
             ]
         end
         _rotate_operator_component!(
@@ -256,7 +256,7 @@ function _prepare_berry_workspace!(
         )
     end
 
-    eigenvalues = view(intermediates.eigenvalues, :, kpoint_index)
+    eigenvalues = view(intermediates.eigenvalues, :, ik)
     for component_index in 1:3
         for column in eachindex(eigenvalues), row in eachindex(eigenvalues)
             workspace.gauge_derivative[row, column, component_index] = if row == column
@@ -275,18 +275,18 @@ function _prepare_lvts_workspace!(
         workspace::_BerryCurvatureWorkspace,
         observable::BerryCurvature,
         intermediates,
-        kpoint_index::Integer,
+        ik::Integer,
     )
     fermi_energy = observable.fermi_energy
-    eigenvalues = view(intermediates.eigenvalues, :, kpoint_index)
-    eigenvectors = view(intermediates.eigenvectors, :, :, kpoint_index)
-    for band_index in eachindex(eigenvalues)
-        workspace.occupation[band_index] = eigenvalues[band_index] <= fermi_energy
+    eigenvalues = view(intermediates.eigenvalues, :, ik)
+    eigenvectors = view(intermediates.eigenvectors, :, :, ik)
+    for ib in eachindex(eigenvalues)
+        workspace.occupation[ib] = eigenvalues[ib] <= fermi_energy
     end
 
     fill!(workspace.source, 0)
-    for band_index in eachindex(eigenvalues)
-        workspace.source[band_index, band_index] = workspace.occupation[band_index]
+    for ib in eachindex(eigenvalues)
+        workspace.source[ib, ib] = workspace.occupation[ib]
     end
     _rotate_from_band_basis!(
         workspace.occupation_wannier,
@@ -339,44 +339,44 @@ function _band_resolved_berry_curvature!(
         intermediates,
         workspace::_BerryCurvatureWorkspace,
     )
-    number_wannier, number_kpoints = size(intermediates.eigenvalues)
-    size(destination) == (3, 3, number_wannier, number_kpoints) ||
+    n_wann, n_kpts = size(intermediates.eigenvalues)
+    size(destination) == (3, 3, n_wann, n_kpts) ||
         throw(DimensionMismatch("band-resolved Berry-curvature destination has the wrong shape"))
 
-    for kpoint_index in 1:number_kpoints
-        _prepare_berry_workspace!(workspace, intermediates, kpoint_index)
+    for ik in 1:n_kpts
+        _prepare_berry_workspace!(workspace, intermediates, ik)
         A = workspace.connection
         D = workspace.gauge_derivative
         omega = workspace.curvature
-        for band_index in 1:number_wannier
+        for ib in 1:n_wann
             for second_component in 1:3, first_component in 1:3
                 DA = zero(eltype(A))
                 DA_transpose = zero(eltype(A))
                 DD = zero(eltype(A))
                 DD_transpose = zero(eltype(A))
-                for inner_index in 1:number_wannier
+                for inner_index in 1:n_wann
                     DA +=
-                        D[band_index, inner_index, first_component] *
-                        A[inner_index, band_index, second_component] -
-                        A[band_index, inner_index, second_component] *
-                        D[inner_index, band_index, first_component]
+                        D[ib, inner_index, first_component] *
+                        A[inner_index, ib, second_component] -
+                        A[ib, inner_index, second_component] *
+                        D[inner_index, ib, first_component]
                     DA_transpose +=
-                        D[band_index, inner_index, second_component] *
-                        A[inner_index, band_index, first_component] -
-                        A[band_index, inner_index, first_component] *
-                        D[inner_index, band_index, second_component]
+                        D[ib, inner_index, second_component] *
+                        A[inner_index, ib, first_component] -
+                        A[ib, inner_index, first_component] *
+                        D[inner_index, ib, second_component]
                     DD +=
-                        D[band_index, inner_index, first_component] *
-                        D[inner_index, band_index, second_component]
+                        D[ib, inner_index, first_component] *
+                        D[inner_index, ib, second_component]
                     DD_transpose +=
-                        D[band_index, inner_index, second_component] *
-                        D[inner_index, band_index, first_component]
+                        D[ib, inner_index, second_component] *
+                        D[inner_index, ib, first_component]
                 end
                 destination[
-                    first_component, second_component, band_index, kpoint_index,
+                    first_component, second_component, ib, ik,
                 ] = real(
                     omega[
-                        band_index, band_index, first_component, second_component,
+                        ib, ib, first_component, second_component,
                     ] -
                         (DA - DA_transpose) - im * (DD - DD_transpose),
                 )
@@ -392,48 +392,48 @@ function _occupied_berry_curvature!(
         intermediates,
         workspace::_BerryCurvatureWorkspace,
     )
-    number_wannier, number_kpoints = size(intermediates.eigenvalues)
-    size(destination) == (3, 3, number_kpoints) ||
+    n_wann, n_kpts = size(intermediates.eigenvalues)
+    size(destination) == (3, 3, n_kpts) ||
         throw(DimensionMismatch("Berry-curvature destination has the wrong shape"))
 
-    for kpoint_index in 1:number_kpoints
-        _prepare_berry_workspace!(workspace, intermediates, kpoint_index)
-        eigenvalues = view(intermediates.eigenvalues, :, kpoint_index)
+    for ik in 1:n_kpts
+        _prepare_berry_workspace!(workspace, intermediates, ik)
+        eigenvalues = view(intermediates.eigenvalues, :, ik)
         A = workspace.connection
         D = workspace.gauge_derivative
         omega = workspace.curvature
         for second_component in 1:3, first_component in 1:3
             value = zero(eltype(A))
-            for band_index in 1:number_wannier
-                occupation = eigenvalues[band_index] <= observable.fermi_energy
+            for ib in 1:n_wann
+                occupation = eigenvalues[ib] <= observable.fermi_energy
                 if occupation
                     value += omega[
-                        band_index, band_index, first_component, second_component,
+                        ib, ib, first_component, second_component,
                     ]
                 end
                 DA = zero(eltype(A))
                 DA_transpose = zero(eltype(A))
                 DD = zero(eltype(A))
-                for inner_index in 1:number_wannier
+                for inner_index in 1:n_wann
                     inner_occupation =
                         eigenvalues[inner_index] <= observable.fermi_energy
                     occupation_difference = inner_occupation - occupation
                     DA +=
                         occupation_difference *
-                        D[band_index, inner_index, first_component] *
-                        A[inner_index, band_index, second_component]
+                        D[ib, inner_index, first_component] *
+                        A[inner_index, ib, second_component]
                     DA_transpose +=
                         occupation_difference *
-                        D[band_index, inner_index, second_component] *
-                        A[inner_index, band_index, first_component]
+                        D[ib, inner_index, second_component] *
+                        A[inner_index, ib, first_component]
                     DD +=
                         im * occupation_difference *
-                        D[band_index, inner_index, first_component] *
-                        D[inner_index, band_index, second_component]
+                        D[ib, inner_index, first_component] *
+                        D[inner_index, ib, second_component]
                 end
                 value += DA - DA_transpose + DD
             end
-            destination[first_component, second_component, kpoint_index] = real(value)
+            destination[first_component, second_component, ik] = real(value)
         end
     end
     return destination
@@ -445,20 +445,20 @@ function _occupied_berry_curvature!(
         intermediates,
         workspace::_BerryCurvatureWorkspace,
     )
-    number_wannier, number_kpoints = size(intermediates.eigenvalues)
-    size(destination) == (3, 3, number_kpoints) ||
+    n_wann, n_kpts = size(intermediates.eigenvalues)
+    size(destination) == (3, 3, n_kpts) ||
         throw(DimensionMismatch("Berry-curvature destination has the wrong shape"))
 
-    for kpoint_index in 1:number_kpoints
-        _prepare_berry_workspace!(workspace, intermediates, kpoint_index)
-        _prepare_lvts_workspace!(workspace, observable, intermediates, kpoint_index)
+    for ik in 1:n_kpts
+        _prepare_berry_workspace!(workspace, intermediates, ik)
+        _prepare_lvts_workspace!(workspace, observable, intermediates, ik)
         connection_wannier = view(
-            intermediates.primitive_values.berry_connection, :, :, :, kpoint_index
+            intermediates.primitive_values.berry_connection, :, :, :, ik
         )
         for second_component in 1:3, first_component in 1:3
             value = zero(eltype(workspace.source))
             correction = zero(eltype(workspace.source))
-            for column in 1:number_wannier, row in 1:number_wannier
+            for column in 1:n_wann, row in 1:n_wann
                 value +=
                     workspace.occupation_wannier[row, column] *
                     workspace.curvature_wannier[
@@ -479,7 +479,7 @@ function _occupied_berry_curvature!(
                     ]
                 )
             end
-            destination[first_component, second_component, kpoint_index] =
+            destination[first_component, second_component, ik] =
                 real(value) - 2imag(correction)
         end
     end
