@@ -160,8 +160,9 @@ convention, and Löwdin-orthonormalized projections; the symmetry-constrained
 counterpart `SymmetricModel(tb, basis, kgrid; target, projections)` builds,
 in memory, the irreducible-zone data a DFT calculation writes, from the
 `WannierSymmetry` of the basis orbitals under the magnetic group. Analytic
-models such as Kane--Mele therefore exercise the whole constrained pipeline
-without any DFT input (see `test/analytic_models/kane_mele.jl`).
+models such as Kane--Mele and the 3D lattice Dirac model of Qi, Hughes and
+Zhang therefore exercise the whole constrained pipeline without any DFT
+input (see `test/analytic_models/`).
 
 The external seam stays small:
 

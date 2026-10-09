@@ -66,12 +66,14 @@ Filter  = t -> !(t in (
 AnalyticModels
 AnalyticModels.KaneMele
 SymmetricModel(::AnalyticModels.KaneMele, ::Integer)
+AnalyticModels.QiHughesZhang
+SymmetricModel(::AnalyticModels.QiHughesZhang, ::Integer)
 ```
 
 ```@autodocs
 Modules = [Wannier.AnalyticModels]
 Filter  = t -> !(t in (
     Wannier.AnalyticModels, Wannier.AnalyticModels.KaneMele,
-    Wannier.SymmetricModel,
+    Wannier.AnalyticModels.QiHughesZhang, Wannier.SymmetricModel,
 ))
 ```
