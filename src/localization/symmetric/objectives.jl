@@ -129,3 +129,53 @@ function fg!(
     F === nothing && return nothing
     return Ω + _omega_center_value(ws.full.r, obj.r0, obj.λ)
 end
+
+# -----------------------------------------------------------------------------
+# Quartic objective on a SymmetricModel: full-mesh evaluation only. The
+# IBZ-factorized kernels assemble the gradient bra-only, which needs the
+# overlap derivative paired across reverse links; the quartic K is not
+# (Q4 note, Sec. "Reverse links"), so that path waits for its symmetrized K.
+# -----------------------------------------------------------------------------
+
+default_layout(sm::SymmetricModel, ::Quartic) = SchurLayout(sm)
+default_evaluation(::SymmetricModel, ::Quartic, ::Layout) = FullMeshEvaluation()
+
+allocate_workspace(sm::SymmetricModel, ::Quartic, ::SymmetricXYLayout, ::FullMeshEvaluation; backend = CPU()) =
+    SymmetricFullMeshWorkspace(Model(sm), sm.constraint)
+
+allocate_workspace(::SymmetricModel, ::Quartic, ::SymmetricXYLayout, ::IBZFactorizedEvaluation; backend = CPU()) =
+    throw(ArgumentError("Quartic runs with FullMeshEvaluation() only; the IBZ-factorized evaluation is not implemented for it"))
+
+function allocate_workspace(
+        sm::SymmetricModel, obj::Quartic, layout::SchurLayout, evaluation::SymmetricEvaluation; backend = CPU(),
+    )
+    inner = allocate_workspace(sm, obj, SymmetricXYLayout(), evaluation; backend)
+    return SchurWorkspace(inner, layout.basis)
+end
+
+function fg!(
+        F, G_ibz, sm::SymmetricModel, obj::Quartic, U_ibz::AbstractArray{<:Complex, 3},
+        ws::SymmetricFullMeshWorkspace,
+    )
+    U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
+    reconstruct_gauges!(ws.full.U, ws.U_ibz, sm.constraint)
+    model, full = ws.model, ws.full
+    compute_MU_Mt!(full, model.kneighbors, model.overlaps, full.U)
+    Q4, _, _ = quartic_fg!(
+        G_ibz === nothing ? nothing : full.GU, full.r, model.kneighbors, model.overlaps,
+        full.U, full.Mt, full.MU; obj.centering, obj.references, guide = full.guiding_centers,
+    )
+    G_ibz === nothing || pullback_gauges!(G_ibz, full.GU, sm.constraint)
+    return F === nothing ? nothing : Q4
+end
+
+fg!(
+    F, G_ibz, sm::SymmetricModel, obj::Quartic, U_ibz::AbstractArray{<:Complex, 3}, ws::SchurWorkspace,
+) = fg!(F, G_ibz, sm, obj, U_ibz, ws.inner)
+
+quartic_energy(sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3} = _initial_U_ibz(sm); kwargs...) =
+    quartic_energy(Model(sm), reconstruct_gauges(U_ibz, sm.constraint); kwargs...)
+
+evaluate(sm::SymmetricModel, obj::Quartic, U_ibz::AbstractArray{<:Complex, 3}) =
+    quartic_energy(sm, U_ibz; obj.centering, obj.references)
+evaluate(sm::SymmetricModel, obj::Quartic) = evaluate(sm, obj, _initial_U_ibz(sm))

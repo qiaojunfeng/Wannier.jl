@@ -255,6 +255,7 @@ so every one can hand-order its fused value+gradient sweep:
 | [`CenteredVariance`](@ref Wannier.CenteredVariance) | ``\Omega`` + WF-center penalty | `Model`, `SymmetricModel` |
 | [`SpinCoupledVariance`](@ref Wannier.SpinCoupledVariance) | ``\Omega_\uparrow + \Omega_\downarrow + \lambda_s \Omega_{\uparrow\downarrow}`` | `SpinModel` |
 | [`CenteredSpinCoupledVariance`](@ref Wannier.CenteredSpinCoupledVariance) | co-optimization + center penalty | `SpinModel` |
+| [`Quartic`](@ref Wannier.Quartic) | quartic gradient energy ``Q_4 = \langle \rho_{\mathbf k}^2 \rangle``, the ``W^{1,4}`` obstruction test | `Model`, `SymmetricModel` (full-mesh evaluation) |
 
 Each subtype supplies one kernel and three traits:
 
