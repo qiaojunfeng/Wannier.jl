@@ -246,6 +246,39 @@ end
     @test_throws ArgumentError Wannier._projection_combination(projections, [orbital(site, 0, 1; n = 2)])
 end
 
+# The relativistic orbitals of a shell are complex combinations of its spinor
+# projections: one `.amn` of p ⊗ ½ serves p1/2 and p3/2 targets.
+@testitem "_projection_combination: spinor projections and relativistic orbitals" begin
+    using LinearAlgebra, WannierIO
+    site, other = [0.0, 0.0, 0.0], [0.5, 0.5, 0.5]
+    spinor(center, l, m, spin; zaxis = [0.0, 0.0, 1.0], xaxis = [1.0, 0.0, 0.0], spin_qaxis = zaxis) =
+        WannierIO.SpinorHydrogenOrbital(; center, n = 1, l, m, α = 1.0, zaxis, xaxis, spin, spin_qaxis)
+    rel(center, l, j, mj; kw...) = RelativisticHydrogenOrbital(; center, n = 1, l, j, mj, kw...)
+    projections = [[spinor(site, 0, 1, s) for s in (1, -1)]; [spinor(site, 1, m, s) for m in 1:3 for s in (1, -1)]; [spinor(other, 1, m, s) for m in 1:3 for s in (1, -1)]]
+    coupled = [[rel(site, 1, 1 // 2, mj) for mj in (1 // 2, -1 // 2)]; [rel(site, 1, 3 // 2, mj) for mj in (3 // 2):-1:(-3 // 2)]]
+    C = Wannier._projection_combination(projections, coupled)
+    @test eltype(C) <: Complex && size(C) == (14, 6)
+    @test all(iszero, C[[1, 2, 9, 10, 11, 12, 13, 14], :])
+    # the Clebsch-Gordan rotation of the p shell is unitary and is the matrix
+    # of `_spinor_coefficients` in the (mr, σ) basis of the projections
+    @test C[3:8, :]' * C[3:8, :] ≈ I atol = 1.0e-10
+    @test C[3:8, :] ≈ reduce(hcat, [vec(transpose(Wannier._spinor_coefficients(o)[1])) for o in coupled]) atol = 1.0e-10
+    # a relativistic s1/2 pair is the s ⊗ ½ pair, a subset selects columns, a
+    # spinor along another axis combines up and down
+    @test Wannier._projection_combination(projections, [rel(site, 0, 1 // 2, mj) for mj in (1 // 2, -1 // 2)])[1:2, :] ≈ I atol = 1.0e-10
+    @test Wannier._projection_combination(projections, [projections[12]])[12, 1] ≈ 1
+    Cx = Wannier._projection_combination(projections, [spinor(site, 0, 1, 1; spin_qaxis = [1.0, 0.0, 0.0])])
+    @test abs2(Cx[1, 1]) ≈ 0.5 && abs2(Cx[2, 1]) ≈ 0.5
+    # the same works from relativistic projections, and across the two sites
+    both = Wannier._projection_combination(coupled, [spinor(site, 1, m, s) for m in 1:3 for s in (1, -1)])
+    @test both' * both ≈ I atol = 1.0e-10
+    @test Wannier._projection_combination(projections, [rel(other, 1, 3 // 2, 1 // 2)])[9:14, 1] |> norm ≈ 1
+    # not in the span: a d3/2 orbital, a wrong center, scalar candidates
+    @test_throws ArgumentError Wannier._projection_combination(projections, [rel(site, 2, 3 // 2, 1 // 2)])
+    @test_throws ArgumentError Wannier._projection_combination(projections, [rel([0.25, 0.0, 0.0], 1, 1 // 2, 1 // 2)])
+    @test_throws ArgumentError Wannier._projection_combination(projections, [WannierIO.HydrogenOrbital(; center = site, n = 1, l = 0, m = 1, α = 1.0, zaxis = [0.0, 0.0, 1.0], xaxis = [1.0, 0.0, 0.0])])
+end
+
 # Two shells of one site: orbitals that differ only in their radial label are
 # distinct trial functions, so D is block diagonal in the shells (before this,
 # two s-like spinors on one site gave a non-unitary D).

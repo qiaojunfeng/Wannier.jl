@@ -174,3 +174,36 @@ end
     @test n_Rvectors(tb) == n_Rvectors(TightBindingModel(Wannier.Model(sm), reconstruct_gauges(U_ibz, sm.constraint)))
     @test all(any(!iszero, block) for block in eachslice(tb.operators.hamiltonian.coefficients; dims = 3))
 end
+
+# One `.iamn` of Se p ⊗ ½ spinor projections serves relativistic targets:
+# the p1/2 ⊕ p3/2 recombination spans the same space (same feasibility
+# verdict), and the p3/2 subset is a 12-function target of the same bands.
+@testitem "SymmetricModel from a spinor superset: relativistic candidates" begin
+    using Wannier.Datasets, WannierIO, LinearAlgebra
+    prefix = joinpath(dataset"Bi2Se3_soc", "k4", "Bi2Se3")
+    sm = read_w90_ibz(prefix; orthonormalize_projections = false)
+    projections = read_nnkp(prefix * ".nnkp").spinor_projections
+    @test length(projections) == 18 && all(o -> o.l == 1, projections)
+    centers = unique(o.center for o in projections)
+    @test length(centers) == 3
+    rel(center, j, mj) = RelativisticHydrogenOrbital(; center, n = 1, l = 1, j, mj)
+    p12 = [rel(c, 1 // 2, mj) for c in centers for mj in (1 // 2, -1 // 2)]
+    p32 = [rel(c, 3 // 2, mj) for c in centers for mj in (3 // 2):-1:(-3 // 2)]
+    full = SymmetricModel(sm, projections, vcat(p12, p32))
+    @test Wannier.n_wannier(full) == 18 && isspinor(full)
+    # the same space as the spinor projections: the Z2 obstruction at Γ stays,
+    # and with it the non-covariant Löwdin completion of the rank-deficient
+    # covariant projection there, as for the orthonormalized file itself
+    @test infeasible_kpoints(wannier_feasibility(full)) == infeasible_kpoints(wannier_feasibility(sm)) == [1]
+    orthonormalized = read_w90_ibz(prefix)
+    @test Wannier.covariance_residual(full.gauges, full) ≈ Wannier.covariance_residual(orthonormalized.gauges, orthonormalized) ≈ sqrt(2)
+    # 6- and 12-function targets from the same file, without a new
+    # pw2wannier90 run: feasible pointwise on the 18 bands, exactly covariant
+    for (candidates, n) in ((p12, 6), (p32, 12))
+        part = SymmetricModel(sm, projections, candidates)
+        @test Wannier.n_wannier(part) == n && Wannier.n_bands(part) == 18
+        @test Wannier.covariance_residual(part.gauges, part) < 1.0e-8
+        @test isfeasible(wannier_feasibility(part))
+    end
+    @test_throws ArgumentError SymmetricModel(sm, projections, [rel([0.1, 0.2, 0.3], 1 // 2, 1 // 2)])
+end

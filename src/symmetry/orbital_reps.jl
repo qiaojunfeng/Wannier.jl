@@ -386,7 +386,7 @@ function _cartesian_rotation(W::AbstractMatrix, lattice::AbstractMatrix)
 end
 
 """
-    _projection_combination(projections, candidates; atol = 1e-6) -> Matrix{Float64}
+    _projection_combination(projections, candidates; atol = 1e-6) -> Matrix
 
 The coefficients `C` that write every orbital of `candidates` as a linear
 combination of the orbitals of `projections`, `candidates[i] = Σ_j C[j, i]
@@ -394,15 +394,26 @@ projections[j]`, so that a projection matrix ``A = ⟨ψ|g⟩`` computed with
 `projections` gives ``A C`` for the candidates. An orbital combines only
 orbitals of the same center and radial function (`n`, `α`), through its
 coefficients in the real harmonics of each ``l`` block (hybrids span several
-blocks); a candidate outside their span throws.
+blocks); for spinor orbitals (`SpinorHydrogenOrbital`,
+[`RelativisticHydrogenOrbital`](@ref), in either list) through the
+coefficient matrices of `_spinor_coefficients`, so that the relativistic
+``p_{1/2}`` and ``p_{3/2}`` orbitals of a site are complex combinations of
+its ``p ⊗ ½`` spinor projections (`C` is then complex). A candidate outside
+the span throws.
 """
 function _projection_combination(
-        projections::AbstractVector{HydrogenOrbital}, candidates::AbstractVector{HydrogenOrbital};
+        projections::AbstractVector{<:Orbital}, candidates::AbstractVector{<:Orbital};
         atol::Real = 1.0e-6,
     )
-    coefficients(p) = _orbital_coefficients(p.l, p.m, _local_axes(p.zaxis, p.xaxis))
+    spinors = all(p -> p isa Union{SpinorHydrogenOrbital, RelativisticHydrogenOrbital}, projections)
+    spinors || all(p -> p isa HydrogenOrbital, projections) ||
+        throw(ArgumentError("the projections must all be spinor orbitals or all HydrogenOrbitals"))
+    all(c -> spinors ? c isa Union{SpinorHydrogenOrbital, RelativisticHydrogenOrbital} : c isa HydrogenOrbital, candidates) ||
+        throw(ArgumentError("the candidates must be spinor orbitals exactly when the projections are"))
+    coefficients(p) = spinors ? Dict(l => vec(transpose(c)) for (l, c) in _spinor_coefficients(p)) :
+        _orbital_coefficients(p.l, p.m, _local_axes(p.zaxis, p.xaxis))
     basis = coefficients.(projections)
-    C = zeros(length(projections), length(candidates))
+    C = zeros(spinors ? ComplexF64 : Float64, length(projections), length(candidates))
     for (i, c) in enumerate(candidates)
         same_site = findall(
             p -> isapprox(p.center, c.center; atol) && p.n == c.n && isapprox(p.α, c.α; atol), projections
@@ -412,13 +423,13 @@ function _projection_combination(
         )
         target = coefficients(c)
         ls = sort!(unique(vcat(collect(keys(target)), [l for j in same_site for l in keys(basis[j])])))
-        stack_blocks(coeffs) = reduce(vcat, [get(coeffs, l, zeros(2l + 1)) for l in ls])
+        stack_blocks(coeffs) = reduce(vcat, [get(coeffs, l, zeros(eltype(C), (2l + 1) * (spinors ? 2 : 1))) for l in ls])
         b = stack_blocks(target)
         G = reduce(hcat, [stack_blocks(basis[j]) for j in same_site])
         x = G \ b
         norm(G * x - b) <= 1.0e-8 * max(1, norm(b)) || throw(
             ArgumentError(
-                "candidate $i (l = $(c.l), m = $(c.m) at $(c.center)) is not a combination of the " *
+                "candidate $i ($(_orbital_label(c)) at $(c.center)) is not a combination of the " *
                     "projections at its center",
             ),
         )
@@ -426,6 +437,9 @@ function _projection_combination(
     end
     return C
 end
+
+_orbital_label(o::Union{HydrogenOrbital, SpinorHydrogenOrbital}) = "l = $(o.l), m = $(o.m)"
+_orbital_label(o::RelativisticHydrogenOrbital) = "l = $(o.l), j = $(o.j), mj = $(o.mj)"
 
 """
     orbital_reps(projections, symops, lattice; atol = 1e-4, atol_zero = 1e-10)

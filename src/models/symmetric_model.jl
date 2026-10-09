@@ -242,7 +242,8 @@ The model of the trial orbitals `candidates`, built from a model `sm` whose
 initial gauge was computed with the trial orbitals `projections` (its
 `.nnkp` ones): every candidate must be a linear combination of the
 projections at its center with the same radial function (a subset, a
-rotation of local axes, a hybrid, ...), and the new initial gauge is the
+rotation of local axes, a hybrid, for spinors a
+[`RelativisticHydrogenOrbital`](@ref) of the shell, ...), and the new initial gauge is the
 same combination of the columns of `sm.gauges`, projected onto the covariant
 subspace of the candidates' Wannier symmetry and Löwdin-orthonormalized.
 The bands, overlaps and eigenvalues are those of `sm`, and so are the
@@ -259,8 +260,8 @@ combination of Löwdin-orthonormalized columns is a different, still
 covariant, starting point.
 """
 function SymmetricModel(
-        sm::SymmetricModel, projections::AbstractVector{WannierIO.HydrogenOrbital},
-        candidates::AbstractVector{WannierIO.HydrogenOrbital};
+        sm::SymmetricModel, projections::AbstractVector{<:WannierIO.Orbital},
+        candidates::AbstractVector{<:WannierIO.Orbital};
         frozen_states::AbstractMatrix{Bool} = falses(size(sm.frozen_states)),
         included_states::AbstractMatrix{Bool} = sm.included_states,
     )
