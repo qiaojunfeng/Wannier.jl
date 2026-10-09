@@ -168,7 +168,7 @@ end
     end
     # the two evaluations agree on value and Schur-coordinate gradient at a
     # generic covariant gauge: the IBZ-factorized seeds are symmetrized over
-    # reverse links before the bra-only assembly
+    # Hermiticity pairs before the bra-only assembly
     function evaluations_agree(sm, obj; seed = 2)
         probs = [Problem(sm, obj, SchurLayout(sm); evaluation) for evaluation in (FullMeshEvaluation(), IBZFactorizedEvaluation())]
         Random.seed!(seed)
