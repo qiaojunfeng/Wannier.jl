@@ -152,14 +152,23 @@ function search_shells(
     max_degens = 40
     # max_shells = round(Int, max_neighbors / max_degens)
 
-    # 1. Generate a supercell to search bvectors
-    supercell, _ = make_supercell(kpoints)
+    # 1. Candidate neighbors: the points of the uniform mesh within
+    # `max_steps` steps of the first kpoint in every direction (25³ points,
+    # enough to hold its `max_neighbors` nearest ones for any reasonable
+    # cell). The mesh replicated over 11³ cells, used before, grew with the
+    # mesh and allocated about a gigabyte at 16³.
+    max_steps = 12
+    k1 = Vec3(kpoints[1])
+    supercell = [
+        k1 + Vec3(ix, iy, iz) ./ Vec3(kgrid)
+            for ix in (-max_steps):max_steps for iy in (-max_steps):max_steps for iz in (-max_steps):max_steps
+    ]
     # To cartesian coordinates
     supercell_cart = map(supercell) do cell
         recip_lattice * cell
     end
     # use the 1st kpt to search bvectors, usually Γ point
-    kpt_orig = recip_lattice * kpoints[1]
+    kpt_orig = recip_lattice * k1
 
     # 2. KDTree to search nearest neighbors
     kdtree = KDTree(supercell_cart)

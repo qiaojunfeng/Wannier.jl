@@ -123,8 +123,9 @@ struct KpointNeighbors{T <: Real}
         nbvecs, nkpts = length(bvecs_frac), length(kpts)
         kpb_k = zeros(Int, nbvecs, nkpts)
         kpb_G = zeros(Vec3{Int}, nbvecs, nkpts)
+        index = _kpoint_index(kpts)
         for (ik, k) in enumerate(kpts)
-            kpb_k[:, ik], kpb_G[:, ik] = bvectors_to_kpb(bvecs_frac, k, kpts)
+            kpb_k[:, ik], kpb_G[:, ik] = bvectors_to_kpb(bvecs_frac, k, kpts, index)
         end
         return new{T}(kstencil, kpts, kpb_k, kpb_G)
     end
@@ -444,7 +445,10 @@ Find equivalent kpoints and displacement vectors of bvectors.
 
     All inputs in fractional coordinates for better floating-point comparisons.
 """
-function bvectors_to_kpb(bvectors_frac::AbstractVector, k::Vec3, kpoints::AbstractVector)
+function bvectors_to_kpb(
+        bvectors_frac::AbstractVector, k::Vec3, kpoints::AbstractVector,
+        index::AbstractDict = _kpoint_index(kpoints),
+    )
     nbvecs = length(bvectors_frac)
 
     kpb_k = zeros(Int, nbvecs)
@@ -458,13 +462,38 @@ function bvectors_to_kpb(bvectors_frac::AbstractVector, k::Vec3, kpoints::Abstra
     # recip_lattice), thus I choose a (somewhat arbitrary) constant `1e-6`.
     for ib in 1:nbvecs
         kpb = k + bvectors_frac[ib]
-        ik = findfirst(isequivalent(kpb; atol = 1.0e-6), kpoints)
+        # the rounded-coordinate table answers in O(1); a point within the
+        # tolerance but rounded to the other side falls back to the scan
+        ik = get(index, _kpoint_key(kpb), nothing)
+        if isnothing(ik) || !isequivalent(kpb; atol = 1.0e-6)(kpoints[ik])
+            ik = findfirst(isequivalent(kpb; atol = 1.0e-6), kpoints)
+        end
         isnothing(ik) && error("No equivalent kpoint found for k=$k ib=$ib")
         kpb_k[ib] = ik
         kpb_G[ib] = round.(Int, kpb - kpoints[ik])
     end
 
     return kpb_k, kpb_G
+end
+
+# Fractional coordinates rounded to 1e-6 and wrapped into [0, 1), as integers:
+# the key of `_kpoint_index`.
+_kpoint_key(k) = Vec3{Int}(mod.(round.(Int, k .* 1_000_000), 1_000_000))
+
+"""
+    $(SIGNATURES)
+
+Lookup table of `kpoints` by their [`_kpoint_key`](@ref), the first index of
+each key: makes [`bvectors_to_kpb`](@ref) O(1) per neighbor instead of a scan
+over the mesh, which made [`KpointNeighbors`](@ref) quadratic in the number
+of kpoints.
+"""
+function _kpoint_index(kpoints::AbstractVector)
+    index = Dict{Vec3{Int}, Int}()
+    for (ik, k) in enumerate(kpoints)
+        get!(index, _kpoint_key(k), ik)
+    end
+    return index
 end
 
 """

@@ -62,8 +62,10 @@ end
         maximum(abs, kneighbors.kpoints[kneighbors.kpb_k[ib, ik]] + kneighbors.kpb_G[ib, ik] - kneighbors.kpoints[ik] - bfrac[ib]) < 1.0e-6
             for ib in eachindex(bfrac), ik in eachindex(kneighbors.kpoints)
     )
-    # the stencil alone gives the same fractional b-vectors up to rounding
-    @test bvectors(kstencil; fractional = true) ≈ bfrac
+    # the stencil alone gives the same fractional b-vectors up to the rounding
+    # of the file's kpoints (the stencil steps exactly on the grid, the
+    # neighbor table measures between the 8-digit kpoints of the win file)
+    @test isapprox(bvectors(kstencil; fractional = true), bfrac; atol = 1.0e-6)
 end
 
 @testitem "kspace_stencil 2D" begin
