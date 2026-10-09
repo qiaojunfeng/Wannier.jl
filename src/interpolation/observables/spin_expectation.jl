@@ -60,8 +60,8 @@ function _spin_expectation!(
         eigenvectors::AbstractArray{<:Complex, 3},
         product::AbstractMatrix,
     )
-    n_wann, _, n_components, n_kpts = size(spin)
-    n_components == 3 ||
+    n_wann, _, n_comps, n_kpts = size(spin)
+    n_comps == 3 ||
         throw(DimensionMismatch("the primitive spin operator must have three components"))
     size(eigenvectors) == (n_wann, n_wann, n_kpts) ||
         throw(DimensionMismatch("spin and eigenvector batches differ"))

@@ -1,6 +1,6 @@
 export BlochOperator
 export Even, Odd, Scalar, PolarVector, AxialVector, CartesianTensor
-export component_shape
+export component_shape, n_components
 
 # How an operator transforms: its time-reversal parity and its law (scalar,
 # polar or axial vector, Cartesian tensor), and the k-space `BlochOperator`
@@ -98,6 +98,16 @@ end
 component_shape(::Scalar) = ()
 component_shape(::Union{PolarVector, AxialVector}) = (3,)
 component_shape(law::CartesianTensor) = ntuple(_ -> 3, law.rank)
+
+"""
+    n_components(law::OperatorLaw)
+    n_components(operator::WannierOperator)
+
+Number of Cartesian components of one matrix element, the product of
+`component_shape`: 1 for a [`Scalar`](@ref), 3 for a vector, ``3^r`` for a
+rank-``r`` [`CartesianTensor`](@ref).
+"""
+n_components(law::OperatorLaw) = prod(component_shape(law); init = 1)
 
 """
     BlochOperator(values; law, hermitian)

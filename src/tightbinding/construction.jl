@@ -70,14 +70,14 @@ function _transform_bloch_operator(operator::BlochOperator, gauges::AbstractArra
     end
 
     components = component_shape(operator.law)
-    n_components = prod(components; init = 1)
-    source = reshape(values, n_bands, n_bands, n_components, n_kpts)
+    n_comps = n_components(operator.law)
+    source = reshape(values, n_bands, n_bands, n_comps, n_kpts)
     transformed = Array{T}(
-        undef, n_wann, n_wann, n_components, n_kpts
+        undef, n_wann, n_wann, n_comps, n_kpts
     )
     for ik in 1:n_kpts
         gauge = view(gauges, :, :, ik)
-        for component_index in 1:n_components
+        for component_index in 1:n_comps
             matrix = view(source, :, :, component_index, ik)
             rotated = gauge' * matrix * gauge
             if operator.hermitian

@@ -428,19 +428,19 @@ function _apply_Rspace_selection(
         throw(DimensionMismatch("coefficient and quotient-vector counts differ"))
 
     components = Tuple(size(quotient_coefficients)[3:(end - 1)])
-    n_components = prod(components; init = 1)
+    n_comps = prod(components; init = 1)
     packed_source = reshape(
         quotient_coefficients,
         n_wann,
         n_wann,
-        n_components,
+        n_comps,
         length(selection.quotient_vectors),
     )
     packed_selected = zeros(
         eltype(quotient_coefficients),
         n_wann,
         n_wann,
-        n_components,
+        n_comps,
         length(selection.representative_vectors),
     )
     for (representative_index, entries) in enumerate(selection.contributions)

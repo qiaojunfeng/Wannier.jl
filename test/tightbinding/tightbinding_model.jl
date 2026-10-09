@@ -64,6 +64,8 @@ end
 
     @test keys(tb.operators) == (:hamiltonian, :test_vector)
     @test component_shape(tb.operators.test_vector) == (3,)
+    @test n_components(tb.operators.test_vector) == 3
+    @test n_components(tb.operators.hamiltonian) == 1
     @test tb.operators.test_vector.hermitian
     @test size(tb.operators.test_vector.coefficients) == (
         n_wannier(model), n_wannier(model), 3, n_Rvectors(tb),

@@ -73,6 +73,7 @@ function WannierOperator(
 end
 
 component_shape(operator::WannierOperator) = Tuple(size(operator.coefficients)[3:(end - 1)])
+n_components(operator::WannierOperator) = prod(component_shape(operator); init = 1)
 n_wannier(operator::WannierOperator) = size(operator.coefficients, 1)
 n_Rvectors(operator::WannierOperator) = size(operator.coefficients, ndims(operator.coefficients))
 

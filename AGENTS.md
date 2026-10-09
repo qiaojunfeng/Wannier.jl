@@ -109,10 +109,11 @@ package's only solver hierarchy.
 - `bvec` — one finite-difference **b**-vector of the k-space stencil
   (`bvec_cart`, `bweights`, `n_bvectors`)
 - `n_*` — counts. The function is spelled out (`n_wannier`, `n_kpoints`,
-  `n_bvectors`, `n_Rvectors`); a local holding the count takes the short
-  form (`n_wann`, `n_kpts`, `n_bvecs`, `n_Rvecs`), so it never shadows the
-  function, and never `number_*` or `nkpts`. `n_bands` is both: in a scope
-  that calls `n_bands(…)`, read the count from the array
+  `n_bvectors`, `n_Rvectors`, `n_components`); a local holding the count
+  takes the short form (`n_wann`, `n_kpts`, `n_bvecs`, `n_Rvecs`, `n_comps`),
+  so it never shadows the function, and never `number_*` or `nkpts`.
+  `n_bands` is both: in a scope that calls `n_bands(…)`, read the count
+  from the array
   (`n_bands, n_kpts = size(eigenvalues)`)
 - `cart` / `frac` — Cartesian (Å, Å⁻¹) / fractional (lattice-relative)
   coordinates; every position-like name says which it is

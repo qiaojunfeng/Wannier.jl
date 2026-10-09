@@ -62,16 +62,16 @@ function _reconstruct_result(
         ),
     )
     shape = component_shape(law)
-    n_components = prod(shape; init = 1)
+    n_comps = n_components(law)
     size(values)[1:length(shape)] == shape || throw(
         DimensionMismatch("result leading axes $(size(values)) do not match the law $(shape)"),
     )
     inner = size(values)[(length(shape) + 1):(end - 1)]
     number_inner = prod(inner; init = 1)
-    source = reshape(values, n_components, number_inner, :)
+    source = reshape(values, n_comps, number_inner, :)
     n_kpts = length(ibz.fbz2ibz)
     reconstructed = similar(values, shape..., inner..., n_kpts)
-    destination = reshape(reconstructed, n_components, number_inner, n_kpts)
+    destination = reshape(reconstructed, n_comps, number_inner, n_kpts)
 
     parity = _time_reversal_sign(law.time_reversal)
     representations = map(ibz.symops) do symop

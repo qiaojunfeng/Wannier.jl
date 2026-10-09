@@ -9,9 +9,9 @@ function _wannier_operator_dictionary(
     size(coefficients, ndims(coefficients)) == length(vectors) ||
         throw(DimensionMismatch("coefficient and R-vector counts differ"))
     n_wann = size(coefficients, 1)
-    n_components = prod(size(coefficients)[3:(end - 1)]; init = 1)
+    n_comps = prod(size(coefficients)[3:(end - 1)]; init = 1)
     packed = reshape(
-        coefficients, n_wann, n_wann, n_components, length(vectors)
+        coefficients, n_wann, n_wann, n_comps, length(vectors)
     )
     return Dict(
         Vec3{Int}(vector) => Array(view(packed, :, :, :, index))
@@ -164,7 +164,7 @@ function _symmetry_project_wannier(
         lattice::AbstractMatrix,
     )
     n_wann = n_wannier(symmetry)
-    n_components = prod(component_shape(law); init = 1)
+    n_comps = n_components(law)
     number_symmetries = length(symmetry.symops)
     projected = empty(realization)
 
@@ -173,7 +173,7 @@ function _symmetry_project_wannier(
         translations = symmetry.translations[ig]
         targets = [findall(!iszero, view(representation, :, source)) for source in 1:n_wann]
         component_representation = _component_representation(law, operation, lattice)
-        size(component_representation) == (n_components, n_components) ||
+        size(component_representation) == (n_comps, n_comps) ||
             error("operator law returned a component representation of the wrong size")
         parity = operation.time_reversal ?
             _time_reversal_sign(_time_reversal_parity(law)) : 1
@@ -187,14 +187,14 @@ function _symmetry_project_wannier(
                 all(iszero, view(matrix, row, column, :)) && continue
                 output_matrix = get!(projected, output_vector) do
                     zeros(
-                        eltype(matrix), n_wann, n_wann, n_components
+                        eltype(matrix), n_wann, n_wann, n_comps
                     )
                 end
-                for input_component in 1:n_components
+                for input_component in 1:n_comps
                     value = matrix[row, column, input_component]
                     operation.time_reversal && (value = conj(value))
                     iszero(value) && continue
-                    for output_component in 1:n_components
+                    for output_component in 1:n_comps
                         component_factor = component_representation[
                             output_component, input_component,
                         ]
@@ -652,9 +652,9 @@ function symmetrize_operator_at_kpoint(
     n_wann == n_wannier(symmetry) || throw(
         DimensionMismatch("operator and Wannier symmetry have different basis sizes"),
     )
-    n_components = prod(component_shape(operator.law); init = 1)
+    n_comps = n_components(operator)
     result = zeros(
-        eltype(operator.coefficients), n_wann, n_wann, n_components
+        eltype(operator.coefficients), n_wann, n_wann, n_comps
     )
     for (ig, operation) in enumerate(symmetry.symops)
         inverse_operation = symmetry.symops[operation.ig_inv]
@@ -662,17 +662,17 @@ function symmetrize_operator_at_kpoint(
         source_logical = _evaluate_wannier_operator(
             operator, Rspace, [source_kpoint], Base.OneTo(1)
         )
-        source = reshape(source_logical, n_wann, n_wann, n_components)
+        source = reshape(source_logical, n_wann, n_wann, n_comps)
         L = _expansion_matrix(symmetry, ig, source_kpoint)
         component_representation = _component_representation(
             operator.law, operation, lattice
         )
         parity = operation.time_reversal ?
             _time_reversal_sign(_time_reversal_parity(operator.law)) : 1
-        for input_component in 1:n_components
+        for input_component in 1:n_comps
             transformed = L' * view(source, :, :, input_component) * L
             operation.time_reversal && (transformed = conj.(transformed))
-            for output_component in 1:n_components
+            for output_component in 1:n_comps
                 view(result, :, :, output_component) .+=
                     parity * component_representation[output_component, input_component] .*
                     transformed ./ length(symmetry.symops)
@@ -693,7 +693,7 @@ function _symmetry_covariance_residual(
         throw(ArgumentError("interpolation tb has no operator :$operator_name"))
     operator = getproperty(tb.operators, operator_name)
     n_wann = n_wannier(operator)
-    n_components = prod(component_shape(operator.law); init = 1)
+    n_comps = n_components(operator)
     maximum_residual = 0.0
     worst_kpoint = 0
     worst_symmetry = 0
@@ -702,14 +702,14 @@ function _symmetry_covariance_residual(
         source_logical = _evaluate_wannier_operator(
             operator, tb.Rspace, [kpoint], Base.OneTo(1)
         )
-        source = reshape(source_logical, n_wann, n_wann, n_components)
+        source = reshape(source_logical, n_wann, n_wann, n_comps)
         for (ig, operation) in enumerate(tb.symmetry.symops)
             target_kpoint = rotate_kpoint(kpoint, operation)
             target_logical = _evaluate_wannier_operator(
                 operator, tb.Rspace, [target_kpoint], Base.OneTo(1)
             )
             target = reshape(
-                target_logical, n_wann, n_wann, n_components
+                target_logical, n_wann, n_wann, n_comps
             )
             L = _expansion_matrix(tb.symmetry, ig, kpoint)
             component_representation = _component_representation(
@@ -718,10 +718,10 @@ function _symmetry_covariance_residual(
             parity = operation.time_reversal ?
                 _time_reversal_sign(_time_reversal_parity(operator.law)) : 1
             expected = zeros(eltype(source), size(source))
-            for input_component in 1:n_components
+            for input_component in 1:n_comps
                 transformed = L' * view(source, :, :, input_component) * L
                 operation.time_reversal && (transformed = conj.(transformed))
-                for output_component in 1:n_components
+                for output_component in 1:n_comps
                     view(expected, :, :, output_component) .+=
                         parity *
                         component_representation[output_component, input_component] .*
