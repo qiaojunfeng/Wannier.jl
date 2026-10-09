@@ -374,3 +374,49 @@ end
 
 # starting IBZ gauge: the model's gauge projected onto the covariant subspace
 _initial_U_ibz(sm::SymmetricModel) = project_covariant(sm.gauges, sm.constraint)
+
+# restriction to a subgroup of the operations: the full-mesh data of `sm` under
+# fewer constraints (`SymmetryConstraint(sc, operations)`, src/symmetry/subgroup.jl)
+"""
+    SymmetricModel(sm::SymmetricModel, operations; atol_degeneracy = 1e-4)
+
+The model `sm` constrained by the subgroup `operations` of its symmetry
+operations only (see [`SymmetryConstraint(sc, operations)`](@ref)): the same
+Bloch states and Wannier representation, more irreducible kpoints and fewer
+constraints. Its starting gauge is that of `sm` reconstructed on the full
+mesh, covariant under the whole group and hence under the subgroup; a
+quantity of the gauge (spread, quartic energy) evaluates to the same value
+through either model.
+"""
+function SymmetricModel(sm::SymmetricModel, operations::AbstractVector{<:Integer}; atol_degeneracy::Real = 1.0e-4)
+    model = Model(sm)
+    sc = sm.constraint
+    igs = sort(unique(Int.(operations)))
+    sc_H = SymmetryConstraint(sc, igs; eigenvalues = model.eigenvalues, atol_degeneracy)
+    # the ket of every sliced overlap is a state of the group's full-mesh band
+    # gauge; the subgroup reconstructs its own, which differ by V (header of
+    # src/symmetry/subgroup.jl)
+    V = _subgroup_band_rotations(sc, sc_H, igs)
+    (; ibz2fbz) = sc_H.kpoint_stars
+    kpb_fbz = sc.neighbor_stars.kpb_fbz
+    M = similar(model.overlaps, size(model.overlaps, 1), size(model.overlaps, 2), size(model.overlaps, 3), length(ibz2fbz))
+    for (jki, ikf) in enumerate(ibz2fbz), ibf in axes(M, 3)
+        mul!(view(M, :, :, ibf, jki), view(model.overlaps, :, :, ibf, ikf), V[kpb_fbz[ibf, ikf]])
+    end
+    # The two members of a Hermiticity 2-cycle of the subgroup are sliced from
+    # two different group reconstructions and agree only to the symmetry noise
+    # of the data; the factorized kernels derive one from the other
+    # (`_derived_pairs`), so make the pair exactly consistent: the derived
+    # member is the adjoint of its partner's reconstruction on the reverse link.
+    Mf = reconstruct_overlaps(M, sc_H)
+    derived = _derived_pairs(sc_H)
+    (; ikpb_fbz, minus_b) = sc_H.neighbor_stars
+    for jki in axes(M, 4), ibf in axes(M, 3)
+        derived[ibf, jki] || continue
+        M[:, :, ibf, jki] .= view(Mf, :, :, minus_b[ibf], ikpb_fbz[ibf, jki])'
+    end
+    return SymmetricModel(
+        model.crystal, sc_H, M, model.gauges[:, :, ibz2fbz], model.eigenvalues[:, ibz2fbz],
+        model.frozen_states[:, ibz2fbz], model.included_states[:, ibz2fbz],
+    )
+end

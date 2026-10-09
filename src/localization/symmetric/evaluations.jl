@@ -256,6 +256,33 @@ _fg_factorized_core!(
 ) = _fg_factorized_core!(F, G_ibz, (r, _) -> r, M_ibz, sc, ws)
 
 """
+Per IBZ pair `(ibi, iki)`, whether the factorized kernels *derive* its overlap
+from its Hermiticity partner instead of computing it: the member with the
+larger linear key of a true 2-cycle of the partner map
+`P(iki, ibi) = (first(fbz2ibz[ikpb]), ibi_of[minus_b[ibi], ikpb])`,
+`ikpb = ikpb_fbz[ibi, iki]` (see the pass-0 comment of
+[`_factorized_diagonals!`](@ref)). The IBZ data of a derived pair must equal
+the adjoint of its partner's reconstruction exactly; a model whose IBZ overlaps
+are sliced from a full mesh enforces that ([`SymmetricModel(sm, operations)`](@ref)).
+"""
+function _derived_pairs(sc::SymmetryConstraint)
+    nki, nbv = n_kpoints(sc), n_bvectors(sc)
+    (; fbz2ibz) = sc.kpoint_stars
+    (; ibi_of, ikpb_fbz, minus_b) = sc.neighbor_stars
+    pair_key(jki, jbi) = (jki - 1) * nbv + jbi
+    function partner_of(jki, jbi)
+        ikpb = ikpb_fbz[jbi, jki]
+        return (first(fbz2ibz[ikpb]), ibi_of[minus_b[jbi], ikpb])
+    end
+    derived = falses(nbv, nki)
+    for jki in 1:nki, jbi in 1:nbv
+        kb, jbi2 = partner_of(jki, jbi)
+        derived[jbi, jki] = pair_key(kb, jbi2) < pair_key(jki, jbi) && partner_of(kb, jbi2) == (jki, jbi)
+    end
+    return derived
+end
+
+"""
 Pass 0 and sweep 1 of the IBZ-factorized kernels, shared by the spread and the
 quartic energy: the IBZ products `Ukb`, `MU` (when `gradient` is requested)
 and `M̃_i` of the gauge in `ws.U_ibz`, then the reconstructed full-mesh
@@ -298,15 +325,11 @@ function _factorized_diagonals!(
     # including self-paired pairs — is *canonical* and computed directly,
     # which keeps the IBZ-factorized value/gradient identical to the full-mesh path instead of
     # only data-noise-close.
-    pair_key(jki, jbi) = (jki - 1) * nbv + jbi
+    derived = _derived_pairs(sc)
+    pair_derived(jki, jbi) = derived[jbi, jki]
     function partner_of(jki, jbi)
         ikpb = ikpb_fbz[jbi, jki]
         return (first(fbz2ibz[ikpb]), ibi_of[minus_b[jbi], ikpb])
-    end
-    function pair_derived(jki, jbi)
-        kb, jbi2 = partner_of(jki, jbi)
-        return pair_key(kb, jbi2) < pair_key(jki, jbi) &&
-            partner_of(kb, jbi2) == (jki, jbi)
     end
 
     # Loop A (all pairs): U(ki+bi); and MU_i when the gradient is requested —

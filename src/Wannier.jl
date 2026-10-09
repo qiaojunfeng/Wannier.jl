@@ -103,6 +103,7 @@ include("symmetry/orbital_reps.jl")
 include("symmetry/gauge_rotation.jl")
 include("symmetry/bloch_symmetry.jl")
 include("symmetry/constraint.jl")
+include("symmetry/subgroup.jl")
 include("symmetry/schur_basis.jl")
 include("symmetry/feasibility.jl")
 

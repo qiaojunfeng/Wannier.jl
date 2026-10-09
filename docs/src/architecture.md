@@ -440,6 +440,17 @@ U_ibz = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 300)).solution
 U_fbz = reconstruct_gauges(U_ibz, sm.constraint)   # the same gauge on the full mesh
 ```
 
+A constraint can be cut down to a subgroup of its operations without new
+Bloch data: `SymmetryConstraint(sc, operations)` derives the little-group
+representations at the subgroup's extra irreducible kpoints from the
+group's by conjugation with the star operation, and
+`SymmetricModel(sm, operations)` restricts a whole model, rotating the
+sliced overlaps into the subgroup's full-mesh band gauge
+(`src/symmetry/subgroup.jl`). This is how the control calculations under part
+of the symmetry are set up: time reversal alone
+(`findall(op -> op.W == I, symmetry_operations(sm))`), the unitary
+subgroup, or any closed subset.
+
 `SymmetricModel` holds one gauge on the IBZ; the spin product sits outside
 it (see *Composition rule* above). `SpinModel{SymmetricModel}` composes
 through the existing rails: a
