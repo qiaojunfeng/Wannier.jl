@@ -1,7 +1,7 @@
 function _w90_real_space_selection(
         vectors,
         degeneracies,
-        number_wannier::Integer,
+        n_wann::Integer,
         wsvec::Union{Nothing, WannierIO.WsvecDat},
     )
     wigner_seitz = _WignerSeitzSelection(vectors, degeneracies)
@@ -10,7 +10,7 @@ function _w90_real_space_selection(
     wsvec.Rvectors == wigner_seitz.quotient_vectors || throw(
         ArgumentError("the Hamiltonian and wsvec files use different R vectors"),
     )
-    WannierIO.n_wannier(wsvec) == number_wannier || throw(
+    WannierIO.n_wannier(wsvec) == n_wann || throw(
         DimensionMismatch("the Hamiltonian and wsvec files use different Wannier dimensions"),
     )
     wsvec.mdrs || return wigner_seitz
@@ -43,18 +43,18 @@ function _tb_from_w90_operators(
         ArgumentError("Wannier90 interpolation data require a Hamiltonian"),
     )
     hamiltonian = operator_coefficients.hamiltonian
-    number_wannier = size(hamiltonian, 1)
-    size(hamiltonian, 2) == number_wannier ||
+    n_wann = size(hamiltonian, 1)
+    size(hamiltonian, 2) == n_wann ||
         throw(DimensionMismatch("the Hamiltonian matrix dimensions must be equal"))
     size(hamiltonian, 3) == length(vectors) ||
         throw(DimensionMismatch("Hamiltonian and R-vector counts differ"))
 
     selection = _w90_real_space_selection(
-        vectors, degeneracies, number_wannier, wsvec
+        vectors, degeneracies, n_wann, wsvec
     )
     for (name, coefficients) in pairs(operator_coefficients)
-        size(coefficients, 1) == number_wannier &&
-            size(coefficients, 2) == number_wannier || throw(
+        size(coefficients, 1) == n_wann &&
+            size(coefficients, 2) == n_wann || throw(
             DimensionMismatch("Wannier90 operator :$name has the wrong matrix shape"),
         )
         size(coefficients, ndims(coefficients)) == length(vectors) || throw(
@@ -107,10 +107,10 @@ function _tb_from_w90_hamiltonian(
 end
 
 function _tb_position(tbdat::WannierIO.TbDat)
-    number_wannier = WannierIO.n_wannier(tbdat)
-    number_vectors = WannierIO.n_Rvectors(tbdat)
+    n_wann = WannierIO.n_wannier(tbdat)
+    n_Rvectors = WannierIO.n_Rvectors(tbdat)
     T = promote_type(eltype(tbdat.rx), eltype(tbdat.ry), eltype(tbdat.rz))
-    position = Array{T}(undef, number_wannier, number_wannier, 3, number_vectors)
+    position = Array{T}(undef, n_wann, n_wann, 3, n_Rvectors)
     view(position, :, :, 1, :) .= tbdat.rx
     view(position, :, :, 2, :) .= tbdat.ry
     view(position, :, :, 3, :) .= tbdat.rz
@@ -124,11 +124,11 @@ function _tb_fractional_centers(tbdat::WannierIO.TbDat)
     )
     degeneracy = tbdat.Rdegens[origin_index]
     inverse_lattice = inv(tbdat.lattice)
-    return map(axes(tbdat.H, 1)) do band_index
+    return map(axes(tbdat.H, 1)) do ib
         cartesian = Vec3(
-            real(tbdat.rx[band_index, band_index, origin_index]),
-            real(tbdat.ry[band_index, band_index, origin_index]),
-            real(tbdat.rz[band_index, band_index, origin_index]),
+            real(tbdat.rx[ib, ib, origin_index]),
+            real(tbdat.ry[ib, ib, origin_index]),
+            real(tbdat.rz[ib, ib, origin_index]),
         ) / degeneracy
         inverse_lattice * cartesian
     end
@@ -177,9 +177,9 @@ in a Wannier90 `spn` file. Its logical layout is
 `n_bands × n_bands × 3 × n_kpoints`.
 """
 function BlochOperator(spn::WannierIO.Spn)
-    number_bands, _, number_kpoints = size(spn.Sx)
+    n_bands, _, n_kpts = size(spn.Sx)
     values = Array{eltype(spn.Sx)}(
-        undef, number_bands, number_bands, 3, number_kpoints
+        undef, n_bands, n_bands, 3, n_kpts
     )
     view(values, :, :, 1, :) .= spn.Sx
     view(values, :, :, 2, :) .= spn.Sy
