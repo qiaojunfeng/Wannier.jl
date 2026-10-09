@@ -44,6 +44,11 @@
     end
     @test maximum(norm, Ω_ibz.r - Ω_fbz.r) < 1.0e-6
     @test spread(sm).Ω ≈ Ω_ibz.Ω
+    # keyword copy, as Model(model; gauges)
+    U_rot = copy(sm.gauges); U_rot[:, :, 1] .*= cis(0.3)
+    copied = SymmetricModel(sm; gauges = U_rot)
+    @test copied.gauges ≈ U_rot && copied.constraint === sm.constraint && copied.overlaps == sm.overlaps
+    @test_throws DimensionMismatch SymmetricModel(sm; gauges = U_rot[:, :, 1:(end - 1)])
     r0 = [c + Wannier.Vec3(0.1, 0.0, 0.0) for c in Ω_fbz.r]
     obj = CenteredVariance(r0, 2.0)
     @test isapprox(

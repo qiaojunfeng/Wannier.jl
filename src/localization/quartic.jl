@@ -112,9 +112,7 @@ seeds symmetrized over reverse links). The stencil must have positive weights.
 
     ```julia
     U_ibz = localize(sm)                                   # Variance
-    sm_warm = SymmetricModel(sm.crystal, sm.constraint, sm.overlaps, U_ibz,
-                             sm.eigenvalues, sm.frozen_states, sm.included_states)
-    U_ibz = localize(sm_warm, Quartic())
+    U_ibz = localize(SymmetricModel(sm; gauges = U_ibz), Quartic())
     ```
 """
 struct Quartic{R <: Union{Nothing, Vector{<:Vec3}}} <: Objective

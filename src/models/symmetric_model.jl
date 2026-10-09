@@ -118,6 +118,30 @@ SymmetricModel(
     crystal, constraint, overlaps, gauges, eigenvalues, frozen_states, included_states
 )
 
+"""
+    SymmetricModel(sm::SymmetricModel; crystal, constraint, overlaps, gauges, eigenvalues,
+                   frozen_states, included_states)
+
+A copy of `sm` with the given fields replaced; every keyword defaults to the
+field of `sm`, and the result is validated as by the field-wise constructor.
+`SymmetricModel(sm; gauges = U_ibz)` starts a localization from the covariant
+IBZ gauge `U_ibz`, e.g. a quartic minimization from the spread minimizer.
+"""
+function SymmetricModel(
+        sm::SymmetricModel;
+        crystal::Crystal = sm.crystal,
+        constraint::SymmetryConstraint = sm.constraint,
+        overlaps::AbstractArray{<:Complex, 4} = sm.overlaps,
+        gauges::AbstractArray{<:Complex, 3} = sm.gauges,
+        eigenvalues::AbstractMatrix{<:Real} = sm.eigenvalues,
+        frozen_states::AbstractMatrix{Bool} = sm.frozen_states,
+        included_states::AbstractMatrix{Bool} = sm.included_states,
+    )
+    return SymmetricModel(
+        crystal, constraint, overlaps, gauges, eigenvalues, frozen_states, included_states
+    )
+end
+
 # restriction of a full-mesh model to the IBZ: the constraint pins the operation of
 # each star representative to the identity, so the IBZ data are index slices
 function SymmetricModel(model::Model, constraint::SymmetryConstraint)
