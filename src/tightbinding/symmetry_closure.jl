@@ -601,6 +601,42 @@ function symmetrize(tb::TightBindingModel, symmetry::WannierSymmetry)
 end
 
 """
+    covariance_residual(tb::TightBindingModel, symmetry::WannierSymmetry)
+
+Residual `max_R ‖O(R) − 𝒫[O](R)‖` of every operator `O` of `tb`, where `𝒫` is
+the symmetry projector of [`symmetrize`](@ref) and an R-vector absent from
+one of the two domains counts as zero. It is a `NamedTuple` keyed like
+`tb.operators`, each entry in the units of its operator.
+
+A residual of 0 means `tb` is covariant at every kpoint, since the
+R-space coefficients determine O(k) everywhere. It tests the R-space domain
+as well as the Wannier functions: a symmetry-adapted gauge on a domain whose
+R-vector stars are cut, such as a Wigner-Seitz domain when the operations
+move orbitals between sites, has a nonzero residual, which the closure
+removes by completing the stars.
+"""
+function covariance_residual(tb::TightBindingModel, symmetry::WannierSymmetry)
+    closed = symmetrize(tb, symmetry)
+    return map(tb.operators, closed.operators) do operator, projected
+        _wannier_operator_residual(operator, tb.Rspace, projected, closed.Rspace)
+    end
+end
+
+function _wannier_operator_residual(
+        operator::WannierOperator, Rspace::RSpaceDomain,
+        projected::WannierOperator, projected_Rspace::RSpaceDomain,
+    )
+    zero_matrix = zero(selectdim(operator.coefficients, ndims(operator.coefficients), 1))
+    function coefficients_at(O, domain, R)
+        index = get(domain.vector_index, R, 0)
+        return index == 0 ? zero_matrix : selectdim(O.coefficients, ndims(O.coefficients), index)
+    end
+    return maximum(union(Rspace.vectors, projected_Rspace.vectors)) do R
+        norm(coefficients_at(operator, Rspace, R) - coefficients_at(projected, projected_Rspace, R))
+    end
+end
+
+"""
 Independent query-point Reynolds projection for lattice-periodic operators.
 This is a reference implementation for validating one-shot R-space closure;
 production interpolation evaluates the already-closed coefficients directly.

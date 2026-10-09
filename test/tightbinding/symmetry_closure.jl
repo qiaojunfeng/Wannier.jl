@@ -56,6 +56,24 @@
         TightBindingModel(Wannier.AnalyticModels.KaneMele()), constraint.wannier_symmetry
     )
 
+    # R-space covariance residual, one entry per operator. The covariant gauge
+    # is covariant on minimum-distance replicas around its symmetric centers,
+    # but the Wigner-Seitz domain cuts the stars of R-vectors that the
+    # sublattice-swapping operations need; the closure completes them
+    residual(tb) = covariance_residual(tb, constraint.wannier_symmetry)
+    @test keys(residual(raw_model)) == keys(raw_model.operators)
+    @test residual(raw_model).hamiltonian > 1.0e-3
+    @test residual(TightBindingModel(model)).hamiltonian < 1.0e-8
+    @test residual(symmetrized).hamiltonian < 1.0e-12
+    @test residual(closed_model).hamiltonian < 1.0e-12
+    # a gauge rotated by one fixed unitary mixes orbitals of both sites and is
+    # far from covariant
+    rotation = exp(0.3im * Hermitian(randn(Xoshiro(1), ComplexF64, 8, 8)))
+    rotated = Wannier.Model(
+        model; gauges = stack(view(gauge_fbz, :, :, ik) * rotation for ik in axes(gauge_fbz, 3))
+    )
+    @test residual(TightBindingModel(rotated)).hamiltonian > 1
+
     # the same models through the gauge-taking constructors
     sm = SymmetricModel(model, constraint)
     regauged = TightBindingModel(model, gauge_fbz; Rspace_scheme = WignerSeitz())

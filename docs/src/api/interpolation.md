@@ -30,7 +30,7 @@ evaluation:
 |:-----|:----------|
 | Construct from a Wannier model | `TightBindingModel(model; operators, Rspace_scheme, symmetry)` |
 | Construct from Wannier90 R-space data | `read_w90_hr`, `read_w90_tb`, or `read_w90_tb_chk_spn` |
-| Close an existing model under a symmetry | `symmetrize(tb, symmetry)` |
+| Close an existing model under a symmetry | `symmetrize(tb, symmetry)`, `covariance_residual(tb, symmetry)` |
 | Evaluate one or several observables | `interpolate(tb, observable_or_tuple, kpoints)` |
 | Retain labeled path metadata | `band_structure(tb, kpath)` |
 | Reconstruct a uniform mesh from its irreducible kpoints | `interpolate(tb, observable_or_tuple, IrreducibleKpoints(tb, kgrid))` |
@@ -158,6 +158,10 @@ unchanged:
 tb_symmetric = symmetrize(tb, symmetry)
 ```
 
+[`covariance_residual`](@ref covariance_residual(::TightBindingModel, ::WannierSymmetry))
+measures, per operator, how far `tb` is from that closure in R-space, which
+is 0 exactly when `tb` is covariant at every kpoint.
+
 `SymmetryConstraint` used by SAWF localization contains this same
 `WannierSymmetry` as `constraint.wannier_symmetry`; its remaining tables are
 specific to the IBZ optimization.
@@ -165,6 +169,7 @@ specific to the IBZ optimization.
 ```@docs
 Wannier.WannierSymmetry
 symmetrize
+covariance_residual(::TightBindingModel, ::WannierSymmetry)
 ```
 
 ### Uniform meshes through the irreducible kpoints
