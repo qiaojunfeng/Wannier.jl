@@ -215,6 +215,27 @@ localization.
 
 ## Localization layer
 
+The layer is a stack of tiers, each dispatching on one axis and speaking one
+set of coordinates. From the top, which users call, to the bottom, which
+objectives implement:
+
+| Tier | Names | Coordinates | Role |
+|---|---|---|---|
+| driver | `localize(model, obj, layout; evaluation)` | model and options | run a localization and return the gauge |
+| problem | `Problem`, `solve(prob, solver)`, `LocalizationResult`, `Solver` (`OptimLBFGS`, `ManoptLBFGS`) | optimizer variables `x` | bundle one run and drive a backend |
+| bridge | `objective_and_gradient!(G, prob, x)` | `x` → `U` → `x` | the one function every solver minimizes: assemble, `fg!`, pull back |
+| objective | `Objective` (`Variance`, …), `fg!(F, GU, model, obj, U, ws)`, `default_layout`, `default_evaluation`, `allocate_workspace` | canonical gauge `U`, gradient `GU = dΩ/dU*` | value and gradient of one functional |
+| layout | `Layout` (`ULayout`, `SchurLayout`, …), `initial_variables`, `assemble_gauge!`, `pullback_gradient!`, `finalize_result`, `manifold` | `x` ↔ `U` | parameterization, masks and constraints |
+| evaluation | `SymmetricEvaluation` (`FullMeshEvaluation`, `IBZFactorizedEvaluation`), `Workspace` | scratch buffers | how a `SymmetricModel` objective is computed |
+| observables | `spread`, `center`, `symmetry_cost` | a gauge `U` | reports on a gauge, no gradient, no solver |
+
+The two value-and-gradient functions sit on different tiers and must not be
+confused. `fg!` is the *objective's* kernel: it sees the canonical gauge and
+never the layout, and is what a new functional implements.
+`objective_and_gradient!` is the *problem's* bridge: it sees the optimizer's
+variables, assembles the gauge through the layout, calls `fg!`, and pulls the
+gradient back; it is what a solver calls, and no objective ever overrides it.
+
 ### Objective — what is minimized
 
 An `Objective` is a *scalar functional* plus its gradient. Each localization
