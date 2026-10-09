@@ -1,3 +1,5 @@
+export symmetrize
+
 function _wannier_operator_dictionary(
         coefficients::AbstractArray,
         vectors::AbstractVector,
@@ -560,6 +562,42 @@ function _close_wannier_operators(
         _pack_real_space_dictionary(realization, closed_vectors, description.law)
     end
     return closed_vectors, packed
+end
+
+"""
+    symmetrize(tb::TightBindingModel, symmetry::WannierSymmetry)
+
+The symmetry closure of every operator of `tb`: the R-space support is
+completed under the operations of `symmetry` and the symmetry projector is
+applied once, as `TightBindingModel(model; symmetry)` does at construction.
+The result carries `symmetry` and its centers `symmetry.centers`; `tb` is
+unchanged, so the two can be compared directly.
+
+To keep the centers of `tb`, build `symmetry` from them,
+`WannierSymmetry(symops, orbital_reps, tb.centers)`, which throws unless they
+form a symmetric set. The closure starts from the R-vectors of `tb`: for a
+model read from Wannier90 files it equals passing `symmetry` to the reader,
+while for a minimum-distance model built from a `Model` the replicas were
+selected around the gauge centers rather than `symmetry.centers`, so the
+hoppings of the result agree with `TightBindingModel(model; symmetry)` on the
+k-mesh but may differ at the far edge of the R-space domain.
+"""
+function symmetrize(tb::TightBindingModel, symmetry::WannierSymmetry)
+    n_wannier(symmetry) == n_wannier(tb) || throw(
+        DimensionMismatch("tb and Wannier symmetry have different basis sizes"),
+    )
+    descriptions = map(
+        operator -> (; operator.law, operator.hermitian), tb.operators
+    )
+    coefficients = map(operator -> operator.coefficients, values(tb.operators))
+    lattice = real_lattice(tb)
+    vectors, closed_coefficients = _close_wannier_operators(
+        lattice, tb.Rspace.vectors, descriptions, coefficients, symmetry
+    )
+    Rspace, operators = _pack_wannier_operators(
+        lattice, vectors, descriptions, closed_coefficients
+    )
+    return TightBindingModel(tb.crystal, symmetry.centers, Rspace, operators, symmetry)
 end
 
 """

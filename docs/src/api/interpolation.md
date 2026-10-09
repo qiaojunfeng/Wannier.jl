@@ -30,6 +30,7 @@ evaluation:
 |:-----|:----------|
 | Construct from a Wannier model | `TightBindingModel(model; operators, Rspace_scheme, symmetry)` |
 | Construct from Wannier90 R-space data | `read_w90_hr`, `read_w90_tb`, or `read_w90_tb_chk_spn` |
+| Close an existing model under a symmetry | `symmetrize(tb, symmetry)` |
 | Evaluate one or several observables | `interpolate(tb, observable_or_tuple, kpoints)` |
 | Retain labeled path metadata | `band_structure(tb, kpath)` |
 | Reconstruct a uniform mesh from its irreducible kpoints | `interpolate(tb, observable_or_tuple, IrreducibleKpoints(tb, kgrid))` |
@@ -149,12 +150,21 @@ polar-vector, axial-vector, and general Cartesian-tensor laws are supported;
 their time-reversal parity is part of the operator law. Minimum-distance ties
 are mapped together with their orbital-pair-dependent cell shifts and weights.
 
+To compare a model with its symmetrized counterpart, close an existing one
+afterwards; the result carries `symmetry` and its centers, and `tb` is left
+unchanged:
+
+```julia
+tb_symmetric = symmetrize(tb, symmetry)
+```
+
 `SymmetryConstraint` used by SAWF localization contains this same
 `WannierSymmetry` as `constraint.wannier_symmetry`; its remaining tables are
 specific to the IBZ optimization.
 
 ```@docs
 Wannier.WannierSymmetry
+symmetrize
 ```
 
 ### Uniform meshes through the irreducible kpoints

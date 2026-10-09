@@ -36,6 +36,26 @@
     @test closed_model.centers == centers
     @test Wannier.n_Rvectors(closed_model) > Wannier.n_Rvectors(raw_model)
 
+    # closing the raw tb afterwards: the Wigner-Seitz domain does not depend on
+    # the centers, so this is the closure applied at construction
+    symmetrized = symmetrize(raw_model, constraint.wannier_symmetry)
+    @test isnothing(raw_model.symmetry)
+    @test symmetrized.symmetry === constraint.wannier_symmetry
+    @test symmetrized.centers == centers
+    @test symmetrized.Rspace.vectors == closed_model.Rspace.vectors
+    @test symmetrized.operators.hamiltonian.coefficients ≈
+        closed_model.operators.hamiltonian.coefficients
+    # minimum-distance replicas are selected around the gauge centers in the raw
+    # tb and around the prescribed ones at construction: the two closures agree
+    # on the kpoint mesh
+    mesh = Wannier.kpoints(model)
+    mesh_bands(tb) = interpolate(tb, BandEnergy(), mesh).band_energy
+    @test mesh_bands(symmetrize(TightBindingModel(model), constraint.wannier_symmetry)) ≈
+        mesh_bands(TightBindingModel(model; symmetry = constraint.wannier_symmetry)) atol = 1.0e-8
+    @test_throws DimensionMismatch symmetrize(
+        TightBindingModel(Wannier.AnalyticModels.KaneMele()), constraint.wannier_symmetry
+    )
+
     # the same models through the gauge-taking constructors
     sm = SymmetricModel(model, constraint)
     regauged = TightBindingModel(model, gauge_fbz; Rspace_scheme = WignerSeitz())
