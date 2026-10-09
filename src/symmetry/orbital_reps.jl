@@ -344,7 +344,9 @@ operations that preserve its grid, and is off by ``10^{-7}``–``10^{-6}`` for
 
 An entry is nonzero only when ĝ maps the center of orbital `j` onto the
 center of orbital `i` modulo a lattice vector (matched with `atol`, as
-[`WannierSymmetry`](@ref) does); entries below `atol_zero` in modulus are set
+[`WannierSymmetry`](@ref) does) and both orbitals have the same radial
+function (`n` and `α`), so that two shells of one site, e.g. an `s` and a
+second `s` with `n = 2`, are distinct orthogonal orbitals; entries below `atol_zero` in modulus are set
 to exact zeros so the sparsity pattern is clean. Throws an `ArgumentError`
 when some center has no image among the centers (the projections are not a
 symmetric set), when the orbitals on a site are not closed under an
@@ -399,6 +401,12 @@ function orbital_reps(
                 nothing
             end
             for i in partners
+                # orbitals of different radial functions (`n`, `α`) on one site
+                # are distinct, orthogonal trial functions, as in
+                # `_projection_combination`: without this, two s-like spinors on
+                # a site would be indistinguishable and D non-unitary
+                pi, pj = projections[i], projections[j]
+                pi.n == pj.n && isapprox(pi.α, pj.α; atol) || continue
                 value = zero(ComplexF64)
                 for (l, aj) in coefficients[j]
                     ai = get(coefficients[i], l, nothing)

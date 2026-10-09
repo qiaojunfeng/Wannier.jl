@@ -245,3 +245,33 @@ end
     @test_throws ArgumentError Wannier._projection_combination(projections, [orbital([0.25, 0.0, 0.0], 0, 1)])
     @test_throws ArgumentError Wannier._projection_combination(projections, [orbital(site, 0, 1; n = 2)])
 end
+
+# Two shells of one site: orbitals that differ only in their radial label are
+# distinct trial functions, so D is block diagonal in the shells (before this,
+# two s-like spinors on one site gave a non-unitary D).
+@testitem "orbital_reps: shells of different radial functions are orthogonal" begin
+    using LinearAlgebra
+    using Wannier.AnalyticModels
+    const AM = Wannier.AnalyticModels
+
+    lattice = AM.qhz_lattice(QiHughesZhang())
+    symops = AM.qhz_symops(Symbol("Pm-3m"))
+    orbital(n, spin) = WannierIO.SpinorHydrogenOrbital(;
+        center = AM.QHZ_ORIGIN, n, l = 0, m = 1, α = 1.0, zaxis = [0.0, 0.0, 1.0], xaxis = [1.0, 0.0, 0.0],
+        spin, spin_qaxis = [0.0, 0.0, 1.0],
+    )
+    two_shells = [orbital(n, spin) for n in (1, 2) for spin in (1, -1)]
+    reps = Wannier.orbital_reps(two_shells, symops, lattice)
+    even = AM.qhz_basis_symmetry(symops).orbital_reps
+    for (op, rep, ref) in zip(symops, reps, even)
+        @test rep.D' * rep.D ≈ I
+        @test iszero(rep.D[1:2, 3:4]) && iszero(rep.D[3:4, 1:2])
+        # both shells are even s-spinors: each block is the `u` of the hand-built
+        # even block of the Qi-Hughes-Zhang basis
+        @test rep.D[1:2, 1:2] ≈ ref.D[1:2, 1:2]
+        @test rep.D[3:4, 3:4] ≈ ref.D[1:2, 1:2]
+    end
+    # the same two shells with one radial label still throw
+    one_shell = [orbital(1, spin) for _ in 1:2 for spin in (1, -1)]
+    @test_throws ArgumentError Wannier.orbital_reps(one_shell, symops, lattice)
+end
