@@ -82,6 +82,14 @@ package's only solver hierarchy.
 - `sb`  — `SchurBasis`
 - `ibz` / `fbz` — irreducible / full Brillouin zone
 - `kpb` — k+b neighbor bookkeeping (w90 convention)
+- pair / neighbor / Hermiticity pair — the three words for the stencil's
+  objects, in the code, the docs and the paper alike. A **pair** `(k, b)` is
+  a kpoint with one b-vector, the directed object an overlap `M^{(k,b)}`
+  indexes (a *mesh pair* on the full mesh, an *IBZ pair* `(ki, bi)` at an
+  irreducible kpoint); `k + b` is its **neighbor**; the two oppositely
+  directed pairs `(k, b)` and `(k+b, −b)`, whose overlaps are adjoints, form
+  a **Hermiticity pair**. Never "link", "edge" or "bond" for any of these:
+  a bond is a real-space bond between atoms
 - `kstencil` / `kneighbors` — a `KSpaceStencil` (b-vectors and weights, no
   kpoint index) and a `KpointNeighbors` (that stencil applied to a kpoint
   list, with its `kpb` tables). The `k` prefix marks k-space objects, as in
