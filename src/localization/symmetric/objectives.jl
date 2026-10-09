@@ -133,7 +133,7 @@ end
 # -----------------------------------------------------------------------------
 # Quartic objective on a SymmetricModel: both evaluations. The IBZ-factorized
 # kernels assemble the gradient bra-only, which needs the overlap derivative
-# paired across reverse links; the quartic kernel symmetrizes its K first
+# paired across Hermiticity pairs; the quartic kernel symmetrizes its K first
 # (`_fg_factorized_quartic!`, Q4 note Sec. "Reverse links").
 # -----------------------------------------------------------------------------
 

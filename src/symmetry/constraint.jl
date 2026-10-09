@@ -165,7 +165,7 @@ struct NeighborStars{T <: Real}
     phase::Matrix{Complex{T}}
 
     """per (ibf, ikf): the full-mesh index of kf + bf, the `kpb_k` table of
-    the full-mesh neighbors; the reverse link of (kf, bf) is
+    the full-mesh neighbors; the reverse pair of (kf, bf) is
     (`kpb_fbz[ibf, ikf]`, `minus_b[ibf]`)"""
     kpb_fbz::Matrix{Int}
 end

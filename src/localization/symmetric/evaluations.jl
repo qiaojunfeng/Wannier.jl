@@ -412,7 +412,7 @@ end
 
 """
 `Kv += R diag(Tn) L† = Σ_n Tn[n] (R e_n)(L e_n)†`: the seed of one full-mesh
-link accumulated on its IBZ pair, O(s²) outer products over the sparse
+mesh pair accumulated on its IBZ pair, O(s²) outer products over the sparse
 columns of the block-monomial expansion matrices.
 """
 function _add_seed!(Kv, R, L, Tn)
@@ -499,7 +499,7 @@ IBZ-factorized quartic energy: value and (unprojected) canonical gradient
 `dQ4/dU*(ki)` of the covariant gauge in `ws.U_ibz`. The density ρ, the
 centers and the center derivative B live on the full mesh, built from the
 reconstructed diagonals of [`_factorized_diagonals!`](@ref); the seeds are
-the reverse-link symmetrized Wirtinger derivative
+the Hermiticity-pair symmetrized Wirtinger derivative
 `K^sym_nn = −(w_b/N_k)(ρ_k + ρ_{k+b}) e^{−i b·c_n} − i w_b (b·B_n)/(2 N_k conj t)`
 (Q4 note Eq. (Ksym-explicit)), which the bra-only assembly
 `dQ4/dU*(ki) = Σ_bi MU_i 𝒦` of the spread then handles exactly. Returns
@@ -563,8 +563,8 @@ function _fg_factorized_quartic!(
                     isfinite(1 / abs(t)) || throw(_vanishing_overlap_error(abs(t), n, ikf, ibf))
                     Ks -= im * wb[ibf] * (b ⋅ B[n]) / (2 * nkf * conj(t))
                 end
-                # real gradient 2 × Wirtinger, both link endpoints folded by
-                # the reverse-link pairing of K^sym: 4 conj(K) per link
+                # real gradient 2 × Wirtinger, both kpoints of the pair folded by
+                # the Hermiticity pairing of K^sym: 4 conj(K) per pair
                 s = 4 * conj(Ks)
                 trev && (s = conj(s))
                 Tn[n] = ph * s

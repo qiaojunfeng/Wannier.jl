@@ -18,7 +18,7 @@
 # gradient 2 ∂Q4/∂conj(U) (see "Gradient convention" in the architecture
 # docs), hence the factor 2 on the endpoint assembly. Both endpoints are
 # assembled: the bra-only shortcut of `_omega_grad!` needs K paired across
-# reverse links, which Q4 is not (Q4 note, Sec. "Reverse links").
+# the Hermiticity pair (k, b), (k+b, −b), which Q4's is not (Q4 note, Sec. "Reverse links").
 #
 # Bridge: `Quartic.centering` ∈ (:actual, :raw, :fixed) are the modes of the
 # Q4 note's implementation plan; `QuarticEnergy.Q4` = Q_{4,c,h}, Q_{4,0,h} or
@@ -93,7 +93,7 @@ three dimensions, where the spread of an obstructed frame can stay finite.
 
 Runs on `Model` with every gauge layout and on `SymmetricModel` with either
 evaluation ([`IBZFactorizedEvaluation`](@ref) by default, with the gradient
-seeds symmetrized over reverse links). The stencil must have positive weights.
+seeds symmetrized over Hermiticity pairs). The stencil must have positive weights.
 
 !!! tip "Warm start from the spread minimizer"
 
@@ -132,7 +132,7 @@ struct Quartic{R <: Union{Nothing, Vector{<:Vec3}}} <: Objective
     end
 end
 
-"""The quartic energy is a sum of squared link distances only for positive stencil weights."""
+"""The quartic energy is a sum of squared neighbor distances only for positive stencil weights."""
 function _check_positive_bweights(wb)
     all(>(0), wb) && return nothing
     throw(
@@ -221,7 +221,7 @@ function quartic_fg!(
                 K[n] -= im * wb[ib] * (b ⋅ B[n]) / (2 * nk * conj(t))
             end
         end
-        # real gradient = 2 × Wirtinger, both endpoints of the link
+        # real gradient = 2 × Wirtinger, both kpoints of the pair (k and k+b)
         Gk = view(GU, :, :, ik)
         MUkb = view(MU, :, :, ib, ik)
         for n in 1:nw

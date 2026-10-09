@@ -431,7 +431,7 @@ function SymmetricModel(sm::SymmetricModel, operations::AbstractVector{<:Integer
     # two different group reconstructions and agree only to the symmetry noise
     # of the data; the factorized kernels derive one from the other
     # (`_derived_pairs`), so make the pair exactly consistent: the derived
-    # member is the adjoint of its partner's reconstruction on the reverse link.
+    # member is the adjoint of its partner's reconstruction on the reverse pair.
     Mf = reconstruct_overlaps(M, sc_H)
     derived = _derived_pairs(sc_H)
     (; ikpb_fbz, minus_b) = sc_H.neighbor_stars
