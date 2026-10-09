@@ -567,7 +567,7 @@ Independent query-point Reynolds projection for lattice-periodic operators.
 This is a reference implementation for validating one-shot R-space closure;
 production interpolation evaluates the already-closed coefficients directly.
 """
-function _project_operator_at_kpoint(
+function symmetrize_operator_at_kpoint(
         operator::WannierOperator,
         Rspace::RSpaceDomain,
         lattice::AbstractMatrix,

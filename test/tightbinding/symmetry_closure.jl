@@ -65,7 +65,7 @@
 
     kpoints = [Vec3(0.137, -0.083, 0.219), Vec3(-0.071, 0.191, 0.043)]
     for kpoint in kpoints
-        reference = Wannier._project_operator_at_kpoint(
+        reference = Wannier.symmetrize_operator_at_kpoint(
             raw_model.operators.hamiltonian,
             raw_model.Rspace,
             real_lattice(model),
@@ -174,7 +174,7 @@
     )
     cartesian_centers = map(center -> real_lattice(model) * center, centers)
     for kpoint in kpoints
-        reference = Wannier._project_operator_at_kpoint(
+        reference = Wannier.symmetrize_operator_at_kpoint(
             raw_centered_connection,
             raw_connection_model.Rspace,
             real_lattice(model),
@@ -316,7 +316,7 @@
             subgroup,
         )
 
-        reference = Wannier._project_operator_at_kpoint(
+        reference = Wannier.symmetrize_operator_at_kpoint(
             raw_operator, domain, real_lattice(model), subgroup, first(kpoints)
         )
         evaluated = Wannier._evaluate_wannier_operator(
@@ -533,7 +533,7 @@
     tied_operator = Wannier.WannierOperator(
         tied_coefficients, selected_operator.law, tied_domain; hermitian = false
     )
-    tied_reference = Wannier._project_operator_at_kpoint(
+    tied_reference = Wannier.symmetrize_operator_at_kpoint(
         selected_operator, selected_domain, real_lattice(model), subgroup, first(kpoints)
     )
     tied_evaluated = view(
