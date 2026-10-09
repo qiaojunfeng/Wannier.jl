@@ -24,7 +24,7 @@ end
 Transformation law of the result of an observable under the symmetry
 operations: the `OperatorLaw` that acts on its leading component
 axes, with the time-reversal parity of the quantity. The result layout is
-`component_shape(law)... × (band axes)... × n_kpoints`.
+`component_size(law)... × (band axes)... × n_kpoints`.
 """
 function _result_law end
 
@@ -61,7 +61,7 @@ function _reconstruct_result(
                 "$(n_kpoints(ibz)) irreducible kpoints",
         ),
     )
-    shape = component_shape(law)
+    shape = component_size(law)
     n_comps = n_components(law)
     size(values)[1:length(shape)] == shape || throw(
         DimensionMismatch("result leading axes $(size(values)) do not match the law $(shape)"),

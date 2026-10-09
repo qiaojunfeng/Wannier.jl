@@ -63,7 +63,7 @@ end
     )
 
     @test keys(tb.operators) == (:hamiltonian, :test_vector)
-    @test component_shape(tb.operators.test_vector) == (3,)
+    @test component_size(tb.operators.test_vector) == (3,)
     @test n_components(tb.operators.test_vector) == 3
     @test n_components(tb.operators.hamiltonian) == 1
     @test tb.operators.test_vector.hermitian

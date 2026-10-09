@@ -41,7 +41,7 @@ function write_w90_hr(
     haskey(tb.operators, :hamiltonian) ||
         throw(ArgumentError("the interpolation tb has no :hamiltonian operator"))
     hamiltonian = tb.operators.hamiltonian
-    component_shape(hamiltonian) == () ||
+    component_size(hamiltonian) == () ||
         throw(ArgumentError("the :hamiltonian operator must be scalar"))
 
     T = eltype(real_lattice(tb))

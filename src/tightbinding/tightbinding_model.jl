@@ -17,17 +17,17 @@ on an [`RSpaceDomain`](@ref): the R-space representation of a lattice-periodic
 operator whose k-space representation is a [`BlochOperator`](@ref).
 "Wannier" names the basis, not the gauge: an operator sampled at k in the
 Wannier gauge is still a `BlochOperator`. Coefficients use the layout
-`n_wannier × n_wannier × component_shape... × n_Rvectors`.
+`n_wannier × n_wannier × component_size... × n_Rvectors`.
 
 # Fields
 $(FIELDS)
 """
 struct WannierOperator{A <: AbstractArray, L <: OperatorLaw}
     """complex coefficients,
-    `n_wannier × n_wannier × component_shape... × n_Rvectors`"""
+    `n_wannier × n_wannier × component_size... × n_Rvectors`"""
     coefficients::A
 
-    """transformation law, whose `component_shape` matches the coefficients"""
+    """transformation law, whose `component_size` matches the coefficients"""
     law::L
 
     """whether the operator is Hermitian"""
@@ -58,7 +58,7 @@ function WannierOperator(
         throw(ArgumentError("the final coefficient axis must match the R-space domain"))
 
     actual_shape = Tuple(size(coefficients)[3:(end - 1)])
-    expected_shape = component_shape(law)
+    expected_shape = component_size(law)
     actual_shape == expected_shape || throw(
         ArgumentError(
             "operator component shape $actual_shape does not match the law's shape $expected_shape",
@@ -72,8 +72,8 @@ function WannierOperator(
     return WannierOperator(stored_coefficients, law, hermitian, Val(:validated))
 end
 
-component_shape(operator::WannierOperator) = Tuple(size(operator.coefficients)[3:(end - 1)])
-n_components(operator::WannierOperator) = prod(component_shape(operator); init = 1)
+component_size(operator::WannierOperator) = Tuple(size(operator.coefficients)[3:(end - 1)])
+n_components(operator::WannierOperator) = prod(component_size(operator); init = 1)
 n_wannier(operator::WannierOperator) = size(operator.coefficients, 1)
 n_Rvectors(operator::WannierOperator) = size(operator.coefficients, ndims(operator.coefficients))
 

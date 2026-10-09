@@ -2,7 +2,7 @@ export BerryConnection
 
 struct _BerryConnectionLaw <: OperatorLaw end
 
-component_shape(::_BerryConnectionLaw) = (3,)
+component_size(::_BerryConnectionLaw) = (3,)
 _law_label(::_BerryConnectionLaw) = "Berry connection"
 
 """

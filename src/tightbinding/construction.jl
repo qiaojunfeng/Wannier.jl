@@ -12,7 +12,7 @@ function _validate_bloch_operator(
                     "($n_bands, $n_kpts), got $(size(values))",
             ),
         )
-        isempty(component_shape(operator.law)) || throw(
+        isempty(component_size(operator.law)) || throw(
             ArgumentError("a diagonal Bloch operator can only have a scalar transformation law"),
         )
         return nothing
@@ -26,7 +26,7 @@ function _validate_bloch_operator(
     size(values, ndims(values)) == n_kpts ||
         throw(ArgumentError("the final axis of Bloch operator :$name must index k points"))
     actual_shape = Tuple(size(values)[3:(end - 1)])
-    expected_shape = component_shape(operator.law)
+    expected_shape = component_size(operator.law)
     actual_shape == expected_shape || throw(
         ArgumentError(
             "Bloch operator :$name has component shape $actual_shape; " *
@@ -69,7 +69,7 @@ function _transform_bloch_operator(operator::BlochOperator, gauges::AbstractArra
         return transformed
     end
 
-    components = component_shape(operator.law)
+    components = component_size(operator.law)
     n_comps = n_components(operator.law)
     source = reshape(values, n_bands, n_bands, n_comps, n_kpts)
     transformed = Array{T}(

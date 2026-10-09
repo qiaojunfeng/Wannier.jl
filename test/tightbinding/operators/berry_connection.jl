@@ -22,5 +22,5 @@
         )
     )
     @test maximum(abs, connection - reference_connection) < 5.0e-7
-    @test component_shape(tb.operators.berry_connection) == (3,)
+    @test component_size(tb.operators.berry_connection) == (3,)
 end

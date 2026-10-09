@@ -50,9 +50,9 @@ function write_w90_tb(
     )
     hamiltonian = tb.operators.hamiltonian
     position = tb.operators.berry_connection
-    component_shape(hamiltonian) == () ||
+    component_size(hamiltonian) == () ||
         throw(ArgumentError("the :hamiltonian operator must be scalar"))
-    component_shape(position) == (3,) ||
+    component_size(position) == (3,) ||
         throw(ArgumentError("the :berry_connection operator must have three components"))
 
     T = eltype(real_lattice(tb))

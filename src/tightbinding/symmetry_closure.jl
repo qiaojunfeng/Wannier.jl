@@ -140,7 +140,7 @@ function _component_representation(
     )
     law.rank == 0 && return ones(1, 1)
     rotation = _cartesian_rotation(operation, lattice)
-    component_indices = CartesianIndices(component_shape(law))
+    component_indices = CartesianIndices(component_size(law))
     representation = Matrix{eltype(rotation)}(
         undef, length(component_indices), length(component_indices)
     )
@@ -457,7 +457,7 @@ function _pack_real_space_dictionary(
         view(packed, :, :, :, vector_index) .= realization[vector]
     end
     return reshape(
-        packed, n_wann, n_wann, component_shape(law)..., length(vectors)
+        packed, n_wann, n_wann, component_size(law)..., length(vectors)
     )
 end
 
@@ -679,7 +679,7 @@ function symmetrize_operator_at_kpoint(
             end
         end
     end
-    return reshape(result, n_wann, n_wann, component_shape(operator.law)...)
+    return reshape(result, n_wann, n_wann, component_size(operator.law)...)
 end
 
 function _symmetry_covariance_residual(

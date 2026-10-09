@@ -122,7 +122,7 @@ Every primitive operator in an `TightBindingModel` uses the same domain. Its
 coefficients have the layout
 
 ```text
-n_wannier × n_wannier × component_shape... × n_Rvectors
+n_wannier × n_wannier × component_size... × n_Rvectors
 ```
 
 so scalar, vector, and rank-two operators retain their natural physical axes.
@@ -265,7 +265,7 @@ spin = BlochOperator(read_spn(prefix * ".spn"))
 ```
 
 Full input matrices have layout
-`n_bands × n_bands × component_shape... × n_kpoints`. A diagonal scalar
+`n_bands × n_bands × component_size... × n_kpoints`. A diagonal scalar
 operator may instead use `n_bands × n_kpoints`. The operator law and Hermiticity
 are explicit so symmetry closure can apply the correct transformation to
 every matrix and physical-component index.

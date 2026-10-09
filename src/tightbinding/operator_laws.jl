@@ -1,6 +1,6 @@
 export BlochOperator
 export Even, Odd, Scalar, PolarVector, AxialVector, CartesianTensor
-export component_shape, n_components
+export component_size, n_components
 
 # How an operator transforms: its time-reversal parity and its law (scalar,
 # polar or axial vector, Cartesian tensor), and the k-space `BlochOperator`
@@ -95,26 +95,37 @@ function CartesianTensor(
     return CartesianTensor(rank, axial, time_reversal)
 end
 
-component_shape(::Scalar) = ()
-component_shape(::Union{PolarVector, AxialVector}) = (3,)
-component_shape(law::CartesianTensor) = ntuple(_ -> 3, law.rank)
+"""
+    component_size(law::OperatorLaw)
+    component_size(operator::WannierOperator)
+
+Size of one matrix element, as `size` is that of an array: `()` for a
+[`Scalar`](@ref), `(3,)` for a vector, and `rank` threes for a
+[`CartesianTensor`](@ref). Its product is [`n_components`](@ref).
+"""
+function component_size end
+
+component_size(::Scalar) = ()
+component_size(::Union{PolarVector, AxialVector}) = (3,)
+component_size(law::CartesianTensor) = ntuple(_ -> 3, law.rank)
 
 """
     n_components(law::OperatorLaw)
     n_components(operator::WannierOperator)
 
 Number of Cartesian components of one matrix element, the product of
-`component_shape`: 1 for a [`Scalar`](@ref), 3 for a vector, ``3^r`` for a
-rank-``r`` [`CartesianTensor`](@ref).
+[`component_size`](@ref) as `length` is that of `size`: 1 for a
+[`Scalar`](@ref), 3 for a vector, ``3^r`` for a rank-``r``
+[`CartesianTensor`](@ref).
 """
-n_components(law::OperatorLaw) = prod(component_shape(law); init = 1)
+n_components(law::OperatorLaw) = prod(component_size(law); init = 1)
 
 """
     BlochOperator(values; law, hermitian)
 
 Matrix elements of a lattice-periodic operator on the source k-point mesh.
 Full matrix elements use the layout
-`n_bands × n_bands × component_shape... × n_kpoints`. A scalar operator that is
+`n_bands × n_bands × component_size... × n_kpoints`. A scalar operator that is
 diagonal in the input Bloch basis may instead use `n_bands × n_kpoints`. The
 transformation `law` and the `hermitian` flag are required explicitly because
 they determine symmetry closure and storage.
@@ -123,7 +134,7 @@ they determine symmetry closure and storage.
 $(FIELDS)
 """
 struct BlochOperator{A <: AbstractArray, L <: OperatorLaw}
-    """matrix elements, `n_bands × n_bands × component_shape... × n_kpoints`,
+    """matrix elements, `n_bands × n_bands × component_size... × n_kpoints`,
     or `n_bands × n_kpoints` for a diagonal scalar operator"""
     values::A
 

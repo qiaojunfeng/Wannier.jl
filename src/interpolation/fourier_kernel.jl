@@ -146,7 +146,7 @@ function _evaluate_hamiltonian_gradient!(
         derivative_phase::AbstractMatrix,
         derivative_values::AbstractMatrix,
     )
-    component_shape(operator) == () ||
+    component_size(operator) == () ||
         throw(ArgumentError("Hamiltonian derivatives require a scalar operator"))
     return _evaluate_wannier_operator_gradient!(
         destination,

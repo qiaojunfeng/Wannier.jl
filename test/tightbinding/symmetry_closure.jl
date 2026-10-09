@@ -324,7 +324,7 @@
             AxialVector(time_reversal = Odd()),
             CartesianTensor(2; time_reversal = Even()),
         )
-        shape = component_shape(law)
+        shape = component_size(law)
         coefficients = randn(
             ComplexF64, n_wann, n_wann, shape..., length(vectors)
         )
