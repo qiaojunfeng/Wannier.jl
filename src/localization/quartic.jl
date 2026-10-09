@@ -91,8 +91,9 @@ three dimensions, where the spread of an obstructed frame can stay finite.
 - `centering = :fixed`: about `references`, one Cartesian position (Å) per
   Wannier function.
 
-Runs on `Model` with every gauge layout and on `SymmetricModel` with
-[`FullMeshEvaluation`](@ref). The stencil must have positive weights.
+Runs on `Model` with every gauge layout and on `SymmetricModel` with either
+evaluation ([`IBZFactorizedEvaluation`](@ref) by default, with the gradient
+seeds symmetrized over reverse links). The stencil must have positive weights.
 """
 struct Quartic{R <: Union{Nothing, Vector{<:Vec3}}} <: Objective
     centering::Symbol
@@ -110,6 +111,24 @@ struct Quartic{R <: Union{Nothing, Vector{<:Vec3}}} <: Objective
         return new{typeof(references)}(centering, references)
     end
 end
+
+"""The quartic energy is a sum of squared link distances only for positive stencil weights."""
+function _check_positive_bweights(wb)
+    all(>(0), wb) && return nothing
+    throw(
+        ArgumentError(
+            "the quartic energy needs a stencil with positive weights, got $(minimum(wb)); \
+            choose a kpoint grid whose finite-difference shells have positive weights"
+        )
+    )
+end
+
+_vanishing_overlap_error(t::Real, n, ik, ib) = DomainError(
+    t,
+    "quartic energy gradient: the diagonal overlap ⟨u_$n(k)|u_$n(k+b)⟩ vanishes at kpoint $ik, \
+    b-vector $ib; the actual-center energy is not differentiable in this gauge. Start from a \
+    gauge whose diagonal overlaps do not vanish, or use `Quartic(; centering = :raw)`."
+)
 
 """Centers of the density of `centering`: `r` (the Wannier centers), `references`, or zeros."""
 function _quartic_centers(centering::Symbol, references, r::Vector{Vec3{T}}) where {T}
@@ -138,12 +157,7 @@ function quartic_fg!(
     wb = kneighbors.kstencil.bweights
     kpb_k = kneighbors.kpb_k
     nbv = length(bvecs)
-    all(>(zero(T)), wb) || throw(
-        ArgumentError(
-            "the quartic energy needs a stencil with positive weights, got $(minimum(wb)); \
-            choose a kpoint grid whose finite-difference shells have positive weights"
-        )
-    )
+    _check_positive_bweights(wb)
 
     center!(r, kneighbors, Mt; guide)
     c = _quartic_centers(centering, references, r)
@@ -183,15 +197,7 @@ function quartic_fg!(
             if centering == :actual && chain
                 # the phase term is undefined where the diagonal overlap
                 # vanishes, as for the spread (see `omega_grad!`)
-                isfinite(1 / abs(t)) || throw(
-                    DomainError(
-                        abs(t),
-                        "quartic energy gradient: the diagonal overlap ⟨u_$n(k)|u_$n(k+b)⟩ vanishes \
-                        at kpoint $ik, b-vector $ib; the actual-center energy is not differentiable \
-                        in this gauge. Start from a gauge whose diagonal overlaps do not vanish, \
-                        or use `Quartic(; centering = :raw)`."
-                    )
-                )
+                isfinite(1 / abs(t)) || throw(_vanishing_overlap_error(abs(t), n, ik, ib))
                 K[n] -= im * wb[ib] * (b ⋅ B[n]) / (2 * nk * conj(t))
             end
         end

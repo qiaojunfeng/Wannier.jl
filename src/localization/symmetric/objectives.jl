@@ -131,26 +131,35 @@ function fg!(
 end
 
 # -----------------------------------------------------------------------------
-# Quartic objective on a SymmetricModel: full-mesh evaluation only. The
-# IBZ-factorized kernels assemble the gradient bra-only, which needs the
-# overlap derivative paired across reverse links; the quartic K is not
-# (Q4 note, Sec. "Reverse links"), so that path waits for its symmetrized K.
+# Quartic objective on a SymmetricModel: both evaluations. The IBZ-factorized
+# kernels assemble the gradient bra-only, which needs the overlap derivative
+# paired across reverse links; the quartic kernel symmetrizes its K first
+# (`_fg_factorized_quartic!`, Q4 note Sec. "Reverse links").
 # -----------------------------------------------------------------------------
 
 default_layout(sm::SymmetricModel, ::Quartic) = SchurLayout(sm)
-default_evaluation(::SymmetricModel, ::Quartic, ::Layout) = FullMeshEvaluation()
+default_evaluation(::SymmetricModel, ::Quartic, ::Layout) = IBZFactorizedEvaluation()
 
 allocate_workspace(sm::SymmetricModel, ::Quartic, ::SymmetricXYLayout, ::FullMeshEvaluation; backend = CPU()) =
     SymmetricFullMeshWorkspace(Model(sm), sm.constraint)
 
-allocate_workspace(::SymmetricModel, ::Quartic, ::SymmetricXYLayout, ::IBZFactorizedEvaluation; backend = CPU()) =
-    throw(ArgumentError("Quartic runs with FullMeshEvaluation() only; the IBZ-factorized evaluation is not implemented for it"))
+allocate_workspace(sm::SymmetricModel, ::Quartic, ::SymmetricXYLayout, ::IBZFactorizedEvaluation; backend = CPU()) =
+    IBZFactorizedWorkspace(sm.frozen_states, sm.constraint, sm.included_states)
 
 function allocate_workspace(
         sm::SymmetricModel, obj::Quartic, layout::SchurLayout, evaluation::SymmetricEvaluation; backend = CPU(),
     )
     inner = allocate_workspace(sm, obj, SymmetricXYLayout(), evaluation; backend)
     return SchurWorkspace(inner, layout.basis)
+end
+
+function fg!(
+        F, G_ibz, sm::SymmetricModel, obj::Quartic, U_ibz::AbstractArray{<:Complex, 3},
+        ws::IBZFactorizedWorkspace,
+    )
+    U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
+    Q4, _, _ = _fg_factorized_quartic!(F, G_ibz, obj, sm.overlaps, sm.constraint, ws)
+    return Q4
 end
 
 function fg!(
@@ -173,8 +182,23 @@ fg!(
     F, G_ibz, sm::SymmetricModel, obj::Quartic, U_ibz::AbstractArray{<:Complex, 3}, ws::SchurWorkspace,
 ) = fg!(F, G_ibz, sm, obj, U_ibz, ws.inner)
 
-quartic_energy(sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3} = _initial_U_ibz(sm); kwargs...) =
-    quartic_energy(Model(sm), reconstruct_gauges(U_ibz, sm.constraint); kwargs...)
+"""
+    quartic_energy(sm::SymmetricModel, [U_ibz]; centering = :actual, references = nothing)
+
+The quartic energy of the covariant IBZ gauge `U_ibz` on the full mesh
+(default: the starting gauge), evaluated on the IBZ as the factorized
+objective does.
+"""
+function quartic_energy(
+        sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3} = _initial_U_ibz(sm);
+        centering::Symbol = :actual, references = nothing,
+    )
+    obj = Quartic(; centering, references)
+    ws = IBZFactorizedWorkspace(sm.frozen_states, sm.constraint, sm.included_states)
+    copyto!(ws.U_ibz, U_ibz)
+    Q4, ρ, c = _fg_factorized_quartic!(true, nothing, obj, sm.overlaps, sm.constraint, ws)
+    return QuarticEnergy(Q4, ρ, c, centering)
+end
 
 evaluate(sm::SymmetricModel, obj::Quartic, U_ibz::AbstractArray{<:Complex, 3}) =
     quartic_energy(sm, U_ibz; obj.centering, obj.references)

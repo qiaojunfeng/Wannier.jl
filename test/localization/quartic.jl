@@ -166,18 +166,34 @@ end
         fd = (f(x .+ ε .* d) - f(x .- ε .* d)) / (2ε)
         return abs(fd - an) / max(abs(fd), abs(an))
     end
+    # the two evaluations agree on value and Schur-coordinate gradient at a
+    # generic covariant gauge: the IBZ-factorized seeds are symmetrized over
+    # reverse links before the bra-only assembly
+    function evaluations_agree(sm, obj; seed = 2)
+        probs = [Problem(sm, obj, SchurLayout(sm); evaluation) for evaluation in (FullMeshEvaluation(), IBZFactorizedEvaluation())]
+        Random.seed!(seed)
+        x = initial_variables(probs[1]) .+ 0.3 .* randn(n_real_variables(probs[1]))
+        G = [similar(x) for _ in probs]
+        Q = [objective_and_gradient!(G[i], probs[i], x) for i in eachindex(probs)]
+        return abs(Q[1] - Q[2]) / abs(Q[1]), norm(G[1] - G[2]) / norm(G[1])
+    end
     sm = SymmetricModel(QiHughesZhang(), 4)
-    @test directional_check(sm, Quartic()) < 1.0e-6
-    @test directional_check(sm, Quartic(; centering = :raw)) < 1.0e-6
-    @test Wannier.default_evaluation(sm, Quartic(), SchurLayout(sm)) == FullMeshEvaluation()
-    @test_throws ArgumentError Problem(sm, Quartic(); evaluation = IBZFactorizedEvaluation())
+    @test Wannier.default_evaluation(sm, Quartic(), SchurLayout(sm)) == IBZFactorizedEvaluation()
+    for obj in (Quartic(), Quartic(; centering = :raw))
+        @test directional_check(sm, obj) < 1.0e-6
+        @test all(evaluations_agree(sm, obj) .< 1.0e-10)
+    end
     # the full O_h × Θ group exercises proper, improper and antiunitary stars
     sm_oh = SymmetricModel(QiHughesZhang(; mass = -4.0), 4; group = Symbol("Pm-3m"))
     @test directional_check(sm_oh, Quartic()) < 1.0e-6
-    # evaluate on the IBZ gauge agrees with the full-mesh evaluation
+    @test all(evaluations_agree(sm_oh, Quartic()) .< 1.0e-10)
+    # evaluate on the IBZ gauge agrees with the full-mesh value
     U_ibz = Wannier._initial_U_ibz(sm)
     Q = evaluate(sm, Quartic(), U_ibz)
-    @test Q.Q4 ≈ quartic_energy(Wannier.Model(sm), reconstruct_gauges(U_ibz, sm.constraint)).Q4
+    Qf = quartic_energy(Wannier.Model(sm), reconstruct_gauges(U_ibz, sm.constraint))
+    @test Q.Q4 ≈ Qf.Q4
+    @test Q.ρ ≈ Qf.ρ
+    @test Q.r ≈ Qf.r
 
     function minimized(mass, N)
         sm = SymmetricModel(QiHughesZhang(; mass), N)
@@ -196,4 +212,34 @@ end
     # trivial phase: Q4 converges to about 0.01
     @test triv8.Q4 < 0.02
     @test triv8.Q4 - triv4.Q4 < 0.01
+end
+
+# Real .isym data: the two evaluations agree to the symmetry noise of the
+# little-group representations, as the spread does.
+@testitem "quartic energy on Si2_hse" setup = [Si2HSE] begin
+    using LinearAlgebra, Random, WannierIO
+    using Wannier.Datasets
+    (; kneighbors, centers, sc) = Si2HSE
+    mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
+    Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
+    Ei = read_eig(dataset"Si2_hse/Si2.ieig")
+    win = read_win(dataset"Si2_hse/Si2.win")
+    Ef = Wannier.reconstruct_eigenvalues(Ei, sc)
+    frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
+    model = Wannier.Model(
+        Crystal(win["unit_cell_cart"], win["atoms_frac"]), kneighbors,
+        Wannier.reconstruct_overlaps(mmn_i.M, sc),
+        Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
+    )
+    sm = SymmetricModel(model, sc)
+    probs = [Problem(sm, Quartic(), SchurLayout(sm); evaluation) for evaluation in (FullMeshEvaluation(), IBZFactorizedEvaluation())]
+    Random.seed!(3)
+    x = initial_variables(probs[1]) .+ 0.1 .* randn(n_real_variables(probs[1]))
+    G = [similar(x) for _ in probs]
+    Q = [objective_and_gradient!(G[i], probs[i], x) for i in eachindex(probs)]
+    @test isapprox(Q[1], Q[2]; rtol = 1.0e-5)
+    @test norm(G[1] - G[2]) < 1.0e-4 * norm(G[1])
+    # and a few factorized iterations lower the energy
+    result = solve(probs[2], OptimLBFGS(; max_iter = 5))
+    @test result.objective_value < quartic_energy(sm).Q4
 end

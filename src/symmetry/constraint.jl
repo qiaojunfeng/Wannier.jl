@@ -163,6 +163,11 @@ struct NeighborStars{T <: Real}
     """per (ibf, ikf): the reconstruction phase, with the ± sign of
     `compose_symops` folded in"""
     phase::Matrix{Complex{T}}
+
+    """per (ibf, ikf): the full-mesh index of kf + bf, the `kpb_k` table of
+    the full-mesh neighbors; the reverse link of (kf, bf) is
+    (`kpb_fbz[ibf, ikf]`, `minus_b[ibf]`)"""
+    kpb_fbz::Matrix{Int}
 end
 
 function NeighborStars(
@@ -219,7 +224,10 @@ function NeighborStars(
         end
     end
     any(iszero, ikpb_fbz) && error("Some (ibi, iki) pass-0 entries were never filled")
-    return NeighborStars{T}(kneighbors.kstencil, ibi_of, ikpb_fbz, _opposite_bvector_indices(bvecs_frac), jh, phase)
+    return NeighborStars{T}(
+        kneighbors.kstencil, ibi_of, ikpb_fbz, _opposite_bvector_indices(bvecs_frac), jh, phase,
+        Matrix{Int}(kneighbors.kpb_k),
+    )
 end
 
 """

@@ -255,9 +255,15 @@ _fg_factorized_core!(
     ws::IBZFactorizedWorkspace,
 ) = _fg_factorized_core!(F, G_ibz, (r, _) -> r, M_ibz, sc, ws)
 
-function _fg_factorized_core!(
-        F, G_ibz, penalty::Function,
-        M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint{T},
+"""
+Pass 0 and sweep 1 of the IBZ-factorized kernels, shared by the spread and the
+quartic energy: the IBZ products `Ukb`, `MU` (when `gradient` is requested)
+and `M̃_i` of the gauge in `ws.U_ibz`, then the reconstructed full-mesh
+diagonals `ws.tdiag` and the WF centers `ws.r` (with the branch guides
+`ws.guiding_centers`).
+"""
+function _factorized_diagonals!(
+        gradient::Bool, M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint{T},
         ws::IBZFactorizedWorkspace{T},
     ) where {T}
     nw, nki, nkf, nbv = n_wannier(sc), n_kpoints(sc), n_kpoints_fbz(sc), n_bvectors(sc)
@@ -267,6 +273,7 @@ function _fg_factorized_core!(
     (; Lmat) = sc.kpoint_star_reps
     (; Rmat) = sc.neighbor_star_reps
     bvecs, wb = sc.neighbor_stars.kstencil.bvectors, sc.neighbor_stars.kstencil.bweights
+    G_ibz = gradient ? true : nothing   # the loops below test it against `nothing`
 
     # Pass 0 (heavy, IBZ only): U(ki+bi), MU_i, M̃_i — with Hermiticity-pair
     # halving of the band-dimension GEMMs. The pair (ki, bi) has its dagger
@@ -377,6 +384,43 @@ function _fg_factorized_core!(
         end
     end
     ws.r ./= nkf
+    return ws
+end
+
+"""
+`Kv += R diag(Tn) L† = Σ_n Tn[n] (R e_n)(L e_n)†`: the seed of one full-mesh
+link accumulated on its IBZ pair, O(s²) outer products over the sparse
+columns of the block-monomial expansion matrices.
+"""
+function _add_seed!(Kv, R, L, Tn)
+    Lrv, Lnz = rowvals(L), nonzeros(L)
+    Rrv, Rnz = rowvals(R), nonzeros(R)
+    @inbounds for n in eachindex(Tn)
+        for iR in nzrange(R, n)
+            rt = Rnz[iR] * Tn[n]
+            m = Rrv[iR]
+            for iL in nzrange(L, n)
+                Kv[m, Lrv[iL]] += rt * conj(Lnz[iL])
+            end
+        end
+    end
+    return Kv
+end
+
+function _fg_factorized_core!(
+        F, G_ibz, penalty::Function,
+        M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint{T},
+        ws::IBZFactorizedWorkspace{T},
+    ) where {T}
+    nw, nki, nkf, nbv = n_wannier(sc), n_kpoints(sc), n_kpoints_fbz(sc), n_bvectors(sc)
+    (; fbz2ibz) = sc.kpoint_stars
+    (; ibi_of, phase) = sc.neighbor_stars
+    trev_f = sc.kpoint_stars.trev
+    (; Lmat) = sc.kpoint_star_reps
+    (; Rmat) = sc.neighbor_star_reps
+    bvecs, wb = sc.neighbor_stars.kstencil.bvectors, sc.neighbor_stars.kstencil.bweights
+    rg = ws.guiding_centers
+    _factorized_diagonals!(G_ibz !== nothing, M_ibz, sc, ws)
 
     Ω = nothing
     if F !== nothing
@@ -396,7 +440,6 @@ function _fg_factorized_core!(
         for ikf in 1:nkf
             iki = fbz2ibz[ikf][1]
             L = Lmat[ikf]
-            Lrv, Lnz = rowvals(L), nonzeros(L)
             trev = trev_f[ikf]
             for ibf in 1:nbv
                 ibi = ibi_of[ibf, ikf]
@@ -412,20 +455,7 @@ function _fg_factorized_core!(
                     trev && (s = conj(s))
                     Tn[n] = c * ph * s
                 end
-                # 𝒦 += R diag(Tn) L† = Σ_n Tn[n] (R e_n)(L e_n)†:
-                # O(s²) outer products over the sparse columns
-                R = Rmat[ibf, ikf]
-                Rrv, Rnz = rowvals(R), nonzeros(R)
-                Kv = view(ws.K, :, :, ibi, iki)
-                @inbounds for n in 1:nw
-                    for iR in nzrange(R, n)
-                        rt = Rnz[iR] * Tn[n]
-                        m = Rrv[iR]
-                        for iL in nzrange(L, n)
-                            Kv[m, Lrv[iL]] += rt * conj(Lnz[iL])
-                        end
-                    end
-                end
+                _add_seed!(view(ws.K, :, :, ibi, iki), Rmat[ibf, ikf], L, Tn)
             end
         end
         # assembly: dΩ/dU*(ki) = Σ_bi MU_i 𝒦
@@ -439,6 +469,94 @@ function _fg_factorized_core!(
     end
 
     return Ω
+end
+
+"""
+IBZ-factorized quartic energy: value and (unprojected) canonical gradient
+`dQ4/dU*(ki)` of the covariant gauge in `ws.U_ibz`. The density ρ, the
+centers and the center derivative B live on the full mesh, built from the
+reconstructed diagonals of [`_factorized_diagonals!`](@ref); the seeds are
+the reverse-link symmetrized Wirtinger derivative
+`K^sym_nn = −(w_b/N_k)(ρ_k + ρ_{k+b}) e^{−i b·c_n} − i w_b (b·B_n)/(2 N_k conj t)`
+(Q4 note Eq. (Ksym-explicit)), which the bra-only assembly
+`dQ4/dU*(ki) = Σ_bi MU_i 𝒦` of the spread then handles exactly. Returns
+`(Q4, ρ, c)` as [`quartic_fg!`](@ref) does, `Q4 = nothing` when `F` is;
+the Wannier centers of the gauge are left in `ws.r`.
+"""
+function _fg_factorized_quartic!(
+        F, G_ibz, obj::Quartic,
+        M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint{T},
+        ws::IBZFactorizedWorkspace{T},
+    ) where {T}
+    nw, nki, nkf, nbv = n_wannier(sc), n_kpoints(sc), n_kpoints_fbz(sc), n_bvectors(sc)
+    (; fbz2ibz) = sc.kpoint_stars
+    (; ibi_of, phase, kpb_fbz) = sc.neighbor_stars
+    trev_f = sc.kpoint_stars.trev
+    (; Lmat) = sc.kpoint_star_reps
+    (; Rmat) = sc.neighbor_star_reps
+    bvecs, wb = sc.neighbor_stars.kstencil.bvectors, sc.neighbor_stars.kstencil.bweights
+    _check_positive_bweights(wb)
+    _factorized_diagonals!(G_ibz !== nothing, M_ibz, sc, ws)
+    c = _quartic_centers(obj.centering, obj.references, ws.r)
+    length(c) == nw || throw(DimensionMismatch("$(length(c)) centers for $nw Wannier functions"))
+
+    ρ = zeros(T, nkf)
+    @inbounds for ikf in 1:nkf, ibf in 1:nbv
+        b = bvecs[ibf]
+        for n in 1:nw
+            ρ[ikf] += 2 * wb[ibf] * (1 - real(cis(b ⋅ c[n]) * ws.tdiag[n, ibf, ikf]))
+        end
+    end
+    Q4 = F === nothing ? nothing : sum(abs2, ρ) / nkf
+    G_ibz === nothing && return Q4, ρ, c
+
+    chain = obj.centering == :actual
+    B = zeros(Vec3{T}, nw)
+    if chain
+        @inbounds for ikf in 1:nkf, ibf in 1:nbv
+            b = bvecs[ibf]
+            for n in 1:nw
+                z = cis(b ⋅ c[n]) * ws.tdiag[n, ibf, ikf]
+                B[n] += (4 / nkf) * wb[ibf] * ρ[ikf] * imag(z) * b
+            end
+        end
+    end
+
+    fill!(ws.K, 0)
+    Tn = zeros(Complex{T}, nw)
+    for ikf in 1:nkf
+        iki = fbz2ibz[ikf][1]
+        L = Lmat[ikf]
+        trev = trev_f[ikf]
+        for ibf in 1:nbv
+            ibi = ibi_of[ibf, ikf]
+            b = bvecs[ibf]
+            ikpb = kpb_fbz[ibf, ikf]
+            ph = _kconj(phase[ibf, ikf], trev)
+            @inbounds for n in 1:nw
+                t = ws.tdiag[n, ibf, ikf]
+                Ks = -(wb[ibf] / nkf) * (ρ[ikf] + ρ[ikpb]) * cis(-(b ⋅ c[n]))
+                if chain
+                    isfinite(1 / abs(t)) || throw(_vanishing_overlap_error(abs(t), n, ikf, ibf))
+                    Ks -= im * wb[ibf] * (b ⋅ B[n]) / (2 * nkf * conj(t))
+                end
+                # real gradient 2 × Wirtinger, both link endpoints folded by
+                # the reverse-link pairing of K^sym: 4 conj(K) per link
+                s = 4 * conj(Ks)
+                trev && (s = conj(s))
+                Tn[n] = ph * s
+            end
+            _add_seed!(view(ws.K, :, :, ibi, iki), Rmat[ibf, ikf], L, Tn)
+        end
+    end
+    fill!(G_ibz, 0)
+    for iki in 1:nki, ibi in 1:nbv
+        mul!(
+            view(G_ibz, :, :, iki), view(ws.MU, :, :, ibi, iki),
+            view(ws.K, :, :, ibi, iki), true, true,
+        )
+    end
+    return Q4, ρ, c
 end
 
 """
