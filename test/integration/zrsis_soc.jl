@@ -88,9 +88,11 @@ end
     mesh_validation = read_table(joinpath(reference_dir, "mesh_validation.csv"))
     validation(name) = map(column -> column[findfirst(==(name), mesh_validation.method)], mesh_validation)
     @test frozen_eigenvalue_residual(model, U_sawf) < 1.0e-11
-    @test isapprox(frozen_eigenvalue_residual(model, tb_raw), validation("sawf").raw_fourier_frozen_max_error_eV; rtol = 1.0e-4)
-    @test isapprox(frozen_eigenvalue_residual(model, tb_sawf), validation("sawf").closed_fourier_frozen_max_error_eV; rtol = 1.0e-4)
-    @test isapprox(frozen_eigenvalue_residual(model, tb_recon), validation("reconstructed").raw_fourier_frozen_max_error_eV; rtol = 1.0e-4)
+    # on the exact mesh the Fourier sums reproduce the frozen states to roundoff
+    # (~1e-13 eV), so the stored values are reproduced to an absolute tolerance
+    @test isapprox(frozen_eigenvalue_residual(model, tb_raw), validation("sawf").raw_fourier_frozen_max_error_eV; atol = 1.0e-13)
+    @test isapprox(frozen_eigenvalue_residual(model, tb_sawf), validation("sawf").closed_fourier_frozen_max_error_eV; atol = 1.0e-13)
+    @test isapprox(frozen_eigenvalue_residual(model, tb_recon), validation("reconstructed").raw_fourier_frozen_max_error_eV; atol = 1.0e-13)
 
     bands = Dict(
         "reconstructed" => interpolate(tb_recon, BandEnergy(), points).band_energy,

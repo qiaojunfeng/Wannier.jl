@@ -104,12 +104,15 @@ end
     gap(E) = E[5, iK] - E[4, iK]
 
     E_direct, E_recon, E_raw, E_sawf = bands(tb_direct), bands(tb_recon), bands(tb_raw), bands(tb_sawf)
-    # Dirac gaps: the ordinary interpolants split K, the closed SAWF interpolant does not
+    # Dirac gaps: the ordinary interpolants split K; with minimum-distance
+    # replicas the covariant SAWF gauge already sits at the floor of the
+    # tabulated K coordinate (~2e-11 eV), closed or not
     @test isapprox(gap(E_direct), metrics["direct_fbz_mlwf"].dirac_gap; rtol = 1.0e-3)
     @test isapprox(gap(E_recon), metrics["ibz_reconstructed_mlwf"].dirac_gap; rtol = 1.0e-3)
     @test isapprox(gap(E_raw), reference_summary["raw_sawf_fourier_dirac_gap_eV"]; rtol = 1.0e-3)
     @test gap(E_sawf) < 1.0e-9
-    @test gap(E_raw) > 100 * gap(E_sawf)
+    @test gap(E_raw) < 1.0e-9
+    @test gap(E_direct) > 10 * gap(E_sawf)
     # the interpolated bands reproduce the reference table
     for (E, name) in ((E_direct, "direct"), (E_recon, "reconstructed"), (E_raw, "raw_sawf"), (E_sawf, "Rspace_sawf"))
         reference = permutedims(reduce(hcat, [getproperty(table, Symbol("$(name)_band$(i)_eV")) for i in 1:5]))
