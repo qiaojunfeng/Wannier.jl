@@ -8,10 +8,10 @@ function _wannier_operator_dictionary(
         throw(ArgumentError("Wannier-operator coefficients need two matrix axes"))
     size(coefficients, ndims(coefficients)) == length(vectors) ||
         throw(DimensionMismatch("coefficient and R-vector counts differ"))
-    number_wannier = size(coefficients, 1)
-    number_components = prod(size(coefficients)[3:(end - 1)]; init = 1)
+    n_wann = size(coefficients, 1)
+    n_components = prod(size(coefficients)[3:(end - 1)]; init = 1)
     packed = reshape(
-        coefficients, number_wannier, number_wannier, number_components, length(vectors)
+        coefficients, n_wann, n_wann, n_components, length(vectors)
     )
     return Dict(
         Vec3{Int}(vector) => Array(view(packed, :, :, :, index))
@@ -64,9 +64,9 @@ function _shift_position_center!(
         _zero_wannier_matrix(realization)
     end
     cartesian_centers = map(center -> lattice * center, symmetry.centers)
-    for band_index in eachindex(cartesian_centers), component_index in 1:3
-        origin_matrix[band_index, band_index, component_index] +=
-            sign * cartesian_centers[band_index][component_index]
+    for ib in eachindex(cartesian_centers), component_index in 1:3
+        origin_matrix[ib, ib, component_index] +=
+            sign * cartesian_centers[ib][component_index]
     end
     return realization
 end
@@ -163,38 +163,38 @@ function _symmetry_project_wannier(
         symmetry::WannierSymmetry,
         lattice::AbstractMatrix,
     )
-    number_wannier = n_wannier(symmetry)
-    number_components = prod(component_shape(law); init = 1)
+    n_wann = n_wannier(symmetry)
+    n_components = prod(component_shape(law); init = 1)
     number_symmetries = length(symmetry.symops)
     projected = empty(realization)
 
-    for (symmetry_index, operation) in enumerate(symmetry.symops)
-        representation = symmetry.orbital_reps[symmetry_index].D
-        translations = symmetry.translations[symmetry_index]
-        targets = [findall(!iszero, view(representation, :, source)) for source in 1:number_wannier]
+    for (ig, operation) in enumerate(symmetry.symops)
+        representation = symmetry.orbital_reps[ig].D
+        translations = symmetry.translations[ig]
+        targets = [findall(!iszero, view(representation, :, source)) for source in 1:n_wann]
         component_representation = _component_representation(law, operation, lattice)
-        size(component_representation) == (number_components, number_components) ||
+        size(component_representation) == (n_components, n_components) ||
             error("operator law returned a component representation of the wrong size")
         parity = operation.time_reversal ?
             _time_reversal_sign(_time_reversal_parity(law)) : 1
 
         for (vector, matrix) in realization
             transformed_vector = operation.W * vector
-            for column in 1:number_wannier, row in 1:number_wannier
+            for column in 1:n_wann, row in 1:n_wann
                 output_vector = Vec3{Int}(
                     transformed_vector + translations[column] - translations[row]
                 )
                 all(iszero, view(matrix, row, column, :)) && continue
                 output_matrix = get!(projected, output_vector) do
                     zeros(
-                        eltype(matrix), number_wannier, number_wannier, number_components
+                        eltype(matrix), n_wann, n_wann, n_components
                     )
                 end
-                for input_component in 1:number_components
+                for input_component in 1:n_components
                     value = matrix[row, column, input_component]
                     operation.time_reversal && (value = conj(value))
                     iszero(value) && continue
-                    for output_component in 1:number_components
+                    for output_component in 1:n_components
                         component_factor = component_representation[
                             output_component, input_component,
                         ]
@@ -444,11 +444,11 @@ function _pack_real_space_dictionary(
         law::OperatorLaw,
     )
     first_matrix = first(values(realization))
-    number_wannier = size(first_matrix, 1)
+    n_wann = size(first_matrix, 1)
     packed = zeros(
         eltype(first_matrix),
-        number_wannier,
-        number_wannier,
+        n_wann,
+        n_wann,
         size(first_matrix, 3),
         length(vectors),
     )
@@ -457,7 +457,7 @@ function _pack_real_space_dictionary(
         view(packed, :, :, :, vector_index) .= realization[vector]
     end
     return reshape(
-        packed, number_wannier, number_wannier, component_shape(law)..., length(vectors)
+        packed, n_wann, n_wann, component_shape(law)..., length(vectors)
     )
 end
 
@@ -648,38 +648,38 @@ function symmetrize_operator_at_kpoint(
         symmetry::WannierSymmetry,
         kpoint::AbstractVector,
     )
-    number_wannier = n_wannier(operator)
-    number_wannier == n_wannier(symmetry) || throw(
+    n_wann = n_wannier(operator)
+    n_wann == n_wannier(symmetry) || throw(
         DimensionMismatch("operator and Wannier symmetry have different basis sizes"),
     )
-    number_components = prod(component_shape(operator.law); init = 1)
+    n_components = prod(component_shape(operator.law); init = 1)
     result = zeros(
-        eltype(operator.coefficients), number_wannier, number_wannier, number_components
+        eltype(operator.coefficients), n_wann, n_wann, n_components
     )
-    for (symmetry_index, operation) in enumerate(symmetry.symops)
+    for (ig, operation) in enumerate(symmetry.symops)
         inverse_operation = symmetry.symops[operation.ig_inv]
         source_kpoint = rotate_kpoint(kpoint, inverse_operation)
         source_logical = _evaluate_wannier_operator(
             operator, Rspace, [source_kpoint], Base.OneTo(1)
         )
-        source = reshape(source_logical, number_wannier, number_wannier, number_components)
-        L = _expansion_matrix(symmetry, symmetry_index, source_kpoint)
+        source = reshape(source_logical, n_wann, n_wann, n_components)
+        L = _expansion_matrix(symmetry, ig, source_kpoint)
         component_representation = _component_representation(
             operator.law, operation, lattice
         )
         parity = operation.time_reversal ?
             _time_reversal_sign(_time_reversal_parity(operator.law)) : 1
-        for input_component in 1:number_components
+        for input_component in 1:n_components
             transformed = L' * view(source, :, :, input_component) * L
             operation.time_reversal && (transformed = conj.(transformed))
-            for output_component in 1:number_components
+            for output_component in 1:n_components
                 view(result, :, :, output_component) .+=
                     parity * component_representation[output_component, input_component] .*
                     transformed ./ length(symmetry.symops)
             end
         end
     end
-    return reshape(result, number_wannier, number_wannier, component_shape(operator.law)...)
+    return reshape(result, n_wann, n_wann, component_shape(operator.law)...)
 end
 
 function _symmetry_covariance_residual(
@@ -692,36 +692,36 @@ function _symmetry_covariance_residual(
     haskey(tb.operators, operator_name) ||
         throw(ArgumentError("interpolation tb has no operator :$operator_name"))
     operator = getproperty(tb.operators, operator_name)
-    number_wannier = n_wannier(operator)
-    number_components = prod(component_shape(operator.law); init = 1)
+    n_wann = n_wannier(operator)
+    n_components = prod(component_shape(operator.law); init = 1)
     maximum_residual = 0.0
     worst_kpoint = 0
     worst_symmetry = 0
 
-    for (kpoint_index, kpoint) in enumerate(kpoints)
+    for (ik, kpoint) in enumerate(kpoints)
         source_logical = _evaluate_wannier_operator(
             operator, tb.Rspace, [kpoint], Base.OneTo(1)
         )
-        source = reshape(source_logical, number_wannier, number_wannier, number_components)
-        for (symmetry_index, operation) in enumerate(tb.symmetry.symops)
+        source = reshape(source_logical, n_wann, n_wann, n_components)
+        for (ig, operation) in enumerate(tb.symmetry.symops)
             target_kpoint = rotate_kpoint(kpoint, operation)
             target_logical = _evaluate_wannier_operator(
                 operator, tb.Rspace, [target_kpoint], Base.OneTo(1)
             )
             target = reshape(
-                target_logical, number_wannier, number_wannier, number_components
+                target_logical, n_wann, n_wann, n_components
             )
-            L = _expansion_matrix(tb.symmetry, symmetry_index, kpoint)
+            L = _expansion_matrix(tb.symmetry, ig, kpoint)
             component_representation = _component_representation(
                 operator.law, operation, tb.crystal.lattice
             )
             parity = operation.time_reversal ?
                 _time_reversal_sign(_time_reversal_parity(operator.law)) : 1
             expected = zeros(eltype(source), size(source))
-            for input_component in 1:number_components
+            for input_component in 1:n_components
                 transformed = L' * view(source, :, :, input_component) * L
                 operation.time_reversal && (transformed = conj.(transformed))
-                for output_component in 1:number_components
+                for output_component in 1:n_components
                     view(expected, :, :, output_component) .+=
                         parity *
                         component_representation[output_component, input_component] .*
@@ -731,14 +731,14 @@ function _symmetry_covariance_residual(
             residual = norm(target - expected)
             if residual > maximum_residual
                 maximum_residual = residual
-                worst_kpoint = kpoint_index
-                worst_symmetry = symmetry_index
+                worst_kpoint = ik
+                worst_symmetry = ig
             end
         end
     end
     return (;
         maximum = maximum_residual,
-        kpoint_index = worst_kpoint,
-        symmetry_index = worst_symmetry,
+        ik = worst_kpoint,
+        ig = worst_symmetry,
     )
 end

@@ -49,12 +49,11 @@ end
     model = read_w90(
         dataset"Si2_valence/Si2_valence"; chk = dataset"Si2_valence/outputs/Si2_valence.chk.fmt"
     )
-    number_bands = n_bands(model)
-    number_kpoints = n_kpoints(model)
-    vector_values = zeros(ComplexF64, number_bands, number_bands, 3, number_kpoints)
-    for kpoint_index in 1:number_kpoints, component_index in 1:3
-        vector_values[:, :, component_index, kpoint_index] .=
-            Diagonal(fill(component_index, number_bands))
+    n_bands, n_kpts = size(model.eigenvalues)
+    vector_values = zeros(ComplexF64, n_bands, n_bands, 3, n_kpts)
+    for ik in 1:n_kpts, component_index in 1:3
+        vector_values[:, :, component_index, ik] .=
+            Diagonal(fill(component_index, n_bands))
     end
     test_vector = BlochOperator(
         vector_values; law = PolarVector(time_reversal = Even()), hermitian = true
@@ -88,9 +87,9 @@ end
         model.kneighbors.kpoints,
         1:3,
     )
-    for kpoint_index in 1:3, component_index in 1:3
+    for ik in 1:3, component_index in 1:3
         @test isapprox(
-            evaluated_vector[:, :, component_index, kpoint_index],
+            evaluated_vector[:, :, component_index, ik],
             Diagonal(fill(component_index, n_wannier(model)));
             atol = 2.0e-6,
         )
@@ -112,8 +111,7 @@ end
     using Wannier.Datasets
 
     model = read_w90(dataset"Si2_valence/Si2_valence")
-    number_bands = n_bands(model)
-    number_kpoints = n_kpoints(model)
+    n_bands, n_kpts = size(model.eigenvalues)
     scalar_even = Scalar(time_reversal = Even())
 
     explicit_hamiltonian = BlochOperator(
@@ -131,7 +129,7 @@ end
     @test_throws UndefKeywordError BlochOperator(model.eigenvalues; hermitian = true)
 
     untyped_operator_error = try
-        TightBindingModel(model; operators = (; spin = zeros(number_bands, number_kpoints)))
+        TightBindingModel(model; operators = (; spin = zeros(n_bands, n_kpts)))
         nothing
     catch error
         error
@@ -141,7 +139,7 @@ end
     @test occursin("explicit transformation law", sprint(showerror, untyped_operator_error))
 
     wrong_band_dimension = BlochOperator(
-        zeros(ComplexF64, number_bands - 1, number_bands - 1, number_kpoints);
+        zeros(ComplexF64, n_bands - 1, n_bands - 1, n_kpts);
         law = scalar_even,
         hermitian = true,
     )
@@ -156,7 +154,7 @@ end
     @test occursin("leading band axes", sprint(showerror, band_dimension_error))
 
     wrong_components = BlochOperator(
-        zeros(ComplexF64, number_bands, number_bands, 2, number_kpoints);
+        zeros(ComplexF64, n_bands, n_bands, 2, n_kpts);
         law = PolarVector(),
         hermitian = true,
     )

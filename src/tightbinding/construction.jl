@@ -1,15 +1,15 @@
 function _validate_bloch_operator(
         name::Symbol,
         operator::BlochOperator,
-        number_bands::Integer,
-        number_kpoints::Integer,
+        n_bands::Integer,
+        n_kpts::Integer,
     )
     values = operator.values
     if ndims(values) == 2
-        size(values) == (number_bands, number_kpoints) || throw(
+        size(values) == (n_bands, n_kpts) || throw(
             ArgumentError(
                 "diagonal Bloch operator :$name must have size " *
-                    "($number_bands, $number_kpoints), got $(size(values))",
+                    "($n_bands, $n_kpts), got $(size(values))",
             ),
         )
         isempty(component_shape(operator.law)) || throw(
@@ -18,12 +18,12 @@ function _validate_bloch_operator(
         return nothing
     end
 
-    size(values, 1) == number_bands && size(values, 2) == number_bands || throw(
+    size(values, 1) == n_bands && size(values, 2) == n_bands || throw(
         ArgumentError(
-            "Bloch operator :$name must have two leading band axes of length $number_bands",
+            "Bloch operator :$name must have two leading band axes of length $n_bands",
         ),
     )
-    size(values, ndims(values)) == number_kpoints ||
+    size(values, ndims(values)) == n_kpts ||
         throw(ArgumentError("the final axis of Bloch operator :$name must index k points"))
     actual_shape = Tuple(size(values)[3:(end - 1)])
     expected_shape = component_shape(operator.law)
@@ -39,10 +39,10 @@ end
 function _validate_operator_input(
         name::Symbol,
         operator::BlochOperator,
-        number_bands::Integer,
-        number_kpoints::Integer,
+        n_bands::Integer,
+        n_kpts::Integer,
     )
-    return _validate_bloch_operator(name, operator, number_bands, number_kpoints)
+    return _validate_bloch_operator(name, operator, n_bands, n_kpts)
 end
 
 _operator_description(operator::BlochOperator) = (;
@@ -51,44 +51,44 @@ _operator_description(operator::BlochOperator) = (;
 
 function _transform_bloch_operator(operator::BlochOperator, gauges::AbstractArray{<:Complex, 3})
     values = operator.values
-    number_bands, number_wannier, number_kpoints = size(gauges)
+    n_bands, n_wann, n_kpts = size(gauges)
     T = promote_type(eltype(values), eltype(gauges))
 
     if ndims(values) == 2
-        transformed = Array{T}(undef, number_wannier, number_wannier, number_kpoints)
-        for kpoint_index in 1:number_kpoints
-            gauge = view(gauges, :, :, kpoint_index)
-            diagonal = Diagonal(view(values, :, kpoint_index))
+        transformed = Array{T}(undef, n_wann, n_wann, n_kpts)
+        for ik in 1:n_kpts
+            gauge = view(gauges, :, :, ik)
+            diagonal = Diagonal(view(values, :, ik))
             rotated = gauge' * diagonal * gauge
             if operator.hermitian
-                transformed[:, :, kpoint_index] .= Hermitian(rotated)
+                transformed[:, :, ik] .= Hermitian(rotated)
             else
-                transformed[:, :, kpoint_index] .= rotated
+                transformed[:, :, ik] .= rotated
             end
         end
         return transformed
     end
 
     components = component_shape(operator.law)
-    number_components = prod(components; init = 1)
-    source = reshape(values, number_bands, number_bands, number_components, number_kpoints)
+    n_components = prod(components; init = 1)
+    source = reshape(values, n_bands, n_bands, n_components, n_kpts)
     transformed = Array{T}(
-        undef, number_wannier, number_wannier, number_components, number_kpoints
+        undef, n_wann, n_wann, n_components, n_kpts
     )
-    for kpoint_index in 1:number_kpoints
-        gauge = view(gauges, :, :, kpoint_index)
-        for component_index in 1:number_components
-            matrix = view(source, :, :, component_index, kpoint_index)
+    for ik in 1:n_kpts
+        gauge = view(gauges, :, :, ik)
+        for component_index in 1:n_components
+            matrix = view(source, :, :, component_index, ik)
             rotated = gauge' * matrix * gauge
             if operator.hermitian
-                transformed[:, :, component_index, kpoint_index] .= Hermitian(rotated)
+                transformed[:, :, component_index, ik] .= Hermitian(rotated)
             else
-                transformed[:, :, component_index, kpoint_index] .= rotated
+                transformed[:, :, component_index, ik] .= rotated
             end
         end
     end
     return reshape(
-        transformed, number_wannier, number_wannier, components..., number_kpoints
+        transformed, n_wann, n_wann, components..., n_kpts
     )
 end
 
@@ -100,12 +100,12 @@ function _quotient_fourier_phase(
         vectors::AbstractVector,
         ::Type{T},
     ) where {T <: Complex}
-    number_kpoints = length(kpoints)
-    phase = Matrix{T}(undef, number_kpoints, length(vectors))
-    normalization = inv(number_kpoints)
+    n_kpts = length(kpoints)
+    phase = Matrix{T}(undef, n_kpts, length(vectors))
+    normalization = inv(n_kpts)
     for (vector_index, vector) in enumerate(vectors)
-        for (kpoint_index, kpoint) in enumerate(kpoints)
-            phase[kpoint_index, vector_index] =
+        for (ik, kpoint) in enumerate(kpoints)
+            phase[ik, vector_index] =
                 cis(-2π * dot(kpoint, vector)) * normalization
         end
     end
@@ -113,10 +113,10 @@ function _quotient_fourier_phase(
 end
 
 function _quotient_fourier_coefficients(values::AbstractArray, phase::AbstractMatrix)
-    number_kpoints = size(values, ndims(values))
-    size(phase, 1) == number_kpoints ||
+    n_kpts = size(values, ndims(values))
+    size(phase, 1) == n_kpts ||
         throw(DimensionMismatch("the Fourier phase and operator k-point axes differ"))
-    packed_values = reshape(values, :, number_kpoints)
+    packed_values = reshape(values, :, n_kpts)
     T = promote_type(eltype(values), eltype(phase))
     packed_coefficients = Matrix{T}(undef, size(packed_values, 1), size(phase, 2))
     mul!(packed_coefficients, packed_values, phase)
@@ -185,18 +185,17 @@ function TightBindingModel(
         model.eigenvalues; law = Scalar(time_reversal = Even()), hermitian = true
     )
     operator_inputs = merge((; hamiltonian), operators)
-    number_bands = n_bands(model)
-    number_kpoints = n_kpoints(model)
+    n_bands, n_kpts = size(model.eigenvalues)
     for (name, operator) in pairs(operator_inputs)
         applicable(
-            _validate_operator_input, name, operator, number_bands, number_kpoints
+            _validate_operator_input, name, operator, n_bands, n_kpts
         ) || throw(
             ArgumentError(
                 "operator :$name must be a BlochOperator with an explicit " *
                     "transformation law or a supported construction recipe",
             ),
         )
-        _validate_operator_input(name, operator, number_bands, number_kpoints)
+        _validate_operator_input(name, operator, n_bands, n_kpts)
     end
     operator_descriptions = map(_operator_description, operator_inputs)
 

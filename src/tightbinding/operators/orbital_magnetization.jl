@@ -43,13 +43,13 @@ function _transform_operator_input(::HamiltonianPosition, model::Model)
         hamiltonian_overlap, kneighbors.kpb_k, model.gauges
     )
 
-    number_wannier = n_wannier(model)
-    number_kpoints = n_kpoints(model)
+    n_wann = n_wannier(model)
+    n_kpts = n_kpoints(model)
     T = eltype(wannier_hamiltonian_overlap)
-    values = zeros(T, number_wannier, number_wannier, 3, number_kpoints)
+    values = zeros(T, n_wann, n_wann, 3, n_kpts)
     # the stencil's b-vectors, the same at every kpoint (see the note on kpoint
     # coordinate precision in the `KSpaceStencil` docstring)
-    for kpoint_index in 1:number_kpoints
+    for ik in 1:n_kpts
         for neighbor_index in 1:n_bvectors(model)
             neighbor_vector = kneighbors.kstencil.bvectors[neighbor_index]
             weight = kneighbors.kstencil.bweights[neighbor_index]
@@ -58,10 +58,10 @@ function _transform_operator_input(::HamiltonianPosition, model::Model)
                 :,
                 :,
                 neighbor_index,
-                kpoint_index,
+                ik,
             )
             for component_index in 1:3
-                view(values, :, :, component_index, kpoint_index) .+=
+                view(values, :, :, component_index, ik) .+=
                     (im * weight * neighbor_vector[component_index]) .* matrix
             end
         end
@@ -109,13 +109,13 @@ _operator_description(::PositionHamiltonianPosition) = (;
 function _validate_operator_input(
         name::Symbol,
         operator::PositionHamiltonianPosition,
-        number_bands::Integer,
-        number_kpoints::Integer,
+        n_bands::Integer,
+        n_kpts::Integer,
     )
     uHu = operator.uHu
-    length(uHu) == number_kpoints || throw(
+    length(uHu) == n_kpts || throw(
         DimensionMismatch(
-            "operator :$name needs $number_kpoints uHu k points, got $(length(uHu))",
+            "operator :$name needs $n_kpts uHu k points, got $(length(uHu))",
         ),
     )
     for neighbor_pairs in uHu
@@ -123,10 +123,10 @@ function _validate_operator_input(
             DimensionMismatch("operator :$name needs square neighbor-pair tables"),
         )
         for matrix in neighbor_pairs
-            size(matrix) == (number_bands, number_bands) || throw(
+            size(matrix) == (n_bands, n_bands) || throw(
                 DimensionMismatch(
                     "operator :$name uHu matrices must have size " *
-                        "($number_bands, $number_bands)",
+                        "($n_bands, $n_bands)",
                 ),
             )
         end
@@ -135,19 +135,19 @@ function _validate_operator_input(
 end
 
 function _hermitize_position_hamiltonian_position!(values::AbstractArray)
-    number_wannier = size(values, 1)
-    number_kpoints = size(values, 5)
-    for kpoint_index in 1:number_kpoints
-        for column in 1:number_wannier, row in 1:number_wannier
+    n_wann = size(values, 1)
+    n_kpts = size(values, 5)
+    for ik in 1:n_kpts
+        for column in 1:n_wann, row in 1:n_wann
             for first_component in 1:3, second_component in 1:first_component
-                values[row, column, first_component, second_component, kpoint_index] =
+                values[row, column, first_component, second_component, ik] =
                     conj(
                     values[
                         column,
                         row,
                         second_component,
                         first_component,
-                        kpoint_index,
+                        ik,
                     ],
                 )
             end
@@ -172,17 +172,17 @@ function _transform_operator_input(
         ),
     )
 
-    number_wannier = n_wannier(model)
-    number_kpoints = n_kpoints(model)
+    n_wann = n_wannier(model)
+    n_kpts = n_kpoints(model)
     sample = first(first(operator.uHu))
     T = promote_type(eltype(sample), eltype(model.gauges))
-    values = zeros(T, number_wannier, number_wannier, 3, 3, number_kpoints)
+    values = zeros(T, n_wann, n_wann, 3, 3, n_kpts)
     # position of each stencil b-vector in the wannier90 order of the uHu file
     file_position = mapslices(invperm, w90_bvector_order(kneighbors); dims = 1)
-    for kpoint_index in 1:number_kpoints
+    for ik in 1:n_kpts
         for second_neighbor in 1:number_neighbors, first_neighbor in 1:number_neighbors
-            first_kpoint = kneighbors.kpb_k[first_neighbor, kpoint_index]
-            second_kpoint = kneighbors.kpb_k[second_neighbor, kpoint_index]
+            first_kpoint = kneighbors.kpb_k[first_neighbor, ik]
+            second_kpoint = kneighbors.kpb_k[second_neighbor, ik]
             # the stencil's b-vectors, the same at every kpoint
             first_vector = kneighbors.kstencil.bvectors[first_neighbor]
             second_vector = kneighbors.kstencil.bvectors[second_neighbor]
@@ -190,9 +190,9 @@ function _transform_operator_input(
             second_gauge = view(model.gauges, :, :, second_kpoint)
             rotated =
                 first_gauge' *
-                operator.uHu[kpoint_index][
-                file_position[first_neighbor, kpoint_index],
-                file_position[second_neighbor, kpoint_index],
+                operator.uHu[ik][
+                file_position[first_neighbor, ik],
+                file_position[second_neighbor, ik],
             ] *
                 second_gauge
             weight =
@@ -209,7 +209,7 @@ function _transform_operator_input(
                     :,
                     first_component,
                     second_component,
-                    kpoint_index,
+                    ik,
                 ) .+= factor .* rotated
             end
         end

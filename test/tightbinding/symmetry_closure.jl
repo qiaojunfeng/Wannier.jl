@@ -126,8 +126,8 @@
         closed_model, :hamiltonian, kpoints
     )
     @test diagnostic.maximum < 1.0e-11
-    @test diagnostic.kpoint_index in eachindex(kpoints)
-    @test diagnostic.symmetry_index in eachindex(isym.symops)
+    @test diagnostic.ik in eachindex(kpoints)
+    @test diagnostic.ig in eachindex(isym.symops)
 
     sample_indices = 1:12
     mesh_hamiltonian = Wannier._evaluate_wannier_operator(
@@ -174,7 +174,7 @@
             new_index,
         )
     end
-    number_wannier = length(centers)
+    n_wann = length(centers)
     subgroup_representations = isym.orbital_reps[source_indices]
     subgroup = WannierSymmetry(subgroup_operations, subgroup_representations, centers; isym.spinors)
     vectors = [Vec3(-1, 0, 0), Vec3(0, 0, 0), Vec3(1, 0, 0)]
@@ -219,9 +219,9 @@
             subgroup,
             kpoint,
         )
-        for band_index in eachindex(cartesian_centers), component_index in 1:3
-            reference[band_index, band_index, component_index] +=
-                cartesian_centers[band_index][component_index]
+        for ib in eachindex(cartesian_centers), component_index in 1:3
+            reference[ib, ib, component_index] +=
+                cartesian_centers[ib][component_index]
         end
         evaluated = dropdims(
             Wannier._evaluate_wannier_operator(
@@ -326,7 +326,7 @@
         )
         shape = component_shape(law)
         coefficients = randn(
-            ComplexF64, number_wannier, number_wannier, shape..., length(vectors)
+            ComplexF64, n_wann, n_wann, shape..., length(vectors)
         )
         raw_operator = Wannier.WannierOperator(
             coefficients, law, domain; hermitian = false
@@ -368,7 +368,7 @@
     end
 
     moment_hamiltonian = randn(
-        ComplexF64, number_wannier, number_wannier, length(vectors)
+        ComplexF64, n_wann, n_wann, length(vectors)
     )
     moment_hamiltonian = Wannier._pack_real_space_dictionary(
         Wannier._hermitian_wannier_projection(
@@ -378,10 +378,10 @@
         Scalar(time_reversal = Even()),
     )
     moment_position = randn(
-        ComplexF64, number_wannier, number_wannier, 3, length(vectors)
+        ComplexF64, n_wann, n_wann, 3, length(vectors)
     )
     moment_second = randn(
-        ComplexF64, number_wannier, number_wannier, 3, 3, length(vectors)
+        ComplexF64, n_wann, n_wann, 3, 3, length(vectors)
     )
     raw_hamiltonian = Wannier._wannier_operator_dictionary(
         moment_hamiltonian, vectors
@@ -511,9 +511,9 @@
     selection = Wannier._Rspace_selection(
         real_lattice(model), (1, 1, 1), centers, MinimumDistance()
     )
-    quotient_matrix = randn(ComplexF64, number_wannier, number_wannier)
+    quotient_matrix = randn(ComplexF64, n_wann, n_wann)
     quotient_matrix = (quotient_matrix + quotient_matrix') / 2
-    quotient_coefficients = reshape(quotient_matrix, number_wannier, number_wannier, 1)
+    quotient_coefficients = reshape(quotient_matrix, n_wann, n_wann, 1)
     selected_coefficients = Wannier._apply_Rspace_selection(
         selection, quotient_coefficients
     )

@@ -213,7 +213,7 @@ function _minimum_distance_translations(
     )
     isempty(fractional_centers) &&
         throw(ArgumentError("minimum-distance selection needs Wannier centers"))
-    number_wannier = length(fractional_centers)
+    n_wann = length(fractional_centers)
     number_quotient_vectors = length(quotient_vectors)
     grid = Vec3{Int}(grid_size)
 
@@ -232,8 +232,8 @@ function _minimum_distance_translations(
     # second, with identical replica sets and weights.
     difference_indices = Dict{Vec3{Float64}, Int}()
     differences = Vec3{Float64}[]
-    pair_difference = Matrix{Int}(undef, number_wannier, number_wannier)
-    for column in 1:number_wannier, row in 1:number_wannier
+    pair_difference = Matrix{Int}(undef, n_wann, n_wann)
+    for column in 1:n_wann, row in 1:n_wann
         difference = Vec3{Float64}(fractional_centers[column] - fractional_centers[row])
         pair_difference[row, column] = get!(difference_indices, difference) do
             push!(differences, difference)
@@ -259,10 +259,10 @@ function _minimum_distance_translations(
     end
 
     selected_translations = Array{Vector{Vec3{Int}}, 3}(
-        undef, number_wannier, number_wannier, number_quotient_vectors
+        undef, n_wann, n_wann, number_quotient_vectors
     )
     for quotient_index in 1:number_quotient_vectors,
-            column in 1:number_wannier, row in 1:number_wannier
+            column in 1:n_wann, row in 1:n_wann
 
         selected_translations[row, column, quotient_index] =
             translations_by_difference[pair_difference[row, column], quotient_index]
@@ -322,8 +322,8 @@ function _minimum_distance_selection(
     number_quotient_vectors = length(quotient_vectors)
     size(selected_translations, 3) == number_quotient_vectors ||
         throw(DimensionMismatch("translation and quotient-vector counts differ"))
-    number_wannier = size(selected_translations, 1)
-    size(selected_translations, 2) == number_wannier ||
+    n_wann = size(selected_translations, 1)
+    size(selected_translations, 2) == n_wann ||
         throw(DimensionMismatch("minimum-distance translation matrices must be square"))
     size(translation_degeneracies) == size(selected_translations) ||
         throw(DimensionMismatch("translation and degeneracy shapes differ"))
@@ -333,7 +333,7 @@ function _minimum_distance_selection(
     contributions = Vector{Vector{_MinimumDistanceContribution}}()
     for (quotient_index, quotient_vector) in enumerate(quotient_vectors)
         quotient_degeneracy = wigner_seitz.degeneracies[quotient_index]
-        for column in 1:number_wannier, row in 1:number_wannier
+        for column in 1:n_wann, row in 1:n_wann
             translations = selected_translations[row, column, quotient_index]
             translation_degeneracy =
                 translation_degeneracies[row, column, quotient_index]
@@ -421,26 +421,26 @@ function _apply_Rspace_selection(
         quotient_coefficients::AbstractArray,
     )
     number_dimensions = ndims(quotient_coefficients)
-    number_wannier = size(quotient_coefficients, 1)
-    size(quotient_coefficients, 2) == number_wannier ||
+    n_wann = size(quotient_coefficients, 1)
+    size(quotient_coefficients, 2) == n_wann ||
         throw(DimensionMismatch("the two Wannier matrix dimensions must be equal"))
     size(quotient_coefficients, number_dimensions) == length(selection.quotient_vectors) ||
         throw(DimensionMismatch("coefficient and quotient-vector counts differ"))
 
     components = Tuple(size(quotient_coefficients)[3:(end - 1)])
-    number_components = prod(components; init = 1)
+    n_components = prod(components; init = 1)
     packed_source = reshape(
         quotient_coefficients,
-        number_wannier,
-        number_wannier,
-        number_components,
+        n_wann,
+        n_wann,
+        n_components,
         length(selection.quotient_vectors),
     )
     packed_selected = zeros(
         eltype(quotient_coefficients),
-        number_wannier,
-        number_wannier,
-        number_components,
+        n_wann,
+        n_wann,
+        n_components,
         length(selection.representative_vectors),
     )
     for (representative_index, entries) in enumerate(selection.contributions)
@@ -464,8 +464,8 @@ function _apply_Rspace_selection(
     end
     return reshape(
         packed_selected,
-        number_wannier,
-        number_wannier,
+        n_wann,
+        n_wann,
         components...,
         length(selection.representative_vectors),
     )
