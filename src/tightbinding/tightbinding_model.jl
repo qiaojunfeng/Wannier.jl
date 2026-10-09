@@ -149,22 +149,27 @@ function TightBindingModel(
         DimensionMismatch("expected $nwann Wannier centers, got $(length(centers))"),
     )
     stored_centers = Vector{Vec3{T}}(centers)
-    if !isnothing(symmetry)
-        n_wannier(symmetry) == nwann || throw(
-            DimensionMismatch("operators and Wannier symmetry have different basis sizes"),
-        )
-        all(
-            isapprox(center - prescribed, round.(center - prescribed); atol = 1.0e-8)
-                for (center, prescribed) in zip(stored_centers, symmetry.centers)
-        ) || throw(
-            ArgumentError(
-                "interpolation-basis centers do not match the Wannier symmetry centers",
-            ),
-        )
-    end
+    isnothing(symmetry) || _check_symmetry_centers(stored_centers, symmetry)
     return TightBindingModel(
         crystal, stored_centers, Rspace, operators, symmetry, Val(:validated)
     )
+end
+
+# The centers of a symmetric tb are those of its Wannier symmetry, up to
+# lattice vectors.
+function _check_symmetry_centers(centers::AbstractVector, symmetry::WannierSymmetry)
+    n_wannier(symmetry) == length(centers) || throw(
+        DimensionMismatch("operators and Wannier symmetry have different basis sizes"),
+    )
+    all(
+        isapprox(center - prescribed, round.(center - prescribed); atol = 1.0e-8)
+            for (center, prescribed) in zip(centers, symmetry.centers)
+    ) || throw(
+        ArgumentError(
+            "interpolation-basis centers do not match the Wannier symmetry centers",
+        ),
+    )
+    return nothing
 end
 
 n_wannier(tb::TightBindingModel) = n_wannier(first(values(tb.operators)))

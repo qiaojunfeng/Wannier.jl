@@ -64,20 +64,15 @@ function _tb_from_w90_operators(
     selected_coefficients = map(operator_coefficients) do coefficients
         _apply_Rspace_selection(selection, coefficients)
     end
-    representative_vectors = _representative_vectors(selection)
-    if !isnothing(symmetry)
-        n_wannier(symmetry) == number_wannier || throw(
-            DimensionMismatch("Hamiltonian and Wannier symmetry have different basis sizes"),
-        )
-        representative_vectors, selected_coefficients = _close_wannier_operators(
-            lattice, representative_vectors, descriptions, selected_coefficients, symmetry
-        )
-    end
     domain, operators = _pack_wannier_operators(
-        lattice, representative_vectors, descriptions, selected_coefficients
+        lattice, _representative_vectors(selection), descriptions, selected_coefficients
     )
     crystal = _w90_crystal(lattice, crystal)
-    return TightBindingModel(crystal, fractional_centers, domain, operators, symmetry)
+    tb = TightBindingModel(crystal, fractional_centers, domain, operators, nothing)
+    isnothing(symmetry) && return tb
+    # the file centers must be those of the symmetry, which the closure adopts
+    _check_symmetry_centers(tb.centers, symmetry)
+    return symmetrize(tb, symmetry)
 end
 
 # The crystal structure of a Wannier90 operator file: the file lattice with

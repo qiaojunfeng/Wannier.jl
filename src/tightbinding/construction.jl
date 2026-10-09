@@ -224,26 +224,16 @@ function TightBindingModel(
         _apply_Rspace_selection(selection, quotient_coefficients)
     end
 
-    representative_vectors = _representative_vectors(selection)
-    if !isnothing(symmetry)
-        representative_vectors, selected_coefficients = _close_wannier_operators(
-            real_lattice(model),
-            representative_vectors,
-            operator_descriptions,
-            selected_coefficients,
-            symmetry,
-        )
-    end
-
     domain, operator_tuple = _pack_wannier_operators(
         real_lattice(model),
-        representative_vectors,
+        _representative_vectors(selection),
         operator_descriptions,
         selected_coefficients,
     )
-    return TightBindingModel(
-        model.crystal, centers, domain, operator_tuple, symmetry
-    )
+    tb = TightBindingModel(model.crystal, centers, domain, operator_tuple, nothing)
+    # the replicas were selected around `symmetry.centers`, so closing the
+    # packed tb is the closure at construction
+    return isnothing(symmetry) ? tb : symmetrize(tb, symmetry)
 end
 
 """
