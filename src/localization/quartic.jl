@@ -94,6 +94,28 @@ three dimensions, where the spread of an obstructed frame can stay finite.
 Runs on `Model` with every gauge layout and on `SymmetricModel` with either
 evaluation ([`IBZFactorizedEvaluation`](@ref) by default, with the gradient
 seeds symmetrized over reverse links). The stencil must have positive weights.
+
+!!! tip "Warm start from the spread minimizer"
+
+    Minimize [`Variance`](@ref) first, on the same model and constraint, and
+    start the quartic minimization from its gauge. At a spread minimizer the
+    gradient of ``Q_4 = Ω^2 + \\mathrm{Var}(ρ)`` is that of the variance
+    alone, the part specific to this objective, and the quartic minimizer
+    lies in the same basin (its spread is within a fraction of a percent of
+    the minimum): on the ``8^3`` mesh of Bi₂Se₃ under time reversal the
+    constrained quartic minimum is reached in 84 iterations from the
+    constrained spread minimizer against 1731 from the projection start.
+    The constraints must match: the covariant projection of an unconstrained
+    MLWF gauge is a poor start for a constrained run. When the spread
+    minimization stops on a vanishing overlap (coarse meshes), start from the
+    projection, as `localize(sm, Quartic())` does by default.
+
+    ```julia
+    U_ibz = localize(sm)                                   # Variance
+    sm_warm = SymmetricModel(sm.crystal, sm.constraint, sm.overlaps, U_ibz,
+                             sm.eigenvalues, sm.frozen_states, sm.included_states)
+    U_ibz = localize(sm_warm, Quartic())
+    ```
 """
 struct Quartic{R <: Union{Nothing, Vector{<:Vec3}}} <: Objective
     centering::Symbol
