@@ -167,6 +167,85 @@ function littlegroup_unitarity_residual(
 end
 
 """
+Factor system of the little-group matrices at the IBZ kpoint `k`:
+``d(ĝ) 𝒦_g[d(ĥ)] = ω(ĝ, ĥ) d(ĝĥ)``, with `d(ĝĥ)` the matrix of the stored
+operation `ig` that `compose_symops` returns for the product,
+``ω = s · e^{-2πiσ k·T}``, `s` its double-group sign, `T` its lattice
+translation and `σ = -1` when the product is antiunitary (it carries `k` to
+`-k`), `+1` otherwise. Returns `(ig, ω)`.
+"""
+function _littlegroup_product(symops::AbstractVector{SymOp}, spinors::Bool, k::AbstractVector, ig_g::Integer, ig_h::Integer)
+    ig, factor, T = compose_symops(spinors, symops, [ig_g, ig_h], [false, false])
+    σ = symops[ig].time_reversal ? -1 : 1
+    return ig, factor * cis(-2π * σ * dot(k, T))
+end
+
+"""
+Restore the group law ``d(ĝ) 𝒦_g[d(ĥ)] = ω(ĝ, ĥ) d(ĝĥ)`` of the
+little-group matrices cleaned by [`clean_littlegroup_reps!`](@ref), which
+makes every energy-multiplet block unitary one operation at a time but leaves
+the products inconsistent by the noise of the data. On each energy multiplet
+whose blocks are unitary for every operation of the little group, iterate
+the group average
+``d(ĝ) ← \\mathrm{polar}\\big(|G_k|^{-1} \\sum_{ĥ} ω(ĝ, ĥ)\\, d(ĝĥ)\\, 𝒦_g[d(ĥ)]^†\\big)``,
+whose fixed points are the exact (co)representations with the factor system
+`ω` of `_littlegroup_product` and which converges quadratically from a nearby
+noisy one. Blocks that a cleaning left non-unitary (multiplets the window
+truncates) are skipped, and a block whose group-law defect exceeds
+`atol_closure` is left as it is with a warning: its inconsistency is not
+noise. `kpoints_ibz` are the exact IBZ kpoints of the reps (those of
+[`BlochSymmetry`](@ref)).
+"""
+function _restore_group_law!(
+        reps::AbstractVector{<:LittleGroupRep}, eig_ibz::AbstractMatrix{<:Real},
+        symops::AbstractVector{SymOp}, kpoints_ibz::AbstractVector; spinors::Bool,
+        atol_degeneracy::Real = 1.0e-4, atol_closure::Real = 0.01,
+        tol::Real = 1.0e-13, maxiter::Integer = 50,
+    )
+    for ik in unique(rep.ik_ibz for rep in reps)
+        members = findall(rep -> rep.ik_ibz == ik, reps)
+        position = Dict(reps[i].ig => j for (j, i) in enumerate(members))
+        trev = [symops[reps[i].ig].time_reversal for i in members]
+        products = Matrix{Tuple{Int, ComplexF64}}(undef, length(members), length(members))
+        for (a, ia) in enumerate(members), (b, ib) in enumerate(members)
+            ig, ω = _littlegroup_product(symops, spinors, kpoints_ibz[ik], reps[ia].ig, reps[ib].ig)
+            haskey(position, ig) || error("the little group at IBZ kpoint $ik is not closed under composition")
+            products[a, b] = (position[ig], ω)
+        end
+        d = [Matrix(reps[i].d) for i in members]
+        Kc(a, B) = trev[a] ? conj(B) : B
+        for blk in _energy_multiplets(view(eig_ibz, :, ik), atol_degeneracy)
+            B = [d[a][blk, blk] for a in eachindex(d)]
+            all(opnorm(Ba' * Ba - I) <= 1.0e-8 for Ba in B) || continue
+            defect(B) = maximum(
+                opnorm(B[a] * Kc(a, B[b]) - products[a, b][2] * B[products[a, b][1]])
+                    for a in eachindex(B), b in eachindex(B)
+            )
+            δ = defect(B)
+            δ <= tol && continue
+            if δ > atol_closure
+                @warn "little-group matrices at IBZ kpoint $ik, bands $blk violate the group law by $δ; left as they are"
+                continue
+            end
+            for _ in 1:maxiter
+                B = map(eachindex(B)) do a
+                    S = sum(products[a, b][2] * B[products[a, b][1]] * Kc(a, B[b])' for b in eachindex(B))
+                    lowdin_orthonormalize(S / length(B))
+                end
+                defect(B) <= tol && break
+            end
+            for a in eachindex(d)
+                d[a][blk, blk] = B[a]
+            end
+        end
+        for (j, i) in enumerate(members)
+            reps[i] = LittleGroupRep(reps[i].ik_ibz, reps[i].ig, d[j])
+        end
+    end
+    return reps
+end
+
+"""
     tabulate_littlegroup_reps(isym)
     tabulate_littlegroup_reps(littlegroup_reps; nkpts_ibz, n_symops)
 

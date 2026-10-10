@@ -139,6 +139,47 @@ end
     @test Wannier.covariance_residual(Wannier.project_covariant(Ai, sc), sc) < 1.0e-7
 end
 
+@testitem "group law of the little-group matrices" begin
+    using WannierIO, Wannier.Datasets
+    using LinearAlgebra
+
+    # ZrSiS with spin-orbit coupling: the top Kramers doublet of the exported
+    # bands at Γ is unitary per operation after cleaning but violates the
+    # group law by ~1e-4; every other block obeys it to roundoff
+    prefix = joinpath(dataset"ZrSiS_soc", "ZrSiS")
+    isym = read_isym("$prefix.isym")
+    eig = read_eig("$prefix.ieig")
+    clean_littlegroup_reps!(isym.littlegroup_reps, eig)
+    kpoints_ibz = BlochSymmetry(isym).kpoints_ibz
+    function group_law_defect(reps)
+        worst = 0.0
+        for ik in eachindex(kpoints_ibz)
+            members = [r for r in reps if r.ik_ibz == ik]
+            byig = Dict(r.ig => r.d for r in members)
+            for rg in members, rh in members
+                ig, ω = Wannier._littlegroup_product(isym.symops, isym.spinors, kpoints_ibz[ik], rg.ig, rh.ig)
+                dh = isym.symops[rg.ig].time_reversal ? conj(rh.d) : rh.d
+                worst = max(worst, opnorm(rg.d * dh - ω * byig[ig]))
+            end
+        end
+        return worst
+    end
+    before = deepcopy(isym.littlegroup_reps)
+    @test group_law_defect(before) > 1.0e-5
+    Wannier._restore_group_law!(isym.littlegroup_reps, eig, isym.symops, kpoints_ibz; isym.spinors)
+    @test group_law_defect(isym.littlegroup_reps) < 1.0e-12
+    # the matrices move by the size of the noise, and stay unitary
+    @test maximum(opnorm(a.d - b.d) for (a, b) in zip(before, isym.littlegroup_reps)) < 1.0e-3
+    @test maximum(opnorm(r.d' * r.d - I) for r in isym.littlegroup_reps) < 1.0e-12
+
+    # read_w90_ibz restores it, so the Schur parametrization is exactly
+    # covariant under the projector of the same constraint
+    sm = read_w90_ibz(prefix)
+    layout = SchurLayout(sm)
+    U = Wannier.finalize_result(sm, layout, Wannier.initial_variables(sm, layout))
+    @test covariance_residual(U, sm.constraint) < 1.0e-10
+end
+
 @testitem "littlegroup_unitarity_residual" begin
     using WannierIO, Wannier.Datasets
 

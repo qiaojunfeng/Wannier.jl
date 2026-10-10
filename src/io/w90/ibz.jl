@@ -58,6 +58,16 @@ symmetry-adapted gauges. When the `.nnkp` projections cannot be interpreted
 (no projection block, `random` projections, unsupported orbitals) the file's
 matrices are used with a warning. `:isym` always uses the file's matrices.
 
+With `clean_representations = true` (default) the little-group matrices
+``d(ĥ, k)`` are cleaned twice: [`clean_littlegroup_reps!`](@ref) makes every
+energy-multiplet block of each matrix unitary, and the products are then
+made to obey the group law ``d(ĝ) 𝒦_g[d(ĥ)] = ω(ĝ, ĥ) d(ĝĥ)`` with the factor
+system of the operations, which the per-matrix cleaning leaves violated by
+the noise of the data. Multiplets that the window truncates are left
+untouched by both steps. Without the second step the covariance projector
+and the Schur parametrization of a [`SymmetricModel`](@ref) disagree by
+that noise. `false` only normalizes the diagonal phases.
+
 The initial gauge is the covariant projection of `.iamn`, Löwdin
 orthonormalized unless `orthonormalize_projections = false`; both steps
 preserve covariance. With `false`, `sm.gauges` is generally not semi-unitary,
@@ -101,6 +111,10 @@ function read_w90_ibz(
     eigenvalues_ibz = read_eig("$prefix.ieig")
     if clean_representations
         clean_littlegroup_reps!(isym.littlegroup_reps, eigenvalues_ibz)
+        _restore_group_law!(
+            isym.littlegroup_reps, eigenvalues_ibz, isym.symops, BlochSymmetry(isym).kpoints_ibz;
+            isym.spinors,
+        )
     else
         normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     end
