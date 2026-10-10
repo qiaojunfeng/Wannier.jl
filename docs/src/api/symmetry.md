@@ -4,8 +4,8 @@ Symmetry-constrained localization on the irreducible Brillouin zone composes
 with the framework through [`SymmetricModel`](@ref Wannier.SymmetricModel)
 and the [`SymmetricXYLayout`](@ref Wannier.SymmetricXYLayout) /
 [`SchurLayout`](@ref Wannier.SchurLayout) layouts. The independent
-[`FullMeshEvaluation`](@ref Wannier.FullMeshEvaluation) and
-[`IBZFactorizedEvaluation`](@ref Wannier.IBZFactorizedEvaluation) strategies
+[`FBZEvaluation`](@ref Wannier.FBZEvaluation) and
+[`IBZEvaluation`](@ref Wannier.IBZEvaluation) strategies
 select how the objective is evaluated; see
 [Architecture](@ref) for the design. A [`SpinModel`](@ref Wannier.SpinModel)
 of two `SymmetricModel`s runs the spin co-optimization objectives on the

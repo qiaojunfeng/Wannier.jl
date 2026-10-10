@@ -30,8 +30,8 @@
     @test fieldcount(SymmetricXYLayout) == 0
     @test_throws ArgumentError SymmetricXYLayout(:fullmesh)
     @test default_evaluation(sm, Variance(), SymmetricXYLayout()) ==
-        IBZFactorizedEvaluation()
-    @test Problem(sm, Variance()).evaluation == IBZFactorizedEvaluation()
+        IBZEvaluation()
+    @test Problem(sm, Variance()).evaluation == IBZEvaluation()
 
     # framework path (Problem + solve under the hood), a few LBFGS iterations,
     # through the covariance projector
@@ -42,7 +42,7 @@
     U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
 
     # hard-coded 5-iteration regression anchor
-    # (SymmetricXYLayout + IBZFactorizedEvaluation)
+    # (SymmetricXYLayout + IBZEvaluation)
     Ω = Wannier.spread(model.kneighbors, model.overlaps, U_fbz).Ω
     @test isapprox(Ω, 22.43757274472156; atol = 1.0e-7)
 
@@ -128,7 +128,7 @@
     # the default IBZ-factorized evaluation.
     U1_ibz = localize(
         sm, Variance(), SymmetricXYLayout();
-        evaluation = FullMeshEvaluation(), max_iter = niter, show_every = 0,
+        evaluation = FBZEvaluation(), max_iter = niter, show_every = 0,
     )
     U1_fbz = Wannier.reconstruct_gauges(U1_ibz, sc)
     Ω1 = Wannier.spread(model.kneighbors, model.overlaps, U1_fbz).Ω
@@ -166,7 +166,7 @@ end
     # same (complex XY) parameterization, the two evaluation strategies
     prob2 = Problem(sm, obj, SymmetricXYLayout()) # default evaluation: IBZ-factorized
     prob1 = Problem(
-        sm, obj, SymmetricXYLayout(); evaluation = FullMeshEvaluation()
+        sm, obj, SymmetricXYLayout(); evaluation = FBZEvaluation()
     )
     x = Wannier.initial_variables(sm, prob2.layout)
     g1, g2 = zero(x), zero(x)

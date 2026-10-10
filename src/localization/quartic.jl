@@ -92,7 +92,7 @@ three dimensions, where the spread of an obstructed frame can stay finite.
   Wannier function.
 
 Runs on `Model` with every gauge layout and on `SymmetricModel` with either
-evaluation ([`IBZFactorizedEvaluation`](@ref) by default, with the gradient
+evaluation ([`IBZEvaluation`](@ref) by default, with the gradient
 seeds symmetrized over Hermiticity pairs). The stencil must have positive weights.
 
 !!! tip "Warm start from the spread minimizer"

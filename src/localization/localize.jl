@@ -67,7 +67,7 @@ evaluation default to what [`default_layout`](@ref) and
 gets `Variance` with the symmetry-constrained [`SchurLayout`](@ref) and returns
 the covariant IBZ gauge `U_ibz` (expand it with [`reconstruct_gauges`](@ref));
 its `evaluation` keyword independently selects
-[`IBZFactorizedEvaluation`](@ref) or [`FullMeshEvaluation`](@ref).
+[`IBZEvaluation`](@ref) or [`FBZEvaluation`](@ref).
 
 Since a run can take minutes, `localize` reports its progress by default: the
 full spread of the initial gauge, the spread every `show_every = 10` iterations

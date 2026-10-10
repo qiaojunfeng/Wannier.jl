@@ -1,9 +1,9 @@
-export SymmetricAssembly, FullMeshAssembly, IBZFactorizedAssembly
+export SymmetricConstruction, FBZConstruction, IBZConstruction
 
-# Assembly of the Wannier operators of a `SymmetricModel` (SM Sec.
-# interp_symmetry_map, "The fastest route"). `FullMeshAssembly` expands the
+# Construction of the Wannier operators of a `SymmetricModel` (SM Sec.
+# interp_symmetry_map, "The fastest route"). `FBZConstruction` expands the
 # gauge and the band-space inputs to the full mesh and runs the construction
-# of an ordinary `Model`; `IBZFactorizedAssembly` keeps every band-space
+# of an ordinary `Model`; `IBZConstruction` keeps every band-space
 # product on the IBZ and Fourier transforms only onto the orbit
 # representatives of `_CoefficientOrbits`:
 #   1. Wannier-gauge matrices at each full-mesh kpoint kf from the IBZ data,
@@ -24,7 +24,7 @@ export SymmetricAssembly, FullMeshAssembly, IBZFactorizedAssembly
 #      (SM Eq. hopping_orbit_map);
 #   4. the R-space selection of the kgrid (`MinimumDistance` or
 #      `WignerSeitz`), as for a `Model`.
-# For a covariant gauge the result equals the full-mesh assembly; it is
+# For a covariant gauge the result equals the FBZ construction; it is
 # symmetric by construction, so the projection of `symmetrize` is applied only
 # where the selection does not keep the orbits closed (`WignerSeitz`).
 #
@@ -33,25 +33,25 @@ export SymmetricAssembly, FullMeshAssembly, IBZFactorizedAssembly
 # and `Rmat[ibf, ikf]` of the `SymmetryConstraint`.
 
 """
-Assembly strategy of the Wannier operators of a [`SymmetricModel`](@ref) in
+Construction strategy of the Wannier operators of a [`SymmetricModel`](@ref) in
 [`TightBindingModel`](@ref): how the R-space coefficients are computed from
 the IBZ gauge, without changing what they are.
 """
-abstract type SymmetricAssembly end
+abstract type SymmetricConstruction end
 
 """
-    FullMeshAssembly()
+    FBZConstruction()
 
-Reference assembly: expand the IBZ gauge, overlaps and eigenvalues to the full
+Reference construction: expand the IBZ gauge, overlaps and eigenvalues to the full
 mesh, Fourier transform every coefficient, and apply the R-space symmetry
 projection once.
 """
-struct FullMeshAssembly <: SymmetricAssembly end
+struct FBZConstruction <: SymmetricConstruction end
 
 """
-    IBZFactorizedAssembly()
+    IBZConstruction()
 
-Production assembly: rotate the band-space data only at the IBZ kpoints,
+Production construction: rotate the band-space data only at the IBZ kpoints,
 reach the full mesh through Wannier-space star conjugations, and Fourier
 transform only onto one representative per orbit of the coefficients under
 the symmetry group (and the Hermiticity pair, for Hermitian operators),
@@ -60,12 +60,12 @@ covariant—those of a gauge covariant only to an optimizer tolerance, the
 finite-difference Berry connection, full-mesh Bloch operators—are
 transformed onto every coefficient and projected orbit by orbit instead,
 which keeps the IBZ saving of the band-space rotations. Either way it equals
-[`FullMeshAssembly`](@ref), and the coefficients are symmetric by
+[`FBZConstruction`](@ref), and the coefficients are symmetric by
 construction.
 """
-struct IBZFactorizedAssembly <: SymmetricAssembly end
+struct IBZConstruction <: SymmetricConstruction end
 
-const _IBZ_ASSEMBLY_BATCH = 256
+const _IBZ_CONSTRUCTION_BATCH = 256
 
 # covariance residual of the IBZ gauge below which its Hamiltonian is treated
 # as exactly covariant and transformed onto the orbit representatives only
@@ -83,10 +83,10 @@ function _class_fourier_coefficients(
     n_kpts = length(kpoints)
     vectors = [_class_vector(ic, N) for ic in classes]
     Q = zeros(T, n_wann * n_wann * n_comps, length(classes))
-    values = Array{T}(undef, n_wann, n_wann, n_comps, _IBZ_ASSEMBLY_BATCH)
-    phase = Matrix{T}(undef, _IBZ_ASSEMBLY_BATCH, length(classes))
-    for start in 1:_IBZ_ASSEMBLY_BATCH:n_kpts
-        ikfs = start:min(start + _IBZ_ASSEMBLY_BATCH - 1, n_kpts)
+    values = Array{T}(undef, n_wann, n_wann, n_comps, _IBZ_CONSTRUCTION_BATCH)
+    phase = Matrix{T}(undef, _IBZ_CONSTRUCTION_BATCH, length(classes))
+    for start in 1:_IBZ_CONSTRUCTION_BATCH:n_kpts
+        ikfs = start:min(start + _IBZ_CONSTRUCTION_BATCH - 1, n_kpts)
         batch = view(values, :, :, :, 1:length(ikfs))
         fill_values!(batch, ikfs)
         for (iv, c) in enumerate(vectors), (ib, ikf) in enumerate(ikfs)
@@ -144,7 +144,7 @@ function _shift_diagonal!(X::AbstractArray{<:Complex, 3}, shift::AbstractVector,
 end
 
 """
-The data of the IBZ-factorized assembly shared by all operators: the IBZ
+The data of the IBZ construction shared by all operators: the IBZ
 Wannier-gauge overlaps `Mt` and the Wannier centers of the gauge, from the
 IBZ-factorized spread kernels.
 """
@@ -232,7 +232,7 @@ end
 _unsupported_ibz_operator(name::Symbol, operator) = throw(
     ArgumentError(
         "operator :$name ($(nameof(typeof(operator)))) is not supported by " *
-            "IBZFactorizedAssembly; use assembly = FullMeshAssembly()",
+            "IBZConstruction; use construction = FBZConstruction()",
     ),
 )
 

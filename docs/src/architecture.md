@@ -48,7 +48,7 @@ includes them in dependency order.
 | `models/` | the data layer: `Model`, `SpinModel`, `SymmetricModel`, their sizes, gauges and disentanglement states |
 | `localization/` | the optimization layer: spread, layouts, workspaces, objectives, solvers, `localize`, parallel transport; `symmetric/` holds the evaluations, layouts and objectives of a `SymmetricModel` |
 | `symmetry/` | group theory and IBZ data, with no objective, layout or workspace: operations, the symmetries of the Bloch states (`BlochSymmetry`) and of the Wannier basis, the irreducible kpoints of a uniform mesh (`IrreducibleKpoints`), orbital representations, the standard setting (`StandardSetting`), gauge rotation, the `SymmetryConstraint`, the Schur basis and feasibility |
-| `tightbinding/` | `TightBindingModel`: operator laws, the R-space domain and its scheme, construction from Bloch data or from hoppings, symmetry closure, the orbits of the coefficients and the IBZ-factorized assembly of a `SymmetricModel`, and the way back to a `Model` or a `SymmetricModel` |
+| `tightbinding/` | `TightBindingModel`: operator laws, the R-space domain and its scheme, construction from Bloch data or from hoppings, symmetry closure, the orbits of the coefficients and the IBZ construction of a `SymmetricModel`, and the way back to a `Model` or a `SymmetricModel` |
 | `interpolation/` | evaluation of a `TightBindingModel` at arbitrary kpoints: Fourier kernel, planning, observables, workflows, reconstruction of uniform meshes from their irreducible kpoints, Fermi energy, density of states |
 | `realspace/` | real-space grids and Wannier functions |
 | `io/` | wannier90 files (`w90/`) and volumetric formats (`volume/`) |
@@ -226,7 +226,7 @@ objectives implement:
 | bridge | `objective_and_gradient!(G, prob, x)` | `x` → `U` → `x` | the one function every solver minimizes: assemble, `fg!`, pull back |
 | objective | `Objective` (`Variance`, …), `fg!(F, GU, model, obj, U, ws)`, `default_layout`, `default_evaluation`, `allocate_workspace` | canonical gauge `U`, gradient `GU = dΩ/dU*` | value and gradient of one functional |
 | layout | `Layout` (`ULayout`, `SchurLayout`, …), `initial_variables`, `assemble_gauge!`, `pullback_gradient!`, `finalize_result`, `manifold` | `x` ↔ `U` | parameterization, masks and constraints |
-| evaluation | `SymmetricEvaluation` (`FullMeshEvaluation`, `IBZFactorizedEvaluation`), `Workspace` | scratch buffers | how a `SymmetricModel` objective is computed |
+| evaluation | `SymmetricEvaluation` (`FBZEvaluation`, `IBZEvaluation`), `Workspace` | scratch buffers | how a `SymmetricModel` objective is computed |
 | observables | `evaluate(model, obj, U)`, `spread`, `center`, `symmetry_cost` | a gauge `U` | reports on a gauge, no gradient, no solver |
 
 The two value-and-gradient functions sit on different tiers and must not be
@@ -410,9 +410,9 @@ A [`SymmetricModel`](@ref Wannier.SymmetricModel) wraps a full-mesh `Model` (glo
 overlaps reconstructed from the IBZ) together with the
 [`SymmetryConstraint`](@ref Wannier.SymmetryConstraint) tables and the IBZ overlaps; the
 optimization variables live at the IBZ kpoints only. The evaluation strategy
-selects either [`IBZFactorizedEvaluation`](@ref Wannier.IBZFactorizedEvaluation),
+selects either [`IBZEvaluation`](@ref Wannier.IBZEvaluation),
 which keeps the band-dimensional algebra on the IBZ, or
-[`FullMeshEvaluation`](@ref Wannier.FullMeshEvaluation), which reconstructs the
+[`FBZEvaluation`](@ref Wannier.FBZEvaluation), which reconstructs the
 gauge and runs the reference full-mesh kernels. Independently, the layout owns
 the parameterization and constraint handling:
 [`SymmetricXYLayout`](@ref Wannier.SymmetricXYLayout) assembles through the
@@ -431,10 +431,10 @@ semiunitarity and frozen-state inclusion. Because
 these axes are separate, either layout can use either evaluation:
 
 ```julia
-U_ibz = localize(sm) # SchurLayout(sm) + IBZFactorizedEvaluation
+U_ibz = localize(sm) # SchurLayout(sm) + IBZEvaluation
 U_ibz = localize(sm, Variance(), SymmetricXYLayout())
 U_ibz = localize(
-    sm, Variance(), SchurLayout(sm); evaluation = FullMeshEvaluation()
+    sm, Variance(), SchurLayout(sm); evaluation = FBZEvaluation()
 )
 U_ibz = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 300)).solution
 U_fbz = reconstruct_gauges(U_ibz, sm.constraint)   # the same gauge on the full mesh
@@ -477,8 +477,8 @@ argument: `TightBindingModel(sm, U_ibz)` builds the R-space domain around the
 computed WF centers (`centers = :gauge`, the default, or `:target` for the
 prescribed ones) and makes the operators symmetric under the constraint's own
 `WannierSymmetry`, either from the IBZ data and the orbits of the
-coefficients (`IBZFactorizedAssembly`, the default) or by expanding the gauge
-to the full mesh and closing the operators (`FullMeshAssembly`, the
+coefficients (`IBZConstruction`, the default) or by expanding the gauge
+to the full mesh and closing the operators (`FBZConstruction`, the
 reference). `TightBindingModel(model, U)` is the
 unconstrained counterpart for a re-gauged `Model`.
 

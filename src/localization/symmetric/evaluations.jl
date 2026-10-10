@@ -1,9 +1,9 @@
-export SymmetricEvaluation, FullMeshEvaluation, IBZFactorizedEvaluation
+export SymmetricEvaluation, FBZEvaluation, IBZEvaluation
 
 # Evaluation strategies of the symmetry-constrained spread on a
-# `SymmetricModel`: `FullMeshEvaluation` expands the IBZ gauge to the full mesh,
+# `SymmetricModel`: `FBZEvaluation` expands the IBZ gauge to the full mesh,
 # runs the standard kernels and pulls the gradient back to the IBZ;
-# `IBZFactorizedEvaluation` keeps every band-dimension product on the IBZ. The
+# `IBZEvaluation` keeps every band-dimension product on the IBZ. The
 # identities they implement are listed in the header of `symmetry/constraint.jl`.
 
 """
@@ -16,22 +16,22 @@ optimizer variables or the map from those variables to the IBZ gauge.
 abstract type SymmetricEvaluation end
 
 """
-    FullMeshEvaluation()
+    FBZEvaluation()
 
 Reference evaluation that reconstructs the gauge on the full Brillouin-zone
 mesh, applies the ordinary full-mesh objective, and pulls its canonical gauge
 gradient back to the irreducible mesh.
 """
-struct FullMeshEvaluation <: SymmetricEvaluation end
+struct FBZEvaluation <: SymmetricEvaluation end
 
 """
-    IBZFactorizedEvaluation()
+    IBZEvaluation()
 
 Production evaluation that keeps every band-dimensional product on the
 irreducible mesh and evaluates full-mesh star contributions through the
 symmetry-reconstruction identities.
 """
-struct IBZFactorizedEvaluation <: SymmetricEvaluation end
+struct IBZEvaluation <: SymmetricEvaluation end
 
 # -----------------------------------------------------------------------------
 # Full-mesh evaluation: reconstruct the IBZ gauge on the full mesh, run the standard

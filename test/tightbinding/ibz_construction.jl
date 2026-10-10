@@ -1,7 +1,7 @@
-# IBZ-factorized assembly of a SymmetricModel (src/tightbinding/ibz_assembly.jl)
-# against the full-mesh reference assembly.
+# IBZ construction of a SymmetricModel (src/tightbinding/ibz_construction.jl)
+# against the FBZ reference construction.
 
-@testitem "IBZ-factorized assembly: Kane-Mele" begin
+@testitem "IBZ construction: Kane-Mele" begin
     using Wannier.AnalyticModels
     using LinearAlgebra, Random
 
@@ -9,7 +9,7 @@
     sm = SymmetricModel(km, 6; target = :B, group = :p3m1)
     operators = (; berry_connection = BerryConnection())
     for Rspace_scheme in (MinimumDistance(), WignerSeitz()), centers in (:gauge, :target)
-        reference = TightBindingModel(sm; Rspace_scheme, centers, operators, assembly = FullMeshAssembly())
+        reference = TightBindingModel(sm; Rspace_scheme, centers, operators, construction = FBZConstruction())
         factorized = TightBindingModel(sm; Rspace_scheme, centers, operators)
         @test maximum(norm, factorized.centers - reference.centers) < 1.0e-10
         @test factorized.Rspace.vectors == reference.Rspace.vectors
@@ -23,7 +23,7 @@
     U_ibz = Wannier._initial_U_ibz(sm)
     perturbed = Wannier.lowdin_orthonormalize(U_ibz .+ 1.0e-7 .* randn(Xoshiro(5), ComplexF64, size(U_ibz)))
     @test 1.0e-9 < covariance_residual(perturbed, sm.constraint) < 1.0e-5
-    reference = TightBindingModel(sm, perturbed; centers = :target, assembly = FullMeshAssembly())
+    reference = TightBindingModel(sm, perturbed; centers = :target, construction = FBZConstruction())
     factorized = TightBindingModel(sm, perturbed; centers = :target)
     @test factorized.operators.hamiltonian.coefficients ≈ reference.operators.hamiltonian.coefficients atol = 1.0e-12
 
@@ -31,7 +31,7 @@
     @test_throws ArgumentError TightBindingModel(sm; centers = :nowhere)
 end
 
-@testitem "IBZ-factorized assembly: Si2" setup = [Si2HSE] begin
+@testitem "IBZ construction: Si2" setup = [Si2HSE] begin
     using WannierIO, Wannier.Datasets
     using LinearAlgebra
 
@@ -50,7 +50,7 @@ end
         law = Wannier.Scalar(time_reversal = Wannier.Even()), hermitian = true,
     )
     operators = (; berry_connection = BerryConnection(; imlog_diag = false), squared)
-    reference = TightBindingModel(sm; centers = :target, operators, assembly = FullMeshAssembly())
+    reference = TightBindingModel(sm; centers = :target, operators, construction = FBZConstruction())
     factorized = TightBindingModel(sm; centers = :target, operators)
     @test factorized.Rspace.vectors == reference.Rspace.vectors
     # the Berry connection is far from covariant before the projection, so
@@ -68,7 +68,7 @@ end
 
     # the gauge centers come from the IBZ-factorized kernels
     from_gauge = TightBindingModel(sm; atol = 1.0e-3)
-    from_gauge_ref = TightBindingModel(sm; atol = 1.0e-3, assembly = FullMeshAssembly())
+    from_gauge_ref = TightBindingModel(sm; atol = 1.0e-3, construction = FBZConstruction())
     # to the symmetry noise of the IBZ overlaps (the Hermiticity-pair halving)
     @test maximum(norm, from_gauge.centers - from_gauge_ref.centers) < 1.0e-6
     @test from_gauge.operators.hamiltonian.coefficients ≈ from_gauge_ref.operators.hamiltonian.coefficients

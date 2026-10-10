@@ -33,7 +33,7 @@ W = localize(model, Variance(), WLayout())
 # the result is the IBZ gauge, expanded on the full mesh by reconstruct_gauges
 U_ibz = localize(
     symmetric_model, Variance(), SymmetricXYLayout();
-    evaluation = IBZFactorizedEvaluation(),
+    evaluation = IBZEvaluation(),
 )
 U_fbz = reconstruct_gauges(U_ibz, symmetric_model.constraint)
 
@@ -113,7 +113,7 @@ constrain_center_coopt(sm, r0, λ; λ_spin, …) localize(sm, CenteredSpinCouple
 opt_rotate(model; …)                            localize(model, Variance(), WLayout(); …)
 
 # Symmetric evaluation formerly selected through the layout constructor:
-SymmetricXYLayout(:fullmesh)                    SymmetricXYLayout(); evaluation=FullMeshEvaluation()
+SymmetricXYLayout(:fullmesh)                    SymmetricXYLayout(); evaluation=FBZEvaluation()
 
 get_fg!_disentangle(model)                 prob = Problem(model, Variance())
 get_fg!_maxloc(model)                      Ω = objective_and_gradient!(G, prob, x)

@@ -134,9 +134,9 @@ mesh directly. A [`SymmetricModel`](@ref Wannier.SymmetricModel) is different. I
 the irreducible kpoints, and the rest of the mesh is reached through the
 symmetry operations, so the same spread can be computed in two ways. A
 [`SymmetricEvaluation`](@ref Wannier.SymmetricEvaluation) picks one, independently of the layout:
-[`IBZFactorizedEvaluation`](@ref Wannier.IBZFactorizedEvaluation) (the default) stays on the irreducible kpoints and
+[`IBZEvaluation`](@ref Wannier.IBZEvaluation) (the default) stays on the irreducible kpoints and
 accounts for the rest of the mesh through the reconstruction identities, while
-[`FullMeshEvaluation`](@ref Wannier.FullMeshEvaluation) reconstructs the full-mesh gauge and evaluates the
+[`FBZEvaluation`](@ref Wannier.FBZEvaluation) reconstructs the full-mesh gauge and evaluates the
 ordinary spread there, as the reference implementation.
 
 ### Workspace: scratch for one run

@@ -238,21 +238,21 @@ end
 """
     TightBindingModel(sm::SymmetricModel, U_ibz = project_covariant(sm.gauges, sm.constraint);
                       Rspace_scheme = MinimumDistance(), centers = :gauge, atol = 1e-4,
-                      operators = (;), assembly = IBZFactorizedAssembly())
+                      operators = (;), construction = IBZConstruction())
 
 Tight-binding model of the symmetry-constrained IBZ gauge `U_ibz`, symmetric
 under the constraint's own [`WannierSymmetry`](@ref); no separate symmetry
 argument. `U_ibz` defaults to the covariant projection of `sm.gauges`, the
 starting gauge of [`spread(sm)`](@ref spread) and of the localization.
 
-`assembly` selects how the R-space coefficients are computed.
-[`IBZFactorizedAssembly`](@ref) (default) rotates the band-space data only at
+`construction` selects how the R-space coefficients are computed.
+[`IBZConstruction`](@ref) (default) rotates the band-space data only at
 the IBZ kpoints and Fourier transforms only onto one representative per
-symmetry orbit of the coefficients. [`FullMeshAssembly`](@ref) expands the
+symmetry orbit of the coefficients. [`FBZConstruction`](@ref) expands the
 gauge with [`reconstruct_gauges`](@ref) on the full mesh of
 [`Model(sm)`](@ref) and applies the one-shot R-space symmetry closure of
 `TightBindingModel(::Model)`; it is the reference, and the route for
-operators the factorized assembly does not support. For a covariant gauge
+operators the IBZ construction does not support. For a covariant gauge
 the two agree.
 
 `centers` selects the Wannier centers that define the R-space replica
@@ -272,13 +272,13 @@ function TightBindingModel(
         centers::Symbol = :gauge,
         atol::Real = 1.0e-4,
         operators::NamedTuple = (;),
-        assembly::SymmetricAssembly = IBZFactorizedAssembly(),
+        construction::SymmetricConstruction = IBZConstruction(),
     )
     sc = sm.constraint
     size(U_ibz, 3) == n_kpoints(sc) || throw(
         DimensionMismatch("gauge has $(size(U_ibz, 3)) kpoints; expected the $(n_kpoints(sc)) IBZ kpoints")
     )
-    assembly isa IBZFactorizedAssembly &&
+    construction isa IBZConstruction &&
         return _ibz_factorized_tightbinding_model(sm, U_ibz, Rspace_scheme, centers, atol, operators)
     full = Model(sm)
     gauged = Model(full; gauges = reconstruct_gauges(U_ibz, sc))

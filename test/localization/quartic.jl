@@ -154,7 +154,7 @@ end
     using Wannier.AnalyticModels
 
     function directional_check(sm, obj; seed = 1)
-        prob = Problem(sm, obj, SchurLayout(sm); evaluation = FullMeshEvaluation())
+        prob = Problem(sm, obj, SchurLayout(sm); evaluation = FBZEvaluation())
         Random.seed!(seed)
         x = initial_variables(prob) .+ 0.3 .* randn(n_real_variables(prob))
         d = randn(length(x)); d ./= norm(d)
@@ -170,7 +170,7 @@ end
     # generic covariant gauge: the IBZ-factorized seeds are symmetrized over
     # Hermiticity pairs before the bra-only assembly
     function evaluations_agree(sm, obj; seed = 2)
-        probs = [Problem(sm, obj, SchurLayout(sm); evaluation) for evaluation in (FullMeshEvaluation(), IBZFactorizedEvaluation())]
+        probs = [Problem(sm, obj, SchurLayout(sm); evaluation) for evaluation in (FBZEvaluation(), IBZEvaluation())]
         Random.seed!(seed)
         x = initial_variables(probs[1]) .+ 0.3 .* randn(n_real_variables(probs[1]))
         G = [similar(x) for _ in probs]
@@ -178,7 +178,7 @@ end
         return abs(Q[1] - Q[2]) / abs(Q[1]), norm(G[1] - G[2]) / norm(G[1])
     end
     sm = SymmetricModel(QiHughesZhang(), 4)
-    @test Wannier.default_evaluation(sm, Quartic(), SchurLayout(sm)) == IBZFactorizedEvaluation()
+    @test Wannier.default_evaluation(sm, Quartic(), SchurLayout(sm)) == IBZEvaluation()
     for obj in (Quartic(), Quartic(; centering = :raw))
         @test directional_check(sm, obj) < 1.0e-6
         @test all(evaluations_agree(sm, obj) .< 1.0e-10)
@@ -232,7 +232,7 @@ end
         Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
     )
     sm = SymmetricModel(model, sc)
-    probs = [Problem(sm, Quartic(), SchurLayout(sm); evaluation) for evaluation in (FullMeshEvaluation(), IBZFactorizedEvaluation())]
+    probs = [Problem(sm, Quartic(), SchurLayout(sm); evaluation) for evaluation in (FBZEvaluation(), IBZEvaluation())]
     Random.seed!(3)
     x = initial_variables(probs[1]) .+ 0.1 .* randn(n_real_variables(probs[1]))
     G = [similar(x) for _ in probs]

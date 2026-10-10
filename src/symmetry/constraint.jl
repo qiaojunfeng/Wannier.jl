@@ -14,9 +14,9 @@ export reconstruct_gauges, extract_ibz_gauges, project_covariant
 # material "SM Eq." below cites (TODO: cite the paper once published): the
 # gauge is optimized only at IBZ kpoints, subject to the little-group
 # covariance constraint (enforced by the projector 𝒫 = `project_covariant!`),
-# and the spread functional is evaluated either by `FullMeshEvaluation`—
+# and the spread functional is evaluated either by `FBZEvaluation`—
 # expanding the gauge to the full mesh, running the standard kernels, and
-# pulling the gradient back to the IBZ—or by `IBZFactorizedEvaluation`, which keeps every
+# pulling the gradient back to the IBZ—or by `IBZEvaluation`, which keeps every
 # band-dimensional product on the IBZ and reaches star members through
 # precomputed nw×nw star expansion matrices (`Lmat`, `Rmat`) and phases.
 #

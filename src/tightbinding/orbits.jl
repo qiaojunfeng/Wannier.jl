@@ -1,5 +1,5 @@
 # Orbits of Wannier-operator coefficients under the operations of a
-# `WannierSymmetry`: the bookkeeping of the orbit-representative assembly and
+# `WannierSymmetry`: the bookkeeping of the orbit-representative construction and
 # of the irreducible R-space storage of SM Sec. interp_symmetry_map.
 #
 # The unit is a triple (i, j, c) of Wannier blocks i, j and a supercell class

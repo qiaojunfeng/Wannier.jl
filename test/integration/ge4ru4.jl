@@ -52,8 +52,8 @@ end
     # real variable counts of the four benchmarked problems
     problems = (;
         mlwf = Problem(model, Variance()),
-        sawf_reference = Problem(sm, Variance(), SymmetricXYLayout(); evaluation = FullMeshEvaluation()),
-        sawf_factorized = Problem(sm, Variance(), SymmetricXYLayout(); evaluation = IBZFactorizedEvaluation()),
+        sawf_reference = Problem(sm, Variance(), SymmetricXYLayout(); evaluation = FBZEvaluation()),
+        sawf_factorized = Problem(sm, Variance(), SymmetricXYLayout(); evaluation = IBZEvaluation()),
         sawf_schur = Problem(sm, Variance(), SchurLayout(sm)),
     )
     for (key, prob) in pairs(problems)

@@ -81,7 +81,7 @@ function default_layout end
 Return the objective-evaluation strategy for `(obj, model, layout)`. Most
 models have only one evaluation and therefore return `nothing`.
 [`SymmetricModel`](@ref) instead defaults to
-[`IBZFactorizedEvaluation`](@ref), independently of its gauge `layout`.
+[`IBZEvaluation`](@ref), independently of its gauge `layout`.
 """
 default_evaluation(model, ::Objective, layout::Layout) = nothing
 

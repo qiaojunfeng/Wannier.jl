@@ -22,7 +22,7 @@
     @test sm.overlaps ≈ mmn_i.M
     prob = Wannier.Problem(
         sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
-        evaluation = Wannier.FullMeshEvaluation(),
+        evaluation = Wannier.FBZEvaluation(),
     )
     x = Wannier.initial_variables(sm, prob.layout)
     G = zero(x)
@@ -75,11 +75,11 @@ end
     @test sm.overlaps ≈ mmn_i.M
     prob1 = Wannier.Problem(
         sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
-        evaluation = Wannier.FullMeshEvaluation(),
+        evaluation = Wannier.FBZEvaluation(),
     )
     prob2 = Wannier.Problem(
         sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
-        evaluation = Wannier.IBZFactorizedEvaluation(),
+        evaluation = Wannier.IBZEvaluation(),
     )
     x = Wannier.initial_variables(sm, prob2.layout)
     G1, G2 = zero(x), zero(x)
@@ -98,11 +98,11 @@ end
     schur_layout = Wannier.SchurLayout(sm)
     schur1 = Wannier.Problem(
         sm, Wannier.Variance(), schur_layout;
-        evaluation = Wannier.FullMeshEvaluation(),
+        evaluation = Wannier.FBZEvaluation(),
     )
     schur2 = Wannier.Problem(
         sm, Wannier.Variance(), schur_layout;
-        evaluation = Wannier.IBZFactorizedEvaluation(),
+        evaluation = Wannier.IBZEvaluation(),
     )
     xs = Wannier.initial_variables(sm, schur2.layout)
     GS1, GS2 = zero(xs), zero(xs)

@@ -39,18 +39,18 @@ default_layout(sm::SymmetricModel, ::Union{Variance, CenteredVariance}) = SchurL
 default_evaluation(
     ::SymmetricModel, ::Union{Variance, CenteredVariance},
     ::Layout,
-) = IBZFactorizedEvaluation()
+) = IBZEvaluation()
 
 function allocate_workspace(
         sm::SymmetricModel, ::Union{Variance, CenteredVariance},
-        ::SymmetricXYLayout, ::FullMeshEvaluation; backend = CPU(),
+        ::SymmetricXYLayout, ::FBZEvaluation; backend = CPU(),
     )
     return SymmetricFullMeshWorkspace(Model(sm), sm.constraint)
 end
 
 function allocate_workspace(
         sm::SymmetricModel, ::Union{Variance, CenteredVariance},
-        ::SymmetricXYLayout, ::IBZFactorizedEvaluation; backend = CPU(),
+        ::SymmetricXYLayout, ::IBZEvaluation; backend = CPU(),
     )
     return IBZFactorizedWorkspace(
         sm.frozen_states, sm.constraint, sm.included_states
@@ -138,12 +138,12 @@ end
 # -----------------------------------------------------------------------------
 
 default_layout(sm::SymmetricModel, ::Quartic) = SchurLayout(sm)
-default_evaluation(::SymmetricModel, ::Quartic, ::Layout) = IBZFactorizedEvaluation()
+default_evaluation(::SymmetricModel, ::Quartic, ::Layout) = IBZEvaluation()
 
-allocate_workspace(sm::SymmetricModel, ::Quartic, ::SymmetricXYLayout, ::FullMeshEvaluation; backend = CPU()) =
+allocate_workspace(sm::SymmetricModel, ::Quartic, ::SymmetricXYLayout, ::FBZEvaluation; backend = CPU()) =
     SymmetricFullMeshWorkspace(Model(sm), sm.constraint)
 
-allocate_workspace(sm::SymmetricModel, ::Quartic, ::SymmetricXYLayout, ::IBZFactorizedEvaluation; backend = CPU()) =
+allocate_workspace(sm::SymmetricModel, ::Quartic, ::SymmetricXYLayout, ::IBZEvaluation; backend = CPU()) =
     IBZFactorizedWorkspace(sm.frozen_states, sm.constraint, sm.included_states)
 
 function allocate_workspace(

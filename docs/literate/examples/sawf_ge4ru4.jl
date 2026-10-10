@@ -92,10 +92,10 @@ stopping rule disabled, which is the benchmark of the paper. The [`Problem`](@re
 problems = (;
     mlwf = Problem(model, Variance()),
     sawf_reference = Problem(
-        sm, Variance(), SymmetricXYLayout(); evaluation = FullMeshEvaluation()
+        sm, Variance(), SymmetricXYLayout(); evaluation = FBZEvaluation()
     ),
     sawf_factorized = Problem(
-        sm, Variance(), SymmetricXYLayout(); evaluation = IBZFactorizedEvaluation()
+        sm, Variance(), SymmetricXYLayout(); evaluation = IBZEvaluation()
     ),
     sawf_schur = Problem(sm, Variance(), SchurLayout(sm)),
 )

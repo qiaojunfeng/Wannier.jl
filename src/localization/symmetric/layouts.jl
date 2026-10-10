@@ -25,8 +25,8 @@ function SymmetricXYLayout(path::Symbol)
     throw(
         ArgumentError(
             "SymmetricXYLayout no longer selects the evaluation strategy; " *
-                "use SymmetricXYLayout() with evaluation=FullMeshEvaluation() or " *
-                "evaluation=IBZFactorizedEvaluation() (received :$path)",
+                "use SymmetricXYLayout() with evaluation=FBZEvaluation() or " *
+                "evaluation=IBZEvaluation() (received :$path)",
         )
     )
 end
