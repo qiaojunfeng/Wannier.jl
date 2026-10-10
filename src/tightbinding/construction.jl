@@ -237,7 +237,7 @@ end
 
 """
     TightBindingModel(sm::SymmetricModel, U_ibz = project_covariant(sm.gauges, sm.constraint);
-                      Rspace_scheme = MinimumDistance(), centers = :gauge, atol = 1e-4,
+                      Rspace_scheme = MinimumDistance(), centers = :gauge, atol = 1e-6,
                       operators = (;), construction = IBZConstruction())
 
 Tight-binding model of the symmetry-constrained IBZ gauge `U_ibz`, symmetric
@@ -255,6 +255,17 @@ gauge with [`reconstruct_gauges`](@ref) on the full mesh of
 operators the IBZ construction does not support. For a covariant gauge
 the two agree.
 
+The gauge must be covariant under the constraint: a covariance residual
+[`covariance_residual(U_ibz, sm.constraint)`](@ref covariance_residual) larger than
+`atol` throws an `ArgumentError` instead of being symmetrized away, since it
+signals a gauge that was not optimized under this constraint or
+representation matrices that disagree with it. The operators are still
+symmetrized: the finite-difference Berry connection is covariant only to the
+accuracy of its stencil even for an exactly covariant gauge. To inspect
+unsymmetrized coefficients, build `TightBindingModel(Model(sm), reconstruct_gauges(U_ibz, sm.constraint))`
+without a symmetry and compare it with [`covariance_residual`](@ref
+covariance_residual(::TightBindingModel, ::WannierSymmetry)).
+
 `centers` selects the Wannier centers that define the R-space replica
 selection and the closure mapping. `:gauge` (default) computes them from the
 gauge, so the domain is built around where the WFs actually are, as
@@ -270,13 +281,22 @@ function TightBindingModel(
         sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3} = _initial_U_ibz(sm);
         Rspace_scheme::RSpaceScheme = MinimumDistance(),
         centers::Symbol = :gauge,
-        atol::Real = 1.0e-4,
+        atol::Real = 1.0e-6,
         operators::NamedTuple = (;),
         construction::SymmetricConstruction = IBZConstruction(),
     )
     sc = sm.constraint
     size(U_ibz, 3) == n_kpoints(sc) || throw(
         DimensionMismatch("gauge has $(size(U_ibz, 3)) kpoints; expected the $(n_kpoints(sc)) IBZ kpoints")
+    )
+    residual = covariance_residual(U_ibz, sc)
+    residual <= atol || throw(
+        ArgumentError(
+            "the gauge is not covariant under the symmetry constraint: covariance " *
+                "residual $residual > atol = $atol. Optimize it under this constraint, " *
+                "project it with `project_covariant`, or check the representation " *
+                "matrices (`read_w90_ibz` cleans them by default)",
+        ),
     )
     construction isa IBZConstruction &&
         return _ibz_factorized_tightbinding_model(sm, U_ibz, Rspace_scheme, centers, atol, operators)

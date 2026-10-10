@@ -10,20 +10,20 @@ export SymmetricConstruction, FBZConstruction, IBZConstruction
 #        H(kf)  = 𝒦_f[ 𝓛† H̃(ki) 𝓛 ],   H̃(ki) = U(ki)† diag(ε(ki)) U(ki),
 #        M̃^{(kf,bf)} = phase · 𝒦_f[ 𝓛† M̃_i 𝓡 ]          (SM Eq. overlap_reconstruction)
 #      and from M̃ the Berry connection (SM Eq. posW), batch by batch;
-#   2. the quotient coefficients (SM Eq. quotient_coefficient) at the classes
-#      of the orbit representatives only, when the sampled matrices are
-#      exactly covariant (the Hamiltonian of a gauge covariant to machine
-#      precision, such as a Schur gauge); at every class otherwise (a gauge
-#      covariant only to an optimizer tolerance, the finite-difference Berry
-#      connection, full-mesh Bloch operator inputs). Keeping only the
-#      representatives of near-covariant data errs at first order in the
-#      covariance residual, where the orbit average errs at second order on
-#      the mesh eigenvalues;
-#   3. the stabilizer average of each representative block, preceded by the
-#      orbit average in the second case, and the expansion to every class
-#      (SM Eq. hopping_orbit_map);
+#   2. their group average on the mesh, SM Eq. (Osym) at the input momenta,
+#      which makes them exactly covariant: the R-space symmetrization moved
+#      before the transform, since the transform commutes with the group
+#      action. It acts at roundoff on the Hamiltonian of a covariant gauge and
+#      removes the stencil error of the finite-difference Berry connection
+#      (SM Sec. positionSM) and the noise of full-mesh Bloch inputs;
+#   3. the quotient coefficients (SM Eq. quotient_coefficient) at the classes
+#      of the orbit representatives only, the stabilizer average of each
+#      representative block and the expansion to every class (SM Eq.
+#      hopping_orbit_map);
 #   4. the R-space selection of the kgrid (`MinimumDistance` or
 #      `WignerSeitz`), as for a `Model`.
+# The gauge itself is checked, not averaged: `TightBindingModel(sm, U_ibz)`
+# rejects a gauge whose covariance residual exceeds `atol`.
 # For a covariant gauge the result equals the FBZ construction; it is
 # symmetric by construction, so the projection of `symmetrize` is applied only
 # where the selection does not keep the orbits closed (`WignerSeitz`).
@@ -55,21 +55,14 @@ Production construction: rotate the band-space data only at the IBZ kpoints,
 reach the full mesh through Wannier-space star conjugations, and Fourier
 transform only onto one representative per orbit of the coefficients under
 the symmetry group (and the Hermiticity pair, for Hermitian operators),
-expanding the orbits afterwards. Sampled matrices that are not exactly
-covariant—those of a gauge covariant only to an optimizer tolerance, the
-finite-difference Berry connection, full-mesh Bloch operators—are
-transformed onto every coefficient and projected orbit by orbit instead,
-which keeps the IBZ saving of the band-space rotations. Either way it equals
-[`FBZConstruction`](@ref), and the coefficients are symmetric by
-construction.
+expanding the orbits afterwards. The sampled Wannier-gauge matrices are
+first averaged over the group on the mesh, which is the R-space symmetry
+projection of [`FBZConstruction`](@ref) moved before the Fourier transform:
+the two constructions give the same coefficients.
 """
 struct IBZConstruction <: SymmetricConstruction end
 
 const _IBZ_CONSTRUCTION_BATCH = 256
-
-# covariance residual of the IBZ gauge below which its Hamiltonian is treated
-# as exactly covariant and transformed onto the orbit representatives only
-const _EXACT_COVARIANCE_ATOL = 1.0e-10
 
 """
 Quotient coefficients at the classes `classes` (linear class indices of the
@@ -99,41 +92,69 @@ end
 
 """
 Class-level coefficients `n_wann × n_wann × n_comps × n_classes` of one
-operator. For exactly `covariant` sampled matrices: the transform onto the
-representative classes only, the stabilizer average and the orbit expansion.
-Otherwise, such as for a gauge covariant only to an optimizer tolerance or
-the finite-difference Berry connection, which need not be exactly covariant:
-the transform onto every class and the orbit projection, which equals the
-R-space projector.
-`center_shift`, when given, is subtracted on the diagonal of the class of
-R = 0 before and added back after, which makes the Berry connection a
-homogeneous polar vector (SM Sec. positionSM).
+operator from its exactly covariant sampled matrices, which
+`fill_values!(values, ikfs)` writes: the transform onto the classes of the
+orbit representatives only, the stabilizer average of each representative
+block and the orbit expansion.
 """
-function _orbit_assembled_coefficients(
+function _orbit_constructed_coefficients(
         fill_values!::Function, orbits::_CoefficientOrbits, component_reps, kpoints,
-        n_comps::Integer, ::Type{T}; covariant::Bool, center_shift = nothing,
+        n_comps::Integer, ::Type{T},
     ) where {T <: Complex}
     N = orbits.kgrid
     n_wann = length(orbits.blocks.block)
-    classes = covariant ? unique(last.(orbits.representatives)) : collect(1:n_classes(orbits))
+    classes = unique(last.(orbits.representatives))
     Q = _class_fourier_coefficients(fill_values!, kpoints, classes, N, n_wann, n_comps, T)
-    origin = _class_index(Vec3{Int}(0, 0, 0), N)
     position_of = Dict(ic => k for (k, ic) in enumerate(classes))
-    if !isnothing(center_shift)
-        k = get(position_of, origin, 0)
-        k == 0 || _shift_diagonal!(view(Q, :, :, :, k), center_shift, -1)
+    representatives = map(orbits.representatives, orbits.stabilizers) do (i, j, ic), stabilizer
+        X = view(Q, orbits.blocks.orbitals[i], orbits.blocks.orbitals[j], :, position_of[ic])
+        _stabilizer_average(X, orbits, component_reps, (i, j, ic), stabilizer)
     end
-    representatives = if covariant
-        map(orbits.representatives, orbits.stabilizers) do (i, j, ic), stabilizer
-            X = view(Q, orbits.blocks.orbitals[i], orbits.blocks.orbitals[j], :, position_of[ic])
-            _stabilizer_average(X, orbits, component_reps, (i, j, ic), stabilizer)
+    return _expand_orbits(representatives, orbits, component_reps)
+end
+
+"""
+Group average on the mesh of the sampled Wannier-gauge matrices `O`,
+`n_wann × n_wann × n_comps × n_kpts` at the full-mesh `kpoints` of the kgrid
+`N` (SM Eq. (Osym) at the input momenta):
+``O(gk) ← |G|^{-1} Σ_g Γ(g) ⊗ 𝒦_g[𝓛_g(k)† O(k) 𝓛_g(k)]``, followed by the
+Hermitian part for a `hermitian` operator. `Γ` = `component_reps`, which
+carry the time-reversal parity. The Fourier transform of the result equals
+the R-space symmetry projection of the transform of `O`.
+"""
+function _mesh_group_average(
+        O::AbstractArray{<:Complex, 4}, symmetry::WannierSymmetry, component_reps,
+        kpoints::AbstractVector, N; hermitian::Bool,
+    )
+    symops = symmetry.symops
+    actions = _mesh_actions(N, symops)
+    key(n) = Tuple(mod.(n, N))
+    index = Dict(key(round.(Int, k .* N)) => ik for (ik, k) in enumerate(kpoints))
+    Y = zero(O)
+    weight = inv(length(symops))
+    for (ik, k) in enumerate(kpoints)
+        n = round.(Int, k .* N)
+        for (ig, op) in enumerate(symops)
+            jk = index[key(actions[ig] * n)]
+            L = droptol!(sparse(_expansion_matrix(symmetry, ig, k)), 1.0e-12)
+            Γ = component_reps[ig]
+            for α in axes(O, 3)
+                M = L' * view(O, :, :, α, ik) * L
+                op.time_reversal && (M = conj.(M))
+                for β in axes(O, 3)
+                    iszero(Γ[β, α]) && continue
+                    view(Y, :, :, β, jk) .+= (weight * Γ[β, α]) .* M
+                end
+            end
         end
-    else
-        _projected_representative_coefficients(Q, orbits, component_reps)
     end
-    C = _expand_orbits(representatives, orbits, component_reps)
-    isnothing(center_shift) || _shift_diagonal!(view(C, :, :, :, origin), center_shift, 1)
-    return C
+    if hermitian
+        for ik in axes(Y, 4), α in axes(Y, 3)
+            Yα = view(Y, :, :, α, ik)
+            Yα .= (Yα .+ Yα') ./ 2
+        end
+    end
+    return Y
 end
 
 function _shift_diagonal!(X::AbstractArray{<:Complex, 3}, shift::AbstractVector, sign::Integer)
@@ -241,12 +262,12 @@ _ibz_operator_values(name::Symbol, operator, sm, U_ibz, ws) = _unsupported_ibz_o
 function _ibz_operator_values(name::Symbol, operator::BlochOperator, sm, U_ibz, ws)
     _supports_homogeneous_symmetry_closure(operator.law) || _unsupported_ibz_operator(name, operator)
     fill_values! = (values, ikfs) -> _fill_bloch_operator!(values, operator, U_ibz, sm.constraint, ikfs)
-    return (; fill_values!, law = operator.law, n_comps = n_components(operator.law), covariant = false, center_shift = false)
+    return (; fill_values!, law = operator.law, n_comps = n_components(operator.law), center_shift = false)
 end
 
 function _ibz_operator_values(::Symbol, connection::BerryConnection, sm, U_ibz, ws)
     fill_values! = (values, ikfs) -> _fill_berry_connection!(values, ws.Mt, sm.constraint, connection, ikfs)
-    return (; fill_values!, law = PolarVector(time_reversal = Even()), n_comps = 3, covariant = false, center_shift = true)
+    return (; fill_values!, law = PolarVector(time_reversal = Even()), n_comps = 3, center_shift = true)
 end
 
 function _ibz_factorized_tightbinding_model(
@@ -273,7 +294,6 @@ function _ibz_factorized_tightbinding_model(
     cartesian_centers = [lattice * c for c in symmetry.centers]
 
     T = eltype(U_ibz)
-    exact = covariance_residual(U_ibz, sc) < _EXACT_COVARIANCE_ATOL
     Ht = similar(U_ibz, size(U_ibz, 2), size(U_ibz, 2), size(U_ibz, 3))
     for iki in axes(U_ibz, 3)
         U = view(U_ibz, :, :, iki)
@@ -281,7 +301,7 @@ function _ibz_factorized_tightbinding_model(
     end
     hamiltonian = (;
         fill_values! = (values, ikfs) -> _fill_hamiltonian!(values, Ht, sc, ikfs),
-        law = Scalar(time_reversal = Even()), n_comps = 1, covariant = exact, center_shift = false,
+        law = Scalar(time_reversal = Even()), n_comps = 1, center_shift = false,
     )
     operator_recipes = map(name -> _ibz_operator_values(name, operators[name], sm, U_ibz, ws), keys(operators))
     recipes = merge((; hamiltonian), NamedTuple{keys(operators)}(operator_recipes))
@@ -301,10 +321,21 @@ function _ibz_factorized_tightbinding_model(
     selected_coefficients = map(values(recipes), values(descriptions)) do recipe, description
         orbits = orbits_of[description.hermitian]
         component_reps = _component_reps(recipe.law, symmetry, lattice)
-        C = _orbit_assembled_coefficients(
-            recipe.fill_values!, orbits, component_reps, kpoints_fbz, recipe.n_comps, T;
-            recipe.covariant, center_shift = recipe.center_shift ? cartesian_centers : nothing,
+        # the sampled matrices on the full mesh, made exactly covariant. The
+        # Berry connection stays centered through the average, the transform
+        # and the orbit expansion, which all use its homogeneous polar-vector
+        # law: the centers are a constant diagonal at every kpoint, its R = 0
+        # term, and are restored on the class of R = 0 at the end
+        O = Array{T}(undef, n_wannier(symmetry), n_wannier(symmetry), recipe.n_comps, length(kpoints_fbz))
+        recipe.fill_values!(O, eachindex(kpoints_fbz))
+        recipe.center_shift && foreach(ik -> _shift_diagonal!(view(O, :, :, :, ik), cartesian_centers, -1), axes(O, 4))
+        O = _mesh_group_average(O, symmetry, component_reps, kpoints_fbz, N; description.hermitian)
+        C = _orbit_constructed_coefficients(
+            (values, ikfs) -> (values .= view(O, :, :, :, ikfs)), orbits, component_reps,
+            kpoints_fbz, recipe.n_comps, T,
         )
+        origin = _class_index(Vec3{Int}(0, 0, 0), N)
+        recipe.center_shift && _shift_diagonal!(view(C, :, :, :, origin), cartesian_centers, 1)
         quotient = reshape(
             C[:, :, :, quotient_classes],
             size(C, 1), size(C, 2), component_size(description.law)..., length(quotient_classes),

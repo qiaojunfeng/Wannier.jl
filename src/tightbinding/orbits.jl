@@ -339,29 +339,6 @@ function _stabilizer_average(X::AbstractArray{<:Complex, 3}, orbits::_Coefficien
 end
 
 """
-The coefficient block of each orbit representative of the group average of
-the class-level coefficients `C`: every member mapped back to the
-representative by the inverse of its element, averaged over the orbit and
-then over the stabilizer, which is the projector of `_orbit_average` at one
-block conjugation per member. For data that are not exactly covariant it
-replaces `_representative_coefficients`, which keeps only the
-representative's own value.
-"""
-function _projected_representative_coefficients(C::AbstractArray{<:Complex, 4}, orbits::_CoefficientOrbits, component_reps)
-    return map(eachindex(orbits.representatives)) do k
-        representative = orbits.representatives[k]
-        i, j, _ = representative
-        X = zeros(eltype(C), length(orbits.blocks.orbitals[i]), length(orbits.blocks.orbitals[j]), size(C, 3))
-        weight = inv(length(orbits.members[k]))
-        for (member, (ig, adjoint)) in zip(orbits.members[k], orbits.elements[k])
-            inverse = (orbits.actions[ig].inverse, adjoint)
-            _transform_block!(X, _block_view(C, orbits.blocks, member), orbits, component_reps, inverse, member[1], member[2], weight)
-        end
-        _stabilizer_average(X, orbits, component_reps, representative, orbits.stabilizers[k])
-    end
-end
-
-"""
 Class-level coefficients `n_wann × n_wann × n_comps × n_classes` from the
 blocks `representatives` of the orbit representatives, each copied to its
 orbit by the element recorded for every member.

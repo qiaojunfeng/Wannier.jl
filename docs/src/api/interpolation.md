@@ -177,17 +177,24 @@ covariance_residual(::TightBindingModel, ::WannierSymmetry)
 
 The gauge of a [`SymmetricModel`](@ref) lives on the IBZ, and
 `TightBindingModel(sm, U_ibz)` builds the symmetric model from it directly.
-By default ([`IBZConstruction`](@ref)) the band-space rotations run
-only at the IBZ kpoints, the full mesh is reached through Wannier-space star
-conjugations, and the Fourier transform targets one representative per
-symmetry orbit of the coefficients, which are expanded afterwards. Where the
-sampled matrices are not exactly covariant—a gauge covariant only to an
-optimizer tolerance, the finite-difference Berry connection—the transform
-covers every coefficient and is projected orbit by orbit, which reproduces
-the closure of `symmetrize`. [`FBZConstruction`](@ref) is the reference:
-it expands the gauge to the full mesh and closes the operators as
-`TightBindingModel(model; symmetry)` does, and it is the route for
-operators the IBZ construction does not support.
+By default ([`IBZConstruction`](@ref)) the band-space rotations run only at
+the IBZ kpoints and the full mesh is reached through Wannier-space star
+conjugations. The sampled Wannier-gauge matrices are then averaged over the
+group on the mesh—the R-space symmetry projection of `symmetrize`, moved
+before the Fourier transform, with which it commutes—and the transform
+targets one representative per symmetry orbit of the coefficients, which are
+expanded afterwards. [`FBZConstruction`](@ref) is the reference: it expands
+the gauge to the full mesh and closes the operators as
+`TightBindingModel(model; symmetry)` does, and it is the route for operators
+the IBZ construction does not support. Both give the same coefficients.
+
+The operators are symmetrized, but the gauge is checked: a gauge whose
+covariance residual under the constraint exceeds `atol` (default `1e-6`)
+throws an `ArgumentError`, since it was either not optimized under this
+constraint or meets representation matrices that disagree with it. The
+finite-difference Berry connection, by contrast, is covariant only to the
+accuracy of its stencil even for an exactly covariant gauge, and its
+symmetrization is part of the construction.
 
 ```julia
 tb = TightBindingModel(sm, U_ibz; operators = (; berry_connection = BerryConnection()))

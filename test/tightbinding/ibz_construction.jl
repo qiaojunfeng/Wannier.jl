@@ -18,14 +18,21 @@
         end
         @test maximum(values(covariance_residual(factorized, factorized.symmetry))) < 1.0e-10
     end
-    # a gauge covariant only to an optimizer tolerance takes the projected
-    # path, which reproduces the reference projection, not just its order
+    # a gauge covariant to within atol: the mesh group average reproduces the
+    # reference projection exactly, not just to the order of the residual
     U_ibz = Wannier._initial_U_ibz(sm)
-    perturbed = Wannier.lowdin_orthonormalize(U_ibz .+ 1.0e-7 .* randn(Xoshiro(5), ComplexF64, size(U_ibz)))
-    @test 1.0e-9 < covariance_residual(perturbed, sm.constraint) < 1.0e-5
+    perturbed = Wannier.lowdin_orthonormalize(U_ibz .+ 1.0e-8 .* randn(Xoshiro(5), ComplexF64, size(U_ibz)))
+    @test 1.0e-10 < covariance_residual(perturbed, sm.constraint) < 1.0e-6
     reference = TightBindingModel(sm, perturbed; centers = :target, construction = FBZConstruction())
     factorized = TightBindingModel(sm, perturbed; centers = :target)
     @test factorized.operators.hamiltonian.coefficients ≈ reference.operators.hamiltonian.coefficients atol = 1.0e-12
+    # a gauge that is not covariant under the constraint is rejected by both
+    # constructions instead of being symmetrized away
+    broken = Wannier.lowdin_orthonormalize(U_ibz .+ 1.0e-3 .* randn(Xoshiro(6), ComplexF64, size(U_ibz)))
+    for construction in (IBZConstruction(), FBZConstruction())
+        @test_throws ArgumentError TightBindingModel(sm, broken; construction)
+    end
+    @test TightBindingModel(sm, broken; atol = 1.0e-1) isa TightBindingModel
 
     @test_throws ArgumentError TightBindingModel(sm; operators = (; hamiltonian = BerryConnection()))
     @test_throws ArgumentError TightBindingModel(sm; centers = :nowhere)
