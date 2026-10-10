@@ -12,9 +12,11 @@ export RSpaceStorage, FullRspace, IrreducibleRspace
 # homogeneous polar-vector form (SM Sec. positionSM), and the centers are
 # restored on the R = 0 diagonal whenever it is expanded.
 #
-# Bridge: `member[i, j, iR] = (k, ig, adjoint)`: the orbit `k` of the triple
-# and the element of G × {1, †} that maps the orbit's representative to it;
-# `k = 0` for a triple outside the support, whose block is zero.
+# Bridge: `orbit[i, j, iR] = k` and `element[i, j, iR] = ±ig`: the orbit of the
+# triple and the element of G × {1, †} that maps the orbit's representative
+# to it, negative for the adjoint; `k = 0` for a zero block. The stored orbits
+# keep only their representatives, so the bookkeeping is these two compact
+# tables, a few bytes per triple.
 
 """
 How the R-space coefficients of a symmetric [`TightBindingModel`](@ref) are
@@ -74,9 +76,12 @@ struct IrreducibleCoefficients{T <: Complex, N, O <: _CoefficientOrbits, G} <: A
     `s_i × s_j × n_comps`"""
     representatives::Vector{Array{T, 3}}
 
-    """`(orbit, ig, adjoint)` of every triple `(i, j, iR)`, `adjoint` as 0 or 1;
-    orbit 0 for a zero block outside the support"""
-    member::Array{NTuple{3, Int}, 3}
+    """orbit of every triple `(i, j, iR)`, 0 for a zero block"""
+    orbit::Array{Int32, 3}
+
+    """element mapping the orbit's representative to every triple, `ig` or
+    `-ig` for the adjoint"""
+    element::Array{Int16, 3}
 
     """Cartesian Wannier centers restored on the R = 0 diagonal (the Berry
     connection), or `nothing`"""
@@ -98,12 +103,12 @@ n_components(A::IrreducibleCoefficients) = prod(A.dims[3:(end - 1)]; init = 1)
 
 """Block `(i, j)` at the R-vector `iR`, `s_i × s_j × n_comps`, centers not restored."""
 function _member_block(A::IrreducibleCoefficients{T}, i::Integer, j::Integer, iR::Integer) where {T}
-    k, ig, adjoint = A.member[i, j, iR]
+    k, e = A.orbit[i, j, iR], A.element[i, j, iR]
     Y = zeros(T, length(A.orbits.blocks.orbitals[i]), length(A.orbits.blocks.orbitals[j]), n_components(A))
     k == 0 && return Y
     oi, oj, _ = A.orbits.representatives[k]
     X = A.representatives[k]
-    return _transform_block!(Y, X, A.orbits, A.component_reps, (ig, adjoint == 1), oi, oj)
+    return _transform_block!(Y, X, A.orbits, A.component_reps, (Int(abs(e)), e < 0), oi, oj)
 end
 
 function Base.getindex(A::IrreducibleCoefficients{T, N}, I::Vararg{Int, N}) where {T, N}
@@ -123,11 +128,11 @@ function _expand_chunk!(buffer::AbstractArray{<:Complex, 4}, A::IrreducibleCoeff
     blocks = A.orbits.blocks
     fill!(buffer, 0)
     for (b, iR) in enumerate(iRs), j in 1:n_blocks(blocks), i in 1:n_blocks(blocks)
-        k, ig, adjoint = A.member[i, j, iR]
+        k, e = A.orbit[i, j, iR], A.element[i, j, iR]
         Y = view(buffer, blocks.orbitals[i], blocks.orbitals[j], :, b)
         if k != 0
             oi, oj, _ = A.orbits.representatives[k]
-            _transform_block!(Y, A.representatives[k], A.orbits, A.component_reps, (ig, adjoint == 1), oi, oj)
+            _transform_block!(Y, A.representatives[k], A.orbits, A.component_reps, (Int(abs(e)), e < 0), oi, oj)
         end
         if !isnothing(A.center_shift) && iR == A.origin && i == j
             for (p, m) in enumerate(blocks.orbitals[i]), c in axes(Y, 3)
@@ -166,15 +171,7 @@ function IrreducibleCoefficients(
     orbits = _coefficient_orbits(symmetry, vectors; hermitian, support)
     component_reps = _component_reps(law, symmetry, lattice)
     representatives = _representative_coefficients(packed, orbits, component_reps)
-    n_blks = n_blocks(orbits.blocks)
-    member = fill((0, 0, 0), n_blks, n_blks, n_Rvecs)
-    for k in eachindex(orbits.members), (triple, (ig, adjoint)) in zip(orbits.members[k], orbits.elements[k])
-        member[triple...] = (k, ig, Int(adjoint))
-    end
-    shift = isnothing(center_shift) ? nothing : Vector{Vec3{Float64}}(center_shift)
-    A = IrreducibleCoefficients{T, ndims(C), typeof(orbits), typeof(component_reps)}(
-        orbits, component_reps, representatives, member, shift, origin, size(C), chunk_size,
-    )
+    A = _irreducible_coefficients(orbits, component_reps, representatives, center_shift, size(C), chunk_size)
     # the representatives must reproduce every coefficient: they do exactly
     # when the operator is symmetric on its realization
     buffer = Array{T}(undef, n_wann, n_wann, n_comps, min(chunk_size, n_Rvecs))
@@ -336,3 +333,174 @@ function _evaluate_wannier_operator_gradient!(
     end
     return destination
 end
+
+"""
+`IrreducibleCoefficients` from orbits over the R-vectors of a realization and
+the blocks of their representatives, with the member table of the orbits.
+"""
+function _irreducible_coefficients(
+        orbits::_CoefficientOrbits{_LatticeSpace}, component_reps, representatives::Vector{Array{T, 3}},
+        center_shift, dims::Tuple, chunk_size::Integer,
+    ) where {T <: Complex}
+    n_blks, n_Rvecs = n_blocks(orbits.blocks), n_vectors(orbits.space)
+    length(orbits.actions) <= typemax(Int16) && length(orbits.members) <= typemax(Int32) ||
+        throw(ArgumentError("too many orbits or operations for the compact member tables"))
+    orbit = zeros(Int32, n_blks, n_blks, n_Rvecs)
+    element = zeros(Int16, n_blks, n_blks, n_Rvecs)
+    for k in eachindex(orbits.members), (triple, (ig, adjoint)) in zip(orbits.members[k], orbits.elements[k])
+        orbit[triple...] = k
+        element[triple...] = adjoint ? -ig : ig
+    end
+    # the member lists are in the tables now; keep the representatives only
+    n_orbs = length(orbits.representatives)
+    empty_lists(T) = fill(T[], n_orbs)   # one shared, never mutated, empty list
+    orbits = _CoefficientOrbits(
+        orbits.space, orbits.blocks, orbits.actions, orbits.hermitian, orbits.representatives,
+        empty_lists(NTuple{3, Int}), empty_lists(Tuple{Int, Bool}), empty_lists(Tuple{Int, Bool}),
+    )
+    origin = get(orbits.space.index, Vec3{Int}(0, 0, 0), 0)
+    shift = isnothing(center_shift) ? nothing : Vector{Vec3{Float64}}(center_shift)
+    isnothing(shift) || origin != 0 || throw(ArgumentError("the R-vectors do not contain R = 0"))
+    return IrreducibleCoefficients{T, length(dims), typeof(orbits), typeof(component_reps)}(
+        orbits, component_reps, representatives, orbit, element, shift, origin, dims, chunk_size,
+    )
+end
+
+"""
+The common fractional center of the orbitals of each block, or `nothing` when
+a block holds orbitals with different centers: a minimum-distance selection
+per block pair needs one center difference per pair.
+"""
+function _block_centers(symmetry::WannierSymmetry, blocks::_OrbitalBlocks; atol::Real = 1.0e-10)
+    centers = Vec3{Float64}[]
+    for orbitals in blocks.orbitals
+        c = symmetry.centers[first(orbitals)]
+        all(o -> maximum(abs, symmetry.centers[o] - c) <= atol, orbitals) || return nothing
+        push!(centers, c)
+    end
+    return centers
+end
+
+"""
+Orbits of the realization triples `(i, j, R)` of a minimum-distance selection,
+built from the class orbits without the selection of every pair (SM Sec.
+interp_symmetry_map, "A memory-saving variant"). Each class representative
+`(i, j, c)` seeds the realization triples `(i, j, c + T)` of its tied nearest
+supercell translations `T`, with weight `1/|T|`; the group action then grows
+their orbits, which by the covariance of the selection (SM Eq.
+MDRS_covariance) cover the replicas of every class triple. Returns the orbits
+over the sorted R-vectors they reach, and for each realization orbit the
+class orbit it comes from and its weight. The total number of realization
+triples is checked against the replicas of all class triples.
+"""
+function _realization_orbits(
+        class_orbits::_CoefficientOrbits{_ClassSpace}, block_centers::AbstractVector,
+        lattice::AbstractMatrix, scheme::MinimumDistance,
+    )
+    N = class_orbits.space.kgrid
+    actions, blocks = class_orbits.actions, class_orbits.blocks
+    n_blks = n_blocks(blocks)
+    supercell = Mat3{Float64}(lattice * Diagonal(N))
+    supercell_inverse = inv(supercell)
+    replicas(i, j, c) = _nearest_supercell_translations(
+        lattice * (c + block_centers[j] - block_centers[i]), supercell, supercell_inverse, N;
+        atol = scheme.atol, max_radius = scheme.max_cell + 1,
+    )
+    elements = [(ig, adjoint) for adjoint in (class_orbits.hermitian ? (false, true) : (false,)) for ig in eachindex(actions)]
+    function act(element, (i, j, R))
+        ig, adjoint = element
+        a = actions[ig]
+        v = Vec3{Int}(a.W * R + a.translation[j] - a.translation[i])
+        gi, gj = a.image[i], a.image[j]
+        return adjoint ? (gj, gi, -v) : (gi, gj, v)
+    end
+    visited = Set{Tuple{Int, Int, Vec3{Int}}}()
+    representatives = Tuple{Int, Int, Vec3{Int}}[]
+    members = Vector{Tuple{Int, Int, Vec3{Int}}}[]
+    member_elements = Vector{Tuple{Int, Bool}}[]
+    stabilizers = Vector{Tuple{Int, Bool}}[]
+    source, weight = Int[], Float64[]
+    for (k, (i, j, ic)) in enumerate(class_orbits.representatives)
+        c = _class_vector(ic, N)
+        Ts = replicas(i, j, c)
+        for T in Ts
+            seed = (i, j, Vec3{Int}(c + T))
+            seed in visited && continue
+            orbit, orbit_elements, stabilizer = Tuple{Int, Int, Vec3{Int}}[], Tuple{Int, Bool}[], Tuple{Int, Bool}[]
+            for element in elements
+                member = act(element, seed)
+                member == seed && push!(stabilizer, element)
+                member in visited && continue
+                push!(visited, member)
+                push!(orbit, member)
+                push!(orbit_elements, element)
+            end
+            p = findfirst(==(seed), orbit)
+            orbit[1], orbit[p] = orbit[p], orbit[1]
+            orbit_elements[1], orbit_elements[p] = orbit_elements[p], orbit_elements[1]
+            push!(representatives, seed)
+            push!(members, orbit)
+            push!(member_elements, orbit_elements)
+            push!(stabilizers, stabilizer)
+            push!(source, k)
+            push!(weight, inv(length(Ts)))
+        end
+    end
+    # every class triple must be covered by exactly its own replicas
+    expected = sum(length(replicas(i, j, _class_vector(ic, N))) for ic in 1:n_vectors(class_orbits.space), j in 1:n_blks, i in 1:n_blks)
+    length(visited) == expected || throw(
+        ArgumentError(
+            "the minimum-distance replicas are not closed under the symmetry operations " *
+                "($(length(visited)) triples reached, $expected expected); the centers must be symmetric",
+        ),
+    )
+    space = _LatticeSpace(sort!(unique!([R for (_, _, R) in visited]); by = Tuple))
+    to_index((i, j, R)) = (i, j, space.index[R])
+    orbits = _CoefficientOrbits(
+        space, blocks, actions, class_orbits.hermitian, map(to_index, representatives),
+        [map(to_index, orbit) for orbit in members], member_elements, stabilizers,
+    )
+    return (; orbits, source, weight)
+end
+
+"""
+The `TightBindingModel` of the IBZ construction in irreducible storage, built
+from the class representatives `items = (representatives, recipe,
+description, component_reps)` of every operator through `_realization_orbits`,
+without forming the class-level, selected or dense coefficients.
+"""
+function _direct_irreducible_tightbinding_model(
+        crystal, symmetry::WannierSymmetry, orbits_of, items, descriptions::NamedTuple,
+        lattice::AbstractMatrix, cartesian_centers, scheme::MinimumDistance, storage::IrreducibleRspace,
+    )
+    blocks = first(values(orbits_of)).blocks
+    block_centers = _block_centers(symmetry, blocks)
+    realization_of = Dict(h => _realization_orbits(orbits_of[h], block_centers, lattice, scheme) for h in keys(orbits_of))
+    vectors = first(values(realization_of)).orbits.space.vectors
+    all(r -> r.orbits.space.vectors == vectors, values(realization_of)) ||
+        error("the realizations of the Hermitian and non-Hermitian orbits differ")
+    domain = RSpaceDomain(lattice, vectors)
+    domain.vectors == vectors || error("the realization R-vectors are not in canonical order")
+    n_wann = n_wannier(symmetry)
+    operators = map(items) do (representatives, recipe, description, component_reps)
+        realization = realization_of[description.hermitian]
+        blocks_real = [representatives[k] .* w for (k, w) in zip(realization.source, realization.weight)]
+        # orbits of blocks that are zero by symmetry store nothing, as for
+        # the compressed dense model
+        floor = 1.0e-12 * maximum(X -> maximum(abs, X; init = 0.0), blocks_real; init = 0.0)
+        keep = [maximum(abs, X; init = 0.0) > floor for X in blocks_real]
+        dims = (n_wann, n_wann, component_size(description.law)..., length(vectors))
+        center_shift = recipe.center_shift ? cartesian_centers : nothing
+        A = _irreducible_coefficients(
+            _orbit_subset(realization.orbits, keep), component_reps, blocks_real[keep], center_shift, dims, storage.chunk_size,
+        )
+        WannierOperator(A, description.law, description.hermitian, Val(:validated))
+    end
+    return TightBindingModel(crystal, symmetry.centers, domain, NamedTuple{keys(descriptions)}(operators), symmetry)
+end
+
+"""The orbits of `orbits` flagged in `keep`; the triples of the others are zero blocks."""
+_orbit_subset(orbits::_CoefficientOrbits, keep::AbstractVector{Bool}) = _CoefficientOrbits(
+    orbits.space, orbits.blocks, orbits.actions, orbits.hermitian, orbits.representatives[keep],
+    orbits.members[keep], orbits.elements[keep], orbits.stabilizers[keep],
+)

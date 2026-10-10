@@ -321,10 +321,8 @@ function TightBindingModel(
                 "matrices (`read_w90_ibz` cleans them by default)",
         ),
     )
-    construction isa IBZConstruction && return _with_storage(
-        _ibz_factorized_tightbinding_model(sm, U_ibz, Rspace_scheme, centers, atol, operators),
-        Rspace_storage,
-    )
+    construction isa IBZConstruction &&
+        return _ibz_factorized_tightbinding_model(sm, U_ibz, Rspace_scheme, centers, atol, operators, Rspace_storage)
     full = Model(sm)
     gauged = Model(full; gauges = reconstruct_gauges(U_ibz, sc))
     symmetry = sc.wannier_symmetry

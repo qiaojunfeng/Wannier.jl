@@ -92,13 +92,12 @@ function _class_fourier_coefficients(
 end
 
 """
-Class-level coefficients `n_wann × n_wann × n_comps × n_classes` of one
-operator from its exactly covariant sampled matrices, which
-`fill_values!(values, ikfs)` writes: the transform onto the classes of the
-orbit representatives only, the stabilizer average of each representative
-block and the orbit expansion.
+The coefficient block of every orbit representative of one operator, from
+its exactly covariant sampled matrices, which `fill_values!(values, ikfs)`
+writes: the transform onto the classes of the orbit representatives only and
+the stabilizer average of each representative block.
 """
-function _orbit_constructed_coefficients(
+function _orbit_representative_blocks(
         fill_values!::Function, orbits::_CoefficientOrbits, component_reps, kpoints,
         n_comps::Integer, ::Type{T},
     ) where {T <: Complex}
@@ -107,11 +106,10 @@ function _orbit_constructed_coefficients(
     classes = unique(last.(orbits.representatives))
     Q = _class_fourier_coefficients(fill_values!, kpoints, classes, N, n_wann, n_comps, T)
     position_of = Dict(ic => k for (k, ic) in enumerate(classes))
-    representatives = map(orbits.representatives, orbits.stabilizers) do (i, j, ic), stabilizer
+    return map(orbits.representatives, orbits.stabilizers) do (i, j, ic), stabilizer
         X = view(Q, orbits.blocks.orbitals[i], orbits.blocks.orbitals[j], :, position_of[ic])
         _stabilizer_average(X, orbits, component_reps, (i, j, ic), stabilizer)
     end
-    return _expand_orbits(representatives, orbits, component_reps)
 end
 
 """
@@ -360,6 +358,7 @@ end
 function _ibz_factorized_tightbinding_model(
         sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3},
         Rspace_scheme::RSpaceScheme, centers::Symbol, atol::Real, operators::NamedTuple,
+        Rspace_storage::RSpaceStorage = FullRspace(),
     )
     sc = sm.constraint
     haskey(operators, :hamiltonian) &&
@@ -403,8 +402,13 @@ function _ibz_factorized_tightbinding_model(
         hermitian => _coefficient_orbits(symmetry, N; hermitian)
             for hermitian in unique(d.hermitian for d in values(descriptions))
     )
-    selection = _Rspace_selection(lattice, N, symmetry.centers, Rspace_scheme)
-    quotient_classes = [_class_index(_reduce_class(R, N), N) for R in _quotient_vectors(selection)]
+    # irreducible storage of a minimum-distance realization whose blocks share
+    # one center each is built from the orbit representatives directly,
+    # without the class-level, selected or dense coefficients
+    direct = Rspace_storage isa IrreducibleRspace && Rspace_scheme isa MinimumDistance &&
+        !isnothing(_block_centers(symmetry, first(values(orbits_of)).blocks))
+    selection = direct ? nothing : _Rspace_selection(lattice, N, symmetry.centers, Rspace_scheme)
+    quotient_classes = direct ? Int[] : [_class_index(_reduce_class(R, N), N) for R in _quotient_vectors(selection)]
     # the class-level Hamiltonian, which restores the centering of the
     # Hamiltonian-position matrices; the Hamiltonian comes first in `recipes`
     hamiltonian_classes = Ref{Any}(nothing)
@@ -421,10 +425,18 @@ function _ibz_factorized_tightbinding_model(
             recipe.fill_values!, symmetry, component_reps, sc, N, recipe.n_comps, T;
             description.hermitian, center_shift = recipe.center_shift ? cartesian_centers : nothing,
         )
-        C = _orbit_constructed_coefficients(
+        representatives = _orbit_representative_blocks(
             (values, ikfs) -> _fill_from_ibz!(values, O_ibz, symmetry, component_reps, sc, ikfs),
             orbits, component_reps, kpoints_fbz, recipe.n_comps, T,
         )
+        if direct
+            # irreducible storage straight from the representatives
+            get(recipe, :restore_hamiltonian, false) && throw(
+                ArgumentError("irreducible R storage does not support the $(_law_label(description.law)) law"),
+            )
+            return (representatives, recipe, description, component_reps)
+        end
+        C = _expand_orbits(representatives, orbits, component_reps)
         origin = _class_index(Vec3{Int}(0, 0, 0), N)
         recipe.center_shift && _shift_diagonal!(view(C, :, :, :, origin), cartesian_centers, 1)
         isnothing(hamiltonian_classes[]) && (hamiltonian_classes[] = C)
@@ -440,11 +452,16 @@ function _ibz_factorized_tightbinding_model(
         )
         _apply_Rspace_selection(selection, quotient)
     end
+    direct && return _direct_irreducible_tightbinding_model(
+        sm.crystal, symmetry, orbits_of, selected_coefficients, descriptions, lattice,
+        cartesian_centers, Rspace_scheme, Rspace_storage,
+    )
     domain, operator_tuple = _pack_wannier_operators(
         lattice, _representative_vectors(selection), descriptions, selected_coefficients,
     )
-    Rspace_scheme isa MinimumDistance &&
-        return TightBindingModel(sm.crystal, symmetry.centers, domain, operator_tuple, symmetry)
+    Rspace_scheme isa MinimumDistance && return _with_storage(
+        TightBindingModel(sm.crystal, symmetry.centers, domain, operator_tuple, symmetry), Rspace_storage,
+    )
     tb = TightBindingModel(sm.crystal, symmetry.centers, domain, operator_tuple, nothing)
-    return symmetrize(tb, symmetry)
+    return _with_storage(symmetrize(tb, symmetry), Rspace_storage)
 end

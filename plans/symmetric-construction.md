@@ -39,10 +39,14 @@ space" (`sec:Rspace_hermiticity`). Implemented on branch `ibz`:
 1. Irreducible R storage is done (`Rspace_storage = IrreducibleRspace(; chunk_size)`,
    `src/tightbinding/irreducible_rspace.jl`): a lazy `IrreducibleCoefficients`
    array in `WannierOperator.coefficients`, chunked expansion in the value and
-   gradient kernels, orbits over the realization's R-vectors seeded by the
-   blocks above roundoff and verified against the dense array. Open: it
-   compresses after construction, so construction still holds the full
-   domain once; building the representatives directly is the follow-up.
+   gradient kernels. With `IBZConstruction` and `MinimumDistance` on blocks
+   that share one center it is built from the class representatives directly
+   (`_realization_orbits`: replicas of each class representative seed the
+   realization orbits, closure checked by a count); otherwise the dense
+   coefficients are compressed. The bookkeeping is two compact tables
+   (Int32 orbit, Int16 signed element) per (block, block, R): live size
+   ZrSiS 10.4 vs 46 MiB dense, Fe 4.6 vs 11.8 MiB. For one-orbital blocks the
+   tables, not the coefficients, set the memory.
 2. Hermiticity halving is done for storage (orbits under G × {1, †}) and
    evaluation (`O(q) = O(0) + A + A†`, `∇O = C + C†`, SM Eq.
    half_lattice_fourier), chosen per interpolation plan when the domain is
