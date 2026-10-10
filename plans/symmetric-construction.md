@@ -1,0 +1,72 @@
+# Symmetric construction of tight-binding models from IBZ data
+
+## Status and spec
+
+The design is the SM subsection "Where symmetry enters the interpolation"
+(`sec:interp_symmetry_map`: Table `tab:interp_symmetry`, paragraphs "The
+fastest route" and "A memory-saving variant") and "Hermiticity pairing in R
+space" (`sec:Rspace_hermiticity`). Implemented on branch `ibz`:
+
+| Commit | Content |
+|---|---|
+| `b37870c9` | `src/tightbinding/orbits.jl`: orbits of `(block, block, supercell class)` triples under `G` or `G × {1, †}`; stabilizer-averaged representatives; expansion |
+| `1ac20b0d` | `src/tightbinding/ibz_construction.jl`: IBZ rotations, Wannier-space star conjugates, transform onto representative classes |
+| `cd583fe5` | names: `SymmetricConstruction`, `FBZConstruction` (reference), `IBZConstruction` (default), keyword `construction`; `FBZEvaluation`, `IBZEvaluation` |
+| `3023a706` | `read_w90_ibz` restores the group law of the cleaned little-group matrices (`_restore_group_law!`, factor system `_littlegroup_product`) |
+| `23fd4490` | mesh group average (SM Eq. Osym at the input momenta) before the representative-only transform; `TightBindingModel(sm, U_ibz)` rejects a gauge whose covariance residual exceeds `atol` (default `1e-6`) |
+
+## Decisions (agreed with the paper author)
+
+- Gauges are checked loudly, operators are always symmetrized; no silent
+  thresholds and no switch for the mesh average. Raw coefficients for
+  diagnostics: `TightBindingModel(Model(sm), reconstruct_gauges(U_ibz, sc))`
+  without a symmetry, with `covariance_residual(tb, symmetry)`.
+- The mesh average equals the R-space projection of `FBZConstruction`
+  because the transform commutes with the group action; tests compare the
+  two to roundoff (Kane–Mele, Si2, including the Berry connection).
+- The finite-difference Berry connection is non-covariant from its stencil,
+  not from the gauge (Si2 raw residual ~0.1); the average symmetrizes it. The
+  centering by the Wannier centers spans the average, the transform and the
+  orbit expansion, and is undone on the class of R = 0.
+- Representation noise: per-matrix cleaning left `d(g) K_g[d(h)] = ω d(gh)`
+  violated by ~1e-4 (top Kramers doublet of ZrSiS at Γ), so Schur gauges sat
+  1e-4 off the projector. `ω = s · e^{-2πiσ k·T}` from `compose_symops`,
+  `σ = -1` for antiunitary products, verified on six data sets. Truncated
+  multiplets are skipped; a block with a defect > 0.01 warns and is left.
+
+## Open items
+
+1. Irreducible R storage, `Rspace_storage = IrreducibleRspace(; chunk_size)`:
+   keep the representatives, expand one R-chunk per q-batch and run the
+   batched product (not a per-q orbit sum). `_evaluate_wannier_operator!` and
+   `_interpolation_batch_size` dispatch on it.
+2. Hermiticity halving in storage and evaluation:
+   `O(q) = O(0) + A + A†`, `∇O = C + C†` over half the lattice (SM Eq.
+   half_lattice_fourier); Hermitian operators only.
+3. Streaming: average only at the IBZ points and stream the star conjugates,
+   so no full-mesh Wannier-space array is stored.
+4. `HamiltonianPosition` in `IBZConstruction` (it comes from the overlaps
+   and eigenvalues, so IBZ data suffice; today it needs `FBZConstruction`).
+   `PositionHamiltonianPosition` and spin need `.uHu`/`.spn` matrices in the
+   gauge of the reconstructed states, which no IBZ file provides: they wait
+   for IBZ exports in pw2wannier90. `TightBindingModel(sm, U_ibz)` rejects
+   `PositionHamiltonianPosition`; a `BlochOperator` must already be in the
+   reconstructed gauge.
+5. Timings of `IBZConstruction` vs `FBZConstruction`; the orbit expansion and
+   the mesh average are plain loops.
+6. SM: the † marks of `tab:interp_symmetry` and the `alg:post` box still
+   describe the full-mesh path; the "optimizer tolerance" passages become
+   "roundoff" for Schur gauges once the archive is regenerated.
+
+## Regeneration in progress
+
+WannierDatasets (`/scratch/git/WannierDatasets`, generators
+`datasets/*/reference/generate.jl` with `REFERENCE_OPTIMIZE=1`; the seven that
+import Crystalline need `--project=Wannier.jl/test`), then tarballs with
+`make_artifacts.jl` (git-tracked files only, so commit first), installed into
+`~/.julia/artifacts/<git-tree-sha1>` and bound in `Artifacts.toml` (not
+uploaded, as in `04c87eda`). Then the paper archive
+(`/scratch/git/mlwf_symmetry_manifold`): re-optimize only the Schur SAWF
+gauges (ZrSiS both meshes, Fe, graphene, TQC), re-analyze everything, keep the
+MLWF baselines and Ge4Ru4 benchmark timings, run `compare`, then
+`paper/values.py` and `sync.sh`.

@@ -266,6 +266,13 @@ unsymmetrized coefficients, build `TightBindingModel(Model(sm), reconstruct_gaug
 without a symmetry and compare it with [`covariance_residual`](@ref
 covariance_residual(::TightBindingModel, ::WannierSymmetry)).
 
+`operators` are built in the band gauge of the reconstructed states
+``\\hat g_0 \\psi_{k_i}`` of [`Model(sm)`](@ref): a [`BlochOperator`](@ref) must
+be given in that gauge on the full mesh, so full-mesh files of a separate DFT
+run (`.spn`, `.uHu`) do not apply. [`PositionHamiltonianPosition`](@ref),
+which needs `.uHu` matrices, is therefore rejected; [`HamiltonianPosition`](@ref)
+comes from the overlaps and eigenvalues and needs [`FBZConstruction`](@ref).
+
 `centers` selects the Wannier centers that define the R-space replica
 selection and the closure mapping. `:gauge` (default) computes them from the
 gauge, so the domain is built around where the WFs actually are, as
@@ -289,6 +296,15 @@ function TightBindingModel(
     size(U_ibz, 3) == n_kpoints(sc) || throw(
         DimensionMismatch("gauge has $(size(U_ibz, 3)) kpoints; expected the $(n_kpoints(sc)) IBZ kpoints")
     )
+    for (name, operator) in pairs(operators)
+        operator isa PositionHamiltonianPosition && throw(
+            ArgumentError(
+                "operator :$name needs uHu matrices on the reconstructed full mesh of the " *
+                    "SymmetricModel, which no IBZ file provides: a full-mesh .uHu belongs to " *
+                    "the band gauge of another DFT run",
+            ),
+        )
+    end
     residual = covariance_residual(U_ibz, sc)
     residual <= atol || throw(
         ArgumentError(

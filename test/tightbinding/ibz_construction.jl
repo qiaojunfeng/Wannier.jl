@@ -35,6 +35,12 @@
     @test TightBindingModel(sm, broken; atol = 1.0e-1) isa TightBindingModel
 
     @test_throws ArgumentError TightBindingModel(sm; operators = (; hamiltonian = BerryConnection()))
+    # uHu matrices exist only on the full mesh of a separate DFT run
+    for construction in (IBZConstruction(), FBZConstruction())
+        @test_throws ArgumentError TightBindingModel(
+            sm; construction, operators = (; position_hamiltonian_position = PositionHamiltonianPosition(nothing)),
+        )
+    end
     @test_throws ArgumentError TightBindingModel(sm; centers = :nowhere)
 end
 
