@@ -157,3 +157,125 @@ function _evaluate_hamiltonian_gradient!(
         derivative_values,
     )
 end
+
+# Hermiticity halving of the Fourier sum (SM Sec. Rspace_hermiticity, Eq.
+# half_lattice_fourier): for a Hermitian operator on a domain closed under
+# R → -R, O(q) = O(0) + A + A† and ∇O = C + C† with A = Σ_{R>0} e^{iq·R} O(R),
+# C = Σ_{R>0} iR e^{iq·R} O(R), so the batched product runs over half the
+# R-vectors. The domain is sorted lexicographically, so the R > 0 half is the
+# contiguous range after R = 0 and negation reverses the order.
+
+"""
+The half of a domain closed under R → -R: the index `origin` of R = 0 and the
+contiguous range `half` of the R-vectors after it, lexicographically positive.
+
+# Fields
+$(FIELDS)
+"""
+struct _HalfLattice
+    """index of R = 0"""
+    origin::Int
+
+    """indices of the R-vectors greater than 0, `origin+1:n_Rvectors`"""
+    half::UnitRange{Int}
+end
+
+function _half_lattice(Rspace::RSpaceDomain)
+    vectors = Rspace.vectors
+    n = length(vectors)
+    isodd(n) || return nothing
+    origin = (n + 1) ÷ 2
+    all(iszero, vectors[origin]) || return nothing
+    all(i -> vectors[i] == -vectors[n + 1 - i], 1:origin) || return nothing
+    return _HalfLattice(origin, (origin + 1):n)
+end
+
+"""
+The `_HalfLattice` on which `operator` can be evaluated by Hermiticity
+halving, or `nothing`: a Hermitian operator whose coefficients obey
+O(-R) = O(R)† to `rtol` on a domain closed under R → -R.
+"""
+function _hermitian_half_lattice(operator::WannierOperator, Rspace::RSpaceDomain; rtol::Real = 1.0e-12)
+    operator.hermitian || return nothing
+    half_lattice = _half_lattice(Rspace)
+    isnothing(half_lattice) && return nothing
+    _obeys_hermiticity_pairing(operator.coefficients, half_lattice, rtol) || return nothing
+    return half_lattice
+end
+
+function _obeys_hermiticity_pairing(C::AbstractArray, half_lattice::_HalfLattice, rtol::Real)
+    n_wann, n_Rvecs = size(C, 1), size(C, ndims(C))
+    packed = reshape(C, n_wann, n_wann, :, n_Rvecs)
+    scale = maximum(abs, packed; init = 0.0)
+    for iR in 1:half_lattice.origin, c in axes(packed, 3)
+        jR = n_Rvecs + 1 - iR
+        for n in 1:n_wann, m in 1:n_wann
+            abs(packed[m, n, c, jR] - conj(packed[n, m, c, iR])) <= rtol * scale || return false
+        end
+    end
+    return true
+end
+
+"""`X .= X + X† + Y`, with `Y` = `nothing` for no constant term, in place on a square matrix."""
+function _add_adjoint!(X::AbstractMatrix, Y)
+    n = size(X, 1)
+    @inbounds for j in 1:n
+        for i in 1:(j - 1)
+            a, b = X[i, j], X[j, i]
+            X[i, j] = a + conj(b) + (isnothing(Y) ? zero(a) : Y[i, j])
+            X[j, i] = b + conj(a) + (isnothing(Y) ? zero(a) : Y[j, i])
+        end
+        a = X[j, j]
+        X[j, j] = a + conj(a) + (isnothing(Y) ? zero(a) : Y[j, j])
+    end
+    return X
+end
+
+_evaluate_wannier_operator!(destination::AbstractArray, operator::WannierOperator, phase::AbstractMatrix, ::Nothing) =
+    _evaluate_wannier_operator!(destination, operator, phase)
+
+function _evaluate_wannier_operator!(
+        destination::AbstractArray, operator::WannierOperator, phase::AbstractMatrix,
+        half_lattice::_HalfLattice,
+    )
+    C = operator.coefficients
+    n_wann, n_Rvecs, n_kpts = size(C, 1), size(C, ndims(C)), size(phase, 2)
+    packed = reshape(C, :, n_Rvecs)
+    packed_destination = reshape(destination, :, n_kpts)
+    mul!(packed_destination, view(packed, :, half_lattice.half), view(phase, half_lattice.half, :))
+    D = reshape(destination, n_wann, n_wann, :, n_kpts)
+    C0 = reshape(view(packed, :, half_lattice.origin), n_wann, n_wann, :)
+    for ik in 1:n_kpts, c in axes(D, 3)
+        _add_adjoint!(view(D, :, :, c, ik), view(C0, :, :, c))
+    end
+    return destination
+end
+
+_evaluate_wannier_operator_gradient!(destination, operator::WannierOperator, Rspace::RSpaceDomain, phase, derivative_phase, derivative_values, ::Nothing) =
+    _evaluate_wannier_operator_gradient!(destination, operator, Rspace, phase, derivative_phase, derivative_values)
+
+function _evaluate_wannier_operator_gradient!(
+        destination::AbstractArray, operator::WannierOperator, Rspace::RSpaceDomain,
+        phase::AbstractMatrix, derivative_phase::AbstractMatrix, derivative_values::AbstractMatrix,
+        half_lattice::_HalfLattice,
+    )
+    C = operator.coefficients
+    n_wann, n_Rvecs, n_kpts = size(C, 1), size(C, ndims(C)), size(phase, 2)
+    value_shape = size(C)[1:(end - 1)]
+    number_values = prod(value_shape)
+    packed = reshape(C, number_values, n_Rvecs)
+    active = view(derivative_values, 1:number_values, :)
+    half = half_lattice.half
+    for α in 1:3
+        for ik in 1:n_kpts, iR in half
+            derivative_phase[iR, ik] = im * Rspace.vectors_cart[iR][α] * phase[iR, ik]
+        end
+        mul!(active, view(packed, :, half), view(derivative_phase, half, :))
+        D = reshape(active, n_wann, n_wann, :, n_kpts)
+        for ik in 1:n_kpts, c in axes(D, 3)
+            _add_adjoint!(view(D, :, :, c, ik), nothing)
+        end
+        copyto!(selectdim(destination, ndims(destination) - 1, α), reshape(active, value_shape..., n_kpts))
+    end
+    return destination
+end

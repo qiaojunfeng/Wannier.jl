@@ -278,3 +278,61 @@ end
 
 _with_storage(tb::TightBindingModel, ::FullRspace) = tb
 _with_storage(tb::TightBindingModel, storage::IrreducibleRspace) = _irreducible_storage(tb, storage)
+
+# Hermiticity halving on irreducible storage: orbits taken under G × {1, †}
+# obey O(-R) = O(R)† by construction, and the chunks run over the R > 0 half.
+_obeys_hermiticity_pairing(A::IrreducibleCoefficients, ::_HalfLattice, ::Real) = A.orbits.hermitian
+
+function _evaluate_wannier_operator!(
+        destination::AbstractArray, operator::WannierOperator{<:IrreducibleCoefficients},
+        phase::AbstractMatrix, half_lattice::_HalfLattice,
+    )
+    A = operator.coefficients
+    n_wann, n_comps, n_kpts = size(A, 1), n_components(A), size(phase, 2)
+    packed_destination = reshape(destination, :, n_kpts)
+    fill!(packed_destination, 0)
+    buffer = Array{eltype(A)}(undef, n_wann, n_wann, n_comps, max(1, min(A.chunk_size, length(half_lattice.half))))
+    for chunk in Iterators.partition(half_lattice.half, A.chunk_size)
+        expanded = _expand_chunk!(view(buffer, :, :, :, 1:length(chunk)), A, chunk)
+        mul!(packed_destination, reshape(expanded, :, length(chunk)), view(phase, chunk, :), true, true)
+    end
+    C0 = _expand_chunk!(view(buffer, :, :, :, 1:1), A, half_lattice.origin:half_lattice.origin)
+    D = reshape(destination, n_wann, n_wann, n_comps, n_kpts)
+    for ik in 1:n_kpts, c in 1:n_comps
+        _add_adjoint!(view(D, :, :, c, ik), view(C0, :, :, c, 1))
+    end
+    return destination
+end
+
+function _evaluate_wannier_operator_gradient!(
+        destination::AbstractArray, operator::WannierOperator{<:IrreducibleCoefficients},
+        Rspace::RSpaceDomain, phase::AbstractMatrix, derivative_phase::AbstractMatrix,
+        derivative_values::AbstractMatrix, half_lattice::_HalfLattice,
+    )
+    A = operator.coefficients
+    n_kpts = size(phase, 2)
+    value_shape = size(A)[1:(end - 1)]
+    number_values = prod(value_shape)
+    n_wann, n_comps = size(A, 1), n_components(A)
+    fill!(destination, 0)
+    packed_destination = reshape(destination, number_values, 3, n_kpts)
+    buffer = Array{eltype(A)}(undef, n_wann, n_wann, n_comps, max(1, min(A.chunk_size, length(half_lattice.half))))
+    active = view(derivative_values, 1:number_values, :)
+    for chunk in Iterators.partition(half_lattice.half, A.chunk_size)
+        expanded = _expand_chunk!(view(buffer, :, :, :, 1:length(chunk)), A, chunk)
+        packed = reshape(expanded, number_values, length(chunk))
+        dphase = view(derivative_phase, 1:length(chunk), :)
+        for α in 1:3
+            for ik in 1:n_kpts, (r, iR) in enumerate(chunk)
+                dphase[r, ik] = im * Rspace.vectors_cart[iR][α] * phase[iR, ik]
+            end
+            mul!(active, packed, dphase)
+            view(packed_destination, :, α, :) .+= active
+        end
+    end
+    D = reshape(destination, n_wann, n_wann, n_comps, 3, n_kpts)
+    for ik in 1:n_kpts, α in 1:3, c in 1:n_comps
+        _add_adjoint!(view(D, :, :, c, α, ik), nothing)
+    end
+    return destination
+end

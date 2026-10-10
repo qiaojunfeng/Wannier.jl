@@ -52,6 +52,10 @@ struct _InterpolationPlan{M, O <: Tuple, P <: Tuple, D <: Tuple}
 
     """maximum number of kpoints interpolated at once"""
     batch_size::Int
+
+    """per evaluated operator, the `_HalfLattice` of its Hermiticity-halved
+    Fourier sum, or `nothing` for the full sum"""
+    half_lattices::Dict{Symbol, Union{Nothing, _HalfLattice}}
 end
 
 """
@@ -171,6 +175,10 @@ function _plan_interpolation(
         operator_names = primitive_operators,
         derivative_operator_names = derivative_operators,
     )
+    half_lattices = Dict{Symbol, Union{Nothing, _HalfLattice}}(
+        name => _hermitian_half_lattice(getproperty(tb.operators, name), tb.Rspace)
+            for name in unique((:hamiltonian, primitive_operators..., derivative_operators...))
+    )
     return _InterpolationPlan(
         tb,
         recipes,
@@ -178,6 +186,7 @@ function _plan_interpolation(
         derivative_operators,
         required_intermediates,
         batch_size,
+        half_lattices,
     )
 end
 
@@ -282,7 +291,7 @@ function _interpolation_intermediates!(
     _fourier_phase_block!(phase, plan.model.Rspace, kpoint_batch)
     hamiltonian = view(workspace.hamiltonian, :, :, 1:n_kpts)
     _evaluate_wannier_operator!(
-        hamiltonian, plan.model.operators.hamiltonian, phase
+        hamiltonian, plan.model.operators.hamiltonian, phase, plan.half_lattices[:hamiltonian]
     )
     primitive_values = map(workspace.primitive_values) do buffer
         _last_axis_view(buffer, 1:n_kpts)
@@ -292,6 +301,7 @@ function _interpolation_intermediates!(
             getproperty(primitive_values, operator_name),
             getproperty(plan.model.operators, operator_name),
             phase,
+            plan.half_lattices[operator_name],
         )
     end
 
@@ -309,6 +319,7 @@ function _interpolation_intermediates!(
                 phase,
                 derivative_phase,
                 derivative_values,
+                plan.half_lattices[operator_name],
             )
         end
     end
