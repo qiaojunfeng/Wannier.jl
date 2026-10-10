@@ -29,7 +29,7 @@ evaluation:
 | Task | Interface |
 |:-----|:----------|
 | Construct from a Wannier model | `TightBindingModel(model; operators, Rspace_scheme, symmetry)` |
-| Construct from a symmetry-constrained model | `TightBindingModel(sm, U_ibz; operators, Rspace_scheme, construction)` |
+| Construct from a symmetry-constrained model | `TightBindingModel(sm, U_ibz; operators, Rspace_scheme, construction, Rspace_storage)` |
 | Construct from Wannier90 R-space data | `read_w90_hr`, `read_w90_tb`, or `read_w90_tb_chk_spn` |
 | Close an existing model under a symmetry | `symmetrize(tb, symmetry)`, `covariance_residual(tb, symmetry)` |
 | Evaluate one or several observables | `interpolate(tb, observable_or_tuple, kpoints)` |
@@ -205,6 +205,19 @@ tb_reference = TightBindingModel(sm, U_ibz; construction = FBZConstruction())
 SymmetricConstruction
 FBZConstruction
 IBZConstruction
+```
+
+A symmetric model can also be stored by one coefficient block per symmetry
+orbit, `Rspace_storage = IrreducibleRspace()`, which saves up to the order of
+the group in memory (twice that for Hermitian operators). Interpolation then
+expands one chunk of R-vectors at a time and runs the same batched product,
+so it costs one expansion per kpoint batch on top of the full-storage
+evaluation; the stored coefficients still read as an ordinary array.
+
+```@docs
+RSpaceStorage
+FullRspace
+IrreducibleRspace
 ```
 
 ### Uniform meshes through the irreducible kpoints
@@ -466,7 +479,7 @@ Pages = ["interpolation/fermi_energy.jl"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages = ["tightbinding/Rspace_scheme.jl", "tightbinding/symmetry_closure.jl", "tightbinding/orbits.jl", "tightbinding/ibz_construction.jl", "interpolation/reconstruction.jl"]
+Pages = ["tightbinding/Rspace_scheme.jl", "tightbinding/symmetry_closure.jl", "tightbinding/orbits.jl", "tightbinding/ibz_construction.jl", "tightbinding/irreducible_rspace.jl", "interpolation/reconstruction.jl"]
 Public = false
 ```
 

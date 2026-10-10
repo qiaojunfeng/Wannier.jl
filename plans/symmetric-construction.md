@@ -36,13 +36,16 @@ space" (`sec:Rspace_hermiticity`). Implemented on branch `ibz`:
 
 ## Open items
 
-1. Irreducible R storage, `Rspace_storage = IrreducibleRspace(; chunk_size)`:
-   keep the representatives, expand one R-chunk per q-batch and run the
-   batched product (not a per-q orbit sum). `_evaluate_wannier_operator!` and
-   `_interpolation_batch_size` dispatch on it.
-2. Hermiticity halving in storage and evaluation:
-   `O(q) = O(0) + A + A†`, `∇O = C + C†` over half the lattice (SM Eq.
-   half_lattice_fourier); Hermitian operators only.
+1. Irreducible R storage is done (`Rspace_storage = IrreducibleRspace(; chunk_size)`,
+   `src/tightbinding/irreducible_rspace.jl`): a lazy `IrreducibleCoefficients`
+   array in `WannierOperator.coefficients`, chunked expansion in the value and
+   gradient kernels, orbits over the realization's R-vectors seeded by the
+   blocks above roundoff and verified against the dense array. Open: it
+   compresses after construction, so construction still holds the full
+   domain once; building the representatives directly is the follow-up.
+2. Hermiticity halving: storage uses it (orbits under G × {1, †}); the
+   evaluation identity `O(q) = O(0) + A + A†`, `∇O = C + C†` over half the
+   lattice (SM Eq. half_lattice_fourier) is not implemented.
 3. Streaming: average only at the IBZ points and stream the star conjugates,
    so no full-mesh Wannier-space array is stored.
 4. `HamiltonianPosition` in `IBZConstruction` (it comes from the overlaps

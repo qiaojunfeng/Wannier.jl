@@ -238,7 +238,8 @@ end
 """
     TightBindingModel(sm::SymmetricModel, U_ibz = project_covariant(sm.gauges, sm.constraint);
                       Rspace_scheme = MinimumDistance(), centers = :gauge, atol = 1e-6,
-                      operators = (;), construction = IBZConstruction())
+                      operators = (;), construction = IBZConstruction(),
+                      Rspace_storage = FullRspace())
 
 Tight-binding model of the symmetry-constrained IBZ gauge `U_ibz`, symmetric
 under the constraint's own [`WannierSymmetry`](@ref); no separate symmetry
@@ -266,6 +267,11 @@ unsymmetrized coefficients, build `TightBindingModel(Model(sm), reconstruct_gaug
 without a symmetry and compare it with [`covariance_residual`](@ref
 covariance_residual(::TightBindingModel, ::WannierSymmetry)).
 
+`Rspace_storage` selects how the coefficients are stored: every R-space
+coefficient ([`FullRspace`](@ref), default) or one block per symmetry orbit
+([`IrreducibleRspace`](@ref)), which saves memory at the cost of one
+expansion per kpoint batch during interpolation.
+
 `operators` are built in the band gauge of the reconstructed states
 ``\\hat g_0 \\psi_{k_i}`` of [`Model(sm)`](@ref): a [`BlochOperator`](@ref) must
 be given in that gauge on the full mesh, so full-mesh files of a separate DFT
@@ -291,6 +297,7 @@ function TightBindingModel(
         atol::Real = 1.0e-6,
         operators::NamedTuple = (;),
         construction::SymmetricConstruction = IBZConstruction(),
+        Rspace_storage::RSpaceStorage = FullRspace(),
     )
     sc = sm.constraint
     size(U_ibz, 3) == n_kpoints(sc) || throw(
@@ -314,8 +321,10 @@ function TightBindingModel(
                 "matrices (`read_w90_ibz` cleans them by default)",
         ),
     )
-    construction isa IBZConstruction &&
-        return _ibz_factorized_tightbinding_model(sm, U_ibz, Rspace_scheme, centers, atol, operators)
+    construction isa IBZConstruction && return _with_storage(
+        _ibz_factorized_tightbinding_model(sm, U_ibz, Rspace_scheme, centers, atol, operators),
+        Rspace_storage,
+    )
     full = Model(sm)
     gauged = Model(full; gauges = reconstruct_gauges(U_ibz, sc))
     symmetry = sc.wannier_symmetry
@@ -325,5 +334,5 @@ function TightBindingModel(
     elseif centers !== :target
         throw(ArgumentError("centers must be :gauge or :target, got :$centers"))
     end
-    return TightBindingModel(gauged; Rspace_scheme, symmetry, operators)
+    return _with_storage(TightBindingModel(gauged; Rspace_scheme, symmetry, operators), Rspace_storage)
 end

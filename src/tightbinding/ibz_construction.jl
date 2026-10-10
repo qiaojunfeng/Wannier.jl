@@ -101,7 +101,7 @@ function _orbit_constructed_coefficients(
         fill_values!::Function, orbits::_CoefficientOrbits, component_reps, kpoints,
         n_comps::Integer, ::Type{T},
     ) where {T <: Complex}
-    N = orbits.kgrid
+    N = orbits.space.kgrid
     n_wann = length(orbits.blocks.block)
     classes = unique(last.(orbits.representatives))
     Q = _class_fourier_coefficients(fill_values!, kpoints, classes, N, n_wann, n_comps, T)

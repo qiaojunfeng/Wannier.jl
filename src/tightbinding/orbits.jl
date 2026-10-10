@@ -19,11 +19,16 @@
 #   †: (i, j, c) ↦ (j, i, −c),  X ↦ X†,
 # which commutes with every g, so the orbits are taken under G × {1, †}.
 #
+# The same orbits act on the R-vectors of a realization instead of classes
+# (`_LatticeSpace`), the set the minimum-distance replicas of a covariant
+# gauge keep closed (SM Eq. MDRS_covariance): the irreducible R storage.
+#
 # Bridge: `X` is one coefficient block, `s_i × s_j × n_comps`; an element of
 # G × {1, †} is a pair `(ig, adjoint)`; `Γ` is `component_reps[ig]`. A class
 # is stored by its linear index `ic` into the kgrid, `c = (c₁, c₂, c₃)` with
 # `0 ≤ cₐ < Nₐ` and `ic = 1 + c₁ + N₁(c₂ + N₂c₃)`, the index of the
-# class-level coefficient arrays `n_wann × n_wann × n_comps × n_classes`.
+# class-level coefficient arrays `n_wann × n_wann × n_comps × n_classes`; an
+# R-vector of a `_LatticeSpace` by its position in `vectors`.
 
 """
 Partition of the Wannier functions into blocks: the sets that the orbital
@@ -71,6 +76,53 @@ struct _BlockAction
 end
 
 """
+Index space of the third member of a coefficient triple: the supercell
+classes of a kgrid (`_ClassSpace`) or the R-vectors of a realization
+(`_LatticeSpace`).
+"""
+abstract type _VectorSpace end
+
+"""
+The supercell classes ``\\mathbb Z^3/N\\mathbb Z^3`` of the kgrid `N`.
+
+# Fields
+$(FIELDS)
+"""
+struct _ClassSpace <: _VectorSpace
+    """size of the kgrid whose supercell defines the classes"""
+    kgrid::Vec3{Int}
+end
+
+"""
+A finite set of R-vectors, closed under the orbit map.
+
+# Fields
+$(FIELDS)
+"""
+struct _LatticeSpace <: _VectorSpace
+    """the R-vectors, in integer fractional coordinates"""
+    vectors::Vector{Vec3{Int}}
+
+    """position of each R-vector in `vectors`"""
+    index::Dict{Vec3{Int}, Int}
+end
+
+_LatticeSpace(vectors::AbstractVector) = _LatticeSpace(
+    Vector{Vec3{Int}}(vectors), Dict(Vec3{Int}(R) => i for (i, R) in enumerate(vectors)),
+)
+
+n_vectors(space::_ClassSpace) = prod(space.kgrid)
+n_vectors(space::_LatticeSpace) = length(space.vectors)
+_vector(space::_ClassSpace, i::Integer) = _class_vector(i, space.kgrid)
+_vector(space::_LatticeSpace, i::Integer) = space.vectors[i]
+_vector_index(space::_ClassSpace, v) = _class_index(_reduce_class(v, space.kgrid), space.kgrid)
+function _vector_index(space::_LatticeSpace, v)
+    i = get(space.index, Vec3{Int}(v), 0)
+    i == 0 && throw(ArgumentError("the R-vectors are not closed under the symmetry operations: $(Tuple(v)) is missing"))
+    return i
+end
+
+"""
 Orbits of the coefficient triples `(i, j, c)` of a kgrid under the
 operations of a [`WannierSymmetry`](@ref), and under the Hermiticity pair
 when `hermitian`. Each orbit has one representative triple, the element of
@@ -80,9 +132,10 @@ representative.
 # Fields
 $(FIELDS)
 """
-struct _CoefficientOrbits
-    """size of the kgrid whose supercell defines the classes"""
-    kgrid::Vec3{Int}
+struct _CoefficientOrbits{S <: _VectorSpace}
+    """the index space of the third member of a triple: kgrid classes or
+    R-vectors"""
+    space::S
 
     """the Wannier blocks"""
     blocks::_OrbitalBlocks
@@ -108,7 +161,7 @@ struct _CoefficientOrbits
 end
 
 n_orbits(orbits::_CoefficientOrbits) = length(orbits.representatives)
-n_classes(orbits::_CoefficientOrbits) = prod(orbits.kgrid)
+n_classes(orbits::_CoefficientOrbits) = n_vectors(orbits.space)
 _group_order(orbits::_CoefficientOrbits) =
     length(orbits.actions) * (orbits.hermitian ? 2 : 1)
 
@@ -201,14 +254,14 @@ function _check_kgrid_compatible(actions::AbstractVector{_BlockAction}, N)
 end
 
 """Triple `(g·i, g·j, ·)` reached from `(i, j, ic)` by the element `(ig, adjoint)`."""
-function _act(actions::AbstractVector{_BlockAction}, N, element::Tuple{Int, Bool}, triple::NTuple{3, Int})
+function _act(actions::AbstractVector{_BlockAction}, space::_VectorSpace, element::Tuple{Int, Bool}, triple::NTuple{3, Int})
     ig, adjoint = element
     i, j, ic = triple
     a = actions[ig]
-    v = a.W * _class_vector(ic, N) + a.translation[j] - a.translation[i]
+    v = a.W * _vector(space, ic) + a.translation[j] - a.translation[i]
     gi, gj = a.image[i], a.image[j]
-    adjoint && return (gj, gi, _class_index(_reduce_class(-v, N), N))
-    return (gi, gj, _class_index(_reduce_class(v, N), N))
+    adjoint && return (gj, gi, _vector_index(space, -v))
+    return (gi, gj, _vector_index(space, v))
 end
 
 function _coefficient_orbits(
@@ -220,9 +273,32 @@ function _coefficient_orbits(
     blocks = _orbital_blocks(symmetry; atol)
     actions = _block_actions(symmetry, blocks; atol)
     _check_kgrid_compatible(actions, N)
+    return _coefficient_orbits(_ClassSpace(N), blocks, actions; hermitian)
+end
+
+"""
+Orbits of the triples `(i, j, iR)` over the R-vectors `vectors` of a
+realization. Only the triples in `support(i, j, iR)` seed an orbit, the
+nonzero blocks of a symmetric operator: the realization is the union of the
+replicas of every block pair, and only each pair's own replicas are closed
+under the orbit map. Images of a seed may be any triple of the realization.
+"""
+function _coefficient_orbits(
+        symmetry::WannierSymmetry, vectors::AbstractVector{<:AbstractVector{<:Integer}};
+        hermitian::Bool, support = (i, j, iR) -> true, atol::Real = 1.0e-8,
+    )
+    blocks = _orbital_blocks(symmetry; atol)
+    actions = _block_actions(symmetry, blocks; atol)
+    return _coefficient_orbits(_LatticeSpace(vectors), blocks, actions; hermitian, support)
+end
+
+function _coefficient_orbits(
+        space::_VectorSpace, blocks::_OrbitalBlocks, actions::AbstractVector{_BlockAction};
+        hermitian::Bool, support = (i, j, ic) -> true,
+    )
 
     elements = [(ig, adjoint) for adjoint in (hermitian ? (false, true) : (false,)) for ig in eachindex(actions)]
-    n_blks, n_cls = n_blocks(blocks), prod(N)
+    n_blks, n_cls = n_blocks(blocks), n_vectors(space)
     visited = falses(n_blks, n_blks, n_cls)
     representatives = NTuple{3, Int}[]
     members = Vector{NTuple{3, Int}}[]
@@ -231,13 +307,13 @@ function _coefficient_orbits(
     # classes outermost, so that the representatives gather on the classes
     # of lowest index and share few distinct R-vectors
     for ic in 1:n_cls, j in 1:n_blks, i in 1:n_blks
-        visited[i, j, ic] && continue
+        (visited[i, j, ic] || !support(i, j, ic)) && continue
         representative = (i, j, ic)
         orbit = NTuple{3, Int}[]
         orbit_elements = Tuple{Int, Bool}[]
         stabilizer = Tuple{Int, Bool}[]
         for element in elements
-            member = _act(actions, N, element, representative)
+            member = _act(actions, space, element, representative)
             member == representative && push!(stabilizer, element)
             visited[member...] && continue
             visited[member...] = true
@@ -254,7 +330,7 @@ function _coefficient_orbits(
         push!(member_elements, orbit_elements)
         push!(stabilizers, stabilizer)
     end
-    return _CoefficientOrbits(N, blocks, actions, hermitian, representatives, members, member_elements, stabilizers)
+    return _CoefficientOrbits(space, blocks, actions, hermitian, representatives, members, member_elements, stabilizers)
 end
 
 """
@@ -307,11 +383,10 @@ function _orbit_average(C::AbstractArray{<:Complex, 4}, orbits::_CoefficientOrbi
     weight = inv(_group_order(orbits))
     elements = [(ig, adjoint) for adjoint in (orbits.hermitian ? (false, true) : (false,)) for ig in eachindex(orbits.actions)]
     n_blks = n_blocks(orbits.blocks)
-    N = orbits.kgrid
     for ic in axes(C, 4), j in 1:n_blks, i in 1:n_blks
         source = _block_view(C, orbits.blocks, (i, j, ic))
         for element in elements
-            target = _act(orbits.actions, N, element, (i, j, ic))
+            target = _act(orbits.actions, orbits.space, element, (i, j, ic))
             _transform_block!(_block_view(Y, orbits.blocks, target), source, orbits, component_reps, element, i, j, weight)
         end
     end
