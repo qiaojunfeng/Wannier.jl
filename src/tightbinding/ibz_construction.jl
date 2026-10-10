@@ -13,7 +13,8 @@ export SymmetricConstruction, FBZConstruction, IBZConstruction
 #   2. their group average on the mesh, SM Eq. (Osym) at the input momenta,
 #      which makes them exactly covariant: the R-space symmetrization moved
 #      before the transform, since the transform commutes with the group
-#      action. It acts at roundoff on the Hamiltonian of a covariant gauge and
+#      action. It is kept at the IBZ points, one star of sampled matrices at
+#      a time, and streamed to the transform by star conjugation. It acts at roundoff on the Hamiltonian of a covariant gauge and
 #      removes the stencil error of the finite-difference Berry connection
 #      (SM Sec. positionSM) and the noise of full-mesh Bloch inputs;
 #   3. the quotient coefficients (SM Eq. quotient_coefficient) at the classes
@@ -114,47 +115,85 @@ function _orbit_constructed_coefficients(
 end
 
 """
-Group average on the mesh of the sampled Wannier-gauge matrices `O`,
-`n_wann × n_wann × n_comps × n_kpts` at the full-mesh `kpoints` of the kgrid
-`N` (SM Eq. (Osym) at the input momenta):
-``O(gk) ← |G|^{-1} Σ_g Γ(g) ⊗ 𝒦_g[𝓛_g(k)† O(k) 𝓛_g(k)]``, followed by the
-Hermitian part for a `hermitian` operator. `Γ` = `component_reps`, which
-carry the time-reversal parity. The Fourier transform of the result equals
-the R-space symmetry projection of the transform of `O`.
+Group average on the mesh of the sampled Wannier-gauge matrices (SM Eq.
+(Osym) at the input momenta), kept at the IBZ points only:
+``O(k_i) ← |G|^{-1} Σ_g Γ(g) ⊗ 𝒦_g[𝓛_g(k)† O(k) 𝓛_g(k)]`` over the star
+members `k` with `g k = k_i`, followed by the Hermitian part for a
+`hermitian` operator. `fill_values!(values, ikfs)` writes the sampled
+matrices of the full-mesh kpoints `ikfs`; it is called one star at a time,
+so no full-mesh array is formed. `Γ` = `component_reps`, which carry the
+time-reversal parity. `center_shift`, when given, is subtracted from every
+sampled diagonal first. Returns `n_wann × n_wann × n_comps × n_kpoints_ibz`.
 """
-function _mesh_group_average(
-        O::AbstractArray{<:Complex, 4}, symmetry::WannierSymmetry, component_reps,
-        kpoints::AbstractVector, N; hermitian::Bool,
-    )
+function _ibz_group_average(
+        fill_values!::Function, symmetry::WannierSymmetry, component_reps,
+        sc::SymmetryConstraint, N, n_comps::Integer, ::Type{T};
+        hermitian::Bool, center_shift = nothing,
+    ) where {T <: Complex}
+    (; kpoints_fbz, ibz2fbz, members) = sc.kpoint_stars
     symops = symmetry.symops
     actions = _mesh_actions(N, symops)
     key(n) = Tuple(mod.(n, N))
-    index = Dict(key(round.(Int, k .* N)) => ik for (ik, k) in enumerate(kpoints))
-    Y = zero(O)
+    index = Dict(key(round.(Int, k .* N)) => ik for (ik, k) in enumerate(kpoints_fbz))
+    n_wann = n_wannier(symmetry)
+    O_ibz = zeros(T, n_wann, n_wann, n_comps, length(ibz2fbz))
+    values = Array{T}(undef, n_wann, n_wann, n_comps, maximum(length, members))
     weight = inv(length(symops))
-    for (ik, k) in enumerate(kpoints)
-        n = round.(Int, k .* N)
-        for (ig, op) in enumerate(symops)
-            jk = index[key(actions[ig] * n)]
-            L = droptol!(sparse(_expansion_matrix(symmetry, ig, k)), 1.0e-12)
-            Γ = component_reps[ig]
-            for α in axes(O, 3)
-                M = L' * view(O, :, :, α, ik) * L
-                op.time_reversal && (M = conj.(M))
-                for β in axes(O, 3)
-                    iszero(Γ[β, α]) && continue
-                    view(Y, :, :, β, jk) .+= (weight * Γ[β, α]) .* M
+    for iki in eachindex(ibz2fbz)
+        star = members[iki]
+        sampled = view(values, :, :, :, 1:length(star))
+        fill_values!(sampled, star)
+        isnothing(center_shift) || foreach(s -> _shift_diagonal!(view(sampled, :, :, :, s), center_shift, -1), eachindex(star))
+        target = view(O_ibz, :, :, :, iki)
+        for (s, ikf) in enumerate(star)
+            k = kpoints_fbz[ikf]
+            n = round.(Int, k .* N)
+            for (ig, op) in enumerate(symops)
+                index[key(actions[ig] * n)] == ibz2fbz[iki] || continue
+                L = droptol!(sparse(_expansion_matrix(symmetry, ig, k)), 1.0e-12)
+                Γ = component_reps[ig]
+                for α in 1:n_comps
+                    M = L' * view(sampled, :, :, α, s) * L
+                    op.time_reversal && (M = conj.(M))
+                    for β in 1:n_comps
+                        iszero(Γ[β, α]) || (view(target, :, :, β) .+= (weight * Γ[β, α]) .* M)
+                    end
                 end
             end
         end
-    end
-    if hermitian
-        for ik in axes(Y, 4), α in axes(Y, 3)
-            Yα = view(Y, :, :, α, ik)
-            Yα .= (Yα .+ Yα') ./ 2
+        if hermitian
+            for α in 1:n_comps
+                Oα = view(target, :, :, α)
+                Oα .= (Oα .+ Oα') ./ 2
+            end
         end
     end
-    return Y
+    return O_ibz
+end
+
+"""
+Fill `values[:, :, :, b]` with the covariant matrices of the full-mesh kpoints
+`ikfs` from their IBZ values `O_ibz`: ``O(g_0 k_i) = Γ(g_0) ⊗
+𝒦[𝓛_{g_0}(k_i)† O(k_i) 𝓛_{g_0}(k_i)]`` with the table operation `g_0` of each
+star member.
+"""
+function _fill_from_ibz!(values, O_ibz, symmetry::WannierSymmetry, component_reps, sc::SymmetryConstraint, ikfs)
+    (; kpoints_fbz, ibz2fbz, fbz2ibz) = sc.kpoint_stars
+    fill!(values, 0)
+    for (b, ikf) in enumerate(ikfs)
+        iki, ig = fbz2ibz[ikf]
+        L = droptol!(sparse(_expansion_matrix(symmetry, ig, kpoints_fbz[ibz2fbz[iki]])), 1.0e-12)
+        Γ = component_reps[ig]
+        trev = symmetry.symops[ig].time_reversal
+        for α in axes(O_ibz, 3)
+            M = L' * view(O_ibz, :, :, α, iki) * L
+            trev && (M = conj.(M))
+            for β in axes(values, 3)
+                iszero(Γ[β, α]) || (view(values, :, :, β, b) .+= Γ[β, α] .* M)
+            end
+        end
+    end
+    return values
 end
 
 function _shift_diagonal!(X::AbstractArray{<:Complex, 3}, shift::AbstractVector, sign::Integer)
@@ -169,13 +208,50 @@ The data of the IBZ construction shared by all operators: the IBZ
 Wannier-gauge overlaps `Mt` and the Wannier centers of the gauge, from the
 IBZ-factorized spread kernels.
 """
-function _ibz_factorized_overlaps(sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3})
+function _ibz_factorized_overlaps(sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3}; all_pairs::Bool = false)
     # the masks only shape the localization variables, which are not used here
     masks = size(sm.frozen_states)
     ws = IBZFactorizedWorkspace(falses(masks), sm.constraint, trues(masks))
     ws.U_ibz .= U_ibz
-    _factorized_diagonals!(false, sm.overlaps, sm.constraint, ws)
+    # the gradient pass also forms MU_i = M_i U(ki+bi) at every IBZ pair
+    _factorized_diagonals!(all_pairs, sm.overlaps, sm.constraint, ws)
     return ws
+end
+
+"""
+Fill `values[:, :, α, ib]` with the centered Hamiltonian-position matrices
+``i Σ_b w_b b_α \\widetilde{(EM)}^{(kf,bf)} - H(kf) τ`` at the kpoints `ikfs`,
+where ``\\widetilde{(EM)} = U† E M U`` reconstructs from its IBZ values
+`HMt` like M̃ (E commutes with the little-group matrices) and the column
+centers `τ` make the law a homogeneous polar vector, as in
+`_center_hamiltonian_position`.
+"""
+function _fill_hamiltonian_position!(values, HMt, Ht, centers, sc::SymmetryConstraint, ikfs)
+    (; fbz2ibz, trev) = sc.kpoint_stars
+    (; ibi_of, phase) = sc.neighbor_stars
+    (; Lmat) = sc.kpoint_star_reps
+    (; Rmat) = sc.neighbor_star_reps
+    bvecs, wb = sc.neighbor_stars.kstencil.bvectors, sc.neighbor_stars.kstencil.bweights
+    for (ib, ikf) in enumerate(ikfs)
+        iki = first(fbz2ibz[ikf])
+        L = Lmat[ikf]
+        X = view(values, :, :, :, ib)
+        fill!(X, 0)
+        for ibf in axes(ibi_of, 1)
+            M = L' * view(HMt, :, :, ibi_of[ibf, ikf], iki) * Rmat[ibf, ikf]
+            trev[ikf] && (M = conj.(M))
+            M .*= phase[ibf, ikf]
+            for α in 1:3
+                view(X, :, :, α) .+= (im * wb[ibf] * bvecs[ibf][α]) .* M
+            end
+        end
+        H = L' * view(Ht, :, :, iki) * L
+        trev[ikf] && (H = conj.(H))
+        for α in 1:3, n in axes(H, 2), m in axes(H, 1)
+            X[m, n, α] -= H[m, n] * centers[n][α]
+        end
+    end
+    return values
 end
 
 """Fill `values[:, :, 1, ib]` with H(kf) = 𝒦_f[𝓛† H̃(ki) 𝓛] for the kpoints `ikfs`."""
@@ -265,6 +341,17 @@ function _ibz_operator_values(name::Symbol, operator::BlochOperator, sm, U_ibz, 
     return (; fill_values!, law = operator.law, n_comps = n_components(operator.law), center_shift = false)
 end
 
+function _ibz_operator_values(::Symbol, ::HamiltonianPosition, sm, U_ibz, ws, Ht, centers)
+    HMt = similar(ws.Mt)
+    for iki in axes(U_ibz, 3), ibi in axes(HMt, 3)
+        U = view(U_ibz, :, :, iki)
+        view(HMt, :, :, ibi, iki) .= U' * (Diagonal(view(sm.eigenvalues, :, iki)) * view(ws.MU, :, :, ibi, iki))
+    end
+    fill_values! = (values, ikfs) -> _fill_hamiltonian_position!(values, HMt, Ht, centers, sm.constraint, ikfs)
+    return (; fill_values!, law = PolarVector(time_reversal = Even()), n_comps = 3, center_shift = false, restore_hamiltonian = true)
+end
+_ibz_operator_values(name::Symbol, operator, sm, U_ibz, ws, Ht, centers) = _ibz_operator_values(name, operator, sm, U_ibz, ws)
+
 function _ibz_operator_values(::Symbol, connection::BerryConnection, sm, U_ibz, ws)
     fill_values! = (values, ikfs) -> _fill_berry_connection!(values, ws.Mt, sm.constraint, connection, ikfs)
     return (; fill_values!, law = PolarVector(time_reversal = Even()), n_comps = 3, center_shift = true)
@@ -283,7 +370,7 @@ function _ibz_factorized_tightbinding_model(
     end
 
     lattice = real_lattice(sm)
-    ws = _ibz_factorized_overlaps(sm, U_ibz)
+    ws = _ibz_factorized_overlaps(sm, U_ibz; all_pairs = any(op -> op isa HamiltonianPosition, values(operators)))
     symmetry = sc.wannier_symmetry
     if centers === :gauge
         fractional = [inv(lattice) * r for r in ws.r]
@@ -303,7 +390,7 @@ function _ibz_factorized_tightbinding_model(
         fill_values! = (values, ikfs) -> _fill_hamiltonian!(values, Ht, sc, ikfs),
         law = Scalar(time_reversal = Even()), n_comps = 1, center_shift = false,
     )
-    operator_recipes = map(name -> _ibz_operator_values(name, operators[name], sm, U_ibz, ws), keys(operators))
+    operator_recipes = map(name -> _ibz_operator_values(name, operators[name], sm, U_ibz, ws, Ht, cartesian_centers), keys(operators))
     recipes = merge((; hamiltonian), NamedTuple{keys(operators)}(operator_recipes))
     descriptions = merge(
         (; hamiltonian = (; law = Scalar(time_reversal = Even()), hermitian = true)),
@@ -318,24 +405,35 @@ function _ibz_factorized_tightbinding_model(
     )
     selection = _Rspace_selection(lattice, N, symmetry.centers, Rspace_scheme)
     quotient_classes = [_class_index(_reduce_class(R, N), N) for R in _quotient_vectors(selection)]
+    # the class-level Hamiltonian, which restores the centering of the
+    # Hamiltonian-position matrices; the Hamiltonian comes first in `recipes`
+    hamiltonian_classes = Ref{Any}(nothing)
     selected_coefficients = map(values(recipes), values(descriptions)) do recipe, description
         orbits = orbits_of[description.hermitian]
         component_reps = _component_reps(recipe.law, symmetry, lattice)
-        # the sampled matrices on the full mesh, made exactly covariant. The
-        # Berry connection stays centered through the average, the transform
-        # and the orbit expansion, which all use its homogeneous polar-vector
-        # law: the centers are a constant diagonal at every kpoint, its R = 0
-        # term, and are restored on the class of R = 0 at the end
-        O = Array{T}(undef, n_wannier(symmetry), n_wannier(symmetry), recipe.n_comps, length(kpoints_fbz))
-        recipe.fill_values!(O, eachindex(kpoints_fbz))
-        recipe.center_shift && foreach(ik -> _shift_diagonal!(view(O, :, :, :, ik), cartesian_centers, -1), axes(O, 4))
-        O = _mesh_group_average(O, symmetry, component_reps, kpoints_fbz, N; description.hermitian)
+        # the sampled matrices made exactly covariant, kept at the IBZ points
+        # and streamed to the transform by star conjugation. The Berry
+        # connection stays centered through the average, the transform and
+        # the orbit expansion, which all use its homogeneous polar-vector law:
+        # the centers are a constant diagonal at every kpoint, its R = 0 term,
+        # and are restored on the class of R = 0 at the end
+        O_ibz = _ibz_group_average(
+            recipe.fill_values!, symmetry, component_reps, sc, N, recipe.n_comps, T;
+            description.hermitian, center_shift = recipe.center_shift ? cartesian_centers : nothing,
+        )
         C = _orbit_constructed_coefficients(
-            (values, ikfs) -> (values .= view(O, :, :, :, ikfs)), orbits, component_reps,
-            kpoints_fbz, recipe.n_comps, T,
+            (values, ikfs) -> _fill_from_ibz!(values, O_ibz, symmetry, component_reps, sc, ikfs),
+            orbits, component_reps, kpoints_fbz, recipe.n_comps, T,
         )
         origin = _class_index(Vec3{Int}(0, 0, 0), N)
         recipe.center_shift && _shift_diagonal!(view(C, :, :, :, origin), cartesian_centers, 1)
+        isnothing(hamiltonian_classes[]) && (hamiltonian_classes[] = C)
+        if get(recipe, :restore_hamiltonian, false)
+            CH = hamiltonian_classes[]
+            for ic in axes(C, 4), α in 1:3, n in axes(C, 2), m in axes(C, 1)
+                C[m, n, α, ic] += CH[m, n, 1, ic] * cartesian_centers[n][α]
+            end
+        end
         quotient = reshape(
             C[:, :, :, quotient_classes],
             size(C, 1), size(C, 2), component_size(description.law)..., length(quotient_classes),

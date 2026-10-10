@@ -47,15 +47,14 @@ space" (`sec:Rspace_hermiticity`). Implemented on branch `ibz`:
    evaluation (`O(q) = O(0) + A + A†`, `∇O = C + C†`, SM Eq.
    half_lattice_fourier), chosen per interpolation plan when the domain is
    closed under R → -R and the coefficients obey O(-R) = O(R)† to 1e-12.
-3. Streaming: average only at the IBZ points and stream the star conjugates,
-   so no full-mesh Wannier-space array is stored.
-4. `HamiltonianPosition` in `IBZConstruction` (it comes from the overlaps
-   and eigenvalues, so IBZ data suffice; today it needs `FBZConstruction`).
-   `PositionHamiltonianPosition` and spin need `.uHu`/`.spn` matrices in the
-   gauge of the reconstructed states, which no IBZ file provides: they wait
-   for IBZ exports in pw2wannier90. `TightBindingModel(sm, U_ibz)` rejects
-   `PositionHamiltonianPosition`; a `BlochOperator` must already be in the
-   reconstructed gauge.
+3. Streaming is done: the mesh average is kept at the IBZ points, one star
+   of sampled matrices at a time, and streamed to the transform by star
+   conjugation. The class-level coefficients (output-sized) are still formed;
+   irreducible storage still compresses after construction.
+4. `HamiltonianPosition` is done in `IBZConstruction`: `U† E M U` at the IBZ
+   pairs reconstructs like M̃; it is centered by `H τ` and restored from the
+   symmetrized Hamiltonian, as the closure does. `PositionHamiltonianPosition`
+   and spin wait for IBZ exports in pw2wannier90.
 5. Timings (single-thread BLAS, 2026-10-10): construction with the Berry
    connection, IBZ vs FBZ, ZrSiS 5x5x3 1.5 vs 2.3 s, Fe 8^3 1.3 vs 2.2 s;
    H(q) on 512 q, full vs halved sum, ZrSiS 35 vs 23 ms, Fe 9.5 vs 5.2 ms;

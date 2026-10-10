@@ -35,6 +35,17 @@
     @test TightBindingModel(sm, broken; atol = 1.0e-1) isa TightBindingModel
 
     @test_throws ArgumentError TightBindingModel(sm; operators = (; hamiltonian = BerryConnection()))
+    # the Hamiltonian-position matrices come from the overlaps and eigenvalues
+    # and reconstruct like the overlaps
+    hr = (; hamiltonian_position = HamiltonianPosition())
+    for centers in (:gauge, :target)
+        reference = TightBindingModel(sm; centers, operators = hr, construction = FBZConstruction())
+        factorized = TightBindingModel(sm; centers, operators = hr)
+        @test factorized.Rspace.vectors == reference.Rspace.vectors
+        @test factorized.operators.hamiltonian_position.coefficients ≈
+            reference.operators.hamiltonian_position.coefficients atol = 1.0e-10
+    end
+
     # uHu matrices exist only on the full mesh of a separate DFT run
     for construction in (IBZConstruction(), FBZConstruction())
         @test_throws ArgumentError TightBindingModel(
@@ -77,6 +88,10 @@ end
         O, O_ref = factorized.operators[name].coefficients, reference.operators[name].coefficients
         @test norm(O - O_ref) < 1.0e-7 * norm(O_ref)
     end
+    hr = (; hamiltonian_position = HamiltonianPosition())
+    O = TightBindingModel(sm; centers = :target, operators = hr).operators.hamiltonian_position.coefficients
+    O_ref = TightBindingModel(sm; centers = :target, operators = hr, construction = FBZConstruction()).operators.hamiltonian_position.coefficients
+    @test norm(O - O_ref) < 1.0e-7 * norm(O_ref)
     @test maximum(values(covariance_residual(factorized, factorized.symmetry))) < 1.0e-10
 
     # the gauge centers come from the IBZ-factorized kernels

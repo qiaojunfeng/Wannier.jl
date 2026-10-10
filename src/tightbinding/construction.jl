@@ -277,7 +277,7 @@ expansion per kpoint batch during interpolation.
 be given in that gauge on the full mesh, so full-mesh files of a separate DFT
 run (`.spn`, `.uHu`) do not apply. [`PositionHamiltonianPosition`](@ref),
 which needs `.uHu` matrices, is therefore rejected; [`HamiltonianPosition`](@ref)
-comes from the overlaps and eigenvalues and needs [`FBZConstruction`](@ref).
+comes from the overlaps and eigenvalues, which both constructions provide.
 
 `centers` selects the Wannier centers that define the R-space replica
 selection and the closure mapping. `:gauge` (default) computes them from the
