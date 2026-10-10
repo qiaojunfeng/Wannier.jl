@@ -241,7 +241,7 @@ function _minimum_distance_translations(
         end
     end
 
-    supercell = lattice * Diagonal(grid)
+    supercell = Mat3{Float64}(lattice * Diagonal(grid))
     supercell_inverse = inv(supercell)
     translations_by_difference = Matrix{Vector{Vec3{Int}}}(
         undef, length(differences), number_quotient_vectors
@@ -292,21 +292,27 @@ function _nearest_supercell_translations(
     # box grows while a minimizer touches its boundary. `max_radius` mirrors the
     # search size of the former brute-force candidate cloud.
     guess = Vec3{Int}(-round.(Int, supercell_inverse * displacement))
+    distance(offset) = norm(displacement + supercell * (guess + offset))
     radius = 1
     while true
-        offsets = [
-            Vec3(k1, k2, k3) for k3 in (-radius):radius
-                for k2 in (-radius):radius for k1 in (-radius):radius
-        ]
-        distances = [norm(displacement + supercell * (guess + offset)) for offset in offsets]
-        minimum_distance = minimum(distances)
-        ties = [
-            offsets[index] for index in eachindex(offsets)
-                if distances[index] - minimum_distance < atol
-        ]
-        on_boundary = any(offset -> maximum(abs, offset) == radius, ties)
+        # two passes over the box, without temporaries: the minimum, then the ties
+        minimum_distance = Inf
+        for k3 in (-radius):radius, k2 in (-radius):radius, k1 in (-radius):radius
+            minimum_distance = min(minimum_distance, distance(Vec3{Int}(k1, k2, k3)))
+        end
+        on_boundary = false
+        for k3 in (-radius):radius, k2 in (-radius):radius, k1 in (-radius):radius
+            offset = Vec3{Int}(k1, k2, k3)
+            distance(offset) - minimum_distance < atol || continue
+            on_boundary |= maximum(abs, offset) == radius
+        end
         if !on_boundary || radius >= max_radius
-            return [Vec3{Int}((guess + offset) .* grid) for offset in ties]
+            ties = Vec3{Int}[]
+            for k3 in (-radius):radius, k2 in (-radius):radius, k1 in (-radius):radius
+                offset = Vec3{Int}(k1, k2, k3)
+                distance(offset) - minimum_distance < atol && push!(ties, (guess + offset) .* grid)
+            end
+            return ties
         end
         radius += 1
     end

@@ -345,7 +345,12 @@ function _component_reps(law::OperatorLaw, symmetry::WannierSymmetry, lattice::A
     end
 end
 
-"""Add `T_u X` to `Y` for the element `u = (ig, adjoint)` acting on block pair `(i, j)`."""
+"""
+Add `T_u X` to `Y` for the element `u = (ig, adjoint)` acting on block pair
+`(i, j)`: ``Y_β += w Σ_α Γ_{βα} D_i 𝒦[X_α] D_j†``, transposed and conjugated
+for the adjoint. Plain loops, since the blocks hold a few orbitals and the
+expansion of irreducible storage calls this once per block and R-vector.
+"""
 function _transform_block!(
         Y::AbstractArray{<:Complex, 3}, X::AbstractArray{<:Complex, 3},
         orbits::_CoefficientOrbits, component_reps, element::Tuple{Int, Bool},
@@ -355,14 +360,26 @@ function _transform_block!(
     a = orbits.actions[ig]
     Γ = component_reps[ig]
     Di, Dj = a.D[i], a.D[j]
-    for c_in in axes(X, 3)
-        Xc = view(X, :, :, c_in)
-        M = Di * (a.trev ? conj(Xc) : Xc) * Dj'
-        adjoint && (M = M')
-        for c_out in axes(Y, 3)
-            γ = Γ[c_out, c_in]
-            iszero(γ) && continue
-            view(Y, :, :, c_out) .+= (weight * γ) .* M
+    si, sj = size(X, 1), size(X, 2)
+    @inbounds for c_in in axes(X, 3), c_out in axes(Y, 3)
+        γ = weight * Γ[c_out, c_in]
+        iszero(γ) && continue
+        for q in 1:size(Dj, 1), p in 1:size(Di, 1)
+            # (D_i 𝒦[X] D_j†)[p, q]
+            value = zero(eltype(Y))
+            for n in 1:sj
+                d = conj(Dj[q, n])
+                iszero(d) && continue
+                for m in 1:si
+                    x = X[m, n, c_in]
+                    value += Di[p, m] * (a.trev ? conj(x) : x) * d
+                end
+            end
+            if adjoint
+                Y[q, p, c_out] += γ * conj(value)
+            else
+                Y[p, q, c_out] += γ * value
+            end
         end
     end
     return Y

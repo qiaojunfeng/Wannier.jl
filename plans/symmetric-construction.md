@@ -43,9 +43,10 @@ space" (`sec:Rspace_hermiticity`). Implemented on branch `ibz`:
    blocks above roundoff and verified against the dense array. Open: it
    compresses after construction, so construction still holds the full
    domain once; building the representatives directly is the follow-up.
-2. Hermiticity halving: storage uses it (orbits under G × {1, †}); the
-   evaluation identity `O(q) = O(0) + A + A†`, `∇O = C + C†` over half the
-   lattice (SM Eq. half_lattice_fourier) is not implemented.
+2. Hermiticity halving is done for storage (orbits under G × {1, †}) and
+   evaluation (`O(q) = O(0) + A + A†`, `∇O = C + C†`, SM Eq.
+   half_lattice_fourier), chosen per interpolation plan when the domain is
+   closed under R → -R and the coefficients obey O(-R) = O(R)† to 1e-12.
 3. Streaming: average only at the IBZ points and stream the star conjugates,
    so no full-mesh Wannier-space array is stored.
 4. `HamiltonianPosition` in `IBZConstruction` (it comes from the overlaps
@@ -55,8 +56,12 @@ space" (`sec:Rspace_hermiticity`). Implemented on branch `ibz`:
    for IBZ exports in pw2wannier90. `TightBindingModel(sm, U_ibz)` rejects
    `PositionHamiltonianPosition`; a `BlochOperator` must already be in the
    reconstructed gauge.
-5. Timings of `IBZConstruction` vs `FBZConstruction`; the orbit expansion and
-   the mesh average are plain loops.
+5. Timings (single-thread BLAS, 2026-10-10): construction with the Berry
+   connection, IBZ vs FBZ, ZrSiS 5x5x3 1.5 vs 2.3 s, Fe 8^3 1.3 vs 2.2 s;
+   H(q) on 512 q, full vs halved sum, ZrSiS 35 vs 23 ms, Fe 9.5 vs 5.2 ms;
+   irreducible storage stores 132x (ZrSiS) and 22x (Fe) fewer numbers and
+   evaluates halved in 31 and 8.8 ms. The minimum-distance search was the
+   former bottleneck with gauge centers (8.3 s, now 0.7 s).
 6. SM: the † marks of `tab:interp_symmetry` and the `alg:post` box still
    describe the full-mesh path; the "optimizer tolerance" passages become
    "roundoff" for Schur gauges once the archive is regenerated.
