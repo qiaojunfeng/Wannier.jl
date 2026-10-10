@@ -54,6 +54,9 @@
             @test norm(Wannier._orbit_average(E, orbits, Γ) - E) < 1.0e-12 * norm(E)
             P_from_reps = Wannier._expand_orbits(Wannier._representative_coefficients(P, orbits, Γ), orbits, Γ)
             @test norm(P_from_reps - P) < 1.0e-12 * norm(P)
+            # the orbit-wise projection of any array is the group average
+            projected = Wannier._expand_orbits(Wannier._projected_representative_coefficients(X, orbits, Γ), orbits, Γ)
+            @test norm(projected - P) < 1.0e-12 * norm(P)
         end
     end
 

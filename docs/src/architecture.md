@@ -48,7 +48,7 @@ includes them in dependency order.
 | `models/` | the data layer: `Model`, `SpinModel`, `SymmetricModel`, their sizes, gauges and disentanglement states |
 | `localization/` | the optimization layer: spread, layouts, workspaces, objectives, solvers, `localize`, parallel transport; `symmetric/` holds the evaluations, layouts and objectives of a `SymmetricModel` |
 | `symmetry/` | group theory and IBZ data, with no objective, layout or workspace: operations, the symmetries of the Bloch states (`BlochSymmetry`) and of the Wannier basis, the irreducible kpoints of a uniform mesh (`IrreducibleKpoints`), orbital representations, the standard setting (`StandardSetting`), gauge rotation, the `SymmetryConstraint`, the Schur basis and feasibility |
-| `tightbinding/` | `TightBindingModel`: operator laws, the R-space domain and its scheme, construction from Bloch data or from hoppings, symmetry closure, and the way back to a `Model` or a `SymmetricModel` |
+| `tightbinding/` | `TightBindingModel`: operator laws, the R-space domain and its scheme, construction from Bloch data or from hoppings, symmetry closure, the orbits of the coefficients and the IBZ-factorized assembly of a `SymmetricModel`, and the way back to a `Model` or a `SymmetricModel` |
 | `interpolation/` | evaluation of a `TightBindingModel` at arbitrary kpoints: Fourier kernel, planning, observables, workflows, reconstruction of uniform meshes from their irreducible kpoints, Fermi energy, density of states |
 | `realspace/` | real-space grids and Wannier functions |
 | `io/` | wannier90 files (`w90/`) and volumetric formats (`volume/`) |
@@ -473,10 +473,13 @@ operation couples the spin channels; magnetic systems may instead need a
 spin-space-group constraint on the composite gauge.
 
 Interpolating a symmetry-constrained gauge needs no separate symmetry
-argument: `TightBindingModel(sm, U_ibz)` expands the gauge, builds the
-R-space domain around the computed WF centers (`centers = :gauge`, the
-default, or `:target` for the prescribed ones) and closes the operators under
-the constraint's own `WannierSymmetry`. `TightBindingModel(model, U)` is the
+argument: `TightBindingModel(sm, U_ibz)` builds the R-space domain around the
+computed WF centers (`centers = :gauge`, the default, or `:target` for the
+prescribed ones) and makes the operators symmetric under the constraint's own
+`WannierSymmetry`, either from the IBZ data and the orbits of the
+coefficients (`IBZFactorizedAssembly`, the default) or by expanding the gauge
+to the full mesh and closing the operators (`FullMeshAssembly`, the
+reference). `TightBindingModel(model, U)` is the
 unconstrained counterpart for a re-gauged `Model`.
 
 A `SymmetricModel` stores the Bloch data on the IBZ only (the `.immn`

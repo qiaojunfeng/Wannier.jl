@@ -108,10 +108,11 @@ include("symmetry/schur_basis.jl")
 include("symmetry/feasibility.jl")
 
 include("models/symmetric_model.jl")
+include("tightbinding/orbits.jl")
+include("tightbinding/ibz_assembly.jl")
 # after SymmetricModel, whose TightBindingModel(sm, U_ibz) it also defines
 include("tightbinding/construction.jl")
 include("tightbinding/symmetry_closure.jl")
-include("tightbinding/orbits.jl")
 include("tightbinding/to_symmetric_model.jl")
 include("localization/symmetric/evaluations.jl")
 include("localization/symmetric/layouts.jl")

@@ -29,6 +29,7 @@ evaluation:
 | Task | Interface |
 |:-----|:----------|
 | Construct from a Wannier model | `TightBindingModel(model; operators, Rspace_scheme, symmetry)` |
+| Construct from a symmetry-constrained model | `TightBindingModel(sm, U_ibz; operators, Rspace_scheme, assembly)` |
 | Construct from Wannier90 R-space data | `read_w90_hr`, `read_w90_tb`, or `read_w90_tb_chk_spn` |
 | Close an existing model under a symmetry | `symmetrize(tb, symmetry)`, `covariance_residual(tb, symmetry)` |
 | Evaluate one or several observables | `interpolate(tb, observable_or_tuple, kpoints)` |
@@ -170,6 +171,33 @@ specific to the IBZ optimization.
 Wannier.WannierSymmetry
 symmetrize
 covariance_residual(::TightBindingModel, ::WannierSymmetry)
+```
+
+### From a symmetry-constrained model
+
+The gauge of a [`SymmetricModel`](@ref) lives on the IBZ, and
+`TightBindingModel(sm, U_ibz)` builds the symmetric model from it directly.
+By default ([`IBZFactorizedAssembly`](@ref)) the band-space rotations run
+only at the IBZ kpoints, the full mesh is reached through Wannier-space star
+conjugations, and the Fourier transform targets one representative per
+symmetry orbit of the coefficients, which are expanded afterwards. Where the
+sampled matrices are not exactly covariant—a gauge covariant only to an
+optimizer tolerance, the finite-difference Berry connection—the transform
+covers every coefficient and is projected orbit by orbit, which reproduces
+the closure of `symmetrize`. [`FullMeshAssembly`](@ref) is the reference:
+it expands the gauge to the full mesh and closes the operators as
+`TightBindingModel(model; symmetry)` does, and it is the route for
+operators the factorized assembly does not support.
+
+```julia
+tb = TightBindingModel(sm, U_ibz; operators = (; berry_connection = BerryConnection()))
+tb_reference = TightBindingModel(sm, U_ibz; assembly = FullMeshAssembly())
+```
+
+```@docs
+SymmetricAssembly
+FullMeshAssembly
+IBZFactorizedAssembly
 ```
 
 ### Uniform meshes through the irreducible kpoints
@@ -431,7 +459,7 @@ Pages = ["interpolation/fermi_energy.jl"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages = ["tightbinding/Rspace_scheme.jl", "tightbinding/symmetry_closure.jl", "interpolation/reconstruction.jl"]
+Pages = ["tightbinding/Rspace_scheme.jl", "tightbinding/symmetry_closure.jl", "tightbinding/orbits.jl", "tightbinding/ibz_assembly.jl", "interpolation/reconstruction.jl"]
 Public = false
 ```
 

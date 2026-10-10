@@ -56,6 +56,9 @@ struct _BlockAction
     """whether ĝ is antiunitary, 𝒦_g = complex conjugation"""
     trev::Bool
 
+    """operation index `ig` of ĝ⁻¹"""
+    inverse::Int
+
     """image block `g·i` of each block `i`"""
     image::Vector{Int}
 
@@ -180,7 +183,7 @@ function _block_actions(symmetry::WannierSymmetry, blocks::_OrbitalBlocks; atol:
             Matrix{ComplexF64}(D[blocks.orbitals[image[ib]], columns])
                 for (ib, columns) in enumerate(blocks.orbitals)
         ]
-        _BlockAction(Mat3{Int}(op.W), op.time_reversal, image, translation, submatrices)
+        _BlockAction(Mat3{Int}(op.W), op.time_reversal, op.ig_inv, image, translation, submatrices)
     end
 end
 
@@ -333,6 +336,29 @@ function _stabilizer_average(X::AbstractArray{<:Complex, 3}, orbits::_Coefficien
         _transform_block!(Y, X, orbits, component_reps, element, i, j, weight)
     end
     return Y
+end
+
+"""
+The coefficient block of each orbit representative of the group average of
+the class-level coefficients `C`: every member mapped back to the
+representative by the inverse of its element, averaged over the orbit and
+then over the stabilizer, which is the projector of `_orbit_average` at one
+block conjugation per member. For data that are not exactly covariant it
+replaces `_representative_coefficients`, which keeps only the
+representative's own value.
+"""
+function _projected_representative_coefficients(C::AbstractArray{<:Complex, 4}, orbits::_CoefficientOrbits, component_reps)
+    return map(eachindex(orbits.representatives)) do k
+        representative = orbits.representatives[k]
+        i, j, _ = representative
+        X = zeros(eltype(C), length(orbits.blocks.orbitals[i]), length(orbits.blocks.orbitals[j]), size(C, 3))
+        weight = inv(length(orbits.members[k]))
+        for (member, (ig, adjoint)) in zip(orbits.members[k], orbits.elements[k])
+            inverse = (orbits.actions[ig].inverse, adjoint)
+            _transform_block!(X, _block_view(C, orbits.blocks, member), orbits, component_reps, inverse, member[1], member[2], weight)
+        end
+        _stabilizer_average(X, orbits, component_reps, representative, orbits.stabilizers[k])
+    end
 end
 
 """

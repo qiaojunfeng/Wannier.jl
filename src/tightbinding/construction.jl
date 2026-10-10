@@ -238,18 +238,26 @@ end
 """
     TightBindingModel(sm::SymmetricModel, U_ibz = project_covariant(sm.gauges, sm.constraint);
                       Rspace_scheme = MinimumDistance(), centers = :gauge, atol = 1e-4,
-                      operators = (;))
+                      operators = (;), assembly = IBZFactorizedAssembly())
 
-Tight-binding model of the symmetry-constrained IBZ gauge `U_ibz`, expanded
-with [`reconstruct_gauges`](@ref) on the full mesh of [`Model(sm)`](@ref), with
-one-shot R-space symmetry closure under the constraint's own
-[`WannierSymmetry`](@ref); no separate symmetry argument. `U_ibz` defaults to
-the covariant projection of `sm.gauges`, the starting gauge of
-[`spread(sm)`](@ref spread) and of the localization.
+Tight-binding model of the symmetry-constrained IBZ gauge `U_ibz`, symmetric
+under the constraint's own [`WannierSymmetry`](@ref); no separate symmetry
+argument. `U_ibz` defaults to the covariant projection of `sm.gauges`, the
+starting gauge of [`spread(sm)`](@ref spread) and of the localization.
+
+`assembly` selects how the R-space coefficients are computed.
+[`IBZFactorizedAssembly`](@ref) (default) rotates the band-space data only at
+the IBZ kpoints and Fourier transforms only onto one representative per
+symmetry orbit of the coefficients. [`FullMeshAssembly`](@ref) expands the
+gauge with [`reconstruct_gauges`](@ref) on the full mesh of
+[`Model(sm)`](@ref) and applies the one-shot R-space symmetry closure of
+`TightBindingModel(::Model)`; it is the reference, and the route for
+operators the factorized assembly does not support. For a covariant gauge
+the two agree.
 
 `centers` selects the Wannier centers that define the R-space replica
 selection and the closure mapping. `:gauge` (default) computes them from the
-gauged model, so the domain is built around where the WFs actually are, as
+gauge, so the domain is built around where the WFs actually are, as
 the plain `TightBindingModel(::Model)` does; the symmetry translations are
 recomputed from those centers and checked within `atol`, which fails loudly
 for a gauge that is covariant only to a loose optimizer tolerance. `:target`
@@ -264,11 +272,14 @@ function TightBindingModel(
         centers::Symbol = :gauge,
         atol::Real = 1.0e-4,
         operators::NamedTuple = (;),
+        assembly::SymmetricAssembly = IBZFactorizedAssembly(),
     )
     sc = sm.constraint
     size(U_ibz, 3) == n_kpoints(sc) || throw(
         DimensionMismatch("gauge has $(size(U_ibz, 3)) kpoints; expected the $(n_kpoints(sc)) IBZ kpoints")
     )
+    assembly isa IBZFactorizedAssembly &&
+        return _ibz_factorized_tightbinding_model(sm, U_ibz, Rspace_scheme, centers, atol, operators)
     full = Model(sm)
     gauged = Model(full; gauges = reconstruct_gauges(U_ibz, sc))
     symmetry = sc.wannier_symmetry
