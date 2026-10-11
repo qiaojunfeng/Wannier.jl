@@ -9,6 +9,7 @@ layout `n_wannier × n_kpoints`.
 struct BandEnergy <: Observable end
 
 result_name(::BandEnergy) = :band_energy
+_observable_law(::BandEnergy) = Scalar(Even())
 requirements(::BandEnergy) = _ObservableRequirements(
     (:hamiltonian,), (:eigensystem,)
 )

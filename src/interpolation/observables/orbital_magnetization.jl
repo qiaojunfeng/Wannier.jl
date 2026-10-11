@@ -33,6 +33,7 @@ function OrbitalMagnetization(
 end
 
 result_name(::OrbitalMagnetization) = :orbital_magnetization
+_observable_law(::OrbitalMagnetization) = CartesianTensor(2; time_reversal = Odd())
 requirements(::OrbitalMagnetization) = _ObservableRequirements(
     (
         :hamiltonian,

@@ -652,93 +652,128 @@ function symmetrize_operator_at_kpoint(
     n_wann == n_wannier(symmetry) || throw(
         DimensionMismatch("operator and Wannier symmetry have different basis sizes"),
     )
-    n_comps = n_components(operator)
     result = zeros(
-        eltype(operator.coefficients), n_wann, n_wann, n_comps
+        eltype(operator.coefficients), n_wann, n_wann, component_size(operator.law)...
     )
     for (ig, operation) in enumerate(symmetry.symops)
         inverse_operation = symmetry.symops[operation.ig_inv]
         source_kpoint = rotate_kpoint(kpoint, inverse_operation)
-        source_logical = _evaluate_wannier_operator(
-            operator, Rspace, [source_kpoint], Base.OneTo(1)
+        source = selectdim(
+            _evaluate_wannier_operator(operator, Rspace, [source_kpoint], Base.OneTo(1)),
+            ndims(result) + 1, 1,
         )
-        source = reshape(source_logical, n_wann, n_wann, n_comps)
-        L = _expansion_matrix(symmetry, ig, source_kpoint)
-        component_representation = _component_representation(
-            operator.law, operation, lattice
+        result .+= _transform_bloch_matrix(
+            source, operator.law, symmetry, ig, source_kpoint, lattice
         )
-        parity = operation.time_reversal ?
-            _time_reversal_sign(_time_reversal_parity(operator.law)) : 1
-        for input_component in 1:n_comps
-            transformed = L' * view(source, :, :, input_component) * L
-            operation.time_reversal && (transformed = conj.(transformed))
-            for output_component in 1:n_comps
-                view(result, :, :, output_component) .+=
-                    parity * component_representation[output_component, input_component] .*
-                    transformed ./ length(symmetry.symops)
-            end
-        end
     end
-    return reshape(result, n_wann, n_wann, component_size(operator.law)...)
+    return result ./ length(symmetry.symops)
 end
 
-function _symmetry_covariance_residual(
-        tb::TightBindingModel,
-        operator_name::Symbol,
-        kpoints::AbstractVector,
-    )
-    isnothing(tb.symmetry) &&
-        throw(ArgumentError("symmetry diagnostics require a symmetry-closed tb"))
-    haskey(tb.operators, operator_name) ||
-        throw(ArgumentError("interpolation tb has no operator :$operator_name"))
-    operator = getproperty(tb.operators, operator_name)
-    n_wann = n_wannier(operator)
-    n_comps = n_components(operator)
-    maximum_residual = 0.0
-    worst_kpoint = 0
-    worst_symmetry = 0
+# ---------------------------------------------------------------------------
+# Pointwise covariance at chosen kpoints. A quantity A carried by a law with
+# Cartesian representation Γ(g) and time-reversal sign s is covariant when
+#   A(gk) = ±Γ(g) T_g[A(k)]   (− only for an antiunitary g with s = −1),
+# where T_g is the identity for an observable and, for a Wannier-gauge matrix
+# O(k), the conjugation 𝒦_g[𝓛_g(k)† O(k) 𝓛_g(k)] by the expansion matrix
+# `L` (glossary). `_covariance_residuals` is shared by the operator method of
+# `covariance_residual` below and its observable method
+# (`interpolation/workflows/covariance_residual.jl`).
+# ---------------------------------------------------------------------------
 
-    for (ik, kpoint) in enumerate(kpoints)
-        source_logical = _evaluate_wannier_operator(
-            operator, tb.Rspace, [kpoint], Base.OneTo(1)
-        )
-        source = reshape(source_logical, n_wann, n_wann, n_comps)
-        for (ig, operation) in enumerate(tb.symmetry.symops)
-            target_kpoint = rotate_kpoint(kpoint, operation)
-            target_logical = _evaluate_wannier_operator(
-                operator, tb.Rspace, [target_kpoint], Base.OneTo(1)
-            )
-            target = reshape(
-                target_logical, n_wann, n_wann, n_comps
-            )
-            L = _expansion_matrix(tb.symmetry, ig, kpoint)
-            component_representation = _component_representation(
-                operator.law, operation, tb.crystal.lattice
-            )
-            parity = operation.time_reversal ?
-                _time_reversal_sign(_time_reversal_parity(operator.law)) : 1
-            expected = zeros(eltype(source), size(source))
-            for input_component in 1:n_comps
-                transformed = L' * view(source, :, :, input_component) * L
-                operation.time_reversal && (transformed = conj.(transformed))
-                for output_component in 1:n_comps
-                    view(expected, :, :, output_component) .+=
-                        parity *
-                        component_representation[output_component, input_component] .*
-                        transformed
-                end
-            end
-            residual = norm(target - expected)
-            if residual > maximum_residual
-                maximum_residual = residual
-                worst_kpoint = ik
-                worst_symmetry = ig
-            end
+"""Whether `law` acts on the Cartesian components alone, so that O(k) has the pointwise covariance law above."""
+_is_homogeneous_law(::Union{Scalar, PolarVector, AxialVector, CartesianTensor}) = true
+_is_homogeneous_law(::OperatorLaw) = false
+
+# The sign of the law under `operation`: its time-reversal sign for an
+# antiunitary operation, 1 otherwise.
+_operation_sign(law::OperatorLaw, operation::SymOp) =
+    operation.time_reversal ? _time_reversal_sign(_time_reversal_parity(law)) : 1
+
+"""
+The value at `g k` that covariance predicts from the Wannier-gauge matrix
+`O = O(k)` (`n_wannier × n_wannier × component_size...`), for the operation
+`ig` of `symmetry`: `±Γ(g) 𝒦_g[𝓛_g(k)† O(k) 𝓛_g(k)]`.
+"""
+function _transform_bloch_matrix(
+        O::AbstractArray, law::OperatorLaw, symmetry::WannierSymmetry, ig::Integer,
+        k::AbstractVector, lattice::AbstractMatrix,
+    )
+    operation = symmetry.symops[ig]
+    n_wann = size(O, 1)
+    source = reshape(O, n_wann, n_wann, :)
+    L = _expansion_matrix(symmetry, ig, k)
+    Γ = _component_representation(law, operation, lattice)
+    s = _operation_sign(law, operation)
+    expected = zeros(eltype(O), size(source))
+    for input in axes(source, 3)
+        transformed = L' * view(source, :, :, input) * L
+        operation.time_reversal && (transformed = conj.(transformed))
+        for output in axes(source, 3)
+            view(expected, :, :, output) .+= s * Γ[output, input] .* transformed
         end
     end
-    return (;
-        maximum = maximum_residual,
-        ik = worst_kpoint,
-        ig = worst_symmetry,
+    return reshape(expected, size(O))
+end
+
+"""
+Residuals of the pointwise covariance of one quantity: `evaluate(kpoints)`
+returns its values with the kpoint on the last axis, and `transform(A, ig, k)`
+the value at `g k` that covariance predicts from the value `A` at `k`. Returns
+`(; residual, source_norm, target_norm)` with `residual[ik, ig] =
+‖A(g k) − transform(A(k), ig, k)‖`, `source_norm[ik] = ‖A(k)‖` and
+`target_norm[ik, ig] = ‖A(g k)‖`.
+"""
+function _covariance_residuals(evaluate, transform, symops::AbstractVector, kpoints::AbstractVector)
+    at(values, ik) = selectdim(values, ndims(values), ik)
+    n_kpts, n_ops = length(kpoints), length(symops)
+    source = evaluate(kpoints)
+    source_norm = [norm(at(source, ik)) for ik in 1:n_kpts]
+    residual = zeros(n_kpts, n_ops)
+    target_norm = zeros(n_kpts, n_ops)
+    for (ig, operation) in enumerate(symops)
+        target = evaluate([rotate_kpoint(k, operation) for k in kpoints])
+        for (ik, k) in enumerate(kpoints)
+            residual[ik, ig] = norm(at(target, ik) - transform(at(source, ik), ig, k))
+            target_norm[ik, ig] = norm(at(target, ik))
+        end
+    end
+    return (; residual, source_norm, target_norm)
+end
+
+"""
+    covariance_residual(tb::TightBindingModel, symmetry::WannierSymmetry, kpoints)
+
+Pointwise covariance of every operator of `tb` at `kpoints` (fractional) under
+the operations of `symmetry`: for each operation g, the Wannier-gauge matrix
+O(gk) is compared with the matrix `±Γ(g) 𝒦_g[𝓛_g(k)† O(k) 𝓛_g(k)]` that
+covariance predicts from O(k), where `𝓛_g(k)` is the expansion matrix of the
+Wannier representation, `Γ(g)` the Cartesian representation of the operator's
+law, `𝒦_g` complex conjugation for an antiunitary g, and the sign is that of
+the law under time reversal.
+
+Returns a `NamedTuple` keyed like `tb.operators`, each entry
+`(; residual, source_norm, target_norm)`: the `n_kpoints × n_symops` matrix
+of the Frobenius residuals `‖O(gk) − …‖`, the norms `‖O(k)‖`
+(length `n_kpoints`) and the `n_kpoints × n_symops` norms `‖O(gk)‖`, all in
+the units of the operator. Operators whose law is not a Cartesian tensor law
+(the Berry connection and the orbital-magnetization moments, which carry the
+Wannier centers) are left out; [`covariance_residual(tb, symmetry)`](@ref
+covariance_residual(::TightBindingModel, ::WannierSymmetry)) tests them in
+R-space, where a residual of 0 implies covariance at every kpoint.
+"""
+function covariance_residual(
+        tb::TightBindingModel, symmetry::WannierSymmetry, kpoints::AbstractVector,
     )
+    n_wannier(symmetry) == n_wannier(tb) || throw(
+        DimensionMismatch("tb and Wannier symmetry have different basis sizes"),
+    )
+    lattice = tb.crystal.lattice
+    names = filter(name -> _is_homogeneous_law(getproperty(tb.operators, name).law), keys(tb.operators))
+    residuals = map(names) do name
+        operator = getproperty(tb.operators, name)
+        evaluate(ks) = _evaluate_wannier_operator(operator, tb.Rspace, ks, Base.OneTo(length(ks)))
+        transform(O, ig, k) = _transform_bloch_matrix(O, operator.law, symmetry, ig, k, lattice)
+        _covariance_residuals(evaluate, transform, symmetry.symops, kpoints)
+    end
+    return NamedTuple{names}(residuals)
 end

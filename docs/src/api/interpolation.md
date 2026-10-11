@@ -32,6 +32,7 @@ evaluation:
 | Construct from a symmetry-constrained model | `TightBindingModel(sm, U_ibz; operators, Rspace_scheme, construction, Rspace_storage)` |
 | Construct from Wannier90 R-space data | `read_w90_hr`, `read_w90_tb`, or `read_w90_tb_chk_spn` |
 | Close an existing model under a symmetry | `symmetrize(tb, symmetry)`, `covariance_residual(tb, symmetry)` |
+| Test covariance at chosen kpoints | `covariance_residual(tb, symmetry, kpoints)`, `covariance_residual(tb, observable, symops, kpoints)` |
 | Evaluate one or several observables | `interpolate(tb, observable_or_tuple, kpoints)` |
 | Retain labeled path metadata | `band_structure(tb, kpath)` |
 | Reconstruct a uniform mesh from its irreducible kpoints | `interpolate(tb, observable_or_tuple, IrreducibleKpoints(tb, kgrid))` |
@@ -161,7 +162,16 @@ tb_symmetric = symmetrize(tb, symmetry)
 
 [`covariance_residual`](@ref covariance_residual(::TightBindingModel, ::WannierSymmetry))
 measures, per operator, how far `tb` is from that closure in R-space, which
-is 0 exactly when `tb` is covariant at every kpoint.
+is 0 exactly when `tb` is covariant at every kpoint. Two pointwise variants
+test chosen kpoints instead and return the residual of every pair of a
+kpoint and an operation:
+[`covariance_residual(tb, symmetry, kpoints)`](@ref
+covariance_residual(::TightBindingModel, ::WannierSymmetry, ::AbstractVector))
+compares the Wannier-gauge operator matrices, and
+[`covariance_residual(tb, observable, symops, kpoints)`](@ref
+covariance_residual(::TightBindingModel, ::Observable, ::AbstractVector{<:SymOp}, ::AbstractVector))
+an interpolated observable, which does not depend on the basis and so tests
+the interpolant of any gauge, an MLWF one included.
 
 `SymmetryConstraint` used by SAWF localization contains this same
 `WannierSymmetry` as `constraint.wannier_symmetry`; its remaining tables are
@@ -171,6 +181,8 @@ specific to the IBZ optimization.
 Wannier.WannierSymmetry
 symmetrize
 covariance_residual(::TightBindingModel, ::WannierSymmetry)
+covariance_residual(::TightBindingModel, ::WannierSymmetry, ::AbstractVector)
+covariance_residual(::TightBindingModel, ::Observable, ::AbstractVector{<:SymOp}, ::AbstractVector)
 ```
 
 ### From a symmetry-constrained model
@@ -479,7 +491,7 @@ Pages = ["interpolation/fermi_energy.jl"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages = ["tightbinding/Rspace_scheme.jl", "tightbinding/symmetry_closure.jl", "tightbinding/orbits.jl", "tightbinding/ibz_construction.jl", "tightbinding/irreducible_rspace.jl", "interpolation/reconstruction.jl"]
+Pages = ["tightbinding/Rspace_scheme.jl", "tightbinding/symmetry_closure.jl", "tightbinding/orbits.jl", "tightbinding/ibz_construction.jl", "tightbinding/irreducible_rspace.jl", "interpolation/reconstruction.jl", "interpolation/workflows/covariance_residual.jl"]
 Public = false
 ```
 

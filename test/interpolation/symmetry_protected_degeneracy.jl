@@ -134,9 +134,9 @@
     ).band_energy
     @test abs(graphene_like_energies[2, 1] - graphene_like_energies[1, 1]) < 1.0e-13
     @test abs(graphene_like_energies[2, 2] - graphene_like_energies[1, 2]) > 1.0e-3
-    @test Wannier._symmetry_covariance_residual(
-        graphene_like_interpolation, :hamiltonian, [Vec3(0.123, 0.234, 0.0)]
-    ).maximum < 1.0e-13
+    @test maximum(
+        covariance_residual(graphene_like_interpolation, graphene_like_interpolation.symmetry, [Vec3(0.123, 0.234, 0.0)]).hamiltonian.residual
+    ) < 1.0e-13
 
     identity_3 = Matrix{Int}(I, 3, 3)
     spinful_time_reversal = [0.0 1.0; -1.0 0.0]
@@ -163,7 +163,7 @@
         spinful_interpolation, BandEnergy(), [Vec3(0.13, 0.21, 0.17)]
     ).band_energy
     @test abs(generic_energies[2, 1] - generic_energies[1, 1]) > 0.05
-    @test Wannier._symmetry_covariance_residual(
-        spinful_interpolation, :hamiltonian, [Vec3(0.13, 0.21, 0.17)]
-    ).maximum < 1.0e-13
+    @test maximum(
+        covariance_residual(spinful_interpolation, spinful_interpolation.symmetry, [Vec3(0.13, 0.21, 0.17)]).hamiltonian.residual
+    ) < 1.0e-13
 end

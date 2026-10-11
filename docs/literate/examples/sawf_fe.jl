@@ -170,8 +170,11 @@ end
 32 random k-points, the same as the paper (seeded). For each symmetry
 operation ``g = \{W|v\}`` the curvature at ``g\mathbf k`` is compared with
 ``\pm R_g\,\Omega(\mathbf k)\,R_g^{T}``, ``R_g`` being the Cartesian rotation
-and the sign ``-1`` for antiunitary operations. The residual is summarised as
-its maximum, RMS and global relative size over all points and operations.
+and the sign ``-1`` for antiunitary operations; [`covariance_residual`](@ref
+covariance_residual(::TightBindingModel, ::Wannier.Observable, ::AbstractVector{<:Wannier.SymOp}, ::AbstractVector))
+returns the residual for every pair of a k-point and an operation. It is
+summarised as its maximum, RMS and global relative size over all of them,
+relative to the larger of the two curvatures compared.
 =#
 observable = BerryCurvature(E_F; formulation = LVTS12())
 rng = MersenneTwister(20260904)
@@ -180,22 +183,11 @@ lattice = real_lattice(model)
 cartesian_rotation(op) = real.(lattice * op.W * inv(lattice))
 
 function covariance_residuals(tb, kpoints)
-    source = interpolate(tb, observable, kpoints).berry_curvature
-    absolute = Float64[]
-    scale = Float64[]
-    for op in symmetry_operations(sm)
-        target = interpolate(tb, observable, [Wannier.rotate_kpoint(k, op) for k in kpoints]).berry_curvature
-        R = cartesian_rotation(op)
-        parity = op.time_reversal ? -1.0 : 1.0
-        for ik in eachindex(kpoints)
-            expected = parity .* R * source[:, :, ik] * R'
-            push!(absolute, norm(target[:, :, ik] - expected))
-            push!(scale, max(norm(source[:, :, ik]), norm(target[:, :, ik])))
-        end
-    end
+    (; residual, source_norm, target_norm) = covariance_residual(tb, observable, symmetry_operations(sm), kpoints)
+    scale = max.(source_norm, target_norm)
     return (;
-        maximum = maximum(absolute), rms = sqrt(mean(abs2, absolute)),
-        global_relative = sqrt(sum(abs2, absolute) / sum(abs2, scale)),
+        maximum = maximum(residual), rms = sqrt(mean(abs2, residual)),
+        global_relative = sqrt(sum(abs2, residual) / sum(abs2, scale)),
     )
 end
 summary_reference = read_table(joinpath(reference_dir, "berry_covariance_summary.csv"))

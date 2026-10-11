@@ -94,41 +94,29 @@ end
     # the 32 seeded random k-points of the reference
     rng = MersenneTwister(20260904)
     kpoints = [Wannier.vec3(rand(rng, 3) .- 0.5) for _ in 1:32]
-    lattice = real_lattice(model)
     symops = symmetry_operations(sm)
 
     function residuals(tb)
-        source = interpolate(tb, observable, kpoints).berry_curvature
-        absolute = Float64[]
-        scale = Float64[]
-        for op in symops
-            target = interpolate(tb, observable, [Wannier.rotate_kpoint(k, op) for k in kpoints]).berry_curvature
-            R = real.(lattice * op.W * inv(lattice))
-            parity = op.time_reversal ? -1.0 : 1.0
-            for ik in eachindex(kpoints)
-                push!(absolute, norm(target[:, :, ik] - parity .* R * source[:, :, ik] * R'))
-                push!(scale, max(norm(source[:, :, ik]), norm(target[:, :, ik])))
-            end
-        end
+        r = covariance_residual(tb, observable, symops, kpoints)
+        @test size(r.residual) == size(r.target_norm) == (length(kpoints), length(symops))
+        scale = max.(r.source_norm, r.target_norm)
         return (;
-            maximum = maximum(absolute), rms = sqrt(mean(abs2, absolute)),
-            global_relative = sqrt(sum(abs2, absolute) / sum(abs2, scale)),
+            maximum = maximum(r.residual), rms = sqrt(mean(abs2, r.residual)),
+            global_relative = sqrt(sum(abs2, r.residual) / sum(abs2, scale)),
         )
     end
     covariance_summary = read_table(joinpath(reference_dir, "berry_covariance_summary.csv"))
     reference(name) = map(column -> column[findfirst(==(name), covariance_summary.method)], covariance_summary)
-    for (name, tb, tol) in (("reconstructed_mlwf", tb_recon, 1.0e-6), ("sawf_raw", tb_raw, 1.0e-3))
-        d = residuals(tb)
+    d = map(residuals, (; reconstructed_mlwf = tb_recon, sawf_raw = tb_raw, sawf_closed = tb_sawf))
+    for (name, tol) in (("reconstructed_mlwf", 1.0e-6), ("sawf_raw", 1.0e-3))
         r = reference(name)
-        @test isapprox(d.maximum, r.max_absolute_A2; rtol = tol)
-        @test isapprox(d.rms, r.rms_absolute_A2; rtol = tol)
-        @test isapprox(d.global_relative, r.global_relative; rtol = tol)
+        @test isapprox(d[Symbol(name)].maximum, r.max_absolute_A2; rtol = tol)
+        @test isapprox(d[Symbol(name)].rms, r.rms_absolute_A2; rtol = tol)
+        @test isapprox(d[Symbol(name)].global_relative, r.global_relative; rtol = tol)
     end
     # the closed-SAWF residual is floating-point round-off (1e-11 Å² in the reference);
     # only its order of magnitude is reproducible
-    closed = residuals(tb_sawf)
-    @test closed.maximum < 1.0e-10 && reference("sawf_closed").max_absolute_A2 < 1.0e-10
-    @test residuals(tb_recon).global_relative > 0.9
-    @test residuals(tb_raw).maximum < 1.0e-6
-    @test residuals(tb_sawf).maximum < 1.0e-9
+    @test d.sawf_closed.maximum < 1.0e-10 && reference("sawf_closed").max_absolute_A2 < 1.0e-10
+    @test d.reconstructed_mlwf.global_relative > 0.9
+    @test d.sawf_raw.maximum < 1.0e-6
 end

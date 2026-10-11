@@ -122,12 +122,21 @@
         @test norm(evaluated - reference) < 5.0e-12
         @test norm(evaluated - evaluated') < 1.0e-12
     end
-    diagnostic = Wannier._symmetry_covariance_residual(
-        closed_model, :hamiltonian, kpoints
-    )
-    @test diagnostic.maximum < 1.0e-11
-    @test diagnostic.ik in eachindex(kpoints)
-    @test diagnostic.ig in eachindex(isym.symops)
+    # pointwise covariance at the same kpoints: one entry per operator of a
+    # Cartesian tensor law, residuals and norms per (k, g)
+    pointwise = covariance_residual(closed_model, constraint.wannier_symmetry, kpoints)
+    @test keys(pointwise) == (:hamiltonian,)
+    n_symops = length(constraint.wannier_symmetry.symops)
+    @test size(pointwise.hamiltonian.residual) == (length(kpoints), n_symops)
+    @test size(pointwise.hamiltonian.target_norm) == (length(kpoints), n_symops)
+    @test length(pointwise.hamiltonian.source_norm) == length(kpoints)
+    @test maximum(pointwise.hamiltonian.residual) < 1.0e-11
+    @test pointwise.hamiltonian.target_norm ≈
+        repeat(pointwise.hamiltonian.source_norm, 1, n_symops) rtol = 1.0e-8
+    # the Wigner-Seitz raw tb breaks the symmetry at a generic kpoint too
+    @test maximum(
+        covariance_residual(raw_model, constraint.wannier_symmetry, kpoints).hamiltonian.residual
+    ) > 1.0e-4
 
     sample_indices = 1:12
     mesh_hamiltonian = Wannier._evaluate_wannier_operator(
@@ -260,9 +269,9 @@
         (; berry_connection = closed_centered_connection),
         subgroup,
     )
-    @test Wannier._symmetry_covariance_residual(
-        centered_connection_model, :berry_connection, kpoints
-    ).maximum < 1.0e-11
+    @test maximum(
+        covariance_residual(centered_connection_model, centered_connection_model.symmetry, kpoints).berry_connection.residual
+    ) < 1.0e-11
 
     zero_uHu = map(1:Wannier.n_kpoints(model)) do _
         [
@@ -315,9 +324,9 @@
         Wannier.n_Rvectors(operator) == Wannier.n_Rvectors(multi_operator_model)
             for operator in values(multi_operator_model.operators)
     )
-    @test Wannier._symmetry_covariance_residual(
-        multi_operator_model, :test_vector, kpoints
-    ).maximum < 1.0e-11
+    @test maximum(
+        covariance_residual(multi_operator_model, multi_operator_model.symmetry, kpoints).test_vector.residual
+    ) < 1.0e-11
 
     for law in (
             PolarVector(time_reversal = Even()),
@@ -362,9 +371,9 @@
         )
         evaluated = dropdims(evaluated; dims = ndims(evaluated))
         @test norm(evaluated - reference) < 5.0e-12
-        @test Wannier._symmetry_covariance_residual(
-            component_model, :test_operator, kpoints
-        ).maximum < 1.0e-11
+        @test maximum(
+            covariance_residual(component_model, component_model.symmetry, kpoints).test_operator.residual
+        ) < 1.0e-11
     end
 
     moment_hamiltonian = randn(
@@ -482,9 +491,9 @@
             NamedTuple{(name,)}((operator,)),
             subgroup,
         )
-        @test Wannier._symmetry_covariance_residual(
-            moment_model, name, kpoints
-        ).maximum < 1.0e-11
+        @test maximum(
+            covariance_residual(moment_model, moment_model.symmetry, kpoints)[name].residual
+        ) < 1.0e-11
     end
     closed_vector_index = Dict(
         vector => index for (index, vector) in enumerate(closed_moment_vectors)

@@ -84,6 +84,7 @@ function BerryCurvature(
 end
 
 result_name(::BerryCurvature) = :berry_curvature
+_observable_law(::BerryCurvature{<:Union{WYSV06, LVTS12}}) = CartesianTensor(2; time_reversal = Odd())
 requirements(::BerryCurvature) = _ObservableRequirements(
     (:hamiltonian, :berry_connection),
     (
