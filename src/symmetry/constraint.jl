@@ -800,8 +800,13 @@ project_covariant(U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint; kw
 """
     $(SIGNATURES)
 
-Residual `max_k ‖U(ki) − 𝒫[U](ki)‖` measuring how far the gauge is from
+Residual `max_k ‖U(ki) − 𝒫[U](ki)‖_F` measuring how far the gauge is from
 covariance (0 for a symmetry-adapted gauge).
+
+This is also the intertwining residual: `𝒫` projects onto the intertwiners of
+the little-group representations at each irreducible kpoint, and the full-mesh
+gauge is reconstructed from those kpoints, so intertwining there is equivalent
+to covariance of the whole gauge field.
 """
 function covariance_residual(U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint)
     P = project_covariant(U_ibz, sc)
