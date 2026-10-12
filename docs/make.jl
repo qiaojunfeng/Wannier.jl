@@ -48,6 +48,7 @@ EXAMPLES = [
         "Ge4Ru4" => "examples/sawf_ge4ru4.md",
         "ZrSiS with SOC" => "examples/sawf_zrsis.md",
         "Fe Berry curvature" => "examples/sawf_fe.md",
+        "Gauge transfer between meshes" => "examples/sawf_transfer.md",
     ],
     "Band representations" => [
         "SrVO3 crystal field" => "examples/tqc_srvo3.md",
