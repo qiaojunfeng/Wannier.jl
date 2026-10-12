@@ -576,7 +576,7 @@ function SymmetryConstraint(
         for idx in clusters
             eig_ibz === nothing || (any(!, view(ok, idx)) && (ok[idx] .= false))
             any(view(ok, idx)) && continue
-            V = _invariant_subspace(entries, idx)
+            V = _invariant_subspace(entries, idx; iki)
             isnothing(V) || push!(subspaces, (collect(idx), V))
         end
         projector[iki] = map(entries) do (d, L, trev)
@@ -683,18 +683,24 @@ function _coupling_clusters(entries, nbands::Integer; atol::Real = 1.0e-3)
 end
 
 # Thresholds of `_invariant_subspace`: Q eigenvalues within `KEEP_TOL` of one
-# are kept, those at most `DROP_BELOW` are dropped, anything in between leaves
-# the multiplet masked in full.
+# are kept; every other eigenvalue must lie at least `GAP` below one, so that
+# representation noise ε perturbs the kept eigenvectors by only O(ε/GAP),
+# which the invariance test below then validates. A spectrum with an
+# eigenvalue in between is ambiguous and leaves the multiplet masked in full
+# (with a warning): the data cannot tell a slightly truncated direction from
+# a noisy invariant one.
 const INVARIANT_SUBSPACE_KEEP_TOL = 1.0e-4
-const INVARIANT_SUBSPACE_DROP_BELOW = 0.9
+const INVARIANT_SUBSPACE_GAP = 1.0e-2
 
 # Largest little-group-invariant subspace of the band states `idx` (an energy
 # multiplet whose rows fail the unit-norm test), as orthonormal columns in the
 # `idx` coordinates, or `nothing` when there is none or it is ill-separated.
 # A unit vector v stays inside the band space under every ĥ iff
 # v†Qv = 1 for Q = ⟨d(ĥ)†d(ĥ)⟩ (conjugated for antiunitary ĥ, which act on
-# conj(v)); these vectors span the eigenvalue-one eigenspace of Q.
-function _invariant_subspace(entries, idx::AbstractVector{Int}; rtol::Real = 1.0e-3)
+# conj(v)); these vectors span the eigenvalue-one eigenspace of Q. Eigenvalues
+# below one belong to truncated directions, which are dropped whatever their
+# value; only the gap to the kept cluster matters.
+function _invariant_subspace(entries, idx::AbstractVector{Int}; rtol::Real = 1.0e-3, iki::Union{Int, Nothing} = nothing)
     CT = eltype(first(first(entries)))
     Q = zeros(CT, length(idx), length(idx))
     for (d, _, trev) in entries
@@ -705,11 +711,23 @@ function _invariant_subspace(entries, idx::AbstractVector{Int}; rtol::Real = 1.0
     λ, W = eigen(Hermitian(Q))
     keep = λ .>= 1 - INVARIANT_SUBSPACE_KEEP_TOL
     any(keep) || return nothing
-    all(keep .| (λ .<= INVARIANT_SUBSPACE_DROP_BELOW)) || return nothing
+    where = isnothing(iki) ? "" : " at IBZ kpoint $iki"
+    if !all(keep .| (λ .<= 1 - INVARIANT_SUBSPACE_GAP))
+        @warn "cut multiplet$where masked in full: the spectrum of Q = ⟨d†d⟩ has eigenvalues " *
+            "between $(1 - INVARIANT_SUBSPACE_GAP) and $(1 - INVARIANT_SUBSPACE_KEEP_TOL), too close to one " *
+            "to separate invariant from truncated directions; this masking is conservative, not a " *
+            "proof that no intertwining gauge exists on these bands" λ = round.(λ; sigdigits = 6)
+        return nothing
+    end
     V = W[:, keep]
     for (d, _, trev) in entries
         dV = d[idx, idx] * _kconj(V, trev)
-        norm(dV - V * (V' * dV)) <= rtol * max(1, norm(dV)) || return nothing
+        if norm(dV - V * (V' * dV)) > rtol * max(1, norm(dV))
+            @warn "cut multiplet$where masked in full: the eigenvalue-one eigenspace of Q = ⟨d†d⟩ is " *
+                "not mapped into itself by every d(ĥ) to within $rtol (representation noise); " *
+                "this masking is conservative, not a proof that no intertwining gauge exists on these bands"
+            return nothing
+        end
     end
     return Matrix{CT}(V)
 end

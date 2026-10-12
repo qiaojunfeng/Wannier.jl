@@ -170,12 +170,23 @@ end
     entries_trev = [entries[1], (ds, zeros(ComplexF64, 1, 1), true)]
     @test size(Wannier._invariant_subspace(entries_trev, [1, 2])) == (2, 1)
 
-    # a strict contraction (single irrep cut) or an ill-separated spectrum
-    # leaves the multiplet masked in full
+    # a strict contraction (single irrep cut) leaves the multiplet masked in full
     @test isnothing(Wannier._invariant_subspace([entries[1], (0.5 * ds, zeros(ComplexF64, 1, 1), false)], [1, 2]))
+    # a truncated direction with eigenvalue 0.95 is dropped, the exactly
+    # invariant one kept: both columns fail the norm test (norm² = 0.95), the
+    # gap 0.05 to the kept eigenvalue is resolved
     R = [1 1; 1 -1] / sqrt(2)
-    dambiguous = ComplexF64.(R * Diagonal([1, sqrt(0.9)]) * R')   # Q spectrum {1, 0.95}
-    @test isnothing(Wannier._invariant_subspace([entries[1], (dambiguous, zeros(ComplexF64, 1, 1), false)], [1, 2]))
+    dgap = ComplexF64.(R * Diagonal([1, sqrt(0.9)]) * R')   # Q spectrum {1, 0.95}
+    Vg = Wannier._invariant_subspace([entries[1], (dgap, zeros(ComplexF64, 1, 1), false)], [1, 2])
+    @test size(Vg) == (2, 1)
+    @test abs(abs(dot(Vg[:, 1], [1, 1] / sqrt(2))) - 1) < 1.0e-12
+    # an eigenvalue inside the gap window is ambiguous: masked in full, with a warning
+    dambiguous = ComplexF64.(R * Diagonal([1, sqrt(1 - 2 * 5.0e-3)]) * R')   # Q spectrum {1, 0.995}
+    @test (
+        @test_logs (:warn, r"conservative") isnothing(
+            Wannier._invariant_subspace([entries[1], (dambiguous, zeros(ComplexF64, 1, 1), false)], [1, 2])
+        )
+    )
 
     # both rows are flagged and coupled: one multiplet without eigenvalues
     @test Wannier._coupling_clusters(entries, 2) == [[1, 2]]

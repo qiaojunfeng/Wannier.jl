@@ -610,11 +610,18 @@ function schur_basis(
             isempty(Qos) && continue   # band-only irrep classes carry no gauge weight
             dλ = size(ρref[1], 1)
             mo, mb, mf = length(Qos), length(Qbs), nf
-            mf <= mo <= mb || error(
-                "infeasible symmetry constraint at IBZ kpoint $iki: " *
-                    "irrep with (m_f, m_o, m_b) = ($mf, $mo, $mb) violates m_f ≤ m_o ≤ m_b; " *
-                    "see wannier_feasibility"
-            )
+            if !(mf <= mo <= mb)
+                n_masked = nb - count(sc.projector.covariant_bands[iki])
+                masked_note = iszero(n_masked) ? "" :
+                    " (m_b is counted on the covariant band space: $n_masked of $nb bands are masked " *
+                    "because the window cuts their multiplet, so the count can be conservative; " *
+                    "enlarge the window if the missing irrep lies in a cut multiplet)"
+                error(
+                    "infeasible symmetry constraint at IBZ kpoint $iki: " *
+                        "irrep with (m_f, m_o, m_b) = ($mf, $mo, $mb) violates m_f ≤ m_o ≤ m_b; " *
+                        "see wannier_feasibility" * masked_note
+                )
+            end
             Bo = [hcat((Q[:, j] for Q in Qos)...) for j in 1:dλ]
             Bb = [hcat((Q[:, j] for Q in Qbs)...) for j in 1:dλ]
             push!(blks, SchurBlock{T}(dλ, mb, mo, mf, Bb, Bo))
