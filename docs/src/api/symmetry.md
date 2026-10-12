@@ -17,7 +17,7 @@ Pages = ["symmetry.md"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["symmetry/constraint.jl", "symmetry/subgroup.jl", "symmetry/schur_basis.jl", "symmetry/feasibility.jl", "models/symmetric_model.jl", "localization/symmetric/evaluations.jl", "localization/symmetric/layouts.jl", "localization/symmetric/objectives.jl", "localization/symmetric/symmetry_cost.jl"]
+Pages   = ["symmetry/constraint.jl", "symmetry/subgroup.jl", "symmetry/schur_basis.jl", "symmetry/feasibility.jl", "models/symmetric_model.jl", "localization/symmetric/evaluations.jl", "localization/symmetric/layouts.jl", "localization/symmetric/objectives.jl", "localization/symmetric/symmetry_cost.jl", "localization/symmetric/transfer.jl"]
 ```
 
 The symmetry operations, the reconstruction from the IBZ, and the orbital
