@@ -1,3 +1,4 @@
+export perturb_gauges
 # Gauges, eigenvalues and overlaps carried along symmetry operations, from the
 # IBZ to the full mesh. Conventions in `symops.jl`.
 
@@ -169,4 +170,26 @@ function symmetrize_gauges(
     end
 
     return U_sym
+end
+
+"""
+    perturb_gauges(U, ε; rng = Random.default_rng()) -> V
+
+A smooth random rotation of the gauge `U` (`n_bands × n_wann × n_kpts`) among
+its Wannier functions, `V(k) = U(k) exp(iεH(k))` with an independent random
+Hermitian `H(k)` of unit-variance entries at every kpoint: a kick of size
+`ε` that keeps the gauge semi-unitary and its subspace, but breaks every
+symmetry the gauge carried. Used to test whether a constrained minimizer is
+a local minimum of the unconstrained problem: a free minimization started
+from `perturb_gauges(U, 0.1)` returns to `U` when it is.
+"""
+function perturb_gauges(U::AbstractArray{<:Complex, 3}, ε::Real; rng::Random.AbstractRNG = Random.default_rng())
+    V = copy(U)
+    nw = size(U, 2)
+    for ik in axes(U, 3)
+        H = randn(rng, ComplexF64, nw, nw)
+        H = (H + H') / 2
+        V[:, :, ik] .= U[:, :, ik] * exp(im * ε * H)
+    end
+    return V
 end

@@ -2,6 +2,7 @@ module Wannier
 
 using Printf: @printf, @sprintf
 using LinearAlgebra
+using Random
 using StaticArrays
 using OrderedCollections
 using DocStringExtensions

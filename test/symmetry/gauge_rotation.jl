@@ -100,3 +100,18 @@ end
     dmax = maximum(maximum.(d))
     @test all(isapprox(0; atol = 1.0e-7), dmax)
 end
+
+@testitem "perturb_gauges" begin
+    using LinearAlgebra, Random
+    rng = MersenneTwister(3)
+    U = stack([Matrix(qr(randn(rng, ComplexF64, 5, 3)).Q)[:, 1:3] for _ in 1:4])
+    V = perturb_gauges(U, 0.1; rng = MersenneTwister(1))
+    # semi-unitary, same subspace, size of the kick
+    for ik in 1:4
+        @test V[:, :, ik]' * V[:, :, ik] ≈ I
+        @test V[:, :, ik] * V[:, :, ik]' ≈ U[:, :, ik] * U[:, :, ik]'
+        @test 0.05 < norm(V[:, :, ik] - U[:, :, ik]) < 1
+    end
+    @test perturb_gauges(U, 0.0) == U
+    @test perturb_gauges(U, 0.1; rng = MersenneTwister(1)) == V
+end
