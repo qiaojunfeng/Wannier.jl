@@ -193,6 +193,69 @@ combinations = decompose_band_representation(block; basis = :projections, max_so
 println(join(first(split(format_projections(suggest_projections(first(combinations), setting)), "\n"), 4), "\n"))
 
 #=
+## The complement of the quartet is atomic too
+
+That the 42-band block is atomic does not by itself make the quartet
+fragile rather than stable: stable invariants are additive, so the quartet
+and its 38-band complement, bands 37–74, could carry cancelling stable
+topology. The loophole closes by Wannierizing the complement with an atomic
+target. Its irreps decompose into band representations with vanishing
+indicators; every decomposition needs a site outside the Au ``d`` + S ``p``
+set, which is the fragile structure (the quartet is the 42-band atomic limit
+minus a band representation that is not a subset of it). The chemical
+choice is four Kramers pairs on Au, the S ``p`` shell and a Kramers ``s``
+pair on Cs.
+=#
+complement = bloch_irreps(build(6, "comp_AuS_dp"), setting; bands = 1:38)
+classify_band_topology(complement)
+
+#
+terms(c) = join(string.(c.terms), " + ")
+chemical = filter(
+    c -> occursin("4×(3f|2a(s½))", terms(c)) && occursin("(2d|2b(p½))", terms(c)) && occursin("(1b|2a(s½))", terms(c)) && !occursin("3e", terms(c)),
+    decompose_band_representation(complement)
+)
+terms(only(chemical))
+
+#=
+The shipped gauges give the constrained spread against the unconstrained
+MLWF of the same 38 bands, with a constraint cost of about one percent on
+every mesh, the Cs pair being the most extended function. Note the
+`start` column: the symmetrized MLWF converges only on ``4^3``; on the finer
+meshes the initial gauge is the converged gauge of the coarser mesh carried
+over with [`transfer_gauges`](@ref) through the 42-band gauges of both
+meshes (`start_covariant_move` is how far it was from covariant). The
+quartic energy ratio ``Q_4/\Omega^2`` at the constrained minimum decreases
+with the mesh as for the 42-band block, and the gap to the unconstrained
+quartic minimum shrinks, the opposite of the growth that marks the
+obstruction of Bi₂Se₃ under Θ.
+=#
+comp = read_table(joinpath(reference_dir, "complement.csv"))
+@printf("%-5s %10s %10s %10s %8s   %-22s %8s   %8s %8s\n", "mesh", "Ω SAWF", "max ω_n", "Ω MLWF", "cost", "start", "move", "Q4/Ω²", "ΔQ4 (%)")
+for (i, mesh) in enumerate(comp.mesh)
+    q = comp.quartic_sawf_min_A4[i] / comp.omega_sawf_A2[i]^2
+    Δ = 100 * (comp.quartic_sawf_min_A4[i] - comp.quartic_free_min_A4[i]) / comp.quartic_free_min_A4[i]
+    @printf(
+        "%-5d %10.4f %10.4f %10.4f %8.4f   %-22s %8.3f   %8.3f %8.1f\n", mesh, comp.omega_sawf_A2[i], comp.omega_sawf_n_max_A2[i],
+        comp.omega_mlwf_A2[i], comp.omega_sawf_A2[i] - comp.omega_mlwf_A2[i], comp.start[i], comp.start_covariant_move[i], q, Δ
+    )
+end
+
+# The transfer itself, between the shipped gauges of the ``6^3`` and ``8^3``
+# meshes: the real-space map keeps most of its weight in the home cell, the
+# transferred frame is close to orthonormal, and the covariant projection
+# barely moves it.
+sm6, sm8 = build(6, "comp_AuS_dp"), build(8, "comp_AuS_dp")
+B6 = reconstruct_gauges(read_u_mat(joinpath(root, "gauges", "k6_comp_AuS_dp_sawf_schur_u_ibz.mat")).U, sm6.constraint)
+B8 = reconstruct_gauges(read_u_mat(joinpath(root, "gauges", "k8_comp_AuS_dp_sawf_schur_u_ibz.mat")).U, sm8.constraint)
+U6 = read_u_mat(joinpath(root, "gauges", "k6_complement_sawf_schur_u.mat")).U   # the complement gauge on the full mesh
+U8_dst, W = transfer_gauges(U6, B6, sm6.constraint.kpoint_stars.kpoints_fbz, B8, sm8.constraint.kpoint_stars.kpoints_fbz)
+@printf(
+    "home-cell fraction %.3f, singular values %.3f–%.3f\n", sum(abs2, W[zero(Wannier.Vec3{Int})]) / 38,
+    minimum(minimum(svdvals(U8_dst[1:38, :, ik])) for ik in axes(U8_dst, 3)), maximum(maximum(svdvals(U8_dst[1:38, :, ik])) for ik in axes(U8_dst, 3))
+)
+
+#=
 ## What to take away
 
 - A fragile set is rejected by every atomic-limit target of its own
@@ -203,4 +266,8 @@ println(join(first(split(format_projections(suggest_projections(first(combinatio
 - The chemically natural 42-band composite is a converged atomic limit, so
   the fragile quartet is Wannierizable together with the bands it is
   entangled with.
+- Its 38-band complement is an atomic limit as well, which makes the
+  quartet fragile by the definition and not only by its eigenvalues; the
+  constrained run on the finer meshes is seeded by transferring the
+  coarser mesh's gauge through the 42-band gauges.
 =#
