@@ -231,10 +231,11 @@ quartic minimum shrinks, the opposite of the growth that marks the
 obstruction of Bi₂Se₃ under Θ.
 =#
 comp = read_table(joinpath(reference_dir, "complement.csv"))
+compq = read_table(joinpath(reference_dir, "complement_quartic.csv"))
 @printf("%-5s %10s %10s %10s %8s   %-22s %8s   %8s %8s\n", "mesh", "Ω SAWF", "max ω_n", "Ω MLWF", "cost", "start", "move", "Q4/Ω²", "ΔQ4 (%)")
 for (i, mesh) in enumerate(comp.mesh)
-    q = comp.quartic_sawf_min_A4[i] / comp.omega_sawf_A2[i]^2
-    Δ = 100 * (comp.quartic_sawf_min_A4[i] - comp.quartic_free_min_A4[i]) / comp.quartic_free_min_A4[i]
+    q = compq.quartic_sawf_min_A4[i] / comp.omega_sawf_A2[i]^2
+    Δ = 100 * (compq.quartic_sawf_min_A4[i] - compq.quartic_free_min_A4[i]) / compq.quartic_free_min_A4[i]
     @printf(
         "%-5d %10.4f %10.4f %10.4f %8.4f   %-22s %8.3f   %8.3f %8.1f\n", mesh, comp.omega_sawf_A2[i], comp.omega_sawf_n_max_A2[i],
         comp.omega_mlwf_A2[i], comp.omega_sawf_A2[i] - comp.omega_mlwf_A2[i], comp.start[i], comp.start_covariant_move[i], q, Δ
