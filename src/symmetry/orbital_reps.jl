@@ -386,7 +386,7 @@ function _cartesian_rotation(W::AbstractMatrix, lattice::AbstractMatrix)
 end
 
 """
-    _projection_combination(projections, candidates; atol = 1e-6) -> Matrix
+    _projection_combination(projections, candidates; atol = 1e-5) -> Matrix
 
 The coefficients `C` that write every orbital of `candidates` as a linear
 combination of the orbitals of `projections`, `candidates[i] = Σ_j C[j, i]
@@ -399,11 +399,13 @@ blocks); for spinor orbitals (`SpinorHydrogenOrbital`,
 coefficient matrices of `_spinor_coefficients`, so that the relativistic
 ``p_{1/2}`` and ``p_{3/2}`` orbitals of a site are complex combinations of
 its ``p ⊗ ½`` spinor projections (`C` is then complex). A candidate outside
-the span throws.
+the span throws. Centers match to `atol`, by default the five decimals of
+an `.nnkp` file, so that candidates generated at exact Wyckoff coordinates
+find their projections; see [`snap_centers`](@ref) for the exact repair.
 """
 function _projection_combination(
         projections::AbstractVector{<:Orbital}, candidates::AbstractVector{<:Orbital};
-        atol::Real = 1.0e-6,
+        atol::Real = 1.0e-5,
     )
     spinors = all(p -> p isa Union{SpinorHydrogenOrbital, RelativisticHydrogenOrbital}, projections)
     spinors || all(p -> p isa HydrogenOrbital, projections) ||

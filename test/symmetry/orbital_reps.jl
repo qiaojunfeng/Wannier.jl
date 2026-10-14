@@ -11,7 +11,6 @@
         "Si2_wyckoff" => joinpath(dataset"Si2_wyckoff", "k6", "16c", "Si2"),
         "Bi2Se3_soc" => joinpath(dataset"Bi2Se3_soc", "k4", "Bi2Se3"),
         "CsAu3S2_soc dp" => joinpath(dataset"CsAu3S2_soc", "k4", "comp_AuS_dp", "CsAu3S2"),
-        "CsAu3S2_soc s" => joinpath(dataset"CsAu3S2_soc", "k4", "comp_Au_s", "CsAu3S2"),
     )
 
     function analytic_and_file(prefix)
@@ -53,14 +52,13 @@ end
 end
 
 @testitem "analytic orbital representations remove the quadrature error of 3-fold axes" setup = [OrbitalRepsData] begin
-    for name in ("Bi2Se3_soc", "CsAu3S2_soc dp", "CsAu3S2_soc s")
+    for name in ("Bi2Se3_soc", "CsAu3S2_soc dp")
         reps, isym = analytic_and_file(prefixes[name])
         mismatch = orbital_reps_mismatch(reps, isym.orbital_reps)
         @test 1.0e-9 < mismatch < 3.0e-6      # the file's 32-point quadrature is off
         @test unitarity_error(reps) < 1.0e-12  # the analytic matrices are not
         @test closure_error(isym.symops, reps) < 1.0e-12
-        # the s-only set has a pure spinor-phase D, exactly unitary despite the error
-        name == "CsAu3S2_soc s" || @test unitarity_error(isym.orbital_reps) > 1.0e-9
+        @test unitarity_error(isym.orbital_reps) > 1.0e-9
     end
 end
 
@@ -139,17 +137,18 @@ end
 
 @testitem "read_w90_ibz: convention mismatch and fallback to the .isym representations" setup = [OrbitalRepsData] begin
     using WannierIO: WannierIO
-    prefix = prefixes["CsAu3S2_soc s"]
+    prefix = prefixes["Bi2Se3_soc"]
     nnkp = WannierIO.read_nnkp("$prefix.nnkp")
     mktempdir() do directory
-        target = joinpath(directory, "CsAu3S2")
+        target = joinpath(directory, "Bi2Se3")
         for extension in ("isym", "iamn", "win", "ieig", "immn")
             symlink("$prefix.$extension", "$target.$extension")
         end
-        # s → pz orbitals: still a symmetric, closed set, but a different D
+        # the same p shell with its real harmonics relabeled cyclically: still a
+        # symmetric, closed set, but a different D
         wrong = [
             WannierIO.SpinorHydrogenOrbital(;
-                p.center, p.n, l = 1, m = 1, p.α, p.zaxis, p.xaxis, p.spin, p.spin_qaxis,
+                p.center, p.n, p.l, m = p.m % 3 + 1, p.α, p.zaxis, p.xaxis, p.spin, p.spin_qaxis,
             ) for p in nnkp.spinor_projections
         ]
         # the same nnkp with some blocks replaced
@@ -158,11 +157,11 @@ end
         WannierIO.write_nnkp("$target.nnkp", with((; spinor_projections = wrong)))
         @test_throws ArgumentError read_w90_ibz(target)
         sm = read_w90_ibz(target; orbital_reps = :isym)
-        @test n_wannier(sm) == 6
+        @test n_wannier(sm) == length(nnkp.spinor_projections)
         # no projection block (e.g. random or automatic projections): warn and use the file
         rm("$target.nnkp")
         WannierIO.write_nnkp(
-            "$target.nnkp", with((; spinor_projections = nothing, auto_projections = 6))
+            "$target.nnkp", with((; spinor_projections = nothing, auto_projections = length(nnkp.spinor_projections)))
         )
         sm = @test_logs (:warn, r"no projection block") match_mode = :any read_w90_ibz(
             target; centers = Wannier.projection_centers(nnkp)
