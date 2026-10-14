@@ -19,13 +19,22 @@ of the `.isym` data (typically ``10^{-7}`` relative), which limits how
 covariant `U_ibz` can be. [`evaluate`](@ref) reports the breakdown of any
 objective at `U_ibz`.
 """
-spread(sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3}) =
-    spread_ibz(sm.overlaps, U_ibz, sm.constraint)
-spread(sm::SymmetricModel) = spread(sm, _initial_U_ibz(sm))
+spread(sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3}; guiding_centers = nothing) =
+    spread_ibz(sm.overlaps, U_ibz, sm.constraint; guiding_centers)
+spread(sm::SymmetricModel; guiding_centers = nothing) = spread(sm, _initial_U_ibz(sm); guiding_centers)
 
-evaluate(sm::SymmetricModel, ::Variance, U_ibz::AbstractArray{<:Complex, 3}) = spread(sm, U_ibz)
+evaluate(sm::SymmetricModel, obj::Variance, U_ibz::AbstractArray{<:Complex, 3}) =
+    spread(sm, U_ibz; guiding_centers = obj.guiding_centers)
 evaluate(sm::SymmetricModel, obj::CenteredVariance, U_ibz::AbstractArray{<:Complex, 3}) =
-    _omega_center(spread(sm, U_ibz); obj.r0, obj.λ)
+    _omega_center(spread(sm, U_ibz; guiding_centers = obj.guiding_centers); obj.r0, obj.λ)
+
+# the guides of the symmetric workspaces (`Problem` applies them, see `objective.jl`)
+_apply_guiding_centers!(ws::SymmetricFullMeshWorkspace, obj::Objective) = _apply_guiding_centers!(ws.full, obj)
+function _apply_guiding_centers!(ws::IBZFactorizedWorkspace, obj::Objective)
+    ws.guiding_centers .= _guiding_centers_vector(guiding_centers(obj), length(ws.guiding_centers), eltype(eltype(ws.guiding_centers)))
+    return nothing
+end
+_apply_guiding_centers!(ws::SchurWorkspace, obj::Objective) = _apply_guiding_centers!(ws.inner, obj)
 evaluate(sm::SymmetricModel, obj::Union{Variance, CenteredVariance}) =
     evaluate(sm, obj, _initial_U_ibz(sm))
 

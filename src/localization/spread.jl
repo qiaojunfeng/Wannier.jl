@@ -215,16 +215,23 @@ function _omega!(kneighbors::KpointNeighbors{FT}, M, ws::FullMeshWorkspace) wher
 end
 
 """
-    spread(model, [U])
-    spread(kneighbors, M, U)
+    spread(model, [U]; guiding_centers = nothing)
+    spread(kneighbors, M, U; guiding_centers = nothing)
 
 Compute WF spread for a [`Model`](@ref), potentially for a given gauge `U`, or by explicitely giving
 `kneighbors` and `M`; for a model these are `model.kneighbors` and `model.overlaps`.
+`guiding_centers` fixes the branches of the center term as the objective
+does, see [`guiding_centers`](@ref): pass the objective's guides to evaluate
+the same functional the optimizer minimized.
 """
-spread(model::Model) = spread(model, model.gauges)
-spread(model::Model, gauges) = spread(model.kneighbors, model.overlaps, gauges)
+spread(model::Model; guiding_centers = nothing) = spread(model, model.gauges; guiding_centers)
+spread(model::Model, gauges; guiding_centers = nothing) =
+    spread(model.kneighbors, model.overlaps, gauges; guiding_centers)
 
-function spread(kneighbors::KpointNeighbors, M::AbstractArray{<:Complex, 4}, U::AbstractArray{<:Complex, 3})
+function spread(
+        kneighbors::KpointNeighbors, M::AbstractArray{<:Complex, 4}, U::AbstractArray{<:Complex, 3};
+        guiding_centers = nothing,
+    )
     n_kpts = size(M, 4)
     n_bvecs = size(M, 3)
     n_bands = size(U, 1)
@@ -232,9 +239,10 @@ function spread(kneighbors::KpointNeighbors, M::AbstractArray{<:Complex, 4}, U::
     FT = real(eltype(M))
     MU, Mt = _alloc_mu_mt_packed(FT, n_kpts, n_bvecs, n_bands, n_wann)
     r = zeros(Vec3{FT}, n_wann)
+    guide = _guiding_centers_vector(_check_guiding_centers(guiding_centers), n_wann, FT)
 
     compute_MU_Mt!(MU, Mt, kneighbors, M, U)
-    return _omega!(r, kneighbors, M, Mt, MU)
+    return _omega!(r, kneighbors, M, Mt, MU; guide)
 end
 
 function Base.show(io::IO, ::MIME"text/plain", Ω::Spread)

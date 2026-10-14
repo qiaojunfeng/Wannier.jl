@@ -595,7 +595,7 @@ from the reconstructed diagonals `t_n^{(kf,bf)}` of the sweep.
 """
 function spread_ibz(
         M_ibz::AbstractArray{<:Complex, 4}, U_ibz::AbstractArray{<:Complex, 3},
-        sc::SymmetryConstraint{T},
+        sc::SymmetryConstraint{T}; guiding_centers = nothing,
     ) where {T}
     nb, nw, nki, nkf, nbv = n_bands(sc), n_wannier(sc), n_kpoints(sc), n_kpoints_fbz(sc), n_bvectors(sc)
     (; fbz2ibz) = sc.kpoint_stars
@@ -603,6 +603,7 @@ function spread_ibz(
     bvecs = sc.neighbor_stars.kstencil.bvectors
     # the masks only shape the gradient layout, not the value
     ws = IBZFactorizedWorkspace(falses(nb, nki), sc)
+    ws.guiding_centers .= _guiding_centers_vector(_check_guiding_centers(guiding_centers), nw, T)
     copyto!(ws.U_ibz, U_ibz)
     # the sweep fills `ws.Mt`, the reconstructed diagonals `ws.tdiag` and the centers
     _fg_factorized_core!(nothing, nothing, M_ibz, sc, ws)

@@ -1,4 +1,4 @@
-export Variance, CenteredVariance, SpinCoupledVariance, CenteredSpinCoupledVariance
+export Variance, CenteredVariance, SpinCoupledVariance, CenteredSpinCoupledVariance, guiding_centers
 export Problem, default_objective, default_layout, default_evaluation, evaluate
 
 """
@@ -106,12 +106,58 @@ allocate_workspace(model, obj::Objective, layout::Layout, ::Nothing; backend = C
 # -------------------------------------------------------------------------
 
 """
-    Variance()
+    guiding_centers(objective) -> Union{Nothing, Vector{Vec3}}
+
+The fixed guiding centers of an objective's Marzari-Vanderbilt center term,
+`nothing` for the principal branch. The branch of ``\\mathrm{Im}\\ln
+\\widetilde{M}_{nn}`` is chosen nearest to ``\\mathbf{b}\\cdot\\mathbf{r}_n^{\\rm
+guide}`` (`imaglog_guided`), so an objective with guides is a different
+functional from the same objective without them whenever a Wannier function
+sits farther than half a lattice vector from the origin; like wannier90's
+`guiding_centres`, the guides are constants of the run and are never updated
+from the iterate. Objectives without a center term return `nothing`.
+[`Problem`](@ref) copies the guides into the workspace it allocates, for
+every model and evaluation; [`spread`](@ref) takes the same keyword.
+"""
+guiding_centers(::Objective) = nothing
+
+# the workspace buffer that holds the guides, zeros when `nothing`
+function _guiding_centers_vector(guides, n_wann::Integer, ::Type{T}) where {T <: Real}
+    guides === nothing && return zeros(Vec3{T}, n_wann)
+    length(guides) == n_wann || throw(
+        DimensionMismatch("guiding_centers must have one Vec3 per Wannier function ($n_wann), got $(length(guides))")
+    )
+    return Vector{Vec3{T}}(guides)
+end
+
+_check_guiding_centers(guides) = (guides === nothing || guides isa AbstractVector{<:Vec3}) ? guides :
+    throw(ArgumentError("guiding_centers must be `nothing` or a vector of Vec3 (Cartesian Å), got $(typeof(guides))"))
+
+"""
+    _apply_guiding_centers!(workspace, objective)
+
+Copy [`guiding_centers`](@ref) of `objective` into every center-term buffer
+of `workspace`; a no-op for `nothing`. Called by [`Problem`](@ref).
+"""
+_apply_guiding_centers!(::Workspace, ::Objective) = nothing
+function _apply_guiding_centers!(ws::FullMeshWorkspace, obj::Objective)
+    ws.guiding_centers .= _guiding_centers_vector(guiding_centers(obj), length(ws.guiding_centers), eltype(eltype(ws.guiding_centers)))
+    return nothing
+end
+
+"""
+    Variance(; guiding_centers = nothing)
 
 Marzari-Vanderbilt variance spread functional. Works on `Model` for both
 the isolated (`ULayout`) and entangled (`XYLayout`) cases.
+`guiding_centers`, one `Vec3` per Wannier function in Cartesian Å, fixes the
+branches of the center term, see [`guiding_centers`](@ref).
 """
-struct Variance <: Objective end
+struct Variance{G <: Union{Nothing, Vector{<:Vec3}}} <: Objective
+    guiding_centers::G
+end
+Variance(; guiding_centers = nothing) = Variance(_check_guiding_centers(guiding_centers))
+guiding_centers(obj::Variance) = obj.guiding_centers
 
 default_layout(model::Model, ::Variance) = isentangled(model) ? XYLayout() : ULayout()
 
@@ -138,22 +184,32 @@ end
 # -------------------------------------------------------------------------
 
 """
-    CenteredVariance(r0, λ)
+    CenteredVariance(r0, λ; guiding_centers = nothing)
 
 Marzari-Vanderbilt variance with a per-WF center penalty
 `Ωc = λ · Σₙ |r_n − r0[n]|²`. `r0` is a length-`n_wann` vector of target
-centers (Cartesian, Å); `λ` is the penalty strength.
+centers (Cartesian, Å); `λ` is the penalty strength. `guiding_centers`
+fixes the branches of the center term, see [`guiding_centers`](@ref); it is
+a separate choice from `r0`, which only enters the penalty.
 
 # Fields
 $(FIELDS)
 """
-struct CenteredVariance{T <: Real} <: Objective
+struct CenteredVariance{T <: Real, G <: Union{Nothing, Vector{<:Vec3}}} <: Objective
     """target WF centers, length-`n_wann` vector, Cartesian coordinates in Å"""
     r0::Vector{Vec3{T}}
 
     """strength of the center penalty `Ωc = λ · Σₙ |r_n − r0[n]|²`"""
     λ::T
+
+    """fixed guiding centers of the center term, `nothing` for the principal branch"""
+    guiding_centers::G
 end
+CenteredVariance(r0::Vector{Vec3{T}}, λ::T; guiding_centers = nothing) where {T <: Real} =
+    CenteredVariance(r0, λ, _check_guiding_centers(guiding_centers))
+CenteredVariance(r0::AbstractVector, λ::Real; guiding_centers = nothing) =
+    CenteredVariance(Vector{Vec3{float(typeof(λ))}}(r0), float(λ); guiding_centers)
+guiding_centers(obj::CenteredVariance) = obj.guiding_centers
 
 default_layout(model::Model, ::CenteredVariance) = isentangled(model) ? XYLayout() : ULayout()
 
@@ -211,6 +267,12 @@ struct SpinWorkspace{T, WU, WD, C} <: Workspace
     coupling::C
 end
 
+function _apply_guiding_centers!(ws::SpinWorkspace, obj::Objective)
+    _apply_guiding_centers!(ws.up, obj)
+    _apply_guiding_centers!(ws.dn, obj)
+    return nothing
+end
+
 _smallest_diagonal_overlap(ws::SpinWorkspace) = min(_smallest_diagonal_overlap(ws.up), _smallest_diagonal_overlap(ws.dn))
 
 # One channel workspace per factor of the `ProductLayout`, allocated by the
@@ -237,19 +299,27 @@ end
 _coupling_workspace(::SpinModel) = nothing
 
 """
-    SpinCoupledVariance(λ_spin)
+    SpinCoupledVariance(λ_spin; guiding_centers = nothing)
 
 Co-optimization of two spin channels: `Ω = Ωup + Ωdn + λ_spin · Ωupdn` where
 `Ωupdn = n_wann − tr(|⟨u↑|u↓⟩|²)` is the ↑↓ overlap penalty (see
-`_omega_updn`). Operates on a `SpinModel`.
+`_omega_updn`). Operates on a `SpinModel`. `guiding_centers`, shared by
+both channels, fixes the branches of the center terms, see
+[`guiding_centers`](@ref).
 
 # Fields
 $(FIELDS)
 """
-struct SpinCoupledVariance{T <: Real} <: Objective
+struct SpinCoupledVariance{T <: Real, G <: Union{Nothing, Vector{<:Vec3}}} <: Objective
     """weight of the ↑↓ overlap penalty `Ωupdn` in the total spread"""
     λ_spin::T
+
+    """fixed guiding centers of both center terms, `nothing` for the principal branch"""
+    guiding_centers::G
 end
+SpinCoupledVariance(λ_spin::Real; guiding_centers = nothing) =
+    SpinCoupledVariance(λ_spin, _check_guiding_centers(guiding_centers))
+guiding_centers(obj::SpinCoupledVariance) = obj.guiding_centers
 
 default_layout(::SpinModel, ::SpinCoupledVariance) = ProductLayout(XYLayout(), XYLayout())
 
@@ -257,7 +327,7 @@ allocate_workspace(model::SpinModel, ::SpinCoupledVariance, layout::ProductLayou
     SpinWorkspace(model, layout)
 
 """
-    CenteredSpinCoupledVariance(r0, λ, λ_spin)
+    CenteredSpinCoupledVariance(r0, λ, λ_spin; guiding_centers = nothing)
 
 `SpinCoupledVariance` plus a shared-center penalty applied on both spin
 channels (see `CenteredVariance`).
@@ -265,7 +335,7 @@ channels (see `CenteredVariance`).
 # Fields
 $(FIELDS)
 """
-struct CenteredSpinCoupledVariance{T <: Real} <: Objective
+struct CenteredSpinCoupledVariance{T <: Real, G <: Union{Nothing, Vector{<:Vec3}}} <: Objective
     """target WF centers shared by both spin channels, length-`n_wann` vector,
     Cartesian coordinates in Å"""
     r0::Vector{Vec3{T}}
@@ -275,7 +345,15 @@ struct CenteredSpinCoupledVariance{T <: Real} <: Objective
 
     """weight of the ↑↓ overlap penalty `Ωupdn` in the total spread"""
     λ_spin::T
+
+    """fixed guiding centers of both center terms, `nothing` for the principal branch"""
+    guiding_centers::G
 end
+CenteredSpinCoupledVariance(r0::Vector{Vec3{T}}, λ::T, λ_spin::T; guiding_centers = nothing) where {T <: Real} =
+    CenteredSpinCoupledVariance(r0, λ, λ_spin, _check_guiding_centers(guiding_centers))
+CenteredSpinCoupledVariance(r0::AbstractVector, λ::Real, λ_spin::Real; guiding_centers = nothing) =
+    (T = float(promote_type(typeof(λ), typeof(λ_spin))); CenteredSpinCoupledVariance(Vector{Vec3{T}}(r0), T(λ), T(λ_spin); guiding_centers))
+guiding_centers(obj::CenteredSpinCoupledVariance) = obj.guiding_centers
 
 default_layout(::SpinModel, ::CenteredSpinCoupledVariance) = ProductLayout(XYLayout(), XYLayout())
 
@@ -330,6 +408,7 @@ function Problem(
         evaluation = default_evaluation(model, objective, layout),
     )
     ws = allocate_workspace(model, objective, layout, evaluation)
+    _apply_guiding_centers!(ws, objective)
     return Problem(model, objective, layout, evaluation, ws)
 end
 
@@ -350,6 +429,7 @@ function Problem(
     rotated.overlaps .= transform_gauge(rotated.overlaps, rotated.kneighbors.kpb_k, rotated.gauges)
     rotated.gauges .= identity_gauge(eltype(rotated.gauges), nw, n_kpoints(rotated))
     ws = allocate_workspace(rotated, objective, layout, evaluation)
+    _apply_guiding_centers!(ws, objective)
     return Problem(rotated, objective, layout, evaluation, ws)
 end
 

@@ -115,11 +115,14 @@ seeds symmetrized over Hermiticity pairs). The stencil must have positive weight
     U_ibz = localize(SymmetricModel(sm; gauges = U_ibz), Quartic())
     ```
 """
-struct Quartic{R <: Union{Nothing, Vector{<:Vec3}}} <: Objective
+struct Quartic{R <: Union{Nothing, Vector{<:Vec3}}, G <: Union{Nothing, Vector{<:Vec3}}} <: Objective
     centering::Symbol
     references::R
+    """fixed guiding centers of the center term (actual centering), `nothing`
+    for the principal branch, see [`guiding_centers`](@ref)"""
+    guiding_centers::G
 
-    function Quartic(; centering::Symbol = :actual, references = nothing)
+    function Quartic(; centering::Symbol = :actual, references = nothing, guiding_centers = nothing)
         centering in (:actual, :raw, :fixed) ||
             throw(ArgumentError("centering must be :actual, :raw or :fixed, got :$centering"))
         if centering == :fixed
@@ -128,7 +131,8 @@ struct Quartic{R <: Union{Nothing, Vector{<:Vec3}}} <: Objective
         elseif references !== nothing
             throw(ArgumentError("`references` are only used with centering = :fixed"))
         end
-        return new{typeof(references)}(centering, references)
+        guides = _check_guiding_centers(guiding_centers)
+        return new{typeof(references), typeof(guides)}(centering, references, guides)
     end
 end
 
@@ -274,6 +278,7 @@ quartic_energy(model::Model, U::AbstractArray{<:Complex, 3} = model.gauges; kwar
 # -------------------------------------------------------------------------
 
 default_layout(model::Model, ::Quartic) = isentangled(model) ? XYLayout() : ULayout()
+guiding_centers(obj::Quartic) = obj.guiding_centers
 
 allocate_workspace(model::Model, ::Quartic, ::Layout; backend = CPU()) = FullMeshWorkspace(model)
 
