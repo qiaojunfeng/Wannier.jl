@@ -123,6 +123,7 @@ include("localization/symmetric/objectives.jl")
 include("localization/symmetric/symmetry_cost.jl")
 include("localization/symmetric/transfer.jl")
 include("localization/symmetric/spin.jl")
+include("localization/subspace_angles.jl")
 include("io/w90/ibz.jl")
 
 # Band topology: stubs filled by the Crystalline extension

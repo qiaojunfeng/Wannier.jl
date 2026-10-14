@@ -755,7 +755,7 @@ function solve(prob::Problem, solver::OptimLBFGS)
         diagonal overlap ⟨u_n(k)|u_n(k+b)⟩ fell to $(round(vanishing.smallest[]; sigdigits = 2)), below \
         $(round(threshold; sigdigits = 2)). The discretized spread is discontinuous where an overlap vanishes, \
         so this is not a converged minimum: the k-mesh is too coarse for these Wannier functions, or the \
-        (constrained) target cannot be realized by a smooth gauge. Refine the mesh or change the target."
+        (constrained) target cannot be realized by a smooth gauge. Refine the mesh or change the target; `subspace_angles` tells whether the mesh resolves the subspaces."
     result = LocalizationResult(
         solution,
         Float64(Optim.minimum(opt)),
