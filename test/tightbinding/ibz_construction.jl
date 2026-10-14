@@ -74,6 +74,25 @@ end
         law = Wannier.Scalar(time_reversal = Wannier.Even()), hermitian = true,
     )
     operators = (; berry_connection = BerryConnection(; imlog_diag = false), squared)
+    # a full-matrix operator in the reconstructed gauge passes the gauge check;
+    # one in the gauge of an independent run (here: a random unitary within
+    # each star member, as a separate nscf run would give) is rejected
+    E = Wannier.reconstruct_eigenvalues(Ei, sc)
+    full = zeros(ComplexF64, size(E, 1), size(E, 1), 1, size(E, 2))
+    for ik in axes(E, 2)
+        full[:, :, 1, ik] .= Diagonal(E[:, ik] .^ 2)
+    end
+    law = Wannier.Scalar(time_reversal = Wannier.Even())
+    @test Wannier._check_reconstructed_gauge(:full, BlochOperator(full; law, hermitian = true), sm) === nothing
+    foreign = copy(full)
+    for ikf in axes(E, 2)
+        ikf in sc.kpoint_stars.ibz2fbz && continue
+        V = Wannier.lowdin_orthonormalize(randn(ComplexF64, size(E, 1), size(E, 1)))
+        foreign[:, :, 1, ikf] .= V' * full[:, :, 1, ikf] * V
+    end
+    @test_throws ArgumentError TightBindingModel(
+        sm; centers = :target, operators = (; foreign = BlochOperator(foreign; law, hermitian = true)),
+    )
     reference = TightBindingModel(sm; centers = :target, operators, construction = FBZConstruction())
     factorized = TightBindingModel(sm; centers = :target, operators)
     @test factorized.Rspace.vectors == reference.Rspace.vectors

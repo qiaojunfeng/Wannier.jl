@@ -333,8 +333,55 @@ _unsupported_ibz_operator(name::Symbol, operator) = throw(
 
 _ibz_operator_values(name::Symbol, operator, sm, U_ibz, ws) = _unsupported_ibz_operator(name, operator)
 
+"""
+Check that a full-mesh Bloch operator is given in the band gauge of the
+reconstructed states ``\\hat g_0 \\psi_{k_i}``, in which every star member is
+fixed by its IBZ value, ``O(g_0 k_i) = Γ(g_0) ⊗ 𝒦[O(k_i)]`` with no band
+rotation at all (SM Lemma Oband in band space; `Γ(g_0) = η_O^θ D^(O)(S_0)`,
+the tensor representation of the operator law with its time-reversal parity
+folded in for an antiunitary `g_0`, as `_component_reps` builds it). Matrices from an independent DFT run (a `.spn` file of a
+separate nscf calculation) carry that run's phases and degenerate-subspace
+rotations and fail this at the first star member.
+"""
+function _check_reconstructed_gauge(name::Symbol, operator::BlochOperator, sm; rtol::Real = 1.0e-6)
+    sc = sm.constraint
+    (; fbz2ibz, ibz2fbz, trev) = sc.kpoint_stars
+    symmetry = sc.wannier_symmetry
+    O = operator.values
+    ndims(O) == 2 && return nothing  # a diagonal scalar operator is gauge invariant
+    n_bands = size(O, 1)
+    Ok = reshape(O, n_bands, n_bands, :, size(O, ndims(O)))
+    component_reps = _component_reps(operator.law, symmetry, real_lattice(sm))
+    worst = 0.0
+    for ikf in axes(Ok, 4)
+        iki, ig = fbz2ibz[ikf]
+        Γ = component_reps[ig]
+        X = view(Ok, :, :, :, ibz2fbz[iki])
+        for β in axes(Ok, 3)
+            expected = zeros(eltype(O), n_bands, n_bands)
+            for α in axes(Ok, 3)
+                iszero(Γ[β, α]) || (expected .+= Γ[β, α] .* view(X, :, :, α))
+            end
+            trev[ikf] && (expected = conj.(expected))
+            scale = max(norm(expected), eps(real(eltype(O))))
+            worst = max(worst, norm(view(Ok, :, :, β, ikf) - expected) / scale)
+        end
+    end
+    worst <= rtol || throw(
+        ArgumentError(
+            "operator :$name is not in the band gauge of the states reconstructed from " *
+                "the irreducible wedge (relative covariance residual $worst at the star " *
+                "members). Matrices of an independent DFT run, such as a `.spn` file, " *
+                "carry that run's gauge and cannot be used with IBZConstruction; use " *
+                "construction = FBZConstruction() with a full-mesh model",
+        ),
+    )
+    return nothing
+end
+
 function _ibz_operator_values(name::Symbol, operator::BlochOperator, sm, U_ibz, ws)
     _supports_homogeneous_symmetry_closure(operator.law) || _unsupported_ibz_operator(name, operator)
+    _check_reconstructed_gauge(name, operator, sm)
     fill_values! = (values, ikfs) -> _fill_bloch_operator!(values, operator, U_ibz, sm.constraint, ikfs)
     return (; fill_values!, law = operator.law, n_comps = n_components(operator.law), center_shift = false)
 end
