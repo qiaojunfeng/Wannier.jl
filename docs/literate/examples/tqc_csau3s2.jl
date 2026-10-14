@@ -168,10 +168,11 @@ topology. The loophole closes by Wannierizing the complement with an atomic
 target. Its irreps decompose into band representations with vanishing
 indicators; every decomposition needs a site outside the Au ``d`` + S ``p``
 set, which is the fragile structure (the quartet is the 42-band atomic limit
-minus a band representation that is not a subset of it). The only
-decomposition that keeps the full Au ``d`` + S ``p`` content adds a Kramers
-``s`` pair at the empty inversion center, Wyckoff ``1b`` of the standard
-setting (the dataset's origin; Cs sits at ``1a``).
+minus a band representation that is not a subset of it). The decomposition
+that keeps the S ``p`` shell intact has four of the five even Au pairs of the
+block plus a Kramers ``s`` pair at the empty inversion center, Wyckoff ``1b``
+of the standard setting (the dataset's origin; Cs sits at ``1a``): the
+quartet is the difference ``(3f|s½) − (1b|s½)``, six states minus two.
 =#
 complement = bloch_irreps(build(6, "comp_AuS_dp"), setting; bands = 1:38)
 classify_band_topology(complement)
