@@ -21,6 +21,15 @@ pairs of Se ``p`` orbitals under the full magnetic group ``D_{3d} \times
 four times but present three times, and its parity partner twice against
 three. Without the symmetry constraint the same bands do localize, into
 time-reversal-breaking Wannier functions.
+
+Under time reversal alone the same target passes the pointwise test at every
+k-point: the obstruction becomes eigenvalue-invisible, as in the
+[Kane–Mele model](@ref "Band representations: constructive test, the Kane–Mele model").
+In three dimensions the Kramers-paired spread stays bounded and does not
+expose it either; the quartic gradient energy does, through the gap between
+its constrained and its unconstrained minimum, which grows with the mesh
+(see the [lattice Dirac model](@ref "Quartic gradient energy: lattice Dirac model")
+for the mechanism on an analytic model).
 =#
 
 # ## Preparation
@@ -80,8 +89,9 @@ end
 
 #=
 Since the parity count belongs to inversion, no subgroup containing inversion
-can restore feasibility; a ``C_{3v}``-only constraint would probe the mirror
-Chern number instead and is not part of this dataset.
+can restore feasibility. Without inversion the verdict changes: under time
+reversal alone the target is feasible at every k-point, and the obstruction
+has to be found otherwise ([below](@ref "Time reversal alone: an eigenvalue-invisible obstruction")).
 
 ## Irreps and band representations
 
@@ -155,13 +165,90 @@ for mesh in (4, 6, 8)
 end
 
 #=
-The MLWF gauge is far from covariant under the magnetic group, as it must
-be: a covariant gauge does not exist for these bands.
+## Time reversal alone: an eigenvalue-invisible obstruction
+
+[`SymmetricModel(sm, operations)`](@ref) restricts the ``D_{3d} \times
+\Theta`` data to a subgroup of their operations, with no new Bloch data:
+the same states and target, more irreducible kpoints, fewer constraints.
+The subgroup ``\{E, \Theta\}`` consists of the two operations with the
+identity rotation and no translation. Under it the only constraint is
+Kramers pairing, and the Se-``p`` target passes the pointwise test at every
+k-point of every mesh.
+
+Its constrained minima are shipped in `gauges/`: the minimizer of the
+quartic gradient energy ([`Quartic`](@ref), [`quartic_energy`](@ref))
+``Q_4 = \langle\rho_{\mathbf k}^2\rangle``, the mesh average of the square of
+the spread density whose average is ``\Omega``, under ``\Theta`` alone (on
+the IBZ of ``\{E, \Theta\}``) and without constraint (on the full mesh, started
+from the MLWF gauge). Here they are evaluated, not reoptimized; with
+`WANNIER_TUTORIAL_OPTIMIZE=1` both minimizations are redone, which takes
+tens of minutes (the runs need hundreds to a few thousand L-BFGS
+iterations).
 =#
-U8 = read_u_mat(joinpath(root, "gauges", "k8_mlwf_u.mat")).U
-symmetry_residual(U8, build(8))
+quartic_reference = read_table(joinpath(reference_dir, "quartic.csv"))
+theta_operations(sm) = findall(op -> op.W == I && all(iszero, op.v), symmetry_operations(sm))
+quartic_lbfgs() = OptimLBFGS(; max_iter = 10000, g_tol = 1.0e-6, f_tol = 0.0, perturbation = 1.0e-8, seed = 1)
+function quartic_minima(mesh)
+    sm = build(mesh)
+    sm_theta = SymmetricModel(sm, theta_operations(sm))
+    model = Wannier.Model(sm)
+    if optimize
+        ## the Θ-constrained minimum from the Kramers-paired projection start, and
+        ## the unconstrained one warm-started from the MLWF gauge
+        U_theta = solve(Problem(sm_theta, Quartic()), quartic_lbfgs()).solution
+        U_mlwf = read_u_mat(joinpath(root, "gauges", "k$(mesh)_mlwf_u.mat")).U
+        U_free = solve(Problem(Wannier.Model(model; gauges = U_mlwf), Quartic()), quartic_lbfgs()).solution
+    else
+        U_theta = read_u_mat(joinpath(root, "gauges", "k$(mesh)_quartic_theta_u_ibz.mat")).U
+        U_free = read_u_mat(joinpath(root, "gauges", "k$(mesh)_quartic_free_u.mat")).U
+    end
+    return sm_theta, model, U_theta, U_free
+end
+
+@printf(
+    "%-5s %7s %8s %11s %11s %8s   %-17s %10s %10s\n", "mesh", "N_k IBZ", "feasible", "Q4 Θ", "Q4 free", "ΔQ4",
+    "reference ΔQ4", "Ω(Q4 Θ)", "residual"
+)
+for mesh in (4, 6, 8)
+    sm_theta, model, U_theta, U_free = quartic_minima(mesh)
+    i = findfirst(==(mesh), quartic_reference.mesh)
+    Q4_theta, Q4_free = quartic_energy(sm_theta, U_theta).Q4, quartic_energy(model, U_free).Q4
+    @printf(
+        "%-5d %7d %8s %11.3f %11.3f %8.3f   %-17.3f %10.4f %10.1e\n", mesh, n_kpoints(sm_theta), isfeasible(wannier_feasibility(sm_theta)),
+        Q4_theta, Q4_free, Q4_theta - Q4_free, quartic_reference.delta_A4[i], spread(sm_theta, U_theta).Ω, covariance_residual(U_theta, sm_theta)
+    )
+end
 
 #=
+The constrained gauge is an exact Kramers-paired gauge (residual at
+rounding level), and its quartic gradient energy exceeds the unconstrained
+minimum by ``\Delta Q_4`` = 13, 26 and 47 Å⁴ on the ``4^3``, ``6^3`` and
+``8^3`` meshes. ``Q_4`` itself is dominated by ``\Omega^2 \approx 10^4``
+Å⁴ and both minima still rise with the mesh, because the inverted region
+around Γ is narrower than these mesh spacings; the gap subtracts that
+background. A stricter test of its linear rate needs finer meshes.
+
+The spread does not show the obstruction. The Kramers-paired spread minimum
+(the spread minimization under ``\Theta`` alone warm-started from the quartic
+minimizer, column `omega_theta_from_quartic_A2` of the reference) stays
+within 0.03 Å² of the time-reversal-breaking MLWF on every mesh, bounded as
+it must be in three dimensions:
+=#
+@printf("%-5s %18s %12s %12s   %s\n", "mesh", "Ω Kramers-paired", "Ω MLWF", "difference", "Q4 free from the kicked Θ minimizer")
+for mesh in (4, 6, 8)
+    i, j = findfirst(==(mesh), quartic_reference.mesh), findfirst(==(mesh), spreads.mesh)
+    Ω_theta, Ω_mlwf = quartic_reference.omega_theta_from_quartic_A2[i], spreads.omega_mlwf_A2[j]
+    @printf("%-5d %18.4f %12.4f %12.4f   %.3f (Q4 Θ %.3f)\n", mesh, Ω_theta, Ω_mlwf, Ω_theta - Ω_mlwf, quartic_reference.quartic_free_from_theta_A4[i], quartic_reference.quartic_theta_A4[i])
+end
+
+#=
+The last column is a local-minimum test from the reference: an unconstrained
+minimization of ``Q_4`` started from the constrained minimizer after a random
+time-reversal-breaking rotation of size 0.1 (`perturb_gauges`) returns to the
+constrained value. The Kramers-paired minimizer is thus a local minimum of
+the unconstrained landscape, and the time-reversal-breaking global minimum
+lies ``\Delta Q_4`` below it: the constraint costs globally, not locally.
+
 ## What to take away
 
 - The ``\mathbb Z_2`` band inversion of Bi₂Se₃ is an infeasible band
@@ -169,4 +256,9 @@ symmetry_residual(U8, build(8))
   parity pair exchanged, on every mesh.
 - The rejection is conclusive at the single k-point where it occurs; the
   unconstrained MLWF confirms that localization itself is not the obstacle.
+- Under time reversal alone no k-point rejects the target and the
+  Kramers-paired spread converges, so neither eigenvalues nor the spread see
+  the obstruction. The quartic gradient energy does: its constrained minimum
+  lies above the unconstrained one by a gap that grows with the mesh, while
+  the constrained minimizer is still a local minimum of the free landscape.
 =#

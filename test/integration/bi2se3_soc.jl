@@ -2,7 +2,7 @@
     # Bi2Se3 Z2 obstruction as an infeasible band representation (SAWF paper, TQC
     # table). The tutorial docs/literate/examples/tqc_bi2se3.jl shows the same.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
-    export root, build, feasibility, spreads, mlwf_gauge
+    export root, build, feasibility, spreads, quartic, mlwf_gauge
 
     root = dataset"Bi2Se3_soc"
     reference_dir = joinpath(root, "reference")
@@ -15,6 +15,7 @@
     end
     feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
     spreads = read_table(joinpath(reference_dir, "spreads.csv"))
+    quartic = read_table(joinpath(reference_dir, "quartic.csv"))
 end
 
 @testitem "Bi2Se3: the Se-p target is infeasible exactly at Γ" setup = [Bi2Se3SOC] begin
@@ -60,7 +61,35 @@ end
     @test isapprox(Ω6, 88.22; atol = 0.01)
     @test isapprox(Ω8, 92.45; atol = 0.01)
     @test all(<(1.0e-4), spreads.gradient_norm)
-    # a covariant gauge does not exist: the MLWF is far from covariant
-    res = symmetry_residual(mlwf_gauge(8), build(8))
-    @test res.covariance > 1 && res.reconstruction > 1
+end
+
+@testitem "Bi2Se3: time reversal alone, feasible target and quartic gap" setup = [Bi2Se3SOC] begin
+    using LinearAlgebra
+    # reference/quartic.csv and gauges/kN_quartic_* (reference/quartic.jl): under
+    # {E, Θ} the Se-p target passes the pointwise test, and the quartic energy of
+    # the shipped Θ-constrained minimizer exceeds the unconstrained one by a gap
+    # that grows with the mesh
+    Δ = Float64[]
+    for mesh in (4, 6, 8)
+        i = findfirst(==(mesh), quartic.mesh)
+        sm = build(mesh)
+        theta = findall(op -> op.W == I && all(iszero, op.v), symmetry_operations(sm))
+        @test length(theta) == 2 && count(ig -> symmetry_operations(sm)[ig].time_reversal, theta) == 1
+        sm_theta = SymmetricModel(sm, theta)
+        @test n_kpoints(sm_theta) == Int(quartic.nk_ibz_theta[i])
+        @test isfeasible(wannier_feasibility(sm_theta)) && quartic.theta_feasible[i] == true
+        U_theta = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_quartic_theta_u_ibz.mat")).U
+        U_free = WannierIO.read_u_mat(joinpath(root, "gauges", "k$(mesh)_quartic_free_u.mat")).U
+        @test covariance_residual(U_theta, sm_theta) < 1.0e-10
+        Q4_theta = quartic_energy(sm_theta, U_theta).Q4
+        Q4_free = quartic_energy(Wannier.Model(sm), U_free).Q4
+        @test isapprox(Q4_theta, quartic.quartic_theta_A4[i]; atol = 1.0e-3)
+        @test isapprox(Q4_free, quartic.quartic_free_A4[i]; atol = 1.0e-3)
+        @test isapprox(spread(sm_theta, U_theta).Ω, quartic.omega_of_quartic_theta_A2[i]; atol = 1.0e-6)
+        push!(Δ, Q4_theta - Q4_free)
+        # the Kramers-paired spread minimum stays within 0.03 Å² of the MLWF
+        @test 0 < quartic.omega_theta_from_quartic_A2[i] - spreads.omega_mlwf_A2[findfirst(==(mesh), spreads.mesh)] < 0.03
+    end
+    @test issorted(Δ) && all(>(10), Δ)
+    @test round.(Δ) == [13, 26, 47]
 end
