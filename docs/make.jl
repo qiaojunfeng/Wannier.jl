@@ -49,6 +49,7 @@ EXAMPLES = [
         "ZrSiS with SOC" => "examples/sawf_zrsis.md",
         "Fe Berry curvature" => "examples/sawf_fe.md",
         "Gauge transfer between meshes" => "examples/sawf_transfer.md",
+        "Representation noise: Si HSE" => "examples/sawf_si_hse.md",
     ],
     "Band representations" => [
         "SrVO3 crystal field" => "examples/tqc_srvo3.md",
@@ -57,6 +58,7 @@ EXAMPLES = [
         "Constructive test: Si" => "examples/tqc_silicon.md",
         "Constructive test: Bi2Se3" => "examples/tqc_bi2se3.md",
         "Constructive test: Kane-Mele" => "examples/tqc_kane_mele.md",
+        "Quartic gradient energy: Dirac model" => "examples/tqc_quartic.md",
         "Constructive test: CsAu3S2" => "examples/tqc_csau3s2.md",
         "Minimal basis of a window: CsSnI3" => "examples/tqc_cssni3.md",
         "Relativistic orbitals" => "examples/tqc_relativistic.md",
