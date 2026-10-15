@@ -83,5 +83,5 @@ end
     )
     # spinful, nonsymmorphic, with gauge centers off their Wyckoff sites
     prefix = joinpath(dataset"ZrSiS_soc", "ZrSiS")
-    compare_direct(read_w90_ibz(prefix), WannierIO.read_u_mat(joinpath(dataset"ZrSiS_soc", "gauges", "sawf_u_ibz.mat")).U)
+    compare_direct(read_w90_ibz(prefix), WannierIO.read_u_mat(joinpath(dataset"ZrSiS_soc", "gauges", "sawf_schur_u_ibz.mat")).U)
 end
