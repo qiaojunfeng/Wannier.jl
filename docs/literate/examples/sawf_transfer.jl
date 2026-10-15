@@ -1,4 +1,4 @@
-# # Symmetry-adapted WFs: transferring a gauge between meshes
+# # Symmetry-adapted Wannier functions: transferring a gauge between meshes
 
 #=
 ```@meta
@@ -23,13 +23,14 @@ of two Wannier-gauge frames at one kpoint of one mesh,
 W(\mathbf k) = B(\mathbf k)^\dagger U(\mathbf k)
 = \sum_{\mathbf R} e^{i\mathbf k\cdot\mathbf R}\, W(\mathbf R),
 \qquad
-W_{mn}(\mathbf R) = \langle w^B_m(\mathbf R)\,|\,w^U_n(\mathbf 0)\rangle,
+W_{mn}(\mathbf R) = \langle w^B_m(\mathbf 0)\,|\,w^U_n(\mathbf R)\rangle,
 ```
 
 is free of those phases: it is the Bloch sum of the real-space overlaps
 between the two Wannier sets, short ranged when both are localized. A
-*basis* gauge ``B`` that is converged on both meshes, here the Kramers pair
-on the other sublattice, therefore transports ``U``: compute ``W(\mathbf R)``
+*reference* gauge ``B`` that is converged on both meshes (the basis gauge of
+[`transfer_gauges`](@ref), ``U_{\rm ref}`` in the paper), here the Kramers
+pair on the other sublattice, therefore transports ``U``: compute ``W(\mathbf R)``
 on the source mesh, interpolate ``W(\mathbf k)`` on the destination mesh,
 and set ``U(\mathbf k) = B(\mathbf k) W(\mathbf k)`` with the destination's
 own ``B``. The Kane–Mele model keeps everything analytic.
@@ -44,7 +45,7 @@ using Printf
 #=
 Trivial phase (``\lambda_v = 0.5``), time reversal only, two targets of the
 same two occupied bands: a Kramers pair of ``p_z`` orbitals on sublattice A
-(the gauge to transfer) and on sublattice B (the basis).
+(the gauge to transfer) and on sublattice B (the reference).
 =#
 km = KaneMele(; sublattice_potential = 0.5)
 settings = (; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
@@ -129,10 +130,10 @@ res = solve(
 
 - ``W(\mathbf k) = B^\dagger U`` is a physical overlap between two Wannier
   sets and transfers between meshes like a Wannier Hamiltonian; the band
-  basis of the destination enters only through its own basis gauge.
+  basis of the destination enters only through its own reference gauge.
 - Fine to coarse is exact; coarse to fine is an initial gauge whose quality
   the three diagnostics report.
 - The provenance of an initial gauge does not enter the result: the
-  converged gauge is validated on its own mesh by gradient, covariance
-  residual and spread.
+  converged gauge is validated on its own mesh by its gradient, its
+  intertwining residual ([`covariance_residual`](@ref)) and its spread.
 =#
