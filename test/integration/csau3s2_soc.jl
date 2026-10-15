@@ -5,7 +5,7 @@
     # hold all three meshes.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
     import Crystalline, Spglib
-    export root, build, setting, klabel, feasibility, spreads, sawf_ibz_gauge
+    export root, reference_dir, read_table, build, setting, klabel, feasibility, spreads, sawf_ibz_gauge
 
     root = dataset"CsAu3S2_soc"
     reference_dir = joinpath(root, "reference")
@@ -68,4 +68,25 @@ end
     # across meshes the 42-WF composite converges
     Ω(target, layout) = [spreads.omega_sawf_A2[j] for j in eachindex(spreads.mesh) if spreads.target[j] == target && spreads.layout[j] == layout]
     @test maximum(abs, diff(Ω("comp_AuS_dp", "schur"))) < 3
+end
+
+@testitem "CsAu3S2: the complement of the quartet, reference tables" setup = [CsAu3S2SOC] begin
+    # the 38-band complement (SI, fragile bands): an atomic limit at about one
+    # percent constraint cost; the projection start covering 1b converges into
+    # a higher basin on the finer meshes, which only the transferred start
+    # avoids; the 42-band block's Q4/Ω² falls with the mesh
+    istrue(x) = x == true || x == "true"
+    comp = read_table(joinpath(reference_dir, "complement.csv"))
+    projection = read_table(joinpath(reference_dir, "complement_projection.csv"))
+    block = read_table(joinpath(reference_dir, "quartic_block.csv"))
+    @test comp.mesh == projection.mesh == block.mesh == [4, 6, 8]
+    @test all(istrue, comp.sawf_converged) && all(istrue, projection.sawf_converged) && all(istrue, projection.sawf_sym_converged)
+    @test all(@. 0 < comp.omega_sawf_A2 / comp.omega_mlwf_A2 - 1 < 0.015)
+    @test isapprox(projection.omega_sawf_sym_A2[1], comp.omega_sawf_A2[1]; atol = 1.0e-2)        # the same lower basin on 4^3
+    for i in 2:3
+        @test projection.omega_sawf_A2[i] > comp.omega_sawf_A2[i] + 5                        # a higher basin
+        @test isapprox(projection.omega_sawf_sym_A2[i], projection.omega_sawf_A2[i]; atol = 1.0e-2)
+    end
+    ratio = block.quartic_sawf_min_A4 ./ block.omega_sawf_A2 .^ 2
+    @test issorted(ratio; rev = true) && all(<(20), block.delta_quartic_A4)
 end

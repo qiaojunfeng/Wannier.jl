@@ -16,12 +16,13 @@ The four highest occupied spinor bands of CsAu₃S₂ (``P\bar 3m1``) are a
 *fragile* topological set: their irrep content is a difference, not a sum,
 of elementary band representations. Consequently every four-dimensional
 target is rejected somewhere, while adding trivial bands can make the set
-Wannierizable. Two levels are tested:
+Wannierizable. Three band sets are tested:
 
-| target | window | WFs | expectation |
+| target | bands | WFs | expectation |
 |---|---|---|---|
 | `frag_S_pz`, `frag_Cs_spz` | the quartet 75–78 | 4 | infeasible (fragile) |
 | `comp_AuS_dp` | the isolated block 37–78 | 42 | feasible, converges: the natural composite |
+| complement: Au even pairs, S ``p``, ``s`` pair at the empty `1b` | the block without the quartet, 37–74 | 38 | feasible, converges: the quartet is fragile by definition |
 =#
 
 # ## Preparation
@@ -48,7 +49,8 @@ build(mesh, target) = read_w90_ibz(joinpath(root, "k$mesh", target, "CsAu3S2"))
 ## Feasibility
 
 Both four-dimensional targets are rejected at Γ, A, M, L and along Γ–A, the
-Δ line (the Cs target also at K and along K–H, the P line, on the ``6^3`` mesh): the two-dimensional
+Δ line (the Cs target on the ``6^3`` mesh also at K, H and along K–H, the P
+line): the two-dimensional
 target irrep at Γ and A has ``(m_f, m_w, m_b) = (0, 1, 0)``, the quartet
 contains no copy of it. The 42-function Au ``d`` + S ``p`` target passes
 everywhere.
@@ -73,13 +75,13 @@ function read_table(path)
     return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
 end
 feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
-@printf("%-5s %-12s %-3s %-9s %-24s %s\n", "mesh", "target", "WFs", "feasible", "infeasible at", "reference")
+@printf("%-5s %-12s %-3s %-9s %-48s %s\n", "mesh", "target", "WFs", "feasible", "infeasible at", "reference")
 for mesh in (4, 6, 8), target in ("frag_S_pz", "frag_Cs_spz", "comp_AuS_dp")
     sm = build(mesh, target)
     report = wannier_feasibility(sm)
     bad = join(unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)])), ",")
     row = findfirst(i -> feasibility.mesh[i] == mesh && feasibility.target[i] == target, eachindex(feasibility.mesh))
-    @printf("%-5d %-12s %-3d %-9s %-24s %s / %s\n", mesh, target, n_wannier(sm), isfeasible(report), bad, feasibility.feasible[row], feasibility.infeasible_kpoints[row])
+    @printf("%-5d %-12s %-3d %-9s %-48s %s / %s\n", mesh, target, n_wannier(sm), isfeasible(report), bad, feasibility.feasible[row], feasibility.infeasible_kpoints[row])
 end
 
 # The offending multiplicities at Γ for the S target on the ``6^3`` mesh:
@@ -128,12 +130,11 @@ function sawf_spread(mesh, target, layout_name, sm)
     if optimize
         layout = layout_name == "schur" ? SchurLayout(sm) : SymmetricXYLayout()
         result = solve(Problem(sm, Variance(), layout), OptimLBFGS(; max_iter = 3000, g_tol = 1.0e-7, perturbation = 1.0e-8, seed = 1))
-        U_fbz = reconstruct_gauges(result.solution, sm.constraint)
-        return spread(Wannier.Model(sm), U_fbz), result.iterations, result.gradient_norm
+        return spread(sm, result.solution), result.iterations, result.gradient_norm
     end
     U_ibz = read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_sawf_$(layout_name)_u_ibz.mat")).U
     i = findfirst(j -> spreads.mesh[j] == mesh && spreads.target[j] == target && spreads.layout[j] == layout_name, eachindex(spreads.mesh))
-    return spread(Wannier.Model(sm), reconstruct_gauges(U_ibz, sm.constraint)), Int(spreads.sawf_iterations[i]), spreads.sawf_gradient_norm[i]
+    return spread(sm, U_ibz), Int(spreads.sawf_iterations[i]), spreads.sawf_gradient_norm[i]
 end
 @printf("%-5s %10s %10s %10s %10s   %s\n", "mesh", "Ω SAWF", "max ω_n", "Ω MLWF", "Ω_SAWF-Ω_MLWF", "reference SAWF / MLWF")
 for mesh in (4, 6, 8)
@@ -188,15 +189,16 @@ terms(only(chemical))
 #=
 The shipped gauges give the constrained spread against the unconstrained
 MLWF of the same 38 bands, with a constraint cost of about one percent on
-every mesh, the pair at the empty site being the most extended function. Note the
-`start` column: the symmetrized MLWF converges only on ``4^3``; on the finer
-meshes the initial gauge is the converged gauge of the coarser mesh carried
-over with [`transfer_gauges`](@ref) through the 42-band gauges of both
-meshes (`start_covariant_move` is how far it was from covariant). The
-quartic energy ratio ``Q_4/\Omega^2`` at the constrained minimum decreases
-with the mesh as for the 42-band block, and the gap to the unconstrained
-quartic minimum shrinks, the opposite of the growth that marks the
-obstruction of Bi₂Se₃ under Θ.
+every mesh, the pair at the empty site being the most extended function.
+Note the `start` column: the constrained run from the symmetrized MLWF
+converges only on ``4^3``; on the finer meshes the initial gauge is the
+converged gauge of the coarser mesh carried over with
+[`transfer_gauges`](@ref) through the 42-band gauges of both meshes (`move`
+is how far the covariant projection moved it, in relative norm). The quartic
+energy ratio ``Q_4/\Omega^2`` at the constrained minimum decreases with the
+mesh, and the gap ``\Delta Q_4`` to the unconstrained quartic minimum
+shrinks, the opposite of the growth that marks the obstruction of Bi₂Se₃
+under Θ.
 =#
 comp = read_table(joinpath(reference_dir, "complement.csv"))
 compq = read_table(joinpath(reference_dir, "complement_quartic.csv"))
@@ -223,6 +225,52 @@ U8_dst, W = transfer_gauges(U6, B6, sm6.constraint.kpoint_stars.kpoints_fbz, B8,
     "home-cell fraction %.3f, singular values %.3f–%.3f\n", sum(abs2, W[zero(Wannier.Vec3{Int})]) / 38,
     minimum(minimum(svdvals(U8_dst[1:38, :, ik])) for ik in axes(U8_dst, 3)), maximum(maximum(svdvals(U8_dst[1:38, :, ik])) for ik in axes(U8_dst, 3))
 )
+
+#=
+The 42-band block behaves the same way, with ``Q_4/\Omega^2`` falling with
+the mesh. Its constrained minimizer is moreover a local minimum of the free
+quartic landscape: the free minimization started from it lowers ``Q_4`` by
+only ``\Delta Q_4 = 14``–15 Å⁴. The complement's constrained minimizer
+is not: after a random symmetry-breaking rotation the free quartic
+minimization leaves it for the basin of the unconstrained MLWF, which has
+S-centered pairs in place of the `1b` pair, a different arrangement with no
+symmetric counterpart in the chosen target.
+=#
+block_quartic = read_table(joinpath(reference_dir, "quartic_block.csv"))
+@printf("%-5s %10s %12s %8s %10s\n", "mesh", "Ω SAWF", "Q4 min (Å⁴)", "Q4/Ω²", "ΔQ4 (Å⁴)")
+for (i, mesh) in enumerate(block_quartic.mesh)
+    @printf(
+        "%-5d %10.4f %12.2f %8.3f %10.1f\n", mesh, block_quartic.omega_sawf_A2[i], block_quartic.quartic_sawf_min_A4[i],
+        block_quartic.quartic_sawf_min_A4[i] / block_quartic.omega_sawf_A2[i]^2, block_quartic.delta_quartic_A4[i]
+    )
+end
+
+#=
+### A start without the transfer
+
+The `1b` pair has no projection in this dataset. With an ``s`` projection at
+the empty `1b` site added to the Au ``d`` and S ``p`` projections (an input
+of the paper's archive, not shipped here), every target orbital is spanned
+and the constrained localization converges from the covariant projection on
+every mesh, but into a higher basin than the transferred start reaches. The
+symmetrized MLWF from that start, the recipe that reaches the lower basin
+on ``4^3``, converges on the finer meshes as well, again into the higher
+basin. The stalls of the symmetrized-MLWF start above were thus a property
+of that start, not of the mesh, and the gauge transferred from the coarser
+mesh is the only start found that reaches the lower of the two constrained
+basins on ``6^3`` and ``8^3``. From `reference/complement_projection.csv`,
+with the smallest diagonal overlap of the projection start, against the
+shipped runs above:
+=#
+projection_start = read_table(joinpath(reference_dir, "complement_projection.csv"))
+@printf("%-5s %14s %20s %16s %14s\n", "mesh", "min |M̃_nn|", "Ω from projection", "Ω from sym. MLWF", "Ω above")
+for (i, mesh) in enumerate(projection_start.mesh)
+    j = findfirst(==(mesh), comp.mesh)
+    @printf(
+        "%-5d %14.3f %20.4f %16.4f %14.4f\n", mesh, projection_start.start_min_diagonal_overlap[i],
+        projection_start.omega_sawf_A2[i], projection_start.omega_sawf_sym_A2[i], comp.omega_sawf_A2[j]
+    )
+end
 
 #=
 ## What to take away
