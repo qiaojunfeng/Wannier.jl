@@ -3,7 +3,7 @@
     # the tutorial docs/literate/examples/sawf_graphene.jl shows the same
     # quantities with prose. Both must agree with reference/ in the artifact.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles, TOML
-    export prefix, model, sm, reconstructed, gauges, reference_dir, metrics, reference_summary, read_table
+    export prefix, model, sm, reconstructed, gauges, reference_dir, wigner_seitz_dir, metrics, reference_summary, read_table
 
     prefix = dataset"graphene_sawf/graphene_sawf"
     reference_dir = dataset"graphene_sawf/reference"
@@ -18,11 +18,13 @@
     reconstructed = Wannier.Model(sm)
 
     read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
+    # gauge files and method keys are those of the paper's reproduction archive
+    sawf_ibz = read_gauge("sawf_schur_u_ibz.mat")
     gauges = (;
         mlwf = read_gauge("mlwf_u.mat"),
-        reconstructed_mlwf = read_gauge("reconstructed_mlwf_u.mat"),
-        sawf = read_gauge("sawf_u.mat"),
-        sawf_ibz = read_gauge("sawf_u_ibz.mat"),
+        mlwf_reconstructed = read_gauge("mlwf_reconstructed_u.mat"),
+        sawf = reconstruct_gauges(sawf_ibz, sm.constraint),
+        sawf_ibz,
     )
 
     # a reference table as a named tuple of its columns, keyed by the CSV header
@@ -38,6 +40,8 @@
         ) for i in eachindex(raw.method)
     )
     reference_summary = TOML.parsefile(joinpath(reference_dir, "summary.toml"))
+    # the same gauges interpolated with the Wigner-Seitz supercell
+    wigner_seitz_dir = joinpath(reference_dir, "wigner_seitz")
 end
 
 @testitem "graphene SAWF: inputs and constraint" setup = [GrapheneSAWF] begin
@@ -61,63 +65,90 @@ end
 @testitem "graphene SAWF: published gauges" setup = [GrapheneSAWF] begin
     using LinearAlgebra
     for (key, m, U) in (
-            ("direct_fbz_mlwf", model, gauges.mlwf),
-            ("ibz_reconstructed_mlwf", reconstructed, gauges.reconstructed_mlwf),
-            ("ibz_sawf", reconstructed, gauges.sawf),
+            ("mlwf", model, gauges.mlwf),
+            ("mlwf_reconstructed", reconstructed, gauges.mlwf_reconstructed),
+            ("sawf_schur", reconstructed, gauges.sawf),
         )
         @test maximum(opnorm(U[:, :, k]' * U[:, :, k] - I) for k in axes(U, 3)) < 1.0e-12
         # the reference Ω of the SAWF row is the optimizer objective evaluated on
-        # the IBZ; it differs from the full-mesh spread by the representation noise
-        @test isapprox(spread(m, U).Ω, metrics[key].omega; atol = key == "ibz_sawf" ? 1.0e-7 : 1.0e-9)
+        # the IBZ; the full-mesh spread of its reconstruction is the same number
+        @test isapprox(spread(m, U).Ω, metrics[key].omega; atol = 1.0e-9)
     end
     # the spread of the SymmetricModel, evaluated on the IBZ, is that of the full mesh
     @test isapprox(spread(sm, gauges.sawf_ibz).Ω, spread(reconstructed, gauges.sawf).Ω; atol = 1.0e-10)
     # the ordinary MLWF happens to be nearly symmetric for graphene, both at the
     # representatives and across the stars (~1e-7)
-    res = symmetry_residual(gauges.reconstructed_mlwf, sm)
-    @test isapprox(res.covariance, metrics["ibz_reconstructed_mlwf"].covariance; rtol = 1.0e-6)
-    @test isapprox(res.reconstruction, metrics["ibz_reconstructed_mlwf"].reconstruction; rtol = 1.0e-6)
+    res = symmetry_residual(gauges.mlwf_reconstructed, sm)
+    @test isapprox(res.covariance, metrics["mlwf_reconstructed"].covariance; rtol = 1.0e-6)
+    @test isapprox(res.reconstruction, metrics["mlwf_reconstructed"].reconstruction; rtol = 1.0e-6)
     # the SAWF gauge is covariant to the representation noise and exactly reconstructed
     @test isapprox(
-        covariance_residual(gauges.sawf_ibz, sm), metrics["ibz_sawf"].covariance; rtol = 1.0e-6
+        covariance_residual(gauges.sawf_ibz, sm), metrics["sawf_schur"].covariance; rtol = 1.0e-6
     )
     @test reconstruction_residual(gauges.sawf, gauges.sawf_ibz, sm) < 1.0e-12
     @test frozen_eigenvalue_residual(reconstructed, gauges.sawf) < 1.0e-10
-    # a short optimization from the projection start heads towards the reference spread
-    U5 = localize(sm; max_iter = 5, show_every = 0)
-    @test spread(sm).Ω > spread(sm, U5).Ω > metrics["ibz_sawf"].omega - 1.0e-6
+    # a short optimization from the projection start heads towards the reference
+    # spread; `solve` records that it stopped early, without a warning
+    result5 = @test_nowarn solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 5))
+    @test !result5.converged
+    @test spread(sm).Ω > spread(sm, result5.solution).Ω > metrics["sawf_schur"].omega - 1.0e-6
 end
 
-@testitem "graphene SAWF: Dirac point and published bands" setup = [GrapheneSAWF] begin
+@testitem "graphene SAWF: K splitting with minimum-distance and Wigner-Seitz replicas" setup = [GrapheneSAWF] begin
+    using TOML
     # the reference path: the 594 kpoints of reference/bands.csv
     table = read_table(joinpath(reference_dir, "bands.csv"))
     points = Wannier.Vec3.(table.kx, table.ky, table.kz)
     tick_table = read_table(joinpath(reference_dir, "path_ticks.csv"))
     iK = Int(tick_table.index[findfirst(==("K"), tick_table.label)])
+    splitting(E) = E[5, iK] - E[4, iK]
 
-    tb_direct = TightBindingModel(model, gauges.mlwf)
-    tb_recon = TightBindingModel(reconstructed, gauges.reconstructed_mlwf)
-    tb_raw = TightBindingModel(reconstructed, gauges.sawf)
-    tb_sawf = TightBindingModel(sm, gauges.sawf_ibz; atol = 1.0e-6)
-    @test n_Rvectors(tb_sawf) == n_Rvectors(tb_raw)   # a covariant minimum-distance support is already closed
-    bands(tb) = interpolate(tb, BandEnergy(), points).band_energy
-    gap(E) = E[5, iK] - E[4, iK]
+    # the four interpolants of the SI table: two MLWFs, the raw SAWF and SAWF +
+    # operator symmetrization (OS), keyed as in the reference tables
+    interpolants(scheme) = (;
+        mlwf = TightBindingModel(model, gauges.mlwf; Rspace_scheme = scheme),
+        mlwf_reconstructed = TightBindingModel(reconstructed, gauges.mlwf_reconstructed; Rspace_scheme = scheme),
+        sawf_raw = TightBindingModel(reconstructed, gauges.sawf; Rspace_scheme = scheme),
+        sawf_closed = TightBindingModel(sm, gauges.sawf_ibz; Rspace_scheme = scheme, atol = 1.0e-6),
+    )
+    bands(tbs) = map(tb -> interpolate(tb, BandEnergy(), points).band_energy, tbs)
+    reference_bands(table, key) = permutedims(reduce(hcat, [getproperty(table, Symbol("$(key)_band$(i)_eV")) for i in 1:5]))
 
-    E_direct, E_recon, E_raw, E_sawf = bands(tb_direct), bands(tb_recon), bands(tb_raw), bands(tb_sawf)
-    # Dirac gaps: the ordinary interpolants split K; with minimum-distance
-    # replicas the covariant SAWF gauge already sits at the floor of the
-    # tabulated K coordinate (~2e-11 eV), closed or not
-    @test isapprox(gap(E_direct), metrics["direct_fbz_mlwf"].dirac_gap; rtol = 1.0e-3)
-    @test isapprox(gap(E_recon), metrics["ibz_reconstructed_mlwf"].dirac_gap; rtol = 1.0e-3)
-    @test isapprox(gap(E_raw), reference_summary["raw_sawf_fourier_dirac_gap_eV"]; rtol = 1.0e-3)
-    @test gap(E_sawf) < 1.0e-9
-    @test gap(E_raw) < 1.0e-9
-    @test gap(E_direct) > 10 * gap(E_sawf)
-    # the interpolated bands reproduce the reference table
-    for (E, name) in ((E_direct, "direct"), (E_recon, "reconstructed"), (E_raw, "raw_sawf"), (E_sawf, "Rspace_sawf"))
-        reference = permutedims(reduce(hcat, [getproperty(table, Symbol("$(name)_band$(i)_eV")) for i in 1:5]))
-        @test maximum(abs, E - reference) < 1.0e-8
+    for (scheme, dir) in ((MinimumDistance(), reference_dir), (WignerSeitz(), wigner_seitz_dir))
+        tbs = interpolants(scheme)
+        E = bands(tbs)
+        summary = TOML.parsefile(joinpath(dir, "summary.toml"))
+        @test n_Rvectors(tbs.sawf_raw) == summary["n_rvectors_raw"]
+        @test n_Rvectors(tbs.sawf_closed) == summary["n_rvectors_symmetrized"]
+        # the interpolated bands reproduce the reference table
+        dir_table = read_table(joinpath(dir, "bands.csv"))
+        for key in keys(E)
+            @test maximum(abs, E[key] - reference_bands(dir_table, key)) < 1.0e-8
+        end
+        # K splittings (table_interpolation.csv, meV)
+        interpolation = read_table(joinpath(dir, "table_interpolation.csv"))
+        for key in keys(E)
+            reference = interpolation.dirac_gap_meV[findfirst(==(String(key)), interpolation.method)] / 1000
+            @test isapprox(splitting(E[key]), reference; rtol = 1.0e-3, atol = 1.0e-12)
+        end
+        # SAWF + OS sits at the floor of the band path (K given to 12 decimals)
+        # in either realization
+        @test splitting(E.sawf_closed) < 1.0e-10
+        @test isapprox((E.sawf_closed[4, iK] + E.sawf_closed[5, iK]) / 2, summary["dirac_energy_eV"]; atol = 1.0e-8)
+        if scheme isa MinimumDistance
+            # a covariant gauge gives a covariant minimum-distance realization:
+            # OS adds no R-vector, and every interpolant keeps K degenerate
+            @test n_Rvectors(tbs.sawf_closed) == n_Rvectors(tbs.sawf_raw) == 67
+            @test covariance_residual(tbs.sawf_raw, tbs.sawf_closed.symmetry).hamiltonian < 1.0e-10
+            @test all(splitting(E[key]) < 1.0e-8 for key in keys(E))
+        else
+            # the Wigner-Seitz realization is not covariant: the raw interpolants
+            # split K by ~3.8 meV, gauge or no gauge, and OS completes the stars
+            @test (n_Rvectors(tbs.sawf_raw), n_Rvectors(tbs.sawf_closed)) == (55, 95)
+            @test covariance_residual(tbs.sawf_raw, tbs.sawf_closed.symmetry).hamiltonian > 1.0e-3
+            for key in (:mlwf, :mlwf_reconstructed, :sawf_raw)
+                @test 3.5e-3 < splitting(E[key]) < 4.0e-3
+            end
+        end
     end
-    # Dirac energy of the closed interpolant
-    @test isapprox((E_sawf[4, iK] + E_sawf[5, iK]) / 2, reference_summary["dirac_energy_eV"]; atol = 1.0e-8)
 end
