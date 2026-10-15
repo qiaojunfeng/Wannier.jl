@@ -126,6 +126,10 @@ end
     Ω_mlwf(mesh) = mlwf.omega_mlwf_A2[findfirst(i -> mlwf.mesh[i] == mesh && mlwf.initial_gauge[i] == "sawf_sp_dx2y2dxy", eachindex(mlwf.mesh))]
     for mesh in (4, 6)
         @test 0.13 < Ω(mesh, "sp_dx2y2dxy") / Ω_mlwf(mesh) - 1 < 0.14
+        # every MLWF start that converges (mlwf.csv) reaches the same minimum
+        converged = [i for i in eachindex(mlwf.mesh) if mlwf.mesh[i] == mesh && mlwf.termination_reason[i] == "spread_tolerance"]
+        @test length(converged) >= 2
+        @test all(i -> isapprox(mlwf.omega_mlwf_A2[i], Ω_mlwf(mesh); rtol = 1.0e-7), converged)
     end
 
     # the tool default on 4^3 stops on a vanishing overlap

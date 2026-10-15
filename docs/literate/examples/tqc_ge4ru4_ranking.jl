@@ -14,7 +14,7 @@ every kpoint and all pointwise feasible. The symmetry analysis then leaves a
 choice, and the constrained spread has to make it.
 
 Ge₄Ru₄ (``P2_13``, No. 198) is such a case. Its isolated group of 24
-valence bands (QE bands 37–60, 0.16 eV below the conduction bands) is one
+valence bands (QE bands 37–60, 0.165 eV below the conduction bands) is one
 band representation, and both Ge and Ru sit on orbits of the Wyckoff
 position `4a` ``(x,x,x)`` with the site symmetry 3 of a threefold axis.
 The `Ge4Ru4_bandrep` dataset ships four targets with identical symmetry
