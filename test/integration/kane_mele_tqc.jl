@@ -91,3 +91,64 @@ end
     @test isempty(classify_band_topology(bands; allow_missing_kpoints = true).indicator_group)
     @test isempty(classify_band_topology(induced_irreps(sm, setting)).indicator_group)
 end
+
+@testitem "Kane-Mele: logarithmic growth, Kramers overlap and quartic gap under Θ alone" begin
+    using Wannier.AnalyticModels, Wannier.Datasets, DelimitedFiles, Random
+    # reference/{log_fit,kramers_overlap,quartic}.csv of the KaneMele_model dataset
+    # (scripts in its reference/ folder); docs/literate/examples/tqc_kane_mele.jl
+    # shows the whole series
+    function read_table(path)
+        data, header = readdlm(path, ','; header = true)
+        return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
+    end
+    reference_dir = joinpath(dataset"KaneMele_model", "reference")
+    table = read_table(joinpath(reference_dir, "tqc_table.csv"))
+    fits = read_table(joinpath(reference_dir, "log_fit.csv"))
+    kramers = read_table(joinpath(reference_dir, "kramers_overlap.csv"))
+    quartic = read_table(joinpath(reference_dir, "quartic.csv"))
+
+    # Ω = c₁ ln N + c₀ over N = 6..36: nearly constant doubling increments in the
+    # Z2 phase, shrinking ones in the trivial phase
+    for (name, λ_v, target, group) in (("theta_A", 0.1, "A", "p1"), ("theta_B", 0.1, "B", "p1"), ("mirror_A", 0.1, "A", "pm"), ("trivial_B", 0.5, "B", "p1"))
+        rows = sort([i for i in eachindex(table.N) if table.lambda_v[i] == λ_v && table.target[i] == target && table.group[i] == group]; by = i -> table.N[i])
+        n, Ω = Float64.(table.N[rows]), Float64.(table.omega_sawf[rows])
+        @test n == [6, 12, 18, 24, 36]
+        c₁, c₀ = [log.(n) ones(length(n))] \ Ω
+        i = findfirst(==(name), fits.series)
+        @test isapprox(c₁, fits.slope[i]; atol = 1.0e-6) && isapprox(c₀, fits.intercept[i]; atol = 1.0e-6)
+        @test isapprox(maximum(abs.(Ω .- (c₁ .* log.(n) .+ c₀))), fits.max_residual[i]; atol = 1.0e-6)
+    end
+    @test fits.slope[findfirst(==("theta_A"), fits.series)] > 5 * fits.slope[findfirst(==("trivial_B"), fits.series)]
+    @test fits.doubling_18_36[findfirst(==("trivial_B"), fits.series)] < 0.02
+
+    lbfgs(max_iter) = OptimLBFGS(; max_iter, g_tol = 1.0e-8, f_tol = 0.0, perturbation = 1.0e-8, seed = 1)
+    find(t, λ_v, target, N; method = nothing) = findfirst(
+        i -> t.lambda_v[i] == λ_v && t.target[i] == target && t.group[i] == "p1" && t.N[i] == N && (isnothing(method) || t.method[i] == method),
+        eachindex(t.N),
+    )
+    for (λ_v, target) in ((0.1, :A), (0.5, :B))
+        N = 12
+        sm = SymmetricModel(KaneMele(; sublattice_potential = λ_v), N; target, group = :p1)
+        model = Wannier.Model(sm)
+        r_sawf = solve(Problem(sm, Variance()), lbfgs(3000))
+        r_Q4 = solve(Problem(SymmetricModel(sm; gauges = r_sawf.solution), Quartic()), lbfgs(10000))
+        Random.seed!(20260916)
+        U0 = localize(model, ParallelTransport())
+        r_mlwf = solve(Problem(Wannier.Model(model; gauges = U0), Variance()), lbfgs(3000))
+        r_free = solve(Problem(Wannier.Model(model; gauges = r_mlwf.solution), Quartic()), lbfgs(10000))
+        # the SAWF is an exact Kramers pair; the Z2 MLWF is not, the trivial one is
+        κ_sawf = kramers_overlap(reconstruct_gauges(r_sawf.solution, sm.constraint), sm)
+        κ_mlwf = kramers_overlap(r_mlwf.solution, sm)
+        @test all(≈(1; atol = 1.0e-8), κ_sawf)
+        @test κ_mlwf[1] ≈ κ_mlwf[2]
+        @test isapprox(κ_mlwf[1], kramers.kramers_overlap[find(kramers, λ_v, string(target), N; method = "mlwf")]; atol = 1.0e-3)
+        @test λ_v == 0.1 ? κ_mlwf[1] < 0.6 : κ_mlwf[1] > 0.999
+        # the gap between the constrained and the free quartic minimum
+        ΔQ4 = quartic_energy(sm, r_Q4.solution).Q4 - quartic_energy(model, r_free.solution).Q4
+        @test isapprox(ΔQ4, quartic.delta_quartic[find(quartic, λ_v, string(target), N)]; atol = 1.0e-3)
+        @test λ_v == 0.1 ? ΔQ4 > 2.9 : abs(ΔQ4) < 1.0e-5
+    end
+    # ΔQ4 ∝ N²: about fourfold per doubling of the mesh, Θ-only pair on A
+    ΔQ4 = Dict(Int(quartic.N[i]) => quartic.delta_quartic[i] for i in eachindex(quartic.N) if quartic.lambda_v[i] == 0.1 && quartic.target[i] == "A" && quartic.group[i] == "p1")
+    @test 3.5 < ΔQ4[24] / ΔQ4[12] < 5 && 3.5 < ΔQ4[36] / ΔQ4[18] < 5
+end
