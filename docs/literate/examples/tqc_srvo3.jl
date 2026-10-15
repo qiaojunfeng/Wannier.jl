@@ -93,6 +93,13 @@ decompose_site_orbitals(setting, O, 1)
 # and a d shell would split into four irreps instead of two:
 decompose_site_orbitals(setting, O, 2)
 
+# Not every irrep of a shell is carried by a subset of its real harmonics in
+# some local axes. The V f shell splits into ``A_{2u} + T_{1u} + T_{2u}``;
+# only ``A_{2u}`` (``f_{xyz}``) is a single harmonic, and the two triplets,
+# which no candidate local axes isolate as sets of real harmonics, are
+# reported by their label and multiplicity only:
+decompose_site_orbitals(setting, V, 3)
+
 #=
 ## Irreps of the ``t_{2g}`` bands
 
@@ -247,7 +254,7 @@ end
 # The `dp` centers on ``6^3``, fractional: five d functions on V, then the
 # three p functions of each O.
 sp_dp = results[(6, "dp")].sp
-[round.(inv(real_lattice(sm)) * r; digits = 6) for r in sp_dp.r]
+[round.(inv(real_lattice(sm)) * r; digits = 6) .+ 0.0 for r in sp_dp.r]   # `.+ 0.0`: no -0.0
 
 #=
 ## Irrep labels along the DFT band path
@@ -283,8 +290,8 @@ for (klabel, dft_multiplets) in zip(bands.klabels, bands.multiplets)
     println(rpad(klabel, 3), multiplet_labels(kpath_labels.multiplets[ik]), "  DFT: ", multiplet_labels(dft_multiplets))
 end
 
-# The interpolated bands reproduce the DFT ones along the path within a few
-# meV on the ``6^3`` mesh:
+# The interpolated bands of the ``6^3`` mesh reproduce the DFT ones along the
+# path with an RMS deviation of 3.09 meV, 10.91 meV at most:
 E_tb = band_structure(tb, kpath).band_energy
 E_dft = qe.eigenvalues
 residual = band_energy_residual(E_tb, E_dft; bands = 21:23)   # the t2g bands of DFT
