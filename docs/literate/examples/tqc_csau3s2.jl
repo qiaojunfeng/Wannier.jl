@@ -193,8 +193,9 @@ every mesh, the pair at the empty site being the most extended function.
 Note the `start` column: the constrained run from the symmetrized MLWF
 converges only on ``4^3``; on the finer meshes the initial gauge is the
 converged gauge of the coarser mesh carried over with
-[`transfer_gauges`](@ref) through the 42-band gauges of both meshes (`move`
-is how far the covariant projection moved it, in relative norm). The quartic
+[`transfer_gauges`](@ref), with the 42-band gauges of both meshes as
+reference gauges (`move` is how far the covariant projection moved it, in
+relative norm). The quartic
 energy ratio ``Q_4/\Omega^2`` at the constrained minimum decreases with the
 mesh, and the gap ``\Delta Q_4`` to the unconstrained quartic minimum
 shrinks, the opposite of the growth that marks the obstruction of Bi₂Se₃
@@ -217,10 +218,10 @@ end
 # transferred frame is close to orthonormal, and the covariant projection
 # barely moves it.
 sm6, sm8 = build(6, "comp_AuS_dp"), build(8, "comp_AuS_dp")
-B6 = reconstruct_gauges(read_u_mat(joinpath(root, "gauges", "k6_comp_AuS_dp_sawf_schur_u_ibz.mat")).U, sm6.constraint)
-B8 = reconstruct_gauges(read_u_mat(joinpath(root, "gauges", "k8_comp_AuS_dp_sawf_schur_u_ibz.mat")).U, sm8.constraint)
+Uref6 = reconstruct_gauges(read_u_mat(joinpath(root, "gauges", "k6_comp_AuS_dp_sawf_schur_u_ibz.mat")).U, sm6.constraint)
+Uref8 = reconstruct_gauges(read_u_mat(joinpath(root, "gauges", "k8_comp_AuS_dp_sawf_schur_u_ibz.mat")).U, sm8.constraint)
 U6 = read_u_mat(joinpath(root, "gauges", "k6_complement_sawf_schur_u.mat")).U   # the complement gauge on the full mesh
-U8_dst, W = transfer_gauges(U6, B6, sm6.constraint.kpoint_stars.kpoints_fbz, B8, sm8.constraint.kpoint_stars.kpoints_fbz)
+U8_dst, W = transfer_gauges(U6, Uref6, sm6.constraint.kpoint_stars.kpoints_fbz, Uref8, sm8.constraint.kpoint_stars.kpoints_fbz)
 @printf(
     "home-cell fraction %.3f, singular values %.3f–%.3f\n", sum(abs2, W[zero(Wannier.Vec3{Int})]) / 38,
     minimum(minimum(svdvals(U8_dst[1:38, :, ik])) for ik in axes(U8_dst, 3)), maximum(maximum(svdvals(U8_dst[1:38, :, ik])) for ik in axes(U8_dst, 3))

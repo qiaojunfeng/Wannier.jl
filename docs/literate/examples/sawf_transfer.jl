@@ -20,20 +20,20 @@ phases, so a gauge matrix ``U(\mathbf k)`` cannot be interpolated. The overlap
 of two Wannier-gauge frames at one kpoint of one mesh,
 
 ```math
-W(\mathbf k) = B(\mathbf k)^\dagger U(\mathbf k)
+W(\mathbf k) = U_{\rm ref}(\mathbf k)^\dagger U(\mathbf k)
 = \sum_{\mathbf R} e^{i\mathbf k\cdot\mathbf R}\, W(\mathbf R),
 \qquad
-W_{mn}(\mathbf R) = \langle w^B_m(\mathbf 0)\,|\,w^U_n(\mathbf R)\rangle,
+W_{mn}(\mathbf R) = \langle w^{\rm ref}_m(\mathbf 0)\,|\,w_n(\mathbf R)\rangle,
 ```
 
 is free of those phases: it is the Bloch sum of the real-space overlaps
-between the two Wannier sets, short ranged when both are localized. A
-*reference* gauge ``B`` that is converged on both meshes (the basis gauge of
-[`transfer_gauges`](@ref), ``U_{\rm ref}`` in the paper), here the Kramers
-pair on the other sublattice, therefore transports ``U``: compute ``W(\mathbf R)``
+between the two Wannier sets ``w^{\rm ref}_m`` of ``U_{\rm ref}`` and
+``w_n`` of ``U``, short ranged when both are localized. A *reference gauge*
+``U_{\rm ref}`` that is converged on both meshes, here the Kramers pair on
+the other sublattice, therefore transports ``U``: compute ``W(\mathbf R)``
 on the source mesh, interpolate ``W(\mathbf k)`` on the destination mesh,
-and set ``U(\mathbf k) = B(\mathbf k) W(\mathbf k)`` with the destination's
-own ``B``. The Kane–Mele model keeps everything analytic.
+and set ``U(\mathbf k) = U_{\rm ref}(\mathbf k) W(\mathbf k)`` with the
+destination's own ``U_{\rm ref}``. The Kane–Mele model keeps everything analytic.
 =#
 
 # ## Preparation
@@ -60,13 +60,14 @@ UA6, UB6 = localize(smA6; settings...), localize(smB6; settings...)
 
 The full-mesh gauges enter the plain form of the function, which returns
 the transferred gauge and ``W(\mathbf R)`` over the minimum-image cell of
-the source supercell. Transferring the A gauge to its own mesh through B
-is exact: the map is sampled, not interpolated, and B spans the two bands.
+the source supercell. Transferring the A gauge to its own mesh through the
+reference gauge of B is exact: the map is sampled, not interpolated, and the
+reference gauge spans the two bands.
 =#
 kpts6 = smA6.constraint.kpoint_stars.kpoints_fbz
-BA6, BB6 = reconstruct_gauges(UA6, smA6.constraint), reconstruct_gauges(UB6, smB6.constraint)
-U, W = transfer_gauges(BA6, BB6, kpts6, BB6, kpts6)
-norm(U - BA6)
+UA6_fbz, Uref6 = reconstruct_gauges(UA6, smA6.constraint), reconstruct_gauges(UB6, smB6.constraint)
+U, W = transfer_gauges(UA6_fbz, Uref6, kpts6, Uref6, kpts6)
+norm(U - UA6_fbz)
 
 # ``\sum_{\mathbf R}\|W(\mathbf R)\|_F^2`` equals the number of transferred
 # functions; the home-cell share is below one because the two pairs sit on
@@ -92,8 +93,8 @@ frame already carried the target's representation).
 =#
 smA12, smB12 = model(12, :A), model(12, :B)
 UA12, UB12 = localize(smA12; settings...), localize(smB12; settings...)
-BB12 = reconstruct_gauges(UB12, smB12.constraint)
-Uc, info = transfer_gauges(smA6, UA12, smA12, BB12, BB6)
+Uref12 = reconstruct_gauges(UB12, smB12.constraint)
+Uc, info = transfer_gauges(smA6, UA12, smA12, Uref12, Uref6)
 info
 
 #
@@ -110,7 +111,7 @@ from it converges. The Θ-only Kane–Mele landscape has several nearby minima,
 so the value it reaches need not coincide with the one found from the
 projection start.
 =#
-U0, info = transfer_gauges(smA12, UA6, smA6, BB6, BB12)
+U0, info = transfer_gauges(smA12, UA6, smA6, Uref6, Uref12)
 info
 
 #
@@ -128,7 +129,7 @@ res = solve(
 #=
 ## What to take away
 
-- ``W(\mathbf k) = B^\dagger U`` is a physical overlap between two Wannier
+- ``W(\mathbf k) = U_{\rm ref}^\dagger U`` is a physical overlap between two Wannier
   sets and transfers between meshes like a Wannier Hamiltonian; the band
   basis of the destination enters only through its own reference gauge.
 - Fine to coarse is exact; coarse to fine is an initial gauge whose quality
