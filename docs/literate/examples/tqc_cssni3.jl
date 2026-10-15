@@ -260,7 +260,8 @@ for i in eachindex(feasibility.mesh)
     mesh, name = Int(feasibility.mesh[i]), String(feasibility.candidate[i])
     local c = CANDIDATES[findfirst(c -> c.name == name, CANDIDATES)]
     local report = wannier_feasibility(candidate_model(mesh, c))
-    @printf("%-5d %-9s %-4d %d-%-4d %-9s %s\n", mesh, name, Int(feasibility.n_wann[i]), Int(feasibility.frozen_min[i]), Int(feasibility.frozen_max[i]), isfeasible(report), feasibility.feasible[i])
+    frozen = "$(Int(feasibility.frozen_min[i]))-$(Int(feasibility.frozen_max[i]))"
+    @printf("%-5d %-9s %-4d %-6s %-9s %s\n", mesh, name, Int(feasibility.n_wann[i]), frozen, isfeasible(report), feasibility.feasible[i])
 end
 
 #=
@@ -325,7 +326,8 @@ they describe antibonding Sn–I states that extend over the octahedron, and
 the coarse meshes under-sample them. Their interpolation error inside the
 frozen window falls by a factor 40 from ``4^3`` to ``12^3``, where it is
 9 meV rms (72 meV at worst, at the top of the window); the 12- and
-13-function bases are converged to below 1 meV rms already on ``6^3``. On
+13-function bases are below 1 meV rms from ``8^3`` on (1.2 and 0.7 meV on
+``6^3``). On
 the ``12^3`` mesh the 4-function basis reproduces the gap edges with a
 third of the functions of the I 5p + Sn 5p basis. The band representations
 single this basis out before any optimization; the comparison quantifies
