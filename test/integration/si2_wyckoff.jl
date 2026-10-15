@@ -4,7 +4,7 @@
     # docs/literate/examples/tqc_silicon.jl shows the same with prose.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
     import Crystalline, Spglib
-    export root, build, setting, klabel, feasibility, spreads, decay, sawf_gauge
+    export root, reference_dir, read_table, build, setting, klabel, feasibility, spreads, decay, sawf_gauge
     using LinearAlgebra: norm
 
     root = dataset"Si2_wyckoff"
@@ -76,12 +76,47 @@ end
             @test sp.Ω > 5 * spreads.omega_sawf_A2[row_16c]
         end
     end
-    # 16c converges from below with shrinking increments; 16d grows
+    # 16c converges from below with shrinking increments; 16d stops at the
+    # first iteration on a vanishing overlap, so its spreads are not minima
     Ω16c = [spreads.omega_sawf_A2[i] for i in eachindex(spreads.mesh) if spreads.target[i] == "16c"]
     @test issorted(Ω16c) && issorted(diff(Ω16c); rev = true)
     @test isapprox(Ω16c[1], 6.434; atol = 1.0e-3) && isapprox(Ω16c[end], 8.487; atol = 1.0e-3)
-    Ω16d = [spreads.omega_sawf_A2[i] for i in eachindex(spreads.mesh) if spreads.target[i] == "16d"]
-    @test issorted(Ω16d) && Ω16d[1] > 44
+    for i in eachindex(spreads.mesh)
+        stopped = spreads.target[i] == "16d"
+        @test spreads.termination_reason[i] == (stopped ? "vanishing_overlap" : "spread_tolerance")
+        stopped && @test spreads.iterations[i] == 1 && spreads.omega_sawf_A2[i] > 44
+    end
+end
+
+@testitem "Si2_wyckoff: principal angles and the projection starts" setup = [Si2Wyckoff] begin
+    using LinearAlgebra
+    # every mesh resolves the valence subspace (SI remark on local feasibility,
+    # case (ii) excluded): the largest principal angle stays below π/3 and is
+    # gauge and target independent for the isolated group
+    angles = read_table(joinpath(reference_dir, "subspace_angles.csv"))
+    for (i, mesh) in enumerate(Int.(angles.mesh))
+        sm = build(mesh, "16c")
+        θ = subspace_angles(sm)
+        @test isapprox(maximum(θ), angles.theta_max[i]; atol = 1.0e-5)
+        @test maximum(θ) < π / 3
+        mesh == 4 && @test isapprox(maximum(θ), maximum(subspace_angles(build(mesh, "16d"))); atol = 1.0e-10)
+        # Σ_b w_b Σ_i sin²θ_i averaged over k is the gauge-invariant spread
+        model = Wannier.Model(sm)
+        ΩI = sum(model.kneighbors.kstencil.bweights[ib] * sum(sin.(θ.θ[:, ib, ik]) .^ 2) for ib in axes(θ.θ, 2), ik in axes(θ.θ, 3)) / size(θ.θ, 3)
+        @test isapprox(ΩI, angles.omega_I[i]; atol = 1.0e-5)
+    end
+    # the 16d projection start sits on a near-vanishing diagonal overlap where
+    # the subspaces are well aligned; the 16c start does not
+    starts = read_table(joinpath(reference_dir, "projection_start_overlaps.csv"))
+    for i in eachindex(starts.mesh)
+        model = Wannier.Model(build(Int(starts.mesh[i]), String(starts.target[i])))
+        Mt = Wannier.transform_gauge(model.overlaps, model.kneighbors.kpb_k, model.gauges)
+        dmin, w = findmin([abs(Mt[n, n, ib, ik]) for n in axes(Mt, 1), ib in axes(Mt, 3), ik in axes(Mt, 4)])
+        _, ib, ik = Tuple(w)
+        @test isapprox(dmin, starts.min_diagonal_overlap[i]; rtol = 1.0e-3)
+        @test isapprox(cos(maximum(subspace_angles(model).θ[:, ib, ik])), starts.sigma_edge_min[i]; atol = 1.0e-5)
+        starts.target[i] == "16d" ? (@test dmin < 2.0e-2) : (@test dmin > 0.7)
+    end
 end
 
 @testitem "Si2_wyckoff: hopping decay on the 9^3 mesh" setup = [Si2Wyckoff] begin

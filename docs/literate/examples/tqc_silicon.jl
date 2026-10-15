@@ -17,13 +17,17 @@ little-group irreps at the maximal k-points are those induced from
 localized orbitals at some Wyckoff position. The SAWF machinery turns that
 classification into a *constructive* test: choose a target (Wyckoff position,
 site irrep), and either the constrained localization produces the Wannier
-functions or it fails, in one of two ways. The pointwise feasibility
-condition ``m_f \le m_w \le m_b`` (frozen, target and band multiplicity of an
-irrep; for an isolated band set every state is frozen, ``m_f = m_b``, so it
-reads ``m_w = m_b``) can be violated at a sampled k-point, which is
-eigenvalue-detectable; or it can hold everywhere on the mesh while the
-constrained spread refuses to converge with mesh refinement, which is
-eigenvalue-invisible.
+functions or the target is rejected. The pointwise feasibility condition
+``m_f \le m_w \le m_b``, on the multiplicities of an irrep in the frozen
+subspace, in the Wannier representation and in the band space (for an
+isolated band set every state is frozen, ``m_f = m_b``, so it reads
+``m_w = m_b``), is checked at every sampled k-point. A violation rejects the
+target conclusively. A pass is conclusive only on a mesh that samples every
+maximal k-point: on a mesh that misses the decisive one, the test passes a
+target that the bands cannot carry. The constrained localization then flags
+the false pass, but a stalled localization alone is no proof, since a poor
+initial gauge or a mesh too coarse to resolve the bands stops it the same
+way; the rejection on a mesh that samples the point is.
 
 The four valence bands of silicon are an obstructed atomic insulator: their
 charge centers sit at the bond midpoints (Wyckoff `16c`), not on the atoms
@@ -33,7 +37,7 @@ charge centers sit at the bond midpoints (Wyckoff `16c`), not on the atoms
 |---|---|---|
 | `16c` | ``A_{1g}`` at the four bond midpoints | feasible everywhere, spread converges |
 | `8a` | ``E`` on the two atoms | infeasible at Γ |
-| `16d` | ``A_{1g}`` at the four empty ``\bar 3m`` sites | infeasible at L; passes on odd meshes, which miss L |
+| `16d` | ``A_{1g}`` at the four empty ``\bar 3m`` sites | infeasible at L; passes on odd meshes, which miss L, where its localization stalls |
 =#
 
 # ## Preparation
@@ -96,7 +100,7 @@ import Crystalline, Spglib
 win = read_win(joinpath(root, "k8", "16c", "Si2.win"))
 setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
 feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
-@printf("%-5s %-6s %-9s %-12s %s\n", "mesh", "target", "feasible", "infeasible at", "reference")
+@printf("%-5s %-6s %-9s %-28s %-12s %s\n", "mesh", "target", "feasible", "infeasible at", "rejecting", "reference")
 for mesh in 4:10, target in ("16c", "8a", "16d")
     local s = build(mesh, target)
     report = wannier_feasibility(s; setting)
@@ -105,12 +109,19 @@ for mesh in 4:10, target in ("16c", "8a", "16d")
     special = filter(l -> !occursin('(', l), labels)
     n_other = length(labels) - length(special)
     row = findfirst(i -> feasibility.mesh[i] == mesh && feasibility.target[i] == target, eachindex(feasibility.mesh))
+    n_rejecting = length(infeasible_kpoints(report))
     @printf(
-        "%-5d %-6s %-9s %-12s %s\n", mesh, target, isfeasible(report),
+        "%-5d %-6s %-9s %-28s %-12s %s, %d\n", mesh, target, isfeasible(report),
         join(special, ",") * (n_other > 0 ? " +$n_other on lines/planes" : ""),
-        feasibility.feasible[row]
+        "$n_rejecting of $(length(report.kpoints_ibz))", feasibility.feasible[row], feasibility.n_infeasible_kpoints[row]
     )
 end
+
+# The `rejecting` column counts the irreducible kpoints at which the test
+# fails, against the reference count. The `8a` target differs from the bands
+# not only at Γ but at most kpoints of every mesh, on the lines and planes
+# as well as at X and L: 21 of the 29 irreducible kpoints of ``8^3`` reject
+# it. `16d` fails at L alone, and only where the mesh contains L.
 
 # With `setting`, every entry of the report also carries the BCS label of its
 # irrep (coreps under time reversal). The `16d` target fails at L because its
@@ -209,7 +220,7 @@ for c in candidates
 end
 
 #=
-## Converged spreads
+## Spreads: converged for `16c`, stopped for `16d`
 
 For the feasible cases the constrained localization (Schur layout, gradient
 tolerance ``10^{-8}``) is run on every mesh. The shipped gauges make this
@@ -218,11 +229,12 @@ in total).
 
 The `16c` spread converges from below, 6.43 to 8.49 Å², with increments that
 shrink from 0.69 to 0.13 Å², all four spreads equal and the centers at the
-bond midpoints. On the odd meshes the `16d` localization fails: it stops at
-the first iteration on a vanishing diagonal overlap
-(`termination_reason = :vanishing_overlap`), so the spreads listed for it are
-those of the stopped gauges, not minima. The false pass of the pointwise test
-is exposed by the localization itself: no smooth gauge realizes the target.
+bond midpoints. On the odd meshes the `16d` localization does not converge:
+it stops at the first iteration on a vanishing diagonal overlap
+(`termination_reason = vanishing_overlap`, the last two columns, from the
+reference), so its spreads are those of the stopped gauges, not minima, and
+carry no trend. The stall flags the false pass of the pointwise test; what
+proves it is the rejection at L on the even meshes above.
 =#
 spreads = read_table(joinpath(reference_dir, "spreads.csv"))
 optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
@@ -232,7 +244,7 @@ function sawf_gauge(mesh, target, sm)
     return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
 end
 results = Dict{Tuple{Int, String}, Any}()
-@printf("%-5s %-6s %12s %12s %12s %12s\n", "mesh", "target", "Ω (Å²)", "reference", "min ω_n", "max ω_n")
+@printf("%-5s %-6s %10s %10s %9s %9s %6s %s\n", "mesh", "target", "Ω (Å²)", "reference", "min ω_n", "max ω_n", "iter.", "stop")
 for i in eachindex(spreads.mesh)
     mesh, target = Int(spreads.mesh[i]), String(spreads.target[i])
     local s = build(mesh, target)
@@ -240,7 +252,10 @@ for i in eachindex(spreads.mesh)
     full = Wannier.Model(s)
     sp = spread(full, U_fbz)
     results[(mesh, target)] = (; sm = s, U_fbz, U_ibz, sp)
-    @printf("%-5d %-6s %12.6f %12.6f %12.6f %12.6f\n", mesh, target, sp.Ω, spreads.omega_sawf_A2[i], minimum(sp.ω), maximum(sp.ω))
+    @printf(
+        "%-5d %-6s %10.4f %10.4f %9.4f %9.4f %6d %s\n", mesh, target, sp.Ω, spreads.omega_sawf_A2[i],
+        minimum(sp.ω), maximum(sp.ω), spreads.iterations[i], spreads.termination_reason[i]
+    )
 end
 
 # The `16c` centers sit at the bond midpoints, ``\tfrac18(1,1,1)`` and its
@@ -250,13 +265,89 @@ inv_lattice = inv(real_lattice(sm10))
 [round.(inv_lattice * r; digits = 8) for r in results[(10, "16c")].sp.r]
 
 #=
+## Does the mesh resolve the bands? Principal angles
+
+A localization stops on a vanishing diagonal overlap
+``\widetilde M_{nn}^{(\mathbf k,\mathbf b)}`` for one of several reasons: a
+poor initial gauge, a mesh too coarse to resolve the occupied subspace
+between neighboring kpoints, a genuine obstruction of the target, or a
+descent of the discretized spread that ends in the branch cut of its
+logarithm. The stall alone does not tell them apart, but the second is
+detectable before any optimization. For an isolated group the singular
+values ``\sigma_i = \cos\theta_i`` of the overlap ``M^{(\mathbf
+k,\mathbf b)}`` do not depend on the gauge: ``\theta_i`` are the principal
+angles between the occupied subspaces at ``\mathbf k`` and at its neighbor
+``\mathbf k+\mathbf b``. [`subspace_angles`](@ref) returns them for every
+pair ``(\mathbf k,\mathbf b)`` of the stencil; they are the same for the
+three targets, which share the bands.
+
+Once a mesh resolves the subspace, the largest angle shrinks in proportion
+to the mesh spacing; a pair whose angle approaches ``\pi/2`` is
+unresolved. In silicon the largest angle ``\theta_{\max}`` stays below
+``\pi/3`` on every mesh, with ``\sigma_{\min} \ge 0.66`` already on
+``4^3``. It shrinks more slowly than the spacing, ``N\theta_{\max}`` grows
+from 3.4 to 5.9 between ``4^3`` and ``10^3``, because the occupied subspace
+turns within a momentum range narrower than the coarse spacings, but no
+pair is unresolved.
+=#
+angles_reference = read_table(joinpath(reference_dir, "subspace_angles.csv"))
+@printf("%-5s %8s %8s %8s   %s\n", "mesh", "θ_max", "N θ_max", "σ_min", "reference N θ_max, σ_min")
+for (i, mesh) in enumerate(Int.(angles_reference.mesh))
+    θ_max = maximum(subspace_angles(results[(mesh, "16c")].sm))
+    @printf(
+        "%-5d %8.4f %8.4f %8.4f   %.4f, %.4f\n", mesh, θ_max, mesh * θ_max, cos(θ_max),
+        angles_reference.N_theta_max[i], angles_reference.sigma_min[i]
+    )
+end
+
+#=
+The `16d` stall is therefore not that of an unresolved mesh. Its symmetric
+projection start, the initial gauge of the localization, already has a
+near-vanishing diagonal overlap on a pair whose subspaces are well aligned:
+on ``5^3`` the smallest ``|\widetilde M_{nn}|`` is ``1.2\times10^{-2}``, on
+a pair near L with ``\sigma_{\min} = 0.83``, against 0.79 for the `16c`
+start on the same mesh, and the finer odd meshes are smaller still. The
+stall is that of the target, as the rejection at L on the even meshes
+proves.
+=#
+## the smallest diagonal overlap |M̃_nn| of the gauge of `model`, and the pair (k, b) where it occurs
+function smallest_diagonal_overlap(model)
+    U, kpb_k = model.gauges, model.kneighbors.kpb_k
+    smallest, ib_min, ik_min = Inf, 0, 0
+    for ik in axes(U, 3), ib in axes(kpb_k, 1)
+        Mt = view(U, :, :, ik)' * view(model.overlaps, :, :, ib, ik) * view(U, :, :, kpb_k[ib, ik])
+        d = minimum(abs, diag(Mt))
+        d < smallest && ((smallest, ib_min, ik_min) = (d, ib, ik))
+    end
+    return smallest, ib_min, ik_min
+end
+starts = read_table(joinpath(reference_dir, "projection_start_overlaps.csv"))
+@printf("%-5s %-6s %10s %-22s %8s   %s\n", "mesh", "target", "min |M̃_nn|", "at k (frac)", "σ_min", "reference")
+for i in eachindex(starts.mesh)
+    mesh, target = Int(starts.mesh[i]), String(starts.target[i])
+    model = Wannier.Model(results[(mesh, target)].sm)
+    d, ib, ik = smallest_diagonal_overlap(model)
+    σ = cos(maximum(subspace_angles(model).θ[:, ib, ik]))
+    @printf(
+        "%-5d %-6s %10.2e %-22s %8.4f   %.2e, %.4f\n", mesh, target, d, string(round.(model.kneighbors.kpoints[ik]; digits = 3)), σ,
+        starts.min_diagonal_overlap[i], starts.sigma_edge_min[i]
+    )
+end
+
+#=
 ## R-space hopping decay
 
-The symmetrized R-space Hamiltonian on the ``9^3`` mesh makes the
-difference between a converged and an obstructed target explicit. The
-largest hopping per distance shell decays faster for `16c` than for `16d`
-(whose Hamiltonian comes from the stopped gauge): at 20–25 Å it is about
-twenty times smaller.
+Wannier interpolation relies on the decay of the symmetrized R-space
+Hamiltonian, but as a test of localization that decay is one-sided.
+Exponentially localized Wannier functions of a short-range Hamiltonian have
+exponentially decaying hoppings, so slow decay excludes localization; fast
+decay alone would not establish it, since a gauge discontinuity within a
+degenerate subspace leaves ``H(\mathbf k)`` smooth (for a flat, degenerate
+band group ``H(\mathbf R)`` is purely onsite in every gauge, however
+discontinuous). Localization is judged from the spreads. On the ``9^3``
+mesh the largest hopping per distance shell of the stopped `16d` gauge is
+about twenty times that of `16c` at 20–25 Å, the largest distances of the
+``9^3`` Born–von Kármán cell, consistent with the stall.
 =#
 decay = read_table(joinpath(reference_dir, "hopping_decay_k9.csv"))
 @printf("%-6s %-10s %14s %14s\n", "target", "shell (Å)", "max |H| (meV)", "reference")
@@ -277,18 +368,21 @@ end
 #=
 ## Figure
 
-Spread against mesh size for the two feasible targets, and the hopping decay
-on the ``9^3`` mesh.
+Spread against mesh size: the converged `16c` spreads, and the stopped
+`16d` gauges as crosses, which are not minima and so no trend; and the
+hopping decay on the ``9^3`` mesh.
 =#
 using CairoMakie
 
 fig = Figure(; size = (900, 380))
-ax = Axis(fig[1, 1]; xlabel = "mesh N (N³ k-points)", ylabel = "Ω (Å²)", title = "constrained spread")
-for (target, color, marker) in (("16c", :seagreen, :circle), ("16d", :firebrick, :utriangle))
-    rows = spreads.target .== target
-    scatterlines!(ax, Int.(spreads.mesh[rows]), Float64.(spreads.omega_sawf_A2[rows]); color, marker, markersize = 12, label = "$target target")
-end
-axislegend(ax; position = :lt)
+ax = Axis(fig[1, 1]; xlabel = "mesh N (N³ k-points)", ylabel = "Ω (Å²)", yscale = log10, title = "constrained spread")
+is16c, is16d = spreads.target .== "16c", spreads.target .== "16d"
+scatterlines!(ax, Int.(spreads.mesh[is16c]), Float64.(spreads.omega_sawf_A2[is16c]); color = :seagreen, markersize = 12, label = "16c, converged")
+scatter!(
+    ax, Int.(spreads.mesh[is16d]), Float64.(spreads.omega_sawf_A2[is16d]);
+    color = :firebrick, marker = :xcross, markersize = 16, label = "16d, stopped gauges",
+)
+axislegend(ax; position = :rc)
 bx = Axis(fig[1, 2]; xlabel = "|R| shell (Å)", ylabel = "max |H(R)| (meV)", yscale = log10, title = "hopping decay, 9³ mesh")
 for (target, color) in (("16c", :seagreen), ("16d", :firebrick))
     rows = decay.target .== target
@@ -321,9 +415,20 @@ kpath = resample(
         reciprocal_lattice(real_lattice(r8.sm)),
         [Subpath(corner.([[0, 0, 0], [0, 1, 0], [1 / 2, 1, 0], [1 / 2, 1 / 2, 1 / 2], [0, 0, 0]]), ["Γ", "X", "W", "L", "Γ"])],
     );
-    n_points_first_segment = 40,
+    n_points_first_segment = 60,
 )
 kpath_labels = kpath_irreps(tb8, setting, kpath)
+
+# The labels are exact: the largest Hamiltonian covariance residual
+# ``\|\widetilde D H - H \widetilde D\|`` of the little-group
+# representations along the path is at rounding level, and no compatibility
+# relation is violated:
+kpath_reference = read_table(joinpath(reference_dir, "kpath_irreps.csv"))
+@printf(
+    "%d path points, largest residual %.1e eV, %d violations (reference: %d points, %.1e eV, %d)\n",
+    length(kpath_labels.klabels), maximum(kpath_labels.residuals), length(kpath_labels.violations),
+    kpath_reference.n_path_points[1], kpath_reference.max_residual_eV[1], kpath_reference.compatibility_violations[1]
+)
 
 # At the maximal kpoints the multiplets and their labels agree with the DFT
 # `.isym` data:
@@ -359,9 +464,12 @@ fig
 
 - A target whose induced band representation differs from the bands at a
   maximal k-point is rejected there, provided the mesh samples that point.
-- On meshes that miss the decisive point the pointwise test passes, but the
-  constrained spread grows with refinement and the R-space Hamiltonian
-  decays slowly: the mesh-refinement test catches what the eigenvalues cannot.
+- On meshes that miss the decisive point the pointwise test passes. The
+  constrained localization then stalls, which flags the false pass but does
+  not prove it: the principal angles exclude an unresolved mesh, and the
+  rejection on a mesh that samples L is the proof.
+- The decay of the R-space Hamiltonian is a one-sided check; localization is
+  judged from the spreads.
 - On such a mesh, inducing each candidate of the decomposition names the
   kpoints where they differ, here L, before any localization is run.
 =#
