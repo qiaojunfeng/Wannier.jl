@@ -267,8 +267,9 @@ constraint), spreads in Å², minimized to a gradient norm below ``10^{-9}``:
   sector is a band of Chern number ``\\pm 1``, which cannot be localized on
   its own, and the Wannier functions must mix the two sectors (``Ω̃ > 0``).
   No closed form of the minimum is known.
-- The Θ-symmetric spread grows without bound with `N`, the signature of the
-  obstruction (Soluyanov and Vanderbilt). The projection start is
+- The Θ-symmetric spread grows with `N`, like ``c_1 \\ln N + c_0`` with
+  ``c_1 ≈ 0.30`` over N = 6 to 36, the signature of the obstruction
+  (Soluyanov and Vanderbilt). The projection start is
   Θ-symmetric and converges to it, the value of the Θ-covariant SAWF. On the
   6 × 6 mesh it is a saddle (a start perturbed by ``10^{-2}`` descends to the
   nearly symmetric 0.755); from ``12 × 12`` on it is a local minimum, which
@@ -281,6 +282,12 @@ constraint), spreads in Å², minimized to a gradient norm below ``10^{-9}``:
   minima, and a minimization from the transport gauge stops on a vanishing
   diagonal overlap (see [`OptimLBFGS`](@ref) and [`ParallelTransport`](@ref)).
   Random unitary starts mostly stop on a vanishing diagonal overlap as well.
+- The quartic gradient energy ([`Quartic`](@ref), [`quartic_energy`](@ref))
+  separates the two more sharply: its constrained minimum, warm-started from
+  the Θ-symmetric one, exceeds the unconstrained minimum by 0.53, 2.99,
+  7.32, 13.24, 29.41 for N = 6, 12, 18, 24, 36, a gap growing like ``N^2``.
+  In three dimensions, where the spread of a point defect converges, it is
+  the test that still diverges ([`SymmetricModel(::QiHughesZhang, ::Integer)`](@ref)).
 """
 function SymmetricModel(
         km::KaneMele, N::Integer;

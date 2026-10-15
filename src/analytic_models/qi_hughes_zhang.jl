@@ -235,17 +235,23 @@ other parity, the parity-type obstruction of Fu and Kane. Under Θ alone every
 Kramers pair passes the pointwise test, and unlike the Kane–Mele layer
 ([`KaneMele`](@ref)) the Θ-symmetric spread then stays finite: the
 Kramers-paired frame is singular at Γ only, which costs a finite ``H^1``
-norm in three dimensions. Spreads of the `:even` target in units of ``a^2``,
-minimized to a gradient norm below ``10^{-8}`` on even meshes
-(the time-reversal-broken minimum from a parallel-transport start):
+norm in three dimensions. Spreads of the `:even` target in units of ``a^2``
+on even meshes, from L-BFGS runs with `g_tol = 1e-8` that stop on the
+spread-change window of [`OptimLBFGS`](@ref) (final gradient norms
+``10^{-5}`` to ``10^{-2}``); the Θ-broken column starts from a
+parallel-transport gauge:
 
 | N  | ``Ω_I`` | Θ-symmetric start | Θ-symmetric minimum | Θ-broken minimum |
 |:---|:--------|:------------------|:--------------------|:-----------------|
-| 8  | 0.287   | 0.522             | 0.482               | 0.432            |
+| 8  | 0.287   | 0.522             | 0.482               | (0.432)          |
 | 12 | 0.299   | 0.534             | 0.506               | 0.466            |
 | 16 | 0.303   | 0.541             | 0.519               | 0.477            |
 | 20 | 0.305   | 0.544             | 0.527               | 0.482            |
 | 24 | 0.306   | 0.546             | 0.531               | 0.485            |
+
+The value in parentheses is not a minimum: on the ``8^3`` mesh (and the
+coarser ones) the unconstrained minimization stops on a vanishing diagonal
+overlap, so it is the spread of a valid gauge where the descent ended.
 
 - The start is the Löwdin-orthonormalized projection of the ``s_{1/2}``
   doublet, completed at Γ (`qhz_trial`): an exactly Kramers-paired frame whose
@@ -256,6 +262,17 @@ minimized to a gradient norm below ``10^{-8}`` on even meshes
   that the Kramers-paired frame is continuous: it is not, since no
   exponentially localized Kramers-paired basis of a strong
   ``\\mathbb{Z}_2`` phase exists.
+
+# Quartic gradient energy
+
+The test that does expose the obstruction in three dimensions is the quartic
+gradient energy ([`Quartic`](@ref), [`quartic_energy`](@ref)), whose
+continuum value is finite only for a continuous frame. Under Θ alone its constrained minimum
+for the `:even` target grows linearly with `N`, 0.530, 0.883, 1.302, 1.746,
+2.198, 3.111 ``a^4`` for N = 4, 6, 8, 10, 12, 16, while the unconstrained
+minimum stays bounded (0.413 to 0.691) and the trivial phase (`mass = -4`)
+converges with identical constrained and unconstrained minima (0.0072 at
+N = 8). See the tutorial "Quartic gradient energy: lattice Dirac model".
 """
 function SymmetricModel(
         qhz::QiHughesZhang, N::Integer;
