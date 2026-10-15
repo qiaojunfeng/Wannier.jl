@@ -70,7 +70,7 @@ function _tb_from_w90_operators(
     crystal = _w90_crystal(lattice, crystal)
     tb = TightBindingModel(crystal, fractional_centers, domain, operators, nothing)
     isnothing(symmetry) && return tb
-    # the file centers must be those of the symmetry, which the closure adopts
+    # the file centers must be those of the symmetry, which the operator symmetrization adopts
     _check_symmetry_centers(tb.centers, symmetry)
     return symmetrize(tb, symmetry)
 end

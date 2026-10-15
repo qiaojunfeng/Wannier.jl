@@ -128,7 +128,7 @@ Full matrix elements use the layout
 `n_bands × n_bands × component_size... × n_kpoints`. A scalar operator that is
 diagonal in the input Bloch basis may instead use `n_bands × n_kpoints`. The
 transformation `law` and the `hermitian` flag are required explicitly because
-they determine symmetry closure and storage.
+they determine operator symmetrization and storage.
 
 # Fields
 $(FIELDS)

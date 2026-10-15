@@ -230,8 +230,8 @@ function TightBindingModel(
         selected_coefficients,
     )
     tb = TightBindingModel(model.crystal, centers, domain, operator_tuple, nothing)
-    # the replicas were selected around `symmetry.centers`, so closing the
-    # packed tb is the closure at construction
+    # the replicas were selected around `symmetry.centers`, so symmetrizing
+    # the packed tb is the operator symmetrization at construction
     return isnothing(symmetry) ? tb : symmetrize(tb, symmetry)
 end
 
@@ -251,7 +251,7 @@ starting gauge of [`spread(sm)`](@ref spread) and of the localization.
 the IBZ kpoints and Fourier transforms only onto one representative per
 symmetry orbit of the coefficients. [`FBZConstruction`](@ref) expands the
 gauge with [`reconstruct_gauges`](@ref) on the full mesh of
-[`Model(sm)`](@ref) and applies the one-shot R-space symmetry closure of
+[`Model(sm)`](@ref) and applies the one-shot operator symmetrization of
 `TightBindingModel(::Model)`; it is the reference, and the route for
 operators the IBZ construction does not support. For a covariant gauge
 the two agree.
@@ -283,7 +283,7 @@ which needs `.uHu` matrices, is therefore rejected; [`HamiltonianPosition`](@ref
 comes from the overlaps and eigenvalues, which both constructions provide.
 
 `centers` selects the Wannier centers that define the R-space replica
-selection and the closure mapping. `:gauge` (default) computes them from the
+selection and the operator symmetrization mapping. `:gauge` (default) computes them from the
 gauge, so the domain is built around where the WFs actually are, as
 the plain `TightBindingModel(::Model)` does; the symmetry translations are
 recomputed from those centers and checked within `atol`, which fails loudly

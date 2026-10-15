@@ -143,7 +143,7 @@ end
     plain = TightBindingModel(Wannier.Model(sm), U_fbz)
     @test isnothing(plain.symmetry)
     @test_throws ArgumentError kpath_irreps(plain, setting, kpath)
-    # the SAWF gauge without R-space closure: still symmetric to rounding
+    # the SAWF gauge without operator symmetrization: still symmetric to rounding
     r = kpath_irreps(plain, setting, kpath; symmetry = ws)
     @test maximum(r.residuals) < 1.0e-6 && isempty(r.violations)
     @test all(ms -> all(m -> !isempty(m.irreps), ms), r.multiplets)

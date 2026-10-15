@@ -36,8 +36,8 @@
     @test closed_model.centers == centers
     @test Wannier.n_Rvectors(closed_model) > Wannier.n_Rvectors(raw_model)
 
-    # closing the raw tb afterwards: the Wigner-Seitz domain does not depend on
-    # the centers, so this is the closure applied at construction
+    # symmetrizing the raw tb afterwards: the Wigner-Seitz domain does not depend
+    # on the centers, so this is the operator symmetrization applied at construction
     symmetrized = symmetrize(raw_model, constraint.wannier_symmetry)
     @test isnothing(raw_model.symmetry)
     @test symmetrized.symmetry === constraint.wannier_symmetry
@@ -46,7 +46,7 @@
     @test symmetrized.operators.hamiltonian.coefficients ≈
         closed_model.operators.hamiltonian.coefficients
     # minimum-distance replicas are selected around the gauge centers in the raw
-    # tb and around the prescribed ones at construction: the two closures agree
+    # tb and around the prescribed ones at construction: the two symmetrizations agree
     # on the kpoint mesh
     mesh = Wannier.kpoints(model)
     mesh_bands(tb) = interpolate(tb, BandEnergy(), mesh).band_energy
@@ -59,7 +59,7 @@
     # R-space covariance residual, one entry per operator. The covariant gauge
     # is covariant on minimum-distance replicas around its symmetric centers,
     # but the Wigner-Seitz domain cuts the stars of R-vectors that the
-    # sublattice-swapping operations need; the closure completes them
+    # sublattice-swapping operations need; operator symmetrization completes them
     residual(tb) = covariance_residual(tb, constraint.wannier_symmetry)
     @test keys(residual(raw_model)) == keys(raw_model.operators)
     @test residual(raw_model).hamiltonian > 1.0e-3
@@ -89,7 +89,7 @@
     @test_throws DimensionMismatch TightBindingModel(sm, gauge_fbz; centers = :target)
     # gauge centers: the Si sites are fixed Wyckoff positions, so the centers of
     # the covariant gauge coincide with the targets up to data noise and the
-    # closure reproduces the target-center model
+    # operator symmetrization reproduces the target-center model
     from_gauge = TightBindingModel(sm, gauge_ibz; Rspace_scheme = WignerSeitz(), atol = 1.0e-3)
     @test from_gauge.symmetry !== constraint.wannier_symmetry
     @test from_gauge.symmetry.translations == constraint.wannier_symmetry.translations
@@ -162,7 +162,7 @@
         :, :, 1,
     )
     gamma_energies = eigvals(Hermitian(gamma_hamiltonian))
-    # The two cubic triplets are algebraically degenerate after closure.
+    # The two cubic triplets are algebraically degenerate after operator symmetrization.
     @test maximum(abs, diff(gamma_energies[2:4])) < 2.0e-14
     @test maximum(abs, diff(gamma_energies[6:8])) < 2.0e-14
 
@@ -340,7 +340,7 @@
         raw_operator = Wannier.WannierOperator(
             coefficients, law, domain; hermitian = false
         )
-        realization = Wannier._close_wannier_operator(
+        realization = Wannier._symmetrize_wannier_operator(
             vectors,
             (; law, hermitian = false),
             coefficients,
@@ -429,7 +429,7 @@
             PositionHamiltonianPosition(Any[])
         ),
     )
-    closed_moment_vectors, closed_moments = Wannier._close_wannier_operators(
+    closed_moment_vectors, closed_moments = Wannier._symmetrize_wannier_operators(
         real_lattice(model),
         vectors,
         moment_descriptions,
@@ -513,7 +513,7 @@
         )
     end
 
-    # Exercise tied minimum-distance replicas before symmetry closure. All
+    # Exercise tied minimum-distance replicas before operator symmetrization. All
     # copies of one (row, column, quotient-vector) contribution retain the
     # same scheme-assigned weight, and the closed Fourier sum still equals the
     # independent query projector.
@@ -565,7 +565,7 @@
         selected_domain;
         hermitian = false,
     )
-    tied_realization = Wannier._close_wannier_operator(
+    tied_realization = Wannier._symmetrize_wannier_operator(
         selected_vectors,
         (; law = selected_operator.law, hermitian = false),
         selected_coefficients,

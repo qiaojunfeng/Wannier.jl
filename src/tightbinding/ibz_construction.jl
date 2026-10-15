@@ -380,7 +380,7 @@ function _check_reconstructed_gauge(name::Symbol, operator::BlochOperator, sm; r
 end
 
 function _ibz_operator_values(name::Symbol, operator::BlochOperator, sm, U_ibz, ws)
-    _supports_homogeneous_symmetry_closure(operator.law) || _unsupported_ibz_operator(name, operator)
+    _supports_homogeneous_operator_symmetrization(operator.law) || _unsupported_ibz_operator(name, operator)
     _check_reconstructed_gauge(name, operator, sm)
     fill_values! = (values, ikfs) -> _fill_bloch_operator!(values, operator, U_ibz, sm.constraint, ikfs)
     return (; fill_values!, law = operator.law, n_comps = n_components(operator.law), center_shift = false)

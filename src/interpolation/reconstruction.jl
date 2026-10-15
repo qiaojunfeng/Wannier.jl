@@ -7,7 +7,7 @@
 # spatial part of g (times det R for an axial vector), a rank-two tensor by
 # R ⊗ R, and a time-odd quantity changes sign under an antiunitary g. The
 # band index is preserved because the band energies are. The component
-# representations are those of the R-space closure
+# representations are those of the operator symmetrization
 # (`_component_representation`), so the two agree by construction.
 
 function IrreducibleKpoints(tb::TightBindingModel, kgrid::AbstractVector{<:Integer})

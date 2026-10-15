@@ -58,7 +58,7 @@
     end
 
     # folding onto the classes commutes with the orbit map, so the class-level
-    # average agrees with the R-space closure of `symmetrize`, with and
+    # average agrees with the operator symmetrization of `symmetrize`, with and
     # without its Hermitian projection
     function fold(coefficients, vectors)
         folded = zeros(ComplexF64, 4, 4, 1, prod(N))

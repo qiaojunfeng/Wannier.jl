@@ -31,7 +31,7 @@ evaluation:
 | Construct from a Wannier model | `TightBindingModel(model; operators, Rspace_scheme, symmetry)` |
 | Construct from a symmetry-constrained model | `TightBindingModel(sm, U_ibz; operators, Rspace_scheme, construction, Rspace_storage)` |
 | Construct from Wannier90 R-space data | `read_w90_hr`, `read_w90_tb`, or `read_w90_tb_chk_spn` |
-| Close an existing model under a symmetry | `symmetrize(tb, symmetry)`, `covariance_residual(tb, symmetry)` |
+| Symmetrize the operators of an existing model | `symmetrize(tb, symmetry)`, `covariance_residual(tb, symmetry)` |
 | Test covariance at chosen kpoints | `covariance_residual(tb, symmetry, kpoints)`, `covariance_residual(tb, observable, symops, kpoints)` |
 | Evaluate one or several observables | `interpolate(tb, observable_or_tuple, kpoints)` |
 | Retain labeled path metadata | `band_structure(tb, kpath)` |
@@ -130,7 +130,7 @@ n_wannier × n_wannier × component_size... × n_Rvectors
 so scalar, vector, and rank-two operators retain their natural physical axes.
 Only numerical kernels flatten these axes.
 
-## Symmetry closure
+## Operator symmetrization
 
 Construct [`WannierSymmetry`](@ref) from standardized `.isym` data and the
 prescribed fractional Wannier centers, then pass it to the interpolation-model
@@ -152,8 +152,8 @@ polar-vector, axial-vector, and general Cartesian-tensor laws are supported;
 their time-reversal parity is part of the operator law. Minimum-distance ties
 are mapped together with their orbital-pair-dependent cell shifts and weights.
 
-To compare a model with its symmetrized counterpart, close an existing one
-afterwards; the result carries `symmetry` and its centers, and `tb` is left
+To compare a model with its symmetrized counterpart, symmetrize an existing
+one afterwards; the result carries `symmetry` and its centers, and `tb` is left
 unchanged:
 
 ```julia
@@ -161,7 +161,7 @@ tb_symmetric = symmetrize(tb, symmetry)
 ```
 
 [`covariance_residual`](@ref covariance_residual(::TightBindingModel, ::WannierSymmetry))
-measures, per operator, how far `tb` is from that closure in R-space, which
+measures, per operator, how far `tb` is from its operator symmetrization in R-space, which
 is 0 exactly when `tb` is covariant at every kpoint. Two pointwise variants
 test chosen kpoints instead and return the residual of every pair of a
 kpoint and an operation:
@@ -196,7 +196,7 @@ group on the mesh—the R-space symmetry projection of `symmetrize`, moved
 before the Fourier transform, with which it commutes—and the transform
 targets one representative per symmetry orbit of the coefficients, which are
 expanded afterwards. [`FBZConstruction`](@ref) is the reference: it expands
-the gauge to the full mesh and closes the operators as
+the gauge to the full mesh and symmetrizes the operators as
 `TightBindingModel(model; symmetry)` does, and it is the route for operators
 the IBZ construction does not support. Both give the same coefficients.
 
@@ -327,7 +327,7 @@ spin = BlochOperator(read_spn(prefix * ".spn"))
 Full input matrices have layout
 `n_bands × n_bands × component_size... × n_kpoints`. A diagonal scalar
 operator may instead use `n_bands × n_kpoints`. The operator law and Hermiticity
-are explicit so symmetry closure can apply the correct transformation to
+are explicit so operator symmetrization can apply the correct transformation to
 every matrix and physical-component index.
 
 Choose the law according to how the physical components transform:
@@ -491,7 +491,7 @@ Pages = ["interpolation/fermi_energy.jl"]
 
 ```@autodocs
 Modules = [Wannier]
-Pages = ["tightbinding/Rspace_scheme.jl", "tightbinding/symmetry_closure.jl", "tightbinding/orbits.jl", "tightbinding/ibz_construction.jl", "tightbinding/irreducible_rspace.jl", "interpolation/reconstruction.jl", "interpolation/workflows/covariance_residual.jl"]
+Pages = ["tightbinding/Rspace_scheme.jl", "tightbinding/operator_symmetrization.jl", "tightbinding/orbits.jl", "tightbinding/ibz_construction.jl", "tightbinding/irreducible_rspace.jl", "interpolation/reconstruction.jl", "interpolation/workflows/covariance_residual.jl"]
 Public = false
 ```
 

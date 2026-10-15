@@ -259,7 +259,7 @@ function _irreducible_storage(tb::TightBindingModel, storage::IrreducibleRspace)
     operators = map(tb.operators) do operator
         law, center_shift = if operator.law isa _BerryConnectionLaw
             PolarVector(time_reversal = Even()), cartesian_centers
-        elseif _supports_homogeneous_symmetry_closure(operator.law)
+        elseif _supports_homogeneous_operator_symmetrization(operator.law)
             operator.law, nothing
         else
             throw(ArgumentError("irreducible R storage does not support the $(_law_label(operator.law)) law"))

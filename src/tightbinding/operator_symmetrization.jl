@@ -49,9 +49,9 @@ _time_reversal_sign(::Odd) = -1
 
 _time_reversal_parity(law::OperatorLaw) = law.time_reversal
 
-_supports_homogeneous_symmetry_closure(::OperatorLaw) = true
-_supports_homogeneous_symmetry_closure(::_HamiltonianPositionLaw) = false
-_supports_homogeneous_symmetry_closure(::_PositionHamiltonianPositionLaw) = false
+_supports_homogeneous_operator_symmetrization(::OperatorLaw) = true
+_supports_homogeneous_operator_symmetrization(::_HamiltonianPositionLaw) = false
+_supports_homogeneous_operator_symmetrization(::_PositionHamiltonianPositionLaw) = false
 
 function _shift_position_center!(
         realization::AbstractDict,
@@ -71,7 +71,7 @@ function _shift_position_center!(
     return realization
 end
 
-function _close_centered_position(
+function _symmetrize_centered_position(
         vectors::AbstractVector,
         coefficients::AbstractArray,
         symmetry::WannierSymmetry,
@@ -79,7 +79,7 @@ function _close_centered_position(
     )
     realization = _wannier_operator_dictionary(coefficients, vectors)
     _shift_position_center!(realization, symmetry, lattice, -1)
-    projected = _close_homogeneous_realization(
+    projected = _symmetrize_homogeneous_realization(
         realization,
         PolarVector(time_reversal = Even()),
         true,
@@ -90,7 +90,7 @@ function _close_centered_position(
     return projected
 end
 
-function _close_homogeneous_realization(
+function _symmetrize_homogeneous_realization(
         realization::AbstractDict,
         law::OperatorLaw,
         hermitian::Bool,
@@ -214,19 +214,19 @@ function _symmetry_project_wannier(
     return projected
 end
 
-function _close_wannier_operator(
+function _symmetrize_wannier_operator(
         vectors::AbstractVector,
         description,
         coefficients::AbstractArray,
         symmetry::WannierSymmetry,
         lattice::AbstractMatrix,
     )
-    description.law isa _BerryConnectionLaw && return _close_centered_position(
+    description.law isa _BerryConnectionLaw && return _symmetrize_centered_position(
         vectors, coefficients, symmetry, lattice
     )
-    _supports_homogeneous_symmetry_closure(description.law) || throw(
+    _supports_homogeneous_operator_symmetrization(description.law) || throw(
         ArgumentError(
-            "symmetry closure of $(nameof(typeof(description.law))) requires " *
+            "operator symmetrization of $(nameof(typeof(description.law))) requires " *
                 "its dedicated inhomogeneous transformation law and is not " *
                 "implemented yet",
         ),
@@ -236,7 +236,7 @@ function _close_wannier_operator(
     )
 
     realization = _wannier_operator_dictionary(coefficients, vectors)
-    return _close_homogeneous_realization(
+    return _symmetrize_homogeneous_realization(
         realization,
         description.law,
         description.hermitian,
@@ -461,7 +461,7 @@ function _pack_real_space_dictionary(
     )
 end
 
-function _close_wannier_operators(
+function _symmetrize_wannier_operators(
         lattice::AbstractMatrix,
         vectors::AbstractVector,
         descriptions::NamedTuple,
@@ -478,7 +478,7 @@ function _close_wannier_operators(
         description = getproperty(descriptions, name)
         description.law isa _HamiltonianPositionLaw && continue
         description.law isa _PositionHamiltonianPositionLaw && continue
-        closed_by_name[name] = _close_wannier_operator(
+        closed_by_name[name] = _symmetrize_wannier_operator(
             vectors,
             description,
             getproperty(coefficient_tuple, name),
@@ -489,7 +489,7 @@ function _close_wannier_operators(
 
     if haskey(descriptions, :hamiltonian_position)
         haskey(descriptions, :hamiltonian) || throw(
-            ArgumentError("HamiltonianPosition symmetry closure requires :hamiltonian"),
+            ArgumentError("HamiltonianPosition operator symmetrization requires :hamiltonian"),
         )
         centered_position = _center_hamiltonian_position(
             raw_realizations.hamiltonian,
@@ -497,7 +497,7 @@ function _close_wannier_operators(
             symmetry,
             lattice,
         )
-        centered_position = _close_homogeneous_realization(
+        centered_position = _symmetrize_homogeneous_realization(
             centered_position,
             PolarVector(time_reversal = Even()),
             false,
@@ -515,7 +515,7 @@ function _close_wannier_operators(
     if haskey(descriptions, :position_hamiltonian_position)
         haskey(descriptions, :hamiltonian_position) || throw(
             ArgumentError(
-                "PositionHamiltonianPosition symmetry closure requires " *
+                "PositionHamiltonianPosition operator symmetrization requires " *
                     ":hamiltonian_position",
             ),
         )
@@ -567,7 +567,7 @@ end
 """
     symmetrize(tb::TightBindingModel, symmetry::WannierSymmetry)
 
-The symmetry closure of every operator of `tb`: the R-space support is
+The operator symmetrization (OS) of every operator of `tb`: the R-space support is
 completed under the operations of `symmetry` and the symmetry projector is
 applied once, as `TightBindingModel(model; symmetry)` does at construction.
 The result carries `symmetry` and its centers `symmetry.centers`; `tb` is
@@ -575,7 +575,7 @@ unchanged, so the two can be compared directly.
 
 To keep the centers of `tb`, build `symmetry` from them,
 `WannierSymmetry(symops, orbital_reps, tb.centers)`, which throws unless they
-form a symmetric set. The closure starts from the R-vectors of `tb`: for a
+form a symmetric set. The symmetrization starts from the R-vectors of `tb`: for a
 model read from Wannier90 files it equals passing `symmetry` to the reader,
 while for a minimum-distance model built from a `Model` the replicas were
 selected around the gauge centers rather than `symmetry.centers`, so the
@@ -591,7 +591,7 @@ function symmetrize(tb::TightBindingModel, symmetry::WannierSymmetry)
     )
     coefficients = map(operator -> operator.coefficients, values(tb.operators))
     lattice = real_lattice(tb)
-    vectors, closed_coefficients = _close_wannier_operators(
+    vectors, closed_coefficients = _symmetrize_wannier_operators(
         lattice, tb.Rspace.vectors, descriptions, coefficients, symmetry
     )
     Rspace, operators = _pack_wannier_operators(
@@ -612,8 +612,8 @@ A residual of 0 means `tb` is covariant at every kpoint, since the
 R-space coefficients determine O(k) everywhere. It tests the R-space domain
 as well as the Wannier functions: a symmetry-adapted gauge on a domain whose
 R-vector stars are cut, such as a Wigner-Seitz domain when the operations
-move orbitals between sites, has a nonzero residual, which the closure
-removes by completing the stars.
+move orbitals between sites, has a nonzero residual, which the operator
+symmetrization removes by completing the stars.
 """
 function covariance_residual(tb::TightBindingModel, symmetry::WannierSymmetry)
     closed = symmetrize(tb, symmetry)
@@ -638,8 +638,8 @@ end
 
 """
 Independent query-point Reynolds projection for lattice-periodic operators.
-This is a reference implementation for validating one-shot R-space closure;
-production interpolation evaluates the already-closed coefficients directly.
+This is a reference implementation for validating one-shot R-space operator
+symmetrization; production interpolation evaluates the already-symmetrized coefficients directly.
 """
 function symmetrize_operator_at_kpoint(
         operator::WannierOperator,

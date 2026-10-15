@@ -48,7 +48,7 @@ includes them in dependency order.
 | `models/` | the data layer: `Model`, `SpinModel`, `SymmetricModel`, their sizes, gauges and disentanglement states |
 | `localization/` | the optimization layer: spread, layouts, workspaces, objectives, solvers, `localize`, parallel transport; `symmetric/` holds the evaluations, layouts and objectives of a `SymmetricModel` |
 | `symmetry/` | group theory and IBZ data, with no objective, layout or workspace: operations, the symmetries of the Bloch states (`BlochSymmetry`) and of the Wannier basis, the irreducible kpoints of a uniform mesh (`IrreducibleKpoints`), orbital representations, the standard setting (`StandardSetting`), gauge rotation, the `SymmetryConstraint`, the Schur basis and feasibility |
-| `tightbinding/` | `TightBindingModel`: operator laws, the R-space domain and its scheme, construction from Bloch data or from hoppings, symmetry closure, the orbits of the coefficients and the IBZ construction of a `SymmetricModel`, and the way back to a `Model` or a `SymmetricModel` |
+| `tightbinding/` | `TightBindingModel`: operator laws, the R-space domain and its scheme, construction from Bloch data or from hoppings, operator symmetrization, the orbits of the coefficients and the IBZ construction of a `SymmetricModel`, and the way back to a `Model` or a `SymmetricModel` |
 | `interpolation/` | evaluation of a `TightBindingModel` at arbitrary kpoints: Fourier kernel, planning, observables, workflows, reconstruction of uniform meshes from their irreducible kpoints, Fermi energy, density of states |
 | `realspace/` | real-space grids and Wannier functions |
 | `io/` | wannier90 files (`w90/`) and volumetric formats (`volume/`) |
@@ -478,7 +478,7 @@ computed WF centers (`centers = :gauge`, the default, or `:target` for the
 prescribed ones) and makes the operators symmetric under the constraint's own
 `WannierSymmetry`, either from the IBZ data and the orbits of the
 coefficients (`IBZConstruction`, the default) or by expanding the gauge
-to the full mesh and closing the operators (`FBZConstruction`, the
+to the full mesh and symmetrizing the operators (`FBZConstruction`, the
 reference). `TightBindingModel(model, U)` is the
 unconstrained counterpart for a re-gauged `Model`.
 

@@ -174,7 +174,7 @@ end
     tb_explicit = TightBindingModel(sm, U_ibz)
     @test tb.Rspace.vectors == tb_explicit.Rspace.vectors
     @test tb.operators.hamiltonian.coefficients == tb_explicit.operators.hamiltonian.coefficients
-    # symmetry closure adds an R-vector only where a nonzero hopping lands:
+    # operator symmetrization adds an R-vector only where a nonzero hopping lands:
     # for a covariant gauge the minimum-distance domain is already closed
     @test n_Rvectors(tb) == n_Rvectors(TightBindingModel(Wannier.Model(sm), reconstruct_gauges(U_ibz, sm.constraint)))
     @test all(any(!iszero, block) for block in eachslice(tb.operators.hamiltonian.coefficients; dims = 3))

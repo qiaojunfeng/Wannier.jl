@@ -3,7 +3,7 @@
 # basis independent, so the test applies to an MLWF interpolant as well. The
 # law of an observable says how its value transforms (`_observable_law`); the
 # kernel `_covariance_residuals` and the notation are in
-# `tightbinding/symmetry_closure.jl`.
+# `tightbinding/operator_symmetrization.jl`.
 
 """
     _observable_law(observable) -> OperatorLaw

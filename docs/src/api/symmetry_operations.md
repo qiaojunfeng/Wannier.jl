@@ -5,7 +5,7 @@ irreducible Brillouin zones, the reconstruction of IBZ quantities on the full
 mesh, the little-group representations of the Bloch states (`BlochSymmetry`),
 and the orbital representations of the operations on the Wannier basis.
 `WannierSymmetry` is documented with the [interpolation](interpolation.md)
-API, where it closes the Wannier operators.
+API, where it symmetrizes the Wannier operators.
 
 ```@meta
 CurrentModule = Wannier
