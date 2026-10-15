@@ -39,9 +39,10 @@ using Printf
 using WannierIO: read_win, read_nnkp, SpinorHydrogenOrbital
 import Crystalline, Spglib
 
-## one line per orbital kind: the quantum numbers that identify it
+## one line per orbital kind: the quantum numbers that identify it, half-integers as 1/2
+fraction(x::Rational) = isone(denominator(x)) ? string(numerator(x)) : "$(numerator(x))/$(denominator(x))"
 describe(o::SpinorHydrogenOrbital) = @sprintf("%s ⊗ ½, spin %+d along %s", "spdf"[o.l + 1] * string(o.m), o.spin, string(round.(o.spin_qaxis; digits = 2)))
-describe(o::RelativisticHydrogenOrbital) = @sprintf("%s_{%s}, m_j = %s along %s", "spdf"[o.l + 1], o.j, o.mj, string(round.(o.zaxis; digits = 2)))
+describe(o::RelativisticHydrogenOrbital) = @sprintf("%s_{%s}, m_j = %s along %s", "spdf"[o.l + 1], fraction(o.j), fraction(o.mj), string(round.(o.zaxis; digits = 2)))
 summarize(orbitals) = join(unique(describe.(orbitals)), "\n")
 
 #=
@@ -60,8 +61,9 @@ setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
 site_irreps(setting, "8a"; spinful = true)
 
 #=
-At ``\bar 43m`` the ``p ⊗ ½`` shell is ``\bar Γ_7 ⊕ \bar Γ_8``, two and four
-dimensional: the ``p_{1/2}`` doublet and the ``p_{3/2}`` quartet. For each
+At ``\bar 43m`` the ``p ⊗ ½`` shell splits into `2b(p½)` and `4a(p½)`
+(``\bar Γ_7 ⊕ \bar Γ_8`` in the BCS notation), two and four dimensional: the
+``p_{1/2}`` doublet and the ``p_{3/2}`` quartet. For each
 corep, [`suggest_projections`](@ref) looks for a copy among the spinor
 projections of the shell first, then among the relativistic orbitals, in
 symmetry-adapted local axes, and checks the suggestion by induction at every
@@ -79,14 +81,17 @@ end
 suggestions(setting, "8a")
 
 #=
-Only the ``s`` pair is a spinor projection (the decomposition names the
-quartet's position 8b, the equivalent diamond site of the other sublattice).
-At the bond centers the picture
-is richer: the axis of the site is a threefold axis, and a corep can be a
-pure ``m_j`` subset of a multiplet quantized along it. ``\bar Γ_4^-`` has a
+Only the ``s`` pair `2a(s½)` is a spinor projection; `2b(p½)` is the
+``p_{1/2}`` doublet and `4a(p½)` the ``p_{3/2}`` quartet (the decomposition
+names the quartet's position 8b, the equivalent diamond site of the other
+sublattice). At the bond centers the picture is richer: the axis of the
+site is a threefold axis, and a corep can be a pure ``m_j`` subset of a
+multiplet quantized along it. `2b(p½)` (``\bar Γ_4^-``) has a
 spinor-projection copy, ``p_z ⊗ ½`` along the bond, which is preferred over
-the equivalent ``p_{1/2}``; the Kramers pair ``\bar Γ_5^- \bar Γ_6^-`` is
-``m_j = ±3/2`` of ``p_{3/2}`` on that axis and has no spinor-projection form.
+the equivalent ``p_{1/2}``; `2c(p½)`, the Kramers pair ``\bar Γ_5^- \bar
+Γ_6^-``, is ``m_j = ±3/2`` of ``p_{3/2}`` on that axis and has no
+spinor-projection form, and neither has its even counterpart `2d(d½)`,
+``m_j = ±3/2`` of ``d_{3/2}``, first found in the ``d ⊗ ½`` shell.
 =#
 suggestions(setting, "16c")
 
@@ -153,6 +158,7 @@ prefix = joinpath(dataset"Bi2Se3_soc", "k4", "Bi2Se3")
 superset = read_w90_ibz(prefix; orthonormalize_projections = false)
 projections = read_nnkp(prefix * ".nnkp").spinor_projections
 centers = unique(o.center for o in projections)
+setting_bi2se3 = standard_setting(superset.crystal)
 relativistic(center, j) = [RelativisticHydrogenOrbital(; center, n = 1, l = 1, j, mj) for mj in j:-1:(-j)]
 p12 = reduce(vcat, relativistic(c, 1 // 2) for c in centers)
 p32 = reduce(vcat, relativistic(c, 3 // 2) for c in centers)
@@ -175,7 +181,7 @@ for (name, candidates) in (("p1/2 ⊕ p3/2", vcat(p12, p32)), ("p1/2", p12), ("p
     @printf(
         "%-12s %2d functions, covariance residual %.1e, %s\n", name, n_wannier(model),
         covariance_residual(model.gauges, model),
-        isfeasible(r) ? "feasible everywhere" : "infeasible at " * join(string.(r.kpoints_ibz[infeasible_kpoints(r)]), " ")
+        isfeasible(r) ? "feasible everywhere" : "infeasible at " * join(string.(kpoint_locus.(Ref(setting_bi2se3), r.kpoints_ibz[infeasible_kpoints(r)])), ", ")
     )
 end
 
