@@ -120,7 +120,7 @@ the ``4^3`` bands, which contain W, keep exactly the four ``sp^3`` sets:
 for c in candidates6
     r = induced_irreps(c, setting)
     W = irrep_string(r.irreps[findfirst(==("W"), r.klabels)])
-    println(rpad(string(c), 32), " W: ", rpad(W, 12), isempty(irreps_mismatch(r, bands)) ? "kept" : "rejected")
+    println(rpad(string(c), 32), " W: ", rpad(W, 22), isempty(irreps_mismatch(r, bands)) ? "kept" : "rejected")
 end
 
 #=
@@ -147,7 +147,7 @@ already at X, `4d_s_4c_p` only at W.
 =#
 targets = ("4c", "4a", "4b", "4d", "4a_s_4c_p", "4d_s_4c_p")
 irreps_reference = read_table(joinpath(reference_dir, "irreps.csv"))
-@printf("%-10s %-4s %-14s %-14s %s\n", "target", "k", "target irreps", "valence bands", "reference")
+@printf("%-10s %-4s %-22s %-22s %s\n", "target", "k", "target irreps", "valence bands", "reference")
 for target in targets
     projections = read_nnkp(joinpath(root, "k4", target, "GaAs.nnkp")).projections
     r = induced_irreps(projections, setting)
@@ -158,7 +158,7 @@ for target in targets
         )
         valence_irreps = bands.irreps[findfirst(==(klabel), bands.klabels)]
         @printf(
-            "%-10s %-4s %-14s %-14s %s\n", target, klabel, irrep_string(irreps),
+            "%-10s %-4s %-22s %-22s %s\n", target, klabel, irrep_string(irreps),
             irreps == valence_irreps ? "same" : irrep_string(valence_irreps), irreps_reference.irreps[row]
         )
     end
@@ -247,7 +247,8 @@ end
 # The centers of the converged `4c`, `4a` and `4b` functions sit on their
 # sites (fractional coordinates, ``6^3``):
 inv_lattice = inv(lattice)
-[target => unique(round.(inv_lattice * r; digits = 4) for r in results[(6, target)].sp.r) for target in ("4c", "4a", "4b", "4d")]
+## `.+ 0.0` turns the -0.0 of a rounded coordinate into 0.0, so that `unique` sees one site
+[target => unique(round.(inv_lattice * r; digits = 4) .+ 0.0 for r in results[(6, target)].sp.r) for target in ("4c", "4a", "4b", "4d")]
 
 #=
 For `4d` on ``6^3`` only the s center does; the three p centers read
@@ -270,18 +271,30 @@ result_4d = solve(Problem(sm_4d, Variance()), OptimLBFGS(; max_iter = 2000, g_to
 
 #
 row_4d = findfirst(i -> spreads.mesh[i] == 4 && spreads.target[i] == "4d", eachindex(spreads.mesh))
+sp_4d = spread(sm_4d, result_4d.solution)
 @printf(
     "termination %s (reference %s), %d iterations (reference %d), Ω = %.4f Å² (reference %.4f), |g| = %.1f\n",
     result_4d.termination_reason, spreads.termination_reason[row_4d], result_4d.iterations, spreads.iterations[row_4d],
-    spread(Wannier.Model(sm_4d), reconstruct_gauges(result_4d.solution, sm_4d.constraint)).Ω, spreads.omega_sawf_A2[row_4d],
-    result_4d.gradient_norm
+    sp_4d.Ω, spreads.omega_sawf_A2[row_4d], result_4d.gradient_norm
 )
 
+# The centers (fractional) and spreads of the stopped gauge, against the
+# reference:
+centers_4d = read_table(joinpath(reference_dir, "centers_k4_4d.csv"))
+for (n, (r, ω)) in enumerate(zip(sp_4d.r, sp_4d.ω))
+    x = inv(lattice) * r
+    @printf(
+        "WF %d  center %8.5f %8.5f %8.5f  ω = %6.2f Å²   reference %8.5f %8.5f %8.5f  %6.2f\n", n, x..., ω,
+        centers_4d.x_frac[n], centers_4d.y_frac[n], centers_4d.z_frac[n], centers_4d.spread_A2[n]
+    )
+end
+
 #=
-The stopped gauge is not a minimum, and its spread of 162 Å² and centers at
-``\pm\tfrac1{32}(1,1,1)`` mean nothing: the ``4^3`` mesh cannot resolve
-these functions. On ``6^3`` the same target converges, to the largest spread
-of the four ``sp^3`` targets.
+The stopped gauge is not a minimum, and neither its spread nor its centers,
+the s function at ``-\tfrac1{32}(1,1,1)`` and the three p functions at
+``\tfrac7{32}(1,1,1)`` instead of the site ``\tfrac34(1,1,1)``, mean
+anything: the ``4^3`` mesh cannot resolve these functions. On ``6^3`` the
+same target converges, to the largest spread of the four ``sp^3`` targets.
 
 ### A false pass: `4d_s_4c_p` on ``6^3``
 
@@ -310,14 +323,16 @@ iterations and is repeated here. Started from the As s + p projections
 themselves, the symmetric gauge is a stationary point and the MLWF stays at
 the SAWF spread of `4c`.
 =#
-function sp3_hybrids!(model)
+## the model with its projection gauge rotated into the four As sp³ hybrids
+function sp3_start(model)
     ## orbital order of the `4c` projections: s, pz, px, py
     directions = [(1, 1, 1), (-1, -1, 1), (-1, 1, -1), (1, -1, -1)]
     T = hcat([[1, d[3], d[1], d[2]] ./ 2 for d in directions]...)
-    for ik in axes(model.gauges, 3)
-        model.gauges[:, :, ik] = model.gauges[:, :, ik] * T
+    gauges = similar(model.gauges)
+    for ik in axes(gauges, 3)
+        gauges[:, :, ik] = model.gauges[:, :, ik] * T
     end
-    return model
+    return Wannier.Model(model; gauges)
 end
 mlwf = read_table(joinpath(reference_dir, "mlwf.csv"))
 mlwf_results = Dict{Tuple{Int, String}, Any}()
@@ -325,7 +340,7 @@ mlwf_results = Dict{Tuple{Int, String}, Any}()
 for i in eachindex(mlwf.mesh)
     mesh, start = Int(mlwf.mesh[i]), String(mlwf.initial_gauge[i])
     model = Wannier.Model(build(mesh, "4c"))
-    start == "4c_sp3" && sp3_hybrids!(model)
+    start == "4c_sp3" && (model = sp3_start(model))
     result = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 4000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
     sp = spread(model, result.solution)
     mlwf_results[(mesh, start)] = sp
@@ -334,12 +349,15 @@ end
 
 #=
 The bond-orbital centers lie on the Ga–As bonds, 61 % of the way from Ga to
-As (0.955 Å from As on ``4^3``): on the `16e` line, which is not a maximal
-position, so no maximal-site target can reach them.
+As and 0.956 Å from As on ``4^3`` (below: the fractional center, the
+fraction of the bond length from Ga, and the distance to As in Å): on the
+`16e` line, which is not a maximal position, so no maximal-site target can
+reach them.
 =#
 sp_bond = mlwf_results[(4, "4c_sp3")]
 bond_centers = [inv(lattice) * r for r in sp_bond.r]
-[(round.(x; digits = 4), round(norm(lattice * (x - Ga)) / norm(lattice * (As - Ga)); digits = 4)) for x in bond_centers]
+bond_length = distance(As, Ga)
+[(round.(x; digits = 4), round(distance(x, Ga) / bond_length; digits = 4), round(distance(x, As); digits = 4)) for x in bond_centers]
 
 #=
 The s orbitals on these four points (site symmetry ``3m`` of `16e`) induce the same
