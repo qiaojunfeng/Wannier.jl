@@ -515,7 +515,7 @@
 
     # Exercise tied minimum-distance replicas before operator symmetrization. All
     # copies of one (row, column, quotient-vector) contribution retain the
-    # same scheme-assigned weight, and the closed Fourier sum still equals the
+    # same scheme-assigned weight, and the Fourier sum of the symmetrized operator still equals the
     # independent query projector.
     selection = Wannier._Rspace_selection(
         real_lattice(model), (1, 1, 1), centers, MinimumDistance()

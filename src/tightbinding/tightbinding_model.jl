@@ -84,8 +84,9 @@ n_Rvectors(operator::WannierOperator) = size(operator.coefficients, ndims(operat
 A persistent set of primitive Wannier operators ready for Wannier
 interpolation. All operators share the R-space domain `Rspace`, so one Fourier
 phase block can be reused throughout a calculation. Supplying a [`WannierSymmetry`](@ref)
-closes and projects the operators in R-space during construction, after
-which ordinary Fourier evaluation is covariant at arbitrary k points.
+symmetrizes the operators in R-space during construction (operator
+symmetrization: the R-space support is completed under the group and the
+coefficients are projected onto covariant ones), after which ordinary Fourier evaluation is covariant at arbitrary k points.
 
 # Fields
 $(FIELDS)
@@ -111,7 +112,7 @@ struct TightBindingModel{
     `:hamiltonian`, all of the same Wannier dimension"""
     operators::O
 
-    """the [`WannierSymmetry`](@ref) the operators were closed and projected
+    """the [`WannierSymmetry`](@ref) the operators were symmetrized
     with, or `nothing`"""
     symmetry::S
 

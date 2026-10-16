@@ -207,7 +207,7 @@ coupled affine laws in one construction adapter.
 When symmetry is supplied, [`WannierSymmetry`](@ref Wannier.WannierSymmetry)
 is the shared basis-level object: it owns space-group operations, prescribed
 Wannier centers, orbital representations, and orbital cell shifts. Construction
-uses it to close and project the R-space coefficient orbits once. The hot
+uses it to symmetrize the R-space coefficient orbits once (operator symmetrization). The hot
 interpolation path is unchanged and needs no per-query group average.
 `SymmetryConstraint` contains the same object but separately owns the
 IBZ/FBZ, little-group, overlap-reconstruction, and parameterization tables needed by

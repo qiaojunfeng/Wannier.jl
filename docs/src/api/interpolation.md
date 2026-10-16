@@ -393,7 +393,7 @@ tb = TightBindingModel(
 connection has an inhomogeneous gauge-transformation law and cannot be treated
 as a lattice-periodic Cartesian vector. Its coefficients use the physical
 layout `n_wannier × n_wannier × 3 × n_Rvectors`. When symmetry is supplied,
-construction subtracts the prescribed Wannier-center term, closes and projects
+construction subtracts the prescribed Wannier-center term, symmetrizes
 the resulting homogeneous polar vector, and restores the affine center term.
 The interpolated connection therefore obeys its proper affine law rather than
 being incorrectly projected as an ordinary vector.

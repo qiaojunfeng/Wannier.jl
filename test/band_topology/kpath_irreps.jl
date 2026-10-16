@@ -1,6 +1,6 @@
 @testmodule KPathIrrepsSi begin
     # Diamond Si valence bands (dataset Si2_wyckoff, 8^3 mesh, 16c target) with
-    # the shipped SAWF gauge: the symmetry-closed tight-binding model labeled
+    # the shipped SAWF gauge: the operator-symmetrized tight-binding model labeled
     # along Γ–X–W–L–Γ–K, compared with the irreps of the DFT .isym.
     using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
     export root, sm, U_fbz, U_ibz, tb, setting, dft, corners, kpath
