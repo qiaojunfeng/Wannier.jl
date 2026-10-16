@@ -112,3 +112,38 @@ end
     truncated = Wannier.truncate(model, 1:12)
     @test truncated.included_states == model.included_states[1:12, :]
 end
+
+@testitem "Laplacian preconditioner of the XY layout" setup = [DisentangleEnv] begin
+    using LinearAlgebra
+    layout = Wannier.XYLayout()
+    x0 = Wannier.initial_variables(model, layout)
+    P = Wannier.XYLaplacianPreconditioner(model, 10 * spread(model).Ω / Wannier.n_wannier(model))
+    g, h = randn(ComplexF64, size(x0)), randn(ComplexF64, size(x0))
+    # symmetric and positive, and P \ is the inverse of the metric it defines
+    @test isapprox(dot(g, P, h), dot(h, P, g); rtol = 1.0e-12)
+    @test dot(g, P, g) > 0
+    @test isapprox(dot(g, P, ldiv!(similar(h), P, h)), real(dot(g, h)); rtol = 1.0e-10)
+    # the subspace blocks Y(k) pass unchanged; the rotations X(k) are filtered
+    xmask = falses(length(x0))
+    foreach(r -> xmask[r] .= true, P.x_ranges)
+    pg = ldiv!(similar(g), P, g)
+    @test pg[.!xmask] == g[.!xmask]
+    @test !(pg[xmask] ≈ g[xmask])
+    # no screening (α → ∞) is the identity
+    Pid = Wannier.XYLaplacianPreconditioner(model, Inf)
+    @test ldiv!(similar(g), Pid, g) ≈ g
+    @test dot(g, Pid, h) ≈ real(dot(g, h))
+    # a preconditioned run keeps the frozen states and lowers the spread; its
+    # minimum need not be the unpreconditioned one, as the landscape of
+    # entangled bands has several
+    r = solve(prob, OptimLBFGS(; max_iter = 50, precondition = :laplacian))
+    U = r.solution
+    for ik in axes(U, 3)
+        @test U[:, :, ik]' * U[:, :, ik] ≈ I
+        f = model.frozen_states[:, ik]
+        @test U[f, :, ik] * U[f, :, ik]' ≈ I
+    end
+    @test r.objective_value < objective_and_gradient!(nothing, prob, x0)
+    # layouts without a uniform k-mesh of variables have none
+    @test_throws ArgumentError Wannier._laplacian_preconditioner(model, Wannier.WLayout(), 1.0)
+end

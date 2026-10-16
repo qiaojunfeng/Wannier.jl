@@ -167,7 +167,8 @@ run that hit the iteration cap, a failed line search, or a vanishing overlap
 is not converged.
 `precondition = :laplacian` applies the [`LaplacianPreconditioner`](@ref)
 (Wannier90's `precond`) to the gradient at every iteration, for
-[`ULayout`](@ref) gauges; `precondition_alpha` overrides its screening
+[`ULayout`](@ref) gauges, and to the rotations `X(k)` of [`XYLayout`](@ref)
+gauges ([`XYLaplacianPreconditioner`](@ref)); `precondition_alpha` overrides its screening
 parameter `α`, whose default is `10 Ω₀ / n_wann` with `Ω₀` the spread of the
 starting gauge.
 
@@ -541,6 +542,68 @@ function LinearAlgebra.dot(x::AbstractArray{<:Complex, 3}, P::LaplacianPrecondit
 end
 
 """
+    XYLaplacianPreconditioner(model, alpha)
+
+The [`LaplacianPreconditioner`](@ref) of an [`XYLayout`](@ref) gauge
+`U(k) = V(k) X(k)` of entangled bands. The rotations `X(k)`, `n_wann × n_wann`
+at every kpoint like the gauge of an isolated manifold, are filtered as there;
+the subspace blocks `Y(k)`, whose shape changes with the number of frozen
+states at `k`, are left unpreconditioned. Wannier90 likewise preconditions the
+localization but not the disentanglement.
+
+# Fields
+$(FIELDS)
+"""
+struct XYLaplacianPreconditioner{T <: Real}
+    """the filter of the rotations `X(k)`"""
+    laplacian::LaplacianPreconditioner{T}
+
+    """range of `X(k)` in the flat variable vector, per kpoint"""
+    x_ranges::Vector{UnitRange{Int}}
+
+    """number of Wannier functions, the size of `X(k)`"""
+    nwann::Int
+end
+
+function XYLaplacianPreconditioner(model::Model{T}, alpha::Real) where {T <: Real}
+    xy = _xy_structure(model.frozen_states, n_wannier(model), model.included_states)
+    x_ranges = [block.x_range for block in xy.blocks]
+    return XYLaplacianPreconditioner{T}(LaplacianPreconditioner(model, alpha), x_ranges, n_wannier(model))
+end
+
+"""The rotations `X(k)` of the flat XY variables `x`, as an `n_wann × n_wann × n_kpoints` array."""
+function _gather_rotations(P::XYLaplacianPreconditioner, x::AbstractVector)
+    X = similar(x, P.nwann, P.nwann, length(P.x_ranges))
+    for (ik, range) in enumerate(P.x_ranges)
+        vec(view(X, :, :, ik)) .= view(x, range)
+    end
+    return X
+end
+
+function LinearAlgebra.ldiv!(px::AbstractVector{<:Complex}, P::XYLaplacianPreconditioner, x::AbstractVector{<:Complex})
+    copyto!(px, x)
+    X = _gather_rotations(P, x)
+    ldiv!(X, P.laplacian, copy(X))
+    for (ik, range) in enumerate(P.x_ranges)
+        view(px, range) .= vec(view(X, :, :, ik))
+    end
+    return px
+end
+
+function LinearAlgebra.dot(x::AbstractVector{<:Complex}, P::XYLaplacianPreconditioner, y::AbstractVector{<:Complex})
+    X, Y = _gather_rotations(P, x), _gather_rotations(P, y)
+    # Euclidean on the Y blocks, the Laplacian metric on the rotations
+    return real(dot(x, y)) - real(dot(X, Y)) + dot(X, P.laplacian, Y)
+end
+
+"""The Laplacian preconditioner of `layout`; see [`OptimLBFGS`](@ref) `precondition`."""
+_laplacian_preconditioner(model::Model, ::ULayout, alpha) = LaplacianPreconditioner(model, alpha)
+_laplacian_preconditioner(model::Model, ::XYLayout, alpha) = XYLaplacianPreconditioner(model, alpha)
+_laplacian_preconditioner(_, layout, _) = throw(
+    ArgumentError("precondition = :laplacian is implemented for ULayout and XYLayout gauges of a Model, not $(nameof(typeof(layout)))"),
+)
+
+"""
     ManoptLBFGS(; g_tol=1e-5, max_iter=200, memory_size=3,
                  store_trace=false, show_every=0)
 
@@ -741,9 +804,8 @@ function solve(prob::Problem, solver::OptimLBFGS)
     callback = vanishing.fg!
     P = nothing
     if solver.precondition === :laplacian
-        layout isa ULayout || throw(ArgumentError("precondition = :laplacian is implemented for ULayout gauges only"))
         alpha = isnan(solver.precondition_alpha) ? 10 * callback(true, similar(initial), initial) / n_wannier(model) : solver.precondition_alpha
-        P = LaplacianPreconditioner(model, alpha)
+        P = _laplacian_preconditioner(model, layout, alpha)
     end
     report = solver.show_every > 0 ? ProgressReport(prob, solver.show_every) : nothing
     start_time = time_ns()
