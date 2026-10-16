@@ -90,9 +90,15 @@ through the reference numbers in `reference/`.
 
 Set `WANNIER_TUTORIAL_OPTIMIZE=1` to re-optimize instead of loading (about
 20 minutes for the MLWF, under a minute for the SAWF, on eight cores). Both
-stop on the gradient alone. The capped MLWF run does not converge and its
-landscape has several minima; the shipped MLWF gauge is the lowest of three
-seeded restarts, so a single run can end in another minimum.
+stop on the gradient alone. The SAWF converges. The capped MLWF run does not,
+and its landscape has a discrete set of nearby minima, so the start decides
+which one it reaches. The shipped MLWF gauge is the lowest of ten restarts,
+from the plain projection start and from nine seeded perturbations of size
+``10^{-2}`` of it (`perturbation` and `seed` of
+[`OptimLBFGS`](@ref Wannier.OptimLBFGS)); `reference/mlwf_restarts.csv`
+lists every run. With these restarts the direct and the reconstructed MLWF
+reach the same minimum, while the plain start alone, the single run below,
+ends about 0.5 Å² higher.
 =#
 read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
 # the full mesh reconstructed from the IBZ files, for the MLWF
@@ -112,8 +118,8 @@ The SAWF spread is ``10`` Å² larger than the MLWF one: with 56 functions and
 a window that freezes up to 40 states per k-point, the symmetry constraint
 costs real localization here. The paper's point is what it buys. The
 reference is the sum of the per-function spreads of the shipped gauge in
-`wannier_functions_<method>.csv`; the final objective of the capped MLWF run
-in `method_metrics.csv` differs from it by ``2 \times 10^{-8}`` Å².
+`wannier_functions_<method>.csv`, which is also the final objective of the
+optimizer run in `method_metrics.csv`.
 =#
 ## a reference table as a named tuple of its columns, keyed by the CSV header
 function read_table(path)
@@ -208,9 +214,9 @@ the frozen-window cutoff, [`band_energy_residual`](@ref), comparing
 energy-ordered eigenvalues by index: the lowest Wannier band belongs to the
 lowest DFT band above the excluded ones. On this coarse mesh the SAWF is a
 few meV worse than the MLWF; on the 7 × 7 × 5 mesh of the paper it is
-slightly better (10.29 against 10.91 meV). The RMS is set by the off-mesh
-truncation of the mesh, not by the symmetry, and its difference between
-gauges has no systematic sign.
+slightly better (10.29 against 11.50 meV for the direct MLWF). The RMS is
+set by the off-mesh truncation of the mesh, not by the symmetry, and its
+difference between gauges has no systematic sign.
 =#
 labels = (;
     mlwf = "direct MLWF", mlwf_reconstructed = "reconstructed MLWF",
@@ -278,15 +284,19 @@ function print_widths(bands, dir)
 end
 widths_md = print_widths(bands_md, reference_dir);
 
+# The smallest and largest quartet width (meV) of the two MLWF interpolants:
+extrema(vcat(widths_md.mlwf, widths_md.mlwf_reconstructed))
+
 #=
 The SAWF + OS widths are roundoff, which changes with the BLAS threading and
 summation order, so they agree with the reference only in magnitude.
-Both MLWF interpolants split the protected quartets by 9 to 232 meV. The
-raw interpolant of the SAWF gauge keeps them degenerate to ``10^{-7}`` meV:
-the symmetry comes from the gauge, and what remains is its covariance
-residual, at the optimizer tolerance. SAWF + OS removes that residual and
-reaches roundoff, ``10^{-11}`` meV. The symmetrization changes the SAWF
-interpolant by no more than it changes it on the mesh, a few ``10^{-9}`` eV:
+Both MLWF interpolants split the protected quartets by tens to hundreds of
+meV, the range above. The raw interpolant of the SAWF gauge keeps them
+degenerate to ``10^{-7}`` meV: the symmetry comes from the gauge, and what
+remains is its covariance residual, at the optimizer tolerance. SAWF + OS
+removes that residual and reaches roundoff, ``10^{-11}`` meV. The
+symmetrization changes the SAWF interpolant by no more than it changes it on
+the mesh, a few ``10^{-9}`` eV:
 =#
 md_summary = TOML.parsefile(joinpath(reference_dir, "summary.toml"))
 @printf(
@@ -300,7 +310,7 @@ md_summary = TOML.parsefile(joinpath(reference_dir, "summary.toml"))
 At Z the DFT bands 45–48 form two distinct Kramers doublets 16 meV apart.
 The splitting *within* a doublet tests the symmetry, the separation of the
 two doublet means tests the accuracy of the energies. The MLWFs split the
-doublets by 0.1 to 3 meV and SAWF + OS does not; on this coarse mesh
+doublets by several meV and SAWF + OS does not; on this coarse mesh
 every interpolant misplaces the upper doublet by 80 meV or more, so neither
 reproduces the separation: exact degeneracies and accurate doublet energies
 are distinct properties.
@@ -410,7 +420,7 @@ fig
 - Off-mesh symmetry is set by the gauge: with minimum-distance replicas the
   SAWF interpolant keeps every quartet degenerate to ``10^{-7}`` meV, against
   tens to hundreds of meV for either MLWF, and SAWF + OS to roundoff. On the
-  7 × 7 × 5 mesh the numbers are 28 meV for the direct MLWF, ``4 \times
+  7 × 7 × 5 mesh the numbers are 27 meV for the direct MLWF, ``4 \times
   10^{-7}`` meV for the SAWF and below ``5 \times 10^{-11}`` meV for SAWF + OS.
 - Wigner–Seitz replicas break the symmetry of every raw interpolant; SAWF +
   OS keeps the quartets degenerate in either realization. OS needs a

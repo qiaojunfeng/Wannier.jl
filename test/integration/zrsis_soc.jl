@@ -82,11 +82,11 @@ end
     for U in (U_recon, U_sawf)
         @test maximum(opnorm(U[:, :, k]' * U[:, :, k] - I) for k in axes(U, 3)) < 1.0e-11
     end
-    # the spread of the shipped gauge is the sum of its per-WF spreads; the
-    # final objective of the capped MLWF run differs from it by 2e-8
+    # the spread of the shipped gauge is the sum of its per-WF spreads and
+    # the final objective of its optimizer run (method_metrics.csv)
     Ω_reference(method) = sum(read_table(joinpath(reference_dir, "wannier_functions_$method.csv")).spread_A2)
     @test isapprox(spread(model, U_recon).Ω, Ω_reference("mlwf_reconstructed"); atol = 1.0e-9)
-    @test isapprox(spread(model, U_recon).Ω, row("mlwf_reconstructed").omega_A2; atol = 1.0e-7)
+    @test isapprox(spread(model, U_recon).Ω, row("mlwf_reconstructed").omega_A2; atol = 1.0e-9)
     @test isapprox(spread(model, U_sawf).Ω, Ω_reference("sawf_schur"); atol = 1.0e-9)
     @test isapprox(spread(model, U_sawf).Ω, row("sawf_schur").omega_A2; atol = 1.0e-9)
     res = symmetry_residual(U_recon, sm)
