@@ -330,7 +330,7 @@ for i in eachindex(starts.mesh)
     σ = cos(maximum(subspace_angles(model).θ[:, ib, ik]))
     @printf(
         "%-5d %-6s %10.2e %-22s %8.4f   %.2e, %.4f\n", mesh, target, d, string(round.(model.kneighbors.kpoints[ik]; digits = 3)), σ,
-        starts.min_diagonal_overlap[i], starts.sigma_edge_min[i]
+        starts.min_diagonal_overlap[i], starts.sigma_pair_min[i]
     )
 end
 
