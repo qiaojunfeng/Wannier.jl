@@ -110,7 +110,7 @@ end
     # on the exact mesh the Fourier sums reproduce the frozen states to roundoff
     # (~1e-13 eV), so the stored values are reproduced to an absolute tolerance
     @test isapprox(frozen_eigenvalue_residual(model, tbs["sawf_raw"]), validation("sawf_schur").raw_fourier_frozen_max_error_eV; atol = 1.0e-13)
-    @test isapprox(frozen_eigenvalue_residual(model, tbs["sawf_os"]), validation("sawf_schur").closed_fourier_frozen_max_error_eV; atol = 1.0e-13)
+    @test isapprox(frozen_eigenvalue_residual(model, tbs["sawf_os"]), validation("sawf_schur").os_fourier_frozen_max_error_eV; atol = 1.0e-13)
     @test isapprox(frozen_eigenvalue_residual(model, tbs["mlwf_reconstructed"]), validation("mlwf_reconstructed").raw_fourier_frozen_max_error_eV; atol = 1.0e-13)
 
     reference = reference_bands(reference_dir)
@@ -121,7 +121,7 @@ end
     bands["mlwf"] = reference["mlwf"]   # the direct MLWF, archive data
     # the symmetrization moves the SAWF interpolant only by the covariance
     # residual of the gauge, on and off the mesh
-    @test isapprox(maximum(abs, bands["sawf_raw"] - bands["sawf_os"]), summary["max_raw_to_symmetry_closed_sawf_difference_eV"]; rtol = 1.0e-3)
+    @test isapprox(maximum(abs, bands["sawf_raw"] - bands["sawf_os"]), summary["max_raw_to_os_sawf_difference_eV"]; rtol = 1.0e-3)
 
     # RMS against DFT over every state below the frozen cutoff (table_interpolation.csv)
     excluded = length(win["exclude_bands"])

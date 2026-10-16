@@ -171,7 +171,7 @@ mesh_validation = reference_row(read_table(joinpath(reference_dir, "mesh_validat
     "frozen-eigenvalue residual: gauge %.3e, raw Fourier %.3e, SAWF + OS %.3e eV (reference %.3e, %.3e, %.3e)\n",
     frozen_eigenvalue_residual(model, U_sawf), frozen_eigenvalue_residual(model, tb_md.sawf_raw),
     frozen_eigenvalue_residual(model, tb_md.sawf_os), mesh_validation.projected_frozen_max_error_eV,
-    mesh_validation.raw_fourier_frozen_max_error_eV, mesh_validation.closed_fourier_frozen_max_error_eV
+    mesh_validation.raw_fourier_frozen_max_error_eV, mesh_validation.os_fourier_frozen_max_error_eV
 )
 
 #=
@@ -301,7 +301,7 @@ the mesh, a few ``10^{-9}`` eV:
 md_summary = TOML.parsefile(joinpath(reference_dir, "summary.toml"))
 @printf(
     "max |raw SAWF − SAWF + OS| along the path: %.3e eV (reference %.3e)\n",
-    maximum(abs, bands_md.sawf_raw - bands_md.sawf_os), md_summary["max_raw_to_symmetry_closed_sawf_difference_eV"]
+    maximum(abs, bands_md.sawf_raw - bands_md.sawf_os), md_summary["max_raw_to_os_sawf_difference_eV"]
 )
 
 #=

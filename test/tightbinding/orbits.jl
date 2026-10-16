@@ -72,10 +72,10 @@
         coefficients = randn(Xoshiro(3), ComplexF64, 4, 4, length(tb.Rspace))
         operator = Wannier.WannierOperator(coefficients, scalar, tb.Rspace; hermitian)
         raw = TightBindingModel(tb.crystal, basis.centers, tb.Rspace, (; hamiltonian = operator), nothing)
-        closed = symmetrize(raw, basis)
+        symmetrized = symmetrize(raw, basis)
         orbits = Wannier._coefficient_orbits(basis, N; hermitian)
         Γ = Wannier._component_reps(scalar, basis, lattice)
-        expected = fold(closed.operators.hamiltonian.coefficients, closed.Rspace.vectors)
+        expected = fold(symmetrized.operators.hamiltonian.coefficients, symmetrized.Rspace.vectors)
         @test norm(Wannier._orbit_average(fold(coefficients, tb.Rspace.vectors), orbits, Γ) - expected) < 1.0e-12 * norm(expected)
     end
 

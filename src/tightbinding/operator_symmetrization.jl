@@ -473,12 +473,12 @@ function _symmetrize_wannier_operators(
     raw_realizations = NamedTuple{names}(
         map(values -> _wannier_operator_dictionary(values, vectors), coefficient_tuple)
     )
-    closed_by_name = Dict{Symbol, Any}()
+    symmetrized_by_name = Dict{Symbol, Any}()
     for name in names
         description = getproperty(descriptions, name)
         description.law isa _HamiltonianPositionLaw && continue
         description.law isa _PositionHamiltonianPositionLaw && continue
-        closed_by_name[name] = _symmetrize_wannier_operator(
+        symmetrized_by_name[name] = _symmetrize_wannier_operator(
             vectors,
             description,
             getproperty(coefficient_tuple, name),
@@ -504,8 +504,8 @@ function _symmetrize_wannier_operators(
             symmetry,
             lattice,
         )
-        closed_by_name[:hamiltonian_position] = _restore_hamiltonian_position(
-            closed_by_name[:hamiltonian],
+        symmetrized_by_name[:hamiltonian_position] = _restore_hamiltonian_position(
+            symmetrized_by_name[:hamiltonian],
             centered_position,
             symmetry,
             lattice,
@@ -539,21 +539,21 @@ function _symmetrize_wannier_operators(
             centered_second_moment
         )
         centered_position = _center_hamiltonian_position(
-            closed_by_name[:hamiltonian],
-            closed_by_name[:hamiltonian_position],
+            symmetrized_by_name[:hamiltonian],
+            symmetrized_by_name[:hamiltonian_position],
             symmetry,
             lattice,
         )
-        closed_by_name[:position_hamiltonian_position] =
+        symmetrized_by_name[:position_hamiltonian_position] =
             _restore_position_hamiltonian_position(
-            closed_by_name[:hamiltonian],
+            symmetrized_by_name[:hamiltonian],
             centered_position,
             centered_second_moment,
             symmetry,
             lattice,
         )
     end
-    realizations = map(name -> closed_by_name[name], names)
+    realizations = map(name -> symmetrized_by_name[name], names)
     closed_vectors = sort!(
         unique!(vcat((collect(keys(realization)) for realization in realizations)...));
         by = Tuple,
@@ -591,11 +591,11 @@ function symmetrize(tb::TightBindingModel, symmetry::WannierSymmetry)
     )
     coefficients = map(operator -> operator.coefficients, values(tb.operators))
     lattice = real_lattice(tb)
-    vectors, closed_coefficients = _symmetrize_wannier_operators(
+    vectors, symmetrized_coefficients = _symmetrize_wannier_operators(
         lattice, tb.Rspace.vectors, descriptions, coefficients, symmetry
     )
     Rspace, operators = _pack_wannier_operators(
-        lattice, vectors, descriptions, closed_coefficients
+        lattice, vectors, descriptions, symmetrized_coefficients
     )
     return TightBindingModel(tb.crystal, symmetry.centers, Rspace, operators, symmetry)
 end
@@ -616,9 +616,9 @@ move orbitals between sites, has a nonzero residual, which the operator
 symmetrization removes by completing the stars.
 """
 function covariance_residual(tb::TightBindingModel, symmetry::WannierSymmetry)
-    closed = symmetrize(tb, symmetry)
-    return map(tb.operators, closed.operators) do operator, projected
-        _wannier_operator_residual(operator, tb.Rspace, projected, closed.Rspace)
+    symmetrized = symmetrize(tb, symmetry)
+    return map(tb.operators, symmetrized.operators) do operator, projected
+        _wannier_operator_residual(operator, tb.Rspace, projected, symmetrized.Rspace)
     end
 end
 

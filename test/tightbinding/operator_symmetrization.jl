@@ -1,4 +1,4 @@
-@testitem "symmetry-closed R-space interpolation" setup = [Si2HSE] begin
+@testitem "operator-symmetrized R-space interpolation" setup = [Si2HSE] begin
     using WannierIO, Wannier.Datasets
     using LinearAlgebra, Random
 
@@ -27,14 +27,14 @@
     )
 
     raw_model = TightBindingModel(model; Rspace_scheme = WignerSeitz())
-    closed_model = TightBindingModel(
+    symmetrized_model = TightBindingModel(
         model;
         Rspace_scheme = WignerSeitz(),
         symmetry = constraint.wannier_symmetry,
     )
-    @test closed_model.symmetry === constraint.wannier_symmetry
-    @test closed_model.centers == centers
-    @test Wannier.n_Rvectors(closed_model) > Wannier.n_Rvectors(raw_model)
+    @test symmetrized_model.symmetry === constraint.wannier_symmetry
+    @test symmetrized_model.centers == centers
+    @test Wannier.n_Rvectors(symmetrized_model) > Wannier.n_Rvectors(raw_model)
 
     # symmetrizing the raw tb afterwards: the Wigner-Seitz domain does not depend
     # on the centers, so this is the operator symmetrization applied at construction
@@ -42,9 +42,9 @@
     @test isnothing(raw_model.symmetry)
     @test symmetrized.symmetry === constraint.wannier_symmetry
     @test symmetrized.centers == centers
-    @test symmetrized.Rspace.vectors == closed_model.Rspace.vectors
+    @test symmetrized.Rspace.vectors == symmetrized_model.Rspace.vectors
     @test symmetrized.operators.hamiltonian.coefficients ≈
-        closed_model.operators.hamiltonian.coefficients
+        symmetrized_model.operators.hamiltonian.coefficients
     # minimum-distance replicas are selected around the gauge centers in the raw
     # tb and around the prescribed ones at construction: the two symmetrizations agree
     # on the kpoint mesh
@@ -65,7 +65,7 @@
     @test residual(raw_model).hamiltonian > 1.0e-3
     @test residual(TightBindingModel(model)).hamiltonian < 1.0e-8
     @test residual(symmetrized).hamiltonian < 1.0e-12
-    @test residual(closed_model).hamiltonian < 1.0e-12
+    @test residual(symmetrized_model).hamiltonian < 1.0e-12
     # a gauge rotated by one fixed unitary mixes orbitals of both sites and is
     # far from covariant
     rotation = exp(0.3im * Hermitian(randn(Xoshiro(1), ComplexF64, 8, 8)))
@@ -82,9 +82,9 @@
         sm, gauge_ibz; Rspace_scheme = WignerSeitz(), centers = :target
     )
     @test from_target.symmetry === constraint.wannier_symmetry
-    @test from_target.Rspace.vectors == closed_model.Rspace.vectors
+    @test from_target.Rspace.vectors == symmetrized_model.Rspace.vectors
     @test from_target.operators.hamiltonian.coefficients ≈
-        closed_model.operators.hamiltonian.coefficients
+        symmetrized_model.operators.hamiltonian.coefficients
     # the gauge of a SymmetricModel is the IBZ gauge
     @test_throws DimensionMismatch TightBindingModel(sm, gauge_fbz; centers = :target)
     # gauge centers: the Si sites are fixed Wyckoff positions, so the centers of
@@ -112,8 +112,8 @@
         )
         evaluated = view(
             Wannier._evaluate_wannier_operator(
-                closed_model.operators.hamiltonian,
-                closed_model.Rspace,
+                symmetrized_model.operators.hamiltonian,
+                symmetrized_model.Rspace,
                 [kpoint],
                 Base.OneTo(1),
             ),
@@ -124,7 +124,7 @@
     end
     # pointwise covariance at the same kpoints: one entry per operator of a
     # Cartesian tensor law, residuals and norms per (k, g)
-    pointwise = covariance_residual(closed_model, constraint.wannier_symmetry, kpoints)
+    pointwise = covariance_residual(symmetrized_model, constraint.wannier_symmetry, kpoints)
     @test keys(pointwise) == (:hamiltonian,)
     n_symops = length(constraint.wannier_symmetry.symops)
     @test size(pointwise.hamiltonian.residual) == (length(kpoints), n_symops)
@@ -140,8 +140,8 @@
 
     sample_indices = 1:12
     mesh_hamiltonian = Wannier._evaluate_wannier_operator(
-        closed_model.operators.hamiltonian,
-        closed_model.Rspace,
+        symmetrized_model.operators.hamiltonian,
+        symmetrized_model.Rspace,
         model.kneighbors.kpoints,
         sample_indices,
     )
@@ -154,8 +154,8 @@
 
     gamma_hamiltonian = view(
         Wannier._evaluate_wannier_operator(
-            closed_model.operators.hamiltonian,
-            closed_model.Rspace,
+            symmetrized_model.operators.hamiltonian,
+            symmetrized_model.Rspace,
             [Vec3(0.0, 0.0, 0.0)],
             Base.OneTo(1),
         ),
@@ -195,7 +195,7 @@
         operators = (; berry_connection = BerryConnection()),
         Rspace_scheme = WignerSeitz(),
     )
-    closed_connection_model = TightBindingModel(
+    symmetrized_connection_model = TightBindingModel(
         model;
         operators = (; berry_connection = BerryConnection()),
         Rspace_scheme = WignerSeitz(),
@@ -234,8 +234,8 @@
         end
         evaluated = dropdims(
             Wannier._evaluate_wannier_operator(
-                closed_connection_model.operators.berry_connection,
-                closed_connection_model.Rspace,
+                symmetrized_connection_model.operators.berry_connection,
+                symmetrized_connection_model.Rspace,
                 [kpoint],
                 Base.OneTo(1),
             );
@@ -244,29 +244,29 @@
         @test norm(evaluated - reference) < 5.0e-12
     end
 
-    closed_centered_realization = Wannier._wannier_operator_dictionary(
-        closed_connection_model.operators.berry_connection.coefficients,
-        closed_connection_model.Rspace.vectors,
+    symmetrized_centered_realization = Wannier._wannier_operator_dictionary(
+        symmetrized_connection_model.operators.berry_connection.coefficients,
+        symmetrized_connection_model.Rspace.vectors,
     )
     Wannier._shift_position_center!(
-        closed_centered_realization, subgroup, real_lattice(model), -1
+        symmetrized_centered_realization, subgroup, real_lattice(model), -1
     )
-    closed_centered_coefficients = Wannier._pack_real_space_dictionary(
-        closed_centered_realization,
-        closed_connection_model.Rspace.vectors,
+    symmetrized_centered_coefficients = Wannier._pack_real_space_dictionary(
+        symmetrized_centered_realization,
+        symmetrized_connection_model.Rspace.vectors,
         PolarVector(time_reversal = Even()),
     )
-    closed_centered_connection = Wannier.WannierOperator(
-        closed_centered_coefficients,
+    symmetrized_centered_connection = Wannier.WannierOperator(
+        symmetrized_centered_coefficients,
         PolarVector(time_reversal = Even()),
-        closed_connection_model.Rspace;
+        symmetrized_connection_model.Rspace;
         hermitian = true,
     )
     centered_connection_model = TightBindingModel(
-        closed_connection_model.crystal,
-        closed_connection_model.centers,
-        closed_connection_model.Rspace,
-        (; berry_connection = closed_centered_connection),
+        symmetrized_connection_model.crystal,
+        symmetrized_connection_model.centers,
+        symmetrized_connection_model.Rspace,
+        (; berry_connection = symmetrized_centered_connection),
         subgroup,
     )
     @test maximum(
@@ -280,7 +280,7 @@
                 _ in 1:Wannier.n_bvectors(model)
         ]
     end
-    closed_moment_model = TightBindingModel(
+    symmetrized_moment_model = TightBindingModel(
         model;
         operators = (;
             berry_connection = BerryConnection(),
@@ -290,15 +290,15 @@
         Rspace_scheme = WignerSeitz(),
         symmetry = subgroup,
     )
-    @test keys(closed_moment_model.operators) == (
+    @test keys(symmetrized_moment_model.operators) == (
         :hamiltonian,
         :berry_connection,
         :hamiltonian_position,
         :position_hamiltonian_position,
     )
     @test all(
-        Wannier.n_Rvectors(operator) == Wannier.n_Rvectors(closed_moment_model)
-            for operator in values(closed_moment_model.operators)
+        Wannier.n_Rvectors(operator) == Wannier.n_Rvectors(symmetrized_moment_model)
+            for operator in values(symmetrized_moment_model.operators)
     )
 
     vector_values = randn(
@@ -349,17 +349,17 @@
         )
         closed_vectors = sort!(collect(keys(realization)); by = Tuple)
         component_domain = Wannier.RSpaceDomain(real_lattice(model), closed_vectors)
-        closed_coefficients = Wannier._pack_real_space_dictionary(
+        symmetrized_coefficients = Wannier._pack_real_space_dictionary(
             realization, closed_vectors, law
         )
-        closed_operator = Wannier.WannierOperator(
-            closed_coefficients, law, component_domain; hermitian = false
+        symmetrized_operator = Wannier.WannierOperator(
+            symmetrized_coefficients, law, component_domain; hermitian = false
         )
         component_model = TightBindingModel(
-            closed_model.crystal,
-            closed_model.centers,
+            symmetrized_model.crystal,
+            symmetrized_model.centers,
             component_domain,
-            (; test_operator = closed_operator),
+            (; test_operator = symmetrized_operator),
             subgroup,
         )
 
@@ -367,7 +367,7 @@
             raw_operator, domain, real_lattice(model), subgroup, first(kpoints)
         )
         evaluated = Wannier._evaluate_wannier_operator(
-            closed_operator, component_domain, [first(kpoints)], Base.OneTo(1)
+            symmetrized_operator, component_domain, [first(kpoints)], Base.OneTo(1)
         )
         evaluated = dropdims(evaluated; dims = ndims(evaluated))
         @test norm(evaluated - reference) < 5.0e-12
@@ -429,34 +429,34 @@
             PositionHamiltonianPosition(Any[])
         ),
     )
-    closed_moment_vectors, closed_moments = Wannier._symmetrize_wannier_operators(
+    closed_moment_vectors, symmetrized_moments = Wannier._symmetrize_wannier_operators(
         real_lattice(model),
         vectors,
         moment_descriptions,
         (moment_hamiltonian, moment_position, moment_second),
         subgroup,
     )
-    closed_hamiltonian, closed_position, closed_second = closed_moments
-    closed_domain = Wannier.RSpaceDomain(real_lattice(model), closed_moment_vectors)
-    closed_hamiltonian_realization = Wannier._wannier_operator_dictionary(
-        closed_hamiltonian, closed_moment_vectors
+    symmetrized_hamiltonian, symmetrized_position, symmetrized_second = symmetrized_moments
+    symmetrized_domain = Wannier.RSpaceDomain(real_lattice(model), closed_moment_vectors)
+    symmetrized_hamiltonian_realization = Wannier._wannier_operator_dictionary(
+        symmetrized_hamiltonian, closed_moment_vectors
     )
-    closed_position_realization = Wannier._wannier_operator_dictionary(
-        closed_position, closed_moment_vectors
+    symmetrized_position_realization = Wannier._wannier_operator_dictionary(
+        symmetrized_position, closed_moment_vectors
     )
-    closed_second_realization = Wannier._wannier_operator_dictionary(
-        closed_second, closed_moment_vectors
+    symmetrized_second_realization = Wannier._wannier_operator_dictionary(
+        symmetrized_second, closed_moment_vectors
     )
     centered_position_realization = Wannier._center_hamiltonian_position(
-        closed_hamiltonian_realization,
-        closed_position_realization,
+        symmetrized_hamiltonian_realization,
+        symmetrized_position_realization,
         subgroup,
         real_lattice(model),
     )
     centered_second_realization = Wannier._center_position_hamiltonian_position(
-        closed_hamiltonian_realization,
-        closed_position_realization,
-        closed_second_realization,
+        symmetrized_hamiltonian_realization,
+        symmetrized_position_realization,
+        symmetrized_second_realization,
         subgroup,
         real_lattice(model),
     )
@@ -467,7 +467,7 @@
             PolarVector(time_reversal = Even()),
         ),
         PolarVector(time_reversal = Even()),
-        closed_domain;
+        symmetrized_domain;
         hermitian = false,
     )
     centered_second_operator = Wannier.WannierOperator(
@@ -477,7 +477,7 @@
             CartesianTensor(2; time_reversal = Even()),
         ),
         CartesianTensor(2; time_reversal = Even()),
-        closed_domain;
+        symmetrized_domain;
         hermitian = false,
     )
     for (name, operator) in (
@@ -485,9 +485,9 @@
             :position_hamiltonian_position => centered_second_operator,
         )
         moment_model = TightBindingModel(
-            closed_model.crystal,
-            closed_model.centers,
-            closed_domain,
+            symmetrized_model.crystal,
+            symmetrized_model.centers,
+            symmetrized_domain,
             NamedTuple{(name,)}((operator,)),
             subgroup,
         )
@@ -501,9 +501,9 @@
     @test all(enumerate(closed_moment_vectors)) do (vector_index, vector)
         partner_index = closed_vector_index[-vector]
         all(
-            view(closed_second, :, :, first_component, second_component, vector_index) ≈
+            view(symmetrized_second, :, :, first_component, second_component, vector_index) ≈
                 view(
-                closed_second,
+                symmetrized_second,
                 :,
                 :,
                 second_component,

@@ -114,7 +114,7 @@ end
         dmin, w = findmin([abs(Mt[n, n, ib, ik]) for n in axes(Mt, 1), ib in axes(Mt, 3), ik in axes(Mt, 4)])
         _, ib, ik = Tuple(w)
         @test isapprox(dmin, starts.min_diagonal_overlap[i]; rtol = 1.0e-3)
-        @test isapprox(cos(maximum(subspace_angles(model).θ[:, ib, ik])), starts.sigma_edge_min[i]; atol = 1.0e-5)
+        @test isapprox(cos(maximum(subspace_angles(model).θ[:, ib, ik])), starts.sigma_pair_min[i]; atol = 1.0e-5)
         starts.target[i] == "16d" ? (@test dmin < 2.0e-2) : (@test dmin > 0.7)
     end
 end

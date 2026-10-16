@@ -1,6 +1,6 @@
 @testitem "reconstructed interpolation matches the direct full mesh for a symmetrized model" setup = [FeSOC] begin
     # bcc Fe with spin-orbit coupling under its magnetic group (16 operations,
-    # 8 antiunitary): every observable law is exercised on the closed SAWF
+    # 8 antiunitary): every observable law is exercised on the SAWF + OS
     # model, and the unsymmetrized gauges show the covariance residual
     using LinearAlgebra
     kgrid = [6, 6, 6]
