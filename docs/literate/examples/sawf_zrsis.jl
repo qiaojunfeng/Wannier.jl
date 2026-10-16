@@ -153,10 +153,10 @@ lattice vector.
 interpolants(scheme) = (;
     mlwf_reconstructed = TightBindingModel(model, U_recon; Rspace_scheme = scheme),
     sawf_raw = TightBindingModel(model, U_sawf; Rspace_scheme = scheme),
-    sawf_closed = TightBindingModel(sm, U_sawf_ibz; Rspace_scheme = scheme, atol = 1.0e-6),
+    sawf_os = TightBindingModel(sm, U_sawf_ibz; Rspace_scheme = scheme, atol = 1.0e-6),
 )
 tb_md = interpolants(MinimumDistance())
-(n_Rvectors(tb_md.sawf_raw), n_Rvectors(tb_md.sawf_closed))
+(n_Rvectors(tb_md.sawf_raw), n_Rvectors(tb_md.sawf_os))
 
 # Frozen states survive in the SAWF subspace: through the gauge, its Fourier
 # interpolant on the mesh, and SAWF + OS.
@@ -164,7 +164,7 @@ mesh_validation = reference_row(read_table(joinpath(reference_dir, "mesh_validat
 @printf(
     "frozen-eigenvalue residual: gauge %.3e, raw Fourier %.3e, SAWF + OS %.3e eV (reference %.3e, %.3e, %.3e)\n",
     frozen_eigenvalue_residual(model, U_sawf), frozen_eigenvalue_residual(model, tb_md.sawf_raw),
-    frozen_eigenvalue_residual(model, tb_md.sawf_closed), mesh_validation.projected_frozen_max_error_eV,
+    frozen_eigenvalue_residual(model, tb_md.sawf_os), mesh_validation.projected_frozen_max_error_eV,
     mesh_validation.raw_fourier_frozen_max_error_eV, mesh_validation.closed_fourier_frozen_max_error_eV
 )
 
@@ -200,7 +200,7 @@ function reference_energies(dir, method)
     return permutedims(reduce(hcat, [getproperty(table, Symbol("$(method)_band$(i)_eV")) for i in 1:n_wannier(model)]))
 end
 bands_md = merge((; mlwf = reference_energies(reference_dir, "mlwf")), interpolated_bands(tb_md))
-maximum(abs, bands_md.sawf_closed - reference_energies(reference_dir, "sawf_closed"))
+maximum(abs, bands_md.sawf_os - reference_energies(reference_dir, "sawf_os"))
 
 #=
 The interpolation error is measured as the RMS over every DFT state below
@@ -214,7 +214,7 @@ gauges has no systematic sign.
 =#
 labels = (;
     mlwf = "direct MLWF", mlwf_reconstructed = "reconstructed MLWF",
-    sawf_raw = "SAWF", sawf_closed = "SAWF + OS",
+    sawf_raw = "SAWF", sawf_os = "SAWF + OS",
 )
 frozen_rms_meV(E) = 1000 * band_energy_residual(
     E, E_dft; bands = (excluded + 1):size(E_dft, 1), window = (-Inf, win["dis_froz_max"])
@@ -291,7 +291,7 @@ interpolant by no more than it changes it on the mesh, a few ``10^{-9}`` eV:
 md_summary = TOML.parsefile(joinpath(reference_dir, "summary.toml"))
 @printf(
     "max |raw SAWF − SAWF + OS| along the path: %.3e eV (reference %.3e)\n",
-    maximum(abs, bands_md.sawf_raw - bands_md.sawf_closed), md_summary["max_raw_to_symmetry_closed_sawf_difference_eV"]
+    maximum(abs, bands_md.sawf_raw - bands_md.sawf_os), md_summary["max_raw_to_symmetry_closed_sawf_difference_eV"]
 )
 
 #=
@@ -309,7 +309,7 @@ iz = tick_index["Z"]
 doublets = read_table(joinpath(reference_dir, "table_Z_doublets.csv"))
 @printf("%-20s %16s %16s %16s\n", "interpolant", "45-46 split", "47-48 split", "separation (meV)")
 @printf("%-20s %16.3e %16.3e %16.3f\n", "DFT", width(E_dft, iz, 45:46), width(E_dft, iz, 47:48), 1000 * (sum(E_dft[47:48, iz]) - sum(E_dft[45:46, iz])) / 2)
-for key in (:mlwf, :mlwf_reconstructed, :sawf_closed)
+for key in (:mlwf, :mlwf_reconstructed, :sawf_os)
     E = bands_md[key]
     matched = matched_bands(E, iz, selected)
     low, high = matched[indexin(45:46, selected)], matched[indexin(47:48, selected)]
@@ -333,7 +333,7 @@ stars of R-vectors that the realization cut,
 =#
 wigner_seitz_dir = joinpath(reference_dir, "wigner_seitz")
 tb_ws = interpolants(WignerSeitz())
-(n_Rvectors(tb_ws.sawf_raw), n_Rvectors(tb_ws.sawf_closed))
+(n_Rvectors(tb_ws.sawf_raw), n_Rvectors(tb_ws.sawf_os))
 
 # and the raw SAWF interpolant splits the quartets as the MLWFs do, while
 # SAWF + OS keeps them degenerate in this realization too.
@@ -360,7 +360,7 @@ tb_recon_os = TightBindingModel(model, U_recon; symmetry = sm.constraint.wannier
 @printf(
     "on-mesh eigenvalue shift by OS: MLWF %.3f eV (reference %.3f), SAWF %.3e eV (reference %.3e)\n",
     mesh_shift(tb_recon_os, tb_md.mlwf_reconstructed), md_summary["mlwf_symmetrization_mesh_shift_eV"],
-    mesh_shift(tb_md.sawf_closed, tb_md.sawf_raw), md_summary["sawf_symmetrization_mesh_shift_eV"]
+    mesh_shift(tb_md.sawf_os, tb_md.sawf_raw), md_summary["sawf_symmetrization_mesh_shift_eV"]
 )
 
 #=
@@ -376,7 +376,7 @@ using CairoMakie
 fig = Figure(; size = (1000, 420))
 ax = Axis(fig[1, 1]; ylabel = "E − E_F (eV)", title = "ZrSiS with SOC, $(join(kgrid(model), "×")) mesh")
 Wannier.bandplot!(ax, kpath, E_dft .- E_F; linecolor = :black, label = "DFT")
-Wannier.bandplot!(ax, kpath, bands_md.sawf_closed .- E_F; linecolor = :red, linestyle = :dash, label = "SAWF + OS")
+Wannier.bandplot!(ax, kpath, bands_md.sawf_os .- E_F; linecolor = :red, linestyle = :dash, label = "SAWF + OS")
 ax.xticks = (x[ticks(kpath).indices], unicode_kpoint_labels(ticks(kpath).labels))
 xlims!(ax, extrema(x)...)
 ylims!(ax, -0.5, 1.5)
@@ -387,7 +387,7 @@ for (values, label, color, marker) in (
         (widths_md.mlwf, "direct MLWF", :steelblue, :circle),
         (widths_md.mlwf_reconstructed, "reconstructed MLWF", :seagreen, :utriangle),
         (widths_md.sawf_raw, "SAWF", :darkorange, :diamond),
-        (widths_md.sawf_closed, "SAWF + OS", :red, :rect),
+        (widths_md.sawf_os, "SAWF + OS", :red, :rect),
     )
     scatter!(wax, 1:12, max.(values, 1.0e-12); color, marker, markersize = 11, label)
 end

@@ -156,7 +156,7 @@ size(E_dft)
 bands = (;
     mlwf_reconstructed = interpolate(tb_recon, BandEnergy(), points).band_energy,
     sawf_raw = interpolate(tb_raw, BandEnergy(), points).band_energy,
-    sawf_closed = interpolate(tb_sawf, BandEnergy(), points).band_energy,
+    sawf_os = interpolate(tb_sawf, BandEnergy(), points).band_energy,
 )
 # The DFT states below the cutoff, above the excluded bands, are paired by
 # index with the Wannier bands: the lowest Wannier band belongs to the lowest
@@ -203,7 +203,7 @@ function covariance_residuals(tb, kpoints)
 end
 summary_reference = read_table(joinpath(reference_dir, "berry_covariance_summary.csv"))
 reference_residual(name) = map(column -> column[findfirst(==(name), summary_reference.method)], summary_reference)
-covariance = map(tb -> covariance_residuals(tb, test_kpoints), (; mlwf_reconstructed = tb_recon, sawf_raw = tb_raw, sawf_closed = tb_sawf))
+covariance = map(tb -> covariance_residuals(tb, test_kpoints), (; mlwf_reconstructed = tb_recon, sawf_raw = tb_raw, sawf_os = tb_sawf))
 @printf("%-20s %12s %12s %12s   %s\n", "model", "max Δ_g (Å²)", "RMS (Å²)", "δ_Ω", "reference max / δ_Ω")
 for (name, d) in pairs(covariance)
     r = reference_residual(String(name))
@@ -266,7 +266,7 @@ paper.
 R_worst = cartesian_rotation(worst)
 parity_worst = worst.time_reversal ? -1.0 : 1.0
 rotated_kpoints = [Wannier.rotate_kpoint(k, worst) for k in slice_kpoints]
-slices = map((; mlwf_reconstructed = tb_recon, sawf_raw = tb_raw, sawf_closed = tb_sawf)) do tb
+slices = map((; mlwf_reconstructed = tb_recon, sawf_raw = tb_raw, sawf_os = tb_sawf)) do tb
     source = interpolate(tb, observable, slice_kpoints).berry_curvature
     target = interpolate(tb, observable, rotated_kpoints).berry_curvature
     axial = [Wannier.antisymmetrictensor_to_axialvector(source[:, :, i]) for i in eachindex(slice_kpoints)]
@@ -274,9 +274,9 @@ slices = map((; mlwf_reconstructed = tb_recon, sawf_raw = tb_raw, sawf_closed = 
     (; axial, residual)
 end
 # agreement with the reference slice, for SAWF + OS
-rows = findall(==("sawf_closed"), slice_reference.method)
+rows = findall(==("sawf_os"), slice_reference.method)
 reference_norm = hypot.(slice_reference.omega_x_A2[rows], slice_reference.omega_y_A2[rows], slice_reference.omega_z_A2[rows])
-maximum(abs, [norm(slices.sawf_closed.axial[i]) for i in eachindex(slice_kpoints)] .- reference_norm)
+maximum(abs, [norm(slices.sawf_os.axial[i]) for i in eachindex(slice_kpoints)] .- reference_norm)
 
 #=
 ## Figure
@@ -345,7 +345,7 @@ observables = (BandEnergy(), observable)
 dense_reference = read_table(joinpath(reference_dir, "reconstruction_benchmark.csv"))
 dense_row(name) = findfirst(i -> dense_reference.mesh[i] == 20 && dense_reference.method[i] == name, eachindex(dense_reference.mesh))
 @printf("%-20s %16s %22s   %s\n", "model", "max |Δε| (eV)", "‖ΔΩ‖/‖Ω‖ mismatch", "reference")
-for (name, tb) in pairs((; mlwf_reconstructed = tb_recon, sawf_raw = tb_raw, sawf_closed = tb_sawf))
+for (name, tb) in pairs((; mlwf_reconstructed = tb_recon, sawf_raw = tb_raw, sawf_os = tb_sawf))
     direct = interpolate(tb, observables, mesh_kpoints)
     expanded = interpolate(tb, observables, ibz)
     mismatch = norm(expanded.berry_curvature - direct.berry_curvature) / norm(direct.berry_curvature)

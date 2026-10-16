@@ -75,7 +75,7 @@ end
     @test size(E_dft, 2) == length(points)
 
     rms = read_table(joinpath(reference_dir, "bands", "rms.csv"))
-    for (name, tb) in (("mlwf_reconstructed", tb_recon), ("sawf_raw", tb_raw), ("sawf_closed", tb_sawf))
+    for (name, tb) in (("mlwf_reconstructed", tb_recon), ("sawf_raw", tb_raw), ("sawf_os", tb_sawf))
         E = interpolate(tb, BandEnergy(), points).band_energy
         reference = read_table(joinpath(reference_dir, "bands", "$name.csv"))
         @test maximum(abs, E - band_energies(reference)) < 1.0e-8
@@ -108,7 +108,7 @@ end
     end
     covariance_summary = read_table(joinpath(reference_dir, "berry_covariance_summary.csv"))
     reference(name) = map(column -> column[findfirst(==(name), covariance_summary.method)], covariance_summary)
-    d = map(residuals, (; mlwf_reconstructed = tb_recon, sawf_raw = tb_raw, sawf_closed = tb_sawf))
+    d = map(residuals, (; mlwf_reconstructed = tb_recon, sawf_raw = tb_raw, sawf_os = tb_sawf))
     for (name, tol) in (("mlwf_reconstructed", 1.0e-6), ("sawf_raw", 1.0e-3))
         r = reference(name)
         @test isapprox(d[Symbol(name)].maximum, r.max_absolute_A2; rtol = tol)
@@ -117,7 +117,7 @@ end
     end
     # the SAWF + OS residual is floating-point round-off (1.3e-11 Å² in the
     # reference); only its order of magnitude is reproducible
-    @test d.sawf_closed.maximum < 1.0e-10 && reference("sawf_closed").max_absolute_A2 < 1.0e-10
+    @test d.sawf_os.maximum < 1.0e-10 && reference("sawf_os").max_absolute_A2 < 1.0e-10
     # the paper's numbers: δ_Ω = 9.76e-1 (max 2.55e2 Å²) for the reconstructed
     # MLWF, 1.28e-9 (max 2.65e-8 Å²) for the raw SAWF
     @test 0.9 < d.mlwf_reconstructed.global_relative < 1 && 200 < d.mlwf_reconstructed.maximum < 300
@@ -146,7 +146,7 @@ end
     mesh = Wannier.uniform_kpoints(kgrid)
     reference = read_table(joinpath(reference_dir, "reconstruction_benchmark.csv"))
     @test n_kpoints(ibz) == 641
-    mismatch = map((; mlwf_reconstructed = tb_recon, sawf_raw = tb_raw, sawf_closed = tb_sawf)) do tb
+    mismatch = map((; mlwf_reconstructed = tb_recon, sawf_raw = tb_raw, sawf_os = tb_sawf)) do tb
         direct = interpolate(tb, observables, mesh)
         expanded = interpolate(tb, observables, ibz)
         (;
@@ -161,7 +161,7 @@ end
     end
     # three regimes: roundoff for SAWF + OS, the gauge's representation noise
     # for the raw SAWF, order one for the MLWF
-    @test mismatch.sawf_closed.curvature < 1.0e-11 && mismatch.sawf_closed.energy < 1.0e-11
+    @test mismatch.sawf_os.curvature < 1.0e-11 && mismatch.sawf_os.energy < 1.0e-11
     @test 1.0e-11 < mismatch.sawf_raw.curvature < 1.0e-7
     @test mismatch.mlwf_reconstructed.curvature > 0.1
 end

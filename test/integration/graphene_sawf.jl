@@ -109,7 +109,7 @@ end
         mlwf = TightBindingModel(model, gauges.mlwf; Rspace_scheme = scheme),
         mlwf_reconstructed = TightBindingModel(reconstructed, gauges.mlwf_reconstructed; Rspace_scheme = scheme),
         sawf_raw = TightBindingModel(reconstructed, gauges.sawf; Rspace_scheme = scheme),
-        sawf_closed = TightBindingModel(sm, gauges.sawf_ibz; Rspace_scheme = scheme, atol = 1.0e-6),
+        sawf_os = TightBindingModel(sm, gauges.sawf_ibz; Rspace_scheme = scheme, atol = 1.0e-6),
     )
     bands(tbs) = map(tb -> interpolate(tb, BandEnergy(), points).band_energy, tbs)
     reference_bands(table, key) = permutedims(reduce(hcat, [getproperty(table, Symbol("$(key)_band$(i)_eV")) for i in 1:5]))
@@ -119,7 +119,7 @@ end
         E = bands(tbs)
         summary = TOML.parsefile(joinpath(dir, "summary.toml"))
         @test n_Rvectors(tbs.sawf_raw) == summary["n_rvectors_raw"]
-        @test n_Rvectors(tbs.sawf_closed) == summary["n_rvectors_symmetrized"]
+        @test n_Rvectors(tbs.sawf_os) == summary["n_rvectors_symmetrized"]
         # the interpolated bands reproduce the reference table
         dir_table = read_table(joinpath(dir, "bands.csv"))
         for key in keys(E)
@@ -133,19 +133,19 @@ end
         end
         # SAWF + OS sits at the floor of the band path (K given to 12 decimals)
         # in either realization
-        @test splitting(E.sawf_closed) < 1.0e-10
-        @test isapprox((E.sawf_closed[4, iK] + E.sawf_closed[5, iK]) / 2, summary["dirac_energy_eV"]; atol = 1.0e-8)
+        @test splitting(E.sawf_os) < 1.0e-10
+        @test isapprox((E.sawf_os[4, iK] + E.sawf_os[5, iK]) / 2, summary["dirac_energy_eV"]; atol = 1.0e-8)
         if scheme isa MinimumDistance
             # a covariant gauge gives a covariant minimum-distance realization:
             # OS adds no R-vector, and every interpolant keeps K degenerate
-            @test n_Rvectors(tbs.sawf_closed) == n_Rvectors(tbs.sawf_raw) == 67
-            @test covariance_residual(tbs.sawf_raw, tbs.sawf_closed.symmetry).hamiltonian < 1.0e-10
+            @test n_Rvectors(tbs.sawf_os) == n_Rvectors(tbs.sawf_raw) == 67
+            @test covariance_residual(tbs.sawf_raw, tbs.sawf_os.symmetry).hamiltonian < 1.0e-10
             @test all(splitting(E[key]) < 1.0e-8 for key in keys(E))
         else
             # the Wigner-Seitz realization is not covariant: the raw interpolants
             # split K by ~3.8 meV, gauge or no gauge, and OS completes the stars
-            @test (n_Rvectors(tbs.sawf_raw), n_Rvectors(tbs.sawf_closed)) == (55, 95)
-            @test covariance_residual(tbs.sawf_raw, tbs.sawf_closed.symmetry).hamiltonian > 1.0e-3
+            @test (n_Rvectors(tbs.sawf_raw), n_Rvectors(tbs.sawf_os)) == (55, 95)
+            @test covariance_residual(tbs.sawf_raw, tbs.sawf_os.symmetry).hamiltonian > 1.0e-3
             for key in (:mlwf, :mlwf_reconstructed, :sawf_raw)
                 @test 3.5e-3 < splitting(E[key]) < 4.0e-3
             end

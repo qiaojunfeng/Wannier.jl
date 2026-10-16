@@ -236,13 +236,13 @@ interpolants(scheme) = (;
     mlwf = TightBindingModel(model, U_mlwf; Rspace_scheme = scheme),
     mlwf_reconstructed = TightBindingModel(reconstructed, U_recon; Rspace_scheme = scheme),
     sawf_raw = TightBindingModel(reconstructed, U_sawf; Rspace_scheme = scheme),
-    sawf_closed = TightBindingModel(sm, U_sawf_ibz; Rspace_scheme = scheme, atol = 1.0e-6),
+    sawf_os = TightBindingModel(sm, U_sawf_ibz; Rspace_scheme = scheme, atol = 1.0e-6),
 )
 tb_md = interpolants(MinimumDistance())
 ## interpolated band energies, `n_wannier × n_kpoints`, in eV
 interpolated_bands(tbs) = map(tb -> interpolate(tb, BandEnergy(), points).band_energy, tbs)
 bands_md = interpolated_bands(tb_md)
-size(bands_md.sawf_closed)
+size(bands_md.sawf_os)
 
 #=
 For a covariant gauge the MD realization is already closed under the
@@ -251,8 +251,8 @@ so the symmetrization adds none, and it changes the raw coefficients only by
 the covariance residual of the gauge, in eV:
 =#
 (
-    n_Rvectors(tb_md.sawf_raw), n_Rvectors(tb_md.sawf_closed),
-    covariance_residual(tb_md.sawf_raw, tb_md.sawf_closed.symmetry).hamiltonian,
+    n_Rvectors(tb_md.sawf_raw), n_Rvectors(tb_md.sawf_os),
+    covariance_residual(tb_md.sawf_raw, tb_md.sawf_os.symmetry).hamiltonian,
 )
 
 #=
@@ -268,7 +268,7 @@ iK = tick_iks[k_tick]
 splitting(E) = E[5, iK] - E[4, iK]
 labels = (;
     mlwf = "direct MLWF", mlwf_reconstructed = "reconstructed MLWF",
-    sawf_raw = "SAWF", sawf_closed = "SAWF + OS",
+    sawf_raw = "SAWF", sawf_os = "SAWF + OS",
 )
 ## the K splittings of the four interpolants against the reference tables of `dir`
 function print_splittings(bands, dir)
@@ -285,8 +285,8 @@ print_splittings(bands_md, reference_dir)
 # The interpolated bands themselves agree with the reference table to
 # floating-point precision:
 reference_bands = read_table(joinpath(reference_dir, "bands.csv"))
-reference_sawf = permutedims(reduce(hcat, [getproperty(reference_bands, Symbol("sawf_closed_band$(i)_eV")) for i in 1:5]))
-maximum(abs, bands_md.sawf_closed - reference_sawf)
+reference_sawf = permutedims(reduce(hcat, [getproperty(reference_bands, Symbol("sawf_os_band$(i)_eV")) for i in 1:5]))
+maximum(abs, bands_md.sawf_os - reference_sawf)
 
 #=
 ### Wigner–Seitz replicas
@@ -302,8 +302,8 @@ realization never held:
 wigner_seitz_dir = joinpath(reference_dir, "wigner_seitz")
 tb_ws = interpolants(WignerSeitz())
 (
-    n_Rvectors(tb_ws.sawf_raw), n_Rvectors(tb_ws.sawf_closed),
-    covariance_residual(tb_ws.sawf_raw, tb_ws.sawf_closed.symmetry).hamiltonian,
+    n_Rvectors(tb_ws.sawf_raw), n_Rvectors(tb_ws.sawf_os),
+    covariance_residual(tb_ws.sawf_raw, tb_ws.sawf_os.symmetry).hamiltonian,
 )
 
 # The MLWFs and the raw SAWF interpolant now split K by about 4 meV, while
@@ -328,7 +328,7 @@ end
 ws_summary = TOML.parsefile(joinpath(wigner_seitz_dir, "summary.toml"))
 @printf(
     "distance of the nearly gapless point from K: WS MLWF %.2e Å⁻¹ (reference %.2e), WS SAWF + OS %.2e Å⁻¹\n",
-    gapless_point(tb_ws.mlwf), ws_summary["mlwf_dirac_point_displacement_Ainv"], gapless_point(tb_ws.sawf_closed)
+    gapless_point(tb_ws.mlwf), ws_summary["mlwf_dirac_point_displacement_Ainv"], gapless_point(tb_ws.sawf_os)
 )
 
 #=
@@ -371,12 +371,12 @@ from the Dirac point of the SAWF + OS bands.
 =#
 using CairoMakie
 
-E_dirac = (bands_md.sawf_closed[4, iK] + bands_md.sawf_closed[5, iK]) / 2
+E_dirac = (bands_md.sawf_os[4, iK] + bands_md.sawf_os[5, iK]) / 2
 
 fig = Figure(; size = (900, 400))
 ax = Axis(fig[1, 1]; ylabel = "E − E_Dirac (eV)")
 Wannier.bandplot!(ax, kpath, E_dft[1:5, :] .- E_dirac; linecolor = :black, label = "DFT")
-Wannier.bandplot!(ax, kpath, bands_md.sawf_closed .- E_dirac; linecolor = :red, linestyle = :dash, label = "SAWF + OS")
+Wannier.bandplot!(ax, kpath, bands_md.sawf_os .- E_dirac; linecolor = :red, linestyle = :dash, label = "SAWF + OS")
 ax.xticks = (cumulative_distances(kpath)[ticks(kpath).indices], unicode_kpoint_labels(ticks(kpath).labels))
 xlims!(ax, extrema(cumulative_distances(kpath))...)
 axislegend(ax; position = :lt)
@@ -387,7 +387,7 @@ for (E, color, linestyle, label) in (
         (bands_md.mlwf, :steelblue, :solid, "direct MLWF, MD"),
         (bands_ws.mlwf, :steelblue, :dash, "direct MLWF, WS"),
         (bands_ws.sawf_raw, :darkorange, :dash, "SAWF, WS"),
-        (bands_ws.sawf_closed, :red, :dot, "SAWF + OS, WS"),
+        (bands_ws.sawf_os, :red, :dot, "SAWF + OS, WS"),
     )
     for band in 4:5
         lines!(

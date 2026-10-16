@@ -46,7 +46,7 @@
         @assert maximum(maximum(abs, Wannier.Vec3(table.kx[i], table.ky[i], table.kz[i]) - points[i]) for i in eachindex(table.kx)) < 1.0e-13
         return Dict(
             key => permutedims(reduce(hcat, [getproperty(table, Symbol("$(key)_band$(i)_eV")) for i in 1:56]))
-                for key in ("mlwf", "mlwf_reconstructed", "sawf_raw", "sawf_closed")
+                for key in ("mlwf", "mlwf_reconstructed", "sawf_raw", "sawf_os")
         )
     end
 
@@ -55,7 +55,7 @@
     interpolants(scheme) = Dict(
         "mlwf_reconstructed" => TightBindingModel(model, U_recon; Rspace_scheme = scheme),
         "sawf_raw" => TightBindingModel(model, U_sawf; Rspace_scheme = scheme),
-        "sawf_closed" => TightBindingModel(sm, U_sawf_ibz; Rspace_scheme = scheme, atol = 1.0e-6),
+        "sawf_os" => TightBindingModel(sm, U_sawf_ibz; Rspace_scheme = scheme, atol = 1.0e-6),
     )
 
     # the interpolated bands matched one to one to the DFT bands `selected` at
@@ -101,7 +101,7 @@ end
     tbs = interpolants(MinimumDistance())
     # a covariant minimum-distance realization is already closed: OS adds no R-vector
     summary = TOML.parsefile(joinpath(reference_dir, "summary.toml"))
-    @test n_Rvectors(tbs["sawf_closed"]) == n_Rvectors(tbs["sawf_raw"]) == summary["n_rvectors_raw"] == 241
+    @test n_Rvectors(tbs["sawf_os"]) == n_Rvectors(tbs["sawf_raw"]) == summary["n_rvectors_raw"] == 241
 
     # frozen states survive: gauge, raw Fourier, SAWF + OS (mesh_validation.csv)
     mesh_validation = read_table(joinpath(reference_dir, "mesh_validation.csv"))
@@ -110,7 +110,7 @@ end
     # on the exact mesh the Fourier sums reproduce the frozen states to roundoff
     # (~1e-13 eV), so the stored values are reproduced to an absolute tolerance
     @test isapprox(frozen_eigenvalue_residual(model, tbs["sawf_raw"]), validation("sawf_schur").raw_fourier_frozen_max_error_eV; atol = 1.0e-13)
-    @test isapprox(frozen_eigenvalue_residual(model, tbs["sawf_closed"]), validation("sawf_schur").closed_fourier_frozen_max_error_eV; atol = 1.0e-13)
+    @test isapprox(frozen_eigenvalue_residual(model, tbs["sawf_os"]), validation("sawf_schur").closed_fourier_frozen_max_error_eV; atol = 1.0e-13)
     @test isapprox(frozen_eigenvalue_residual(model, tbs["mlwf_reconstructed"]), validation("mlwf_reconstructed").raw_fourier_frozen_max_error_eV; atol = 1.0e-13)
 
     reference = reference_bands(reference_dir)
@@ -121,7 +121,7 @@ end
     bands["mlwf"] = reference["mlwf"]   # the direct MLWF, archive data
     # the symmetrization moves the SAWF interpolant only by the covariance
     # residual of the gauge, on and off the mesh
-    @test isapprox(maximum(abs, bands["sawf_raw"] - bands["sawf_closed"]), summary["max_raw_to_symmetry_closed_sawf_difference_eV"]; rtol = 1.0e-3)
+    @test isapprox(maximum(abs, bands["sawf_raw"] - bands["sawf_os"]), summary["max_raw_to_symmetry_closed_sawf_difference_eV"]; rtol = 1.0e-3)
 
     # RMS against DFT over every state below the frozen cutoff (table_interpolation.csv)
     excluded = length(win["exclude_bands"])
@@ -144,7 +144,7 @@ end
         for (key, E) in bands
             matched = matched_bands(E, ik, selected)
             w = width(E, ik, matched[indexin(quartet, selected)])
-            if key == "sawf_closed"
+            if key == "sawf_os"
                 @test w < 1.0e-9    # roundoff, so only bounded
             else
                 @test isapprox(w, getproperty(degeneracies, Symbol("$(key)_gap_meV"))[row]; atol = 1.0e-9, rtol = 1.0e-6)
@@ -163,7 +163,7 @@ end
             idx = matched[indexin(pair, selected)]
             splitting = width(E, iz, idx)
             row = findfirst(i -> doublets.method[i] == key && doublets.qe_doublet[i] == "$(first(pair))-$(last(pair))", eachindex(doublets.method))
-            if key == "sawf_closed"
+            if key == "sawf_os"
                 @test splitting < 1.0e-9
             else
                 @test isapprox(splitting, doublets.splitting_meV[row]; atol = 1.0e-9, rtol = 1.0e-6)
@@ -179,7 +179,7 @@ end
     tb_recon_os = TightBindingModel(model, U_recon; symmetry = sm.constraint.wannier_symmetry)
     @test isapprox(mesh_shift(tb_recon_os, tbs["mlwf_reconstructed"]), summary["mlwf_symmetrization_mesh_shift_eV"]; rtol = 1.0e-6)
     @test mesh_shift(tb_recon_os, tbs["mlwf_reconstructed"]) > 1
-    @test isapprox(mesh_shift(tbs["sawf_closed"], tbs["sawf_raw"]), summary["sawf_symmetrization_mesh_shift_eV"]; rtol = 1.0e-3)
+    @test isapprox(mesh_shift(tbs["sawf_os"], tbs["sawf_raw"]), summary["sawf_symmetrization_mesh_shift_eV"]; rtol = 1.0e-3)
 end
 
 @testitem "ZrSiS SOC: Wigner-Seitz realization" setup = [ZrSiSSOC] begin
@@ -188,7 +188,7 @@ end
     # OS completes the cut R-vector stars, and only SAWF + OS keeps the quartets
     tbs = interpolants(WignerSeitz())
     summary = TOML.parsefile(joinpath(wigner_seitz_dir, "summary.toml"))
-    @test (n_Rvectors(tbs["sawf_raw"]), n_Rvectors(tbs["sawf_closed"])) ==
+    @test (n_Rvectors(tbs["sawf_raw"]), n_Rvectors(tbs["sawf_os"])) ==
         (summary["n_rvectors_raw"], summary["n_rvectors_symmetrized"]) == (75, 147)
 
     reference = reference_bands(wigner_seitz_dir)
@@ -214,7 +214,7 @@ end
         for (key, E) in bands
             matched = matched_bands(E, ik, selected)
             w = width(E, ik, matched[indexin(quartet, selected)])
-            if key == "sawf_closed"
+            if key == "sawf_os"
                 @test w < 1.0e-9
             else
                 @test isapprox(w, getproperty(degeneracies, Symbol("$(key)_gap_meV"))[row]; atol = 1.0e-9, rtol = 1.0e-6)
