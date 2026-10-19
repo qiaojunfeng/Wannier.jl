@@ -192,9 +192,8 @@ one-dimensional irrep than the bands (``m_w > m_b``).
 
 ## Ranking the equivalent targets by spread
 
-The shipped gauges are the result of the constrained localization (Schur
-layout, L-BFGS, gradient tolerance ``10^{-8}``) of every feasible target;
-set `WANNIER_TUTORIAL_OPTIMIZE=1` to re-optimize them (a minute in total).
+Every feasible target is localized under the constraint (Schur layout,
+L-BFGS, gradient tolerance ``10^{-8}``), a minute in total.
 The smallest diagonal overlap ``|\langle u_n(\mathbf k)|u_n(\mathbf
 k+\mathbf b)\rangle|`` of each gauge tells how smooth it is: of order one for
 a converged gauge, below ``10^{-3}`` for the stopped `4d` run discussed next.
@@ -209,10 +208,8 @@ function smallest_diagonal_overlap(model, U)
     return smallest
 end
 spreads = read_table(joinpath(reference_dir, "spreads.csv"))
-optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
-function sawf_gauge(mesh, target, sm)
-    U_ibz = optimize ? localize(sm; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1, show_every = 0) :
-        read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
+function sawf_gauge(sm)
+    U_ibz = localize(sm; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1, show_every = 0)
     return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
 end
 results = Dict{Tuple{Int, String}, Any}()
@@ -220,7 +217,7 @@ results = Dict{Tuple{Int, String}, Any}()
 for i in eachindex(spreads.mesh)
     mesh, target = Int(spreads.mesh[i]), String(spreads.target[i])
     local s = build(mesh, target)
-    U_fbz, U_ibz = sawf_gauge(mesh, target, s)
+    U_fbz, U_ibz = sawf_gauge(s)
     full = Wannier.Model(s)
     sp = spread(full, U_fbz)
     results[(mesh, target)] = (; sm = s, sp)

@@ -225,18 +225,15 @@ wannier_feasibility(sm)
 #=
 ## Symmetry-adapted Wannier functions
 
-The shipped gauges are the converged SAWF of the constrained localization
-(Schur layout, L-BFGS, gradient tolerance ``10^{-8}``) on the irreducible
-kpoints; set `WANNIER_TUTORIAL_OPTIMIZE=1` to re-optimize (under a minute).
+The constrained localization (Schur layout, L-BFGS, gradient tolerance
+``10^{-8}``) on the irreducible kpoints converges in under a minute.
 On ``4^3`` the symmetry-adapted starting gauge of `t2g` is already
 stationary; the three ``t_{2g}`` functions have equal spreads, and every
 center sits on its site.
 =#
 spreads = read_table(joinpath(reference_dir, "spreads.csv"))
-optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
-function sawf_gauge(mesh, target, sm)
-    U_ibz = optimize ? localize(sm; max_iter = 2000, g_tol = 1.0e-8, show_every = 0) :
-        read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
+function sawf_gauge(sm)
+    U_ibz = localize(sm; max_iter = 2000, g_tol = 1.0e-8, show_every = 0)
     return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
 end
 results = Dict{Tuple{Int, String}, Any}()
@@ -244,7 +241,7 @@ results = Dict{Tuple{Int, String}, Any}()
 for i in eachindex(spreads.mesh)
     mesh, target = Int(spreads.mesh[i]), String(spreads.target[i])
     local s = build(mesh, target)
-    U_fbz, U_ibz = sawf_gauge(mesh, target, s)
+    U_fbz, U_ibz = sawf_gauge(s)
     full = Wannier.Model(s)
     sp = spread(full, U_fbz)
     results[(mesh, target)] = (; sm = s, U_ibz, sp)

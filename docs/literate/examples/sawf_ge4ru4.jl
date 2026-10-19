@@ -149,37 +149,30 @@ equivalence_reference(name) = equivalence.value[findfirst(==(name), equivalence.
 The optimized gauges are shipped as Wannier90 `_u.mat` files: the MLWF ones
 on the full mesh, the SAWF ones on the 11 irreducible representatives, from
 which [`reconstruct_gauges`](@ref) recovers the full mesh exactly. They are
-the gauges of the paper's reproduction archive. Set
-`WANNIER_TUTORIAL_OPTIMIZE=1` to rerun the four 100-iteration optimizations
+the gauges of the paper's reproduction archive, and the page reads them. Set
+`WANNIER_EXAMPLES_RECOMPUTE=1` to rerun the four 100-iteration optimizations
 instead (about a minute on eight cores), and the two converged runs (several
 minutes), which stop on the gradient alone.
 =#
+## a long run returns its stored result, unless the environment sets
+## WANNIER_EXAMPLES_RECOMPUTE=1 to rerun it
+stored(compute, result) = get(ENV, "WANNIER_EXAMPLES_RECOMPUTE", "0") == "1" ? compute() : result
 read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
 expand(U_ibz) = reconstruct_gauges(U_ibz, sm.constraint)
+## the gauge `solver` reaches on `problem`, stored in the file `name`
+gauge(problem, solver, name) = stored(() -> solve(problem, solver).solution, read_gauge(name))
 
-gauges = if get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
-    ## exactly 100 iterations: every stopping rule disabled
-    solver = OptimLBFGS(; max_iter = 100, f_tol = 0, g_tol = 0, spread_tol = 0)
-    run(problem) = solve(problem, solver).solution
-    converged_solver(max_iter) = OptimLBFGS(; max_iter, f_tol = 0, g_tol = 1.0e-7, spread_tol = 0)
-    (;
-        mlwf_reconstructed = run(problems.mlwf_reconstructed),
-        sawf_full_mesh = expand(run(problems.sawf_full_mesh)),
-        sawf_factorized = expand(run(problems.sawf_factorized)),
-        sawf_schur = expand(run(problems.sawf_schur)),
-        mlwf_reconstructed_converged = solve(problems.mlwf_reconstructed, converged_solver(1200)).solution,
-        sawf_schur_converged = expand(solve(problems.sawf_schur, converged_solver(4000)).solution),
-    )
-else
-    (;
-        mlwf_reconstructed = read_gauge("mlwf_reconstructed_u.mat"),
-        sawf_full_mesh = expand(read_gauge("sawf_full_mesh_u_ibz.mat")),
-        sawf_factorized = expand(read_gauge("sawf_factorized_u_ibz.mat")),
-        sawf_schur = expand(read_gauge("sawf_schur_u_ibz.mat")),
-        mlwf_reconstructed_converged = read_gauge("mlwf_reconstructed_converged_u.mat"),
-        sawf_schur_converged = expand(read_gauge("sawf_schur_converged_u_ibz.mat")),
-    )
-end
+## exactly 100 iterations: every stopping rule disabled
+solver = OptimLBFGS(; max_iter = 100, f_tol = 0, g_tol = 0, spread_tol = 0)
+converged_solver(max_iter) = OptimLBFGS(; max_iter, f_tol = 0, g_tol = 1.0e-7, spread_tol = 0)
+gauges = (;
+    mlwf_reconstructed = gauge(problems.mlwf_reconstructed, solver, "mlwf_reconstructed_u.mat"),
+    sawf_full_mesh = expand(gauge(problems.sawf_full_mesh, solver, "sawf_full_mesh_u_ibz.mat")),
+    sawf_factorized = expand(gauge(problems.sawf_factorized, solver, "sawf_factorized_u_ibz.mat")),
+    sawf_schur = expand(gauge(problems.sawf_schur, solver, "sawf_schur_u_ibz.mat")),
+    mlwf_reconstructed_converged = gauge(problems.mlwf_reconstructed, converged_solver(1200), "mlwf_reconstructed_converged_u.mat"),
+    sawf_schur_converged = expand(gauge(problems.sawf_schur, converged_solver(4000), "sawf_schur_converged_u_ibz.mat")),
+)
 map(size, gauges)
 
 #=

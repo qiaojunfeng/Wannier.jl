@@ -180,10 +180,11 @@ Feasibility cannot rank them.
 
 ## Ranking by the constrained spread
 
-The shipped gauges are the result of the constrained localization (Schur
-layout, L-BFGS, gradient tolerance ``10^{-8}``, at most 2000 iterations,
-from a seeded perturbation of the starting gauge);
-set `WANNIER_TUTORIAL_OPTIMIZE=1` to re-optimize them (a few minutes). Four
+Each target is localized under the constraint (Schur layout, L-BFGS,
+gradient tolerance ``10^{-8}``, at most 2000 iterations, from a seeded
+perturbation of the starting gauge). The page reads the stored gauges of
+these runs; set `WANNIER_EXAMPLES_RECOMPUTE=1` to rerun them (a few
+minutes). Four
 runs do not converge, `s_dd` and `s_pperp` on both meshes:
 they stop on a vanishing diagonal overlap
 ``|\langle u_n(\mathbf k)|u_n(\mathbf k+\mathbf b)\rangle| < 10^{-3}``,
@@ -201,10 +202,13 @@ function smallest_diagonal_overlap(model, U)
     return smallest
 end
 spreads = read_table(joinpath(reference_dir, "spreads.csv"))
-optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
+## a long run returns its stored result, unless the environment sets
+## WANNIER_EXAMPLES_RECOMPUTE=1 to rerun it
+stored(compute, result) = get(ENV, "WANNIER_EXAMPLES_RECOMPUTE", "0") == "1" ? compute() : result
 function sawf_gauge(mesh, target, sm)
-    U_ibz = optimize ? localize(sm; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1, show_every = 0) :
-        read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
+    U_ibz = stored(read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U) do
+        localize(sm; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1, show_every = 0)
+    end
     return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
 end
 results = Dict{Tuple{Int, String}, Any}()
@@ -265,8 +269,7 @@ Maximal localization without the constraint (`Variance()` on the
 reconstructed full mesh, same solver) reaches a lower minimum from every
 start that converges, at the cost of site symmetry: the MLWF centers move to
 general positions. Started from the best SAWF gauge, the ``4^3`` run takes
-about 160 iterations and is repeated here; set `WANNIER_TUTORIAL_OPTIMIZE=1`
-to repeat the ``6^3`` one too.
+about 160 iterations and is repeated here.
 =#
 mlwf = read_table(joinpath(reference_dir, "mlwf.csv"))
 Ω_mlwf = Dict{Int, Float64}()
@@ -277,21 +280,15 @@ for i in eachindex(mlwf.mesh)
     @printf("%-5d %-18s %10.4f %s, %d it.\n", mesh, start, mlwf.omega_mlwf_A2[i], mlwf.termination_reason[i], mlwf.iterations[i])
 end
 
-# The run from the best SAWF gauge, repeated:
-function mlwf_from_sawf(mesh)
-    r = results[(mesh, "sp_dx2y2dxy")]
-    model = Wannier.Model(r.sm)
-    model.gauges .= r.U_fbz
-    result = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
-    return spread(model, result.solution), result
-end
-for mesh in (optimize ? (4, 6) : (4,))
-    sp, mlwf_result = mlwf_from_sawf(mesh)
-    @printf(
-        "%d³: Ω_MLWF = %.4f Å² (reference %.4f), %d iterations, %s\n", mesh, sp.Ω, Ω_mlwf[mesh],
-        mlwf_result.iterations, mlwf_result.termination_reason
-    )
-end
+# The ``4^3`` run from the best SAWF gauge, repeated:
+best4 = results[(4, "sp_dx2y2dxy")]
+mlwf_model = Wannier.Model(best4.sm)
+mlwf_model.gauges .= best4.U_fbz
+mlwf_result = solve(Problem(mlwf_model, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
+@printf(
+    "4³: Ω_MLWF = %.4f Å² (reference %.4f), %d iterations, %s\n", spread(mlwf_model, mlwf_result.solution).Ω, Ω_mlwf[4],
+    mlwf_result.iterations, mlwf_result.termination_reason
+)
 
 #=
 The MLWF minimum is 62.69 Å² on ``4^3`` and 67.00 Å² on ``6^3``; the

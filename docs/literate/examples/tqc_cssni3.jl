@@ -269,7 +269,8 @@ end
 
 The shipped gauges are the converged symmetry-adapted Wannier functions
 (`Variance()` objective, Schur layout, L-BFGS) of each candidate on each
-mesh; set `WANNIER_TUTORIAL_OPTIMIZE=1` to re-optimize (a few minutes).
+mesh; the page reads them, and `WANNIER_EXAMPLES_RECOMPUTE=1` reruns them (a
+few minutes).
 Two numbers judge a basis: the spread, and the error of its interpolated
 bands against the DFT bands inside the frozen window along the DFT path
 above, [`band_energy_residual`](@ref). The window sits in the middle of the
@@ -281,15 +282,18 @@ where a nearest-band match would let two states share one band.
 =#
 
 spreads = read_table(joinpath(reference_dir, "spreads.csv"))
-optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
+## a long run returns its stored result, unless the environment sets
+## WANNIER_EXAMPLES_RECOMPUTE=1 to rerun it
+stored(compute, result) = get(ENV, "WANNIER_EXAMPLES_RECOMPUTE", "0") == "1" ? compute() : result
 results = Dict{Tuple{Int, String}, Any}()
 @printf("%-5s %-9s %-4s %10s %10s %8s %8s %10s %10s\n", "mesh", "basis", "WFs", "Ω (Å²)", "reference", "min ω", "max ω", "rms (meV)", "max (meV)")
 for i in eachindex(spreads.mesh)
     mesh, name = Int(spreads.mesh[i]), String(spreads.candidate[i])
     local c = CANDIDATES[findfirst(c -> c.name == name, CANDIDATES)]
     local model = candidate_model(mesh, c)
-    U_ibz = optimize ? localize(model; max_iter = 3000, g_tol = 1.0e-8, show_every = 0) :
-        read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(name)_u_ibz.mat")).U
+    U_ibz = stored(read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(name)_u_ibz.mat")).U) do
+        localize(model; max_iter = 3000, g_tol = 1.0e-8, show_every = 0)
+    end
     sp = spread(model, U_ibz)   # evaluated on the IBZ
     tb = TightBindingModel(model, U_ibz; centers = :target)
     E_tb = band_structure(tb, kpath).band_energy

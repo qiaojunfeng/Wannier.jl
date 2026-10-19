@@ -146,10 +146,13 @@ states instead, here along the flux-adapted tree of the whole 3D mesh (the
 plain comb tree starts at a much larger spread and ends in a worse minimum),
 plus a seeded perturbation (`OptimLBFGS(; perturbation, seed)`) so that the
 seed, not roundoff, picks the direction in which time reversal is broken.
-The shipped gauges are used unless `WANNIER_TUTORIAL_OPTIMIZE=1` is set.
+The page reads the stored gauges of these runs unless
+`WANNIER_EXAMPLES_RECOMPUTE=1` is set.
 =#
 spreads = read_table(joinpath(reference_dir, "spreads.csv"))
-optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
+## a long run returns its stored result, unless the environment sets
+## WANNIER_EXAMPLES_RECOMPUTE=1 to rerun it
+stored(compute, result) = get(ENV, "WANNIER_EXAMPLES_RECOMPUTE", "0") == "1" ? compute() : result
 function transport_mlwf(model)
     U0 = localize(model, ParallelTransport(; tree = :flux_adapted_3d))
     start = Wannier.Model(model; gauges = U0)
@@ -160,7 +163,7 @@ for mesh in (4, 6, 8)
     i = findfirst(==(mesh), spreads.mesh)
     s = build(mesh)
     model = Wannier.Model(s)
-    U = optimize ? transport_mlwf(model) : read_u_mat(joinpath(root, "gauges", "k$(mesh)_mlwf_u.mat")).U
+    U = stored(() -> transport_mlwf(model), read_u_mat(joinpath(root, "gauges", "k$(mesh)_mlwf_u.mat")).U)
     @printf("%-5d %8d %14.4f %14.6f %14.6f\n", mesh, n_kpoints(s), spreads.omega_start_A2[i], spread(model, U).Ω, spreads.omega_mlwf_A2[i])
 end
 
@@ -180,8 +183,8 @@ quartic gradient energy ([`Quartic`](@ref), [`quartic_energy`](@ref))
 ``Q_4 = \langle\rho_{\mathbf k}^2\rangle``, the mesh average of the square of
 the spread density whose average is ``\Omega``, under ``\Theta`` alone (on
 the IBZ of ``\{E, \Theta\}``) and without constraint (on the full mesh, started
-from the MLWF gauge). Here they are evaluated, not reoptimized; with
-`WANNIER_TUTORIAL_OPTIMIZE=1` both minimizations are redone, which takes
+from the MLWF gauge). Here the stored minima are evaluated; with
+`WANNIER_EXAMPLES_RECOMPUTE=1` both minimizations are redone, which takes
 tens of minutes (the runs need hundreds to a few thousand L-BFGS
 iterations).
 =#
@@ -192,15 +195,14 @@ function quartic_minima(mesh)
     sm = build(mesh)
     sm_theta = SymmetricModel(sm, theta_operations(sm))
     model = Wannier.Model(sm)
-    if optimize
-        ## the Θ-constrained minimum from the Kramers-paired projection start, and
-        ## the unconstrained one warm-started from the MLWF gauge
-        U_theta = solve(Problem(sm_theta, Quartic()), quartic_lbfgs()).solution
+    ## the Θ-constrained minimum from the Kramers-paired projection start
+    U_theta = stored(read_u_mat(joinpath(root, "gauges", "k$(mesh)_quartic_theta_u_ibz.mat")).U) do
+        solve(Problem(sm_theta, Quartic()), quartic_lbfgs()).solution
+    end
+    ## the unconstrained one, warm-started from the MLWF gauge
+    U_free = stored(read_u_mat(joinpath(root, "gauges", "k$(mesh)_quartic_free_u.mat")).U) do
         U_mlwf = read_u_mat(joinpath(root, "gauges", "k$(mesh)_mlwf_u.mat")).U
-        U_free = solve(Problem(Wannier.Model(model; gauges = U_mlwf), Quartic()), quartic_lbfgs()).solution
-    else
-        U_theta = read_u_mat(joinpath(root, "gauges", "k$(mesh)_quartic_theta_u_ibz.mat")).U
-        U_free = read_u_mat(joinpath(root, "gauges", "k$(mesh)_quartic_free_u.mat")).U
+        solve(Problem(Wannier.Model(model; gauges = U_mlwf), Quartic()), quartic_lbfgs()).solution
     end
     return sm_theta, model, U_theta, U_free
 end

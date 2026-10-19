@@ -34,7 +34,7 @@ We will
 1. read the same Bloch data twice: from the full-mesh Wannier90 files and
    from the IBZ files on 8 kpoints, and check they agree
 2. inspect the pointwise feasibility of the symmetry constraint
-3. load the shipped gauges (or re-optimize them) and compare spreads and
+3. optimize the MLWF and SAWF gauges and compare spreads and
    covariance residuals
 4. interpolate the bands along Γ–M–K–Γ with a dense zoom around K and measure
    the K splitting of each interpolant, first with MD and then with WS
@@ -53,7 +53,6 @@ using TOML
 # All files of the example live in one artifact.
 prefix = dataset"graphene_sawf/graphene_sawf"
 reference_dir = dataset"graphene_sawf/reference"
-gauges_dir = dataset"graphene_sawf/gauges"
 readdir(dataset"graphene_sawf")
 
 #=
@@ -107,25 +106,13 @@ isfeasible(report)
 #=
 ## Optimized gauges
 
-The optimized gauges are shipped as Wannier90 `_u.mat` files, named after the
-method keys of the paper's reproduction archive. Each carries the kpoints it
-refers to, so the ordering is self-describing. Set
-`WANNIER_TUTORIAL_OPTIMIZE=1` in the environment to re-optimize them here
-instead; a full run takes a few seconds for graphene.
+The three optimizations take a few seconds for graphene. Each stops on the
+gradient alone, as the runs of the paper's reproduction archive do.
 =#
-read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
-
-if get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
-    ## stop on the gradient alone, as for the shipped gauges
-    solver = (; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0, spread_tol = 0, show_every = 0)
-    U_mlwf = localize(model; solver...)
-    U_recon = localize(reconstructed; solver...)
-    U_sawf_ibz = localize(sm; solver...)
-else
-    U_mlwf = read_gauge("mlwf_u.mat")
-    U_recon = read_gauge("mlwf_reconstructed_u.mat")
-    U_sawf_ibz = read_gauge("sawf_schur_u_ibz.mat")
-end
+solver = (; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0, spread_tol = 0, show_every = 0)
+U_mlwf = localize(model; solver...)
+U_recon = localize(reconstructed; solver...)
+U_sawf_ibz = localize(sm; solver...)
 U_sawf = reconstruct_gauges(U_sawf_ibz, sm.constraint)
 size(U_sawf), size(U_sawf_ibz)
 
@@ -147,11 +134,11 @@ which records that it did not converge.
 =#
 result5 = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 5))
 @printf(
-    "spread after %d iterations: %.6f Å² (start %.6f, shipped %.6f), converged = %s\n",
+    "spread after %d iterations: %.6f Å² (start %.6f, minimum %.6f), converged = %s\n",
     result5.iterations, result5.objective_value, spread(sm).Ω, spread(sm, U_sawf_ibz).Ω, result5.converged
 )
 
-# Spreads of the three shipped gauges on the full mesh, in Å², against the
+# Spreads of the three gauges on the full mesh, in Å², against the
 # optimizer objective recorded in `reference/`. The SAWF objective is
 # evaluated on the IBZ (last line); the full-mesh spread of its
 # reconstruction is the same number.

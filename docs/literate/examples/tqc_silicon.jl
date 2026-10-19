@@ -223,9 +223,9 @@ end
 ## Spreads: converged for `16c`, stopped for `16d`
 
 For the feasible cases the constrained localization (Schur layout, gradient
-tolerance ``10^{-8}``) is run on every mesh. The shipped gauges make this
-page fast; set `WANNIER_TUTORIAL_OPTIMIZE=1` to re-optimize (a few minutes
-in total).
+tolerance ``10^{-8}``) is run on every mesh. The page reads the stored
+gauges of these runs; set `WANNIER_EXAMPLES_RECOMPUTE=1` to rerun them (a
+few minutes in total).
 
 The `16c` spread converges from below, 6.43 to 8.49 Å², with increments that
 shrink from 0.69 to 0.13 Å², all four spreads equal and the centers at the
@@ -237,10 +237,13 @@ carry no trend. The stall flags the false pass of the pointwise test; what
 proves it is the rejection at L on the even meshes above.
 =#
 spreads = read_table(joinpath(reference_dir, "spreads.csv"))
-optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
+## a long run returns its stored result, unless the environment sets
+## WANNIER_EXAMPLES_RECOMPUTE=1 to rerun it
+stored(compute, result) = get(ENV, "WANNIER_EXAMPLES_RECOMPUTE", "0") == "1" ? compute() : result
 function sawf_gauge(mesh, target, sm)
-    U_ibz = optimize ? localize(sm; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1, show_every = 0) :
-        read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U
+    U_ibz = stored(read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_u_ibz.mat")).U) do
+        localize(sm; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1, show_every = 0)
+    end
     return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
 end
 results = Dict{Tuple{Int, String}, Any}()

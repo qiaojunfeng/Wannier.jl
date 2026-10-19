@@ -121,20 +121,21 @@ The isolated 42-band block 37–78, the Au ``5d`` and S ``3p`` manifold that
 terminates in the fragile quartet, is a plain atomic limit: Kramers pairs of
 Au ``d`` and S ``p`` orbitals are feasible everywhere and the SAWF spread
 converges to within 0.11 Å² of the unconstrained MLWF, with a largest
-per-orbital spread of 3 Å². The shipped gauges reproduce the numbers;
-`WANNIER_TUTORIAL_OPTIMIZE=1` reruns them.
+per-orbital spread of 3 Å². The page reads the stored gauges and records of
+these runs; `WANNIER_EXAMPLES_RECOMPUTE=1` reruns them.
 =#
 spreads = read_table(joinpath(reference_dir, "spreads.csv"))
-optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
+## a long run returns its stored result, unless the environment sets
+## WANNIER_EXAMPLES_RECOMPUTE=1 to rerun it
+stored(compute, result) = get(ENV, "WANNIER_EXAMPLES_RECOMPUTE", "0") == "1" ? compute() : result
 function sawf_spread(mesh, target, layout_name, sm)
-    if optimize
-        layout = layout_name == "schur" ? SchurLayout(sm) : SymmetricXYLayout()
-        result = solve(Problem(sm, Variance(), layout), OptimLBFGS(; max_iter = 3000, g_tol = 1.0e-7, perturbation = 1.0e-8, seed = 1))
-        return spread(sm, result.solution), result.iterations, result.gradient_norm
-    end
-    U_ibz = read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_sawf_$(layout_name)_u_ibz.mat")).U
     i = findfirst(j -> spreads.mesh[j] == mesh && spreads.target[j] == target && spreads.layout[j] == layout_name, eachindex(spreads.mesh))
-    return spread(sm, U_ibz), Int(spreads.sawf_iterations[i]), spreads.sawf_gradient_norm[i]
+    U_ibz = read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_sawf_$(layout_name)_u_ibz.mat")).U
+    result = stored((; solution = U_ibz, iterations = Int(spreads.sawf_iterations[i]), gradient_norm = spreads.sawf_gradient_norm[i])) do
+        layout = layout_name == "schur" ? SchurLayout(sm) : SymmetricXYLayout()
+        solve(Problem(sm, Variance(), layout), OptimLBFGS(; max_iter = 3000, g_tol = 1.0e-7, perturbation = 1.0e-8, seed = 1))
+    end
+    return spread(sm, result.solution), result.iterations, result.gradient_norm
 end
 @printf("%-5s %10s %10s %10s %10s   %s\n", "mesh", "Ω SAWF", "max ω_n", "Ω MLWF", "Ω_SAWF-Ω_MLWF", "reference SAWF / MLWF")
 for mesh in (4, 6, 8)

@@ -83,8 +83,9 @@ unconstrained MLWF spread started from a parallel-transport gauge (the
 symmetric projection is a stationary point on the symmetric manifold, so an
 optimizer started there would never break time reversal).
 
-The shipped table is used unless `WANNIER_TUTORIAL_OPTIMIZE=1` is set, in
-which case every entry is recomputed (about a minute and a half more).
+The spreads are read from the stored table unless
+`WANNIER_EXAMPLES_RECOMPUTE=1` is set, in which case every entry is
+recomputed (about a minute and a half more).
 =#
 function klabel(k)
     k2 = mod.(k[1:2], 1)
@@ -102,7 +103,9 @@ function mlwf_spread(model)
     return spread(model, U).Ω
 end
 
-optimize = get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
+## a long run returns its stored result, unless the environment sets
+## WANNIER_EXAMPLES_RECOMPUTE=1 to rerun it
+stored(compute, result) = get(ENV, "WANNIER_EXAMPLES_RECOMPUTE", "0") == "1" ? compute() : result
 function row(λ_v, target, group, N)
     t = reference
     i = findfirst(j -> t.lambda_v[j] == λ_v && t.target[j] == string(target) && t.group[j] == string(group) && t.N[j] == N, eachindex(t.N))
@@ -111,14 +114,11 @@ function row(λ_v, target, group, N)
     model = Wannier.Model(sm)
     report = wannier_feasibility(sm)
     bad = join(unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)])), ",")
-    Ω_sawf = if !isfeasible(report)
-        NaN
-    elseif optimize
+    Ω_sawf = stored(t.omega_sawf[i]) do
+        isfeasible(report) || return NaN
         spread(sm, localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, perturbation = 1.0e-8, seed = 1, show_every = 0)).Ω
-    else
-        t.omega_sawf[i]
     end
-    Ω_mlwf = optimize ? mlwf_spread(model) : t.omega_mlwf[i]
+    Ω_mlwf = stored(() -> mlwf_spread(model), t.omega_mlwf[i])
     return (; feasible = isfeasible(report), bad, Ω_sawf, Ω_mlwf, ref_feasible = t.feasible[i], ref_bad = t.infeasible_kpoints[i], ref_sawf = t.omega_sawf[i], ref_mlwf = t.omega_mlwf[i])
 end
 

@@ -88,7 +88,8 @@ from a full-mesh Wannier90 run (`mlwf`, the *direct MLWF*); its input files
 are 130 MB (420 MB on the dense mesh), so its result enters this page only
 through the reference numbers in `reference/`.
 
-Set `WANNIER_TUTORIAL_OPTIMIZE=1` to re-optimize instead of loading (about
+The page reads the stored gauges; set `WANNIER_EXAMPLES_RECOMPUTE=1` to rerun
+the optimizations (about
 20 minutes for the MLWF, under a minute for the SAWF, on eight cores). Both
 stop on the gradient alone. The SAWF converges. The capped MLWF run does not,
 and its landscape has a discrete set of nearby minima, so the start decides
@@ -100,16 +101,16 @@ lists every run. With these restarts the direct and the reconstructed MLWF
 reach the same minimum, while the plain start alone, the single run below,
 ends about 0.5 Å² higher.
 =#
+## a long run returns its stored result, unless the environment sets
+## WANNIER_EXAMPLES_RECOMPUTE=1 to rerun it
+stored(compute, result) = get(ENV, "WANNIER_EXAMPLES_RECOMPUTE", "0") == "1" ? compute() : result
 read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
 # the full mesh reconstructed from the IBZ files, for the MLWF
 model = Wannier.Model(sm)
 
-U_recon, U_sawf_ibz = if get(ENV, "WANNIER_TUTORIAL_OPTIMIZE", "0") == "1"
-    solver = (; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0, spread_tol = 0, show_every = 0)
-    localize(model; solver...), localize(sm; solver...)
-else
-    read_gauge("mlwf_reconstructed_u.mat"), read_gauge("sawf_schur_u_ibz.mat")
-end
+solver = (; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0, spread_tol = 0, show_every = 0)
+U_recon = stored(() -> localize(model; solver...), read_gauge("mlwf_reconstructed_u.mat"))
+U_sawf_ibz = stored(() -> localize(sm; solver...), read_gauge("sawf_schur_u_ibz.mat"))
 U_sawf = reconstruct_gauges(U_sawf_ibz, sm.constraint)
 size(U_recon), size(U_sawf_ibz)
 
