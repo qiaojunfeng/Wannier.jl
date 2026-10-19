@@ -276,13 +276,13 @@ end
     # Hermiticity-pair identity at a covariant gauge: with p = P(q) the
     # Hermiticity pair of q = (iki, ibi),
     #   M̃_q = conj(phase2) · 𝒦_2[ R2† · M̃_p† · L2 ]
-    # (the relation `_fg_factorized_core!` uses in its loop C). For the 2-cycle pairs
+    # (the relation `_fg_factorized_core!` uses in its loop C). For the 2-cycle links
     # of P — the only ones the halving derives — the stored overlaps are
     # Hermiticity-consistent and the identity is machine-exact even on this
     # noisy dataset (max ~5e-12; tested at 1e-4 for margin). Along P-chains
     # the two data entries are related only through a little-group rotation
     # and the residual is the data's symmetry noise (up to ~7e-4 here, ~4e-7
-    # on clean Ge4Ru4 data); those pairs are computed directly.
+    # on clean Ge4Ru4 data); those links are computed directly.
     mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
     Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
     U_i = Wannier.project_covariant(Wannier.lowdin_orthonormalize(Ai), sc)
@@ -298,7 +298,7 @@ end
     n2cycle = 0
     for iki in 1:nki, ibi in 1:nbv
         kb, ibi2 = partner(iki, ibi)
-        partner(kb, ibi2) == (iki, ibi) || continue  # 2-cycle pairs only
+        partner(kb, ibi2) == (iki, ibi) || continue  # 2-cycle links only
         global n2cycle += 1
         ikpb = sc.neighbor_stars.ikpb_fbz[ibi, iki]
         ib2 = sc.neighbor_stars.minus_b[ibi]
@@ -308,7 +308,7 @@ end
         )
         @test norm(pred - Mt[:, :, ibi, iki]) < 1.0e-4
     end
-    # the halving must actually kick in: Si2_hse has 144 2-cycle pairs of 232
+    # the halving must actually kick in: Si2_hse has 144 2-cycle links of 232
     @test n2cycle > 0.5 * nbv * nki
 end
 

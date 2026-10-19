@@ -15,7 +15,7 @@ routes to the underlying [`parallel_transport`](@ref) algorithm.
   of the `k3 = 0` face chosen from the plaquette-flux map, comb along `k3`)
   or `:flux_adapted_3d` (flux-adapted tree of the whole mesh, the three seams
   contracted by face 2-homotopies; see [`parallel_transport`](@ref)).
-- `flux_weight`: bond-cost weight of the plaquette flux for `:flux_adapted_3d`.
+- `flux_weight`: link-cost weight of the plaquette flux for `:flux_adapted_3d`.
 - `log_interp`: pointwise matrix logarithm instead of the column-interpolation
   homotopies for the edge and face obstruction pullbacks (see
   [`parallel_transport`](@ref); not a homotopy across eigenvalue −1 crossings).

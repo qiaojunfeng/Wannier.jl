@@ -63,18 +63,18 @@ G_full, G_fact = zero(x), zero(x)
     abs(Ω_full - Ω_fact), norm(G_full - G_fact) / norm(G_full),
 )
 
-# Hermiticity-pair halving of the IBZ-factorized pass 0: only the 2-cycle pairs
+# Hermiticity-pair halving of the IBZ-factorized pass 0: only the 2-cycle links
 # of the partner map are derived (see `_fg_factorized_core!`)
 (; ibi_of, minus_b, ikpb_fbz) = sc.neighbor_stars
 (; fbz2ibz) = sc.kpoint_stars
 nbv = n_bvectors(sc)
-pair_key(iki, ibi) = (iki - 1) * nbv + ibi
+link_key(iki, ibi) = (iki - 1) * nbv + ibi
 partner(iki, ibi) = (first(fbz2ibz[ikpb_fbz[ibi, iki]]), ibi_of[minus_b[ibi], ikpb_fbz[ibi, iki]])
 n_derived = count(
-    p -> pair_key(partner(p...)...) < pair_key(p...) && partner(partner(p...)...) == p,
+    p -> link_key(partner(p...)...) < link_key(p...) && partner(partner(p...)...) == p,
     ((iki, ibi) for iki in 1:n_kpoints(sc), ibi in 1:nbv),
 )
 @printf(
-    "IBZ-factorized pass 0: %d of %d IBZ pairs derived via Hermiticity pairs\n",
+    "IBZ-factorized pass 0: %d of %d IBZ links derived via Hermiticity pairs\n",
     n_derived, nbv * n_kpoints(sc),
 )

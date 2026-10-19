@@ -301,7 +301,7 @@ How far the overlaps `overlaps[:, :, ib, ik]` (in the b-vector order of
 ``M(\\mathbf{k}+\\mathbf{b}, -\\mathbf{b}) = M(\\mathbf{k}, \\mathbf{b})^†``, which
 holds in any gauge: the largest Frobenius norm of
 ``M(\\mathbf{k}+\\mathbf{b}, -\\mathbf{b}) - M(\\mathbf{k}, \\mathbf{b})^†`` over all
-pairs ``(\\mathbf{k}, \\mathbf{b})``. A value at the level of the numerical noise
+links ``(\\mathbf{k}, \\mathbf{b})``. A value at the level of the numerical noise
 says the overlaps are consistent; an O(1) value that they are not in the
 b-vector order of `kneighbors`.
 

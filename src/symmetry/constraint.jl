@@ -43,7 +43,7 @@ export reconstruct_gauges, extract_ibz_gauges, project_covariant
 # `SymmetryConstraint` is assembled from components, each depending only on
 # those before it: the two symmetries it pairs, of the Bloch states at the IBZ
 # kpoints and of the Wannier basis (no k), the stars of the kpoints and of the
-# neighbor pairs (k, k + b) (index maps, conjugation flags and phases, built
+# links (k, k + b) (index maps, conjugation flags and phases, built
 # from the operations and the Bloch symmetry alone, no Wannier basis), then the
 # representation matrices at the IBZ kpoints (the little-group projector), at
 # the star members kf and at the star members (kf, bf). The star reps are the
@@ -112,9 +112,9 @@ end
 """
     NeighborStars(kneighbors, kpoint_stars, bloch_symmetry)
 
-Stars of the neighbor pairs (k, k + b): for every full-mesh pair (kf, bf) its
+Stars of the links (k, k + b): for every full-mesh link (kf, bf) its
 IBZ representative (ki, bi), the little-group element ĥ and the phase that
-carry the overlaps between them, and for every IBZ pair the full-mesh point
+carry the overlaps between them, and for every IBZ link the full-mesh point
 ki + bi. In the b order of `kstencil`; the matrices that need the Wannier
 basis are the [`NeighborStarReps`](@ref). The IBZ counterpart of the
 `kpb_k`/`kpb_G` tables of [`KpointNeighbors`](@ref).
@@ -130,11 +130,11 @@ The gauge at ki + bi is that of any full-mesh point, read through the
 [`KpointStars`](@ref) and [`KpointStarReps`](@ref) of `ikf = ikpb_fbz[ibi, iki]`:
 `U(ki+bi) = 𝒦_f[U(kb) · Lmat[ikf]]` with `kb = first(fbz2ibz[ikf])` and the flag
 `trev[ikf]`. `ikpb_fbz` and `minus_b` are also the Hermiticity-pair tables for
-the pass-0 halving of `_fg_factorized_core!`: the dagger member of the pair
+the pass-0 halving of `_fg_factorized_core!`: the dagger member of the link
 (ki, bi) is (ki+bi, −bi). The partner map they induce,
 `P(iki, ibi) = (first(fbz2ibz[ikf]), ibi_of[minus_b[ibi], ikf])`, is generally
 *not* an involution (P² can land on a little-group-related b at ki);
-`_fg_factorized_core!` derives only the 2-cycle pairs of P.
+`_fg_factorized_core!` derives only the 2-cycle links of P.
 
 # Fields
 $(FIELDS)
@@ -148,7 +148,7 @@ struct NeighborStars{T <: Real}
 
     """per (ibi, iki): the full-mesh index of ki + bi, the neighbor whose gauge
     pass 0 needs and the base point of the dagger member (ki+bi, −bi) of the
-    pair (ki, bi)"""
+    link (ki, bi)"""
     ikpb_fbz::Matrix{Int}
 
     """Hermiticity-pair table: `minus_b[ib]` is the index of −b[ib] in the
@@ -165,7 +165,7 @@ struct NeighborStars{T <: Real}
     phase::Matrix{Complex{T}}
 
     """per (ibf, ikf): the full-mesh index of kf + bf, the `kpb_k` table of
-    the full-mesh neighbors; the reverse pair of (kf, bf) is
+    the full-mesh neighbors; the reverse link of (kf, bf) is
     (`kpb_fbz[ibf, ikf]`, `minus_b[ibf]`)"""
     kpb_fbz::Matrix{Int}
 end
@@ -287,7 +287,7 @@ struct KpointStarReps{T <: Real}
 end
 
 """
-Representations of the star operations at the full-mesh neighbor pairs: the
+Representations of the star operations at the full-mesh links: the
 matrices that carry the Wannier-gauge overlaps M̃ along the
 [`NeighborStars`](@ref), whose phases they share.
 
@@ -314,11 +314,11 @@ each depending only on those before it:
   representations at the IBZ kpoints;
 - `wannier_symmetry`: the [`WannierSymmetry`](@ref) of the Wannier basis, no k;
 - `kpoint_stars`, `neighbor_stars`: the stars of the kpoints and of the
-  neighbor pairs (k, k + b): index maps, conjugation flags and phases;
+  links (k, k + b): index maps, conjugation flags and phases;
 - `projector`: the [`CovarianceProjector`](@ref), the masked little-group
   representations at the IBZ kpoints fused with the expansion matrices;
 - `kpoint_star_reps`, `neighbor_star_reps`: the representations of the star
-  operations at the full-mesh kpoints and neighbor pairs.
+  operations at the full-mesh kpoints and links.
 All orbital-space matrices are `n_wann × n_wann`; the band-space little-group
 `d` matrices are stored per (IBZ kpoint, little-group element) in
 `bloch_symmetry` (masked in the projector), and per (FBZ kpoint, b-vector) for
@@ -342,7 +342,7 @@ struct SymmetryConstraint{T <: Real}
     """the star geometry of the kpoints: full-mesh ↔ IBZ index maps"""
     kpoint_stars::KpointStars{T}
 
-    """the star geometry of the neighbor pairs (k, k + b): index maps only"""
+    """the star geometry of the links (k, k + b): index maps only"""
     neighbor_stars::NeighborStars{T}
 
     """the covariance projector 𝒫: the masked little-group representations at
@@ -353,8 +353,8 @@ struct SymmetryConstraint{T <: Real}
     (the expansion matrices 𝓛)"""
     kpoint_star_reps::KpointStarReps{T}
 
-    """the representations of the star operations at the full-mesh neighbor
-    pairs (phases, composite expansion matrices 𝓡 and band-space d)"""
+    """the representations of the star operations on the full-mesh
+    links (phases, composite expansion matrices 𝓡 and band-space d)"""
     neighbor_star_reps::NeighborStarReps{T}
 end
 

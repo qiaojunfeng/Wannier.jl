@@ -225,7 +225,7 @@ function quartic_fg!(
                 K[n] -= im * wb[ib] * (b ⋅ B[n]) / (2 * nk * conj(t))
             end
         end
-        # real gradient = 2 × Wirtinger, both kpoints of the pair (k and k+b)
+        # real gradient = 2 × Wirtinger, both kpoints of the link (k and k+b)
         Gk = view(GU, :, :, ik)
         MUkb = view(MU, :, :, ib, ik)
         for n in 1:nw

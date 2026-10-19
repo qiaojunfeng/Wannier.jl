@@ -206,13 +206,13 @@ The data of the IBZ construction shared by all operators: the IBZ
 Wannier-gauge overlaps `Mt` and the Wannier centers of the gauge, from the
 IBZ-factorized spread kernels.
 """
-function _ibz_factorized_overlaps(sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3}; all_pairs::Bool = false)
+function _ibz_factorized_overlaps(sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3}; all_links::Bool = false)
     # the masks only shape the localization variables, which are not used here
     masks = size(sm.frozen_states)
     ws = IBZFactorizedWorkspace(falses(masks), sm.constraint, trues(masks))
     ws.U_ibz .= U_ibz
-    # the gradient pass also forms MU_i = M_i U(ki+bi) at every IBZ pair
-    _factorized_diagonals!(all_pairs, sm.overlaps, sm.constraint, ws)
+    # the gradient pass also forms MU_i = M_i U(ki+bi) at every IBZ link
+    _factorized_diagonals!(all_links, sm.overlaps, sm.constraint, ws)
     return ws
 end
 
@@ -416,7 +416,7 @@ function _ibz_factorized_tightbinding_model(
     end
 
     lattice = real_lattice(sm)
-    ws = _ibz_factorized_overlaps(sm, U_ibz; all_pairs = any(op -> op isa HamiltonianPosition, values(operators)))
+    ws = _ibz_factorized_overlaps(sm, U_ibz; all_links = any(op -> op isa HamiltonianPosition, values(operators)))
     symmetry = sc.wannier_symmetry
     if centers === :gauge
         fractional = [inv(lattice) * r for r in ws.r]

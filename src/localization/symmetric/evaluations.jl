@@ -141,7 +141,7 @@ end
 # members are reached through the nw×nw star expansion matrices (factorization
 # identity, SM Theorem "overlap reconstruction")
 #   M̃^{(kf,bf)} = phase · 𝒦_f[ L† M̃_i R ],
-# and the gradient seeds are accumulated back onto the IBZ pairs,
+# and the gradient seeds are accumulated back onto the IBZ links,
 #   𝒦^{(ki,bi)} = Σ_{kf ∈ star} (4 w_b/N_k) 𝒦_f[phase] · R 𝒦_f[diag T] L†,
 #   dΩ/dU*(ki) = Σ_bi MU_i 𝒦^{(ki,bi)}  (then projected).
 # -----------------------------------------------------------------------------
@@ -256,20 +256,20 @@ _fg_factorized_core!(
 ) = _fg_factorized_core!(F, G_ibz, (r, _) -> r, M_ibz, sc, ws)
 
 """
-Per IBZ pair `(ibi, iki)`, whether the factorized kernels *derive* its overlap
+Per IBZ link `(ibi, iki)`, whether the factorized kernels *derive* its overlap
 from its Hermiticity partner instead of computing it: the member with the
 larger linear key of a true 2-cycle of the partner map
 `P(iki, ibi) = (first(fbz2ibz[ikpb]), ibi_of[minus_b[ibi], ikpb])`,
 `ikpb = ikpb_fbz[ibi, iki]` (see the pass-0 comment of
-[`_factorized_diagonals!`](@ref)). The IBZ data of a derived pair must equal
+[`_factorized_diagonals!`](@ref)). The IBZ data of a derived link must equal
 the adjoint of its partner's reconstruction exactly; a model whose IBZ overlaps
 are sliced from a full mesh enforces that ([`SymmetricModel(sm, operations)`](@ref)).
 """
-function _derived_pairs(sc::SymmetryConstraint)
+function _derived_links(sc::SymmetryConstraint)
     nki, nbv = n_kpoints(sc), n_bvectors(sc)
     (; fbz2ibz) = sc.kpoint_stars
     (; ibi_of, ikpb_fbz, minus_b) = sc.neighbor_stars
-    pair_key(jki, jbi) = (jki - 1) * nbv + jbi
+    link_key(jki, jbi) = (jki - 1) * nbv + jbi
     function partner_of(jki, jbi)
         ikpb = ikpb_fbz[jbi, jki]
         return (first(fbz2ibz[ikpb]), ibi_of[minus_b[jbi], ikpb])
@@ -277,7 +277,7 @@ function _derived_pairs(sc::SymmetryConstraint)
     derived = falses(nbv, nki)
     for jki in 1:nki, jbi in 1:nbv
         kb, jbi2 = partner_of(jki, jbi)
-        derived[jbi, jki] = pair_key(kb, jbi2) < pair_key(jki, jbi) && partner_of(kb, jbi2) == (jki, jbi)
+        derived[jbi, jki] = link_key(kb, jbi2) < link_key(jki, jbi) && partner_of(kb, jbi2) == (jki, jbi)
     end
     return derived
 end
@@ -303,11 +303,11 @@ function _factorized_diagonals!(
     G_ibz = gradient ? true : nothing   # the loops below test it against `nothing`
 
     # Pass 0 (heavy, IBZ only): U(ki+bi), MU_i, M̃_i — with Hermiticity-pair
-    # halving of the band-dimension GEMMs. The pair (ki, bi) has its dagger
+    # halving of the band-dimension GEMMs. The link (ki, bi) has its dagger
     # member at the FBZ point ikpb = ikpb_fbz[ibi, iki] with b-vector −bi:
     # in the fixed gauge M̃^{(ikpb, −bi)} = (M̃_i^{(iki,ibi)})† exactly. The
     # star tables at (ib2, ikpb), ib2 = minus_b[ibi], map that same object
-    # to the IBZ pair p = (kb, ibi2) = (first(fbz2ibz[ikpb]), ibi_of[ib2,ikpb]):
+    # to the IBZ link p = (kb, ibi2) = (first(fbz2ibz[ikpb]), ibi_of[ib2,ikpb]):
     #   (M̃_q)† = phase2 · 𝒦_2[ L2† · M̃_p · R2 ],   q = (iki, ibi),
     # with phase2 = phase[ib2,ikpb], L2 = Lmat[ikpb],
     # R2 = Rmat[ib2,ikpb], 𝒦_2 flag trev_f[ikpb]. Solving (L2, R2
@@ -320,25 +320,25 @@ function _factorized_diagonals!(
     # machine-exact (max 5e-12 on Si2_hse, 3e-13 on Ge4Ru4); along P-chains
     # the two data entries are related only through a little-group rotation,
     # so (HP) holds only to the data's symmetry noise (4e-7 on Ge4Ru4, 7e-4
-    # on Si2_hse). Only 2-cycle pairs are therefore *derived* (the member
+    # on Si2_hse). Only 2-cycle links are therefore *derived* (the member
     # with the larger linear key (iki−1)·nbv + ibi); everything else —
-    # including self-paired pairs — is *canonical* and computed directly,
+    # including self-paired links — is *canonical* and computed directly,
     # which keeps the IBZ-factorized value/gradient identical to the full-mesh path instead of
     # only data-noise-close.
-    derived = _derived_pairs(sc)
-    pair_derived(jki, jbi) = derived[jbi, jki]
+    derived = _derived_links(sc)
+    link_derived(jki, jbi) = derived[jbi, jki]
     function partner_of(jki, jbi)
         ikpb = ikpb_fbz[jbi, jki]
         return (first(fbz2ibz[ikpb]), ibi_of[minus_b[jbi], ikpb])
     end
 
-    # Loop A (all pairs): U(ki+bi); and MU_i when the gradient is requested —
-    # the gradient assembly needs MU for every pair, so there is no halving
+    # Loop A (all links): U(ki+bi); and MU_i when the gradient is requested —
+    # the gradient assembly needs MU for every link, so there is no halving
     # there. The value-only path skips MU here entirely and skips U(ki+bi)
-    # for the derived pairs (unused there) — that is where the pass-0 gain
+    # for the derived links (unused there) — that is where the pass-0 gain
     # lives.
     for iki in 1:nki, ibi in 1:nbv
-        G_ibz === nothing && pair_derived(iki, ibi) && continue
+        G_ibz === nothing && link_derived(iki, ibi) && continue
         # U(ki+bi) = 𝒦_f[U(kb) · 𝓛(ki+bi)], the gauge of the full-mesh point
         ikpb = ikpb_fbz[ibi, iki]
         kb = first(fbz2ibz[ikpb])
@@ -349,22 +349,22 @@ function _factorized_diagonals!(
             mul!(view(ws.MU, :, :, ibi, iki), view(M_ibz, :, :, ibi, iki), Uk)
         end
     end
-    # Loop B (canonical pairs only): M̃_i = U(ki)† (M·U(ki+bi)); on the
+    # Loop B (canonical links only): M̃_i = U(ki)† (M·U(ki+bi)); on the
     # value-only path the M·U product is formed here, for the canonical
-    # pairs only, reusing the MU slice as scratch.
+    # links only, reusing the MU slice as scratch.
     for iki in 1:nki, ibi in 1:nbv
-        pair_derived(iki, ibi) && continue
+        link_derived(iki, ibi) && continue
         MUv = view(ws.MU, :, :, ibi, iki)
         if G_ibz === nothing
             mul!(MUv, view(M_ibz, :, :, ibi, iki), view(ws.Ukb, :, :, ibi, iki))
         end
         mul!(view(ws.Mt, :, :, ibi, iki), view(ws.U_ibz, :, :, iki)', MUv)
     end
-    # Loop C (derived pairs): M̃ from the canonical partner via the
-    # Hermiticity-pair identity (HP) — no band-dimension GEMM. The partner of a derived pair is the
+    # Loop C (derived links): M̃ from the canonical partner via the
+    # Hermiticity-pair identity (HP) — no band-dimension GEMM. The partner of a derived link is the
     # smaller-key member of a 2-cycle, hence canonical and already computed.
     for iki in 1:nki, ibi in 1:nbv
-        pair_derived(iki, ibi) || continue
+        link_derived(iki, ibi) || continue
         kb, ibi2 = partner_of(iki, ibi)
         ikpb = ikpb_fbz[ibi, iki]
         ib2 = minus_b[ibi]
@@ -412,7 +412,7 @@ end
 
 """
 `Kv += R diag(Tn) L† = Σ_n Tn[n] (R e_n)(L e_n)†`: the seed of one full-mesh
-mesh pair accumulated on its IBZ pair, O(s²) outer products over the sparse
+mesh link accumulated on its IBZ link, O(s²) outer products over the sparse
 columns of the block-monomial expansion matrices.
 """
 function _add_seed!(Kv, R, L, Tn)
@@ -457,7 +457,7 @@ function _fg_factorized_core!(
     end
 
     if G_ibz !== nothing
-        # Sweep 2: accumulate the seeds 𝒦 on the IBZ pairs
+        # Sweep 2: accumulate the seeds 𝒦 on the IBZ links
         fill!(ws.K, 0)
         Tn = zeros(Complex{T}, nw)
         for ikf in 1:nkf
@@ -563,8 +563,8 @@ function _fg_factorized_quartic!(
                     isfinite(1 / abs(t)) || throw(_vanishing_overlap_error(abs(t), n, ikf, ibf))
                     Ks -= im * wb[ibf] * (b ⋅ B[n]) / (2 * nkf * conj(t))
                 end
-                # real gradient 2 × Wirtinger, both kpoints of the pair folded by
-                # the Hermiticity pairing of K^sym: 4 conj(K) per pair
+                # real gradient 2 × Wirtinger, both kpoints of the link folded by
+                # the Hermiticity pairing of K^sym: 4 conj(K) per link
                 s = 4 * conj(Ks)
                 trev && (s = conj(s))
                 Tn[n] = ph * s

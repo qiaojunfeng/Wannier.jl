@@ -1,19 +1,19 @@
 # Algorithm B of the coarse-mesh notes: the discrete Coulomb gauge. Notation
 # follows Sec. 5 of the notes: `A_e = −i log O_e` is the Hermitian generator of
-# the bond rotation `O_e` (Eq. bond), `d` the mesh gradient `(dΘ)_e = Θ(k+b) − Θ(k)`
+# the link rotation `O_e` (Eq. link), `d` the mesh gradient `(dΘ)_e = Θ(k+b) − Θ(k)`
 # and `d†` its adjoint, so that `d†d = L` is the (positive) mesh Laplacian and
 # `−d†A = div A`.
 
 export coulomb_gauge
 
 """
-Hermitian generators `A_e = −i log O_e` of the bond rotations of `U` for the
-bonds `k → k + ê_d`, as an array `A[:, :, i, j, k, d]` indexed by the mesh
-position of the bond's tail and the direction `d` (zero for a direction with a
+Hermitian generators `A_e = −i log O_e` of the link rotations of `U` for the
+links `k → k + ê_d`, as an array `A[:, :, i, j, k, d]` indexed by the mesh
+position of the link's tail and the direction `d` (zero for a direction with a
 single mesh point). The principal branch of the logarithm is taken
 ([`eig_log`](@ref)). Returns `(A, θmax)` with `θmax` the largest eigenphase.
 """
-function bond_generators(model::Model{T}, U::AbstractArray{Complex{T}, 3}) where {T <: Real}
+function link_generators(model::Model{T}, U::AbstractArray{Complex{T}, 3}) where {T <: Real}
     n = Tuple(kgrid(model))
     _, xyz_k = kpoint_mappings(kpoints(model), collect(n))
     n_wann = size(U, 2)
@@ -38,12 +38,12 @@ end
 """
     connection_norm(model, U) -> Σ_e ‖A_e‖²_F
 
-Sum over all bonds of the squared Frobenius norm of the bond generators
-([`bond_generators`](@ref)); the small-rotation expansion of the gauge-dependent
+Sum over all links of the squared Frobenius norm of the link generators
+([`link_generators`](@ref)); the small-rotation expansion of the gauge-dependent
 part of the spread, and the functional the discrete Coulomb gauge minimizes
 over gauge changes to linear order.
 """
-connection_norm(model::Model, U::AbstractArray) = sum(abs2, bond_generators(model, U)[1])
+connection_norm(model::Model, U::AbstractArray) = sum(abs2, link_generators(model, U)[1])
 
 # Discrete Fourier transform along the mesh dimensions 3:5 of `X[:, :, i, j, k]`
 # (forward, or the inverse with the 1/N normalization); the meshes are small, so a
@@ -66,8 +66,8 @@ end
 """
     coulomb_gauge(model, U = model.gauges; iterations = 1) -> U′
 
-Discrete Coulomb gauge (Algorithm B of the coarse-mesh notes). For every bond
-the Hermitian generator `A_e = −i log O_e` of the bond rotation is computed
+Discrete Coulomb gauge (Algorithm B of the coarse-mesh notes). For every link
+the Hermitian generator `A_e = −i log O_e` of the link rotation is computed
 with the principal logarithm, which requires a *resolved* input gauge (a
 warning is issued if any eigenphase exceeds 2.5 rad, e.g. for a projection
 gauge of a Z₂ insulator or a torn transport gauge). The gauge change
@@ -100,8 +100,8 @@ function coulomb_gauge(
         λ[m] += 2 * (1 - cos(2π * (m[d] - 1) / n[d]))
     end
     for it in 1:iterations
-        A, θmax = bond_generators(model, U)
-        θmax > 2.5 && @warn "coulomb_gauge: a bond rotation has an eigenphase of $(round(θmax; digits = 2)) rad; \
+        A, θmax = link_generators(model, U)
+        θmax > 2.5 && @warn "coulomb_gauge: a link rotation has an eigenphase of $(round(θmax; digits = 2)) rad; \
             the input gauge is not resolved by the mesh and the principal logarithm is not reliable"
         before = sum(abs2, A)
         # div A(k) = Σ_d [A(k, d) − A(k − ê_d, d)]

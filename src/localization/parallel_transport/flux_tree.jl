@@ -5,20 +5,20 @@
 # Notation (open-cube coordinates): the torus mesh is cut open along the three
 # seams `k_d = 1` into a box `a = (a₁, a₂, a₃)`, `1 ≤ a_d ≤ N_d`, placed so that
 # the plaquette of largest flux sits at the centre; `at(a)` is the k-point index
-# of a box vertex. A bond along `d` from `a` with `a_d < N_d` is an interior bond;
-# the bond `a_d = N_d → 1` is a seam bond. The transport tree spans the interior
-# bonds only, so every seam bond is a closing bond whose rotation is a
+# of a box vertex. A link along `d` from `a` with `a_d < N_d` is an interior link;
+# the link `a_d = N_d → 1` is a seam link. The transport tree spans the interior
+# links only, so every seam link is a closing link whose rotation is a
 # non-contractible holonomy, and the seam face `O_d : T² → U(N)` collected over
 # the transverse torus is contracted by one 2-homotopy per seam.
 
 """
 Dijkstra shortest-path tree of the open box `(n1, n2, n3)` from the vertex `root`,
-with the bond cost `1 + flux_weight * Φ_bond` where `Φ_bond` is the largest
-[`plaquette_flux`](@ref) of the plaquettes containing the bond, `bond_flux(a, d)`.
-Returns the parent vertex and the parent bond direction for every vertex
+with the link cost `1 + flux_weight * Φ_link` where `Φ_link` is the largest
+[`plaquette_flux`](@ref) of the plaquettes containing the link, `link_flux(a, d)`.
+Returns the parent vertex and the parent link direction for every vertex
 (`0` for the root), in visiting order of increasing distance.
 """
-function _flux_dijkstra(n::NTuple{3, Int}, root::CartesianIndex{3}, bond_flux, flux_weight::Real)
+function _flux_dijkstra(n::NTuple{3, Int}, root::CartesianIndex{3}, link_flux, flux_weight::Real)
     dist = fill(Inf, n)
     parent = fill(CartesianIndex(0, 0, 0), n)
     parent_dir = zeros(Int, n)
@@ -39,10 +39,10 @@ function _flux_dijkstra(n::NTuple{3, Int}, root::CartesianIndex{3}, bond_flux, f
         push!(order, best)
         for d in 1:3, s in (-1, 1)
             w = best + s * unit(d)
-            (1 <= w[d] <= n[d]) || continue          # seam bonds are excluded
+            (1 <= w[d] <= n[d]) || continue          # seam links are excluded
             done[w] && continue
-            lower = s == 1 ? best : w                 # the bond is `lower → lower + ê_d`
-            c = bestdist + 1 + flux_weight * bond_flux(lower, d)
+            lower = s == 1 ? best : w                 # the link is `lower → lower + ê_d`
+            c = bestdist + 1 + flux_weight * link_flux(lower, d)
             if c < dist[w]
                 dist[w] = c
                 parent[w] = best
@@ -59,7 +59,7 @@ Layered spanning tree of the open box: the planar dual tree of
 plaquette, with the flux map `Φbox` of that layer) and a comb along `k₃` from
 every vertex of that layer in both directions. Its fundamental cycles are
 local: the dual subtrees in the layer and the `k₃` strips between the layer
-and the closing bond. Same return values as [`_flux_dijkstra`](@ref).
+and the closing link. Same return values as [`_flux_dijkstra`](@ref).
 """
 function _box_tree_layered(n::NTuple{3, Int}, root::CartesianIndex{3}, Φbox::AbstractMatrix)
     parent = fill(CartesianIndex(0, 0, 0), n)
@@ -105,12 +105,12 @@ end
 
 """
 Contract the seam face of direction `d`: the obstruction `O_d(x)` of the seam
-bonds `a_d = N_d → 1`, a periodic map over the transverse torus `x = (a_e, a_f)`,
+links `a_d = N_d → 1`, a periodic map over the transverse torus `x = (a_e, a_f)`,
 is factored into its determinant winding and its `SU(N)` part, the latter is
 contracted by the column-interpolation 2-homotopy ([`matrix_transport`](@ref)
 with `grid`) parametrized by the coordinate along `d`, and `U` is multiplied by
 the homotopy so that the seam holonomy is spread uniformly over the `N_d`
-bonds along `d`. Returns the largest bond eigenphase left on the seam.
+links along `d`. Returns the largest link eigenphase left on the seam.
 """
 function _contract_seam!(U, model::Model{T}, at, d::Integer, t::AbstractVector{T}, log_interp::Bool) where {T <: Real}
     n = Tuple(kgrid(model))
@@ -148,7 +148,7 @@ end
 Resolution of the seam-face map of direction `d` in the gauge `U`: the largest
 eigenphase of `O_d(x)† O_d(x′)` over neighbouring points `x, x′` of the
 transverse torus. In a tree gauge this is the holonomy of the interior closing
-bonds joining the two seam bonds, and the 2-homotopy of
+links joining the two seam links, and the 2-homotopy of
 [`_contract_seam!`](@ref) is a homotopy only if it stays well below π.
 """
 function _seam_resolution(U, model::Model, at, d::Integer)
@@ -173,18 +173,18 @@ function _seam_resolution(U, model::Model, at, d::Integer)
 end
 
 """
-    bond_eigenphases(model, U; threshold = 2.0) -> (θmax, n_torn, n_bonds)
+    link_eigenphases(model, U; threshold = 2.0) -> (θmax, n_torn, n_links)
 
-Largest eigenphase of any bond rotation of the gauge `U`, the number of bonds
-whose rotation has an eigenphase above `threshold` (the *torn* bonds of the
+Largest eigenphase of any link rotation of the gauge `U`, the number of links
+whose rotation has an eigenphase above `threshold` (the *torn* links of the
 coarse-mesh notes: a rotation the mesh does not resolve), and the number of
-bonds. The eigenphases are those of the polar factors `overlap_obstruction`
-of the nearest-neighbour bonds `k → k + ê_d` of the mesh.
+links. The eigenphases are those of the polar factors `overlap_obstruction`
+of the nearest-neighbour links `k → k + ê_d` of the mesh.
 """
-function bond_eigenphases(model::Model{T}, U::AbstractArray{Complex{T}, 3}; threshold::Real = 2.0) where {T <: Real}
+function link_eigenphases(model::Model{T}, U::AbstractArray{Complex{T}, 3}; threshold::Real = 2.0) where {T <: Real}
     n = Tuple(kgrid(model))
     _, xyz_k = kpoint_mappings(kpoints(model), collect(n))
-    θmax, n_torn, n_bonds = zero(T), 0, 0
+    θmax, n_torn, n_links = zero(T), 0, 0
     for d in 1:3
         n[d] > 1 || continue
         dk = [c == d ? 1 / n[d] : 0.0 for c in 1:3]
@@ -194,10 +194,10 @@ function bond_eigenphases(model::Model{T}, U::AbstractArray{Complex{T}, 3}; thre
             θ = maximum(abs, angle.(eigvals(O)))
             θmax = max(θmax, θ)
             n_torn += θ > threshold
-            n_bonds += 1
+            n_links += 1
         end
     end
-    return θmax, n_torn, n_bonds
+    return θmax, n_torn, n_links
 end
 
 """
@@ -205,7 +205,7 @@ Flux-adapted spanning tree of the whole open cube (all three seams excluded),
 followed by the three seam-face 2-homotopies. Two trees rooted at the lower
 corner of the hottest plaquette are available (`cube_tree`):
 
-- `:dijkstra`: the shortest-path tree with bond cost `1 + flux_weight * Φ_bond`
+- `:dijkstra`: the shortest-path tree with link cost `1 + flux_weight * Φ_link`
   ([`_flux_dijkstra`](@ref)), whose paths avoid the hot plaquettes in all
   three planes. Its fundamental cycles are not local (the paths to two
   neighbouring far vertices may separate near the root), which is harmless
@@ -214,17 +214,17 @@ corner of the hottest plaquette are available (`cube_tree`):
   ([`_box_tree_layered`](@ref)); local cycles, but the `k₃` strips through
   the hot spot accumulate its flux.
 - `:auto` (default): run the whole construction for both and keep the gauge
-  with fewer torn bonds ([`bond_eigenphases`](@ref) above 2 rad; ties by the
+  with fewer torn links ([`link_eigenphases`](@ref) above 2 rad; ties by the
   largest eigenphase). Neither tree wins everywhere: on the 3D BHZ model and
-  Kane–Mele the Dijkstra tree leaves no or fewer torn bonds, on Bi₂Se₃ on 6³
+  Kane–Mele the Dijkstra tree leaves no or fewer torn links, on Bi₂Se₃ on 6³
   (a 1.9 rad plaquette at Γ) its seam maps are not resolved and the layered
-  tree is far better (16 against 230 torn bonds). The choice, the resolution
+  tree is far better (16 against 230 torn links). The choice, the resolution
   of the seam-face maps ([`_seam_resolution`](@ref)) and the largest
-  interior closing-bond eigenphase are logged.
+  interior closing-link eigenphase are logged.
 
-By the flux-dumping lemma of the notes a closing bond carries the holonomy of
+By the flux-dumping lemma of the notes a closing link carries the holonomy of
 its fundamental cycle, which is checked a posteriori and reported (`@debug`) as
-the largest interior closing-bond eigenphase. The seams `d = 1, 2, 3` are then
+the largest interior closing-link eigenphase. The seams `d = 1, 2, 3` are then
 contracted one after the other by [`_contract_seam!`](@ref); each contraction
 keeps the other seam faces periodic maps, so no corner or edge step is needed.
 """
@@ -236,8 +236,8 @@ function _transport_cube_flux!(
         for kind in (:dijkstra, :layered)
             Uk = copy(U)
             _transport_cube_flux!(Uk, model, xyz_k, t, log_interp, flux_weight; cube_tree = kind)
-            θmax, n_torn, n_bonds = bond_eigenphases(model, Uk)
-            @debug "flux-adapted 3D tree: $kind tree leaves $n_torn of $n_bonds bonds above 2 rad (largest $(round(θmax; digits = 3)) rad)"
+            θmax, n_torn, n_links = link_eigenphases(model, Uk)
+            @debug "flux-adapted 3D tree: $kind tree leaves $n_torn of $n_links links above 2 rad (largest $(round(θmax; digits = 3)) rad)"
             if (n_torn, θmax) < bestkey
                 best, bestkey = (kind, Uk), (n_torn, θmax)
             end
@@ -258,8 +258,8 @@ function _transport_cube_flux!(
     shift = ih - centre
     mesh(a) = CartesianIndex(ntuple(d -> mod1(a[d] + shift[d], n[d]), 3))
     at(a) = xyz_k[mesh(a)]
-    # largest flux of the (up to four) plaquettes containing the interior bond `a → a + ê_d`
-    function bond_flux(a, d)
+    # largest flux of the (up to four) plaquettes containing the interior link `a → a + ê_d`
+    function link_flux(a, d)
         m = mesh(a)
         φ = 0.0
         for e in 1:3
@@ -277,7 +277,7 @@ function _transport_cube_flux!(
         Φbox = [Φ[mesh(CartesianIndex(a, b, centre[3])), 3] for a in 1:(n[1] - 1), b in 1:(n[2] - 1)]
         order, parent, parent_dir = _box_tree_layered(n, centre, Φbox)
     elseif cube_tree === :dijkstra || cube_tree === :layered
-        order, parent, parent_dir = _flux_dijkstra(n, centre, bond_flux, flux_weight)
+        order, parent, parent_dir = _flux_dijkstra(n, centre, link_flux, flux_weight)
     else
         throw(ArgumentError("cube_tree must be :auto, :dijkstra or :layered, got $cube_tree"))
     end
@@ -291,7 +291,7 @@ function _transport_cube_flux!(
     r = maximum(_seam_resolution(U, model, at, d) for d in 1:3 if n[d] > 1)
     @debug "flux-adapted 3D tree ($cube_tree): seam-face maps resolved to $(round(r; digits = 3)) rad"
 
-    # 3. a posteriori check: eigenphases of the interior closing bonds
+    # 3. a posteriori check: eigenphases of the interior closing links
     θ_close, n_close = 0.0, 0
     for a in CartesianIndices(n), d in 1:3
         a[d] < n[d] || continue
@@ -303,7 +303,7 @@ function _transport_cube_flux!(
         θ_close = max(θ_close, maximum(abs, angle.(eigvals(O))))
         n_close += 1
     end
-    @debug "flux-adapted 3D tree ($cube_tree): $n_close interior closing bonds, largest eigenphase $(round(θ_close; digits = 3)) rad"
+    @debug "flux-adapted 3D tree ($cube_tree): $n_close interior closing links, largest eigenphase $(round(θ_close; digits = 3)) rad"
 
     # 4. the three seam faces, one 2-homotopy each
     for d in 1:3

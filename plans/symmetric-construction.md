@@ -56,7 +56,7 @@ space" (`sec:Rspace_hermiticity`). Implemented on branch `ibz`:
    conjugation. The class-level coefficients (output-sized) are still formed;
    irreducible storage still compresses after construction.
 4. `HamiltonianPosition` is done in `IBZConstruction`: `U† E M U` at the IBZ
-   pairs reconstructs like M̃; it is centered by `H τ` and restored from the
+   links reconstructs like M̃; it is centered by `H τ` and restored from the
    symmetrized Hamiltonian, as the closure does. `PositionHamiltonianPosition`
    and spin wait for IBZ exports in pw2wannier90.
 5. Timings (single-thread BLAS, 2026-10-10): construction with the Berry

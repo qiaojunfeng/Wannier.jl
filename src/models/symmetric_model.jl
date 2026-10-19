@@ -430,10 +430,10 @@ function SymmetricModel(sm::SymmetricModel, operations::AbstractVector{<:Integer
     # The two members of a Hermiticity 2-cycle of the subgroup are sliced from
     # two different group reconstructions and agree only to the symmetry noise
     # of the data; the factorized kernels derive one from the other
-    # (`_derived_pairs`), so make the pair exactly consistent: the derived
-    # member is the adjoint of its partner's reconstruction on the reverse pair.
+    # (`_derived_links`), so make the pair exactly consistent: the derived
+    # member is the adjoint of its partner's reconstruction on the reverse link.
     Mf = reconstruct_overlaps(M, sc_H)
-    derived = _derived_pairs(sc_H)
+    derived = _derived_links(sc_H)
     (; ikpb_fbz, minus_b) = sc_H.neighbor_stars
     for jki in axes(M, 4), ibf in axes(M, 3)
         derived[ibf, jki] || continue

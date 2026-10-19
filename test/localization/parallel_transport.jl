@@ -145,7 +145,7 @@ end
 @testitem "parallel_transport: flux-adapted tree removes tears of the comb" setup = [BHZ3D] begin
     using Wannier.AnalyticModels
     using LinearAlgebra, Logging
-    # bonds whose rotation has an eigenphase above 2 rad
+    # links whose rotation has an eigenphase above 2 rad
     function torn(model, U)
         n = Wannier.kgrid(model); _, xyz_k = Wannier.kpoint_mappings(Wannier.kpoints(model), n)
         c = 0
@@ -165,7 +165,7 @@ end
     U_comb = quiet(() -> localize(ti, ParallelTransport(; use_U = true)))
     U_tree = quiet(() -> localize(ti, ParallelTransport(; use_U = true, tree = :flux_adapted)))
     @test Wannier.isunitary(U_tree)
-    @test torn(ti, U_tree) < torn(ti, U_comb) / 2        # 10 against 36 bonds of 1536
+    @test torn(ti, U_tree) < torn(ti, U_comb) / 2        # 10 against 36 links of 1536
     ml(U) = spread(ti, localize(Wannier.Model(ti; gauges = U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0, show_every = 0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
     @test ml(U_tree) < 0.44                               # the TR-broken minimum, as from the comb
     # the tree reduces to a 2D construction on a single-plane mesh and stays unitary
@@ -218,7 +218,7 @@ end
 @testitem "parallel_transport: 3D flux-adapted tree with three seam 2-homotopies" setup = [BHZ3D] begin
     using Wannier.AnalyticModels
     using LinearAlgebra, Logging
-    torn(model, U) = Wannier.bond_eigenphases(model, U)[2]
+    torn(model, U) = Wannier.link_eigenphases(model, U)[2]
     quiet(f) = with_logger(NullLogger()) do
         redirect_stdout(f, devnull)
     end
@@ -227,7 +227,7 @@ end
     U_layered = quiet(() -> localize(ti, ParallelTransport(; use_U = true, tree = :flux_adapted)))
     U_3d = quiet(() -> localize(ti, ParallelTransport(; use_U = true, tree = :flux_adapted_3d)))
     @test Wannier.isunitary(U_3d)
-    @test torn(ti, U_3d) <= torn(ti, U_layered)       # 0 against 10 bonds of 1536
+    @test torn(ti, U_3d) <= torn(ti, U_layered)       # 0 against 10 links of 1536
     @test ml(ti, U_3d) < 0.44                          # the TR-broken minimum
     # the cube tree is a different gauge from the layered one, not a relabelling
     @test !(U_3d ≈ U_layered)
@@ -259,7 +259,7 @@ end
     si1 = Wannier.truncate(si, 1:1, 1:1)
     n = Tuple(Wannier.kgrid(si1))
     function divergence(model, U)
-        A, _ = Wannier.bond_generators(model, U)
+        A, _ = Wannier.link_generators(model, U)
         D = zeros(ComplexF64, size(A, 1), size(A, 2), n...)
         for d in 1:3, idx in CartesianIndices(n)
             jdx = CartesianIndex(ntuple(c -> c == d ? mod1(idx[d] - 1, n[d]) : idx[c], 3))
@@ -285,7 +285,7 @@ end
     # several bands: Σ‖A‖² still decreases monotonically over the iterations
     norms = [Wannier.connection_norm(si, quiet(() -> coulomb_gauge(si, U; iterations = it))) for it in 0:2]
     @test issorted(norms; rev = true) && norms[1] > norms[end]
-    # (b) 3D BHZ 8^3 from the tree gauge: Σ‖A‖² and Ω decrease, no bond is left above 2 rad,
+    # (b) 3D BHZ 8^3 from the tree gauge: Σ‖A‖² and Ω decrease, no link is left above 2 rad,
     #     and the localization reaches the same TR-broken minimum
     ti = bhz3d(; m = -2.0)
     Ut = quiet(() -> localize(ti, ParallelTransport(; use_U = true, tree = :flux_adapted_3d)))
@@ -293,7 +293,7 @@ end
     @test all(Wannier.isunitary, Uc)
     @test issorted([Wannier.connection_norm(ti, U) for U in Uc]; rev = true)
     @test issorted([spread(ti, U).Ω for U in Uc]; rev = true)
-    @test Wannier.bond_eigenphases(ti, Uc[end])[2] == 0
+    @test Wannier.link_eigenphases(ti, Uc[end])[2] == 0
     ml(U) = spread(ti, localize(Wannier.Model(ti; gauges = U); max_iter = 300, g_tol = 1.0e-6, f_tol = 0.0, show_every = 0)).Ω   # BHZ descents converge slowly; 300 iterations reach the basin
     @test ml(Uc[2]) < 0.44
     # an unresolved input (the torn comb gauge) is reported

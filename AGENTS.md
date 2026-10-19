@@ -82,14 +82,15 @@ package's only solver hierarchy.
 - `sb`  — `SchurBasis`
 - `ibz` / `fbz` — irreducible / full Brillouin zone
 - `kpb` — k+b neighbor bookkeeping (w90 convention)
-- pair / neighbor / Hermiticity pair — the three words for the stencil's
-  objects, in the code, the docs and the paper alike. A **pair** `(k, b)` is
-  a kpoint with one b-vector, the directed object an overlap `M^{(k,b)}`
-  indexes (a *mesh pair* on the full mesh, an *IBZ pair* `(ki, bi)` at an
-  irreducible kpoint); `k + b` is its **neighbor**; the two oppositely
-  directed pairs `(k, b)` and `(k+b, −b)`, whose overlaps are adjoints, form
-  a **Hermiticity pair**. Never "link", "edge" or "bond" for any of these:
-  a bond is a real-space bond between atoms
+- link / neighbor / Hermiticity pair — the three terms for the stencil's
+  objects, in the code, the docs and the papers alike. A **link** `(k, b)` is
+  a kpoint with one b-vector, the directed step from `k` to its **neighbor**
+  `k + b` and the object an overlap `M^{(k,b)}` indexes (a *mesh link* on the
+  full mesh, an *IBZ link* `(ki, bi)` at an irreducible kpoint); a link
+  `(k, b)` and its reverse `(k+b, −b)`, whose overlaps are adjoints, form a
+  **Hermiticity pair**. Never "pair", "edge" or "bond" for a link: a bond is
+  a real-space bond between atoms, and "pair" is kept for Kramers pairs,
+  neighbor-pair matrices (`uHu`), ±R pairs and Hermiticity pairs
 - `kstencil` / `kneighbors` — a `KSpaceStencil` (b-vectors and weights, no
   kpoint index) and a `KpointNeighbors` (that stencil applied to a kpoint
   list, with its `kpb` tables). The `k` prefix marks k-space objects, as in
@@ -100,7 +101,7 @@ package's only solver hierarchy.
   adjoint or transpose
 - `Lmat`, `Rmat` — the star expansion matrices of the SM: the expansion
   matrix 𝓛 of Eq. (C2), `U(kf) = 𝒦_f[U(ki) 𝓛(kf)]`, and the composite
-  expansion matrix 𝓡 of Eq. (Rdef) for the neighbor pair
+  expansion matrix 𝓡 of Eq. (Rdef) for the link
 - `trev` — time-reversal (antiunitary) flag; `trev_x` is the conjugation
   flag of table `x`, i.e. `𝒦_x[A] = conj(A)` when it is set
 - `wf` — Wannier function (`n_wann`, `mrwf`, `write_realspace_wf`)

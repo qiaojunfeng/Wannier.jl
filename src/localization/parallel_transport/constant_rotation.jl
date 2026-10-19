@@ -1,8 +1,8 @@
 # Constant (k-independent) rotation of a smooth gauge by approximate joint
-# diagonalization of the averaged bond generators: the Foster–Boys rotation.
+# diagonalization of the averaged link generators: the Foster–Boys rotation.
 #
 # A transport gauge is smooth in k but arbitrarily mixed: every functional built
-# from the bond rotations O_e alone (Σ‖log O_e‖², the alignment functional) is
+# from the link rotations O_e alone (Σ‖log O_e‖², the alignment functional) is
 # invariant under U(k) → U(k) G with a constant unitary G, while the spread is
 # not. The k-averages Ā_b = (1/N_k) Σ_k (−i log O(k, b)) are the discrete position
 # operators in the Wannier basis; the G that makes them jointly as diagonal as
@@ -61,14 +61,14 @@ end
     foster_boys_rotation(model, U = model.gauges; sweeps=20) -> G
 
 Constant unitary `G` (`n_wann × n_wann`) that best diagonalizes, jointly, the
-k-averaged bond generators `Ā_b = (1/N_k) Σ_k (−i log O(k, b))` of the gauge
+k-averaged link generators `Ā_b = (1/N_k) Σ_k (−i log O(k, b))` of the gauge
 `U`, with `O(k, b)` the polar factor of `U(k)' M(k, b) U(k + b)`. For a smooth
 gauge these averages are the position operators in the Wannier basis, so
 `U(k) * G` is the constant rotation that minimizes the spread to leading
 order: the Foster–Boys rotation, the closed-form counterpart of the
 iterative `WLayout` minimization. Apply it after a transport gauge (which is
 smooth but arbitrarily mixed) and before a maximal localization. Requires a
-resolved gauge (no bond eigenphase near π; the principal logarithm is used).
+resolved gauge (no link eigenphase near π; the principal logarithm is used).
 """
 function foster_boys_rotation(model::Model{T}, U::AbstractArray{Complex{T}, 3} = model.gauges; sweeps::Integer = 20) where {T <: Real}
     kneighbors = model.kneighbors

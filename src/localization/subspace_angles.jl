@@ -1,5 +1,5 @@
 # Principal angles between the Wannier subspaces at a kpoint and its neighbor,
-# for every mesh pair (k, b): the gauge-invariant resolution test of a mesh
+# for every mesh link (k, b): the gauge-invariant resolution test of a mesh
 # (SI of the IBZ paper, Remark "Local feasibility and global Wannier
 # representability", case (ii) of the vanishing-overlap discussion). The
 # singular values of M̃(k,b) = U(k)† M(k,b) U(k+b) are the cosines of these
@@ -13,7 +13,7 @@ export PrincipalAngles, subspace_angles
     $(TYPEDEF)
 
 The principal angles between the Wannier subspaces at the kpoint and the
-neighbor of every pair ``(\\mathbf{k}, \\mathbf{b})`` of the
+neighbor of every link ``(\\mathbf{k}, \\mathbf{b})`` of the
 finite-difference stencil, the result of [`subspace_angles`](@ref). With
 ``\\sigma_i`` the singular values of ``\\widetilde{M}^{(\\mathbf{k},\\mathbf{b})} = U(\\mathbf{k})^\\dagger
 M^{(\\mathbf{k},\\mathbf{b})} U(\\mathbf{k}+\\mathbf{b})``,
@@ -35,7 +35,7 @@ end
     subspace_angles(model::SymmetricModel)
 
 The principal angles between the Wannier subspaces at the kpoint and the
-neighbor of every mesh pair, see [`PrincipalAngles`](@ref).
+neighbor of every mesh link, see [`PrincipalAngles`](@ref).
 
 For an isolated group (`n_bands == n_wannier`) the angles are those between
 the occupied subspaces at ``\\mathbf{k}`` and ``\\mathbf{k}+\\mathbf{b}``:
@@ -45,7 +45,7 @@ selects, bounded below by those of the window.
 
 The angles are a resolution test of the mesh that needs no optimization and
 no threshold: once the mesh resolves the subspace, the largest angle of every
-pair shrinks in proportion to the mesh spacing, and a pair whose angle does
+link shrinks in proportion to the mesh spacing, and a link whose angle does
 not, or approaches ``\\pi/2``, is unresolved; there every gauge has small
 diagonal overlaps and a localization can stop on a vanishing one whatever
 its initial gauge. The gauge-invariant spread is ``\\Omega_I = N_k^{-1}
@@ -82,11 +82,11 @@ subspace_angles(model::Model, U::AbstractArray{<:Complex, 3} = model.gauges) =
 subspace_angles(model::SymmetricModel) = subspace_angles(Model(model))
 
 """
-    pair_maximum(angles::PrincipalAngles) -> Matrix
+    link_maximum(angles::PrincipalAngles) -> Matrix
 
-The largest principal angle of every pair, `n_bvectors × n_kpoints`.
+The largest principal angle of every link, `n_bvectors × n_kpoints`.
 """
-pair_maximum(angles::PrincipalAngles) = dropdims(maximum(angles.θ; dims = 1); dims = 1)
+link_maximum(angles::PrincipalAngles) = dropdims(maximum(angles.θ; dims = 1); dims = 1)
 
 """
     Base.maximum(angles::PrincipalAngles)
@@ -96,11 +96,11 @@ The largest principal angle of the whole mesh.
 Base.maximum(angles::PrincipalAngles) = maximum(angles.θ)
 
 function Base.show(io::IO, ::MIME"text/plain", angles::PrincipalAngles)
-    θmax = pair_maximum(angles)
+    θmax = link_maximum(angles)
     ib, ik = Tuple(argmax(θmax))
     println(io, "PrincipalAngles of $(size(angles.θ, 1)) Wannier subspaces on $(size(angles.θ, 3)) kpoints, $(size(angles.θ, 2)) b-vectors")
     @printf(io, "  largest angle: %.4f rad (%.1f°) at kpoint %d, b-vector %d\n", θmax[ib, ik], rad2deg(θmax[ib, ik]), ik, ib)
     sorted = sort(vec(θmax))
-    @printf(io, "  median of the per-pair largest angle: %.4f rad\n", sorted[(length(sorted) + 1) ÷ 2])
+    @printf(io, "  median of the per-link largest angle: %.4f rad\n", sorted[(length(sorted) + 1) ÷ 2])
     return nothing
 end

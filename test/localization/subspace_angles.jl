@@ -15,7 +15,7 @@
     nbv, nk = n_bvectors(kn), length(kpts)
     # three fixed Bloch states (M = 1); the gauge selects two of them, one of
     # which rotates in the (1, 3) plane by α = 2π k_x: the angle between the
-    # subspaces of a pair with b along x is 2π/N, zero for b along y or z
+    # subspaces of a link with b along x is 2π/N, zero for b along y or z
     M = zeros(ComplexF64, 3, 3, nbv, nk)
     for ik in 1:nk, ib in 1:nbv
         M[:, :, ib, ik] .= I(3)
@@ -32,7 +32,7 @@
     @test all(angles.θ[2, xpair, :] .≈ h)
     @test all(abs.(angles.θ[2, .!xpair, :]) .< 1.0e-12)
     @test maximum(angles) ≈ h
-    @test size(Wannier.pair_maximum(angles)) == (nbv, nk)
+    @test size(Wannier.link_maximum(angles)) == (nbv, nk)
     # Ω_I is the stencil-weighted mean of Σ_i sin²θ_i
     wb = kn.kstencil.bweights
     ΩI = sum(wb[ib] * sum(abs2, sin.(angles.θ[:, ib, ik])) for ik in 1:nk, ib in 1:nbv) / nk

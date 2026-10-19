@@ -281,17 +281,17 @@ values ``\sigma_i = \cos\theta_i`` of the overlap ``M^{(\mathbf
 k,\mathbf b)}`` do not depend on the gauge: ``\theta_i`` are the principal
 angles between the occupied subspaces at ``\mathbf k`` and at its neighbor
 ``\mathbf k+\mathbf b``. [`subspace_angles`](@ref) returns them for every
-pair ``(\mathbf k,\mathbf b)`` of the stencil; they are the same for the
+link ``(\mathbf k,\mathbf b)`` of the stencil; they are the same for the
 three targets, which share the bands.
 
 Once a mesh resolves the subspace, the largest angle shrinks in proportion
-to the mesh spacing; a pair whose angle approaches ``\pi/2`` is
+to the mesh spacing; a link whose angle approaches ``\pi/2`` is
 unresolved. In silicon the largest angle ``\theta_{\max}`` stays below
 ``\pi/3`` on every mesh, with ``\sigma_{\min} \ge 0.66`` already on
 ``4^3``. It shrinks more slowly than the spacing, ``N\theta_{\max}`` grows
 from 3.4 to 5.9 between ``4^3`` and ``10^3``, because the occupied subspace
 turns within a momentum range narrower than the coarse spacings, but no
-pair is unresolved.
+link is unresolved.
 =#
 angles_reference = read_table(joinpath(reference_dir, "subspace_angles.csv"))
 @printf("%-5s %8s %8s %8s   %s\n", "mesh", "θ_max", "N θ_max", "σ_min", "reference N θ_max, σ_min")
@@ -306,14 +306,14 @@ end
 #=
 The `16d` stall is therefore not that of an unresolved mesh. Its symmetric
 projection start, the initial gauge of the localization, already has a
-near-vanishing diagonal overlap on a pair whose subspaces are well aligned:
+near-vanishing diagonal overlap on a link whose subspaces are well aligned:
 on ``5^3`` the smallest ``|\widetilde M_{nn}|`` is ``1.2\times10^{-2}``, on
-a pair near L with ``\sigma_{\min} = 0.83``, against 0.79 for the `16c`
+a link near L with ``\sigma_{\min} = 0.83``, against 0.79 for the `16c`
 start on the same mesh, and the finer odd meshes are smaller still. The
 stall is that of the target, as the rejection at L on the even meshes
 proves.
 =#
-## the smallest diagonal overlap |M̃_nn| of the gauge of `model`, and the pair (k, b) where it occurs
+## the smallest diagonal overlap |M̃_nn| of the gauge of `model`, and the link (k, b) where it occurs
 function smallest_diagonal_overlap(model)
     U, kpb_k = model.gauges, model.kneighbors.kpb_k
     smallest, ib_min, ik_min = Inf, 0, 0

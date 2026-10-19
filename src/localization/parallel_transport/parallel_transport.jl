@@ -69,15 +69,15 @@ det_winding_phase(logD_i::Real, t::Real, n_col::Integer) = exp(im * logD_i * t /
 
 Non-Abelian Berry flux through every plaquette of the k-mesh, as the largest
 absolute eigenphase of the plaquette Wilson loop `O₁₂ O₂₃ O₃₄ O₄₁`, where the
-`O` are the polar factors of the bond overlaps `U(k)† M(k, b) U(k + b)` around
+`O` are the polar factors of the link overlaps `U(k)† M(k, b) U(k + b)` around
 the four corners. The eigenphases are gauge invariant, so `U` only needs to
 be unitary; `model.gauges` is used by default. The result is indexed
 `[i, j, k, plane]` by the plaquette's lower corner and the plane `1:3`
 (`k₂k₃`, `k₃k₁`, `k₁k₂`); a plane with a single mesh point along one of its
 directions is left at zero.
 
-Parallel transport puts the whole flux of a strip onto the bond that closes
-it (the along-line bonds are made exactly trivial), so a plaquette flux
+Parallel transport puts the whole flux of a strip onto the link that closes
+it (the along-line links are made exactly trivial), so a plaquette flux
 approaching π means the mesh cannot resolve the transported gauge: the
 frames of neighbouring lines differ by a rotation the discrete contractions
 cannot interpret. [`parallel_transport`](@ref) warns above 1 rad (Kane–Mele
@@ -168,7 +168,7 @@ Spanning tree of the open `n_a × n_b` rectangle whose faces are the interior
 plaquettes `Φbox[a, b]` (`(n_a - 1) × (n_b - 1)`, indexed by the lower corner)
 plus the outer face, as the planar complement of the dual spanning tree grown
 from the plaquette `root` by Prim's rule "attach the adjacent face of largest
-flux" (the outer face last). Returns the primal tree bonds `(:h, a, b)` joining
+flux" (the outer face last). Returns the primal tree links `(:h, a, b)` joining
 `(a, b)–(a+1, b)` and `(:v, a, b)` joining `(a, b)–(a, b+1)`.
 """
 function _face_dual_tree(Φbox::AbstractMatrix, root::NTuple{2, Int})
@@ -177,21 +177,21 @@ function _face_dual_tree(Φbox::AbstractMatrix, root::NTuple{2, Int})
     face(a, b) = (1 <= a <= nfa && 1 <= b <= nfb) ? a + (b - 1) * nfa : nfa * nfb + 1
     outer = nfa * nfb + 1
     flux(f) = f == outer ? -Inf : Φbox[(f - 1) % nfa + 1, (f - 1) ÷ nfa + 1]
-    # interior bonds: (:h, a, b) separates faces (a, b-1) | (a, b); (:v, a, b) separates (a-1, b) | (a, b)
-    bonds = Tuple{Symbol, Int, Int, Int, Int}[]
+    # interior links: (:h, a, b) separates faces (a, b-1) | (a, b); (:v, a, b) separates (a-1, b) | (a, b)
+    links = Tuple{Symbol, Int, Int, Int, Int}[]
     for a in 1:(n_a - 1), b in 1:n_b
-        push!(bonds, (:h, a, b, face(a, b - 1), face(a, b)))
+        push!(links, (:h, a, b, face(a, b - 1), face(a, b)))
     end
     for a in 1:n_a, b in 1:(n_b - 1)
-        push!(bonds, (:v, a, b, face(a - 1, b), face(a, b)))
+        push!(links, (:v, a, b, face(a - 1, b), face(a, b)))
     end
     intree = falses(outer)
     intree[face(root...)] = true
-    dual = falses(length(bonds))
+    dual = falses(length(links))
     for _ in 1:(outer - 1)
         best, bestflux = 0, -Inf
-        for (ib, bond) in enumerate(bonds)
-            f1, f2 = bond[4], bond[5]
+        for (ib, link) in enumerate(links)
+            f1, f2 = link[4], link[5]
             xor(intree[f1], intree[f2]) || continue
             f = intree[f1] ? f2 : f1
             if flux(f) > bestflux || best == 0
@@ -199,9 +199,9 @@ function _face_dual_tree(Φbox::AbstractMatrix, root::NTuple{2, Int})
             end
         end
         dual[best] = true
-        intree[bonds[best][4]] = intree[bonds[best][5]] = true
+        intree[links[best][4]] = intree[links[best][5]] = true
     end
-    return [(kind, a, b) for (ib, (kind, a, b, _, _)) in enumerate(bonds) if !dual[ib]]
+    return [(kind, a, b) for (ib, (kind, a, b, _, _)) in enumerate(links) if !dual[ib]]
 end
 
 """
@@ -210,14 +210,14 @@ coarse-mesh notes). The torus face is cut open into a rectangle whose seams
 are placed so that the plaquette of largest [`plaquette_flux`](@ref) sits at
 the centre. On the planar rectangle every spanning tree of the vertices has
 a complementary spanning tree of the faces (interior plaquettes plus the
-outer face), and a closing bond carries exactly the flux of the dual subtree
+outer face), and a closing link carries exactly the flux of the dual subtree
 hanging from it. The dual tree is grown from the hottest plaquette by Prim's
 rule "attach the adjacent face of largest flux", so hot plaquettes end up
 near the dual root and every subtree is cold; the primal tree is its
 complement, and the gauge is transported along it from the hot corner. The
 seams then carry the non-contractible holonomies and are treated exactly as
 in the comb: corner pullbacks and the 1-homotopy of the `k2` seam loop,
-which is resolved because neighbouring seam bonds differ only by the flux
+which is resolved because neighbouring seam links differ only by the flux
 of the plaquette between them.
 """
 function _transport_face_flux!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bool) where {T <: Real}
@@ -240,10 +240,10 @@ function _transport_face_flux!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
     # 2.–3. dual spanning tree of the faces, primal tree = complement, breadth-first
     #       transport from the hot corner
     Φbox = [Φ[mi(a), mj(b)] for a in 1:(n_kx - 1), b in 1:(n_ky - 1)]
-    tree_bonds = _face_dual_tree(Φbox, (ah, bh))
+    tree_links = _face_dual_tree(Φbox, (ah, bh))
     neighbours = [Tuple{Int, Int, Vector{Float64}}[] for _ in 1:n_kx, _ in 1:n_ky]
     dkx, dky = [1 / n_kx, 0.0, 0.0], [0.0, 1 / n_ky, 0.0]
-    for (kind, a, b) in tree_bonds
+    for (kind, a, b) in tree_links
         if kind === :h
             push!(neighbours[a, b], (a + 1, b, dkx)); push!(neighbours[a + 1, b], (a, b, -dkx))
         else
@@ -323,24 +323,24 @@ not a smooth one, and is meant as the start of a maximal localization.
 # Keyword arguments
 - `use_U`: seed the transport with `model.gauges` instead of the identity
 - `tree`: `:comb` transports along straight lines (GLS2019); every
-  transverse bond then carries the Berry flux of a whole strip, which is
+  transverse link then carries the Berry flux of a whole strip, which is
   aliased when it exceeds π (see [`plaquette_flux`](@ref)). `:flux_adapted`
   transports the `k3 = 0` face along a spanning tree whose fundamental cycles
-  enclose little flux, built from the plaquette-flux map, so the bond
+  enclose little flux, built from the plaquette-flux map, so the link
   rotations are set by the local curvature; the non-contractible holonomies
   are spread by the same homotopies as for the comb. `:flux_adapted_3d` does
   the same on the whole cube (the layered `:flux_adapted` still transports
-  the third direction as a comb): a Dijkstra shortest-path tree with bond cost
+  the third direction as a comb): a Dijkstra shortest-path tree with link cost
   `1 + flux_weight · Φ` avoids the hot plaquettes in all three planes, and
   the seam faces `k_d = 1`, `d = 1, 2, 3`, are contracted one after another by
   the torus 2-homotopy with the coordinate along `d` as parameter. On the
-  3D BHZ model this leaves no torn bond where the layered tree leaves 10 of
+  3D BHZ model this leaves no torn link where the layered tree leaves 10 of
   1536 (8³) and the comb 36; see the coarse-mesh notes.
-- `flux_weight`: the weight α of the bond cost `1 + α·Φ_bond` of
-  `:flux_adapted_3d`, where `Φ_bond` is the largest [`plaquette_flux`](@ref)
-  of the plaquettes containing the bond. `α = 0` is a breadth-first tree
-  from the hot corner; `α ≈ 3` makes a bond next to a plaquette of 1 rad as
-  expensive as four cold bonds, which is enough to route the tree around the
+- `flux_weight`: the weight α of the link cost `1 + α·Φ_link` of
+  `:flux_adapted_3d`, where `Φ_link` is the largest [`plaquette_flux`](@ref)
+  of the plaquettes containing the link. `α = 0` is a breadth-first tree
+  from the hot corner; `α ≈ 3` makes a link next to a plaquette of 1 rad as
+  expensive as four cold links, which is enough to route the tree around the
   hot region without lengthening every path.
 - `log_interp`: contract the edge and face obstructions by a pointwise
   matrix logarithm instead of the homotopies. It is not a homotopy when an
