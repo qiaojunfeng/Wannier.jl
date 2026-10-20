@@ -151,10 +151,47 @@ function _omega_stengel_spaldin_fg!(
     return Ω, z
 end
 
-"""The centers ``\\mathbf{r}_n = -\\sum_{\\mathbf{b}} w_{\\mathbf{b}} \\mathbf{b}\\, \\mathrm{Im} \\ln z_{n\\mathbf{b}}``."""
+"""
+    _unwrapped_phases(bvecs, z) -> θ
+
+The phases `θ[n, ib]` of `z[n, ib]`, each b-vector that is an integer
+multiple ``m \\geq 2`` of a shorter one of the stencil (the multiples of a
+higher-order stencil) on the branch that continues ``m`` times the phase of
+the shortest parallel one: ``θ_{m\\mathbf{b}} = m θ_{\\mathbf{b}} +
+\\mathrm{wrap}(\\arg z_{m\\mathbf{b}} - m θ_{\\mathbf{b}})``. The principal
+branch of ``\\arg z_{m\\mathbf{b}} ≈ -m \\mathbf{b}\\cdot\\mathbf{r}_n`` wraps
+already where ``|\\mathbf{b}\\cdot\\mathbf{r}_n| > π/m``, which would make the
+centers of a Wannier function a few Å from the origin wrong. Other b-vectors
+keep the principal branch.
+"""
+function _unwrapped_phases(bvecs::AbstractVector{<:Vec3}, z::AbstractMatrix)
+    base, multiple = collect(eachindex(bvecs)), ones(Int, length(bvecs))
+    # the largest multiple finds the shortest parallel b-vector
+    for (ib, b) in enumerate(bvecs), (jb, b1) in enumerate(bvecs)
+        m = round(Int, norm(b) / norm(b1))
+        if m > multiple[ib] && isapprox(b, m * b1; atol = default_w90_kmesh_tol())
+            base[ib], multiple[ib] = jb, m
+        end
+    end
+    θ = angle.(z)
+    for ib in eachindex(bvecs)
+        m = multiple[ib]
+        m == 1 && continue
+        θ1 = view(θ, :, base[ib])
+        θ[:, ib] .= m .* θ1 .+ rem2pi.(angle.(view(z, :, ib)) .- m .* θ1, RoundNearest)
+    end
+    return θ
+end
+
+"""
+The centers ``\\mathbf{r}_n = -\\sum_{\\mathbf{b}} w_{\\mathbf{b}} \\mathbf{b}\\,
+\\mathrm{Im} \\ln z_{n\\mathbf{b}}``, with the phases of multiples unwrapped
+([`_unwrapped_phases`](@ref)).
+"""
 function _zone_average_centers(kneighbors::KpointNeighbors{T}, z::AbstractMatrix) where {T}
     bvecs, wb = kneighbors.kstencil.bvectors, kneighbors.kstencil.bweights
-    return [-sum(wb[ib] * bvecs[ib] * imaglog(z[n, ib]) for ib in axes(z, 2)) for n in axes(z, 1)]
+    θ = _unwrapped_phases(bvecs, z)
+    return [-sum(wb[ib] * bvecs[ib] * θ[n, ib] for ib in axes(z, 2)) for n in axes(z, 1)]
 end
 
 function evaluate(model::Model, ::StengelSpaldin, U::AbstractArray{<:Complex, 3})

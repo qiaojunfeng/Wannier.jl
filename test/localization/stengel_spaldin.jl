@@ -121,3 +121,23 @@ end
     @test result.converged && result.termination_reason != :vanishing_overlap
     @test result.objective_value ≈ evaluate(model, StengelSpaldin(), localize(model, StengelSpaldin())).Ω rtol = 1.0e-6
 end
+
+# On a stencil with the multiples b and 2b (weights 4/3 and -1/12 of the
+# first-order ones) the phase of z(2b) wraps already where |b·r| > π/2: the
+# centers unwrap it against 2 arg z(b), so a center a few Å from the origin
+# is recovered exactly.
+@testitem "Stengel-Spaldin centers on a stencil with multiples" begin
+    using LinearAlgebra
+    using Wannier.Datasets
+    model = read_w90(dataset"Si2_valence/Si2_valence")
+    ks = model.kneighbors.kstencil
+    bvecs = [ks.bvectors; 2 .* ks.bvectors]
+    stencil = Wannier.KSpaceStencil(ks.recip_lattice, ks.kgrid, bvecs, [4 / 3 .* ks.bweights; -1 / 12 .* ks.bweights])
+    kn = KpointNeighbors(stencil, kpoints(model))
+    r = [Wannier.Vec3(5.0, -4.0, 3.0), Wannier.Vec3(0.3, 0.2, -0.1)]
+    @test maximum(abs(dot(b, r[1])) for b in bvecs) > π
+    z = [0.9 * cis(-dot(b, rn)) for rn in r, b in bvecs]
+    @test Wannier._zone_average_centers(kn, z) ≈ r
+    # a first-order stencil keeps the principal branch
+    @test Wannier._unwrapped_phases(ks.bvectors, z[:, 1:length(ks.bvectors)]) == angle.(z[:, 1:length(ks.bvectors)])
+end
