@@ -397,7 +397,13 @@ function _ibz_operator_values(::Symbol, ::HamiltonianPosition, sm, U_ibz, ws, Ht
 end
 _ibz_operator_values(name::Symbol, operator, sm, U_ibz, ws, Ht, centers) = _ibz_operator_values(name, operator, sm, U_ibz, ws)
 
-function _ibz_operator_values(::Symbol, connection::BerryConnection, sm, U_ibz, ws)
+function _ibz_operator_values(name::Symbol, connection::BerryConnection, sm, U_ibz, ws)
+    connection.translation_invariant && throw(
+        ArgumentError(
+            "operator :$name: the translation-invariant Berry connection needs \
+            `construction = FBZConstruction()`"
+        ),
+    )
     fill_values! = (values, ikfs) -> _fill_berry_connection!(values, ws.Mt, sm.constraint, connection, ikfs)
     return (; fill_values!, law = PolarVector(time_reversal = Even()), n_comps = 3, center_shift = true)
 end

@@ -95,6 +95,17 @@ end
 _transform_operator_input(operator::BlochOperator, model::Model) =
     _transform_bloch_operator(operator, model.gauges)
 
+"""
+    _finalize_wannier_coefficients(operator, coefficients, vectors, model)
+
+The Wannier operator of `operator` from its `coefficients` on the selected
+R-vectors `vectors` (integer fractional coordinates): the coefficients
+themselves, unless a recipe needs a phase of the selected R-vectors, as the
+translation-invariant [`BerryConnection`](@ref) does.
+"""
+_finalize_wannier_coefficients(operator, coefficients::AbstractArray, vectors::AbstractVector, model::Model) =
+    coefficients
+
 function _quotient_fourier_phase(
         kpoints::AbstractVector,
         vectors::AbstractVector,
@@ -218,14 +229,16 @@ function TightBindingModel(
     phase = _quotient_fourier_phase(
         kpoints(model), _quotient_vectors(selection), coefficient_type
     )
-    selected_coefficients = map(transformed_operators) do values
+    representative_vectors = _representative_vectors(selection)
+    selected_coefficients = map(values(operator_inputs), transformed_operators) do operator, values
         quotient_coefficients = _quotient_fourier_coefficients(values, phase)
-        _apply_Rspace_selection(selection, quotient_coefficients)
+        selected = _apply_Rspace_selection(selection, quotient_coefficients)
+        _finalize_wannier_coefficients(operator, selected, representative_vectors, model)
     end
 
     domain, operator_tuple = _pack_wannier_operators(
         real_lattice(model),
-        _representative_vectors(selection),
+        representative_vectors,
         operator_descriptions,
         selected_coefficients,
     )

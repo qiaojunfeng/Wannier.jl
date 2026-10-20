@@ -35,6 +35,11 @@
     @test TightBindingModel(sm, broken; atol = 1.0e-1) isa TightBindingModel
 
     @test_throws ArgumentError TightBindingModel(sm; operators = (; hamiltonian = BerryConnection()))
+    # the midpoint phase of the selected R-vectors is applied after a full-mesh
+    # Fourier transform only
+    midpoint = (; berry_connection = BerryConnection(; translation_invariant = true))
+    @test_throws ArgumentError TightBindingModel(sm; operators = midpoint)
+    @test TightBindingModel(sm; operators = midpoint, construction = FBZConstruction()) isa TightBindingModel
     # the Hamiltonian-position matrices come from the overlaps and eigenvalues
     # and reconstruct like the overlaps
     hr = (; hamiltonian_position = HamiltonianPosition())

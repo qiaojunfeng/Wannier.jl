@@ -6,7 +6,8 @@ component_size(::_BerryConnectionLaw) = (3,)
 _law_label(::_BerryConnectionLaw) = "Berry connection"
 
 """
-    BerryConnection(; imlog_diag = true, force_hermiticity = true)
+    BerryConnection(; translation_invariant = false, imlog_diag = !translation_invariant,
+                    force_hermiticity = !translation_invariant)
 
 Construction recipe for the finite-difference Wannier-gauge Berry connection.
 Supply it as the `:berry_connection` entry of `TightBindingModel(...;
@@ -14,6 +15,32 @@ operators = ...)`.
 
 The connection has an inhomogeneous gauge-transformation law and is therefore
 kept distinct from a pointwise [`BlochOperator`](@ref).
+
+With `translation_invariant = true` the position matrix
+``\\langle \\mathbf{0} i | \\mathbf{r} | \\mathbf{R} j \\rangle`` is measured
+from the midpoint ``\\bar{\\mathbf{r}}_{ij\\mathbf{R}} = (\\mathbf{r}_i +
+\\mathbf{r}_j + \\mathbf{R})/2`` of the two Wannier functions,
+
+```math
+\\langle \\mathbf{0} i | \\mathbf{r} | \\mathbf{R} j \\rangle =
+\\bar{\\mathbf{r}}_{ij\\mathbf{R}} \\delta_{ij} \\delta_{\\mathbf{R}\\mathbf{0}}
++ \\frac{i}{N_k} \\sum_{\\mathbf{k},\\mathbf{b}} w_{\\mathbf{b}} \\mathbf{b}\\,
+e^{i \\mathbf{b}\\cdot(\\bar{\\mathbf{r}}_{ij\\mathbf{R}} - \\mathbf{R})}
+e^{-i \\mathbf{k}\\cdot\\mathbf{R}}
+\\tilde M_{ij}^{(\\mathbf{k},\\mathbf{b})},
+```
+
+so that a rigid shift of every Wannier function by ``\\mathbf{t}`` changes it
+by exactly ``\\mathbf{t}\\, \\delta_{ij} \\delta_{\\mathbf{R}\\mathbf{0}}``:
+postw90's `transl_inv_full` (Lihm et al.). ``\\mathbf{r}_i`` are the
+Wannier centers of [`center`](@ref), the phase
+``e^{-i \\mathbf{b}\\cdot\\mathbf{R}/2}`` is applied on the R-vectors of the
+`Rspace_scheme` (``\\mathbf{R} + \\mathbf{T}`` for [`MinimumDistance`](@ref)),
+and the ``\\mathbf{R} = \\mathbf{0}`` diagonal is set to the centers. The
+overlaps enter without ``-I`` and without the logarithm of the diagonal,
+which no multiplicative phase could make invariant, and without the Hermitian
+symmetrization, so `imlog_diag` and `force_hermiticity` must be `false`.
+Not supported by the [`IBZConstruction`](@ref) of a `SymmetricModel`.
 
 # Fields
 $(FIELDS)
@@ -25,14 +52,24 @@ struct BerryConnection
 
     """symmetrize the connection to its Hermitian part, `(A + A') / 2`"""
     force_hermiticity::Bool
+
+    """measure the position from the midpoint of the two Wannier functions,
+    postw90's `transl_inv_full`"""
+    translation_invariant::Bool
 end
 
 function BerryConnection(
         ;
-        imlog_diag::Bool = true,
-        force_hermiticity::Bool = default_w90_berry_position_force_hermiticity(),
+        translation_invariant::Bool = false,
+        imlog_diag::Bool = !translation_invariant,
+        force_hermiticity::Bool = !translation_invariant && default_w90_berry_position_force_hermiticity(),
     )
-    return BerryConnection(imlog_diag, force_hermiticity)
+    translation_invariant && (imlog_diag || force_hermiticity) && throw(
+        ArgumentError(
+            "translation_invariant = true needs imlog_diag = false and force_hermiticity = false"
+        ),
+    )
+    return BerryConnection(imlog_diag, force_hermiticity, translation_invariant)
 end
 
 _operator_description(::BerryConnection) = (;
@@ -139,6 +176,7 @@ function _dense_berry_connection(connection::AbstractVector)
 end
 
 function _transform_operator_input(connection::BerryConnection, model::Model)
+    connection.translation_invariant && return _midpoint_berry_connection_kspace(model)
     values = _berry_connection_kspace(
         model,
         model.gauges;
@@ -146,4 +184,53 @@ function _transform_operator_input(connection::BerryConnection, model::Model)
         force_hermiticity = connection.force_hermiticity,
     )
     return _dense_berry_connection(values)
+end
+
+"""
+    _midpoint_berry_connection_kspace(model) -> Array (n_wann, n_wann, 3, n_bvectors, n_kpoints)
+
+The b-resolved k-space input of the translation-invariant connection,
+``i w_{\\mathbf{b}} \\mathbf{b}\\, \\tilde M_{ij}^{(\\mathbf{k},\\mathbf{b})}
+e^{i \\mathbf{b}\\cdot(\\mathbf{r}_i + \\mathbf{r}_j)/2}``, see
+[`BerryConnection`](@ref). The b-vectors stay a separate axis, because the
+phase ``e^{-i \\mathbf{b}\\cdot\\mathbf{R}/2}`` of each is applied after the
+Fourier transform ([`_finalize_wannier_coefficients`](@ref)).
+"""
+function _midpoint_berry_connection_kspace(model::Model)
+    kneighbors, M, U = model.kneighbors, model.overlaps, model.gauges
+    bvecs, wb = kneighbors.kstencil.bvectors, kneighbors.kstencil.bweights
+    r = center(model)
+    n_wann, n_kpts, n_bvecs = n_wannier(model), n_kpoints(model), n_bvectors(model)
+    values = zeros(eltype(U), n_wann, n_wann, 3, n_bvecs, n_kpts)
+    for ik in 1:n_kpts, ib in 1:n_bvecs
+        Mt = view(U, :, :, ik)' * view(M, :, :, ib, ik) * view(U, :, :, kneighbors.kpb_k[ib, ik])
+        b = bvecs[ib]
+        for j in 1:n_wann, i in 1:n_wann
+            v = im * wb[ib] * Mt[i, j] * cis(b ⋅ (r[i] + r[j]) / 2)
+            for α in 1:3
+                values[i, j, α, ib, ik] = v * b[α]
+            end
+        end
+    end
+    return values
+end
+
+function _finalize_wannier_coefficients(
+        connection::BerryConnection, coefficients::AbstractArray, vectors::AbstractVector, model::Model
+    )
+    connection.translation_invariant || return coefficients
+    bvecs = model.kneighbors.kstencil.bvectors
+    lattice = real_lattice(model)
+    n_wann = size(coefficients, 1)
+    A = zeros(eltype(coefficients), n_wann, n_wann, 3, length(vectors))
+    for (iR, R) in enumerate(vectors), ib in eachindex(bvecs)
+        phase = cis(-(bvecs[ib] ⋅ (lattice * R)) / 2)
+        A[:, :, :, iR] .+= view(coefficients, :, :, :, ib, iR) .* phase
+    end
+    iR0 = findfirst(iszero, vectors)
+    isnothing(iR0) && error("the R-space domain has no R = 0 to pin the Wannier centers to")
+    for (i, ri) in enumerate(center(model)), α in 1:3
+        A[i, i, α, iR0] = ri[α]
+    end
+    return A
 end
