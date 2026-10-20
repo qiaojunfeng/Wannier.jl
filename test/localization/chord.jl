@@ -173,3 +173,45 @@ end
     @test swapped.converged && swapped.termination_reason != :vanishing_overlap
     @test swapped.objective_value ≈ Ω.Ω rtol = 1.0e-6
 end
+
+# The center margin certifies the global minimum over the centers and flags
+# every other local minimum: Newton from random points of the supercell.
+@testitem "chord center margin" begin
+    using LinearAlgebra, Random
+    using Wannier.Datasets
+    model = read_w90(dataset"Si2_valence/Si2_valence")
+    Ω = evaluate(model, Chord())
+    @test length(Ω.center_margin) == n_wannier(model) && all(>(0), Ω.center_margin)
+    # the second-order stencil b, 2b (weights 4/3, -1/12) of the 6³ mesh and
+    # the z of a localized WF: the negative 2b weights give Ω_c further local
+    # minima over r̄
+    ks = model.kneighbors.kstencil
+    stencil = Wannier.KSpaceStencil(ks.recip_lattice, ks.kgrid, [ks.bvectors; 2 .* ks.bvectors], [4 / 3 .* ks.bweights; -1 / 12 .* ks.bweights])
+    kn = KpointNeighbors(stencil, kpoints(model))
+    r0 = Wannier.Vec3(0.68, -0.68, -0.68)
+    z = [(norm(b) < 0.5 ? 0.97 : 0.89) * cis(-dot(b, r0)) for _ in 1:1, b in stencil.bvectors]
+    supercell = real_lattice(model) * Diagonal(kn.kstencil.kgrid)
+    Random.seed!(2)
+    ωmin = minimum(1:200) do _
+        r = try
+            Wannier._chord_centers(kn, z, [Wannier.Vec3(supercell * rand(3))])
+        catch
+            return Inf
+        end
+        Wannier._omega_chord_wf(kn, z, r)[1]
+    end
+    wrong = Float64[]
+    for _ in 1:100
+        r = try
+            Wannier._chord_centers(kn, z, [Wannier.Vec3(supercell * rand(3))])
+        catch
+            continue
+        end
+        margin = Wannier._center_margin(kn, z, r)[1]
+        Wannier._omega_chord_wf(kn, z, r)[1] > ωmin + 1.0e-8 && push!(wrong, margin)
+    end
+    @test !isempty(wrong) && all(<=(0), wrong)
+    # the global minimum over r̄ is certified
+    rg = Wannier._chord_centers(kn, z, Wannier._zone_average_centers(kn, z))
+    @test Wannier._omega_chord_wf(kn, z, rg)[1] ≈ ωmin && Wannier._center_margin(kn, z, rg)[1] > 0
+end
