@@ -1,0 +1,196 @@
+# The chord spread with one center per Wannier function and the `Chord`
+# objective that minimizes it. With the zone-averaged diagonal overlaps
+# z_nb of the Stengel–Spaldin spread (stengel_spaldin.jl),
+#
+#   Ω_c  = 2 Σ_b w_b Σ_n [1 − Re(e^{i b·r̄_n} z_nb)]
+#   F_n  = Σ_b w_b b Im(e^{i b·r̄_n} z_nb) = ½ ∂Ω_c/∂r̄_n = 0                    (center condition)
+#   J_n  = Σ_b w_b b bᵀ Re(e^{i b·r̄_n} z_nb) = ½ ∂²Ω_c/∂r̄_n²
+#   K_nb = ∂Ω_c/∂conj(t_n^{(k,b)}) = −(w_b/N_k) e^{−i b·r̄_n}                    (seed)
+#
+# 2[1 − Re(e^{iθ} z)] = |1 − e^{iθ} z|² + (1 − |z|²) is a squared chord when
+# |z| = 1. The center r̄_n, a Fréchet mean of the phases, is the stationary
+# point of Ω_c next to the starting guess, found by Newton's method
+# r̄ ← r̄ − J⁻¹F (`centers = :newton`) or by the fixed-point iteration
+# r̄ ← r̄ − F of Lihm et al. (`:fixed_point`, gradient descent with step ½,
+# exact for Σ_b w_b b bᵀ = I and |z| = 1). The seed holds the centers fixed:
+# F = 0 makes the derivative through r̄ vanish (envelope theorem), so the
+# gradient is exact only at converged centers. Maximizing over a separate
+# phase at every b instead of one center gives the Stengel–Spaldin spread,
+# hence Ω_c ≥ Ω_SS for positive weights; negative weights of higher-order
+# stencils lift the bound. The seed is the same at every kpoint and goes
+# through `_diagonal_overlap_grad!`.
+
+export Chord, ChordSpread
+
+"""
+    $(TYPEDEF)
+
+The chord spread of a gauge, the result of [`evaluate`](@ref) with
+[`Chord`](@ref): ``\\Omega_c = 2 \\sum_{\\mathbf{b}} w_{\\mathbf{b}} \\sum_n
+[1 - \\mathrm{Re}(e^{i\\mathbf{b}\\cdot\\bar{\\mathbf{r}}_n}
+z_{n\\mathbf{b}})]`` with the zone-averaged diagonal overlaps
+``z_{n\\mathbf{b}}`` of [`StengelSpaldinSpread`](@ref) and the centers
+``\\bar{\\mathbf{r}}_n`` stationary. Unit Å².
+
+# Fields
+$(FIELDS)
+"""
+struct ChordSpread{T <: Real} <: AbstractSpread
+    """total spread ``\\Omega_c``, Å²"""
+    Ω::T
+
+    """spread of each WF, Å², length-`n_wann` vector"""
+    ω::Vector{T}
+
+    """WF centers ``\\bar{\\mathbf{r}}_n``, the stationary points of
+    ``\\Omega_c``, Cartesian, Å, length-`n_wann` vector of `Vec3`"""
+    r::Vector{Vec3{T}}
+
+    """zone-averaged diagonal overlaps ``z_{n\\mathbf{b}}``,
+    `n_wann × n_bvectors` matrix in the b-vector order of the stencil"""
+    z::Matrix{Complex{T}}
+end
+
+function Base.show(io::IO, ::MIME"text/plain", Ω::ChordSpread)
+    header = ["center [rx, ry, rz] (Å)", "spread (Å²)"]
+    columns = [fmt_vec3_column(Ω.r), CrystalBase._fmt_aligned(Ω.ω)]
+    show_indexed_table(io, header, columns; index_header = "WF")
+    println(io, "Chord spread: Ω = 2 Σ_b w_b Σ_n [1 - Re(exp(i b·r_n) z_nb)]")
+    return show_labelled_values(io, ["Ω"], [Ω.Ω])
+end
+
+"""
+    Chord(; centers = :newton, guiding_centers = nothing)
+
+The chord spread ([`ChordSpread`](@ref)) as an [`Objective`](@ref): the
+Stengel–Spaldin zone averages ``z_{n\\mathbf{b}}`` measured against one
+center ``\\bar{\\mathbf{r}}_n`` per Wannier function, re-solved at every
+evaluation. `centers` selects the center solver, `:newton` (Newton's method)
+or `:fixed_point` (Lihm et al.'s iteration ``\\bar{\\mathbf{r}} \\leftarrow
+\\bar{\\mathbf{r}} - F``, slower). Both start from `guiding_centers`, one
+Cartesian position (Å) per Wannier function, or by default from the
+Stengel–Spaldin centers of the gauge, and stop at the stationary point next
+to the start. Runs on `Model` with every gauge layout; the stencil may have
+negative weights.
+"""
+struct Chord{G <: Union{Nothing, Vector{<:Vec3}}} <: Objective
+    centers::Symbol
+    """starting centers of the center solver, `nothing` for the
+    Stengel–Spaldin centers of the gauge, see [`guiding_centers`](@ref)"""
+    guiding_centers::G
+
+    function Chord(; centers::Symbol = :newton, guiding_centers = nothing)
+        centers in (:newton, :fixed_point) ||
+            throw(ArgumentError("centers must be :newton or :fixed_point, got :$centers"))
+        guides = _check_guiding_centers(guiding_centers)
+        return new{typeof(guides)}(centers, guides)
+    end
+end
+guiding_centers(obj::Chord) = obj.guiding_centers
+
+"""
+    _chord_centers(kneighbors, z, start; centers = :newton, atol = 1e-10, max_iter)
+
+The centers ``\\bar{\\mathbf{r}}_n`` of the chord spread, the solutions of
+``F_n = 0`` next to `start`, by Newton's method or the fixed-point iteration
+(see the header of this file). Newton's method is saddle free: it divides by the absolute values of
+the eigenvalues of ``J_n``, which is the Newton step where ``J_n`` is positive
+definite, and backtracks, so it converges to a minimum of ``\\Omega_c`` over the centers.
+Stops when ``|F_n| < `` `atol` (Å) for every WF; throws if `max_iter`
+iterations do not get there.
+"""
+function _chord_centers(
+        kneighbors::KpointNeighbors{T}, z::AbstractMatrix, start::AbstractVector{<:Vec3};
+        centers::Symbol = :newton, atol::Real = 1.0e-10,
+        max_iter::Integer = centers == :newton ? 50 : 10_000,
+    ) where {T}
+    bvecs, wb = kneighbors.kstencil.bvectors, kneighbors.kstencil.bweights
+    # φ = Ω_c,n / 2 up to a constant; F = ∇φ, J = ∇²φ
+    φ(n, x) = -sum(wb[ib] * real(cis(bvecs[ib] ⋅ x) * z[n, ib]) for ib in eachindex(bvecs))
+    r = Vector{Vec3{T}}(start)
+    for n in eachindex(r)
+        converged = false
+        for _ in 1:max_iter
+            F = zero(Vec3{T})
+            J = zero(Mat3{T})
+            for ib in eachindex(bvecs)
+                ζ = cis(bvecs[ib] ⋅ r[n]) * z[n, ib]
+                F += wb[ib] * imag(ζ) * bvecs[ib]
+                centers == :newton && (J += wb[ib] * real(ζ) * (bvecs[ib] * bvecs[ib]'))
+            end
+            norm(F) < atol && (converged = true; break)
+            centers == :fixed_point && (r[n] -= F; continue)
+            # saddle-free Newton: the Newton step with the curvatures |λ| of
+            # J, the Newton step itself where φ is convex; backtrack until φ
+            # decreases, so that the iteration ends on a minimum of Ω_c
+            λ, V = eigen(Symmetric(Matrix(J)))
+            λ = max.(abs.(λ), 1.0e-8 * maximum(abs, λ))
+            s = Vec3{T}(V * ((V' * F) ./ λ))
+            φ0, step = φ(n, r[n]), one(T)
+            # below roundoff of φ the Newton step is taken as it is
+            while F ⋅ s > 100 * eps(T) * abs(φ0) && step > 1.0e-10 &&
+                    φ(n, r[n] - step * s) > φ0 - 1.0e-4 * step * (F ⋅ s)
+                step /= 2
+            end
+            r[n] -= step * s
+        end
+        converged || error(
+            "the chord center of WF $n did not converge in $max_iter $centers iterations"
+        )
+    end
+    return r
+end
+
+_chord_start(obj::Chord, kneighbors, z) =
+    obj.guiding_centers === nothing ? _zone_average_centers(kneighbors, z) : obj.guiding_centers
+
+"""The chord spread of each WF at the centers `r`."""
+function _omega_chord_wf(kneighbors::KpointNeighbors, z::AbstractMatrix, r::AbstractVector{<:Vec3})
+    bvecs, wb = kneighbors.kstencil.bvectors, kneighbors.kstencil.bweights
+    return [
+        2 * sum(wb[ib] * (1 - real(cis(bvecs[ib] ⋅ r[n]) * z[n, ib])) for ib in eachindex(bvecs))
+            for n in axes(z, 1)
+    ]
+end
+
+"""
+Value and canonical gradient of the chord spread at the gauge `U` whose
+``MU`` and ``\\tilde M`` products are in `MU` and `Mt`. Returns `(Ω, z, r)`,
+the spread, the zone-averaged overlaps and the centers, and writes the real
+gradient ``2\\,∂Ω/∂\\bar U`` into `GU` unless it is `nothing`. See the header
+of this file for the formulas.
+"""
+function _omega_chord_fg!(GU, obj::Chord, kneighbors::KpointNeighbors{T}, M, U, Mt, MU) where {T <: Real}
+    z = _zone_average_overlaps(Mt)
+    r = _chord_centers(kneighbors, z, _chord_start(obj, kneighbors, z); obj.centers)
+    Ω = sum(_omega_chord_wf(kneighbors, z, r))
+    GU === nothing && return Ω, z, r
+
+    bvecs, wb = kneighbors.kstencil.bvectors, kneighbors.kstencil.bweights
+    nk = size(U, 3)
+    K = [-(wb[ib] / nk) * cis(-(bvecs[ib] ⋅ r[n])) for n in axes(z, 1), ib in axes(z, 2)]
+    fill!(GU, 0)
+    _diagonal_overlap_grad!(GU, kneighbors, M, U, MU, K)
+    return Ω, z, r
+end
+
+function evaluate(model::Model, obj::Chord, U::AbstractArray{<:Complex, 3})
+    kneighbors = model.kneighbors
+    ws = FullMeshWorkspace(model)
+    compute_MU_Mt!(ws, kneighbors, model.overlaps, U)
+    Ω, z, r = _omega_chord_fg!(nothing, obj, kneighbors, model.overlaps, U, ws.Mt, ws.MU)
+    return ChordSpread(Ω, _omega_chord_wf(kneighbors, z, r), r, z)
+end
+evaluate(model::Model, obj::Chord) = evaluate(model, obj, model.gauges)
+
+default_layout(model::Model, ::Chord) = isentangled(model) ? XYLayout() : ULayout()
+
+allocate_workspace(model::Model, ::Chord, ::Layout; backend = CPU()) = FullMeshWorkspace(model)
+
+function fg!(F, GU, model::Model, obj::Chord, U::AbstractArray{<:Complex, 3}, ws::FullMeshWorkspace)
+    compute_MU_Mt!(ws, model.kneighbors, model.overlaps, U)
+    Ω, _, _ = _omega_chord_fg!(GU, obj, model.kneighbors, model.overlaps, U, ws.Mt, ws.MU)
+    return F === nothing ? nothing : Ω
+end
+
+_progress_columns(Ω::ChordSpread, value) = ("Ω" => Ω.Ω,)

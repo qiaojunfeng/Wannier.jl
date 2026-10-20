@@ -1,0 +1,133 @@
+# The chord spread (src/localization/chord.jl): its centers, its gradient, its
+# bound by the Stengel–Spaldin spread, its invariances and its minimization.
+
+# One Wannier function of a scalar frame u(k) = exp[i a Σ sin k_j − i k·τ]
+# on the cubic six-neighbor stencil: the ±b pairs of the three axes decouple,
+# so the center of each axis is the circular mean −arg(z_b)/|b| and the chord
+# spread equals the Stengel–Spaldin one exactly.
+@testitem "chord spread of an analytic scalar frame" begin
+    using LinearAlgebra
+    a, N = 0.4, 8
+    τ = Wannier.Vec3(0.3, -0.2, 0.45)
+    kgrid = [N, N, N]
+    kpts = Wannier.uniform_kpoints(kgrid)
+    h = 2π / N
+    bvecs = [Wannier.Vec3(s * h .* (j .== (1, 2, 3))...) for j in 1:3 for s in (-1, 1)]
+    kstencil = Wannier.KSpaceStencil(Wannier.Mat3(2π * I), kgrid, bvecs, fill(1 / (2h^2), 6))
+    kn = Wannier.KpointNeighbors(kstencil, kpts)
+    ϕ(k) = cis(a * sum(sin, 2π .* k) - 2π * dot(k, τ))
+    bfrac = Wannier.bvectors(kn; fractional = true)
+    M = zeros(ComplexF64, 1, 1, 6, length(kpts))
+    for ik in eachindex(kpts), ib in 1:6
+        M[1, 1, ib, ik] = conj(ϕ(kpts[ik])) * ϕ(kpts[ik] + bfrac[ib])
+    end
+    U = ones(ComplexF64, 1, 1, length(kpts))
+    ws = (; MU = similar(M), Mt = similar(M))
+    Wannier.compute_MU_Mt!(ws.MU, ws.Mt, kn, M, U)
+    z = Wannier._zone_average_overlaps(ws.Mt)
+    start = [zero(Wannier.Vec3{Float64})]
+    r_newton = Wannier._chord_centers(kn, z, start)
+    r_fixed = Wannier._chord_centers(kn, z, start; centers = :fixed_point)
+    circular = Wannier.Vec3([-angle(z[1, 2j]) / h for j in 1:3]...)
+    @test r_newton[1] ≈ τ atol = 1.0e-10
+    @test r_fixed[1] ≈ r_newton[1] atol = 1.0e-9
+    @test r_newton[1] ≈ circular atol = 1.0e-12
+    Ωc, _, _ = Wannier._omega_chord_fg!(nothing, Chord(), kn, M, U, ws.Mt, ws.MU)
+    Ωss, _ = Wannier._omega_stengel_spaldin_fg!(nothing, kn, M, U, ws.Mt, ws.MU)
+    @test Ωc ≈ Ωss rtol = 1.0e-13
+end
+
+@testitem "Chord objective constructor" begin
+    @test Chord().centers == :newton
+    @test Chord(; centers = :fixed_point).guiding_centers === nothing
+    @test_throws ArgumentError Chord(; centers = :mean)
+    @test_throws ArgumentError Chord(; guiding_centers = [1.0, 2.0])
+end
+
+@testitem "chord spread gradient" begin
+    using LinearAlgebra, NLSolversBase, Random
+    using Wannier.Datasets
+    model = read_w90(dataset"Si2_coarse/Si2"; chk = dataset"Si2_coarse/outputs/Si2.chk")
+    Random.seed!(20261020)
+    U = copy(model.gauges)
+    for ik in axes(U, 3)
+        U[:, :, ik] .= U[:, :, ik] * Matrix(qr(randn(ComplexF64, size(U, 2), size(U, 2))).Q)
+    end
+    fd_gradient(prob, U) = NLSolversBase.gradient!(
+        NLSolversBase.OnceDifferentiable(x -> objective_and_gradient!(nothing, prob, x), copy(U), 0.0), U
+    )
+    kstencil = model.kneighbors.kstencil
+    keep = [1, 2, 3, 5, 6]
+    w = kstencil.bweights[keep] .* [1, 1, -0.5, 1, 2]
+    half = Wannier.KSpaceStencil(kstencil.recip_lattice, kstencil.kgrid, kstencil.bvectors[keep], w)
+    model_half = Wannier.Model(
+        model; kneighbors = KpointNeighbors(half, kpoints(model)),
+        overlaps = model.overlaps[:, :, keep, :],
+    )
+    for m in (model, model_half), obj in (Chord(), Chord(; centers = :fixed_point))
+        prob = Wannier.Problem(m, obj, Wannier.ULayout())
+        G = zero(U)
+        Ω = objective_and_gradient!(G, prob, U)
+        @test Ω ≈ evaluate(m, obj, U).Ω
+        G_ref = fd_gradient(prob, U)
+        @test isapprox(G, G_ref; atol = 1.0e-6 * max(1, norm(G_ref)))
+    end
+end
+
+@testitem "chord spread centers and bounds" begin
+    using LinearAlgebra
+    using Wannier.Datasets
+    model = read_w90(dataset"Si2_valence/Si2_valence")
+    Ω = evaluate(model, Chord())
+    Ωss = evaluate(model, StengelSpaldin())
+    @test Ω isa ChordSpread
+    @test Ω.Ω ≈ sum(Ω.ω)
+    @test Ω.z ≈ Ωss.z
+    # the centers are stationary, and both solvers find them
+    bvecs, wb = bvectors(model), model.kneighbors.kstencil.bweights
+    for n in eachindex(Ω.r)
+        F = sum(wb[ib] * imag(cis(bvecs[ib] ⋅ Ω.r[n]) * Ω.z[n, ib]) * bvecs[ib] for ib in eachindex(bvecs))
+        @test norm(F) < 1.0e-10
+    end
+    @test evaluate(model, Chord(; centers = :fixed_point)).r ≈ Ω.r atol = 1.0e-9
+    # a separate phase at every b can only do better than one center
+    @test all(Ω.ω .>= Ωss.ω)
+    @test Ω.Ω - Ωss.Ω < 1.0e-2 * Ω.Ω
+    # starting from the centers themselves changes nothing
+    @test evaluate(model, Chord(; guiding_centers = Ω.r)).Ω ≈ Ω.Ω
+
+    # a rigid shift of every WF by τ moves the centers by τ
+    τ = Wannier.Vec3(0.37, -0.21, 0.13)
+    overlaps = copy(model.overlaps)
+    for ib in eachindex(bvecs)
+        overlaps[:, :, ib, :] .*= cis(-dot(bvecs[ib], τ))
+    end
+    Ωs = evaluate(Wannier.Model(model; overlaps), Chord())
+    @test Ωs.Ω ≈ Ω.Ω
+    @test Ωs.r ≈ Ω.r .+ Ref(τ)
+
+    rendered = sprint(show, MIME"text/plain"(), Ω)
+    @test occursin("Chord", rendered) && !endswith(rendered, "\n")
+end
+
+@testitem "chord spread minimization" begin
+    using LinearAlgebra
+    using Wannier.Datasets
+    model = read_w90(dataset"Si2_valence/Si2_valence")
+    Ω0 = evaluate(model, Chord())
+    result = solve(Problem(model, Chord()), OptimLBFGS(; max_iter = 300, g_tol = 1.0e-7))
+    @test result.converged
+    Ω = evaluate(model, Chord(), result.solution)
+    @test Ω.Ω < Ω0.Ω
+    @test Ω.Ω ≈ result.objective_value
+    @test Ω.Ω >= evaluate(model, StengelSpaldin(), result.solution).Ω
+    mv = spread(model, localize(model))
+    @test isapprox(Ω.Ω, mv.Ω; rtol = 0.05)
+
+    out = mktemp() do path, io
+        redirect_stdout(() -> localize(model, Chord(); max_iter = 2, show_every = 1), io)
+        close(io)
+        read(path, String)
+    end
+    @test occursin("Chord", out)
+end
