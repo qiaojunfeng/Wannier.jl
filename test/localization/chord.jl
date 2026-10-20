@@ -38,6 +38,11 @@
     r_quarter = Wannier._chord_centers(kn, z, quarter)[1]
     @test all(abs.(mod.(r_quarter .- τ .+ N / 2, N) .- N / 2) .< 1.0e-9)
     @test norm(r_quarter - quarter[1]) < N
+    # half a period off along x is a saddle (a maximum along x, F = 0 exactly):
+    # the solver leaves it along the negative curvature to the center
+    saddle = [τ .+ Wannier.Vec3(N / 2, 0, 0)]
+    r_saddle = Wannier._chord_centers(kn, z, saddle)[1]
+    @test all(abs.(mod.(r_saddle .- τ .+ N / 2, N) .- N / 2) .< 1.0e-9)
     Ωc, _, _ = Wannier._omega_chord_fg!(nothing, Chord(), kn, M, U, ws.Mt, ws.MU)
     Ωss, _ = Wannier._omega_stengel_spaldin_fg!(nothing, kn, M, U, ws.Mt, ws.MU)
     @test Ωc ≈ Ωss rtol = 1.0e-13
@@ -96,6 +101,13 @@ end
         @test norm(F) < 1.0e-10
     end
     @test evaluate(model, Chord(; centers = :fixed_point)).r ≈ Ω.r atol = 1.0e-9
+    # a Problem carries the centers from one evaluation to the next, starting
+    # from those of its starting gauge
+    prob = Problem(model, Chord(), Wannier.ULayout())
+    @test prob.workspace.r ≈ Ω.r
+    U = model.gauges .* reshape(cis.(0.01 .* (1:n_kpoints(model))), 1, 1, :)
+    objective_and_gradient!(zero(U), prob, U)
+    @test prob.workspace.r ≈ evaluate(model, Chord(), U).r atol = 1.0e-9
     # a separate phase at every b can only do better than one center
     @test all(Ω.ω .>= Ωss.ω)
     @test Ω.Ω - Ωss.Ω < 1.0e-2 * Ω.Ω

@@ -69,9 +69,12 @@ evaluation. `centers` selects the center solver, `:newton` (Newton's method)
 or `:fixed_point` (Lihm et al.'s iteration ``\\bar{\\mathbf{r}} \\leftarrow
 \\bar{\\mathbf{r}} - F``, slower). Both start from `guiding_centers`, one
 Cartesian position (Å) per Wannier function, or by default from the
-Stengel–Spaldin centers of the gauge, and stop at the stationary point next
-to the start. Runs on `Model` with every gauge layout; the stencil may have
-negative weights.
+Stengel–Spaldin centers of the gauge, and stop at the minimum next to the
+start. Within one minimization ([`Problem`](@ref)) every evaluation starts
+from the centers of the previous one, the first from those of the starting
+gauge, so that the centers follow the gauge continuously; [`evaluate`](@ref)
+has no such history and starts from the Stengel–Spaldin centers. Runs on
+`Model` with every gauge layout; the stencil may have negative weights.
 """
 struct Chord{G <: Union{Nothing, Vector{<:Vec3}}} <: Objective
     centers::Symbol
@@ -95,9 +98,11 @@ The centers ``\\bar{\\mathbf{r}}_n`` of the chord spread, the solutions of
 ``F_n = 0`` next to `start`, by Newton's method or the fixed-point iteration
 (see the header of this file). Newton's method is saddle free: it divides by the absolute values of
 the eigenvalues of ``J_n``, which is the Newton step where ``J_n`` is positive
-definite, and backtracks, so it converges to a minimum of ``\\Omega_c`` over the centers.
-Stops when ``|F_n| < `` `atol` (Å) for every WF; throws if `max_iter`
-iterations do not get there. With negative stencil weights ``\\Omega_c`` can
+definite, and backtracks, so it converges to a minimum of ``\\Omega_c`` over the centers;
+a stationary point where ``J_n`` has a negative eigenvalue, a saddle, is left
+along that eigenvector. Stops when ``|F_n| < `` `atol` (Å) at a point without
+negative curvature for every WF; throws if `max_iter` iterations do not get
+there. With negative stencil weights ``\\Omega_c`` can
 have degenerate saddles in ``\\bar{\\mathbf{r}}``, near which the iteration
 converges only linearly before it escapes along the direction of negative
 curvature (about 50 steps from some random gauges), hence the Newton default
@@ -123,7 +128,20 @@ function _chord_centers(
                 F += wb[ib] * imag(ζ) * bvecs[ib]
                 centers == :newton && (J += wb[ib] * real(ζ) * (bvecs[ib] * bvecs[ib]'))
             end
-            norm(F) < atol && (converged = true; break)
+            if norm(F) < atol
+                centers == :fixed_point && (converged = true; break)
+                # a stationary point with negative curvature is a saddle of
+                # Ω_c (negative weights): leave it along the most negative
+                # direction, to the side and by the length that lower φ
+                λ, V = eigen(Symmetric(Matrix(J)))
+                λ[1] >= -sqrt(eps(T)) * maximum(abs, λ) && (converged = true; break)
+                v, φ0, step = Vec3{T}(V[:, 1]), φ(n, r[n]), smax
+                while step > 1.0e-6 * smax && min(φ(n, r[n] + step * v), φ(n, r[n] - step * v)) >= φ0
+                    step /= 2
+                end
+                r[n] += φ(n, r[n] + step * v) < φ(n, r[n] - step * v) ? step * v : -step * v
+                continue
+            end
             centers == :fixed_point && (r[n] -= F; continue)
             # saddle-free Newton: the Newton step with the curvatures |λ| of
             # J, the Newton step itself where φ is convex; backtrack until φ
@@ -169,9 +187,13 @@ the spread, the zone-averaged overlaps and the centers, and writes the real
 gradient ``2\\,∂Ω/∂\\bar U`` into `GU` unless it is `nothing`. See the header
 of this file for the formulas.
 """
-function _omega_chord_fg!(GU, obj::Chord, kneighbors::KpointNeighbors{T}, M, U, Mt, MU) where {T <: Real}
+function _omega_chord_fg!(
+        GU, obj::Chord, kneighbors::KpointNeighbors{T}, M, U, Mt, MU,
+        start::Union{Nothing, AbstractVector{<:Vec3}} = nothing,
+    ) where {T <: Real}
     z = _zone_average_overlaps(Mt)
-    r = _chord_centers(kneighbors, z, _chord_start(obj, kneighbors, z); obj.centers)
+    start = something(start, _chord_start(obj, kneighbors, z))
+    r = _chord_centers(kneighbors, z, start; obj.centers)
     Ω = sum(_omega_chord_wf(kneighbors, z, r))
     GU === nothing && return Ω, z, r
 
@@ -194,11 +216,23 @@ evaluate(model::Model, obj::Chord) = evaluate(model, obj, model.gauges)
 
 default_layout(model::Model, ::Chord) = isentangled(model) ? XYLayout() : ULayout()
 
-allocate_workspace(model::Model, ::Chord, ::Layout; backend = CPU()) = FullMeshWorkspace(model)
+# The centers persist in `ws.r` across the evaluations of one minimization:
+# each starts from those of the previous one, so that the selected minimum of
+# Ω_c over r̄ follows the gauge instead of being re-chosen from the
+# Stengel-Spaldin centers, which can switch basins between nearby gauges
+# (negative weights). The first start: the centers of the starting gauge.
+function allocate_workspace(model::Model, obj::Chord, ::Layout; backend = CPU())
+    ws = FullMeshWorkspace(model)
+    compute_MU_Mt!(ws, model.kneighbors, model.overlaps, model.gauges)
+    _, _, r = _omega_chord_fg!(nothing, obj, model.kneighbors, model.overlaps, model.gauges, ws.Mt, ws.MU)
+    ws.r .= r
+    return ws
+end
 
 function fg!(F, GU, model::Model, obj::Chord, U::AbstractArray{<:Complex, 3}, ws::FullMeshWorkspace)
     compute_MU_Mt!(ws, model.kneighbors, model.overlaps, U)
-    Ω, _, _ = _omega_chord_fg!(GU, obj, model.kneighbors, model.overlaps, U, ws.Mt, ws.MU)
+    Ω, _, r = _omega_chord_fg!(GU, obj, model.kneighbors, model.overlaps, U, ws.Mt, ws.MU, ws.r)
+    ws.r .= r
     return F === nothing ? nothing : Ω
 end
 
