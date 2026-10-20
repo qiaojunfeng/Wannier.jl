@@ -178,4 +178,7 @@ function fg!(F, GU, model::Model, ::StengelSpaldin, U::AbstractArray{<:Complex, 
     return F === nothing ? nothing : Ω
 end
 
+# no logarithm of an overlap: smooth where one vanishes
+_stops_on_vanishing_overlap(::StengelSpaldin) = false
+
 _progress_columns(Ω::StengelSpaldinSpread, value) = ("Ω" => Ω.Ω,)

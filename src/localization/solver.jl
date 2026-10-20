@@ -153,7 +153,9 @@ Optim.jl LBFGS driver. The run stops when any of these holds:
   with `1e-7` it halted the Bi₂Se₃ localization at 91.4 instead of 88.2 Å²
   after one short step, at a gradient norm of 12);
 - `max_iter` iterations were taken, or the line search failed;
-- a diagonal overlap `⟨u_n(k)|u_n(k+b)⟩` of an accepted iterate fell below
+- for an objective with the phase of the overlaps (the Marzari–Vanderbilt
+  spread, not [`StengelSpaldin`](@ref)), a diagonal overlap
+  `⟨u_n(k)|u_n(k+b)⟩` of an accepted iterate fell below
   `DIAGONAL_OVERLAP_TOL` (`10⁻³`) and below its value at the start
   (`:vanishing_overlap`). The discretized spread is discontinuous where such
   an overlap vanishes, so the optimizer cannot converge there: the mesh is too
@@ -441,6 +443,16 @@ function _optim_callback(solver, vanishing, report)
         return stop_vanishing || stop_window
     end
 end
+
+"""
+    _stops_on_vanishing_overlap(objective) -> Bool
+
+Whether [`OptimLBFGS`](@ref) stops on a vanishing diagonal overlap
+(`:vanishing_overlap`) when minimizing `objective`: the objectives built on the
+phase ``\\mathrm{Im}\\ln M_{nn}`` of the overlaps, which jumps where an overlap
+vanishes, do; [`StengelSpaldin`](@ref), which is smooth there, does not.
+"""
+_stops_on_vanishing_overlap(::Objective) = true
 
 """
 Vanishing-overlap stop of an `fg!(F, G, x)` closure evaluating in the workspace
@@ -797,7 +809,8 @@ function solve(prob::Problem, solver::OptimLBFGS)
     solver.perturbation > 0 && _perturb_start!(initial, M, solver.perturbation, solver.seed)
     # the starting gauge fixes the vanishing-overlap threshold
     unguarded(true, similar(initial), initial)
-    threshold = min(DIAGONAL_OVERLAP_TOL, _smallest_diagonal_overlap(prob.workspace))
+    threshold = _stops_on_vanishing_overlap(prob.objective) ?
+        min(DIAGONAL_OVERLAP_TOL, _smallest_diagonal_overlap(prob.workspace)) : -Inf
     vanishing = _vanishing_overlap_guard(unguarded, threshold, prob.workspace)
     callback = vanishing.fg!
     P = nothing

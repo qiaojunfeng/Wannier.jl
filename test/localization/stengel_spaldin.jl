@@ -102,3 +102,22 @@ end
     end
     @test occursin("Stengel-Spaldin", out)
 end
+
+# The spread has no logarithm of an overlap, so the solver does not stop on a
+# vanishing diagonal overlap: from a gauge with WF 1 and 2 swapped at one
+# kpoint, whose diagonal overlaps there are off-diagonal ones, it converges.
+@testitem "Stengel-Spaldin spread through a vanishing overlap" begin
+    using Wannier.Datasets
+    model = read_w90(dataset"Si2_valence/Si2_valence")
+    @test Wannier._stops_on_vanishing_overlap(MarzariVanderbilt())
+    @test !Wannier._stops_on_vanishing_overlap(StengelSpaldin())
+    U0 = copy(model.gauges)
+    U0[:, 1, 1], U0[:, 2, 1] = model.gauges[:, 2, 1], -model.gauges[:, 1, 1]
+    ws = Wannier.FullMeshWorkspace(model)
+    Wannier.compute_MU_Mt!(ws, model.kneighbors, model.overlaps, U0)
+    @test Wannier._smallest_diagonal_overlap(ws) < 1.0e-2
+    m = Wannier.Model(model; gauges = U0)
+    result = solve(Problem(m, StengelSpaldin()), OptimLBFGS(; max_iter = 500, g_tol = 1.0e-7))
+    @test result.converged && result.termination_reason != :vanishing_overlap
+    @test result.objective_value ≈ evaluate(model, StengelSpaldin(), localize(model, StengelSpaldin())).Ω rtol = 1.0e-6
+end
