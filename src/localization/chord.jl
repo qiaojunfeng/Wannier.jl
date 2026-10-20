@@ -49,6 +49,16 @@ struct ChordSpread{T <: Real} <: AbstractSpread
     """zone-averaged diagonal overlaps ``z_{n\\mathbf{b}}``,
     `n_wann × n_bvectors` matrix in the b-vector order of the stencil"""
     z::Matrix{Complex{T}}
+
+    """center margin of each WF, Å²: a lower bound on the extra
+    ``\\Omega_{c,n}`` of a center of any other branch class, minus the gap
+    ``\\Omega_{c,n} - \\Omega_{{\\rm SS},n}``. Positive: ``\\bar{\\mathbf{r}}_n``
+    is provably the global minimum over the centers. Zero or negative: not
+    certified — an ambiguous or delocalized Wannier function, a
+    phase-inconsistent gauge, or negative weights too large for the bound
+    (see `_center_margin`); `NaN` for stencils without three independent
+    first-order pairs"""
+    center_margin::Vector{T}
 end
 
 function Base.show(io::IO, ::MIME"text/plain", Ω::ChordSpread)
@@ -180,6 +190,57 @@ fit residuals are small (a localized Wannier function).
 _chord_start(obj::Chord, kneighbors::KpointNeighbors, z::AbstractMatrix) =
     obj.guiding_centers === nothing ? _zone_average_centers(kneighbors, z) : obj.guiding_centers
 
+"""
+    _center_margin(kneighbors, z, r) -> Vector
+
+The center margin of each WF, Å²: a lower bound on ``\\Omega_{c,n}`` at any
+center of another branch class (see [`_consistent_phases`](@ref)) minus
+``\\Omega_{c,n}`` at `r[n]`. Positive means `r[n]` is provably the global
+minimum of ``\\Omega_{c,n}`` over the centers among the branch classes.
+
+For a loop ``\\sum_j m_j \\mathbf{b}_j = 0`` of the first-order pairs, the
+sum ``\\sum_j m_j ε_j`` of the wrapped fit residuals ``ε_j =
+\\mathbf{b}_j\\cdot\\bar{\\mathbf{r}} + \\arg z_j`` takes the same values
+``Φ + 2π\\mathbb{Z}`` at every center, the class fixing which one; another
+class moves it by at least ``δ = \\min_{k \\neq 0} |Φ + 2πk|``. With
+``2w|z|(1 - \\cos ε) \\geq (4/π^2) w |z| ε^2`` on the positive-weight links of
+each pair (curvature ``κ_j``) and Cauchy–Schwarz, that costs at least
+``δ^2 / \\sum_j m_j^2/κ_j`` above ``\\Omega_{SS,n}``; a pair without positive
+weight absorbs up to ``π |m_j|`` of ``δ``, and the negative-weight links can
+lower ``\\Omega_{c,n}`` below ``\\Omega_{SS,n}`` by at most ``\\sum 4|w||z|``.
+The partner ``-\\mathbf{b}`` of a pair is taken to have the residual ``-ε``,
+exact for ``z_{-\\mathbf{b}} = \\bar z_{\\mathbf{b}}``. Classes not separated
+by any loop (``D > 1``) are not covered: the margin is then `-Inf`. `NaN`
+for stencils without three independent pairs.
+"""
+function _center_margin(kneighbors::KpointNeighbors{T}, z::AbstractMatrix, r::AbstractVector{<:Vec3}) where {T}
+    ks = kneighbors.kstencil
+    bvecs, wb = ks.bvectors, ks.bweights
+    nw = size(z, 1)
+    bs = _branch_structure(ks)
+    bs === nothing && return fill(T(NaN), nw)
+    length(bs.classes) > 1 && return fill(T(-Inf), nw)
+    (; reps, partner, loops) = bs
+    links = [[j; findall(==(j), partner)] for j in reps]
+    neg = findall(<(0), wb)
+    ωc = _omega_chord_wf(kneighbors, z, r)
+    return map(1:nw) do n
+        ωss = 2 * sum(wb[ib] * (1 - abs(z[n, ib])) for ib in eachindex(bvecs))
+        gain = sum((4 * abs(wb[ib]) * abs(z[n, ib]) for ib in neg); init = zero(T))
+        ε = [rem2pi(bvecs[j] ⋅ r[n] + angle(z[n, j]), RoundNearest) for j in reps]
+        κ = [(4 / π^2) * sum((wb[ib] * abs(z[n, ib]) for ib in l if wb[ib] > 0); init = zero(T)) for l in links]
+        Δ = T(Inf)
+        for m in eachcol(loops)
+            Φ = sum(m .* ε)
+            δ = min(abs(Φ + 2π), abs(Φ - 2π))
+            δ = max(zero(T), δ - π * sum((abs(m[j]) for j in eachindex(reps) if κ[j] <= 0); init = 0))
+            denominator = sum((m[j]^2 / κ[j] for j in eachindex(reps) if κ[j] > 0 && m[j] != 0); init = zero(T))
+            Δ = min(Δ, denominator > 0 ? δ^2 / denominator : zero(T))
+        end
+        return Δ - gain - (ωc[n] - ωss)
+    end
+end
+
 """The chord spread of each WF at the centers `r`."""
 function _omega_chord_wf(kneighbors::KpointNeighbors, z::AbstractMatrix, r::AbstractVector{<:Vec3})
     bvecs, wb = kneighbors.kstencil.bvectors, kneighbors.kstencil.bweights
@@ -219,7 +280,14 @@ function evaluate(model::Model, obj::Chord, U::AbstractArray{<:Complex, 3})
     ws = FullMeshWorkspace(model)
     compute_MU_Mt!(ws, kneighbors, model.overlaps, U)
     Ω, z, r = _omega_chord_fg!(nothing, obj, kneighbors, model.overlaps, U, ws.Mt, ws.MU)
-    return ChordSpread(Ω, _omega_chord_wf(kneighbors, z, r), r, z)
+    margin = _center_margin(kneighbors, z, r)
+    uncertified = findall(m -> !(m > 0), margin)
+    isempty(uncertified) || all(isnan, margin) || @warn(
+        "chord centers of WF $(uncertified) are not certified as the global minimum over the centers \
+        (center margin $(round.(margin[uncertified]; sigdigits = 3)) Å²): an ambiguous or delocalized \
+        Wannier function, a phase-inconsistent gauge, or negative stencil weights too large for the bound"
+    )
+    return ChordSpread(Ω, _omega_chord_wf(kneighbors, z, r), r, z, margin)
 end
 evaluate(model::Model, obj::Chord) = evaluate(model, obj, model.gauges)
 
