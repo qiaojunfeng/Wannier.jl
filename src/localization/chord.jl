@@ -54,10 +54,12 @@ struct ChordSpread{T <: Real} <: AbstractSpread
     ``\\Omega_{c,n}`` of a center of any other branch class, minus the gap
     ``\\Omega_{c,n} - \\Omega_{{\\rm SS},n}``. Positive: ``\\bar{\\mathbf{r}}_n``
     is provably the global minimum over the centers. Zero or negative: not
-    certified — an ambiguous or delocalized Wannier function, a
-    phase-inconsistent gauge, or negative weights too large for the bound
-    (see `_center_margin`); `NaN` for stencils without three independent
-    first-order pairs"""
+    certified — an ambiguous or delocalized Wannier function, or negative
+    weights too large for the bound (see `_center_margin`); `NaN` for stencils
+    without three independent first-order pairs. It certifies the center for
+    the given overlaps, not the gauge: a gauge-space local minimum, or a gauge
+    whose phases of the multiples are inconsistent (the phase mismatch
+    ``\\arg z_{2\\mathbf{b}} - 2 \\arg z_{\\mathbf{b}}``), can be certified"""
     center_margin::Vector{T}
 end
 
@@ -285,7 +287,7 @@ function evaluate(model::Model, obj::Chord, U::AbstractArray{<:Complex, 3})
     isempty(uncertified) || all(isnan, margin) || @warn(
         "chord centers of WF $(uncertified) are not certified as the global minimum over the centers \
         (center margin $(round.(margin[uncertified]; sigdigits = 3)) Å²): an ambiguous or delocalized \
-        Wannier function, a phase-inconsistent gauge, or negative stencil weights too large for the bound"
+        Wannier function, or negative stencil weights too large for the bound"
     )
     return ChordSpread(Ω, _omega_chord_wf(kneighbors, z, r), r, z, margin)
 end
