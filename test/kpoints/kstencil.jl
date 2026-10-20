@@ -35,6 +35,13 @@
     @test any(!iszero, shift) && kpb_G != nnkp.kpb_G[:, perm]
     @test Wannier.bvector_order(kneighbors, kpoints, kpb_k, kpb_G) == order[:, perm]
     @test_throws ErrorException Wannier.bvector_order(kneighbors, kpoints, kpb_k, map(G -> G .+ 1, kpb_G))
+
+    # kpoints written with 8 decimals differ from the exact mesh by ~1e-8,
+    # above the default relative tolerance of `isapprox` for |b| ~ 0.25
+    noisy = [k .+ 1.0e-8 * ((ik % 3) - 1) for (ik, k) in enumerate(nnkp.kpoints)]
+    @test Wannier.bvector_order(kneighbors, noisy, nnkp.kpb_k, nnkp.kpb_G) == order
+    @test Wannier.index_bvector(kneighbors, bglob[2] .+ 1.0e-8) == 2
+    @test isnothing(Wannier.index_bvector(kneighbors, bglob[2] .+ 1.0e-3))
 end
 
 @testitem "kspace_stencil" begin

@@ -949,14 +949,23 @@ function index_bvector(
 end
 
 """
-    index_bvector(kstencil, b)
-    index_bvector(kneighbors, b)
+    index_bvector(kstencil, b; atol = default_w90_kmesh_tol())
+    index_bvector(kneighbors, b; atol = default_w90_kmesh_tol())
 
 The index of the b-vector `b` (fractional coordinates) in the stencil, the
 same at every kpoint; `nothing` if `b` is not in the stencil.
+
+A `b` rebuilt from kpoint coordinates as `k_{b} + G - k` carries the precision
+of the file they were read from (8 decimals in `win` and `nnkp`), so it is
+compared with the absolute tolerance `atol`: the default relative tolerance of
+`isapprox` is below that precision, and `atol` is far below the spacing
+``\\geq 1/N_k`` between distinct b-vectors.
 """
-function index_bvector(stencil::Union{KSpaceStencil, KpointNeighbors}, b::AbstractVector)
-    return findfirst(isapprox(b), bvectors(stencil; fractional = true))
+function index_bvector(
+        stencil::Union{KSpaceStencil, KpointNeighbors}, b::AbstractVector;
+        atol = default_w90_kmesh_tol(),
+    )
+    return findfirst(x -> isapprox(x, b; atol), bvectors(stencil; fractional = true))
 end
 
 function kspace_stencil(
