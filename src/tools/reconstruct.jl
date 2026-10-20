@@ -51,7 +51,8 @@ function reconstruct_fbz_files(
     # amn
     Ai = WannierIO.read_amn("$prefix.iamn").A
     # The factor exp(-i kᵢ R_{n'}) appearing in CPC Eq. 9
-    centers = [p.center for p in nnkp.projections]
+    # spinor runs list their projections in the `spinor_projections` block
+    centers = [p.center for p in something(nnkp.spinor_projections, nnkp.projections)]
     Rs = Wannier.orbital_translations(symops, orbital_reps, centers)
     Asymm = Wannier.symmetrize_gauges(Ai, kpoints_ibz, symops, littlegroup_reps, orbital_reps, Rs)
     Af = Wannier.reconstruct_gauges(Asymm, kpoints_ibz, f2i, symops, orbital_reps, Rs)
