@@ -14,7 +14,6 @@
     sm = read_w90_ibz(prefix)
     model = Wannier.Model(sm)
 
-    # file names of the paper's reproduction archive
     read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
     U_recon = read_gauge("mlwf_reconstructed_u.mat")
     U_sawf_ibz = read_gauge("sawf_schur_u_ibz.mat")
@@ -118,17 +117,18 @@ end
     # the SAWF + OS residual is floating-point round-off (1.3e-11 Å² in the
     # reference); only its order of magnitude is reproducible
     @test d.sawf_os.maximum < 1.0e-10 && reference("sawf_os").max_absolute_A2 < 1.0e-10
-    # the paper's numbers: δ_Ω = 9.76e-1 (max 2.55e2 Å²) for the reconstructed
+    # the paper's numbers: δ_Ω = 1.07 (max 4.10e2 Å²) for the reconstructed
     # MLWF, 1.28e-9 (max 2.65e-8 Å²) for the raw SAWF
-    @test 0.9 < d.mlwf_reconstructed.global_relative < 1 && 200 < d.mlwf_reconstructed.maximum < 300
+    @test 1 < d.mlwf_reconstructed.global_relative < 1.2 && 300 < d.mlwf_reconstructed.maximum < 500
     @test d.sawf_raw.maximum < 1.0e-7 && d.sawf_raw.global_relative < 1.0e-8
 
-    # the slice operation: the largest RMS residual of the reconstructed MLWF, C2z
+    # the slice operation: the largest RMS residual of the reconstructed MLWF,
+    # the inversion
     berry_summary = TOML.parsefile(joinpath(reference_dir, "berry_summary.toml"))
     r = covariance_residual(tb_recon, observable, symops, kpoints).residual
     iworst = argmax(vec(sum(abs2, r; dims = 1)))
-    @test iworst == berry_summary["slice_operation_index"] == 2
-    @test !symops[iworst].time_reversal && occursin("180 deg rotation - cart. axis [0,0,1]", symops[iworst].comment)
+    @test iworst == berry_summary["slice_operation_index"] == 9
+    @test !symops[iworst].time_reversal && occursin("inversion", symops[iworst].comment)
     # one momentum carries > 99.9% of the squared MLWF residual
     outliers = read_table(joinpath(reference_dir, "summary.csv"))
     outlier(name) = outliers.value[findfirst(==(name), outliers.quantity)]

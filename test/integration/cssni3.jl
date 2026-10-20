@@ -11,7 +11,7 @@
 
     root = dataset"CsSnI3"
     reference_dir = joinpath(root, "reference")
-    prefix(mesh, target = "atomic") = joinpath(root, "k$mesh", target, "CsSnI3")
+    prefix(mesh) = joinpath(root, "k$mesh", "CsSnI3")
     superset(mesh) = read_w90_ibz(prefix(mesh); orthonormalize_projections = false)
     win = read_win(prefix(4) * ".win")
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
@@ -100,7 +100,7 @@ end
     @test maximum(vec(sum(sm_sp.frozen_states; dims = 1))) == 4
     @test covariance_residual(sm_sp.gauges, sm_sp) < 1.0e-8
     # the pw2wannier90 files of the same projections give the same start
-    sm_p2w = read_w90_ibz(prefix(4, "Sn_sp"))
+    sm_p2w = read_w90_ibz(joinpath(root, "k4", "Sn_sp", "CsSnI3"))
     set_disentanglement_states!(sm_p2w; dis_win_min = WINDOW[1], dis_win_max = WINDOW[2], dis_froz_min = 3.0, dis_froz_max = 5.6)
     @test sm_p2w.frozen_states == sm_sp.frozen_states
     @test maximum(abs, sm_sp.gauges - sm_p2w.gauges) < 1.0e-6

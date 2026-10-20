@@ -15,7 +15,6 @@
 
     read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
     expand(U_ibz) = reconstruct_gauges(U_ibz, sm.constraint)
-    # keys and file names of the paper's reproduction archive
     gauges = (;
         mlwf_reconstructed = read_gauge("mlwf_reconstructed_u.mat"),
         sawf_full_mesh = expand(read_gauge("sawf_full_mesh_u_ibz.mat")),

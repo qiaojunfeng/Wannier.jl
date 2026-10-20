@@ -18,7 +18,6 @@
     reconstructed = Wannier.Model(sm)
 
     read_gauge(name) = WannierIO.read_u_mat(joinpath(gauges_dir, name)).U
-    # gauge files and method keys are those of the paper's reproduction archive
     sawf_ibz = read_gauge("sawf_schur_u_ibz.mat")
     gauges = (;
         mlwf = read_gauge("mlwf_u.mat"),
@@ -119,7 +118,7 @@ end
         E = bands(tbs)
         summary = TOML.parsefile(joinpath(dir, "summary.toml"))
         @test n_Rvectors(tbs.sawf_raw) == summary["n_rvectors_raw"]
-        @test n_Rvectors(tbs.sawf_os) == summary["n_rvectors_symmetrized"]
+        @test n_Rvectors(tbs.sawf_os) == summary["n_rvectors_os"]
         # the interpolated bands reproduce the reference table
         dir_table = read_table(joinpath(dir, "bands.csv"))
         for key in keys(E)

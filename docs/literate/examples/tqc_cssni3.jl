@@ -43,13 +43,13 @@ readdir(root)
 The dataset holds, per Γ-centred mesh ``N^3`` (N = 4, 6, 8, 12), the
 IBZ files of QE bands 13–40 (the 12 semicore bands
 excluded): the 10 valence bands (I 5p + Sn 5s), the Sn 5p conduction
-triplet, the Cs 5d bands and higher states. The `atomic` target projects
-them onto a superset of atomic orbitals, Cs 6s 5d, Sn 5s 5p and I 5p (19
-orbitals); it is read with `orthonormalize_projections = false` so that its
-raw projections can be recombined below. `Sn_sp` is the 4-orbital basis
-computed by `pw2wannier90.x` itself, for a cross-check.
+triplet, the Cs 5d bands and higher states. They are projected onto a
+superset of atomic orbitals, Cs 6s 5d, Sn 5s 5p and I 5p (19 orbitals), read
+with `orthonormalize_projections = false` so that the raw projections can be
+recombined below. `k4/Sn_sp` holds the 4-orbital basis computed by
+`pw2wannier90.x` itself on ``4^3``, for a cross-check.
 =#
-prefix(mesh, target = "atomic") = joinpath(root, "k$mesh", target, "CsSnI3")
+prefix(mesh) = joinpath(root, "k$mesh", "CsSnI3")
 superset(mesh) = read_w90_ibz(prefix(mesh); orthonormalize_projections = false)
 sm = superset(4)
 
@@ -241,7 +241,7 @@ the Sn 5s 5p projections gives, after the same covariant projection and
 orthonormalization, the same starting gauge: the projections are the same
 columns of the same wave functions.
 =#
-sm_sp_p2w = read_w90_ibz(prefix(4, "Sn_sp"))
+sm_sp_p2w = read_w90_ibz(joinpath(root, "k4", "Sn_sp", "CsSnI3"))
 set_disentanglement_states!(sm_sp_p2w; dis_win_min = WINDOW[1], dis_win_max = WINDOW[2], dis_froz_min = 3.0, dis_froz_max = 5.6)
 maximum(abs, sm_sp.gauges - sm_sp_p2w.gauges)
 

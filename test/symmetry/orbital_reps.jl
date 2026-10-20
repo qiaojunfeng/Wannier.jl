@@ -10,7 +10,7 @@
         "graphene_sawf" => joinpath(dataset"graphene_sawf", "graphene_sawf"),
         "Si2_wyckoff" => joinpath(dataset"Si2_wyckoff", "k6", "16c", "Si2"),
         "Bi2Se3_soc" => joinpath(dataset"Bi2Se3_soc", "k4", "Bi2Se3"),
-        "CsAu3S2_soc dp" => joinpath(dataset"CsAu3S2_soc", "k4", "comp_AuS_dp", "CsAu3S2"),
+        "CsAu3S2_soc dp" => joinpath(dataset"CsAu3S2_soc", "k4", "comp_Au_d_S_p", "CsAu3S2"),
     )
 
     function analytic_and_file(prefix)

@@ -28,8 +28,8 @@ density and is comparable for MLWF and SAWF.
 
 The dataset is the 5 × 5 × 3 comparison mesh of the Supplementary Material
 (75 full-mesh, 12 irreducible k-points). The 7 × 7 × 5 mesh of the main-text
-figure (245 / 30 k-points) is in the reproduction archive of the paper; its
-numbers are quoted at the end.
+figure (245 / 30 k-points) is not shipped; its numbers are quoted at the
+end.
 
 We will
 
@@ -80,26 +80,21 @@ frozen_counts = vec(sum(sm.frozen_states; dims = 1))
 #=
 ## Optimized gauges
 
-Two gauges are shipped, named after the method keys of the paper's
-reproduction archive: the ordinary MLWF optimized on the reconstructed full
+Two gauges are shipped: the ordinary MLWF optimized on the reconstructed full
 mesh (`mlwf_reconstructed`), and the SAWF gauge on the irreducible
-representatives (`sawf_schur`). The paper also optimizes an MLWF directly
-from a full-mesh Wannier90 run (`mlwf`, the *direct MLWF*); its input files
-are 130 MB (420 MB on the dense mesh), so its result enters this page only
-through the reference numbers in `reference/`.
+representatives (`sawf_schur`).
 
 The page reads the stored gauges; set `WANNIER_EXAMPLES_RECOMPUTE=1` to rerun
-the optimizations (about
-20 minutes for the MLWF, under a minute for the SAWF, on eight cores). Both
+the optimizations (about 20 minutes for the MLWF, under a minute for the SAWF,
+on eight cores). Both
 stop on the gradient alone. The SAWF converges. The capped MLWF run does not,
 and its landscape has a discrete set of nearby minima, so the start decides
 which one it reaches. The shipped MLWF gauge is the lowest of ten restarts,
 from the plain projection start and from nine seeded perturbations of size
 ``10^{-2}`` of it (`perturbation` and `seed` of
-[`OptimLBFGS`](@ref Wannier.OptimLBFGS)); `reference/mlwf_restarts.csv`
-lists every run. With these restarts the direct and the reconstructed MLWF
-reach the same minimum, while the plain start alone, the single run below,
-ends about 0.5 Å² higher.
+[`OptimLBFGS`](@ref Wannier.OptimLBFGS)); the dataset's
+`reference/generate.jl --optimize` reruns all ten. The plain start alone, the
+single run below, ends about 0.5 Å² higher.
 =#
 ## a long run returns its stored result, unless the environment sets
 ## WANNIER_EXAMPLES_RECOMPUTE=1 to rerun it
@@ -115,7 +110,7 @@ U_sawf = reconstruct_gauges(U_sawf_ibz, sm.constraint)
 size(U_recon), size(U_sawf_ibz)
 
 #=
-The SAWF spread is ``10`` Å² larger than the MLWF one: with 56 functions and
+The SAWF spread is ``11`` Å² larger than the MLWF one: with 56 functions and
 a window that freezes up to 40 states per k-point, the symmetry constraint
 costs real localization here. The paper's point is what it buys. The
 reference is the sum of the per-function spreads of the shipped gauge in
@@ -136,7 +131,6 @@ for (name, key, U) in (
     )
     @printf("%-20s Ω = %.9f Å²   reference %.9f\n", name, spread(model, U).Ω, Ω_reference(key))
 end
-@printf("%-20s Ω = %.9f Å²   (reference, full-mesh files not shipped)\n", "direct MLWF", Ω_reference("mlwf"))
 
 # The MLWF gauge is far from covariant; the SAWF gauge is covariant to the
 # noise of the spinor representation matrices.
@@ -196,8 +190,8 @@ E_dft = permutedims(reduce(hcat, [block[:, 2] for block in blocks]))   # 96 × 2
 size(E_dft)
 
 # The Fermi energy, the excluded semicore bands and the frozen window are
-# those of the `.win` file. The direct MLWF bands come from the reference
-# table, as `n_wannier × n_kpoints` like the interpolated ones.
+# those of the `.win` file. The interpolated bands are `n_wannier × n_kpoints`,
+# as are the columns of one method in the reference table.
 E_F = win["fermi_energy"]
 excluded = length(win["exclude_bands"])
 interpolated_bands(tbs) = map(tb -> interpolate(tb, BandEnergy(), points).band_energy, tbs)
@@ -206,7 +200,7 @@ function reference_energies(dir, method)
     table = read_table(joinpath(dir, "bands.csv"))
     return permutedims(reduce(hcat, [getproperty(table, Symbol("$(method)_band$(i)_eV")) for i in 1:n_wannier(model)]))
 end
-bands_md = merge((; mlwf = reference_energies(reference_dir, "mlwf")), interpolated_bands(tb_md))
+bands_md = interpolated_bands(tb_md)
 maximum(abs, bands_md.sawf_os - reference_energies(reference_dir, "sawf_os"))
 
 #=
@@ -215,18 +209,15 @@ the frozen-window cutoff, [`band_energy_residual`](@ref), comparing
 energy-ordered eigenvalues by index: the lowest Wannier band belongs to the
 lowest DFT band above the excluded ones. On this coarse mesh the SAWF is a
 few meV worse than the MLWF; on the 7 × 7 × 5 mesh of the paper it is
-slightly better (10.29 against 11.50 meV for the direct MLWF). The RMS is
+slightly better (10.29 against 11.49 meV for the MLWF). The RMS is
 set by the off-mesh truncation of the mesh, not by the symmetry, and its
 difference between gauges has no systematic sign.
 =#
-labels = (;
-    mlwf = "direct MLWF", mlwf_reconstructed = "reconstructed MLWF",
-    sawf_raw = "SAWF", sawf_os = "SAWF + OS",
-)
+labels = (; mlwf_reconstructed = "reconstructed MLWF", sawf_raw = "SAWF", sawf_os = "SAWF + OS")
 frozen_rms_meV(E) = 1000 * band_energy_residual(
     E, E_dft; bands = (excluded + 1):size(E_dft, 1), window = (-Inf, win["dis_froz_max"])
 ).rms
-## the RMS of the four interpolants against the reference table of `dir`
+## the RMS of the three interpolants against the reference table of `dir`
 function print_rms(bands, dir)
     table = read_table(joinpath(dir, "table_interpolation.csv"))
     for key in keys(labels)
@@ -266,14 +257,14 @@ function quartet_widths(E)
         width(E, ik, matched[indexin(quartet, selected)])
     end
 end
-## the widths of the four interpolants against the reference table of `dir`
+## the widths of the three interpolants against the reference table of `dir`
 function print_widths(bands, dir)
     degeneracies = read_table(joinpath(dir, "table_degeneracies.csv"))
     widths = map(quartet_widths, bands)
-    @printf("%-3s %-6s %10s %12s %12s %12s %12s\n", "k", "bands", "DFT", values(labels)...)
+    @printf("%-3s %-6s %10s %20s %12s %12s\n", "k", "bands", "DFT", values(labels)...)
     for (i, (point, quartet)) in enumerate(quartets)
         @printf(
-            "%-3s %-6s %10.3e %12.3e %12.3e %12.3e %12.3e\n", point, "$(first(quartet))-$(last(quartet))",
+            "%-3s %-6s %10.3e %20.3e %12.3e %12.3e\n", point, "$(first(quartet))-$(last(quartet))",
             width(E_dft, tick_index[point], quartet), (widths[key][i] for key in keys(labels))...
         )
     end
@@ -285,13 +276,13 @@ function print_widths(bands, dir)
 end
 widths_md = print_widths(bands_md, reference_dir);
 
-# The smallest and largest quartet width (meV) of the two MLWF interpolants:
-extrema(vcat(widths_md.mlwf, widths_md.mlwf_reconstructed))
+# The smallest and largest quartet width (meV) of the MLWF interpolant:
+extrema(widths_md.mlwf_reconstructed)
 
 #=
 The SAWF + OS widths are roundoff, which changes with the BLAS threading and
 summation order, so they agree with the reference only in magnitude.
-Both MLWF interpolants split the protected quartets by tens to hundreds of
+The MLWF interpolant splits the protected quartets by tens to hundreds of
 meV, the range above. The raw interpolant of the SAWF gauge keeps them
 degenerate to ``10^{-7}`` meV: the symmetry comes from the gauge, and what
 remains is its covariance residual, at the optimizer tolerance. SAWF + OS
@@ -310,7 +301,7 @@ md_summary = TOML.parsefile(joinpath(reference_dir, "summary.toml"))
 
 At Z the DFT bands 45–48 form two distinct Kramers doublets 16 meV apart.
 The splitting *within* a doublet tests the symmetry, the separation of the
-two doublet means tests the accuracy of the energies. The MLWFs split the
+two doublet means tests the accuracy of the energies. The MLWF splits the
 doublets by several meV and SAWF + OS does not; on this coarse mesh
 every interpolant misplaces the upper doublet by 80 meV or more, so neither
 reproduces the separation: exact degeneracies and accurate doublet energies
@@ -320,7 +311,7 @@ iz = tick_index["Z"]
 doublets = read_table(joinpath(reference_dir, "table_Z_doublets.csv"))
 @printf("%-20s %16s %16s %16s\n", "interpolant", "45-46 split", "47-48 split", "separation (meV)")
 @printf("%-20s %16.3e %16.3e %16.3f\n", "DFT", width(E_dft, iz, 45:46), width(E_dft, iz, 47:48), 1000 * (sum(E_dft[47:48, iz]) - sum(E_dft[45:46, iz])) / 2)
-for key in (:mlwf, :mlwf_reconstructed, :sawf_os)
+for key in (:mlwf_reconstructed, :sawf_os)
     E = bands_md[key]
     matched = matched_bands(E, iz, selected)
     low, high = matched[indexin(45:46, selected)], matched[indexin(47:48, selected)]
@@ -346,9 +337,9 @@ wigner_seitz_dir = joinpath(reference_dir, "wigner_seitz")
 tb_ws = interpolants(WignerSeitz())
 (n_Rvectors(tb_ws.sawf_raw), n_Rvectors(tb_ws.sawf_os))
 
-# and the raw SAWF interpolant splits the quartets as the MLWFs do, while
+# and the raw SAWF interpolant splits the quartets as the MLWF does, while
 # SAWF + OS keeps them degenerate in this realization too.
-bands_ws = merge((; mlwf = reference_energies(wigner_seitz_dir, "mlwf")), interpolated_bands(tb_ws))
+bands_ws = interpolated_bands(tb_ws)
 widths_ws = print_widths(bands_ws, wigner_seitz_dir);
 
 # The enforced degeneracies of SAWF + OS do not depend on the realization;
@@ -370,8 +361,8 @@ mesh_shift(a, b) = maximum(abs, interpolate(a, BandEnergy(), mesh).band_energy -
 tb_recon_os = TightBindingModel(model, U_recon; symmetry = sm.constraint.wannier_symmetry)
 @printf(
     "on-mesh eigenvalue shift by OS: MLWF %.3f eV (reference %.3f), SAWF %.3e eV (reference %.3e)\n",
-    mesh_shift(tb_recon_os, tb_md.mlwf_reconstructed), md_summary["mlwf_symmetrization_mesh_shift_eV"],
-    mesh_shift(tb_md.sawf_os, tb_md.sawf_raw), md_summary["sawf_symmetrization_mesh_shift_eV"]
+    mesh_shift(tb_recon_os, tb_md.mlwf_reconstructed), md_summary["mlwf_os_mesh_shift_eV"],
+    mesh_shift(tb_md.sawf_os, tb_md.sawf_raw), md_summary["sawf_os_mesh_shift_eV"]
 )
 
 #=
@@ -395,7 +386,6 @@ axislegend(ax; position = :rt)
 
 wax = Axis(fig[1, 2]; yscale = log10, ylabel = "quartet width (meV)", xticks = (1:12, ["$p $(first(q))–$(last(q))" for (p, q) in quartets]), xticklabelrotation = π / 3)
 for (values, label, color, marker) in (
-        (widths_md.mlwf, "direct MLWF", :steelblue, :circle),
         (widths_md.mlwf_reconstructed, "reconstructed MLWF", :seagreen, :utriangle),
         (widths_md.sawf_raw, "SAWF", :darkorange, :diamond),
         (widths_md.sawf_os, "SAWF + OS", :red, :rect),
@@ -415,13 +405,13 @@ fig
 - The spinor IBZ files (12 of 75 k-points) reconstruct the full
   mesh; the symmetric problem is feasible with 28 to 40 frozen states per
   k-point.
-- The SAWF gauge costs about 10 Å² of spread. Its RMS error against DFT is
+- The SAWF gauge costs about 11 Å² of spread. Its RMS error against DFT is
   comparable to that of the MLWF: a few meV worse on this mesh, slightly
   better on the 7 × 7 × 5 mesh of the paper.
 - Off-mesh symmetry is set by the gauge: with minimum-distance replicas the
   SAWF interpolant keeps every quartet degenerate to ``10^{-7}`` meV, against
-  tens to hundreds of meV for either MLWF, and SAWF + OS to roundoff. On the
-  7 × 7 × 5 mesh the numbers are 27 meV for the direct MLWF, ``4 \times
+  tens to hundreds of meV for the MLWF, and SAWF + OS to roundoff. On the
+  7 × 7 × 5 mesh the numbers are 27 meV for the MLWF, ``4 \times
   10^{-7}`` meV for the SAWF and below ``5 \times 10^{-11}`` meV for SAWF + OS.
 - Wigner–Seitz replicas break the symmetry of every raw interpolant; SAWF +
   OS keeps the quartets degenerate in either realization. OS needs a

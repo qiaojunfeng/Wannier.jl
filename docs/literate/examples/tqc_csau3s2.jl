@@ -21,7 +21,7 @@ Wannierizable. Three band sets are tested:
 | target | bands | WFs | expectation |
 |---|---|---|---|
 | `frag_S_pz`, `frag_Cs_spz` | the quartet 75–78 | 4 | infeasible (fragile) |
-| `comp_AuS_dp` | the isolated block 37–78 | 42 | feasible, converges: the natural composite |
+| `comp_Au_d_S_p` | the isolated block 37–78 | 42 | feasible, converges: the natural composite |
 | complement: Au even pairs, S ``p``, ``s`` pair at the empty `1b` | the block without the quartet, 37–74 | 38 | feasible, converges: the quartet is fragile by definition |
 =#
 
@@ -76,7 +76,7 @@ function read_table(path)
 end
 feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
 @printf("%-5s %-12s %-3s %-9s %-48s %s\n", "mesh", "target", "WFs", "feasible", "infeasible at", "reference")
-for mesh in (4, 6, 8), target in ("frag_S_pz", "frag_Cs_spz", "comp_AuS_dp")
+for mesh in (4, 6, 8), target in ("frag_S_pz", "frag_Cs_spz", "comp_Au_d_S_p")
     sm = build(mesh, target)
     report = wannier_feasibility(sm)
     bad = join(unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)])), ",")
@@ -139,17 +139,46 @@ function sawf_spread(mesh, target, layout_name, sm)
 end
 @printf("%-5s %10s %10s %10s %10s   %s\n", "mesh", "Ω SAWF", "max ω_n", "Ω MLWF", "Ω_SAWF-Ω_MLWF", "reference SAWF / MLWF")
 for mesh in (4, 6, 8)
-    sm = build(mesh, "comp_AuS_dp")
-    sp, _, _ = sawf_spread(mesh, "comp_AuS_dp", "schur", sm)
-    i = findfirst(j -> spreads.mesh[j] == mesh && spreads.target[j] == "comp_AuS_dp", eachindex(spreads.mesh))
+    sm = build(mesh, "comp_Au_d_S_p")
+    sp, _, _ = sawf_spread(mesh, "comp_Au_d_S_p", "schur", sm)
+    i = findfirst(j -> spreads.mesh[j] == mesh && spreads.target[j] == "comp_Au_d_S_p", eachindex(spreads.mesh))
     @printf("%-5d %10.4f %10.4f %10.4f %10.4f   %.4f / %.4f\n", mesh, sp.Ω, maximum(sp.ω), spreads.omega_mlwf_A2[i], sp.Ω - spreads.omega_mlwf_A2[i], spreads.omega_sawf_A2[i], spreads.omega_mlwf_A2[i])
 end
+
+#=
+The SAWF tight-binding model of the ``8^3`` mesh against the QE bands along
+Γ–M–K–Γ–A–L–H–A (`outputs/qe_bands.xml`): its 42 bands follow the DFT bands
+37–78 to within a meV, up to the fragile quartet that ends at the Fermi level.
+=#
+using QuantumEspressoIO
+using CairoMakie
+
+qe = QuantumEspressoIO.read_pw_xml(joinpath(root, "outputs", "qe_bands.xml"))
+sm_block = build(8, "comp_Au_d_S_p")
+U_block = read_u_mat(joinpath(root, "gauges", "k8_comp_Au_d_S_p_sawf_schur_u_ibz.mat")).U
+tb_block = TightBindingModel(sm_block, U_block; centers = :target)
+kpath = KPath(
+    reciprocal_lattice(real_lattice(sm_block)), map(Vector{Float64}, qe.kpoints),
+    [1, 31, 51, 81, 101, 131, 151, 181], ["Γ", "M", "K", "Γ", "A", "L", "H", "A"],
+)
+E_tb = band_structure(tb_block, kpath).band_energy
+residual = band_energy_residual(E_tb, qe.eigenvalues; bands = 37:78)
+@printf("RMS %.2f meV, max %.2f meV\n", 1000 * residual.rms, 1000 * residual.max)
+
+#
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe.eigenvalues[33:82, :], E_tb;
+    kwargs1 = (label = "QE DFT", linecolor = :grey),
+    kwargs2 = (label = "SAWF Au d + S p, 8³", linecolor = :firebrick, linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+fig
 
 # In band-representation terms: the Au ``d`` + S ``p`` target induces exactly
 # the irreps of the 42 bands at every maximal kpoint, and the block
 # decomposes into elementary band representations.
-block = irreps("comp_AuS_dp")
-irreps_mismatch(block, induced("comp_AuS_dp"))
+block = irreps("comp_Au_d_S_p")
+irreps_mismatch(block, induced("comp_Au_d_S_p"))
 
 #
 decompose_band_representation(block)
@@ -176,7 +205,7 @@ block plus a Kramers ``s`` pair at the empty inversion center, Wyckoff ``1b``
 of the standard setting (the dataset's origin; Cs sits at ``1a``): the
 quartet is the difference ``(3f|s½) − (1b|s½)``, six states minus two.
 =#
-complement = bloch_irreps(build(6, "comp_AuS_dp"), setting; bands = 1:38)
+complement = bloch_irreps(build(6, "comp_Au_d_S_p"), setting; bands = 1:38)
 classify_band_topology(complement)
 
 #
@@ -218,9 +247,9 @@ end
 # meshes: the real-space map keeps most of its weight in the home cell, the
 # transferred frame is close to orthonormal, and the covariant projection
 # barely moves it.
-sm6, sm8 = build(6, "comp_AuS_dp"), build(8, "comp_AuS_dp")
-Uref6 = reconstruct_gauges(read_u_mat(joinpath(root, "gauges", "k6_comp_AuS_dp_sawf_schur_u_ibz.mat")).U, sm6.constraint)
-Uref8 = reconstruct_gauges(read_u_mat(joinpath(root, "gauges", "k8_comp_AuS_dp_sawf_schur_u_ibz.mat")).U, sm8.constraint)
+sm6, sm8 = build(6, "comp_Au_d_S_p"), build(8, "comp_Au_d_S_p")
+Uref6 = reconstruct_gauges(read_u_mat(joinpath(root, "gauges", "k6_comp_Au_d_S_p_sawf_schur_u_ibz.mat")).U, sm6.constraint)
+Uref8 = reconstruct_gauges(read_u_mat(joinpath(root, "gauges", "k8_comp_Au_d_S_p_sawf_schur_u_ibz.mat")).U, sm8.constraint)
 U6 = read_u_mat(joinpath(root, "gauges", "k6_complement_sawf_schur_u.mat")).U   # the complement gauge on the full mesh
 U8_dst, W = transfer_gauges(U6, Uref6, sm6.constraint.kpoint_stars.kpoints_fbz, Uref8, sm8.constraint.kpoint_stars.kpoints_fbz)
 @printf(
@@ -250,9 +279,9 @@ end
 #=
 ### A start without the transfer
 
-The `1b` pair has no projection in this dataset. With an ``s`` projection at
-the empty `1b` site added to the Au ``d`` and S ``p`` projections (an input
-of the paper's archive, not shipped here), every target orbital is spanned
+The `1b` pair has no projection in `comp_Au_d_S_p`. With an ``s`` projection
+at the empty `1b` site added to the Au ``d`` and S ``p`` projections (the
+`comp_Au_d_S_p_1b_s` files of the dataset), every target orbital is spanned
 and the constrained localization converges from the covariant projection on
 every mesh, but into a higher basin than the transferred start reaches. The
 symmetrized MLWF from that start, the recipe that reaches the lower basin

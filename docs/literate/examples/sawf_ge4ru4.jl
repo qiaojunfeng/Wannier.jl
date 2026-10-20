@@ -87,7 +87,7 @@ isfeasible(wannier_feasibility(sm))
 | `sawf_factorized` | SAWF, projector layout, IBZ-factorized evaluation |
 | `sawf_schur` | SAWF, Schur layout (the default), IBZ-factorized evaluation |
 
-The keys are those of the paper's reproduction archive. All four are stopped
+All four are stopped
 after exactly 100 L-BFGS iterations, every other stopping rule disabled,
 which is the benchmark of the paper. The [`Problem`](@ref) objects below are
 exactly those; their [`n_real_variables`](@ref) are the variable counts of
@@ -148,8 +148,8 @@ equivalence_reference(name) = equivalence.value[findfirst(==(name), equivalence.
 #=
 The optimized gauges are shipped as Wannier90 `_u.mat` files: the MLWF ones
 on the full mesh, the SAWF ones on the 11 irreducible representatives, from
-which [`reconstruct_gauges`](@ref) recovers the full mesh exactly. They are
-the gauges of the paper's reproduction archive, and the page reads them. Set
+which [`reconstruct_gauges`](@ref) recovers the full mesh exactly. The page
+reads them. Set
 `WANNIER_EXAMPLES_RECOMPUTE=1` to rerun the four 100-iteration optimizations
 instead (about a minute on eight cores), and the two converged runs (several
 minutes), which stop on the gradient alone.
@@ -198,8 +198,8 @@ The two projector-layout methods start from the same gauge and evaluate the
 same function, so they follow the same iterates and end at the same spread;
 the Schur layout repairs the frozen subspace within its symmetry blocks and
 starts elsewhere. What separates the methods is the cost of an iteration,
-which this page does not time: the wall times depend on the machine and are
-recorded in the paper's reproduction archive. There, the Schur method runs
+which this page does not time: the wall times depend on the machine. In the
+paper's benchmark, the Schur method runs
 its 100 iterations 6.9 times faster than the full-mesh MLWF (Supplementary
 Material, Ge₄Ru₄ benchmark table).
 =#

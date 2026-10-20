@@ -10,7 +10,7 @@
     root = dataset"CsAu3S2_soc"
     reference_dir = joinpath(root, "reference")
     build(mesh, target) = read_w90_ibz(joinpath(root, "k$mesh", target, "CsAu3S2"))
-    win = read_win(joinpath(root, "k4", "comp_AuS_dp", "CsAu3S2.win"))
+    win = read_win(joinpath(root, "k4", "comp_Au_d_S_p", "CsAu3S2.win"))
     setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
     # BCS label of the kpoint locus, with its free parameters off the special points: Σ(0.75)
     klabel(k) = string(kpoint_locus(setting, k))
@@ -25,7 +25,7 @@
 end
 
 @testitem "CsAu3S2: fragile quartet rejected, the 42-band composite feasible" setup = [CsAu3S2SOC] begin
-    for mesh in (4, 6), target in ("frag_S_pz", "frag_Cs_spz", "comp_AuS_dp")
+    for mesh in (4, 6), target in ("frag_S_pz", "frag_Cs_spz", "comp_Au_d_S_p")
         sm = build(mesh, target)
         row = findfirst(i -> feasibility.mesh[i] == mesh && feasibility.target[i] == target, eachindex(feasibility.mesh))
         @test n_bands(sm) == Int(feasibility.n_bands[row]) && n_wannier(sm) == Int(feasibility.n_wann[row])
@@ -51,11 +51,11 @@ end
     using LinearAlgebra
     row(target, layout) = findfirst(i -> spreads.mesh[i] == 4 && spreads.target[i] == target && spreads.layout[i] == layout, eachindex(spreads.mesh))
     # Au d + S p composite: converged atomic limit within 0.05 Å² of the MLWF
-    sm = build(4, "comp_AuS_dp")
+    sm = build(4, "comp_Au_d_S_p")
     full = Wannier.Model(sm)
-    U_ibz = sawf_ibz_gauge(4, "comp_AuS_dp", "schur")
+    U_ibz = sawf_ibz_gauge(4, "comp_Au_d_S_p", "schur")
     sp = spread(full, reconstruct_gauges(U_ibz, sm.constraint))
-    i = row("comp_AuS_dp", "schur")
+    i = row("comp_Au_d_S_p", "schur")
     @test isapprox(sp.Ω, spreads.omega_sawf_A2[i]; atol = 1.0e-6)
     @test 0 < sp.Ω - spreads.omega_mlwf_A2[i] < 0.1   # the symmetry constraint costs 0.07 Å²
     @test maximum(sp.ω) < 3.1
@@ -63,11 +63,11 @@ end
     # .isym representations and keeps that floor; a fresh Schur gauge on the
     # analytic representations reaches 5e-6 (test/symmetry/orbital_reps.jl)
     @test covariance_residual(U_ibz, sm) < 5.0e-5
-    U_mlwf = WannierIO.read_u_mat(joinpath(root, "gauges", "k4_comp_AuS_dp_mlwf_u.mat")).U
+    U_mlwf = WannierIO.read_u_mat(joinpath(root, "gauges", "k4_comp_Au_d_S_p_mlwf_u.mat")).U
     @test isapprox(spread(full, U_mlwf).Ω, spreads.omega_mlwf_A2[i]; atol = 1.0e-6)
     # across meshes the 42-WF composite converges
     Ω(target, layout) = [spreads.omega_sawf_A2[j] for j in eachindex(spreads.mesh) if spreads.target[j] == target && spreads.layout[j] == layout]
-    @test maximum(abs, diff(Ω("comp_AuS_dp", "schur"))) < 3
+    @test maximum(abs, diff(Ω("comp_Au_d_S_p", "schur"))) < 3
 end
 
 @testitem "CsAu3S2: the complement of the quartet, reference tables" setup = [CsAu3S2SOC] begin

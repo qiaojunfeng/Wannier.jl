@@ -457,8 +457,8 @@ end
     S_pz = induced_irreps(read_nnkp(load("frag_S_pz") * ".nnkp").spinor_projections, setting)
     @test sort(differs(quartet, S_pz)) == sort(["Γ", "A", "M", "L"])
     # the 42-band block of Au d and S p: the atomic target matches everywhere
-    block = irreps("comp_AuS_dp")
-    AuS = induced_irreps(read_nnkp(load("comp_AuS_dp") * ".nnkp").spinor_projections, setting)
+    block = irreps("comp_Au_d_S_p")
+    AuS = induced_irreps(read_nnkp(load("comp_Au_d_S_p") * ".nnkp").spinor_projections, setting)
     @test isempty(differs(block, AuS))
     elementary = decompose_band_representation(block)
     @test !isempty(elementary)

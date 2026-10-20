@@ -9,8 +9,8 @@ CurrentModule = Wannier
 #=
 This tutorial reproduces the graphene example of the paper on
 symmetry-adapted Wannier functions (SAWF) optimized on the irreducible
-Brillouin zone (IBZ): Supplementary Material figure
-`figure_graphene_interpolation` and the graphene benchmark table.
+Brillouin zone (IBZ): the graphene interpolation figure and benchmark table
+of the Supplementary Material.
 Every number printed below is compared with the value shipped in the
 `reference/` folder of the dataset, so the page doubles as a reproducibility
 record.
@@ -107,7 +107,7 @@ isfeasible(report)
 ## Optimized gauges
 
 The three optimizations take a few seconds for graphene. Each stops on the
-gradient alone, as the runs of the paper's reproduction archive do.
+gradient alone.
 =#
 solver = (; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0, spread_tol = 0, show_every = 0)
 U_mlwf = localize(model; solver...)
@@ -393,9 +393,6 @@ axislegend(zoom; position = :ct, framevisible = false)
 fig
 
 #=
-The `figure_graphene_interpolation.pdf` in `reference/` is the
-same comparison drawn for the paper.
-
 ## What to take away
 
 - The IBZ files carry the whole calculation: the reconstructed

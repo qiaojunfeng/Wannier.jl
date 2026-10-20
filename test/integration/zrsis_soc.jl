@@ -2,7 +2,6 @@
     # Shipped gauges and reference numbers of the ZrSiS SOC paper example on
     # the 5x5x3 comparison mesh; docs/literate/examples/sawf_zrsis.jl shows the
     # same quantities with prose. Both must agree with reference/ in the artifact.
-    # Gauge files and method keys are those of the paper's reproduction archive.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
     export sm, model, U_recon, U_sawf, U_sawf_ibz, reference_dir, wigner_seitz_dir, win, metrics, points, kpath,
         E_dft, reference_bands, tick_index, matched_bands, read_table, interpolants
@@ -46,7 +45,7 @@
         @assert maximum(maximum(abs, Wannier.Vec3(table.kx[i], table.ky[i], table.kz[i]) - points[i]) for i in eachindex(table.kx)) < 1.0e-13
         return Dict(
             key => permutedims(reduce(hcat, [getproperty(table, Symbol("$(key)_band$(i)_eV")) for i in 1:56]))
-                for key in ("mlwf", "mlwf_reconstructed", "sawf_raw", "sawf_os")
+                for key in ("mlwf_reconstructed", "sawf_raw", "sawf_os")
         )
     end
 
@@ -118,7 +117,6 @@ end
     for (key, E) in bands
         @test maximum(abs, E - reference[key]) < 1.0e-8
     end
-    bands["mlwf"] = reference["mlwf"]   # the direct MLWF, archive data
     # the symmetrization moves the SAWF interpolant only by the covariance
     # residual of the gauge, on and off the mesh
     @test isapprox(maximum(abs, bands["sawf_raw"] - bands["sawf_os"]), summary["max_raw_to_os_sawf_difference_eV"]; rtol = 1.0e-3)
@@ -150,11 +148,11 @@ end
                 @test isapprox(w, getproperty(degeneracies, Symbol("$(key)_gap_meV"))[row]; atol = 1.0e-9, rtol = 1.0e-6)
             end
             key == "sawf_raw" && @test w < 1.0e-6                     # by the gauge alone
-            key in ("mlwf", "mlwf_reconstructed") && @test w > 5
+            key == "mlwf_reconstructed" && @test w > 5
         end
     end
 
-    # Kramers doublets at Z: split by the MLWF interpolants, not by the SAWF
+    # Kramers doublets at Z: split by the MLWF interpolant, not by the SAWF
     iz = tick_index["Z"]
     doublets = read_table(joinpath(reference_dir, "table_Z_doublets.csv"))
     for (key, E) in bands
@@ -177,9 +175,9 @@ end
     mesh = kpoints(model)
     mesh_shift(a, b) = maximum(abs, interpolate(a, BandEnergy(), mesh).band_energy - interpolate(b, BandEnergy(), mesh).band_energy)
     tb_recon_os = TightBindingModel(model, U_recon; symmetry = sm.constraint.wannier_symmetry)
-    @test isapprox(mesh_shift(tb_recon_os, tbs["mlwf_reconstructed"]), summary["mlwf_symmetrization_mesh_shift_eV"]; rtol = 1.0e-6)
+    @test isapprox(mesh_shift(tb_recon_os, tbs["mlwf_reconstructed"]), summary["mlwf_os_mesh_shift_eV"]; rtol = 1.0e-6)
     @test mesh_shift(tb_recon_os, tbs["mlwf_reconstructed"]) > 1
-    @test isapprox(mesh_shift(tbs["sawf_os"], tbs["sawf_raw"]), summary["sawf_symmetrization_mesh_shift_eV"]; rtol = 1.0e-3)
+    @test isapprox(mesh_shift(tbs["sawf_os"], tbs["sawf_raw"]), summary["sawf_os_mesh_shift_eV"]; rtol = 1.0e-3)
 end
 
 @testitem "ZrSiS SOC: Wigner-Seitz realization" setup = [ZrSiSSOC] begin
@@ -189,14 +187,13 @@ end
     tbs = interpolants(WignerSeitz())
     summary = TOML.parsefile(joinpath(wigner_seitz_dir, "summary.toml"))
     @test (n_Rvectors(tbs["sawf_raw"]), n_Rvectors(tbs["sawf_os"])) ==
-        (summary["n_rvectors_raw"], summary["n_rvectors_symmetrized"]) == (75, 147)
+        (summary["n_rvectors_raw"], summary["n_rvectors_os"]) == (75, 147)
 
     reference = reference_bands(wigner_seitz_dir)
     bands = Dict(key => interpolate(tb, BandEnergy(), points).band_energy for (key, tb) in tbs)
     for (key, E) in bands
         @test maximum(abs, E - reference[key]) < 1.0e-8
     end
-    bands["mlwf"] = reference["mlwf"]   # the direct MLWF, archive data
 
     excluded = length(win["exclude_bands"])
     frozen_rms_meV(E) = 1000 * band_energy_residual(E, E_dft; bands = (excluded + 1):size(E_dft, 1), window = (-Inf, win["dis_froz_max"])).rms

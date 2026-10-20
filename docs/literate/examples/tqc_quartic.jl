@@ -120,7 +120,7 @@ function quartic_minima(mass, N; free = true)
     return (; result..., Q4_free = quartic_energy(model, r_free.solution).Q4, Ω_mlwf = spread(model, r_mlwf.solution).Ω, mlwf_stop = r_mlwf.termination_reason)
 end
 
-## the reference run (QiHughesZhang_model of the paper archive), a⁴ and a²
+## the reference run, a⁴ and a²
 reference = (
     N = [4, 6, 8, 10, 12, 16],
     Q4_theta = [0.52986664, 0.88296491, 1.30208486, 1.74602651, 2.19830689, 3.11079306],

@@ -79,11 +79,9 @@ model = Wannier.Model(sm)
 The MLWF gauge optimized on the reconstructed full mesh (the reconstructed
 MLWF, which shares the SAWF input, so that its difference from the SAWF is
 due to the gauge alone) and the SAWF gauge on the 59 irreducible
-representatives, both those of the paper's reproduction archive. The paper's
-direct MLWF, from an independent full-mesh Wannier90 run (370 MB of input
-files), enters this page through the reference numbers only. All runs stop at
-the 600-iteration cap before the gradient tolerance of ``10^{-8}`` is
-reached; the SAWF ends at ``|g| = 5 \times 10^{-8}``.
+representatives. Both runs stop at the 600-iteration cap before the gradient
+tolerance of ``10^{-8}`` is reached; the SAWF ends at
+``|g| = 6 \times 10^{-8}``.
 =#
 read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
 U_recon = read_gauge("mlwf_reconstructed_u.mat")
@@ -105,7 +103,6 @@ row(name) = map(column -> column[findfirst(==(name), optimization.method)], opti
     "%-20s Ω = %.9f Å²   reference %.9f (%d iterations)\n", "SAWF",
     spread(model, U_sawf).Ω, row("sawf_schur").omega_A2, row("sawf_schur").iterations
 )
-@printf("%-20s Ω = %.9f Å²   (reference, full-mesh files not shipped)\n", "direct MLWF", row("mlwf").omega_A2)
 
 # The SAWF gauge is covariant to the noise of the spinor representations.
 metrics = read_table(joinpath(reference_dir, "gauge_and_input_metrics.csv"))
@@ -209,13 +206,12 @@ for (name, d) in pairs(covariance)
     r = reference_residual(String(name))
     @printf("%-20s %12.2e %12.2e %12.2e   %.2e / %.2e\n", name, d.maximum, d.rms, d.global_relative, r.max_absolute_A2, r.global_relative)
 end
-@printf("%-20s %12.2e %12s %12.2e   (reference)\n", "mlwf (direct)", reference_residual("mlwf").max_absolute_A2, "", reference_residual("mlwf").global_relative)
 
 #=
 The raw Fourier interpolant of the SAWF gauge is already covariant to a few
 ``10^{-8}`` Å², because the gauge itself is covariant on the mesh up to the
 noise of the representation data; operator symmetrization removes the
-remaining off-mesh residual down to roundoff. Both MLWF interpolants break the
+remaining off-mesh residual down to roundoff. The MLWF interpolant breaks the
 symmetry at the level of the curvature itself.
 
 The order-one ``δ_Ω`` of the MLWF does not mean an order-one error at every
@@ -258,8 +254,7 @@ worst = symmetry_operations(sm)[iworst]
 (iworst, berry_summary["slice_operation_index"], worst.comment)
 
 #=
-It is ``C_{2z}``, the 180° rotation about the magnetization axis, as in the
-paper.
+It is the inversion ``\{\bar 1|0\}``, as in the paper.
 =#
 
 #
@@ -273,17 +268,18 @@ slices = map((; mlwf_reconstructed = tb_recon, sawf_raw = tb_raw, sawf_os = tb_s
     residual = [norm(target[:, :, i] - parity_worst .* R_worst * source[:, :, i] * R_worst') for i in eachindex(slice_kpoints)]
     (; axial, residual)
 end
-# agreement with the reference slice, for SAWF + OS
-rows = findall(==("sawf_os"), slice_reference.method)
-reference_norm = hypot.(slice_reference.omega_x_A2[rows], slice_reference.omega_y_A2[rows], slice_reference.omega_z_A2[rows])
-maximum(abs, [norm(slices.sawf_os.axial[i]) for i in eachindex(slice_kpoints)] .- reference_norm)
+# agreement with the SAWF + OS reference on a 20 × 20 sub-grid of the slice;
+# point (i, j) of the grid is entry j N + i + 1 of `slice_kpoints`
+reference_points = @. Int(slice_reference.j) * N + Int(slice_reference.i) + 1
+reference_norm = hypot.(slice_reference.omega_x_A2, slice_reference.omega_y_A2, slice_reference.omega_z_A2)
+maximum(abs, [norm(slices.sawf_os.axial[k]) for k in reference_points] .- reference_norm)
 
 #=
 ## Figure
 
 Top row: ``\Omega_z`` on the slice, on a symmetric logarithmic scale clipped
 at the 98th percentile of ``|\Omega_z|``, as in the paper. Bottom row: the
-covariance residual ``Δ_g`` for ``C_{2z}``, logarithmic, on one shared color
+covariance residual ``Δ_g`` for the inversion, logarithmic, on one shared color
 scale. The MLWF residual is of the size of the curvature; the SAWF + OS
 residual is at floating-point precision. The axes are ``k_x a / 2π = u`` and
 ``k_z a / 2π = v``.
@@ -359,13 +355,11 @@ end
 #=
 ## What to take away
 
-- The spinor IBZ files (59 of 512 k-points) reproduce the direct
-  full-mesh eigenvalues to ``6 \times 10^{-8}`` eV (reference metric).
 - The SAWF gauge costs 6.5 Å² of spread against the MLWF and about 1.5 meV of
   RMS below the Fermi level.
 - At 32 random momenta and all 16 magnetic operations, the relative Berry
-  curvature covariance residual ``δ_Ω`` is ``9.8 \times 10^{-1}`` for the
-  reconstructed MLWF, ``1.3 \times 10^{-9}`` for the SAWF and a few
+  curvature covariance residual ``δ_Ω`` is ``1.1`` for the reconstructed
+  MLWF, ``1.3 \times 10^{-9}`` for the SAWF and a few
   ``10^{-13}``, roundoff, for SAWF + OS (``2.4 \times 10^{-13}`` in the
   paper); one momentum at the Fermi surface carries more than 99.9% of the
   MLWF residual.
