@@ -1,0 +1,104 @@
+# The Stengel–Spaldin spread (src/localization/stengel_spaldin.jl): its
+# gradient, its invariances, its agreement with the Marzari–Vanderbilt spread
+# and its minimization.
+
+@testitem "Stengel-Spaldin spread gradient" begin
+    using LinearAlgebra, NLSolversBase, Random
+    using Wannier.Datasets
+    model = read_w90(dataset"Si2_coarse/Si2"; chk = dataset"Si2_coarse/outputs/Si2.chk")
+    # a generic gauge: the MLWF gauge rotated at random at every kpoint
+    Random.seed!(20261020)
+    U = copy(model.gauges)
+    for ik in axes(U, 3)
+        U[:, :, ik] .= U[:, :, ik] * Matrix(qr(randn(ComplexF64, size(U, 2), size(U, 2))).Q)
+    end
+    fd_gradient(prob, U) = NLSolversBase.gradient!(
+        NLSolversBase.OnceDifferentiable(x -> objective_and_gradient!(nothing, prob, x), copy(U), 0.0), U
+    )
+    # a stencil that is not closed under b → -b and has a negative weight:
+    # the gradient assembles both endpoints of every link
+    kstencil = model.kneighbors.kstencil
+    keep = [1, 2, 3, 5, 6]
+    w = kstencil.bweights[keep] .* [1, 1, -0.5, 1, 2]
+    half = Wannier.KSpaceStencil(kstencil.recip_lattice, kstencil.kgrid, kstencil.bvectors[keep], w)
+    model_half = Wannier.Model(
+        model; kneighbors = KpointNeighbors(half, kpoints(model)),
+        overlaps = model.overlaps[:, :, keep, :],
+    )
+    for m in (model, model_half)
+        prob = Wannier.Problem(m, StengelSpaldin(), Wannier.ULayout())
+        G = zero(U)
+        Ω = objective_and_gradient!(G, prob, U)
+        @test Ω ≈ evaluate(m, StengelSpaldin(), U).Ω
+        G_ref = fd_gradient(prob, U)
+        @test isapprox(G, G_ref; atol = 1.0e-6 * max(1, norm(G_ref)))
+    end
+end
+
+@testitem "Stengel-Spaldin spread invariances" begin
+    using LinearAlgebra
+    using Wannier.Datasets
+    model = read_w90(dataset"Si2_valence/Si2_valence")
+    Ω = evaluate(model, StengelSpaldin())
+    @test Ω isa StengelSpaldinSpread
+    @test Ω.Ω ≈ sum(Ω.ω)
+    @test all(Ω.ω .> 0)
+    # z(n, -b) = conj z(n, b)
+    bvecs = bvectors(model)
+    for ib in eachindex(bvecs)
+        jb = findfirst(b -> isapprox(b, -bvecs[ib]; atol = 1.0e-8), bvecs)
+        @test Ω.z[:, jb] ≈ conj.(Ω.z[:, ib])
+    end
+
+    # a rigid shift of every WF by τ, M(k, b) → e^{-ib·τ} M(k, b), leaves the
+    # spread unchanged and moves every center by τ
+    τ = Wannier.Vec3(0.37, -0.21, 0.13)
+    overlaps = copy(model.overlaps)
+    for ib in eachindex(bvecs)
+        overlaps[:, :, ib, :] .*= cis(-dot(bvecs[ib], τ))
+    end
+    Ωs = evaluate(Wannier.Model(model; overlaps), StengelSpaldin())
+    @test Ωs.Ω ≈ Ω.Ω
+    @test Ωs.r ≈ Ω.r .+ Ref(τ)
+
+    # relabeling WF 1 by a lattice vector moves its center by that vector
+    R = [1, 0, 0]
+    V = copy(model.gauges)
+    for (ik, k) in enumerate(kpoints(model))
+        V[:, 1, ik] .*= cis(-2π * dot(k, R))
+    end
+    Ωr = evaluate(model, StengelSpaldin(), V)
+    @test Ωr.Ω ≈ Ω.Ω
+    @test Ωr.r[1] ≈ Ω.r[1] + real_lattice(model) * R
+    @test Ωr.r[2:end] ≈ Ω.r[2:end]
+
+    rendered = sprint(show, MIME"text/plain"(), Ω)
+    @test occursin("Stengel-Spaldin", rendered) && !endswith(rendered, "\n")
+end
+
+@testitem "Stengel-Spaldin spread minimization" begin
+    using LinearAlgebra
+    using Wannier.Datasets
+    model = read_w90(dataset"Si2_valence/Si2_valence")
+    Ω0 = evaluate(model, StengelSpaldin())
+    result = solve(Problem(model, StengelSpaldin()), OptimLBFGS(; max_iter = 300, g_tol = 1.0e-7))
+    @test result.converged
+    U = result.solution
+    @test all(norm(U[:, :, ik]' * U[:, :, ik] - I) < 1.0e-10 for ik in axes(U, 3))
+    Ω = evaluate(model, StengelSpaldin(), U)
+    @test Ω.Ω < Ω0.Ω
+    @test Ω.Ω ≈ result.objective_value
+    # on the 6³ mesh the minimum is close to the Marzari-Vanderbilt one, and
+    # the gauge-invariant part bounds both from below
+    mv = spread(model, localize(model))
+    @test isapprox(Ω.Ω, mv.Ω; rtol = 0.05)
+    @test Ω.Ω > spread(model, U).ΩI
+    @test maximum(norm, sort(Ω.r) .- sort(mv.r)) < 0.05
+
+    out = mktemp() do path, io
+        redirect_stdout(() -> localize(model, StengelSpaldin(); max_iter = 2, show_every = 1), io)
+        close(io)
+        read(path, String)
+    end
+    @test occursin("Stengel-Spaldin", out)
+end

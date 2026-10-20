@@ -255,6 +255,7 @@ terms that apply to any functional are wrappers around it:
 | [`ConstrainedCenters`](@ref Wannier.ConstrainedCenters)`(objective, targets, λ)` | objective + WF-center penalty ``\lambda \sum_n \lvert\mathbf r_n - \mathbf t_n\rvert^2`` | as its objective (MV) |
 | [`CoupledSpins`](@ref Wannier.CoupledSpins)`(objective, λ)` | ``\Omega_\uparrow + \Omega_\downarrow + \lambda \Omega_{\uparrow\downarrow}``, objective per channel | `SpinModel` |
 | [`Quartic`](@ref Wannier.Quartic) | quartic gradient energy ``Q_4 = \langle \rho_{\mathbf k}^2 \rangle``, the ``W^{1,4}`` obstruction test | `Model`, `SymmetricModel` |
+| [`StengelSpaldin`](@ref Wannier.StengelSpaldin) | Stengel–Spaldin spread ``2 \sum_{\mathbf b} w_{\mathbf b} \sum_n (1 - \lvert\langle M_{nn} \rangle_{\mathbf k}\rvert)`` | `Model` |
 
 Each subtype supplies one kernel and three traits:
 

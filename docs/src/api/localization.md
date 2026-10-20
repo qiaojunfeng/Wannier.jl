@@ -154,7 +154,7 @@ projection centers or energy thresholds stored in the interface files.
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["localization/objective.jl", "localization/quartic.jl", "localization/subspace_angles.jl"]
+Pages   = ["localization/objective.jl", "localization/quartic.jl", "localization/stengel_spaldin.jl", "localization/subspace_angles.jl"]
 ```
 
 ## Solver
