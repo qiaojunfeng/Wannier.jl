@@ -152,6 +152,25 @@ function _omega_stengel_spaldin_fg!(
 end
 
 """
+    _parallel_multiples(bvecs) -> (base, multiple)
+
+`bvecs[ib] ≈ multiple[ib] * bvecs[base[ib]]` with `bvecs[base[ib]]` the
+shortest b-vector of the stencil parallel to it at an integer ratio
+(`multiple = 1`, `base = ib` for the first-order ones).
+"""
+function _parallel_multiples(bvecs::AbstractVector{<:Vec3})
+    base, multiple = collect(eachindex(bvecs)), ones(Int, length(bvecs))
+    # the largest multiple finds the shortest parallel b-vector
+    for (ib, b) in enumerate(bvecs), (jb, b1) in enumerate(bvecs)
+        m = round(Int, norm(b) / norm(b1))
+        if m > multiple[ib] && isapprox(b, m * b1; atol = default_w90_kmesh_tol())
+            base[ib], multiple[ib] = jb, m
+        end
+    end
+    return base, multiple
+end
+
+"""
     _unwrapped_phases(bvecs, z) -> θ
 
 The phases `θ[n, ib]` of `z[n, ib]`, each b-vector that is an integer
@@ -165,14 +184,7 @@ centers of a Wannier function a few Å from the origin wrong. Other b-vectors
 keep the principal branch.
 """
 function _unwrapped_phases(bvecs::AbstractVector{<:Vec3}, z::AbstractMatrix)
-    base, multiple = collect(eachindex(bvecs)), ones(Int, length(bvecs))
-    # the largest multiple finds the shortest parallel b-vector
-    for (ib, b) in enumerate(bvecs), (jb, b1) in enumerate(bvecs)
-        m = round(Int, norm(b) / norm(b1))
-        if m > multiple[ib] && isapprox(b, m * b1; atol = default_w90_kmesh_tol())
-            base[ib], multiple[ib] = jb, m
-        end
-    end
+    base, multiple = _parallel_multiples(bvecs)
     θ = angle.(z)
     for ib in eachindex(bvecs)
         m = multiple[ib]
