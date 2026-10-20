@@ -97,12 +97,16 @@ The centers ``\\bar{\\mathbf{r}}_n`` of the chord spread, the solutions of
 the eigenvalues of ``J_n``, which is the Newton step where ``J_n`` is positive
 definite, and backtracks, so it converges to a minimum of ``\\Omega_c`` over the centers.
 Stops when ``|F_n| < `` `atol` (Å) for every WF; throws if `max_iter`
-iterations do not get there.
+iterations do not get there. With negative stencil weights ``\\Omega_c`` can
+have degenerate saddles in ``\\bar{\\mathbf{r}}``, near which the iteration
+converges only linearly before it escapes along the direction of negative
+curvature (about 50 steps from some random gauges), hence the Newton default
+of 500.
 """
 function _chord_centers(
         kneighbors::KpointNeighbors{T}, z::AbstractMatrix, start::AbstractVector{<:Vec3};
         centers::Symbol = :newton, atol::Real = 1.0e-10,
-        max_iter::Integer = centers == :newton ? 50 : 10_000,
+        max_iter::Integer = centers == :newton ? 500 : 10_000,
     ) where {T}
     bvecs, wb = kneighbors.kstencil.bvectors, kneighbors.kstencil.bweights
     # φ = Ω_c,n / 2 up to a constant; F = ∇φ, J = ∇²φ
