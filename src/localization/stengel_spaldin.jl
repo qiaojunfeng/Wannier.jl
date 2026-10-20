@@ -171,6 +171,58 @@ function _parallel_multiples(bvecs::AbstractVector{<:Vec3})
 end
 
 """
+    _branch_structure(kstencil)
+
+The stencil data of [`_consistent_phases`](@ref) and of the center margin of
+the chord spread, `nothing` for stencils with fewer than three independent
+first-order pairs (Γ-only meshes): `base`, `multiple` of
+[`_parallel_multiples`](@ref); `reps`, one first-order b-vector of each ±b
+pair, and `partner[ib]`, the pair of a `-b` (0 otherwise); `ω`, the summed
+`|w|` of each pair; `Q`, the quadratic of the branch shifts; the three pairs
+`S` of smallest nonzero determinant `D`, the other pairs `rest`, the `D`
+`classes` of shifts of `S`; and `loops`, an integer basis (columns) of the
+relations `Σ_j m_j b_j = 0` among the pairs, one per pair of `rest`.
+"""
+function _branch_structure(kstencil::KSpaceStencil{T}) where {T}
+    bvecs, wb = kstencil.bvectors, kstencil.bweights
+    atol = default_w90_kmesh_tol()
+    base, multiple = _parallel_multiples(bvecs)
+    reps, partner = Int[], zeros(Int, length(bvecs))
+    for ib in findall(==(1), multiple)
+        j = findfirst(jb -> isapprox(bvecs[jb], -bvecs[ib]; atol), reps)
+        j === nothing ? push!(reps, ib) : (partner[ib] = reps[j])
+    end
+    P = length(reps)
+    ω = [abs(wb[j]) + sum((abs(wb[ib]) for ib in eachindex(bvecs) if partner[ib] == j); init = zero(T)) for j in reps]
+    A = T[bvecs[j][k] for j in reps, k in 1:3]
+    # weighted residual quadratic of the branch shifts: min_r Σ ω (A r + θ - 2πn)² = (2π)² (n - y)ᵀ Q (n - y)
+    W = Diagonal(ω)
+    Q = Matrix(W) - W * A * ((A' * W * A) \ (A' * W))
+    Q = (Q + Q') / 2
+    # integer coordinates of the pairs in the reciprocal basis of the supercell
+    g = [round.(Int, kstencil.kgrid .* (inv(Matrix(kstencil.recip_lattice)) * bvecs[j])) for j in reps]
+    triples = [collect(S) for S in Iterators.product(1:P, 1:P, 1:P) if S[1] < S[2] < S[3]]
+    dets = [abs(round(Int, det(Float64.(reduce(hcat, g[S]))))) for S in triples]
+    (isempty(dets) || all(iszero, dets)) && return nothing
+    k = argmin([d == 0 ? typemax(Int) : d for d in dets])
+    S, D = triples[k], dets[k]
+    GS = Float64.(reduce(hcat, g[S])')           # rows g_j, j ∈ S: shifts n_S = GS d for a supercell vector d
+    classes = Vector{Vector{Int}}()
+    for m in Iterators.product(0:(D - 1), 0:(D - 1), 0:(D - 1))
+        v = collect(m)
+        any(c -> all(x -> abs(x - round(x)) < 1.0e-8, GS \ (v - c)), classes) || push!(classes, v)
+    end
+    rest = setdiff(1:P, S)
+    # the loop of pair k ∈ rest: D b_k = Σ_{j∈S} D c_j b_j with D c integer
+    loops = zeros(Int, P, length(rest))
+    for (l, k) in enumerate(rest)
+        loops[k, l] = D
+        loops[S, l] = round.(Int, -D .* (GS' \ Float64.(g[k])))
+    end
+    return (; base, multiple, reps, partner, ω, Q, S, rest, classes, loops)
+end
+
+"""
     _consistent_phases(kstencil, z) -> θ
 
 The phases `θ[n, ib]` of `z[n, ib]` on mutually consistent branches, the ones
@@ -201,36 +253,11 @@ branches are found deterministically.
    on the principal branch, small for a smooth Wannier function.
 """
 function _consistent_phases(kstencil::KSpaceStencil{T}, z::AbstractMatrix) where {T}
-    bvecs, wb = kstencil.bvectors, kstencil.bweights
-    atol = default_w90_kmesh_tol()
-    base, multiple = _parallel_multiples(bvecs)
-    reps, partner = Int[], zeros(Int, length(bvecs))
-    for ib in findall(==(1), multiple)
-        j = findfirst(jb -> isapprox(bvecs[jb], -bvecs[ib]; atol), reps)
-        j === nothing ? push!(reps, ib) : (partner[ib] = reps[j])
-    end
-    P = length(reps)
-    ω = [abs(wb[j]) + sum((abs(wb[ib]) for ib in eachindex(bvecs) if partner[ib] == j); init = zero(T)) for j in reps]
-    A = T[bvecs[j][k] for j in reps, k in 1:3]
-    # weighted residual quadratic of the branch shifts: min_r Σ ω (A r + θ - 2πn)² = (2π)² (n - y)ᵀ Q (n - y)
-    W = Diagonal(ω)
-    Q = Matrix(W) - W * A * ((A' * W * A) \ (A' * W))
-    Q = (Q + Q') / 2
-    # integer coordinates of the pairs in the reciprocal basis of the supercell
-    g = [round.(Int, kstencil.kgrid .* (inv(Matrix(kstencil.recip_lattice)) * bvecs[j])) for j in reps]
-    triples = [collect(S) for S in Iterators.product(1:P, 1:P, 1:P) if S[1] < S[2] < S[3]]
-    dets = [abs(round(Int, det(Float64.(reduce(hcat, g[S]))))) for S in triples]
+    bs = _branch_structure(kstencil)
     # fewer than three independent pairs (Γ-only meshes): principal branches
-    (isempty(dets) || all(iszero, dets)) && return angle.(z)
-    k = argmin([d == 0 ? typemax(Int) : d for d in dets])
-    S, D = triples[k], dets[k]
-    GS = Float64.(reduce(hcat, g[S])')           # rows g_j, j ∈ S: shifts n_S = GS d for a supercell vector d
-    classes = Vector{Vector{Int}}()
-    for m in Iterators.product(0:(D - 1), 0:(D - 1), 0:(D - 1))
-        v = collect(m)
-        any(c -> all(x -> abs(x - round(x)) < 1.0e-8, GS \ (v - c)), classes) || push!(classes, v)
-    end
-    rest = setdiff(1:P, S)
+    bs === nothing && return angle.(z)
+    (; base, multiple, reps, partner, Q, S, rest, classes) = bs
+    bvecs, P = kstencil.bvectors, length(reps)
     Grr = Q[rest, rest]
     Ginv = isempty(rest) ? zeros(T, 0, 0) : inv(Grr)
     θ = angle.(z)

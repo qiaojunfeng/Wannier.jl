@@ -171,6 +171,10 @@ end
     Random.seed!(3)
     r = [Wannier.Vec3(supercell * rand(3)) for _ in 1:20]
     z = [0.9 * cis(-dot(b, rn)) for rn in r, b in ks.bvectors]
+    bs = Wannier._branch_structure(ks)
+    B = reduce(hcat, ks.bvectors[bs.reps])
+    @test size(bs.loops) == (length(bs.reps), length(bs.reps) - 3)
+    @test maximum(abs, B * bs.loops) < 1.0e-10 && rank(bs.loops) == length(bs.reps) - 3
     rc = Wannier._zone_average_centers(kn, z)
     for (a, b) in zip(rc, r)
         x = supercell \ (a - b)
