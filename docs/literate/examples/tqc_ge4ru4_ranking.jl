@@ -14,7 +14,8 @@ every kpoint and all pointwise feasible. The symmetry analysis then leaves a
 choice, and the constrained spread has to make it.
 
 Ge₄Ru₄ (``P2_13``, No. 198) is such a case. Its isolated group of 24
-valence bands (QE bands 37–60, 0.165 eV below the conduction bands) is one
+valence bands (QE bands 37–60, below the conduction bands by an indirect
+gap of 0.14 eV) is one
 band representation, and both Ge and Ru sit on orbits of the Wyckoff
 position `4a` ``(x,x,x)`` with the site symmetry 3 of a threefold axis.
 The `Ge4Ru4_bandrep` dataset ships four targets with identical symmetry
@@ -29,6 +30,7 @@ We will
 3. test the candidates for feasibility before any `.amn` is computed
 4. rank the four shipped targets by their constrained spread on two meshes,
    and compare with the unconstrained maximal localization
+5. compare the interpolated bands of the best target with the DFT bands
 =#
 
 # ## Preparation
@@ -221,7 +223,7 @@ for mesh in (4, 6), target in targets
     U_fbz, U_ibz = sawf_gauge(mesh, target, s)
     full = Wannier.Model(s)
     sp = spread(full, U_fbz)
-    results[(mesh, target)] = (; sm = s, U_fbz, sp, stopped = spreads.termination_reason[row] == "vanishing_overlap")
+    results[(mesh, target)] = (; sm = s, U_fbz, U_ibz, sp, stopped = spreads.termination_reason[row] == "vanishing_overlap")
     @printf(
         "%-5d %-12s %10.4f %10.4f %8.2f %8.2f %10.2e %s, %d it.\n", mesh, target, sp.Ω, spreads.omega_sawf_A2[row],
         minimum(sp.ω), maximum(sp.ω), smallest_diagonal_overlap(full, U_fbz), spreads.termination_reason[row], spreads.iterations[row]
@@ -322,6 +324,41 @@ for (mesh, color, dx) in ((4, :steelblue, -0.1), (6, :firebrick, 0.1))
     hlines!(ax, [Ω_mlwf[mesh]]; color, linestyle = :dash, label = "MLWF $(mesh)³")
 end
 axislegend(ax; position = :lt)
+fig
+
+#=
+## The band group and its interpolation
+
+The Quantum ESPRESSO band structure of the same calculation, along
+Γ–X–M–Γ–R–X|R–M–X₁, is shipped with the `Ge4Ru4` dataset. The 24 bands of the
+group are isolated from band 61 by an indirect gap:
+=#
+using QuantumEspressoIO
+qe = QuantumEspressoIO.read_pw_xml(joinpath(dataset"Ge4Ru4", "outputs", "qe_bands.xml"))
+E_dft = qe.eigenvalues
+@printf("gap from band 60 to 61 along the path: %.3f eV\n", minimum(E_dft[61, :]) - maximum(E_dft[60, :]))
+
+# The SAWF tight-binding model of the best target, `sp_dx2y2dxy` on ``6^3``,
+# reproduces the 24 bands along the continuous part of the path,
+# Γ–X–M–Γ–R–X:
+tb_best = TightBindingModel(best.sm, best.U_ibz; centers = :target)
+continuous = 1:656
+kpath = KPath(
+    reciprocal_lattice(real_lattice(best.sm)), map(Vector{Float64}, qe.kpoints[continuous]),
+    [1, 101, 201, 342, 515, 656], ["Γ", "X", "M", "Γ", "R", "X"],
+)
+E_tb = band_structure(tb_best, kpath).band_energy
+residual = band_energy_residual(E_tb, E_dft[:, continuous]; bands = 37:60)
+@printf("RMS %.1f meV, max %.1f meV\n", 1000 * residual.rms, 1000 * residual.max)
+
+#
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, E_dft[37:64, continuous], E_tb;
+    kwargs1 = (label = "QE DFT", linecolor = :grey),
+    kwargs2 = (label = "SAWF sp_dx2y2dxy, 6³", linecolor = :firebrick, linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+ylims!(ax, 5.5, 23)
 fig
 
 #=

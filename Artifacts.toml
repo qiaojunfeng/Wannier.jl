@@ -119,19 +119,19 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/GaAs_wyckoff.tar.gz"
 
 [Ge4Ru4]
-git-tree-sha1 = "be0a9dbdefe909a8ee810897475b3b9ec5870f86"
+git-tree-sha1 = "56baae0dee6ca1935748afe2a3f75c8209d224ea"
 lazy = true
 
     [[Ge4Ru4.download]]
-    sha256 = "832bdc24403ca4adf230265fdf2356c7c0e6bfe3c6d5676d86bd22e8d6def68c"
+    sha256 = "788bcedbdd58e1f2bbb955f19136a654ca7bd61712b3f0cee62ef8a2345a44b6"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/Ge4Ru4.tar.gz"
 
 [Ge4Ru4_bandrep]
-git-tree-sha1 = "8b3b548c24275bfcc2861879e038b2bbb2a24cab"
+git-tree-sha1 = "dc60871a374ed53bc986c0873ec993b4b14c2033"
 lazy = true
 
     [[Ge4Ru4_bandrep.download]]
-    sha256 = "ad5e233b02e9872defe2ed14bc6184d8574d1971314caaa6b513278ba4cd58e8"
+    sha256 = "4e2f5777e1f248a9badc95f272e5bbb7457f0afa764282342d000403f5ea6c41"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/Ge4Ru4_bandrep.tar.gz"
 
 [KaneMele_model]
