@@ -171,39 +171,120 @@ function _parallel_multiples(bvecs::AbstractVector{<:Vec3})
 end
 
 """
-    _unwrapped_phases(bvecs, z) -> θ
+    _consistent_phases(kstencil, z) -> θ
 
-The phases `θ[n, ib]` of `z[n, ib]`, each b-vector that is an integer
-multiple ``m \\geq 2`` of a shorter one of the stencil (the multiples of a
-higher-order stencil) on the branch that continues ``m`` times the phase of
-the shortest parallel one: ``θ_{m\\mathbf{b}} = m θ_{\\mathbf{b}} +
-\\mathrm{wrap}(\\arg z_{m\\mathbf{b}} - m θ_{\\mathbf{b}})``. The principal
-branch of ``\\arg z_{m\\mathbf{b}} ≈ -m \\mathbf{b}\\cdot\\mathbf{r}_n`` wraps
-already where ``|\\mathbf{b}\\cdot\\mathbf{r}_n| > π/m``, which would make the
-centers of a Wannier function a few Å from the origin wrong. Other b-vectors
-keep the principal branch.
+The phases `θ[n, ib]` of `z[n, ib]` on mutually consistent branches, the ones
+a single center ``\\bar{\\mathbf{r}}_n`` fits best. The principal branches
+are not: the center is fixed only modulo the supercell of the mesh, and once
+it lies more than ``π/|\\mathbf{b}|`` from the origin along some
+``\\mathbf{b}`` the principal phases wrap independently per b-vector. The
+branches are found deterministically.
+
+1. **First-order b-vectors**, one of each ±b pair (`P` pairs): the branch
+   shifts ``n \\in \\mathbb{Z}^P`` minimize the linearized fit
+   ``\\min_{\\mathbf{r}} \\sum_j ω_j (\\mathbf{b}_j\\cdot\\mathbf{r} + θ_j - 2π
+   n_j)^2`` with ``ω_j`` the summed ``|w|`` of the pair, a mixed integer
+   least-squares problem (as in carrier-phase ambiguity resolution). Shifts
+   that translate ``\\mathbf{r}`` by a supercell vector are equivalent; with
+   three pairs `S` whose integer coordinates (in the reciprocal basis of the
+   supercell) have the smallest nonzero determinant ``D``, every class has a
+   representative with ``n_S`` in the ``D`` classes of ``\\mathbb{Z}^3 / G_S
+   \\mathbb{Z}^3``, and for each of them the other ``P - 3`` shifts (the
+   loops ``\\sum_j m_j \\mathbf{b}_j = 0`` of the stencil) are the exact
+   minimizer of a positive definite quadratic over ``\\mathbb{Z}^{P-3}``,
+   found by enumerating the box that bounds the ellipsoid through the
+   rounded point. The cubic stencil has no loop (the circular mean), the
+   fcc and hexagonal ones one.
+2. **The partner** ``-\\mathbf{b}`` of a pair: the branch of ``-θ_j``.
+3. **Multiples** ``m\\mathbf{b}`` of a higher-order stencil: the branch of
+   ``m θ_{\\mathbf{b}}``, i.e. ``\\arg z_{m\\mathbf{b}} - m θ_{\\mathbf{b}}``
+   on the principal branch, small for a smooth Wannier function.
 """
-function _unwrapped_phases(bvecs::AbstractVector{<:Vec3}, z::AbstractMatrix)
+function _consistent_phases(kstencil::KSpaceStencil{T}, z::AbstractMatrix) where {T}
+    bvecs, wb = kstencil.bvectors, kstencil.bweights
+    atol = default_w90_kmesh_tol()
     base, multiple = _parallel_multiples(bvecs)
+    reps, partner = Int[], zeros(Int, length(bvecs))
+    for ib in findall(==(1), multiple)
+        j = findfirst(jb -> isapprox(bvecs[jb], -bvecs[ib]; atol), reps)
+        j === nothing ? push!(reps, ib) : (partner[ib] = reps[j])
+    end
+    P = length(reps)
+    ω = [abs(wb[j]) + sum((abs(wb[ib]) for ib in eachindex(bvecs) if partner[ib] == j); init = zero(T)) for j in reps]
+    A = T[bvecs[j][k] for j in reps, k in 1:3]
+    # weighted residual quadratic of the branch shifts: min_r Σ ω (A r + θ - 2πn)² = (2π)² (n - y)ᵀ Q (n - y)
+    W = Diagonal(ω)
+    Q = Matrix(W) - W * A * ((A' * W * A) \ (A' * W))
+    Q = (Q + Q') / 2
+    # integer coordinates of the pairs in the reciprocal basis of the supercell
+    g = [round.(Int, kstencil.kgrid .* (inv(Matrix(kstencil.recip_lattice)) * bvecs[j])) for j in reps]
+    triples = [collect(S) for S in Iterators.product(1:P, 1:P, 1:P) if S[1] < S[2] < S[3]]
+    dets = [abs(round(Int, det(Float64.(reduce(hcat, g[S]))))) for S in triples]
+    # fewer than three independent pairs (Γ-only meshes): principal branches
+    (isempty(dets) || all(iszero, dets)) && return angle.(z)
+    k = argmin([d == 0 ? typemax(Int) : d for d in dets])
+    S, D = triples[k], dets[k]
+    GS = Float64.(reduce(hcat, g[S])')           # rows g_j, j ∈ S: shifts n_S = GS d for a supercell vector d
+    classes = Vector{Vector{Int}}()
+    for m in Iterators.product(0:(D - 1), 0:(D - 1), 0:(D - 1))
+        v = collect(m)
+        any(c -> all(x -> abs(x - round(x)) < 1.0e-8, GS \ (v - c)), classes) || push!(classes, v)
+    end
+    rest = setdiff(1:P, S)
+    Grr = Q[rest, rest]
+    Ginv = isempty(rest) ? zeros(T, 0, 0) : inv(Grr)
     θ = angle.(z)
-    for ib in eachindex(bvecs)
-        m = multiple[ib]
-        m == 1 && continue
-        θ1 = view(θ, :, base[ib])
-        θ[:, ib] .= m .* θ1 .+ rem2pi.(angle.(view(z, :, ib)) .- m .* θ1, RoundNearest)
+    for n in axes(z, 1)
+        y = [angle(z[n, j]) for j in reps] ./ 2π
+        best, nbest = T(Inf), zeros(Int, P)
+        for nS in classes
+            nfull = zeros(Int, P)
+            nfull[S] = nS
+            if !isempty(rest)
+                c = y[rest] - Grr \ (Q[rest, S] * (nS - y[S]))
+                x0 = round.(Int, c)
+                ρ = dot(x0 - c, Grr * (x0 - c))
+                h = [sqrt(ρ * Ginv[i, i]) for i in eachindex(rest)]
+                xbest, qbest = x0, ρ
+                for x in Iterators.product((floor(Int, c[i] - h[i]):ceil(Int, c[i] + h[i]) for i in eachindex(rest))...)
+                    q = dot(collect(x) - c, Grr * (collect(x) - c))
+                    q < qbest && ((xbest, qbest) = (collect(x), q))
+                end
+                nfull[rest] = xbest
+            end
+            q = dot(nfull - y, Q * (nfull - y))
+            q < best - sqrt(eps(T)) && ((best, nbest) = (q, nfull))
+        end
+        for (j, ib) in enumerate(reps)
+            θ[n, ib] = 2π * (y[j] - nbest[j])
+        end
+        for ib in eachindex(bvecs)
+            partner[ib] == 0 && continue
+            θ[n, ib] = -θ[n, partner[ib]] + rem2pi(angle(z[n, ib]) + θ[n, partner[ib]], RoundNearest)
+        end
+        for ib in eachindex(bvecs)
+            m = multiple[ib]
+            m == 1 && continue
+            θ1 = θ[n, base[ib]]
+            θ[n, ib] = m * θ1 + rem2pi(angle(z[n, ib]) - m * θ1, RoundNearest)
+        end
     end
     return θ
 end
 
 """
 The centers ``\\mathbf{r}_n = -\\sum_{\\mathbf{b}} w_{\\mathbf{b}} \\mathbf{b}\\,
-\\mathrm{Im} \\ln z_{n\\mathbf{b}}``, with the phases of multiples unwrapped
-([`_unwrapped_phases`](@ref)).
+\\mathrm{Im} \\ln z_{n\\mathbf{b}}``, with the phases on consistent branches
+([`_consistent_phases`](@ref)), folded into the cell of the supercell of the
+mesh nearest the origin (the center is fixed only modulo the supercell).
 """
 function _zone_average_centers(kneighbors::KpointNeighbors{T}, z::AbstractMatrix) where {T}
-    bvecs, wb = kneighbors.kstencil.bvectors, kneighbors.kstencil.bweights
-    θ = _unwrapped_phases(bvecs, z)
-    return [-sum(wb[ib] * bvecs[ib] * θ[n, ib] for ib in axes(z, 2)) for n in axes(z, 1)]
+    ks = kneighbors.kstencil
+    bvecs, wb = ks.bvectors, ks.bweights
+    θ = _consistent_phases(ks, z)
+    supercell = 2π * inv(Matrix(ks.recip_lattice))' * Diagonal(ks.kgrid)
+    fold(x) = Vec3{T}(supercell * ((f = supercell \ x); f .- round.(f)))
+    return [fold(-sum(wb[ib] * bvecs[ib] * θ[n, ib] for ib in axes(z, 2))) for n in axes(z, 1)]
 end
 
 function evaluate(model::Model, ::StengelSpaldin, U::AbstractArray{<:Complex, 3})

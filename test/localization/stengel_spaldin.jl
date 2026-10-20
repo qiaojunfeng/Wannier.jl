@@ -138,6 +138,42 @@ end
     @test maximum(abs(dot(b, r[1])) for b in bvecs) > π
     z = [0.9 * cis(-dot(b, rn)) for rn in r, b in bvecs]
     @test Wannier._zone_average_centers(kn, z) ≈ r
-    # a first-order stencil keeps the principal branch
-    @test Wannier._unwrapped_phases(ks.bvectors, z[:, 1:length(ks.bvectors)]) == angle.(z[:, 1:length(ks.bvectors)])
+    # relabeling WF 1 by a lattice vector puts it beyond half a period of the
+    # first-order phases, which then wrap independently per b: the
+    # consistent branches still give its center, moved by L·R modulo the
+    # supercell of the 6³ mesh
+    R = [4, 3, -3]
+    V = copy(model.gauges)
+    for (ik, k) in enumerate(kpoints(model))
+        V[:, 1, ik] .*= cis(-2π * dot(k, R))
+    end
+    L = real_lattice(model)
+    Ω, ΩR = evaluate(model, StengelSpaldin()), evaluate(model, StengelSpaldin(), V)
+    @test maximum(abs(dot(b, L * R + Ω.r[1])) for b in ks.bvectors) > π
+    @test ΩR.Ω ≈ Ω.Ω
+    x = inv(L) * (ΩR.r[1] - Ω.r[1] - L * R) ./ 6
+    @test maximum(abs, x .- round.(x)) < 1.0e-8
+    @test ΩR.r[2:end] ≈ Ω.r[2:end]
+end
+
+# The branch search on a low-symmetry first-order stencil with several loops
+# (monoclinically strained Si, 6×8×10): synthetic overlaps z = |z| e^{-ib·r}
+# of centers anywhere in the supercell give back r modulo the supercell.
+@testitem "consistent phases on a stencil with several loops" begin
+    using LinearAlgebra, Random
+    fcc = 5.43053 / 2 * [0 1 1; 1 0 1; 1 1 0]
+    lattice = (I + [0 0 0.06; 0 -0.02 0; 0.06 0 0]) * fcc
+    kgrid = [6, 8, 10]
+    ks = kspace_stencil(Wannier.Mat3(reciprocal_lattice(Wannier.Mat3(lattice))), kgrid, Wannier.uniform_kpoints(kgrid))
+    @test minimum(ks.bweights) < 0
+    kn = KpointNeighbors(ks, Wannier.uniform_kpoints(kgrid))
+    supercell = lattice * Diagonal(kgrid)
+    Random.seed!(3)
+    r = [Wannier.Vec3(supercell * rand(3)) for _ in 1:20]
+    z = [0.9 * cis(-dot(b, rn)) for rn in r, b in ks.bvectors]
+    rc = Wannier._zone_average_centers(kn, z)
+    for (a, b) in zip(rc, r)
+        x = supercell \ (a - b)
+        @test maximum(abs, x .- round.(x)) < 1.0e-8
+    end
 end
