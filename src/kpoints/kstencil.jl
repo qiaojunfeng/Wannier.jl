@@ -669,6 +669,42 @@ function bvector_order(
 end
 
 """
+    bvector_order(kneighbors, kpoints, kpb_k, kpb_G) -> Matrix{Int}
+
+[`bvector_order`](@ref) for neighbor tables written on their own list
+`kpoints` of the mesh, which may order the kpoints differently or write them
+with other coordinates (`open_grid.x` wraps them into ``[-1/2, 1/2)``), so
+that the `kpb_G` of the tables differ from those of `kneighbors`. A neighbor
+is matched by its b-vector `kpoints[kpb_k[jb, ik]] + kpb_G[jb, ik] -
+kpoints[ik]` (fractional), which does not depend on how either kpoint is
+written: `order[jb, ik]` is its index in the stencil, at the kpoint
+`kpoints[ik]` of the tables. [`match_kpoints`](@ref) maps the kpoints
+themselves. Throws if a neighbor is not a b-vector of the stencil.
+"""
+function bvector_order(
+        kneighbors::KpointNeighbors, kpoints::AbstractVector, kpb_k::AbstractMatrix, kpb_G::AbstractMatrix
+    )
+    nbvecs, nkpts = n_bvectors(kneighbors), length(kpoints)
+    size(kpb_k) == size(kpb_G) == (nbvecs, nkpts) || throw(
+        DimensionMismatch(
+            "neighbor tables have size $(size(kpb_k)), expected ($nbvecs, $nkpts)"
+        ),
+    )
+    order = zeros(Int, nbvecs, nkpts)
+    for ik in 1:nkpts, jb in 1:nbvecs
+        b = kpoints[kpb_k[jb, ik]] + kpb_G[jb, ik] - kpoints[ik]
+        ib = index_bvector(kneighbors, b)
+        isnothing(ib) && error("the neighbor $jb of kpoint $ik is not a b-vector of the stencil")
+        order[jb, ik] = ib
+    end
+    for ik in 1:nkpts
+        isperm(view(order, :, ik)) ||
+            error("neighbor tables list a b-vector twice at kpoint $ik")
+    end
+    return order
+end
+
+"""
     permute_bvectors(M, order)
     invpermute_bvectors(M, order)
 

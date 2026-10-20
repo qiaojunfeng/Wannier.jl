@@ -22,6 +22,19 @@
     bad_k = copy(nnkp.kpb_k)
     bad_k[1, 2] = bad_k[1, 2] == 1 ? 2 : 1
     @test_throws ErrorException Wannier.bvector_order(kneighbors, bad_k, nnkp.kpb_G)
+
+    # the same tables on the mesh written in another order and with other
+    # coordinates (this nnkp wraps them into [-1/2, 1/2), like open_grid.x; here
+    # they are moved into [0, 1)): the b-vectors, and so the order, do not change
+    perm = reverse(eachindex(nnkp.kpoints))
+    shift = [floor.(Int, k) for k in nnkp.kpoints]
+    kpoints = [nnkp.kpoints[i] - shift[i] for i in perm]
+    position = invperm(perm)
+    kpb_k = [position[nnkp.kpb_k[jb, i]] for jb in axes(nnkp.kpb_k, 1), i in perm]
+    kpb_G = [nnkp.kpb_G[jb, i] + shift[nnkp.kpb_k[jb, i]] - shift[i] for jb in axes(nnkp.kpb_k, 1), i in perm]
+    @test any(!iszero, shift) && kpb_G != nnkp.kpb_G[:, perm]
+    @test Wannier.bvector_order(kneighbors, kpoints, kpb_k, kpb_G) == order[:, perm]
+    @test_throws ErrorException Wannier.bvector_order(kneighbors, kpoints, kpb_k, map(G -> G .+ 1, kpb_G))
 end
 
 @testitem "kspace_stencil" begin

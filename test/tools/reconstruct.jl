@@ -8,29 +8,29 @@
 
     """
     Reconstruct the full-mesh files from the IBZ files `ibz_prefix.{isym,ieig,immn,iamn,nnkp}`
-    and compare them with the full-mesh files `fbz_prefix.{eig,amn,mmn}`. The reconstructed
-    states differ from those of the reference by a unitary gauge at each kpoint, which the
-    singular values of `A(k)` and `M(k, b)` do not see; the reference may list the neighbors
-    in its own order, so they are matched by (k+b, G). Returns the largest mismatches.
+    and compare them with the full-mesh files `fbz_prefix.{eig,amn,mmn}`, written on the
+    kpoints of the IBZ nnkp. The reconstructed states differ from those of the reference by a
+    unitary gauge at each kpoint, which the singular values of `A(k)` and `M(k, b)` do not
+    see. Returns the largest mismatches, and whether the reconstructed mmn lists the
+    neighbors in the order of the nnkp.
     """
     function fbz_mismatch(ibz_prefix, fbz_prefix)
+        nnkp = Wannier.read_nnkp("$ibz_prefix.nnkp")
+        kneighbors = Wannier.KpointNeighbors(nnkp)
         return mktempdir() do directory
             out = joinpath(directory, "out")
             reconstruct_fbz_files(ibz_prefix, out)
             eig = maximum(abs, read_eig("$out.eig") - read_eig("$fbz_prefix.eig"))
             A, A_ref = read_amn("$out.amn").A, read_amn("$fbz_prefix.amn").A
             amn = maximum(norm(svdvals(A[:, :, ik]) - svdvals(A_ref[:, :, ik])) for ik in axes(A, 3))
+            # both overlaps in the b order of the stencil
             mmn, mmn_ref = read_mmn("$out.mmn"), read_mmn("$fbz_prefix.mmn")
-            order = mmn.kpb_k == read_nnkp("$ibz_prefix.nnkp").kpb_k
-            overlap = 0.0
-            for ik in axes(mmn.kpb_k, 2), ib in axes(mmn.kpb_k, 1)
-                jb = findfirst(
-                    j -> (mmn_ref.kpb_k[j, ik], mmn_ref.kpb_G[j, ik]) == (mmn.kpb_k[ib, ik], mmn.kpb_G[ib, ik]),
-                    axes(mmn_ref.kpb_k, 1),
-                )
-                overlap = max(overlap, norm(svdvals(mmn.M[:, :, ib, ik]) - svdvals(mmn_ref.M[:, :, jb, ik])))
-            end
-            (; eig, amn, mmn = overlap, order)
+            stencil_order(f) = Wannier.invpermute_bvectors(f.M, Wannier.bvector_order(kneighbors, f.kpb_k, f.kpb_G))
+            M, M_ref = stencil_order(mmn), stencil_order(mmn_ref)
+            overlap = maximum(
+                norm(svdvals(M[:, :, ib, ik]) - svdvals(M_ref[:, :, ib, ik])) for ib in axes(M, 3), ik in axes(M, 4)
+            )
+            (; eig, amn, mmn = overlap, order = mmn.kpb_k == nnkp.kpb_k)
         end
     end
 
@@ -60,11 +60,12 @@
         M = Wannier.reconstruct_overlaps(read_mmn("$ibz_prefix.immn").M, stars, Wannier.NeighborStars(kneighbors, stars, bloch_symmetry), bloch_symmetry)
         E = Wannier.reconstruct_eigenvalues(read_eig("$ibz_prefix.ieig"), stars.fbz2ibz)
 
-        # open_grid lists the same mesh in its own coordinates (wrapped into [-1/2, 1/2))
+        # open_grid writes the same mesh in its own coordinates (wrapped into [-1/2, 1/2)):
+        # its kpoints matched to ours, its overlaps in the b order of the stencil
         kpoints_og = Wannier.read_nnkp("$og_prefix.nnkp").kpoints
-        same(a, b) = all(x -> abs(x - round(x)) < 1.0e-8, a - b)
-        f2o = [findfirst(q -> same(q, k), kpoints_og) for k in stars.kpoints_fbz]
+        f2o = Wannier.match_kpoints(stars.kpoints_fbz, kpoints_og)
         A_og, mmn_og = read_amn("$og_prefix.amn").A, read_mmn("$og_prefix.mmn")
+        M_og = Wannier.invpermute_bvectors(mmn_og.M, Wannier.bvector_order(kneighbors, kpoints_og, mmn_og.kpb_k, mmn_og.kpb_G))
         eig = maximum(abs, E - read_eig("$og_prefix.eig")[:, f2o])
 
         ig2jh = Wannier._littlegroup_positions(bloch_symmetry)
@@ -74,7 +75,7 @@
             ki = kpoints_ibz[iki]
             choices = [
                 (ig, s) for ig in eachindex(symops) for s in (1, -1)
-                    if same(Wannier.rotate_kpoint(ki, symops[ig]), stars.kpoints_fbz[ikf]) &&
+                    if Wannier.isequivalent(Wannier.rotate_kpoint(ki, symops[ig]), stars.kpoints_fbz[ikf]) &&
                     maximum(abs, s * Wannier.reconstruct_gauges(A_ibz, kpoints_ibz, [(iki, ig)], symops, orbital_reps, Rs)[:, :, 1] - A_og[:, :, f2o[ikf]]) < 1.0e-6
             ]
             length(choices) == 1 || (unique = false; return fill(complex(NaN), size(A, 1), size(A, 1)))
@@ -83,16 +84,11 @@
             cd = factor * cispi(2 * dot(ki, T_lat)) * bloch_symmetry.littlegroup_d[iki][ig2jh[iki][ih]]
             s * (symops[ig0].time_reversal ? conj(cd) : cd)
         end
-        amn = maximum(maximum(abs, T[i]' * A[:, :, i] - A_og[:, :, f2o[i]]) for i in eachindex(f2o))
-        recip = kneighbors.kstencil.recip_lattice
-        mmn = 0.0
-        for ikf in axes(M, 4), ib in axes(M, 3)
-            b = inv(recip) * kneighbors.kstencil.bvectors[ib]
-            io = f2o[ikf]
-            jb = findfirst(j -> isapprox(kpoints_og[mmn_og.kpb_k[j, io]] + mmn_og.kpb_G[j, io] - kpoints_og[io], b; atol = 1.0e-8), axes(mmn_og.kpb_k, 1))
-            ikb = findfirst(q -> same(q, stars.kpoints_fbz[ikf] + b), stars.kpoints_fbz)
-            mmn = max(mmn, maximum(abs, T[ikf]' * M[:, :, ib, ikf] * T[ikb] - mmn_og.M[:, :, jb, io]))
-        end
+        amn = maximum(maximum(abs, T[ikf]' * A[:, :, ikf] - A_og[:, :, f2o[ikf]]) for ikf in eachindex(f2o))
+        mmn = maximum(
+            maximum(abs, T[ikf]' * M[:, :, ib, ikf] * T[kneighbors.kpb_k[ib, ikf]] - M_og[:, :, ib, f2o[ikf]])
+                for ib in axes(M, 3), ikf in axes(M, 4)
+        )
         return (; eig, amn, mmn, unique)
     end
 end
