@@ -107,6 +107,7 @@ function _chord_centers(
     bvecs, wb = kneighbors.kstencil.bvectors, kneighbors.kstencil.bweights
     # φ = Ω_c,n / 2 up to a constant; F = ∇φ, J = ∇²φ
     φ(n, x) = -sum(wb[ib] * real(cis(bvecs[ib] ⋅ x) * z[n, ib]) for ib in eachindex(bvecs))
+    smax = π / maximum(norm, bvecs)
     r = Vector{Vec3{T}}(start)
     for n in eachindex(r)
         converged = false
@@ -126,6 +127,10 @@ function _chord_centers(
             λ, V = eigen(Symmetric(Matrix(J)))
             λ = max.(abs.(λ), 1.0e-8 * maximum(abs, λ))
             s = Vec3{T}(V * ((V' * F) ./ λ))
+            # where J nearly vanishes the step is capped at half the shortest
+            # wavelength π/|b|, so that r stays near the start and the phases
+            # b·r stay small enough to keep their roundoff below `atol`
+            norm(s) > smax && (s *= smax / norm(s))
             φ0, step = φ(n, r[n]), one(T)
             # below roundoff of φ the Newton step is taken as it is
             while F ⋅ s > 100 * eps(T) * abs(φ0) && step > 1.0e-10 &&

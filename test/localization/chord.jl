@@ -32,6 +32,12 @@
     @test r_newton[1] ≈ τ atol = 1.0e-10
     @test r_fixed[1] ≈ r_newton[1] atol = 1.0e-9
     @test r_newton[1] ≈ circular atol = 1.0e-12
+    # a start a quarter period off on every axis has J = 0: the capped step
+    # keeps r near the start and converges to the center up to a period N
+    quarter = [τ .+ (N / 4) .* Wannier.Vec3(1, 1, 1)]
+    r_quarter = Wannier._chord_centers(kn, z, quarter)[1]
+    @test all(abs.(mod.(r_quarter .- τ .+ N / 2, N) .- N / 2) .< 1.0e-9)
+    @test norm(r_quarter - quarter[1]) < N
     Ωc, _, _ = Wannier._omega_chord_fg!(nothing, Chord(), kn, M, U, ws.Mt, ws.MU)
     Ωss, _ = Wannier._omega_stengel_spaldin_fg!(nothing, kn, M, U, ws.Mt, ws.MU)
     @test Ωc ≈ Ωss rtol = 1.0e-13
