@@ -231,11 +231,11 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/TiO2.tar.gz"
 
 [ZrSiS_soc]
-git-tree-sha1 = "66dd4f55c9d8ee7a7977719b9edd9f3e39d4376b"
+git-tree-sha1 = "825639136205ccfb5ff6f34fb10aed3c09aa8fb1"
 lazy = true
 
     [[ZrSiS_soc.download]]
-    sha256 = "f04f5a2f0659789ba015d955e69df269eb2b6f495cea6513403b3c791f71f419"
+    sha256 = "06ef6214cce3e9de1dfe3c1e17c9b6107c86ec496fb22148f5384d772441dc07"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/ZrSiS_soc.tar.gz"
 
 [graphene]
