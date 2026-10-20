@@ -820,6 +820,14 @@ struct FirstOrderKSpaceStencil <: KSpaceStencilAlgorithm end
 """Generate b-vectors for 6 (cubic, ±x, ±y, ±z) nearest neighbors"""
 struct CubicNearestKSpaceStencil <: KSpaceStencilAlgorithm end
 
+"""Generate b-vectors for first-order finite difference with positive weights,
+[`compute_positive_bweights`](@ref); the global order is that of wannier90 at
+the first kpoint. Where wannier90's weights are positive they are one of its
+candidates, and it returns them unless another has a smaller fourth moment
+(on every WannierDatasets `win` it does); in a low-symmetry cell it replaces
+the shell of a negative weight by a longer one."""
+struct PositiveWeightKSpaceStencil <: KSpaceStencilAlgorithm end
+
 """
     kspace_stencil(recip_lattice, kgrid, kpoints[, algorithm]; atol)
 
@@ -830,9 +838,11 @@ wannier90 at `kpoints[1]`; apply the stencil to them with
 
 # Keyword Arguments
 - `atol`: floating point tolerance
-- `max_shells`: the number of shells searched for b-vectors (`FirstOrderKSpaceStencil`)
+- `max_shells`: the number of shells searched for b-vectors
+    (`FirstOrderKSpaceStencil`, `PositiveWeightKSpaceStencil`)
 - `order`: the order ``n`` of the finite-difference formula
-    (`FirstOrderKSpaceStencil`), wannier90's `higher_order_n`. The first-order
+    (`FirstOrderKSpaceStencil`, `PositiveWeightKSpaceStencil`), wannier90's
+    `higher_order_n`. The first-order
     stencil is extended by the multiples ``m\\mathbf{b}``, ``m = 2, \\dots,
     n``, listed after it, with the weights of
     [`higher_order_coefficients`](@ref): the completeness condition then
@@ -840,6 +850,10 @@ wannier90 at `kpoints[1]`; apply the stencil to them with
     vanishes, which removes the ``O(b^{2n})`` error of the finite-difference
     spread and centers. Weights of ``m \\geq 2`` are negative for even
     ``m``.
+- `coefficients`: the weights ``c_m`` of the multiples, by default
+    `higher_order_coefficients(order)`; e.g.
+    [`fitted_higher_order_coefficients`](@ref) trades moment conditions for a
+    kernel closer to the variance on the circle.
 
 # Return
 - a [`KSpaceStencil`](@ref) struct
@@ -869,23 +883,48 @@ function kspace_stencil(
         atol = default_w90_kmesh_tol(),
         max_shells = default_w90_bvectors_search_shells(),
         order::Integer = 1,
+        coefficients::AbstractVector = higher_order_coefficients(order),
     )
     shells = KSpaceStencilShells(recip_lattice, kgrid, kpoints; atol, max_shells)
     # generate bvectors for each kpoint
-    return _higher_order_stencil(sort_bvectors(shells; atol), order)
+    length(coefficients) == order || throw(
+        ArgumentError("expected $order coefficients, one per multiple, got $(length(coefficients))")
+    )
+    return _higher_order_stencil(sort_bvectors(shells; atol), coefficients)
+end
+
+function kspace_stencil(
+        recip_lattice::Mat3,
+        kgrid::AbstractVector,
+        kpoints::AbstractVector,
+        ::PositiveWeightKSpaceStencil;
+        atol = default_w90_kmesh_tol(),
+        max_shells = default_w90_bvectors_search_shells(),
+        order::Integer = 1,
+        coefficients::AbstractVector = higher_order_coefficients(order),
+    )
+    shells = KSpaceStencilShells(
+        compute_positive_bweights, recip_lattice, kgrid, kpoints; atol, max_shells
+    )
+    length(coefficients) == order || throw(
+        ArgumentError("expected $order coefficients, one per multiple, got $(length(coefficients))")
+    )
+    return _higher_order_stencil(sort_bvectors(shells; atol), coefficients)
 end
 
 """
     $(SIGNATURES)
 
-The stencil of finite-difference order `order` built from the first-order
-stencil `kstencil`: its b-vectors followed by their multiples ``2\\mathbf{b},
-\\dots, n\\mathbf{b}``, in the same order, with the weights scaled by
-[`higher_order_coefficients`](@ref) (wannier90's `kmesh_shell_reconstruct`).
+The stencil built from the first-order stencil `kstencil` and the weights
+`c` of its multiples: its b-vectors followed by their multiples
+``2\\mathbf{b}, \\dots, n\\mathbf{b}``, ``n`` = `length(c)`, in the same
+order, with the weights scaled by `c` (wannier90's `kmesh_shell_reconstruct`
+with the `c` of [`higher_order_coefficients`](@ref)).
 """
-function _higher_order_stencil(kstencil::KSpaceStencil, order::Integer)
-    c = higher_order_coefficients(order)
-    order == 1 && return kstencil
+function _higher_order_stencil(kstencil::KSpaceStencil, c::AbstractVector)
+    order = length(c)
+    order >= 1 || throw(ArgumentError("expected at least one coefficient"))
+    order == 1 && c[1] == 1 && return kstencil
     bvecs = [m * b for m in 1:order for b in kstencil.bvectors]
     bweights = [c[m] * w for m in 1:order for w in kstencil.bweights]
     return KSpaceStencil(kstencil.recip_lattice, kstencil.kgrid, bvecs, bweights)

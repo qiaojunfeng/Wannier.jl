@@ -275,3 +275,100 @@ end
     ]
     @test isapprox(weights, ref_weights; atol = 1.0e-6)
 end
+
+@testitem "kspace_stencil positive weights" begin
+    using Wannier.Datasets, LinearAlgebra
+    algo = Wannier.PositiveWeightKSpaceStencil()
+    second_moment(ks) = sum(w * b * b' for (b, w) in zip(ks.bvectors, ks.bweights))
+
+    # wannier90's weights are positive: the same stencil, in the same order
+    for f in (dataset"Si2_valence/Si2_valence.win", dataset"graphene/graphene.win")
+        win = read_win(f)
+        recip_lattice = reciprocal_lattice(win["unit_cell_cart"])
+        w90 = kspace_stencil(recip_lattice, win["mp_grid"], win["kpoints"])
+        ks = kspace_stencil(recip_lattice, win["mp_grid"], win["kpoints"], algo)
+        @test all(>(0), w90.bweights)
+        @test ks.bvectors == w90.bvectors && ks.bweights ≈ w90.bweights
+    end
+
+    # monoclinic CuBr2: wannier90 has a negative weight, replaced by a longer shell
+    win = read_win(dataset"CuBr2/CuBr2.win")
+    recip_lattice = reciprocal_lattice(win["unit_cell_cart"])
+    kgrid, kpoints = win["mp_grid"], win["kpoints"]
+    w90 = kspace_stencil(recip_lattice, kgrid, kpoints)
+    ks = kspace_stencil(recip_lattice, kgrid, kpoints, algo)
+    @test minimum(w90.bweights) < 0
+    @test all(>(0), ks.bweights)
+    @test second_moment(ks) ≈ I
+    @test length(ks.bvectors) == length(w90.bvectors)
+    negative = w90.bvectors[w90.bweights .< 0]
+    @test !any(isapprox(b, c; atol = 1.0e-10) for b in negative, c in ks.bvectors)
+    # closed under b → -b
+    @test all(any(c -> isapprox(c, -b; atol = 1.0e-10), ks.bvectors) for b in ks.bvectors)
+    # the weights are recovered from the b-vectors, also from nnkp tables
+    @test Wannier.compute_bweights(ks.bvectors) ≈ ks.bweights
+    nnkp = generate_nnkp(win, algo)
+    kneighbors = KpointNeighbors(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
+    @test kneighbors.kstencil.bvectors ≈ ks.bvectors
+    @test kneighbors.kstencil.bweights ≈ ks.bweights
+
+    # the multiples of the positive stencil
+    ks2 = kspace_stencil(recip_lattice, kgrid, kpoints, algo; order = 2)
+    n1 = length(ks.bvectors)
+    @test ks2.bvectors[(n1 + 1):end] ≈ 2 .* ks.bvectors
+    @test ks2.bweights ≈ [(4 / 3) .* ks.bweights; (-1 / 12) .* ks.bweights]
+    @test Wannier.compute_bweights(ks2.bvectors) ≈ ks2.bweights
+
+    # the subsets of shells searched, and a single shell that cannot be complete
+    @test Wannier._combinations(4, 2) == [[1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4]]
+    @test Wannier._combinations(2, 3) == Vector{Int}[]
+    @test Wannier._combinations(3, 0) == [Int[]]
+    @test_throws ErrorException Wannier.compute_positive_bweights([[Wannier.Vec3(1.0, 0, 0), Wannier.Vec3(-1.0, 0, 0)]])
+end
+
+@testitem "fitted_higher_order_coefficients" begin
+    using Wannier: fitted_higher_order_coefficients, higher_order_coefficients, multiples_kernel_margin
+    kernel(c, δ) = sum(c[m] * (1 - cos(m * δ)) for m in eachindex(c))
+    for order in 1:4
+        # all moment conditions: the Taylor coefficients
+        @test fitted_higher_order_coefficients(order; n_moments = order) ≈ higher_order_coefficients(order)
+        for n_moments in 1:order
+            c = fitted_higher_order_coefficients(order; n_moments)
+            for k in 1:n_moments
+                @test isapprox(sum(c[m] * m^(2k) for m in 1:order), k == 1; atol = 1.0e-10)
+            end
+            # fewer moment conditions fit the variance kernel better and keep a
+            # larger curvature margin than the Taylor coefficients
+            δs = range(0, π; length = 201)
+            error(c) = sum(δ -> (kernel(c, δ) - δ^2 / 2)^2, δs)
+            if n_moments < order
+                @test error(c) < error(higher_order_coefficients(order))
+                @test multiples_kernel_margin(c) > multiples_kernel_margin(higher_order_coefficients(order))
+            end
+        end
+    end
+    # the chord 1 - cos δ: margin 4/π² at δ = π
+    @test multiples_kernel_margin([1.0]) ≈ 4 / π^2
+    @test multiples_kernel_margin(higher_order_coefficients(2)) ≈ (8 / 3) / (π^2 / 2)
+    # a weight concentrated at small δ pulls the fit toward the Taylor coefficients
+    c_uniform = fitted_higher_order_coefficients(2)
+    c_small = fitted_higher_order_coefficients(2; weight = δ -> exp(-4δ^2))
+    taylor = higher_order_coefficients(2)
+    @test abs(c_small[2] - taylor[2]) < abs(c_uniform[2] - taylor[2])
+    @test_throws ArgumentError fitted_higher_order_coefficients(0)
+    @test_throws ArgumentError fitted_higher_order_coefficients(2; n_moments = 3)
+    @test_throws ArgumentError fitted_higher_order_coefficients(2; n_moments = 0)
+
+    # the stencil with fitted coefficients
+    using Wannier.Datasets
+    win = read_win(dataset"graphene/graphene.win")
+    recip_lattice = reciprocal_lattice(win["unit_cell_cart"])
+    kgrid, kpoints = win["mp_grid"], win["kpoints"]
+    first = kspace_stencil(recip_lattice, kgrid, kpoints)
+    c = fitted_higher_order_coefficients(3; n_moments = 2)
+    ks = kspace_stencil(recip_lattice, kgrid, kpoints; order = 3, coefficients = c)
+    n1 = length(first.bvectors)
+    @test ks.bvectors ≈ [m .* b for m in 1:3 for b in first.bvectors]
+    @test ks.bweights ≈ [c[m] * w for m in 1:3 for w in first.bweights]
+    @test_throws ArgumentError kspace_stencil(recip_lattice, kgrid, kpoints; order = 2, coefficients = c)
+end

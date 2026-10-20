@@ -15,6 +15,18 @@ for interpolation.
 shells, removes redundant parallel shells, and solves the completeness condition,
 giving the same b vectors as Wannier90. The `atol` keyword controls the
 floating-point comparisons and corresponds to Wannier90's `kmesh_tol`.
+In a low-symmetry cell that solution can have negative weights;
+`PositiveWeightKSpaceStencil()` instead searches the candidate shells for
+positive weights ([`compute_positive_bweights`](@ref)), and gives Wannier90's
+stencil wherever its weights are positive.
+
+With `order = n` the stencil is extended by the multiples ``m\mathbf{b}``,
+``m \leq n``, of the first-order b vectors (Wannier90's `higher_order_n`),
+weighted by [`higher_order_coefficients`](@ref), which cancel the error of
+the finite differences up to ``O(b^{2n})``. Their `coefficients` can instead
+be fitted to the variance kernel on the circle,
+[`fitted_higher_order_coefficients`](@ref), whose curvature margin
+[`multiples_kernel_margin`](@ref) measures.
 
 A stencil has one global order of its b vectors, shared by every k point, so
 the b index of an overlap array means the same b everywhere. It is Wannier90's

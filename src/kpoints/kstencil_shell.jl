@@ -68,12 +68,28 @@ function KSpaceStencilShells(
         atol = default_w90_kmesh_tol(),
         max_shells = default_w90_bvectors_search_shells(),
     )
+    return KSpaceStencilShells(compute_bweights, recip_lattice, kgrid, kpoints; atol, max_shells)
+end
+
+"""
+    KSpaceStencilShells(solve_bweights, recip_lattice, kgrid, kpoints; atol, max_shells)
+
+The shells of the stencil whose weights `solve_bweights(shells; atol)` chooses
+among the candidate shells of [`search_shells`](@ref), returning the kept
+shells and their weights, as [`compute_bweights`](@ref) (wannier90) and
+[`compute_positive_bweights`](@ref) do.
+"""
+function KSpaceStencilShells(
+        solve_bweights, recip_lattice, kgrid, kpoints;
+        atol = default_w90_kmesh_tol(),
+        max_shells = default_w90_bvectors_search_shells(),
+    )
     # find shells
     shells = search_shells(recip_lattice, kgrid, kpoints; atol, max_shells)
     keep_shells = check_parallel(shells)
     shells = delete_shells(shells, keep_shells)
 
-    keep_shells, bweights = compute_bweights(shells; atol)
+    keep_shells, bweights = solve_bweights(shells; atol)
     shells = delete_shells(shells, keep_shells)
     shells.bweights .= bweights
 
@@ -120,6 +136,83 @@ function higher_order_coefficients(order::Integer)
             c *= j^2 / (j^2 - m^2)
         end
         return c
+    end
+end
+
+@doc raw"""
+    fitted_higher_order_coefficients(order; n_moments = 1, weight = one) -> Vector
+
+Weights ``c_m``, ``m = 1, \dots, n``, of the multiples ``m\mathbf{b}`` of a
+first-order stencil, fitted to the kernel instead of the Taylor order of
+[`higher_order_coefficients`](@ref).
+
+Along one first-order ``\mathbf{b}``, the overlaps ``z(m\mathbf{b})`` are
+the moments ``\int e^{i m \delta} d\mu(\delta)`` of one distribution of the
+phase ``\delta = \mathbf{b} \cdot (\mathbf{r} - \bar{\mathbf{r}})``, and the
+multiples contribute ``\int S(\delta) d\mu(\delta)`` with the kernel
+
+```math
+S(\delta) = \sum_{m=1}^{n} c_m (1 - \cos m\delta),
+```
+
+a nonnegative dispersion where ``S \geq 0``, to be compared with the variance
+kernel ``\delta^2/2``. The Taylor coefficients make ``S = \delta^2/2 +
+O(\delta^{2n+2})``, and below ``\delta^2/2`` everywhere else (``n \leq 4``):
+the tails of the distribution cost less than their variance. These
+coefficients instead minimize the weighted squared error on the circle,
+
+```math
+\int_0^\pi w(\delta) \left[S(\delta) - \delta^2/2\right]^2 d\delta,
+```
+
+subject to the first `n_moments` moment conditions ``\sum_m c_m m^{2k} =
+\delta_{k1}``, ``k = 1, \dots, n_\mathrm{moments}``. The first keeps the
+completeness condition (the curvature of ``S`` at ``0``), each further one
+cancels the ``O(b^{2k})`` error of the finite-difference spread, and
+`n_moments = order` leaves no freedom: the Taylor coefficients.
+`weight` is ``w(\delta)``; the integral is evaluated by Simpson's rule.
+[`multiples_kernel_margin`](@ref) measures the result.
+
+These weights are not recovered from the b-vectors by
+[`compute_bweights`](@ref), which assumes the Taylor coefficients: build the
+[`KSpaceStencil`](@ref) with `kspace_stencil(...; order, coefficients)`.
+"""
+function fitted_higher_order_coefficients(order::Integer; n_moments::Integer = 1, weight = one)
+    order >= 1 || throw(ArgumentError("the finite-difference order must be ≥ 1, got $order"))
+    1 <= n_moments <= order ||
+        throw(ArgumentError("n_moments must be in 1:$order, got $n_moments"))
+    n_intervals = 2048
+    δs = range(0, π; length = n_intervals + 1)
+    # Simpson's rule
+    quadrature = [isodd(i) ? 2 : 4 for i in 0:n_intervals]
+    quadrature[[1, end]] .= 1
+    quadrature = quadrature .* weight.(δs) .* (step(δs) / 3)
+    basis = [1 - cos(m * δ) for δ in δs, m in 1:order]
+    G = basis' * (quadrature .* basis)
+    g = basis' * (quadrature .* (δs .^ 2 ./ 2))
+    moments = [Float64(m)^(2k) for k in 1:n_moments, m in 1:order]
+    rhs = [k == 1 ? 1.0 : 0.0 for k in 1:n_moments]
+    # the equality-constrained least squares, by its KKT system
+    kkt = [G moments'; moments zeros(n_moments, n_moments)]
+    return (kkt \ [g; rhs])[1:order]
+end
+
+@doc raw"""
+    multiples_kernel_margin(coefficients) -> Real
+
+The smallest ratio ``\min_{0 < \delta \leq \pi} S(\delta) / (\delta^2/2)`` of
+the kernel ``S(\delta) = \sum_m c_m (1 - \cos m\delta)`` of the multiples
+weights `coefficients` (see [`fitted_higher_order_coefficients`](@ref)) to the
+variance kernel: the curvature margin of the functional along each
+first-order b-vector. A positive margin makes the multiples a nonnegative
+dispersion; it is ``4/\pi^2`` at first order (the chord), and ``1`` only for
+the exact variance on the circle, the Fourier series of ``\delta^2/2``.
+"""
+function multiples_kernel_margin(coefficients::AbstractVector)
+    δs = range(0, π; length = 4097)[2:end]
+    return minimum(δs) do δ
+        S = sum(c * (1 - cos(m * δ)) for (m, c) in enumerate(coefficients))
+        return S / (δ^2 / 2)
     end
 end
 
@@ -471,6 +564,91 @@ Try to guess bvector bweights from MV1997 Eq. (B1).
 """
 function compute_bweights(shells::KSpaceStencilShells; atol = default_w90_kmesh_tol())
     return compute_bweights(shells.bvectors; atol)
+end
+
+@doc raw"""
+    compute_positive_bweights(bvectors; atol) -> (keep_shells, bweights)
+    compute_positive_bweights(shells::KSpaceStencilShells; atol)
+
+Positive shell weights ``w_s > 0`` satisfying the completeness condition MV1997
+Eq. (B1), ``\sum_s w_s \sum_{\mathbf{b} \in s} \mathbf{b} \mathbf{b}^{T} = I``.
+
+Wannier90 ([`compute_bweights`](@ref)) adds the shells in order of length
+until Eq. (B1) is solvable, and then its solution is unique; in a
+low-symmetry cell it can have a negative weight. A positive solution exists
+once ``I`` lies in the cone of the shell matrices ``\sum_{\mathbf{b} \in s}
+\mathbf{b} \mathbf{b}^{T}``, and then also one on at most six linearly
+independent shells (Carathéodory's theorem; a symmetric matrix has six
+components), whose weights are unique. Among those the solution chosen has,
+in this order of priority,
+1. the shortest longest b-vector: the shells are taken in order of length,
+   and the first `1:K` whose cone holds ``I`` is used, so every candidate
+   contains shell `K`;
+2. the smallest fourth moment ``\sum_s w_s \sum_{\mathbf{b} \in s}
+   |\mathbf{b}|^4``, the leading error of the finite-difference spread;
+3. the fewest b-vectors, the number of overlap matrices to compute.
+
+The shells are those of [`search_shells`](@ref) without parallel ones
+([`check_parallel`](@ref)), so that the stencil extends to higher orders by
+multiples. The weights are recovered from the b-vectors alone by
+[`compute_bweights`](@ref): on independent shells with a positive solution no
+shorter prefix solves Eq. (B1), so wannier90's procedure keeps them all.
+"""
+function compute_positive_bweights(
+        bvectors::Vector{Vector{Vec3{T}}}; atol = default_w90_kmesh_tol()
+    ) where {T}
+    nshells = length(bvectors)
+    @assert nshells > 0 "empty bvectors"
+    # the six components of the upper triangle of a symmetric matrix
+    triu2vec(m::AbstractMatrix) = m[triu!(trues(size(m)), 0)]
+    triu_I = triu2vec(Matrix{T}(I, 3, 3))
+    B = reduce(hcat, [triu2vec(Matrix(sum(b * b' for b in bvecs))) for bvecs in bvectors])
+    n_bvecs = length.(bvectors)
+    moment4 = [sum(b -> norm(b)^4, bvecs) for bvecs in bvectors]
+    σ_atol = default_w90_bvectors_singular_value_atol()
+
+    for K in 1:nshells
+        best = nothing
+        for r in 1:min(6, K), others in _combinations(K - 1, r - 1)
+            keep = [others; K]
+            Bk = B[:, keep]
+            last(svdvals(Bk)) > σ_atol || continue
+            w = Bk \ triu_I
+            (all(>(0), w) && isapprox(Bk * w, triu_I; atol)) || continue
+            key = (dot(w, moment4[keep]), sum(n_bvecs[keep]))
+            if isnothing(best) || key < best[1]
+                best = (key, keep, w)
+            end
+        end
+        isnothing(best) || return best[2], best[3]
+    end
+    return error(
+        "no positive weights satisfy the B1 condition on these $nshells shells; try more shells (max_shells)"
+    )
+end
+
+function compute_positive_bweights(shells::KSpaceStencilShells; atol = default_w90_kmesh_tol())
+    return compute_positive_bweights(shells.bvectors; atol)
+end
+
+"""The `r`-element subsets of `1:n`, in lexicographic order."""
+function _combinations(n::Integer, r::Integer)
+    r > n && return Vector{Int}[]
+    subsets = Vector{Int}[]
+    c = collect(1:r)
+    while true
+        push!(subsets, copy(c))
+        i = r
+        while i >= 1 && c[i] == n - r + i
+            i -= 1
+        end
+        i == 0 && return subsets
+        c[i] += 1
+        for j in (i + 1):r
+            c[j] = c[j - 1] + 1
+        end
+    end
+    return
 end
 
 """
