@@ -320,12 +320,61 @@ Compute bvector bweights from MV1997 Eq. (B1).
 # Keyword Arguments
 - `atol`: tolerance to satisfy B1 condition
 
+A higher-order stencil (wannier90's `higher_order_n`, `kspace_stencil(...;
+order)`) is recognized from its b-vectors, in any order: they are the
+multiples ``m\\mathbf{b}``, ``m = 1, \\dots, n``, of a first-order stencil,
+whose weights are solved from Eq. (B1) and scaled by
+[`higher_order_coefficients`](@ref).
+
 !!! note
 
     To reproduce wannier90's behavior,
     - `atol` should be set to wannier90's input parameter `kmesh_tol`
 """
 function compute_bweights(bvectors::Vector{Vec3{T}}; atol = default_w90_kmesh_tol()) where {T}
+    base, multiple = _split_multiples(bvectors; atol)
+    firsts = findall(==(1), multiple)
+    weight = Dict(zip(firsts, _first_order_bweights(bvectors[firsts]; atol)))
+    c = higher_order_coefficients(maximum(multiple))
+    return [c[multiple[ib]] * weight[base[ib]] for ib in eachindex(bvectors)]
+end
+
+"""
+    _split_multiples(bvectors; atol) -> (base, multiple)
+
+Write every b-vector as a multiple of a first-order one,
+`bvectors[ib] ≈ multiple[ib] * bvectors[base[ib]]`, with
+`multiple[base[ib]] == 1`. A first-order b-vector is one that is no integer
+multiple ``\\geq 2`` of another; a first-order stencil has no parallel
+b-vectors ([`check_parallel`](@ref)), so all its b-vectors are first order.
+Throws unless every first-order b-vector appears exactly once with every
+multiple `1:maximum(multiple)`, as in a stencil of
+`kspace_stencil(...; order)`.
+"""
+function _split_multiples(bvectors::AbstractVector{<:Vec3}; atol = default_w90_kmesh_tol())
+    base, multiple = collect(eachindex(bvectors)), ones(Int, length(bvectors))
+    # the largest multiple finds the shortest parallel b-vector, the first-order one
+    for (ib, b) in enumerate(bvectors), (jb, b1) in enumerate(bvectors)
+        m = round(Int, norm(b) / norm(b1))
+        if m > multiple[ib] && isapprox(b, m * b1; atol)
+            base[ib], multiple[ib] = jb, m
+        end
+    end
+    n = maximum(multiple)
+    firsts = findall(==(1), multiple)
+    slots = Set(zip(base, multiple))
+    (
+        length(slots) == length(bvectors) == n * length(firsts) &&
+            all((f, m) in slots for f in firsts, m in 1:n)
+    ) || throw(
+        ArgumentError(
+            "the b-vectors are not the multiples 1:$n of a first-order stencil"
+        ),
+    )
+    return base, multiple
+end
+
+function _first_order_bweights(bvectors::Vector{Vec3{T}}; atol = default_w90_kmesh_tol()) where {T}
     # assume the bvectors are correct: they should be able to be nested into
     # a shell structure
     bvectors_norm = map(norm, bvectors)
@@ -626,12 +675,19 @@ files; see [`bvector_order`](@ref) for the conventions.
 """
 function w90_bvector_order(kneighbors::KpointNeighbors; atol = default_w90_kmesh_tol())
     translations = _w90_sorted_translations(reciprocal_lattice(kneighbors))
-    norms = norm.(kneighbors.kstencil.bvectors)
+    bvecs = kneighbors.kstencil.bvectors
+    # a higher-order stencil lists the first-order neighbors in their
+    # per-kpoint order, then their multiples 2b, 3b, ... in the same order
+    # (wannier90's kmesh_get)
+    base, multiple = _split_multiples(bvecs; atol)
+    firsts = findall(==(1), multiple)
+    slot = Dict(zip(zip(base, multiple), eachindex(bvecs)))
+    norms = norm.(bvecs[firsts])
     order = zeros(Int, n_bvectors(kneighbors), n_kpoints(kneighbors))
     for ik in axes(order, 2)
-        order[:, ik] = sort_kpb(
-            norms, kneighbors.kpb_k[:, ik], kneighbors.kpb_G[:, ik], translations; atol
-        )
+        kpb_k, kpb_G = kneighbors.kpb_k[firsts, ik], kneighbors.kpb_G[firsts, ik]
+        sorted = firsts[sort_kpb(norms, kpb_k, kpb_G, translations; atol)]
+        order[:, ik] = [slot[(f, m)] for m in 1:maximum(multiple) for f in sorted]
     end
     return order
 end
@@ -775,6 +831,15 @@ wannier90 at `kpoints[1]`; apply the stencil to them with
 # Keyword Arguments
 - `atol`: floating point tolerance
 - `max_shells`: the number of shells searched for b-vectors (`FirstOrderKSpaceStencil`)
+- `order`: the order ``n`` of the finite-difference formula
+    (`FirstOrderKSpaceStencil`), wannier90's `higher_order_n`. The first-order
+    stencil is extended by the multiples ``m\\mathbf{b}``, ``m = 2, \\dots,
+    n``, listed after it, with the weights of
+    [`higher_order_coefficients`](@ref): the completeness condition then
+    holds for the second moment and every higher even moment up to ``2n``
+    vanishes, which removes the ``O(b^{2n})`` error of the finite-difference
+    spread and centers. Weights of ``m \\geq 2`` are negative for even
+    ``m``.
 
 # Return
 - a [`KSpaceStencil`](@ref) struct
@@ -803,10 +868,27 @@ function kspace_stencil(
         ::FirstOrderKSpaceStencil;
         atol = default_w90_kmesh_tol(),
         max_shells = default_w90_bvectors_search_shells(),
+        order::Integer = 1,
     )
     shells = KSpaceStencilShells(recip_lattice, kgrid, kpoints; atol, max_shells)
     # generate bvectors for each kpoint
-    return sort_bvectors(shells; atol)
+    return _higher_order_stencil(sort_bvectors(shells; atol), order)
+end
+
+"""
+    $(SIGNATURES)
+
+The stencil of finite-difference order `order` built from the first-order
+stencil `kstencil`: its b-vectors followed by their multiples ``2\\mathbf{b},
+\\dots, n\\mathbf{b}``, in the same order, with the weights scaled by
+[`higher_order_coefficients`](@ref) (wannier90's `kmesh_shell_reconstruct`).
+"""
+function _higher_order_stencil(kstencil::KSpaceStencil, order::Integer)
+    c = higher_order_coefficients(order)
+    order == 1 && return kstencil
+    bvecs = [m * b for m in 1:order for b in kstencil.bvectors]
+    bweights = [c[m] * w for m in 1:order for w in kstencil.bweights]
+    return KSpaceStencil(kstencil.recip_lattice, kstencil.kgrid, bvecs, bweights)
 end
 
 """The same as wannier90's default algorithm"""

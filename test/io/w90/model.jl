@@ -219,3 +219,16 @@ end
         Tuple{String, Array{ComplexF64, 4}, Matrix{Int}, Matrix{Wannier.Vec3{Int}}},
     )
 end
+
+@testitem "read_w90 higher_order_n" begin
+    using Wannier.Datasets
+    dir = mktempdir()
+    for ext in ("amn", "eig", "mmn")
+        cp(dataset"Si2_valence" * "/Si2_valence.$ext", joinpath(dir, "Si2_valence.$ext"))
+    end
+    win = read(dataset"Si2_valence/Si2_valence.win", String)
+    write(joinpath(dir, "Si2_valence.win"), win * "\nhigher_order_n = 2\n")
+    # the first-order mmn does not match the order of the win
+    @test_throws ErrorException read_w90(joinpath(dir, "Si2_valence"))
+    @test_throws AssertionError read_w90(joinpath(dir, "Si2_valence"); use_mmn_bvectors = false)
+end

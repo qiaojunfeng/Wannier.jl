@@ -137,14 +137,15 @@ projections are those of [`parse_projections`](@ref); without a
 copied.
 
 Throws an `ArgumentError` for the stencil options it does not implement:
-`shell_list`, `higher_order_n` other than 1, and `gamma_only`.
+`shell_list`, `higher_order_nearest_shells` and `gamma_only`. A
+`higher_order_n` is passed to [`kspace_stencil`](@ref) as its `order`.
 """
 function generate_nnkp(
         win::AbstractDict, algo::KSpaceStencilAlgorithm = default_kstencil_algo()
     )
     unsupported = (
         haskey(win, "shell_list") => "shell_list",
-        strip(string(get(win, "higher_order_n", 1))) != "1" => "higher_order_n",
+        get(win, "higher_order_nearest_shells", false) => "higher_order_nearest_shells",
         get(win, "gamma_only", false) => "gamma_only",
     )
     for (found, key) in unsupported
@@ -182,9 +183,13 @@ function _kspace_stencil(win, algo::FirstOrderKSpaceStencil; atol)
     max_shells = get(win, "search_shells", default_w90_bvectors_search_shells())
     recip_lattice = reciprocal_lattice(win["unit_cell_cart"])
     return kspace_stencil(
-        recip_lattice, win["mp_grid"], win["kpoints"], algo; atol, max_shells
+        recip_lattice, win["mp_grid"], win["kpoints"], algo;
+        atol, max_shells, order = _w90_higher_order(win),
     )
 end
+
+"""The finite-difference order of a parsed `win`, its `higher_order_n` (default 1)."""
+_w90_higher_order(win) = parse(Int, strip(string(get(win, "higher_order_n", 1))))
 
 function _kspace_stencil(win, algo::CubicNearestKSpaceStencil; atol)
     recip_lattice = reciprocal_lattice(win["unit_cell_cart"])

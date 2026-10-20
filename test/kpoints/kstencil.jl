@@ -81,6 +81,64 @@ end
     @test isapprox(bvectors(kstencil; fractional = true), bfrac; atol = 1.0e-6)
 end
 
+@testitem "higher_order_coefficients" begin
+    @test Wannier.higher_order_coefficients(1) == [1.0]
+    @test Wannier.higher_order_coefficients(2) ≈ [4 / 3, -1 / 12]
+    @test Wannier.higher_order_coefficients(3) ≈ [3 / 2, -3 / 20, 1 / 90]
+    # Σ_m c_m m^{2k} = δ_{k1} for k = 1..n
+    for n in 1:5
+        c = Wannier.higher_order_coefficients(n)
+        for k in 1:n
+            @test isapprox(sum(c[m] * m^(2k) for m in 1:n), k == 1; atol = 1.0e-12)
+        end
+    end
+    @test_throws ArgumentError Wannier.higher_order_coefficients(0)
+end
+
+@testitem "kspace_stencil higher order" begin
+    using Wannier.Datasets, LinearAlgebra
+    win = read_win(dataset"graphene/graphene.win")
+    recip_lattice = reciprocal_lattice(win["unit_cell_cart"])
+    kgrid, kpoints = win["mp_grid"], win["kpoints"]
+    first = kspace_stencil(recip_lattice, kgrid, kpoints)
+    ks1 = kspace_stencil(recip_lattice, kgrid, kpoints; order = 1)
+    @test ks1.bvectors == first.bvectors && ks1.bweights == first.bweights
+    n1 = length(first.bvectors)
+
+    # Σ_b w_b b^{⊗2k}, as the 3^{2k} components of the tensor
+    moment(ks, k) = sum(w * reduce(kron, fill(Vector(b), 2k)) for (b, w) in zip(ks.bvectors, ks.bweights))
+    @test moment(first, 1) ≈ vec(Matrix(I, 3, 3))
+    @test maximum(abs, moment(first, 2)) > 1.0e-2
+    for order in (2, 3)
+        ks = kspace_stencil(recip_lattice, kgrid, kpoints; order)
+        c = Wannier.higher_order_coefficients(order)
+        @test length(ks.bvectors) == order * n1
+        for m in 1:order
+            block = ((m - 1) * n1 + 1):(m * n1)
+            @test ks.bvectors[block] ≈ m .* first.bvectors
+            @test ks.bweights[block] ≈ c[m] .* first.bweights
+        end
+        @test moment(ks, 1) ≈ vec(Matrix(I, 3, 3))
+        for k in 2:order
+            @test maximum(abs, moment(ks, k)) < 1.0e-12
+        end
+        @test maximum(abs, moment(ks, order + 1)) > 1.0e-3
+
+        # the weights are recovered from the b-vectors alone, in any order
+        perm = sortperm(ks.bvectors; by = b -> (round(norm(b); digits = 6), b[1], b[2], b[3]))
+        @test Wannier.compute_bweights(ks.bvectors[perm]) ≈ ks.bweights[perm]
+        # an incomplete set of multiples is refused
+        @test_throws ArgumentError Wannier.compute_bweights(ks.bvectors[1:(end - 1)])
+
+        # wannier90's per-kpoint order: the first-order order, repeated for
+        # each multiple
+        kneighbors = KpointNeighbors(ks, kpoints)
+        order1 = Wannier.w90_bvector_order(KpointNeighbors(first, kpoints))
+        @test Wannier.w90_bvector_order(kneighbors) == reduce(vcat, [order1 .+ (m - 1) * n1 for m in 1:order])
+    end
+    @test Wannier.compute_bweights(first.bvectors) == first.bweights
+end
+
 @testitem "kspace_stencil 2D" begin
     using Wannier.Datasets
     win = read_win(dataset"graphene_coarse/graphene.win")

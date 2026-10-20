@@ -42,6 +42,9 @@ which case `amn` is not read.
     meaningless; it serves only as a starting point for [`localize`](@ref),
     whose layouts orthonormalize it.
 - use_mmn_bvectors: use the b-vectors in `mmn` file instead of regenerating them.
+    Either way the finite-difference order is the `higher_order_n` of the
+    `win` (default 1), and the weights are those of
+    `kspace_stencil(...; order = higher_order_n)`.
 - kstencil_algorithm: algorithm of [`kspace_stencil`](@ref) when
     `use_mmn_bvectors` is `false`. Default is `FirstOrderKSpaceStencil()`.
 
@@ -79,11 +82,18 @@ function read_w90(
     @assert size(mmn.M, 4) == n_kpts "different n_kpoints in mmn and win files"
     @assert size(mmn.M, 1) == n_bands && size(mmn.M, 2) == n_bands "different n_bands in mmn and win files"
 
+    order = _w90_higher_order(win)
     if use_mmn_bvectors
         kneighbors = KpointNeighbors(recip_lattice, kpoints, mmn.kpb_k, mmn.kpb_G)
+        _, multiple = _split_multiples(kneighbors.kstencil.bvectors)
+        maximum(multiple) == order || error(
+            "the mmn b-vectors are a stencil of order $(maximum(multiple)), the win has higher_order_n = $order"
+        )
     else
         atol = get(win, "kmesh_tol", default_w90_kmesh_tol())
-        kstencil = kspace_stencil(recip_lattice, win["mp_grid"], kpoints, kstencil_algorithm; atol)
+        kstencil = kspace_stencil(
+            recip_lattice, win["mp_grid"], kpoints, kstencil_algorithm; atol, order
+        )
         @assert n_bvectors(kstencil) == n_bvecs "different n_bvectors in mmn and win files"
         kneighbors = KpointNeighbors(kstencil, kpoints)
     end

@@ -86,6 +86,43 @@ function KSpaceStencilShells(
     return shells
 end
 
+@doc raw"""
+    $(SIGNATURES)
+
+Weights ``c_m``, ``m = 1, \dots, n``, of the ``n``-th order finite-difference
+stencil built from the multiples ``m\mathbf{b}`` of a first-order one:
+wannier90's `kmesh_shell_reconstruct` (`higher_order_n`, Lihm et al.'s
+"multiples" scheme),
+
+```math
+c_m = \frac{1}{m^2} \prod_{j \ne m}^{n} \frac{j^2}{j^2 - m^2}.
+```
+
+With ``x_m = m^2``, ``c_m m^{2k} = x_m^{k-1} \prod_{j \ne m} x_j / (x_j -
+x_m)``, so the sum over ``m`` is the Lagrange interpolation of ``x^{k-1}`` at
+``x = 0``, exact for ``k \le n``:
+
+```math
+\sum_{m=1}^{n} c_m m^{2k} = \delta_{k1}, \qquad k = 1, \dots, n.
+```
+
+Scaling a shell by ``m`` scales its ``2k``-th moment by ``m^{2k}``, so the
+weights ``c_m w_{\mathbf{b}}`` keep the completeness of the second moment and
+cancel every higher even moment up to ``2n``: ``n = 2`` gives
+``(4/3, -1/12)``, ``n = 3`` gives ``(3/2, -3/20, 1/90)``.
+"""
+function higher_order_coefficients(order::Integer)
+    order >= 1 || throw(ArgumentError("the finite-difference order must be ≥ 1, got $order"))
+    return map(1:order) do m
+        c = 1 / m^2
+        for j in 1:order
+            j == m && continue
+            c *= j^2 / (j^2 - m^2)
+        end
+        return c
+    end
+end
+
 function Base.show(io::IO, ::MIME"text/plain", shells::KSpaceStencilShells)
     nshells = n_shells(shells)
     # format every shell's components in one pass, so the columns line up across

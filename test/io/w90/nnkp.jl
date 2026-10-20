@@ -54,7 +54,7 @@ end
 @testitem "generate_nnkp unsupported options" begin
     using Wannier.Datasets
     win = read_win(dataset"Si2_valence/Si2_valence.win")
-    for (key, value) in ("shell_list" => "1", "higher_order_n" => "2", "gamma_only" => true)
+    for (key, value) in ("shell_list" => "1", "higher_order_nearest_shells" => true, "gamma_only" => true)
         @test_throws ArgumentError generate_nnkp(merge(win, Dict(key => value)))
     end
     # wannier90's defaults are accepted
@@ -63,6 +63,34 @@ end
         @test generate_nnkp(merge(win, Dict(key => value))) == nnkp
     end
     @test_throws ArgumentError generate_nnkp(merge(win, Dict("auto_projections" => true)))
+end
+
+@testitem "generate_nnkp higher_order_n" begin
+    using Wannier.Datasets
+    win = read_win(dataset"graphene/graphene.win")
+    first = generate_nnkp(win)
+    n1 = size(first.kpb_k, 1)
+    for order in (2, 3)
+        nnkp = generate_nnkp(merge(win, Dict("higher_order_n" => string(order))))
+        # wannier90's kmesh_get: the first-order neighbors in their per-kpoint
+        # order, then their multiples in the same order; the tables are those
+        # of `wannier90.x -pp` (develop) with higher_order_n = 2 and 3
+        @test size(nnkp.kpb_k, 1) == order * n1
+        @test nnkp.kpb_k[1:n1, :] == first.kpb_k && nnkp.kpb_G[1:n1, :] == first.kpb_G
+        for m in 2:order, ik in eachindex(nnkp.kpoints), jb in 1:n1
+            b = first.kpoints[first.kpb_k[jb, ik]] + first.kpb_G[jb, ik] - first.kpoints[ik]
+            jm = (m - 1) * n1 + jb
+            bm = nnkp.kpoints[nnkp.kpb_k[jm, ik]] + nnkp.kpb_G[jm, ik] - nnkp.kpoints[ik]
+            @test isapprox(bm, m * b; atol = 1.0e-6)
+        end
+    end
+    # the weights recovered from the tables, copied from the wout file of
+    # wannier90 with higher_order_n = 3
+    nnkp = generate_nnkp(merge(win, Dict("higher_order_n" => "3")))
+    kneighbors = KpointNeighbors(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
+    ref = [4.656144, 1.899772, -0.465614, -0.189977, 0.03449, 0.014072]
+    ref_bweights = reduce(vcat, [fill(ref[2s - 1], 6); fill(ref[2s], 2)] for s in 1:3)
+    @test all(isapprox.(kneighbors.kstencil.bweights, ref_bweights; atol = 1.0e-6))
 end
 
 @testitem "read nnkp" begin
