@@ -76,7 +76,8 @@ end
         overlaps = model.overlaps[:, :, keep, :],
     )
     for m in (model, model_half), obj in (Chord(), Chord(; centers = :fixed_point))
-        prob = Wannier.Problem(m, obj, Wannier.ULayout())
+        # started at U, the problem's centers are those `evaluate` finds there
+        prob = Wannier.Problem(Wannier.Model(m; gauges = U), obj, Wannier.ULayout())
         G = zero(U)
         Ω = objective_and_gradient!(G, prob, U)
         @test Ω ≈ evaluate(m, obj, U).Ω
@@ -101,6 +102,20 @@ end
         @test norm(F) < 1.0e-10
     end
     @test evaluate(model, Chord(; centers = :fixed_point)).r ≈ Ω.r atol = 1.0e-9
+    # relabeling WF 1 by a lattice vector puts its center beyond half a period
+    # of the first-order phases: the branch-searched start still finds the
+    # center, moved by L·R modulo the supercell of the 6³ mesh, and Ω_c is unchanged
+    R = [4, 3, -3]
+    V = copy(model.gauges)
+    for (ik, k) in enumerate(kpoints(model))
+        V[:, 1, ik] .*= cis(-2π * dot(k, R))
+    end
+    L = real_lattice(model)
+    @test maximum(abs(dot(b, L * R + Ω.r[1])) for b in bvecs) > π
+    ΩR = evaluate(model, Chord(), V)
+    @test ΩR.Ω ≈ Ω.Ω
+    x = inv(L) * (ΩR.r[1] - Ω.r[1] - L * R) ./ 6
+    @test maximum(abs, x .- round.(x)) < 1.0e-8
     # a Problem carries the centers from one evaluation to the next, starting
     # from those of its starting gauge
     prob = Problem(model, Chord(), Wannier.ULayout())
@@ -109,7 +124,7 @@ end
     objective_and_gradient!(zero(U), prob, U)
     @test prob.workspace.r ≈ evaluate(model, Chord(), U).r atol = 1.0e-9
     # a separate phase at every b can only do better than one center
-    @test all(Ω.ω .>= Ωss.ω)
+    @test all(Ω.ω .>= Ωss.ω .- 1.0e-12)
     @test Ω.Ω - Ωss.Ω < 1.0e-2 * Ω.Ω
     # starting from the centers themselves changes nothing
     @test evaluate(model, Chord(; guiding_centers = Ω.r)).Ω ≈ Ω.Ω

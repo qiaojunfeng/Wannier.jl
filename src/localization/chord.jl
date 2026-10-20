@@ -168,8 +168,50 @@ function _chord_centers(
     return r
 end
 
-_chord_start(obj::Chord, kneighbors, z) =
-    obj.guiding_centers === nothing ? _zone_average_centers(kneighbors, z) : obj.guiding_centers
+"""
+    _chord_start(obj, kneighbors, z) -> Vector{Vec3}
+
+The start of the center iteration: `obj.guiding_centers` when given, else a
+branch search. The center of a Wannier function is fixed only modulo the
+supercell of the mesh, and the principal phases of z wrap independently for
+each b-vector once the center is more than half a period ``π/|\\mathbf{b}|``
+from the origin along it, so no single branch gives a consistent start. For
+one first-order b-vector of each ±b pair, and every choice of branch shifts
+``n_{\\mathbf{b}} \\in \\{-1, 0, 1\\}``, the least-squares solution of
+``\\mathbf{b}\\cdot\\bar{\\mathbf{r}} = -\\arg z_{n\\mathbf{b}} + 2π
+n_{\\mathbf{b}}`` is a candidate; the start is the candidate of lowest
+``\\Omega_c``.
+"""
+function _chord_start(obj::Chord, kneighbors::KpointNeighbors{T}, z::AbstractMatrix) where {T}
+    obj.guiding_centers === nothing || return obj.guiding_centers
+    bvecs, wb = kneighbors.kstencil.bvectors, kneighbors.kstencil.bweights
+    _, multiple = _parallel_multiples(bvecs)
+    pairs = Int[]
+    for ib in findall(==(1), multiple)
+        any(jb -> isapprox(bvecs[jb], -bvecs[ib]; atol = default_w90_kmesh_tol()), pairs) || push!(pairs, ib)
+    end
+    A = T[bvecs[ib][j] for ib in pairs, j in 1:3]
+    shifts = Iterators.product(ntuple(_ -> -1:1, length(pairs))...)
+    # the phases are periodic in the supercell of the mesh: candidates are
+    # folded into its cell nearest the origin, where they tie exactly
+    supercell = 2π * inv(Matrix(kneighbors.kstencil.recip_lattice))' * Diagonal(kneighbors.kstencil.kgrid)
+    fold(x) = Vec3{T}(supercell * ((f = supercell \ x); f .- round.(f)))
+    return map(axes(z, 1)) do n
+        θ = [angle(z[n, ib]) for ib in pairs]
+        φ(x) = -sum(wb[ib] * real(cis(bvecs[ib] ⋅ x) * z[n, ib]) for ib in eachindex(bvecs))
+        candidates = unique(x -> round.(x; digits = 6), (fold(Vec3{T}(A \ (2π .* collect(s) .- θ))) for s in shifts))
+        sort!(candidates; by = φ)
+        # the lowest converged minimum from the three best candidates
+        ends = map(candidates[1:min(3, end)]) do x
+            try
+                _chord_centers(kneighbors, z[n:n, :], [x])[1]
+            catch
+                x
+            end
+        end
+        fold(argmin(φ, ends))
+    end
+end
 
 """The chord spread of each WF at the centers `r`."""
 function _omega_chord_wf(kneighbors::KpointNeighbors, z::AbstractMatrix, r::AbstractVector{<:Vec3})
