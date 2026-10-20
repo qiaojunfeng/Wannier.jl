@@ -198,4 +198,7 @@ function fg!(F, GU, model::Model, obj::Chord, U::AbstractArray{<:Complex, 3}, ws
     return F === nothing ? nothing : Ω
 end
 
+# no logarithm of an overlap: smooth where one vanishes
+_stops_on_vanishing_overlap(::Chord) = false
+
 _progress_columns(Ω::ChordSpread, value) = ("Ω" => Ω.Ω,)

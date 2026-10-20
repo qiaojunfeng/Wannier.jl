@@ -136,4 +136,13 @@ end
         read(path, String)
     end
     @test occursin("Chord", out)
+
+    # no vanishing-overlap stop: from WF 1 and 2 swapped at one kpoint the
+    # minimization converges to the same minimum
+    @test !Wannier._stops_on_vanishing_overlap(Chord())
+    U0 = copy(model.gauges)
+    U0[:, 1, 1], U0[:, 2, 1] = model.gauges[:, 2, 1], -model.gauges[:, 1, 1]
+    swapped = solve(Problem(Wannier.Model(model; gauges = U0), Chord()), OptimLBFGS(; max_iter = 500, g_tol = 1.0e-7))
+    @test swapped.converged && swapped.termination_reason != :vanishing_overlap
+    @test swapped.objective_value ≈ Ω.Ω rtol = 1.0e-6
 end

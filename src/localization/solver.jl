@@ -154,7 +154,7 @@ Optim.jl LBFGS driver. The run stops when any of these holds:
   after one short step, at a gradient norm of 12);
 - `max_iter` iterations were taken, or the line search failed;
 - for an objective with the phase of the overlaps (the Marzari–Vanderbilt
-  spread, not [`StengelSpaldin`](@ref)), a diagonal overlap
+  spread, not [`StengelSpaldin`](@ref) or [`Chord`](@ref)), a diagonal overlap
   `⟨u_n(k)|u_n(k+b)⟩` of an accepted iterate fell below
   `DIAGONAL_OVERLAP_TOL` (`10⁻³`) and below its value at the start
   (`:vanishing_overlap`). The discretized spread is discontinuous where such
@@ -450,7 +450,8 @@ end
 Whether [`OptimLBFGS`](@ref) stops on a vanishing diagonal overlap
 (`:vanishing_overlap`) when minimizing `objective`: the objectives built on the
 phase ``\\mathrm{Im}\\ln M_{nn}`` of the overlaps, which jumps where an overlap
-vanishes, do; [`StengelSpaldin`](@ref), which is smooth there, does not.
+vanishes, do; [`StengelSpaldin`](@ref) and [`Chord`](@ref), which are smooth
+there, do not.
 """
 _stops_on_vanishing_overlap(::Objective) = true
 
