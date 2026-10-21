@@ -153,11 +153,8 @@ end
     sm = read_w90_ibz(dataset"Ge4Ru4/Ge4Ru4")
     U_ibz = WannierIO.read_u_mat(joinpath(dataset"Ge4Ru4/gauges", "sawf_schur_converged_u_ibz.mat")).U
     operators = (; berry_connection = BerryConnection(; translation_invariant = true))
-    # the Marzari-Vanderbilt centers of the members of a multiplet differ, so
-    # they define no Wannier symmetry (`centers = :gauge` throws): the
-    # prescribed ones select the R-space replicas
-    tb = TightBindingModel(sm, U_ibz; operators, centers = :target)
-    tb_fbz = TightBindingModel(sm, U_ibz; operators, centers = :target, construction = FBZConstruction())
+    tb = TightBindingModel(sm, U_ibz; operators)
+    tb_fbz = TightBindingModel(sm, U_ibz; operators, construction = FBZConstruction())
     @test tb.Rspace.vectors == tb_fbz.Rspace.vectors
     A, A_fbz = tb.operators.berry_connection.coefficients, tb_fbz.operators.berry_connection.coefficients
     @test norm(A - A_fbz) < 1.0e-7 * norm(A_fbz)
@@ -168,4 +165,12 @@ end
     for g in Wannier._multiplets(sm.constraint.wannier_symmetry)
         @test norm(sum(diagonal, g) / length(g) - chord.r[first(g)]) < 1.0e-6
     end
+    # the gauge centers of the model are the chord centers, one per multiplet,
+    # which define a Wannier symmetry; the Marzari-Vanderbilt centers of the
+    # members of an e_g pair differ by 0.04 Å and do not
+    lattice = real_lattice(sm)
+    @test maximum(norm, [lattice * c for c in tb.centers] - chord.r) < 1.0e-10
+    @test maximum(norm, tb.centers - tb_fbz.centers) < 1.0e-10
+    r_mv = spread(sm, U_ibz).r
+    @test norm(r_mv[18] - r_mv[21]) > 1.0e-2
 end

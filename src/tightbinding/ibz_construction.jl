@@ -427,6 +427,18 @@ function _ibz_midpoint_berry_connection_kspace(Mt, r, sc::SymmetryConstraint)
     return values
 end
 
+"""
+The chord centers of the gauge in `ws` (Cartesian, Å), those of
+`evaluate(sm, Chord(), U_ibz)`: equivariant, the members of a multiplet
+sharing one ([`_symmetric_chord_centers`](@ref)), from the reconstructed
+diagonals of the IBZ sweep.
+"""
+function _gauge_chord_centers(sm::SymmetricModel, ws::IBZFactorizedWorkspace)
+    sc = sm.constraint
+    z = _zone_average_diagonals(ws)
+    return _symmetric_chord_centers(Chord(), sc)(z, _chord_start(Chord(), sc.neighbor_stars.kstencil, z))
+end
+
 function _ibz_operator_values(name::Symbol, connection::BerryConnection, sm, U_ibz, ws)
     if connection.translation_invariant
         # a lattice Fourier transform over the links at their midpoints: the
@@ -434,11 +446,10 @@ function _ibz_operator_values(name::Symbol, connection::BerryConnection, sm, U_i
         # of the kgrid, so the transform stays b-resolved and skips the group
         # average and the orbit expansion, as in `TightBindingModel(::Model)`
         # references: the chord centers of the gauge, equivariant, one per
-        # multiplet, from the reconstructed diagonals of the IBZ sweep
+        # multiplet
         sc = sm.constraint
         ks = sc.neighbor_stars.kstencil
-        z = _zone_average_diagonals(ws)
-        r = _symmetric_chord_centers(Chord(), sc)(z, _chord_start(Chord(), ks, z))
+        r = _gauge_chord_centers(sm, ws)
         coefficients = function (selection)
             values = _ibz_midpoint_berry_connection_kspace(ws.Mt, r, sc)
             phase = _quotient_fourier_phase(sc.kpoint_stars.kpoints_fbz, _quotient_vectors(selection), eltype(values))
@@ -468,7 +479,7 @@ function _ibz_factorized_tightbinding_model(
     ws = _ibz_factorized_overlaps(sm, U_ibz; all_links = any(op -> op isa HamiltonianPosition, values(operators)))
     symmetry = sc.wannier_symmetry
     if centers === :gauge
-        fractional = [inv(lattice) * r for r in ws.r]
+        fractional = [inv(lattice) * r for r in _gauge_chord_centers(sm, ws)]
         symmetry = WannierSymmetry(symmetry.symops, symmetry.orbital_reps, fractional; symmetry.spinors, atol)
     elseif centers !== :target
         throw(ArgumentError("centers must be :gauge or :target, got :$centers"))

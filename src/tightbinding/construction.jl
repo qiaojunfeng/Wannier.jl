@@ -297,11 +297,13 @@ which needs `.uHu` matrices, is therefore rejected; [`HamiltonianPosition`](@ref
 comes from the overlaps and eigenvalues, which both constructions provide.
 
 `centers` selects the Wannier centers that define the R-space replica
-selection and the operator symmetrization mapping. `:gauge` (default) computes them from the
-gauge, so the domain is built around where the WFs actually are, as
-the plain `TightBindingModel(::Model)` does; the symmetry translations are
-recomputed from those centers and checked within `atol`, which fails loudly
-for a gauge that is covariant only to a loose optimizer tolerance. `:target`
+selection and the operator symmetrization mapping. `:gauge` (default) takes the chord
+centers of the gauge (those of [`evaluate`](@ref) with [`Chord`](@ref)), so the domain is
+built around where the WFs actually are: they are mapped into each other by the
+operations, and the members of a multiplet, which some operation mixes, share theirs, as
+a Wannier symmetry needs (their individual centers are not symmetry objects). The symmetry
+translations are recomputed from those centers and checked within `atol`, which fails
+loudly for a gauge that is covariant only to a loose optimizer tolerance. `:target`
 keeps the constraint's prescribed centers. The two agree exactly when every
 target sits on a Wyckoff position without free parameters; otherwise a
 covariant gauge may place a center anywhere along the free direction and
@@ -344,7 +346,7 @@ function TightBindingModel(
     gauged = Model(full; gauges = reconstruct_gauges(U_ibz, sc))
     symmetry = sc.wannier_symmetry
     if centers === :gauge
-        fractional = center(gauged; fractional = true)
+        fractional = [inv(real_lattice(sm)) * r for r in evaluate(sm, Chord(), U_ibz).r]
         symmetry = WannierSymmetry(symmetry.symops, symmetry.orbital_reps, fractional; symmetry.spinors, atol)
     elseif centers !== :target
         throw(ArgumentError("centers must be :gauge or :target, got :$centers"))
