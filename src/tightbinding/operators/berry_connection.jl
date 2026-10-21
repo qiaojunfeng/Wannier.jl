@@ -40,7 +40,9 @@ and the ``\\mathbf{R} = \\mathbf{0}`` diagonal is set to the centers. The
 overlaps enter without ``-I`` and without the logarithm of the diagonal,
 which no multiplicative phase could make invariant, and without the Hermitian
 symmetrization, so `imlog_diag` and `force_hermiticity` must be `false`.
-Not supported by the [`IBZConstruction`](@ref) of a `SymmetricModel`.
+Both constructions of a `SymmetricModel` support it and give the same
+coefficients; the [`IBZConstruction`](@ref) reconstructs the overlaps of every
+link from those of the irreducible ones.
 
 # Fields
 $(FIELDS)
@@ -204,23 +206,49 @@ function _midpoint_berry_connection_kspace(model::Model)
     values = zeros(eltype(U), n_wann, n_wann, 3, n_bvecs, n_kpts)
     for ik in 1:n_kpts, ib in 1:n_bvecs
         Mt = view(U, :, :, ik)' * view(M, :, :, ib, ik) * view(U, :, :, kneighbors.kpb_k[ib, ik])
-        b = bvecs[ib]
-        for j in 1:n_wann, i in 1:n_wann
-            v = im * wb[ib] * Mt[i, j] * cis(b ⋅ (r[i] + r[j]) / 2)
-            for α in 1:3
-                values[i, j, α, ib, ik] = v * b[α]
-            end
-        end
+        _midpoint_link_term!(view(values, :, :, :, ib, ik), Mt, bvecs[ib], wb[ib], r)
     end
     return values
+end
+
+"""
+`X[i, j, α] = i w b_α M̃_ij e^{i b·(r_i + r_j)/2}`: the term of one link
+`(k, b)` with the Wannier-gauge overlap `Mt` in the b-resolved input of the
+translation-invariant connection, `r` the Cartesian centers.
+"""
+function _midpoint_link_term!(X::AbstractArray{<:Complex, 3}, Mt::AbstractMatrix, b::Vec3, w::Real, r::AbstractVector{<:Vec3})
+    for j in axes(Mt, 2), i in axes(Mt, 1)
+        v = im * w * Mt[i, j] * cis(b ⋅ (r[i] + r[j]) / 2)
+        for α in 1:3
+            X[i, j, α] = v * b[α]
+        end
+    end
+    return X
 end
 
 function _finalize_wannier_coefficients(
         connection::BerryConnection, coefficients::AbstractArray, vectors::AbstractVector, model::Model
     )
     connection.translation_invariant || return coefficients
-    bvecs = model.kneighbors.kstencil.bvectors
-    lattice = real_lattice(model)
+    return _midpoint_phase_sum(
+        coefficients, vectors, model.kneighbors.kstencil.bvectors, real_lattice(model), center(model)
+    )
+end
+
+"""
+    _midpoint_phase_sum(coefficients, vectors, bvecs, lattice, centers)
+
+The translation-invariant connection on the selected R-vectors `vectors`
+(integer fractional coordinates) from its b-resolved coefficients
+`n_wann × n_wann × 3 × n_bvectors × length(vectors)`: their sum over the
+b-vectors, each with the phase ``e^{-i \\mathbf{b}\\cdot\\mathbf{R}/2}`` of
+the selected R-vector, and the ``\\mathbf{R} = \\mathbf{0}`` diagonal set to
+the Cartesian `centers`.
+"""
+function _midpoint_phase_sum(
+        coefficients::AbstractArray, vectors::AbstractVector, bvecs::AbstractVector{<:Vec3},
+        lattice::AbstractMatrix, centers::AbstractVector{<:Vec3},
+    )
     n_wann = size(coefficients, 1)
     A = zeros(eltype(coefficients), n_wann, n_wann, 3, length(vectors))
     for (iR, R) in enumerate(vectors), ib in eachindex(bvecs)
@@ -229,7 +257,7 @@ function _finalize_wannier_coefficients(
     end
     iR0 = findfirst(iszero, vectors)
     isnothing(iR0) && error("the R-space domain has no R = 0 to pin the Wannier centers to")
-    for (i, ri) in enumerate(center(model)), α in 1:3
+    for (i, ri) in enumerate(centers), α in 1:3
         A[i, i, α, iR0] = ri[α]
     end
     return A

@@ -35,11 +35,25 @@
     @test TightBindingModel(sm, broken; atol = 1.0e-1) isa TightBindingModel
 
     @test_throws ArgumentError TightBindingModel(sm; operators = (; hamiltonian = BerryConnection()))
-    # the midpoint phase of the selected R-vectors is applied after a full-mesh
-    # Fourier transform only
+    # the translation-invariant connection, a Fourier transform over the links
+    # at their midpoints, from the overlaps of the irreducible links
     midpoint = (; berry_connection = BerryConnection(; translation_invariant = true))
-    @test_throws ArgumentError TightBindingModel(sm; operators = midpoint)
-    @test TightBindingModel(sm; operators = midpoint, construction = FBZConstruction()) isa TightBindingModel
+    for Rspace_scheme in (MinimumDistance(), WignerSeitz()), centers in (:gauge, :target)
+        tb_fbz = TightBindingModel(sm; Rspace_scheme, centers, operators = midpoint, construction = FBZConstruction())
+        tb_ibz = TightBindingModel(sm; Rspace_scheme, centers, operators = midpoint)
+        @test tb_ibz.Rspace.vectors == tb_fbz.Rspace.vectors
+        for name in (:hamiltonian, :berry_connection)
+            @test tb_ibz.operators[name].coefficients ≈ tb_fbz.operators[name].coefficients atol = 1.0e-10
+        end
+        @test maximum(values(covariance_residual(tb_ibz, tb_ibz.symmetry))) < 1.0e-10
+    end
+    # irreducible storage: compressed after the projection
+    dense = TightBindingModel(sm; operators = midpoint)
+    irreducible = TightBindingModel(sm; operators = midpoint, Rspace_storage = IrreducibleRspace())
+    @test irreducible.Rspace.vectors == dense.Rspace.vectors
+    A = irreducible.operators.berry_connection.coefficients
+    @test A isa Wannier.IrreducibleCoefficients
+    @test collect(A) ≈ dense.operators.berry_connection.coefficients atol = 1.0e-10
     # the Hamiltonian-position matrices come from the overlaps and eigenvalues
     # and reconstruct like the overlaps
     hr = (; hamiltonian_position = HamiltonianPosition())
@@ -117,6 +131,10 @@ end
     O_ref = TightBindingModel(sm; centers = :target, operators = hr, construction = FBZConstruction()).operators.hamiltonian_position.coefficients
     @test norm(O - O_ref) < 1.0e-7 * norm(O_ref)
     @test maximum(values(covariance_residual(factorized, factorized.symmetry))) < 1.0e-10
+    midpoint = (; berry_connection = BerryConnection(; translation_invariant = true))
+    O = TightBindingModel(sm; centers = :target, operators = midpoint).operators.berry_connection.coefficients
+    O_ref = TightBindingModel(sm; centers = :target, operators = midpoint, construction = FBZConstruction()).operators.berry_connection.coefficients
+    @test norm(O - O_ref) < 1.0e-7 * norm(O_ref)
 
     # the gauge centers come from the IBZ-factorized kernels
     from_gauge = TightBindingModel(sm; atol = 1.0e-3)

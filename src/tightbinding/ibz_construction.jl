@@ -27,7 +27,10 @@ export SymmetricConstruction, FBZConstruction, IBZConstruction
 # rejects a gauge whose covariance residual exceeds `atol`.
 # For a covariant gauge the result equals the FBZ construction; it is
 # symmetric by construction, so the projection of `symmetrize` is applied only
-# where the selection does not keep the orbits closed (`WignerSeitz`).
+# where the selection does not keep the orbits closed (`WignerSeitz`), or
+# where an operator is transformed outside the orbits: the translation-invariant
+# Berry connection, a Fourier transform over the links at their midpoints
+# whose phase depends on the selected R-vector.
 #
 # Bridge: `Ht` = H̃(ki); `Mt` = M̃_i, the IBZ Wannier-gauge overlaps of
 # `IBZFactorizedWorkspace`; `L`, `R` = the star expansion matrices `Lmat[ikf]`
@@ -397,13 +400,51 @@ function _ibz_operator_values(::Symbol, ::HamiltonianPosition, sm, U_ibz, ws, Ht
 end
 _ibz_operator_values(name::Symbol, operator, sm, U_ibz, ws, Ht, centers) = _ibz_operator_values(name, operator, sm, U_ibz, ws)
 
+"""
+The b-resolved k-space input of the translation-invariant connection on the
+full mesh (see `_midpoint_berry_connection_kspace`), from the IBZ overlaps
+`Mt` of every link reconstructed as M̃^{(kf,bf)} = phase · 𝒦_f[𝓛† M̃_i 𝓡],
+with the Cartesian centers `r`.
+"""
+function _ibz_midpoint_berry_connection_kspace(Mt, r, sc::SymmetryConstraint)
+    (; fbz2ibz, trev) = sc.kpoint_stars
+    (; ibi_of, phase) = sc.neighbor_stars
+    (; Lmat) = sc.kpoint_star_reps
+    (; Rmat) = sc.neighbor_star_reps
+    bvecs, wb = sc.neighbor_stars.kstencil.bvectors, sc.neighbor_stars.kstencil.bweights
+    n_wann, n_bvecs, n_kpts = size(Mt, 1), length(bvecs), n_kpoints_fbz(sc)
+    values = zeros(eltype(Mt), n_wann, n_wann, 3, n_bvecs, n_kpts)
+    for ikf in 1:n_kpts
+        iki = first(fbz2ibz[ikf])
+        L = Lmat[ikf]
+        for ibf in 1:n_bvecs
+            M = L' * view(Mt, :, :, ibi_of[ibf, ikf], iki) * Rmat[ibf, ikf]
+            trev[ikf] && (M = conj.(M))
+            M .*= phase[ibf, ikf]
+            _midpoint_link_term!(view(values, :, :, :, ibf, ikf), M, bvecs[ibf], wb[ibf], r)
+        end
+    end
+    return values
+end
+
 function _ibz_operator_values(name::Symbol, connection::BerryConnection, sm, U_ibz, ws)
-    connection.translation_invariant && throw(
-        ArgumentError(
-            "operator :$name: the translation-invariant Berry connection needs \
-            `construction = FBZConstruction()`"
-        ),
-    )
+    if connection.translation_invariant
+        # a lattice Fourier transform over the links at their midpoints: the
+        # phase e^{-ib·R/2} belongs to the selected R-vector, not to its class
+        # of the kgrid, so the transform stays b-resolved and skips the group
+        # average and the orbit expansion, as in `TightBindingModel(::Model)`
+        sc = sm.constraint
+        coefficients = function (selection)
+            values = _ibz_midpoint_berry_connection_kspace(ws.Mt, ws.r, sc)
+            phase = _quotient_fourier_phase(sc.kpoint_stars.kpoints_fbz, _quotient_vectors(selection), eltype(values))
+            selected = _apply_Rspace_selection(selection, _quotient_fourier_coefficients(values, phase))
+            return _midpoint_phase_sum(
+                selected, _representative_vectors(selection), sc.neighbor_stars.kstencil.bvectors,
+                real_lattice(sm), ws.r,
+            )
+        end
+        return (; coefficients, law = PolarVector(time_reversal = Even()), n_comps = 3)
+    end
     fill_values! = (values, ikfs) -> _fill_berry_connection!(values, ws.Mt, sm.constraint, connection, ikfs)
     return (; fill_values!, law = PolarVector(time_reversal = Even()), n_comps = 3, center_shift = true)
 end
@@ -458,7 +499,10 @@ function _ibz_factorized_tightbinding_model(
     # irreducible storage of a minimum-distance realization whose blocks share
     # one center each is built from the orbit representatives directly,
     # without the class-level, selected or dense coefficients
-    direct = Rspace_storage isa IrreducibleRspace && Rspace_scheme isa MinimumDistance &&
+    # operators transformed outside the orbits, made covariant by the projection
+    # of `symmetrize` at the end
+    projected = any(recipe -> haskey(recipe, :coefficients), operator_recipes)
+    direct = Rspace_storage isa IrreducibleRspace && Rspace_scheme isa MinimumDistance && !projected &&
         !isnothing(_block_centers(symmetry, first(values(orbits_of)).blocks))
     selection = direct ? nothing : _Rspace_selection(lattice, N, symmetry.centers, Rspace_scheme)
     quotient_classes = direct ? Int[] : [_class_index(_reduce_class(R, N), N) for R in _quotient_vectors(selection)]
@@ -466,6 +510,7 @@ function _ibz_factorized_tightbinding_model(
     # Hamiltonian-position matrices; the Hamiltonian comes first in `recipes`
     hamiltonian_classes = Ref{Any}(nothing)
     selected_coefficients = map(values(recipes), values(descriptions)) do recipe, description
+        haskey(recipe, :coefficients) && return recipe.coefficients(selection)
         orbits = orbits_of[description.hermitian]
         component_reps = _component_reps(recipe.law, symmetry, lattice)
         # the sampled matrices made exactly covariant, kept at the IBZ points
@@ -512,7 +557,7 @@ function _ibz_factorized_tightbinding_model(
     domain, operator_tuple = _pack_wannier_operators(
         lattice, _representative_vectors(selection), descriptions, selected_coefficients,
     )
-    Rspace_scheme isa MinimumDistance && return _with_storage(
+    Rspace_scheme isa MinimumDistance && !projected && return _with_storage(
         TightBindingModel(sm.crystal, symmetry.centers, domain, operator_tuple, symmetry), Rspace_storage,
     )
     tb = TightBindingModel(sm.crystal, symmetry.centers, domain, operator_tuple, nothing)
