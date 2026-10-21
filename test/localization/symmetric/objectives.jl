@@ -26,17 +26,17 @@
     @test Wannier.bvectors(sm) ≈ Wannier.bvectors(model)
     @test Wannier.bvectors(sm; fractional = true) ≈ Wannier.bvectors(model; fractional = true)
     @test !applicable(Wannier.kpb_k, sm)
-    @test default_layout(sm, Variance()) isa SchurLayout
+    @test default_layout(sm, MarzariVanderbilt()) isa SchurLayout
     @test fieldcount(SymmetricXYLayout) == 0
     @test_throws ArgumentError SymmetricXYLayout(:fullmesh)
-    @test default_evaluation(sm, Variance(), SymmetricXYLayout()) ==
+    @test default_evaluation(sm, MarzariVanderbilt(), SymmetricXYLayout()) ==
         IBZEvaluation()
-    @test Problem(sm, Variance()).evaluation == IBZEvaluation()
+    @test Problem(sm, MarzariVanderbilt()).evaluation == IBZEvaluation()
 
     # framework path (Problem + solve under the hood), a few LBFGS iterations,
     # through the covariance projector
     niter = 5
-    U_ibz = localize(sm, Variance(), SymmetricXYLayout(); max_iter = niter, show_every = 0)
+    U_ibz = localize(sm, MarzariVanderbilt(), SymmetricXYLayout(); max_iter = niter, show_every = 0)
     # the optimized gauge is covariant to the data floor
     @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-3
     U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
@@ -100,7 +100,7 @@
     @test Wannier.n_real_variables(sm, xy) ==
         sum(2 * (nw^2 + (ni - nf) * (nw - nf)) for (nf, ni) in zip(nf_ibz, ni_ibz))
     @test Wannier.n_real_variables(sm, schur) < Wannier.n_real_variables(sm, xy)
-    @test Wannier.n_real_variables(Problem(sm, Variance())) == Wannier.n_real_variables(sm, schur)
+    @test Wannier.n_real_variables(Problem(sm, MarzariVanderbilt())) == Wannier.n_real_variables(sm, schur)
 
     # SAWF improves on covariance-projected input and stays a semi-unitary gauge
     @test Ω < Wannier.spread(model.kneighbors, model.overlaps, model.gauges).Ω
@@ -109,7 +109,7 @@
     ) < 1.0e-4
 
     # Schur layout (the default) through the explicit Problem + solve route
-    prob = Problem(sm, Variance())
+    prob = Problem(sm, MarzariVanderbilt())
     @test prob.layout isa SchurLayout
     schur_result = solve(prob, OptimLBFGS(; max_iter = niter, store_trace = true))
     Us_ibz = schur_result.solution
@@ -127,7 +127,7 @@
     # Full-mesh evaluation with the same layout: same variables and optimum as
     # the default IBZ-factorized evaluation.
     U1_ibz = localize(
-        sm, Variance(), SymmetricXYLayout();
+        sm, MarzariVanderbilt(), SymmetricXYLayout();
         evaluation = FBZEvaluation(), max_iter = niter, show_every = 0,
     )
     U1_fbz = Wannier.reconstruct_gauges(U1_ibz, sc)
@@ -136,7 +136,7 @@
     @test isapprox(Ω1, Ω; atol = 1.0e-5)
 end
 
-@testitem "CenteredVariance on SymmetricModel" setup = [Si2HSE] begin
+@testitem "ConstrainedCenters on SymmetricModel" setup = [Si2HSE] begin
     using WannierIO, LinearAlgebra, Random
     using Wannier.Datasets
 
@@ -161,7 +161,7 @@ end
     r0 = Wannier.spread(model.kneighbors, model.overlaps, model.gauges).r
     r0 = [r + Wannier.Vec3(0.05, -0.03, 0.02) for r in r0]
     λ = 1.0
-    obj = CenteredVariance(r0, λ)
+    obj = ConstrainedCenters(MarzariVanderbilt(), r0, λ)
 
     # same (complex XY) parameterization, the two evaluation strategies
     prob2 = Problem(sm, obj, SymmetricXYLayout()) # default evaluation: IBZ-factorized
@@ -175,9 +175,9 @@ end
 
     # the full-mesh path equals the full-mesh penalized spread of the expanded covariant
     # gauge exactly; IBZ-factorized evaluation agrees to the `.isym` data noise
-    # (as for Variance)
+    # (as for MarzariVanderbilt)
     Uf = Wannier.reconstruct_gauges(Wannier.finalize_result(sm, prob2.layout, x), sc)
-    Ωt_ref = evaluate(model, CenteredVariance(r0, λ), Uf).Ωtotal
+    Ωt_ref = evaluate(model, ConstrainedCenters(MarzariVanderbilt(), r0, λ), Uf).Ωtotal
     @test isapprox(Ω1, Ωt_ref; atol = 1.0e-10)
     @test isapprox(Ω2, Ω1; atol = 1.0e-6)
     @test norm(g1 - g2) / norm(g1) < 1.0e-4
@@ -200,6 +200,6 @@ end
     Uc_ibz = localize(sm, obj; max_iter = 3, show_every = 0)
     Uc_fbz = Wannier.reconstruct_gauges(Uc_ibz, sc)
     @test Wannier.covariance_residual(Uc_ibz, sc) < 1.0e-3
-    Ωc = evaluate(model, CenteredVariance(r0, λ), Uc_fbz).Ωtotal
+    Ωc = evaluate(model, ConstrainedCenters(MarzariVanderbilt(), r0, λ), Uc_fbz).Ωtotal
     @test Ωc < Ωt_ref
 end

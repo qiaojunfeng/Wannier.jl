@@ -255,7 +255,7 @@ cfg)`) and the optimizer callback, which closes over everything but `x`.
   whose whole job is filling it (`_prepare_*_workspace!`): there `ws` is the
   output and goes first.
 - **Numbers.** A number that parameterizes an objective or observable travels
-  inside it (`spread(sm, SpinCoupledVariance(λ), (U_up, U_dn))`, not
+  inside it (`evaluate(sm, CoupledSpins(MarzariVanderbilt(), λ), (U_up, U_dn))`, not
   `spread(sm, U_up, U_dn, λ)`). Other required numbers count as
   configuration and precede the point of evaluation
   (`compute_fermi_energy(tb, n_electrons, kBT, smearing, kgrid)`); tuning

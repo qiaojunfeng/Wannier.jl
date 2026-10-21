@@ -1,11 +1,11 @@
-@testitem "ManoptLBFGS matches OptimLBFGS on Variance+ULayout" begin
+@testitem "ManoptLBFGS matches OptimLBFGS on MarzariVanderbilt+ULayout" begin
     using Wannier.Datasets
     using Manopt, Manifolds
 
     model = read_w90(dataset"Si2_valence/Si2_valence")
 
-    U_optim = localize(model, Wannier.Variance(); g_tol = 1.0e-8, max_iter = 500, show_every = 0)
-    prob = Wannier.Problem(model, Wannier.Variance())
+    U_optim = localize(model, Wannier.MarzariVanderbilt(); g_tol = 1.0e-8, max_iter = 500, show_every = 0)
+    prob = Wannier.Problem(model, Wannier.MarzariVanderbilt())
     result = solve(
         prob,
         ManoptLBFGS(; g_tol = 1.0e-8, max_iter = 500, store_trace = true),
@@ -31,6 +31,6 @@ end
 
     # XYLayout path (entangled) is not yet ported
     model = read_w90(dataset"Si2/Si2")
-    prob = Wannier.Problem(model, Wannier.Variance())
+    prob = Wannier.Problem(model, Wannier.MarzariVanderbilt())
     @test_throws ErrorException solve(prob, ManoptLBFGS())
 end

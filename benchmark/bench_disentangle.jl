@@ -25,7 +25,7 @@ module BenchDisentangle
     SUITE["localize"] = @benchmarkable localize($model, max_iter = 10)
 
     # one objective-and-gradient evaluation, as the solver calls it
-    prob = Wannier.Problem(model, Wannier.Variance())
+    prob = Wannier.Problem(model, Wannier.MarzariVanderbilt())
     XYbuf = copy(XY)
     SUITE["fg!"] = @benchmarkable objective_and_gradient!($G, $prob, $XYbuf)
 

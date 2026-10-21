@@ -29,7 +29,7 @@ as the starting guess (computed by QE).
 3. construct a [`SpinModel`](@ref) that merges the two spin channels
 4. localize with overlap constraint — `localize(sm; λ_spin)`
 5. localize with both WF center and overlap constraints —
-    `localize(sm, CenteredSpinCoupledVariance(r0, λc, λ_spin))`
+    `localize(sm, CoupledSpins(ConstrainedCenters(MarzariVanderbilt(), r0, λc), λ_spin))`
 
 !!! tip
 
@@ -267,10 +267,10 @@ The resulting spin-up and spin-down WFs have very similar centers and spreads,
 however, their centers drift from the original positions which were centered
 on atoms.
 =#
-spread(sm, SpinCoupledVariance(λ_spin), (U_up, U_dn))
+evaluate(sm, CoupledSpins(MarzariVanderbilt(), λ_spin), (U_up, U_dn))
 
 # as a comparison, the spreads of independent Wannierizations are
-spread(sm, SpinCoupledVariance(λ_spin), (U_up_mlwf, U_dn_mlwf))
+evaluate(sm, CoupledSpins(MarzariVanderbilt(), λ_spin), (U_up_mlwf, U_dn_mlwf))
 
 # Save the gauge into `chk` files
 Wannier.write_chk("wjl_up_cowf.chk", model_up, U_up; exclude_bands)
@@ -317,20 +317,15 @@ spin overlap constraint. We use `10.0` for both; try other values.
 =#
 λc = 10.0
 λ_spin = 10.0
-U_up, U_dn = localize(sm, CenteredSpinCoupledVariance(r0, λc, λ_spin));
+objective = CoupledSpins(ConstrainedCenters(MarzariVanderbilt(), r0, λc), λ_spin)
+U_up, U_dn = localize(sm, objective);
 
-# Inspect the base (overlap-only) spread of the co-optimized gauge
-spread(sm, SpinCoupledVariance(λ_spin), (U_up, U_dn))
+# Inspect the breakdown of the objective at the co-optimized gauge: each
+# channel's spread with its center penalty, and the ↑↓ coupling
+evaluate(sm, objective, (U_up, U_dn))
 
-# as a comparison, the base spread of independent Wannierizations is
-spread(sm, SpinCoupledVariance(λ_spin), (U_up_mlwf, U_dn_mlwf))
-
-#=
-The full center-aware spread can be re-built by evaluating the centered
-objective on each spin channel separately, e.g.
-`spread(sm.up, CenteredVariance(r0, λc), U_up)`; there is no spread breakdown
-for `CenteredSpinCoupledVariance` itself yet.
-=#
+# as a comparison, the same objective at the independent Wannierizations
+evaluate(sm, objective, (U_up_mlwf, U_dn_mlwf))
 
 #=
 Notice the 2nd last column of ωc, which is the penalty for WF centers:

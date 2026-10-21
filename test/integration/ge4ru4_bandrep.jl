@@ -135,7 +135,7 @@ end
     # the tool default on 4^3 stops on a vanishing overlap
     sm = build(4, "s_pperp")
     # with the seeded start of the reference (reference/generate.jl)
-    result = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
+    result = solve(Problem(sm, MarzariVanderbilt()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
     @test result.termination_reason == :vanishing_overlap && !result.converged
     # Where a failed run stops is not reproducible: the path to the vanishing
     # overlap amplifies last-bit differences of the input. Rounding the

@@ -58,14 +58,10 @@ From MV:
     \\left[ \\left( 1 - | M_{nn}^{\\bm{k},\\bm{b}} |^2 \\right) +
     \\left( \\Im \\log M_{nn}^{\\bm{k},\\bm{b}} \\right)^2 \\right]``
 
-The last three fields are the optional center-penalty terms, the additional
-variables of the penalty term; they are `nothing` when no center penalty is
-applied.
-
 # Fields
 $(FIELDS)
 """
-struct Spread{T <: Real, C <: Union{Nothing, T}, V <: Union{Nothing, Vector{T}}} <: AbstractSpread
+struct Spread{T <: Real} <: AbstractSpread
     """total spread, unit Å², `Ω = ΩI + Ωtilde`"""
     Ω::T
 
@@ -90,40 +86,37 @@ struct Spread{T <: Real, C <: Union{Nothing, T}, V <: Union{Nothing, Vector{T}}}
     """WF centers, Cartesian coordinates, unit Å, length-`n_wann` vector of
     `Vec3`"""
     r::Vector{Vec3{T}}
-
-    """center penalty, unit Å²; `nothing` when no center penalty is applied"""
-    Ωc::C
-
-    """total spread `Ωtotal = Ω + Ωc`; `nothing` when no center penalty is
-    applied"""
-    Ωtotal::C
-
-    """penalty of each WF, unit Å², length-`n_wann` vector; `nothing` when no
-    center penalty is applied"""
-    ωc::V
 end
 
-function Spread(
-        Ω::T, ΩI::T, ΩOD::T, ΩD::T, Ωtilde::T, ω::Vector{T}, r::Vector{Vec3{T}}
-    ) where {T <: Real}
-    return Spread{T, Nothing, Nothing}(Ω, ΩI, ΩOD, ΩD, Ωtilde, ω, r, nothing, nothing, nothing)
-end
+"""
+    $(TYPEDEF)
 
-has_center_penalty(Ω::Spread) = Ω.Ωc !== nothing
+The breakdown of a [`ConstrainedCenters`](@ref) objective, the result of
+[`evaluate`](@ref): that of its objective, the center penalty
+``\\Omega_c = \\lambda \\sum_n |\\mathbf{r}_n - \\mathbf{t}_n|^2`` and their sum.
+
+# Fields
+$(FIELDS)
+"""
+struct ConstrainedCentersSpread{T <: Real, S <: AbstractSpread} <: AbstractSpread
+    """breakdown of the constrained objective, e.g. a [`Spread`](@ref)"""
+    spread::S
+
+    """center penalty, unit Å²"""
+    Ωc::T
+
+    """penalty of each WF, unit Å², length-`n_wann` vector"""
+    ωc::Vector{T}
+
+    """total `Ωtotal = Ω + Ωc`, unit Å², with `Ω` the value of the objective"""
+    Ωtotal::T
+end
 
 center_penalty(r0, λ) = (r, n) -> (r - λ * (r - r0[n]))
 
-"""
-    _omega_center(Ω::Spread; r0, λ)
-
-Add the WF-center penalty `ωc = λ |r - r0|²` to the spread `Ω`; the public
-entry point is `evaluate(model, CenteredVariance(r0, λ), U)`.
-"""
-function _omega_center(Ω::Spread; r0::Vector{Vec3{T}}, λ::T) where {T <: Real}
-    ωc = λ .* map(i -> (t = Ω.r[i] - r0[i]; sum(t .^ 2)), 1:length(r0))
-    Ωc = sum(ωc)
-    return Spread(Ω.Ω, Ω.ΩI, Ω.ΩOD, Ω.ΩD, Ω.Ωtilde, Ω.ω, Ω.r, Ωc, Ω.Ω + Ωc, ωc)
-end
+"""The value of the objective a breakdown reports, the first progress column."""
+_objective_value(Ω::AbstractSpread) = Ω.Ω
+_objective_value(Ω::ConstrainedCentersSpread) = Ω.Ωtotal
 
 function _omega!(
         r::Vector{<:Vec3{FT}},
@@ -249,22 +242,21 @@ function Base.show(io::IO, ::MIME"text/plain", Ω::Spread)
     fmt = CrystalBase._fmt_aligned
     header = ["center [rx, ry, rz] (Å)", "spread (Å²)"]
     columns = [fmt_vec3_column(Ω.r), fmt(Ω.ω)]
-    if has_center_penalty(Ω)
-        push!(header, "ωc (Å²)", "ω + ωc (Å²)")
-        push!(columns, fmt(Ω.ωc), fmt(Ω.ω .+ Ω.ωc))
-    end
     show_indexed_table(io, header, columns; index_header = "WF")
-
-    if has_center_penalty(Ω)
-        println(io, "Sum spread: Ωtotal = Ω + Ωc, Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD")
-        labels = ["Ωtotal", "Ωc", "Ω", "ΩI", "ΩOD", "ΩD", "Ω̃"]
-        values = [Ω.Ωtotal, Ω.Ωc, Ω.Ω, Ω.ΩI, Ω.ΩOD, Ω.ΩD, Ω.Ωtilde]
-    else
-        println(io, "Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD")
-        labels = ["ΩI", "Ω̃", "ΩOD", "ΩD", "Ω"]
-        values = [Ω.ΩI, Ω.Ωtilde, Ω.ΩOD, Ω.ΩD, Ω.Ω]
-    end
+    println(io, "Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD")
+    labels = ["ΩI", "Ω̃", "ΩOD", "ΩD", "Ω"]
+    values = [Ω.ΩI, Ω.Ωtilde, Ω.ΩOD, Ω.ΩD, Ω.Ω]
     return show_labelled_values(io, labels, values)
+end
+
+function Base.show(io::IO, ::MIME"text/plain", Ω::ConstrainedCentersSpread)
+    fmt = CrystalBase._fmt_aligned
+    inner = Ω.spread
+    header = ["center [rx, ry, rz] (Å)", "spread (Å²)", "ωc (Å²)", "ω + ωc (Å²)"]
+    columns = [fmt_vec3_column(inner.r), fmt(inner.ω), fmt(Ω.ωc), fmt(inner.ω .+ Ω.ωc)]
+    show_indexed_table(io, header, columns; index_header = "WF")
+    println(io, "Sum spread: Ωtotal = Ω + Ωc")
+    return show_labelled_values(io, ["Ωtotal", "Ωc", "Ω"], [Ω.Ωtotal, Ω.Ωc, _objective_value(inner)])
 end
 
 _omega_grad!(kneighbors, M, ws::FullMeshWorkspace) = _omega_grad!((r, _) -> r, kneighbors, M, ws)

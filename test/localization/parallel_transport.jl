@@ -195,7 +195,7 @@ end
     end
     ml(U) = quiet(
         () -> solve(
-            Problem(Wannier.Model(km; gauges = U), Variance()),
+            Problem(Wannier.Model(km; gauges = U), MarzariVanderbilt()),
             OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-6, f_tol = 0.0),
         )
     )
@@ -340,7 +340,7 @@ end
     Gfb = foster_boys_rotation(km, U)
     @test Gfb' * Gfb ≈ I atol = 1.0e-12
     Ω0, Ωfb = spread(km, U).Ω, spread(km, rot(U, Gfb)).Ω
-    Gw = localize(Wannier.Model(km; gauges = U), Variance(), WLayout(); show_every = 0)
+    Gw = localize(Wannier.Model(km; gauges = U), MarzariVanderbilt(), WLayout(); show_every = 0)
     Ωw = spread(km, rot(U, Gw)).Ω
     @test Ωfb <= Ω0 && Ωfb <= 1.05 * Ωw
     # BHZ 8^3 likewise
@@ -369,7 +369,7 @@ end
     @test ldiv!(pc, P, c) ≈ c
     # same minimum with and without preconditioning
     Ω = [
-        spread(si, solve(Problem(si, Variance()), OptimLBFGS(; max_iter = 500, g_tol = 1.0e-8, f_tol = 0.0, precondition)).solution).Ω
+        spread(si, solve(Problem(si, MarzariVanderbilt()), OptimLBFGS(; max_iter = 500, g_tol = 1.0e-8, f_tol = 0.0, precondition)).solution).Ω
             for precondition in (:none, :laplacian)
     ]
     @test isapprox(Ω[1], Ω[2]; atol = 1.0e-6)
@@ -379,7 +379,7 @@ end
     ti = bhz3d(; m = -2.0)
     U = quiet(() -> localize(ti, ParallelTransport(; use_U = true, tree = :flux_adapted_3d)))
     result = @test_logs (:warn, r"diagonal overlap .* fell to") match_mode = :any solve(
-        Problem(Wannier.Model(ti; gauges = U), Variance()),
+        Problem(Wannier.Model(ti; gauges = U), MarzariVanderbilt()),
         OptimLBFGS(; max_iter = 300, g_tol = 1.0e-6, spread_tol = 0.0)
     )
     @test result.termination_reason === :vanishing_overlap

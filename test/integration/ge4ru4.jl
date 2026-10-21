@@ -52,10 +52,10 @@ end
     @test length.(sectors) == Int.(uniformity.size)
     # real variable counts of the four benchmarked problems
     problems = (;
-        mlwf_reconstructed = Problem(model, Variance()),
-        sawf_full_mesh = Problem(sm, Variance(), SymmetricXYLayout(); evaluation = FBZEvaluation()),
-        sawf_factorized = Problem(sm, Variance(), SymmetricXYLayout(); evaluation = IBZEvaluation()),
-        sawf_schur = Problem(sm, Variance(), SchurLayout(sm)),
+        mlwf_reconstructed = Problem(model, MarzariVanderbilt()),
+        sawf_full_mesh = Problem(sm, MarzariVanderbilt(), SymmetricXYLayout(); evaluation = FBZEvaluation()),
+        sawf_factorized = Problem(sm, MarzariVanderbilt(), SymmetricXYLayout(); evaluation = IBZEvaluation()),
+        sawf_schur = Problem(sm, MarzariVanderbilt(), SchurLayout(sm)),
     )
     for (key, prob) in pairs(problems)
         @test n_real_variables(prob) == benchmark.real_variables[method_row(benchmark, key)]

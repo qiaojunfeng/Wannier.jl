@@ -25,7 +25,7 @@ end
     using NLSolversBase
     using Wannier.Datasets
     model = read_w90(dataset"Si2_coarse/Si2"; chk = dataset"Si2_coarse/outputs/Si2.chk")
-    prob = Wannier.Problem(model, Wannier.Variance(), Wannier.ULayout())
+    prob = Wannier.Problem(model, Wannier.MarzariVanderbilt(), Wannier.ULayout())
 
     U = copy(model.gauges)
     G = zero(U)

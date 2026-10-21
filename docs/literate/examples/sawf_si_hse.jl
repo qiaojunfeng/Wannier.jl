@@ -192,7 +192,7 @@ idempotence residual ``\lVert \mathcal{P}(\mathcal{P}X) - \mathcal{P}X
 dataset (`reference/probe_u_ibz.mat`, drawn with a fixed seed).
 
 *Full-mesh versus IBZ-factorized evaluation.* The same objective,
-[`Variance`](@ref), in the same projector layout
+[`MarzariVanderbilt`](@ref), in the same projector layout
 ([`SymmetricXYLayout`](@ref)), evaluated at the same point in two
 independently assembled ways: on the full mesh reconstructed from the IBZ
 ([`FBZEvaluation`](@ref), the reference) and factorized over the IBZ
@@ -206,8 +206,8 @@ probe = read_u_mat(joinpath(reference_dir, "probe_u_ibz.mat")).U
 function cleaning_diagnostics(sm, X)
     PX = project_covariant(X, sm.constraint)
     idempotence = norm(project_covariant(PX, sm.constraint) - PX)
-    reference = Problem(sm, Variance(), SymmetricXYLayout(); evaluation = FBZEvaluation())
-    factorized = Problem(sm, Variance(), SymmetricXYLayout(); evaluation = IBZEvaluation())
+    reference = Problem(sm, MarzariVanderbilt(), SymmetricXYLayout(); evaluation = FBZEvaluation())
+    factorized = Problem(sm, MarzariVanderbilt(), SymmetricXYLayout(); evaluation = IBZEvaluation())
     x = initial_variables(factorized)
     G_reference, G_factorized = zero(x), zero(x)
     Ω_reference = objective_and_gradient!(G_reference, reference, x)

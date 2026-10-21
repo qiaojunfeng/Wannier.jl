@@ -19,7 +19,7 @@
     @test Wannier.n_kpoints(spin) == Wannier.n_kpoints(sc)
 
     λ = 0.7
-    obj = Wannier.SpinCoupledVariance(λ)
+    obj = Wannier.CoupledSpins(Wannier.MarzariVanderbilt(), λ)
     layout = Wannier.default_layout(spin, obj)
     @test layout isa Wannier.ProductLayout{<:Wannier.SchurLayout, <:Wannier.SchurLayout}
     prob = Wannier.Problem(spin, obj)
@@ -51,7 +51,7 @@
     @test isapprox(Ω, Ω_fbz; atol = 1.0e-8)
 
     # λ_spin = 0 decouples into two symmetry-constrained problems
-    prob0 = Wannier.Problem(spin, Wannier.SpinCoupledVariance(0.0), layout)
+    prob0 = Wannier.Problem(spin, Wannier.CoupledSpins(Wannier.MarzariVanderbilt(), 0.0), layout)
     Ω0 = objective_and_gradient!(nothing, prob0, x)
     @test isapprox(Ω0, Ω_up + Ω_dn; atol = 1.0e-8)
 
@@ -77,7 +77,7 @@
 
     # localize entry point with the centered objective
     r0 = Wannier.spread(model_up.kneighbors, model_up.overlaps, model_up.gauges).r
-    cobj = Wannier.CenteredSpinCoupledVariance(r0, 0.5, λ)
+    cobj = Wannier.CoupledSpins(Wannier.ConstrainedCenters(Wannier.MarzariVanderbilt(), r0, 0.5), λ)
     cprob = Wannier.Problem(spin, cobj)
     xc = Wannier.initial_variables(spin, cprob.layout)
     Gc = zero(xc)

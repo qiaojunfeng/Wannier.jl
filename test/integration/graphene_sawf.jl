@@ -88,7 +88,7 @@ end
     @test frozen_eigenvalue_residual(reconstructed, gauges.sawf) < 1.0e-10
     # a short optimization from the projection start heads towards the reference
     # spread; `solve` records that it stopped early, without a warning
-    result5 = @test_nowarn solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 5))
+    result5 = @test_nowarn solve(Problem(sm, MarzariVanderbilt()), OptimLBFGS(; max_iter = 5))
     @test !result5.converged
     @test spread(sm).Ω > spread(sm, result5.solution).Ω > metrics["sawf_schur"].omega - 1.0e-6
 end

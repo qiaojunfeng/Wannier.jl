@@ -130,11 +130,11 @@ end
         N = 12
         sm = SymmetricModel(KaneMele(; sublattice_potential = λ_v), N; target, group = :p1)
         model = Wannier.Model(sm)
-        r_sawf = solve(Problem(sm, Variance()), lbfgs(3000))
+        r_sawf = solve(Problem(sm, MarzariVanderbilt()), lbfgs(3000))
         r_Q4 = solve(Problem(SymmetricModel(sm; gauges = r_sawf.solution), Quartic()), lbfgs(10000))
         Random.seed!(20260916)
         U0 = localize(model, ParallelTransport())
-        r_mlwf = solve(Problem(Wannier.Model(model; gauges = U0), Variance()), lbfgs(3000))
+        r_mlwf = solve(Problem(Wannier.Model(model; gauges = U0), MarzariVanderbilt()), lbfgs(3000))
         r_free = solve(Problem(Wannier.Model(model; gauges = r_mlwf.solution), Quartic()), lbfgs(10000))
         # the SAWF is an exact Kramers pair; the Z2 MLWF is not, the trivial one is
         κ_sawf = kramers_overlap(reconstruct_gauges(r_sawf.solution, sm.constraint), sm)

@@ -1,17 +1,17 @@
 # Spin co-optimization: the ↑↓ coupling term of the spread and the
-# `SpinCoupledVariance` kernels. The `SpinModel` data type lives in
+# `CoupledSpins` kernels. The `SpinModel` data type lives in
 # src/models/spin_model.jl.
 
 """
     $(TYPEDEF)
 
 Spread of the two spin channels of a [`SpinModel`](@ref) together with their
-↑↓ coupling term, `Ωtotal = Ω↑ + Ω↓ + λ * Ω↑↓` (see [`SpinCoupledVariance`](@ref)).
+↑↓ coupling term, `Ωtotal = Ω↑ + Ω↓ + λ * Ω↑↓` (see [`CoupledSpins`](@ref)).
 
 # Fields
 $(FIELDS)
 """
-struct SpinCoupledSpread{T <: Real, S <: AbstractSpread} <: AbstractSpread
+struct CoupledSpinsSpread{T <: Real, S <: AbstractSpread} <: AbstractSpread
     """spread of the spin-up channel"""
     up::S
 
@@ -32,7 +32,7 @@ struct SpinCoupledSpread{T <: Real, S <: AbstractSpread} <: AbstractSpread
     λ::T
 end
 
-function Base.show(io::IO, M::MIME"text/plain", Ω::SpinCoupledSpread)
+function Base.show(io::IO, M::MIME"text/plain", Ω::CoupledSpinsSpread)
     println(io, "spin up:")
     show(io, M, Ω.up)
     println(io, "\n")

@@ -21,7 +21,7 @@
     # the IBZ overlaps are the full-mesh slice at the star representatives
     @test sm.overlaps ≈ mmn_i.M
     prob = Wannier.Problem(
-        sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
+        sm, Wannier.MarzariVanderbilt(), Wannier.SymmetricXYLayout();
         evaluation = Wannier.FBZEvaluation(),
     )
     x = Wannier.initial_variables(sm, prob.layout)
@@ -74,11 +74,11 @@ end
     # the IBZ overlaps are the full-mesh slice at the star representatives
     @test sm.overlaps ≈ mmn_i.M
     prob1 = Wannier.Problem(
-        sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
+        sm, Wannier.MarzariVanderbilt(), Wannier.SymmetricXYLayout();
         evaluation = Wannier.FBZEvaluation(),
     )
     prob2 = Wannier.Problem(
-        sm, Wannier.Variance(), Wannier.SymmetricXYLayout();
+        sm, Wannier.MarzariVanderbilt(), Wannier.SymmetricXYLayout();
         evaluation = Wannier.IBZEvaluation(),
     )
     x = Wannier.initial_variables(sm, prob2.layout)
@@ -97,11 +97,11 @@ end
     # also works with the exact Schur parameterization.
     schur_layout = Wannier.SchurLayout(sm)
     schur1 = Wannier.Problem(
-        sm, Wannier.Variance(), schur_layout;
+        sm, Wannier.MarzariVanderbilt(), schur_layout;
         evaluation = Wannier.FBZEvaluation(),
     )
     schur2 = Wannier.Problem(
-        sm, Wannier.Variance(), schur_layout;
+        sm, Wannier.MarzariVanderbilt(), schur_layout;
         evaluation = Wannier.IBZEvaluation(),
     )
     xs = Wannier.initial_variables(sm, schur2.layout)

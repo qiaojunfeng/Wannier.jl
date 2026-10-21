@@ -23,14 +23,14 @@ model = Wannier.Model(sm)
 @printf("setup: read_w90_ibz (constraint tables included) %.2f s\n\n", tsm)
 
 problems = (
-    "full mesh (unconstrained)" => Problem(model, Variance()),
+    "full mesh (unconstrained)" => Problem(model, MarzariVanderbilt()),
     "full-mesh evaluation" => Problem(
-        sm, Variance(), SymmetricXYLayout(); evaluation = FullMeshEvaluation()
+        sm, MarzariVanderbilt(), SymmetricXYLayout(); evaluation = FullMeshEvaluation()
     ),
     "IBZ-factorized evaluation" => Problem(
-        sm, Variance(), SymmetricXYLayout(); evaluation = IBZFactorizedEvaluation()
+        sm, MarzariVanderbilt(), SymmetricXYLayout(); evaluation = IBZFactorizedEvaluation()
     ),
-    "IBZ-factorized + Schur" => Problem(sm, Variance(), SchurLayout(sm)),
+    "IBZ-factorized + Schur" => Problem(sm, MarzariVanderbilt(), SchurLayout(sm)),
 )
 
 mintime(f, n = 20) = minimum((f(); @elapsed f()) for _ in 1:n)

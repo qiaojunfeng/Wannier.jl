@@ -6,7 +6,7 @@
     # no disentanglement
     model = read_w90(dataset"Si2_valence_coarse/Si2"; chk = dataset"Si2_valence_coarse/outputs/Si2.chk")
 
-    prob = Wannier.Problem(model, Wannier.Variance(), Wannier.ULayout())
+    prob = Wannier.Problem(model, Wannier.MarzariVanderbilt(), Wannier.ULayout())
 end
 
 @testitem "maxloc spread gradient" setup = [MaxlocEnv] begin
@@ -64,7 +64,7 @@ end
 end
 
 @testitem "localization result" setup = [MaxlocEnv] begin
-    problem = Wannier.Problem(model, Wannier.Variance())
+    problem = Wannier.Problem(model, Wannier.MarzariVanderbilt())
     result = solve(
         problem,
         OptimLBFGS(; max_iter = 2, store_trace = true, show_every = 0),
@@ -89,7 +89,7 @@ end
     @test result.elapsed_seconds >= 0
     @test !isempty(result.trace)
     @test all(entry -> entry isa LocalizationTraceEntry, result.trace)
-    @test localize(model, Wannier.Variance(); max_iter = 2, show_every = 0) ≈ result.solution
+    @test localize(model, Wannier.MarzariVanderbilt(); max_iter = 2, show_every = 0) ≈ result.solution
     @test_throws ArgumentError OptimLBFGS(; show_every = -1)
 
     rendered = sprint(show, MIME"text/plain"(), result)
@@ -142,10 +142,10 @@ end
         end
     )
     # `solve` is quiet by default
-    @test isempty(captured(() -> @test_logs solve(Wannier.Problem(unconverged, Wannier.Variance()); max_iter = 2, g_tol = 0, spread_tol = 0)))
+    @test isempty(captured(() -> @test_logs solve(Wannier.Problem(unconverged, Wannier.MarzariVanderbilt()); max_iter = 2, g_tol = 0, spread_tol = 0)))
     result = Ref{Any}()
     out = captured() do
-        result[] = solve(Wannier.Problem(unconverged, Wannier.Variance()); max_iter = 5, g_tol = 0, spread_tol = 0, show_every = 2, store_trace = true)
+        result[] = solve(Wannier.Problem(unconverged, Wannier.MarzariVanderbilt()); max_iter = 5, g_tol = 0, spread_tol = 0, show_every = 2, store_trace = true)
     end
     @test result[].iterations == 5
     lines = split(out, '\n')
@@ -164,7 +164,7 @@ end
     @test length(result[].trace) == result[].iterations + 1
 
     # the final iteration is printed once, also when it is a multiple of `show_every`
-    out = captured(() -> solve(Wannier.Problem(unconverged, Wannier.Variance()); max_iter = 4, g_tol = 0, spread_tol = 0, show_every = 2))
+    out = captured(() -> solve(Wannier.Problem(unconverged, Wannier.MarzariVanderbilt()); max_iter = 4, g_tol = 0, spread_tol = 0, show_every = 2))
     lines = split(out, '\n')
     header = findfirst(l -> startswith(l, " iter"), lines)
     block = lines[(header + 1):(findnext(isempty, lines, header) - 1)]
@@ -172,13 +172,13 @@ end
 
     # frozen states move the initial gauge away from the input one
     entangled = read_w90(dataset"Si2_coarse/Si2")
-    out = captured(() -> solve(Wannier.Problem(entangled, Wannier.Variance()); max_iter = 1, show_every = 1))
+    out = captured(() -> solve(Wannier.Problem(entangled, Wannier.MarzariVanderbilt()); max_iter = 1, show_every = 1))
     input = match(r"^Input gauge: Ω = (\S+) \(before imposing the constraints\)\nInitial spread:", out)
     @test !isnothing(input)
     @test parse(Float64, input[1]) ≈ spread(entangled).Ω atol = 1.0e-7
 
     r0 = [zero(r) for r in spread(model).r]
-    out = captured(() -> localize(model, Wannier.CenteredVariance(r0, 1.0); max_iter = 1, show_every = 1))
+    out = captured(() -> localize(model, Wannier.ConstrainedCenters(Wannier.MarzariVanderbilt(), r0, 1.0); max_iter = 1, show_every = 1))
     @test occursin(r" iter\s+Ωtotal\s+Ωc\s+Ω\s", out)
 end
 
@@ -198,6 +198,6 @@ end
 
     # the perturbation stays on the optimization manifold: a Schur run stays covariant
     sm = read_w90_ibz(joinpath(dataset"Si2_wyckoff", "k4", "16c", "Si2"))
-    r = solve(Problem(sm, Variance()), OptimLBFGS(; perturbation = 1.0e-8, max_iter = 3))
+    r = solve(Problem(sm, MarzariVanderbilt()), OptimLBFGS(; perturbation = 1.0e-8, max_iter = 3))
     @test covariance_residual(r.solution, sm) < 1.0e-8
 end

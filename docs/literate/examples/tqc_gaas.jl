@@ -264,7 +264,7 @@ with `termination_reason = :vanishing_overlap`. The run takes 16 iterations
 and is repeated here:
 =#
 sm_4d = build(4, "4d")
-result_4d = solve(Problem(sm_4d, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
+result_4d = solve(Problem(sm_4d, MarzariVanderbilt()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
 
 #
 row_4d = findfirst(i -> spreads.mesh[i] == 4 && spreads.target[i] == "4d", eachindex(spreads.mesh))
@@ -338,7 +338,7 @@ for i in eachindex(mlwf.mesh)
     mesh, start = Int(mlwf.mesh[i]), String(mlwf.initial_gauge[i])
     model = Wannier.Model(build(mesh, "4c"))
     start == "4c_sp3" && (model = sp3_start(model))
-    result = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 4000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
+    result = solve(Problem(model, MarzariVanderbilt()), OptimLBFGS(; max_iter = 4000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
     sp = spread(model, result.solution)
     mlwf_results[(mesh, start)] = sp
     @printf("%-5d %-8s %11.4f %11.4f %9.4f %9.4f %s\n", mesh, start, sp.Ω, mlwf.omega_mlwf_A2[i], minimum(sp.ω), maximum(sp.ω), result.termination_reason)

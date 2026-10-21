@@ -3,7 +3,7 @@
 # channels.
 #
 # The canonical gauge is the pair of IBZ gauges `(U↑_ibz, U↓_ibz)`; each channel
-# spread is evaluated by that channel's own `Variance` kernel (IBZ-factorized or
+# spread is evaluated by the kernel of the channel objective (IBZ-factorized or
 # full-mesh, chosen by its evaluation), with its own `SymmetryConstraint`. The
 # ↑↓ coupling Ω↑↓ (QPPM Eq. 8, `_omega_updn`) is a plain k sum without
 # b-vectors, so it is evaluated on the reconstructed full-mesh gauges
@@ -51,11 +51,7 @@ function _coupling_workspace(model::SpinModel{<:SymmetricModel})
     )
 end
 
-# one method per objective (a `Union` here would be ambiguous against the
-# concrete full-mesh methods of src/localization/objective.jl)
-default_layout(model::SpinModel{<:SymmetricModel}, ::SpinCoupledVariance) =
-    ProductLayout(SchurLayout(model.up), SchurLayout(model.dn))
-default_layout(model::SpinModel{<:SymmetricModel}, ::CenteredSpinCoupledVariance) =
+default_layout(model::SpinModel{<:SymmetricModel}, ::CoupledSpins) =
     ProductLayout(SchurLayout(model.up), SchurLayout(model.dn))
 
 # Ω↑↓ and its gradient on the full mesh, pulled back onto the IBZ gradients
@@ -92,11 +88,6 @@ function _fg_symmetric_spin!(
 end
 
 fg!(
-    F, GU, model::SpinModel{<:SymmetricModel}, obj::SpinCoupledVariance,
+    F, GU, model::SpinModel{<:SymmetricModel}, obj::CoupledSpins,
     U::Tuple, ws::SpinWorkspace,
-) = _fg_symmetric_spin!(F, GU, model, Variance(), obj.λ_spin, U, ws)
-
-fg!(
-    F, GU, model::SpinModel{<:SymmetricModel}, obj::CenteredSpinCoupledVariance,
-    U::Tuple, ws::SpinWorkspace,
-) = _fg_symmetric_spin!(F, GU, model, CenteredVariance(obj.r0, obj.λ), obj.λ_spin, U, ws)
+) = _fg_symmetric_spin!(F, GU, model, obj.objective, obj.λ, U, ws)

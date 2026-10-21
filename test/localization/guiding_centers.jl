@@ -38,10 +38,10 @@
     @test Ω1.Ω ≈ Ω0.Ω
     @test Ωg.Ω ≈ Ω0.Ω
     @test_throws DimensionMismatch spread(kn, M1, U; guiding_centers = [R0, R0])
-    @test_throws ArgumentError Variance(; guiding_centers = 1.0)
-    @test guiding_centers(Variance()) === nothing
-    @test guiding_centers(Variance(; guiding_centers = [R0])) == [R0]
-    @test guiding_centers(CenteredVariance([R0], 1.0; guiding_centers = [R0])) == [R0]
+    @test_throws ArgumentError MarzariVanderbilt(; guiding_centers = 1.0)
+    @test guiding_centers(MarzariVanderbilt()) === nothing
+    @test guiding_centers(MarzariVanderbilt(; guiding_centers = [R0])) == [R0]
+    @test guiding_centers(ConstrainedCenters(MarzariVanderbilt(; guiding_centers = [R0]), [R0], 1.0)) == [R0]
     @test guiding_centers(Quartic(; guiding_centers = [R0])) == [R0]
     @test guiding_centers(Quartic()) === nothing
 end
@@ -53,18 +53,18 @@ end
     r0 = [Wannier.Vec3(7.0, 3.0, 0.0), Wannier.Vec3(-4.0, 6.0, 0.0)]
     Ωfull = spread(m; guiding_centers = r0).Ω
     @test !(Ωfull ≈ spread(m).Ω)
-    prob = Problem(m, Variance(; guiding_centers = r0))
+    prob = Problem(m, MarzariVanderbilt(; guiding_centers = r0))
     @test objective_and_gradient!(nothing, prob, Wannier.initial_variables(prob)) ≈ Ωfull
     # the IBZ value agrees to the covariance of the analytic gauge
     Ωibz = spread(sm; guiding_centers = r0).Ω
     @test isapprox(Ωibz, Ωfull; rtol = 1.0e-6)
-    @test evaluate(sm, Variance(; guiding_centers = r0)).Ω ≈ Ωibz
-    for layout in (Wannier.SymmetricXYLayout(), default_layout(sm, Variance())),
+    @test evaluate(sm, MarzariVanderbilt(; guiding_centers = r0)).Ω ≈ Ωibz
+    for layout in (Wannier.SymmetricXYLayout(), default_layout(sm, MarzariVanderbilt())),
             evaluation in (Wannier.IBZEvaluation(), Wannier.FBZEvaluation())
-        p = Problem(sm, Variance(; guiding_centers = r0), layout; evaluation)
+        p = Problem(sm, MarzariVanderbilt(; guiding_centers = r0), layout; evaluation)
         @test isapprox(objective_and_gradient!(nothing, p, Wannier.initial_variables(p)), Ωfull; rtol = 1.0e-6)
     end
     # a converged guided minimization reports the guided spread
-    U = localize(Wannier.Model(m; gauges = m.gauges), Variance(; guiding_centers = r0); max_iter = 50)
+    U = localize(Wannier.Model(m; gauges = m.gauges), MarzariVanderbilt(; guiding_centers = r0); max_iter = 50)
     @test spread(m, U; guiding_centers = r0).Ω ≤ Ωfull + 1.0e-8
 end

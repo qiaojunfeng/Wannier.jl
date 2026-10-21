@@ -50,7 +50,7 @@
     @test copied.gauges ≈ U_rot && copied.constraint === sm.constraint && copied.overlaps == sm.overlaps
     @test_throws DimensionMismatch SymmetricModel(sm; gauges = U_rot[:, :, 1:(end - 1)])
     r0 = [c + Wannier.Vec3(0.1, 0.0, 0.0) for c in Ω_fbz.r]
-    obj = CenteredVariance(r0, 2.0)
+    obj = ConstrainedCenters(MarzariVanderbilt(), r0, 2.0)
     @test isapprox(
         evaluate(sm, obj, U_ibz).Ωtotal, evaluate(model, obj, Wannier.reconstruct_gauges(U_ibz, sc)).Ωtotal;
         rtol = 1.0e-6,
@@ -99,7 +99,7 @@ end
         edited = deepcopy(sm)
         edited.included_states[ib + 1, 1] = false
         @test_throws ArgumentError Wannier.Problem(
-            edited, Wannier.Variance(), Wannier.SymmetricXYLayout()
+            edited, Wannier.MarzariVanderbilt(), Wannier.SymmetricXYLayout()
         )
 
         # excluding whole multiplets is accepted, and the gauge keeps them empty

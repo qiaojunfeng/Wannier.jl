@@ -7,7 +7,7 @@
     model = read_w90(dataset"Si2_valence_coarse/Si2")
     r0 = [Vec3(0.0, 0.0, 0.0) for i in 1:n_wannier(model)]
     λ = 10.0
-    obj = Wannier.CenteredVariance(r0, λ)
+    obj = Wannier.ConstrainedCenters(Wannier.MarzariVanderbilt(), r0, λ)
     prob = Wannier.Problem(model, obj, Wannier.ULayout())
 end
 
@@ -47,14 +47,14 @@ end
     # converge to the same Ωtotal within 1e-5. The four WFs are symmetry
     # equivalent and the minimum is flat along their exchange, so per-WF values
     # differ at the 5e-3 level between versions; only the totals are pinned.
-    @test Ω.Ω ≈ Ω.ΩI + Ω.Ωtilde
-    @test Ω.Ωtilde ≈ Ω.ΩOD + Ω.ΩD
-    @test Ω.Ωtotal ≈ Ω.Ω + Ω.Ωc
-    @test isapprox(Ω.ΩI, 3.706376531801815; atol = 1.0e-10)   # gauge invariant
-    @test isapprox(Ω.Ω, 6.95233; atol = 1.0e-4)
+    @test Ω.spread.Ω ≈ Ω.spread.ΩI + Ω.spread.Ωtilde
+    @test Ω.spread.Ωtilde ≈ Ω.spread.ΩOD + Ω.spread.ΩD
+    @test Ω.Ωtotal ≈ Ω.spread.Ω + Ω.Ωc
+    @test isapprox(Ω.spread.ΩI, 3.706376531801815; atol = 1.0e-10)   # gauge invariant
+    @test isapprox(Ω.spread.Ω, 6.95233; atol = 1.0e-4)
     @test isapprox(Ω.Ωtotal, 6.95376; atol = 1.0e-4)
     @test isapprox(Ω.Ωc, 0.00143; atol = 1.0e-4)
-    @test all(isapprox.(Ω.ω, Ω.Ω / 4; atol = 1.0e-2))
+    @test all(isapprox.(Ω.spread.ω, Ω.spread.Ω / 4; atol = 1.0e-2))
     # the λ = 10 penalty pulls every center to within 0.01 Å of the target r0 = 0
-    @test all(norm(r) < 1.0e-2 for r in Ω.r)
+    @test all(norm(r) < 1.0e-2 for r in Ω.spread.r)
 end

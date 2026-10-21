@@ -94,14 +94,14 @@ exactly those; their [`n_real_variables`](@ref) are the variable counts of
 the paper's table.
 =#
 problems = (;
-    mlwf_reconstructed = Problem(model, Variance()),
+    mlwf_reconstructed = Problem(model, MarzariVanderbilt()),
     sawf_full_mesh = Problem(
-        sm, Variance(), SymmetricXYLayout(); evaluation = FBZEvaluation()
+        sm, MarzariVanderbilt(), SymmetricXYLayout(); evaluation = FBZEvaluation()
     ),
     sawf_factorized = Problem(
-        sm, Variance(), SymmetricXYLayout(); evaluation = IBZEvaluation()
+        sm, MarzariVanderbilt(), SymmetricXYLayout(); evaluation = IBZEvaluation()
     ),
-    sawf_schur = Problem(sm, Variance(), SchurLayout(sm)),
+    sawf_schur = Problem(sm, MarzariVanderbilt(), SchurLayout(sm)),
 )
 ## a reference table as a named tuple of its columns, keyed by the CSV header
 function read_table(path)

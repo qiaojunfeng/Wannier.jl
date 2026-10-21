@@ -133,7 +133,7 @@ function sawf_spread(mesh, target, layout_name, sm)
     U_ibz = read_u_mat(joinpath(root, "gauges", "k$(mesh)_$(target)_sawf_$(layout_name)_u_ibz.mat")).U
     result = stored((; solution = U_ibz, iterations = Int(spreads.sawf_iterations[i]), gradient_norm = spreads.sawf_gradient_norm[i])) do
         layout = layout_name == "schur" ? SchurLayout(sm) : SymmetricXYLayout()
-        solve(Problem(sm, Variance(), layout), OptimLBFGS(; max_iter = 3000, g_tol = 1.0e-7, perturbation = 1.0e-8, seed = 1))
+        solve(Problem(sm, MarzariVanderbilt(), layout), OptimLBFGS(; max_iter = 3000, g_tol = 1.0e-7, perturbation = 1.0e-8, seed = 1))
     end
     return spread(sm, result.solution), result.iterations, result.gradient_norm
 end

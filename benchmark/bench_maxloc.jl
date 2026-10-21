@@ -12,7 +12,7 @@ module BenchMaxloc
     SUITE["localize"] = @benchmarkable localize($model, max_iter = 10)
 
     # one objective-and-gradient evaluation, as the solver calls it
-    prob = Wannier.Problem(model, Wannier.Variance())
+    prob = Wannier.Problem(model, Wannier.MarzariVanderbilt())
     U = initial_variables(prob)
     G = similar(U)
     SUITE["fg!"] = @benchmarkable objective_and_gradient!($G, $prob, $U)

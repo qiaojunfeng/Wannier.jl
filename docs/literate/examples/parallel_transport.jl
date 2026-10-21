@@ -120,11 +120,11 @@ spread(model_val, U2)
 However, the [`parallel_transport`](@ref) itself does not fix the gauge of the first kpoint,
 which is arbitrary. We can fix it by maximal localizing w.r.t. a single (i.e. independent of kpoints)
 `n_wann * n_wann` rotation matrix `W`. This is the `opt_rotate` path — in the
-unified API it reads `localize(model, Variance(), WLayout())`, which hands the
+unified API it reads `localize(model, MarzariVanderbilt(), WLayout())`, which hands the
 `Problem` a single-W rotation [`Layout`](@ref) instead of a per-k-point gauge.
 =#
 model_val.gauges .= U2;
-W = localize(model_val, Variance(), WLayout())
+W = localize(model_val, MarzariVanderbilt(), WLayout())
 #=
 This is convenient since the calculation is cheap, and helps evade local minimum.
 

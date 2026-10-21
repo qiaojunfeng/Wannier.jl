@@ -268,7 +268,7 @@ end
 ## Localization and interpolation quality
 
 The shipped gauges are the converged symmetry-adapted Wannier functions
-(`Variance()` objective, Schur layout, L-BFGS) of each candidate on each
+(`MarzariVanderbilt()` objective, Schur layout, L-BFGS) of each candidate on each
 mesh; the page reads them, and `WANNIER_EXAMPLES_RECOMPUTE=1` reruns them (a
 few minutes).
 Two numbers judge a basis: the spread, and the error of its interpolated

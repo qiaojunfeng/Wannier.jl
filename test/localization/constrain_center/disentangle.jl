@@ -15,7 +15,7 @@
         [Vec3(a2) for i in 1:(n_wannier(model) / 2)]
     ]
     λ = 10.0
-    obj = Wannier.CenteredVariance(r0, λ)
+    obj = Wannier.ConstrainedCenters(Wannier.MarzariVanderbilt(), r0, λ)
     prob = Wannier.Problem(model, obj, Wannier.XYLayout())
 end
 
@@ -51,15 +51,15 @@ end
     Umin = Wannier.localize(model, obj; max_iter = 4, show_every = 0)
     Ω = Wannier.evaluate(model, obj, Umin)
 
-    @test Ω.Ω ≈ Ω.ΩI + Ω.Ωtilde
-    @test Ω.Ωtilde ≈ Ω.ΩOD + Ω.ΩD
-    @test isapprox(Ω.Ω, 12.547748075975804; atol = 1.0e-7)
-    @test isapprox(Ω.ΩI, 7.26151163267514; atol = 1.0e-7)
-    @test isapprox(Ω.ΩOD, 5.053835771792866; atol = 1.0e-7)
-    @test isapprox(Ω.ΩD, 0.2324006715077962; atol = 1.0e-7)
+    @test Ω.spread.Ω ≈ Ω.spread.ΩI + Ω.spread.Ωtilde
+    @test Ω.spread.Ωtilde ≈ Ω.spread.ΩOD + Ω.spread.ΩD
+    @test isapprox(Ω.spread.Ω, 12.547748075975804; atol = 1.0e-7)
+    @test isapprox(Ω.spread.ΩI, 7.26151163267514; atol = 1.0e-7)
+    @test isapprox(Ω.spread.ΩOD, 5.053835771792866; atol = 1.0e-7)
+    @test isapprox(Ω.spread.ΩD, 0.2324006715077962; atol = 1.0e-7)
 
     @test isapprox(
-        Ω.ω,
+        Ω.spread.ω,
         [
             1.2250392970929476,
             1.692208243017581,
@@ -73,7 +73,7 @@ end
         atol = 1.0e-7,
     )
     @test isapprox(
-        Ω.r,
+        Ω.spread.r,
         [
             [0.07726278880875197, 0.07726279743376369, 0.07726277449770608],
             [0.07554436001670126, 0.07554436540363324, 0.08754854184598646],
@@ -87,7 +87,7 @@ end
         atol = 1.0e-7,
     )
 
-    @test Ω.Ωtotal ≈ Ω.Ω + Ω.Ωc
+    @test Ω.Ωtotal ≈ Ω.spread.Ω + Ω.Ωc
     @test isapprox(Ω.Ωc, 0.09240287146622556; atol = 1.0e-7)
     @test isapprox(Ω.Ωtotal, 12.640150947442029; atol = 1.0e-7)
     @test isapprox(
@@ -105,7 +105,7 @@ end
         atol = 1.0e-7,
     )
     @test isapprox(
-        Ω.ω .+ Ω.ωc,
+        Ω.spread.ω .+ Ω.ωc,
         [
             1.240548722861304,
             1.70572019502423,

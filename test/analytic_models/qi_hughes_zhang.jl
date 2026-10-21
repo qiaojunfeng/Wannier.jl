@@ -122,7 +122,7 @@ end
         model, sc = Wannier.Model(sm), sm.constraint
         @test all(c.feasible for k in Wannier.wannier_feasibility(sm) for c in k)
         Ω_start = Wannier.spread(sm, Wannier._initial_U_ibz(sm)).Ω
-        U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
+        U_ibz = Wannier.localize(sm, Wannier.MarzariVanderbilt(), Wannier.SchurLayout(sm); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
         @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-10
         Ω_sawf = Wannier.spread(sm, U_ibz).Ω
         # the time-reversal-broken minimum, from a smooth parallel-transport start

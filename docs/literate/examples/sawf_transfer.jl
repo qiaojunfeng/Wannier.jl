@@ -117,7 +117,7 @@ info
 #
 Ωdirect = spread(smA12, UA12).Ω
 res = solve(
-    Problem(SymmetricModel(smA12; gauges = U0), Variance(), SchurLayout(smA12)),
+    Problem(SymmetricModel(smA12; gauges = U0), MarzariVanderbilt(), SchurLayout(smA12)),
     OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
 )
 @printf(

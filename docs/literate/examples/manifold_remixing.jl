@@ -126,7 +126,7 @@ model_c.gauges .= Uc;
 
     For such simple case (few bands, very little kpoints) a direct maximal localization
     is sufficient. But for more complex scenarios, running the `WLayout` form
-    (`localize(model, Variance(), WLayout())`) might be helpful.
+    (`localize(model, MarzariVanderbilt(), WLayout())`) might be helpful.
 
 ## Comparing spreads
 

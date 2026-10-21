@@ -136,7 +136,7 @@ s_pair = [RelativisticHydrogenOrbital(; center = [0.0, 0.0, 0.0], n = 1, l = 0, 
 
 # Localizing the feasible target gives the two ``p_{1/2}`` Wannier functions
 # of the site, with a spread far below the lattice constant squared:
-U_ibz = localize(sm, Variance(), SchurLayout(sm); max_iter = 200, g_tol = 1.0e-8, show_every = 0)
+U_ibz = localize(sm, MarzariVanderbilt(), SchurLayout(sm); max_iter = 200, g_tol = 1.0e-8, show_every = 0)
 @printf("spread %.4f a², covariance residual %.1e\n", spread(sm, U_ibz).Ω, covariance_residual(U_ibz, sm))
 
 #=

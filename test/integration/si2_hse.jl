@@ -61,8 +61,8 @@ end
         sc = sm.constraint
         PX = project_covariant(probe, sc)
         idempotence = norm(project_covariant(PX, sc) - PX)
-        reference = Problem(sm, Variance(), SymmetricXYLayout(); evaluation = FBZEvaluation())
-        factorized = Problem(sm, Variance(), SymmetricXYLayout(); evaluation = IBZEvaluation())
+        reference = Problem(sm, MarzariVanderbilt(), SymmetricXYLayout(); evaluation = FBZEvaluation())
+        factorized = Problem(sm, MarzariVanderbilt(), SymmetricXYLayout(); evaluation = IBZEvaluation())
         x = initial_variables(factorized)
         G_reference, G_factorized = zero(x), zero(x)
         ΔΩ = abs(objective_and_gradient!(G_reference, reference, x) - objective_and_gradient!(G_factorized, factorized, x))

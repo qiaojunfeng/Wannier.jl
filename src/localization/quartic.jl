@@ -97,7 +97,7 @@ seeds symmetrized over Hermiticity pairs). The stencil must have positive weight
 
 !!! tip "Warm start from the spread minimizer"
 
-    Minimize [`Variance`](@ref) first, on the same model and constraint, and
+    Minimize [`MarzariVanderbilt`](@ref) first, on the same model and constraint, and
     start the quartic minimization from its gauge. At a spread minimizer the
     gradient of ``Q_4 = Ω^2 + \\mathrm{Var}(ρ)`` is that of the variance
     alone, the part specific to this objective, and the quartic minimizer
@@ -111,7 +111,7 @@ seeds symmetrized over Hermiticity pairs). The stencil must have positive weight
     projection, as `localize(sm, Quartic())` does by default.
 
     ```julia
-    U_ibz = localize(sm)                                   # Variance
+    U_ibz = localize(sm)                                   # MarzariVanderbilt
     U_ibz = localize(SymmetricModel(sm; gauges = U_ibz), Quartic())
     ```
 """

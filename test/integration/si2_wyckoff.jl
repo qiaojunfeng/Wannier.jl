@@ -154,7 +154,7 @@ end
     layout = SchurLayout(sm)
     @test all(blk -> last(Wannier._block_nvariables(blk)) == 0, (blk for blks in layout.basis.blocks for blk in blks))
     @test Wannier.n_real_variables(sm, layout) == 209
-    result = solve(Problem(sm, Variance(), layout), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
+    result = solve(Problem(sm, MarzariVanderbilt(), layout), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8))
     @test result.converged
     row = findfirst(i -> spreads.mesh[i] == 8 && spreads.target[i] == "16c", eachindex(spreads.mesh))
     @test isapprox(

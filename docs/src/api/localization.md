@@ -2,7 +2,7 @@
 
 `localize(...)` has two independent dispatch paths that share no supertype:
 
-- **Gradient-based** — pass a concrete [`Objective`](@ref) (`Variance`, `CenteredVariance`, `SpinCoupledVariance`, `CenteredSpinCoupledVariance`). `Objective` is a scalar functional (mathematical); the call bundles `(objective, model, layout, evaluation, workspace)` into a [`Problem`](@ref) and hands it to [`solve`](@ref) with an [`Solver`](@ref Wannier.Solver) backend (`OptimLBFGS` by default; additional backends like `Manopt.jl` plug in here). `Layout` (`ULayout`, `XYLayout`, `ProductLayout`, `WLayout`) implements the gauge parameterization and variable packing. For a `SymmetricModel`, `evaluation` independently selects full-mesh or IBZ-factorized objective evaluation.
+- **Gradient-based** — pass a concrete [`Objective`](@ref) (`MarzariVanderbilt`, wrapped as needed in `ConstrainedCenters` or `CoupledSpins`). `Objective` is a scalar functional (mathematical); the call bundles `(objective, model, layout, evaluation, workspace)` into a [`Problem`](@ref) and hands it to [`solve`](@ref) with an [`Solver`](@ref Wannier.Solver) backend (`OptimLBFGS` by default; additional backends like `Manopt.jl` plug in here). `Layout` (`ULayout`, `XYLayout`, `ProductLayout`, `WLayout`) implements the gauge parameterization and variable packing. For a `SymmetricModel`, `evaluation` independently selects full-mesh or IBZ-factorized objective evaluation.
 - **Closed-form** — pass a [`ParallelTransport`](@ref). This routes through [`parallel_transport`](@ref) directly; there is no functional, no `Problem`, no solver.
 
 `Objective` and `ParallelTransport` live at different abstraction levels (a scalar functional versus a whole gauge-construction recipe), so there is no common ancestor. `localize` just dispatches on whichever the caller hands in.
@@ -17,22 +17,22 @@ using Wannier
 model = read_w90(dataset"Si2/Si2")              # or any other Model constructor
 
 # Everyday entry point — single polymorphic driver.
-U = localize(model)                             # → Variance + auto-picked layout
+U = localize(model)                             # → MarzariVanderbilt + auto-picked layout
 U = localize(model, max_iter = 500, g_tol = 1e-8)
 
 # With a WF-center penalty
-U = localize(model, CenteredVariance(r0, λ))
+U = localize(model, ConstrainedCenters(MarzariVanderbilt(), r0, λ))
 
 # Co-optimization of spin-polarized WFs on a SpinModel
 U_up, U_dn = localize(sm; λ_spin = 1.0)
 
 # Rotation-only refinement (single W matrix)
-W = localize(model, Variance(), WLayout())
+W = localize(model, MarzariVanderbilt(), WLayout())
 
 # Symmetry-constrained localization: choose parameterization and evaluation independently;
 # the result is the IBZ gauge, expanded on the full mesh by reconstruct_gauges
 U_ibz = localize(
-    symmetric_model, Variance(), SymmetricXYLayout();
+    symmetric_model, MarzariVanderbilt(), SymmetricXYLayout();
     evaluation = IBZEvaluation(),
 )
 U_fbz = reconstruct_gauges(U_ibz, symmetric_model.constraint)
@@ -55,7 +55,7 @@ Construct a `Problem` explicitly when you need convergence diagnostics, an
 iteration trace, timing, or another backend:
 
 ```julia
-prob = Problem(model, Variance())
+prob = Problem(model, MarzariVanderbilt())
 result = solve(
     prob,
     OptimLBFGS(; g_tol = 1e-8, max_iter = 500, store_trace = true),
@@ -99,7 +99,7 @@ with BenchmarkTools.jl instead (see `benchmark/`).
 `ParallelTransport` calls expand to [`parallel_transport`](@ref) directly.
 
 !!! note "Manopt.jl backend coverage"
-    `ManoptLBFGS` currently implements only the `Variance + ULayout` combination (isolated `max_localize`). Other `(Objective, Layout)` pairs — `XYLayout`, `ProductLayout`, `WLayout` — still require `OptimLBFGS`.
+    `ManoptLBFGS` currently implements only the `MarzariVanderbilt + ULayout` combination (isolated `max_localize`). Other `(Objective, Layout)` pairs — `XYLayout`, `ProductLayout`, `WLayout` — still require `OptimLBFGS`.
 
 ## Migration from the pre-rewrite API
 
@@ -107,15 +107,15 @@ with BenchmarkTools.jl instead (see `benchmark/`).
 # before                                   # after
 max_localize(model; …)                     localize(model; …)
 disentangle(model; …)                      localize(model; …)
-disentangle(model, r0, λ; …)               localize(model, CenteredVariance(r0, λ); …)
+disentangle(model, r0, λ; …)               localize(model, ConstrainedCenters(MarzariVanderbilt(), r0, λ); …)
 coopt(sm; λ_spin=1.0, …)                    localize(sm; λ_spin=1.0, …)
-constrain_center_coopt(sm, r0, λ; λ_spin, …) localize(sm, CenteredSpinCoupledVariance(r0, λ, λ_spin); …)
-opt_rotate(model; …)                            localize(model, Variance(), WLayout(); …)
+constrain_center_coopt(sm, r0, λ; λ_spin, …) localize(sm, CoupledSpins(ConstrainedCenters(MarzariVanderbilt(), r0, λ), λ_spin); …)
+opt_rotate(model; …)                            localize(model, MarzariVanderbilt(), WLayout(); …)
 
 # Symmetric evaluation formerly selected through the layout constructor:
 SymmetricXYLayout(:fullmesh)                    SymmetricXYLayout(); evaluation=FBZEvaluation()
 
-get_fg!_disentangle(model)                 prob = Problem(model, Variance())
+get_fg!_disentangle(model)                 prob = Problem(model, MarzariVanderbilt())
 get_fg!_maxloc(model)                      Ω = objective_and_gradient!(G, prob, x)
 
 # The breakdown of an objective at a gauge; spread(model, U) is the MV spread alone:

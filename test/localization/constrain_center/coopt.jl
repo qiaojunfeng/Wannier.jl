@@ -10,7 +10,7 @@
     λ_spin = 1.0
     r0 = [Wannier.Vec3(zeros(3)) for i in 1:n_wannier(model.up)]
     λc = 10.0
-    obj = Wannier.CenteredSpinCoupledVariance(r0, λc, λ_spin)
+    obj = Wannier.CoupledSpins(Wannier.ConstrainedCenters(Wannier.MarzariVanderbilt(), r0, λc), λ_spin)
     prob = Wannier.Problem(model, obj)
     f(XY) = objective_and_gradient!(nothing, prob, XY)
     function g!(G, XY)
@@ -22,8 +22,8 @@ end
 @testitem "coopt center spread" setup = [CooptCenterEnv] begin
     Ω_up = Wannier.spread(model.up)
     Ω_dn = Wannier.spread(model.dn)
-    Ω_up_c = Wannier._omega_center(Ω_up; r0 = obj.r0, λ = obj.λ)
-    Ω_dn_c = Wannier._omega_center(Ω_dn; r0 = obj.r0, λ = obj.λ)
+    Ω_up_c = Wannier._constrained_centers_spread(Ω_up, obj.objective)
+    Ω_dn_c = Wannier._constrained_centers_spread(Ω_dn, obj.objective)
     M_overlap = Wannier.overlap_updn(model)
     Ωupdn = Wannier._omega_updn(M_overlap)
     Ωtotal = Ω_up_c.Ωtotal + Ω_dn_c.Ωtotal + λ_spin * Ωupdn

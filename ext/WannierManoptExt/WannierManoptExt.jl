@@ -1,7 +1,7 @@
 module WannierManoptExt
 
 using Wannier
-using Wannier: Problem, Variance, ULayout, ManoptLBFGS, Model
+using Wannier: Problem, MarzariVanderbilt, ULayout, ManoptLBFGS, Model
 using Wannier: LocalizationResult, LocalizationTraceEntry
 using Wannier: n_bands, n_wannier, n_kpoints, _optimizer_callback
 using Manopt
@@ -9,7 +9,7 @@ using Manifolds
 using LinearAlgebra: norm
 
 # -------------------------------------------------------------------------
-# Variance + ULayout (isolated max_localize)
+# MarzariVanderbilt + ULayout (isolated max_localize)
 #
 # Build a PowerManifold over Stiefel(n_bands, n_wannier; field = ℂ), wrap
 # the fused (F, G, U) closure from `_optimizer_callback` as a Manopt cost and
@@ -19,7 +19,7 @@ using LinearAlgebra: norm
 # -------------------------------------------------------------------------
 
 function Wannier.solve(
-        prob::Problem{<:Model, <:Variance, <:ULayout},
+        prob::Problem{<:Model, <:MarzariVanderbilt, <:ULayout},
         solver::ManoptLBFGS,
     )
     model = prob.model

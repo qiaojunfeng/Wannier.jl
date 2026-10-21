@@ -5,7 +5,7 @@
     export model, prob
 
     model = read_w90(dataset"Si2_coarse/Si2")
-    prob = Wannier.Problem(model, Wannier.Variance(), Wannier.XYLayout())
+    prob = Wannier.Problem(model, Wannier.MarzariVanderbilt(), Wannier.XYLayout())
 end
 
 @testitem "disentangle spread gradient" setup = [DisentangleEnv] begin
@@ -93,7 +93,7 @@ end
     @test all(model.included_states .| .!model.frozen_states)
 
     layout = Wannier.XYLayout()
-    prob = Wannier.Problem(model, Wannier.Variance(), layout)
+    prob = Wannier.Problem(model, Wannier.MarzariVanderbilt(), layout)
     x = Wannier.initial_variables(model, layout)
     G = similar(x)
     objective_and_gradient!(G, prob, x)

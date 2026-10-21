@@ -1,8 +1,9 @@
-# `Variance` and `CenteredVariance` on a `SymmetricModel`: the spread, the
-# default layout, the workspaces of each evaluation and `fg!`.
+# `MarzariVanderbilt` and `ConstrainedCenters(MarzariVanderbilt(), …)` on a
+# `SymmetricModel`: the spread, the default layout, the workspaces of each
+# evaluation and `fg!`.
 
 # -----------------------------------------------------------------------------
-# Variance objective on a SymmetricModel
+# MarzariVanderbilt objective on a SymmetricModel
 # -----------------------------------------------------------------------------
 
 """
@@ -13,7 +14,7 @@ The spread of the covariant IBZ gauge `U_ibz` on the full mesh, i.e. that of
 the IBZ. Without `U_ibz`, the spread of the starting gauge: `sm.gauges`
 projected onto the covariant subspace.
 
-This is the value the IBZ-factorized `Variance` objective minimizes. It agrees
+This is the value the IBZ-factorized `MarzariVanderbilt` objective minimizes. It agrees
 with the full-mesh spread to the precision of the little-group representations
 of the `.isym` data (typically ``10^{-7}`` relative), which limits how
 covariant `U_ibz` can be. [`evaluate`](@ref) reports the breakdown of any
@@ -23,10 +24,8 @@ spread(sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3}; guiding_centers =
     spread_ibz(sm.overlaps, U_ibz, sm.constraint; guiding_centers)
 spread(sm::SymmetricModel; guiding_centers = nothing) = spread(sm, _initial_U_ibz(sm); guiding_centers)
 
-evaluate(sm::SymmetricModel, obj::Variance, U_ibz::AbstractArray{<:Complex, 3}) =
+evaluate(sm::SymmetricModel, obj::MarzariVanderbilt, U_ibz::AbstractArray{<:Complex, 3}) =
     spread(sm, U_ibz; guiding_centers = obj.guiding_centers)
-evaluate(sm::SymmetricModel, obj::CenteredVariance, U_ibz::AbstractArray{<:Complex, 3}) =
-    _omega_center(spread(sm, U_ibz; guiding_centers = obj.guiding_centers); obj.r0, obj.λ)
 
 # the guides of the symmetric workspaces (`Problem` applies them, see `objective.jl`)
 _apply_guiding_centers!(ws::SymmetricFullMeshWorkspace, obj::Objective) = _apply_guiding_centers!(ws.full, obj)
@@ -35,7 +34,7 @@ function _apply_guiding_centers!(ws::IBZFactorizedWorkspace, obj::Objective)
     return nothing
 end
 _apply_guiding_centers!(ws::SchurWorkspace, obj::Objective) = _apply_guiding_centers!(ws.inner, obj)
-evaluate(sm::SymmetricModel, obj::Union{Variance, CenteredVariance}) =
+evaluate(sm::SymmetricModel, obj::Union{MarzariVanderbilt, ConstrainedCenters}) =
     evaluate(sm, obj, _initial_U_ibz(sm))
 
 # the canonical gradient of the constrained problem lives at the IBZ kpoints
@@ -43,43 +42,38 @@ _canonical_gradient(ws::SymmetricFullMeshWorkspace) = ws.G_ibz
 _canonical_gradient(ws::IBZFactorizedWorkspace) = ws.G_ibz
 _canonical_gradient(ws::SchurWorkspace) = ws.inner.G_ibz
 
-default_layout(sm::SymmetricModel, ::Union{Variance, CenteredVariance}) = SchurLayout(sm)
+default_layout(sm::SymmetricModel, ::MarzariVanderbilt) = SchurLayout(sm)
+default_evaluation(::SymmetricModel, ::MarzariVanderbilt, ::Layout) = IBZEvaluation()
 
-default_evaluation(
-    ::SymmetricModel, ::Union{Variance, CenteredVariance},
-    ::Layout,
-) = IBZEvaluation()
+# The MV workspaces, shared with its center-constrained form; one method per
+# objective type, as a `Union` would be ambiguous against the generic
+# `ConstrainedCenters` fallback
+_mv_workspace(sm::SymmetricModel, ::FBZEvaluation) = SymmetricFullMeshWorkspace(Model(sm), sm.constraint)
+_mv_workspace(sm::SymmetricModel, ::IBZEvaluation) =
+    IBZFactorizedWorkspace(sm.frozen_states, sm.constraint, sm.included_states)
 
-function allocate_workspace(
-        sm::SymmetricModel, ::Union{Variance, CenteredVariance},
-        ::SymmetricXYLayout, ::FBZEvaluation; backend = CPU(),
-    )
-    return SymmetricFullMeshWorkspace(Model(sm), sm.constraint)
-end
+allocate_workspace(sm::SymmetricModel, ::MarzariVanderbilt, ::SymmetricXYLayout, evaluation::SymmetricEvaluation; backend = CPU()) =
+    _mv_workspace(sm, evaluation)
+allocate_workspace(
+    sm::SymmetricModel, ::ConstrainedCenters{<:MarzariVanderbilt}, ::SymmetricXYLayout, evaluation::SymmetricEvaluation;
+    backend = CPU(),
+) = _mv_workspace(sm, evaluation)
+allocate_workspace(sm::SymmetricModel, obj::ConstrainedCenters, ::Layout, ::SymmetricEvaluation; backend = CPU()) =
+    _unsupported_center_penalty(obj)
 
-function allocate_workspace(
-        sm::SymmetricModel, ::Union{Variance, CenteredVariance},
-        ::SymmetricXYLayout, ::IBZEvaluation; backend = CPU(),
-    )
-    return IBZFactorizedWorkspace(
-        sm.frozen_states, sm.constraint, sm.included_states
-    )
-end
-
-function allocate_workspace(
-        sm::SymmetricModel, obj::Union{Variance, CenteredVariance},
-        layout::SchurLayout, evaluation::SymmetricEvaluation; backend = CPU(),
-    )
-    inner = allocate_workspace(sm, obj, SymmetricXYLayout(), evaluation; backend)
-    return SchurWorkspace(inner, layout.basis)
-end
+allocate_workspace(sm::SymmetricModel, obj::MarzariVanderbilt, layout::SchurLayout, evaluation::SymmetricEvaluation; backend = CPU()) =
+    SchurWorkspace(allocate_workspace(sm, obj, SymmetricXYLayout(), evaluation; backend), layout.basis)
+allocate_workspace(
+    sm::SymmetricModel, obj::ConstrainedCenters{<:MarzariVanderbilt}, layout::SchurLayout, evaluation::SymmetricEvaluation;
+    backend = CPU(),
+) = SchurWorkspace(allocate_workspace(sm, obj, SymmetricXYLayout(), evaluation; backend), layout.basis)
 
 # `U_ibz` is the covariant IBZ gauge assembled by the layout (normally aliasing the
 # workspace buffer the kernels read); `G_ibz` receives the *unprojected*
 # canonical gradient dΩ/dU*(ki) — projecting is the layout's job.
 function fg!(
         F, G_ibz, sm::SymmetricModel,
-        ::Variance, U_ibz::AbstractArray{<:Complex, 3},
+        ::MarzariVanderbilt, U_ibz::AbstractArray{<:Complex, 3},
         ws::IBZFactorizedWorkspace,
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
@@ -88,12 +82,13 @@ end
 
 fg!(
     F, G_ibz, sm::SymmetricModel,
-    obj::Variance, U_ibz::AbstractArray{<:Complex, 3}, ws::SchurWorkspace,
+    obj::Union{MarzariVanderbilt, ConstrainedCenters{<:MarzariVanderbilt}}, U_ibz::AbstractArray{<:Complex, 3},
+    ws::SchurWorkspace,
 ) = fg!(F, G_ibz, sm, obj, U_ibz, ws.inner)
 
 function fg!(
         F, G_ibz, sm::SymmetricModel,
-        ::Variance, U_ibz::AbstractArray{<:Complex, 3},
+        ::MarzariVanderbilt, U_ibz::AbstractArray{<:Complex, 3},
         ws::SymmetricFullMeshWorkspace,
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
@@ -101,42 +96,37 @@ function fg!(
 end
 
 # -----------------------------------------------------------------------------
-# CenteredVariance objective on a SymmetricModel
+# ConstrainedCenters(MarzariVanderbilt(), …) on a SymmetricModel
 # -----------------------------------------------------------------------------
 
 # The center penalty rides along inside the penalty-aware gradient kernels
 # (the same hook as `_omega_grad!` in src/spread.jl); its value term is the
-# same `Ωc = λ Σₙ |rₙ − r0ₙ|²` as `_omega_center`, computed from the WF
-# centers the core leaves behind.
-_omega_center_value(r, r0, λ) = λ * sum(n -> sum(abs2, r[n] - r0[n]), eachindex(r0))
+# same `Ωc = λ Σₙ |r_n − t_n|²` as `_constrained_centers_spread`, computed
+# from the WF centers the core leaves behind.
+_center_penalty_value(r, targets, λ) = λ * sum(n -> sum(abs2, r[n] - targets[n]), eachindex(targets))
 
 function fg!(
         F, G_ibz, sm::SymmetricModel,
-        obj::CenteredVariance, U_ibz::AbstractArray{<:Complex, 3},
+        obj::ConstrainedCenters{<:MarzariVanderbilt}, U_ibz::AbstractArray{<:Complex, 3},
         ws::IBZFactorizedWorkspace,
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
-    pen = center_penalty(obj.r0, obj.λ)
+    pen = center_penalty(obj.targets, obj.λ)
     Ω = _fg_factorized_core!(F, G_ibz, pen, sm.overlaps, sm.constraint, ws)
     F === nothing && return nothing
-    return Ω + _omega_center_value(ws.r, obj.r0, obj.λ)
+    return Ω + _center_penalty_value(ws.r, obj.targets, obj.λ)
 end
-
-fg!(
-    F, G_ibz, sm::SymmetricModel,
-    obj::CenteredVariance, U_ibz::AbstractArray{<:Complex, 3}, ws::SchurWorkspace,
-) = fg!(F, G_ibz, sm, obj, U_ibz, ws.inner)
 
 function fg!(
         F, G_ibz, sm::SymmetricModel,
-        obj::CenteredVariance, U_ibz::AbstractArray{<:Complex, 3},
+        obj::ConstrainedCenters{<:MarzariVanderbilt}, U_ibz::AbstractArray{<:Complex, 3},
         ws::SymmetricFullMeshWorkspace,
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
-    pen = center_penalty(obj.r0, obj.λ)
+    pen = center_penalty(obj.targets, obj.λ)
     Ω = _fg_fullmesh_core!(F, G_ibz, pen, ws.model, sm.constraint, ws)
     F === nothing && return nothing
-    return Ω + _omega_center_value(ws.full.r, obj.r0, obj.λ)
+    return Ω + _center_penalty_value(ws.full.r, obj.targets, obj.λ)
 end
 
 # -----------------------------------------------------------------------------

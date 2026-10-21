@@ -224,7 +224,7 @@ objectives implement:
 | driver | `localize(model, obj, layout; evaluation)` | model and options | run a localization and return the gauge |
 | problem | `Problem`, `solve(prob, solver)`, `LocalizationResult`, `Solver` (`OptimLBFGS`, `ManoptLBFGS`) | optimizer variables `x` | bundle one run and drive a backend |
 | bridge | `objective_and_gradient!(G, prob, x)` | `x` → `U` → `x` | the one function every solver minimizes: assemble, `fg!`, pull back |
-| objective | `Objective` (`Variance`, …), `fg!(F, GU, model, obj, U, ws)`, `default_layout`, `default_evaluation`, `allocate_workspace` | canonical gauge `U`, gradient `GU = dΩ/dU*` | value and gradient of one functional |
+| objective | `Objective` (`MarzariVanderbilt`, …), `fg!(F, GU, model, obj, U, ws)`, `default_layout`, `default_evaluation`, `allocate_workspace` | canonical gauge `U`, gradient `GU = dΩ/dU*` | value and gradient of one functional |
 | layout | `Layout` (`ULayout`, `SchurLayout`, …), `initial_variables`, `assemble_gauge!`, `pullback_gradient!`, `finalize_result`, `manifold` | `x` ↔ `U` | parameterization, masks and constraints |
 | evaluation | `SymmetricEvaluation` (`FBZEvaluation`, `IBZEvaluation`), `Workspace` | scratch buffers | how a `SymmetricModel` objective is computed |
 | observables | `evaluate(model, obj, U)`, `spread`, `center`, `symmetry_cost` | a gauge `U` | reports on a gauge, no gradient, no solver |
@@ -237,7 +237,7 @@ variables, assembles the gauge through the layout, calls `fg!`, and pulls the
 gradient back; it is what a solver calls, and no objective ever overrides it.
 `evaluate(model, obj, U)` is the gradient-free report of `fg!`, in the
 caller's coordinates: its return type follows the objective (`Spread` for
-`Variance`, `SpinCoupledSpread` for `SpinCoupledVariance`), which is why it
+`MarzariVanderbilt`, `CoupledSpinsSpread` for `CoupledSpins`), which is why it
 is a verb while the fixed observables (`spread`, `center`) keep their nouns,
 as `factorize` beside `eigvals` in LinearAlgebra. `spread` never takes an
 objective: it is the Marzari–Vanderbilt spread of a gauge, whatever is being
@@ -245,16 +245,15 @@ minimized.
 
 ### Objective — what is minimized
 
-An `Objective` is a *scalar functional* plus its gradient. Each localization
-variant is its own concrete type rather than a runtime composition of terms,
-so every one can hand-order its fused value+gradient sweep:
+An `Objective` is a *scalar functional* plus its gradient. Each functional is
+its own concrete type, so it can hand-order its fused value+gradient sweep;
+terms that apply to any functional are wrappers around it:
 
 | Type | Minimizes | Runs on |
 |---|---|---|
-| [`Variance`](@ref Wannier.Variance) | Marzari–Vanderbilt spread ``\Omega`` | `Model`, `SymmetricModel` |
-| [`CenteredVariance`](@ref Wannier.CenteredVariance) | ``\Omega`` + WF-center penalty | `Model`, `SymmetricModel` |
-| [`SpinCoupledVariance`](@ref Wannier.SpinCoupledVariance) | ``\Omega_\uparrow + \Omega_\downarrow + \lambda_s \Omega_{\uparrow\downarrow}`` | `SpinModel` |
-| [`CenteredSpinCoupledVariance`](@ref Wannier.CenteredSpinCoupledVariance) | co-optimization + center penalty | `SpinModel` |
+| [`MarzariVanderbilt`](@ref Wannier.MarzariVanderbilt) | Marzari–Vanderbilt spread ``\Omega`` | `Model`, `SymmetricModel` |
+| [`ConstrainedCenters`](@ref Wannier.ConstrainedCenters)`(objective, targets, λ)` | objective + WF-center penalty ``\lambda \sum_n \lvert\mathbf r_n - \mathbf t_n\rvert^2`` | as its objective (MV) |
+| [`CoupledSpins`](@ref Wannier.CoupledSpins)`(objective, λ)` | ``\Omega_\uparrow + \Omega_\downarrow + \lambda \Omega_{\uparrow\downarrow}``, objective per channel | `SpinModel` |
 | [`Quartic`](@ref Wannier.Quartic) | quartic gradient energy ``Q_4 = \langle \rho_{\mathbf k}^2 \rangle``, the ``W^{1,4}`` obstruction test | `Model`, `SymmetricModel` |
 
 Each subtype supplies one kernel and three traits:
@@ -370,12 +369,12 @@ Solvers are pluggable behind `Solver`:
 | Solver | Backend | Coverage |
 |---|---|---|
 | [`OptimLBFGS`](@ref Wannier.OptimLBFGS) | Optim.jl | all objectives and layouts (default) |
-| [`ManoptLBFGS`](@ref Wannier.ManoptLBFGS) | Manopt.jl + Manifolds.jl, via package extension | `Variance` + `ULayout` |
+| [`ManoptLBFGS`](@ref Wannier.ManoptLBFGS) | Manopt.jl + Manifolds.jl, via package extension | `MarzariVanderbilt` + `ULayout` |
 
 The solver owns tolerances, iteration limits, linesearch, and history size:
 
 ```julia
-result = solve(Problem(model, Variance()), OptimLBFGS(; g_tol = 1e-8, max_iter = 500))
+result = solve(Problem(model, MarzariVanderbilt()), OptimLBFGS(; g_tol = 1e-8, max_iter = 500))
 U = result.solution
 ```
 
@@ -391,10 +390,10 @@ diagnostics while `result.solution` holds the optimized gauge.
 Everyday use goes through one polymorphic entry point:
 
 ```julia
-localize(model)                                  # Variance, layout auto-picked
-localize(sm; λ_spin = 1.0)                           # SpinCoupledVariance on a SpinModel
-localize(model, CenteredVariance(r0, λ))         # explicit objective
-localize(model, Variance(), WLayout())           # explicit layout
+localize(model)                                  # MarzariVanderbilt, layout auto-picked
+localize(sm; λ_spin = 1.0)                           # CoupledSpins(MarzariVanderbilt(), 1.0) on a SpinModel
+localize(model, ConstrainedCenters(MarzariVanderbilt(), r0, λ))         # explicit objective
+localize(model, MarzariVanderbilt(), WLayout())           # explicit layout
 localize(model, ParallelTransport())             # closed-form, no solver
 ```
 
@@ -432,11 +431,11 @@ these axes are separate, either layout can use either evaluation:
 
 ```julia
 U_ibz = localize(sm) # SchurLayout(sm) + IBZEvaluation
-U_ibz = localize(sm, Variance(), SymmetricXYLayout())
+U_ibz = localize(sm, MarzariVanderbilt(), SymmetricXYLayout())
 U_ibz = localize(
-    sm, Variance(), SchurLayout(sm); evaluation = FBZEvaluation()
+    sm, MarzariVanderbilt(), SchurLayout(sm); evaluation = FBZEvaluation()
 )
-U_ibz = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 300)).solution
+U_ibz = solve(Problem(sm, MarzariVanderbilt()), OptimLBFGS(; max_iter = 300)).solution
 U_fbz = reconstruct_gauges(U_ibz, sm.constraint)   # the same gauge on the full mesh
 ```
 

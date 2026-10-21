@@ -44,7 +44,7 @@
     Ωdirect = spread(smA12, localize(smA12; settings...)).Ω
     @test spread(smA12, U0).Ω < 1.5 * Ωdirect
     res = solve(
-        Problem(SymmetricModel(smA12; gauges = U0), Variance(), SchurLayout(smA12)),
+        Problem(SymmetricModel(smA12; gauges = U0), MarzariVanderbilt(), SchurLayout(smA12)),
         OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)
     )
     @test res.converged

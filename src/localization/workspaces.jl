@@ -61,7 +61,7 @@ struct FullMeshWorkspace{T} <: Workspace
     """fixed guiding centers for the Im-log branch choice (see
     `imaglog_guided`); zeros = principal branch (the default). `Problem`
     fills them from the objective's [`guiding_centers`](@ref), e.g.
-    `Variance(; guiding_centers)`, when WFs sit far from the origin — like
+    `MarzariVanderbilt(; guiding_centers)`, when WFs sit far from the origin — like
     wannier90's `guiding_centres`, they are constants of the run, NOT
     updated from the current iterate (a self-updating guide would make the
     objective history-dependent)."""

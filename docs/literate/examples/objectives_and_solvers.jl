@@ -73,22 +73,22 @@ Here `n_bands == n_wannier`, so this is an *isolated* manifold:
 ## Objectives: what gets minimized
 
 An `Objective` is a scalar functional plus its gradient. The plain
-Marzari–Vanderbilt spread is [`Variance`](@ref Wannier.Variance):
+Marzari–Vanderbilt spread is [`MarzariVanderbilt`](@ref Wannier.MarzariVanderbilt):
 =#
-objective = Variance()
+objective = MarzariVanderbilt()
 
 #=
-Other objectives add terms to it:
+Wrappers add terms to an objective:
 
-- [`CenteredVariance`](@ref Wannier.CenteredVariance)`(r0, λ)` — spread plus a penalty pulling WF
-  centers towards targets `r0`; see the
+- [`ConstrainedCenters`](@ref Wannier.ConstrainedCenters)`(objective, targets, λ)` — the objective plus
+  a penalty pulling WF centers towards `targets`; see the
   [Constraining Wannier function centers](@ref) tutorial.
-- [`SpinCoupledVariance`](@ref Wannier.SpinCoupledVariance)`(λ_spin)` — spread of both spin channels plus an
-  ``\uparrow\downarrow`` overlap coupling, on a [`SpinModel`](@ref Wannier.SpinModel).
-- [`CenteredSpinCoupledVariance`](@ref Wannier.CenteredSpinCoupledVariance)`(r0, λ, λ_spin)` — both of the above.
+- [`CoupledSpins`](@ref Wannier.CoupledSpins)`(objective, λ)` — the objective on both spin channels plus
+  an ``\uparrow\downarrow`` overlap coupling, on a [`SpinModel`](@ref Wannier.SpinModel).
+- `CoupledSpins(ConstrainedCenters(MarzariVanderbilt(), targets, λc), λ)` — both of the above.
 
-Each is a distinct concrete type rather than a runtime sum of terms, so each
-can hand-order its own fused value-and-gradient sweep.
+Each functional is still a concrete type that hand-orders its own fused
+value-and-gradient sweep; a wrapper only adds its term.
 
 ## Problem: one run
 
@@ -215,7 +215,7 @@ localize(model, obj; kwargs...)  ==  solve(Problem(model, obj), OptimLBFGS(; sho
 so these two are the same computation:
 =#
 U_driver = localize(model; max_iter = 4, g_tol = 1.0e-6)
-U_manual = solve(Problem(model, Variance()), OptimLBFGS(; max_iter = 4, g_tol = 1.0e-6)).solution
+U_manual = solve(Problem(model, MarzariVanderbilt()), OptimLBFGS(; max_iter = 4, g_tol = 1.0e-6)).solution
 U_driver ≈ U_manual
 
 #=
@@ -228,7 +228,7 @@ Passing a layout explicitly changes what is optimized without changing the
 functional. `WLayout` optimizes a single rotation matrix ``W`` shared by all
 ``k``-points, rather than an independent gauge at every ``k``-point:
 =#
-W = localize(model, Variance(), WLayout(); max_iter = 4)
+W = localize(model, MarzariVanderbilt(), WLayout(); max_iter = 4)
 
 #=
 So the result is one small ``n_{\textrm{wann}} \times n_{\textrm{wann}}``
@@ -258,10 +258,10 @@ extension built on Manopt.jl and Manifolds.jl:
 
 ```julia
 using Manopt, Manifolds        # activates the extension
-U = solve(Problem(model, Variance()), ManoptLBFGS(; g_tol = 1e-8, max_iter = 500)).solution
+U = solve(Problem(model, MarzariVanderbilt()), ManoptLBFGS(; g_tol = 1e-8, max_iter = 500)).solution
 ```
 
-It currently implements the `Variance` + `ULayout` combination; the other
+It currently implements the `MarzariVanderbilt` + `ULayout` combination; the other
 combinations still need `OptimLBFGS`. Because both backends drive the same
 gradient code, the results agree to optimizer tolerance.
 

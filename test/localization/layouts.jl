@@ -6,7 +6,7 @@
     nup = length(Wannier.initial_variables(model.up, Wannier.XYLayout()))
     @test length(x) == nup + length(Wannier.initial_variables(model.dn, Wannier.XYLayout()))
 
-    prob = Wannier.Problem(model, Wannier.SpinCoupledVariance(λ), layout)
+    prob = Wannier.Problem(model, Wannier.CoupledSpins(Wannier.MarzariVanderbilt(), λ), layout)
     @test prob.workspace.nvariables_up == nup
     @test Wannier.n_real_variables(prob) == 2 * length(x)
     @test Wannier.n_real_variables(model.up, Wannier.ULayout()) ==
@@ -35,7 +35,7 @@ end
 
 @testitem "compact XY layout" setup = [DisentangleEnv] begin
     layout = Wannier.XYLayout()
-    @test Wannier.Problem(model, Wannier.Variance(), layout).evaluation === nothing
+    @test Wannier.Problem(model, Wannier.MarzariVanderbilt(), layout).evaluation === nothing
     x = Wannier.initial_variables(model, layout)
     U0 = Wannier.finalize_result(model, layout, x)
 
@@ -222,8 +222,8 @@ end
     @test length(xx) == length(xu)
     @test Wannier.finalize_result(frozen_model, xy, xx) ≈ Wannier.finalize_result(model, u, xu)
 
-    prob_u = Wannier.Problem(model, Wannier.Variance(), u)
-    prob_xy = Wannier.Problem(frozen_model, Wannier.Variance(), xy)
+    prob_u = Wannier.Problem(model, Wannier.MarzariVanderbilt(), u)
+    prob_xy = Wannier.Problem(frozen_model, Wannier.MarzariVanderbilt(), xy)
     gu, gx = similar(xu), similar(xx)
     @test objective_and_gradient!(gx, prob_xy, xx) ≈ objective_and_gradient!(gu, prob_u, xu)
     @test gx ≈ vec(gu)

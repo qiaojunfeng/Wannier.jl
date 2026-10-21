@@ -237,7 +237,7 @@ overlap amplifies last-bit differences of the input, so the iteration count
 of the table above is a record, not a prediction. The gradient norm at the
 stop is large, and the warning explains why the result is not a minimum:
 =#
-result = solve(Problem(sm4, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
+result = solve(Problem(sm4, MarzariVanderbilt()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
 @printf(
     "termination %s, %d iterations, Ω = %.4f Å², |g| = %.1f\n", result.termination_reason, result.iterations,
     spread(Wannier.Model(sm4), reconstruct_gauges(result.solution, sm4.constraint)).Ω, result.gradient_norm
@@ -267,7 +267,7 @@ end
 #=
 ## The unconstrained baseline
 
-Maximal localization without the constraint (`Variance()` on the
+Maximal localization without the constraint (`MarzariVanderbilt()` on the
 reconstructed full mesh, same solver) reaches a lower minimum from every
 start that converges, at the cost of site symmetry: the MLWF centers move to
 general positions. Started from the best SAWF gauge, the ``4^3`` run takes
@@ -286,7 +286,7 @@ end
 best4 = results[(4, "sp_dx2y2dxy")]
 mlwf_model = Wannier.Model(best4.sm)
 mlwf_model.gauges .= best4.U_fbz
-mlwf_result = solve(Problem(mlwf_model, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
+mlwf_result = solve(Problem(mlwf_model, MarzariVanderbilt()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
 @printf(
     "4³: Ω_MLWF = %.4f Å² (reference %.4f), %d iterations, %s\n", spread(mlwf_model, mlwf_result.solution).Ω, Ω_mlwf[4],
     mlwf_result.iterations, mlwf_result.termination_reason

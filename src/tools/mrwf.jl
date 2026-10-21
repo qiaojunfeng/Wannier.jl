@@ -61,7 +61,7 @@ function mrwf(
         if run_optrot
             @info "Run optimal rotation"
             println()
-            W = localize(m, Variance(), WLayout())
+            W = localize(m, MarzariVanderbilt(), WLayout())
             m.gauges .= merge_gauge(m.gauges, W)
         end
 

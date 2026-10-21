@@ -1,4 +1,4 @@
-export Variance, CenteredVariance, SpinCoupledVariance, CenteredSpinCoupledVariance, guiding_centers
+export MarzariVanderbilt, ConstrainedCenters, CoupledSpins, guiding_centers
 export Problem, default_objective, default_layout, default_evaluation, evaluate
 
 """
@@ -34,10 +34,10 @@ when a model provides more than one, selects the corresponding workspace
 without changing either interface.
 
 Finite-difference gradient checks for each subtype live in the test suite:
-`test/localization/disentangle.jl` (Variance),
-`test/localization/constrain_center/disentangle.jl` (CenteredVariance),
-`test/localization/spin_overlap.jl` (SpinCoupledVariance), and
-`test/localization/constrain_center/coopt.jl` (CenteredSpinCoupledVariance).
+`test/localization/disentangle.jl` (MarzariVanderbilt),
+`test/localization/constrain_center/disentangle.jl` (ConstrainedCenters),
+`test/localization/spin_overlap.jl` (CoupledSpins), and
+`test/localization/constrain_center/coopt.jl` (both wrappers).
 """
 abstract type Objective end
 
@@ -60,18 +60,20 @@ function fg! end
     default_objective(model)
 
 Return the [`Objective`](@ref) that [`localize`](@ref) minimizes on `model`
-when none is given: [`Variance`](@ref) on a `Model` or `SymmetricModel`,
-[`SpinCoupledVariance`](@ref) with `λ_spin = 1` on a `SpinModel`.
+when none is given: [`MarzariVanderbilt`](@ref) on a `Model` or
+`SymmetricModel`, `CoupledSpins(MarzariVanderbilt(), 1.0)` on a `SpinModel`.
 """
-default_objective(model) = Variance()
-default_objective(::SpinModel) = SpinCoupledVariance(1.0)
+default_objective(model) = MarzariVanderbilt()
+default_objective(::SpinModel) = CoupledSpins(MarzariVanderbilt(), 1.0)
 
 """
     default_layout(model, obj)
 
 Return the [`Layout`](@ref) that `obj` expects the variable array to use
-for this `model`. For `Variance` / `CenteredVariance` this is `ULayout()`
-when the manifold is isolated and `XYLayout()` when entangled.
+for this `model`. For [`MarzariVanderbilt`](@ref) on a `Model` this is
+`ULayout()` when the manifold is isolated and `XYLayout()` when entangled;
+the wrappers [`ConstrainedCenters`](@ref) and [`CoupledSpins`](@ref) take that
+of their objective.
 """
 function default_layout end
 
@@ -102,7 +104,7 @@ allocate_workspace(model, obj::Objective, layout::Layout, ::Nothing; backend = C
     allocate_workspace(model, obj, layout; backend)
 
 # -------------------------------------------------------------------------
-# Variance (commit N): Marzari-Vanderbilt spread, max_localize / disentangle
+# MarzariVanderbilt: the Marzari-Vanderbilt spread, max_localize / disentangle
 # -------------------------------------------------------------------------
 
 """
@@ -146,29 +148,30 @@ function _apply_guiding_centers!(ws::FullMeshWorkspace, obj::Objective)
 end
 
 """
-    Variance(; guiding_centers = nothing)
+    MarzariVanderbilt(; guiding_centers = nothing)
 
-Marzari-Vanderbilt variance spread functional. Works on `Model` for both
-the isolated (`ULayout`) and entangled (`XYLayout`) cases.
-`guiding_centers`, one `Vec3` per Wannier function in Cartesian Å, fixes the
-branches of the center term, see [`guiding_centers`](@ref).
+The Marzari-Vanderbilt spread ([`Spread`](@ref), [`spread`](@ref)) as an
+[`Objective`](@ref). Works on `Model` for both the isolated (`ULayout`) and
+entangled (`XYLayout`) cases, and on `SymmetricModel`. `guiding_centers`,
+one `Vec3` per Wannier function in Cartesian Å, fixes the branches of the
+center term, see [`guiding_centers`](@ref).
 """
-struct Variance{G <: Union{Nothing, Vector{<:Vec3}}} <: Objective
+struct MarzariVanderbilt{G <: Union{Nothing, Vector{<:Vec3}}} <: Objective
     guiding_centers::G
 end
-Variance(; guiding_centers = nothing) = Variance(_check_guiding_centers(guiding_centers))
-guiding_centers(obj::Variance) = obj.guiding_centers
+MarzariVanderbilt(; guiding_centers = nothing) = MarzariVanderbilt(_check_guiding_centers(guiding_centers))
+guiding_centers(obj::MarzariVanderbilt) = obj.guiding_centers
 
-default_layout(model::Model, ::Variance) = isentangled(model) ? XYLayout() : ULayout()
+default_layout(model::Model, ::MarzariVanderbilt) = isentangled(model) ? XYLayout() : ULayout()
 
-allocate_workspace(model::Model, ::Variance, ::Layout; backend = CPU()) =
+allocate_workspace(model::Model, ::MarzariVanderbilt, ::Layout; backend = CPU()) =
     FullMeshWorkspace(model)
 
 function fg!(
         F,
         GU,
         model::Model,
-        ::Variance,
+        ::MarzariVanderbilt,
         U::AbstractArray{<:Complex, 3},
         ws::FullMeshWorkspace,
     )
@@ -180,47 +183,72 @@ function fg!(
 end
 
 # -------------------------------------------------------------------------
-# CenteredVariance (commit O): variance + WF-center penalty on a Model
+# ConstrainedCenters: an objective plus a penalty on its Wannier centers
 # -------------------------------------------------------------------------
 
 """
-    CenteredVariance(r0, λ; guiding_centers = nothing)
+    ConstrainedCenters(objective, targets, λ)
 
-Marzari-Vanderbilt variance with a per-WF center penalty
-`Ωc = λ · Σₙ |r_n − r0[n]|²`. `r0` is a length-`n_wann` vector of target
-centers (Cartesian, Å); `λ` is the penalty strength. `guiding_centers`
-fixes the branches of the center term, see [`guiding_centers`](@ref); it is
-a separate choice from `r0`, which only enters the penalty.
+`objective` plus the center penalty
+``\\Omega_c = \\lambda \\sum_n |\\mathbf{r}_n - \\mathbf{t}_n|^2``, which pulls
+the Wannier centers ``\\mathbf{r}_n`` of `objective` toward the target centers
+``\\mathbf{t}_n`` = `targets[n]` (Cartesian, Å), as wannier90's
+`slwf_constrain`. The gradient needs the derivative of the centers with
+respect to the gauge, which each objective supplies; supported:
+[`MarzariVanderbilt`](@ref), whose centers are those of [`spread`](@ref).
+[`evaluate`](@ref) returns a [`ConstrainedCentersSpread`](@ref). The
+branches of the center term are fixed by the `guiding_centers` of
+`objective`, a separate choice from `targets`, which only enter the penalty.
 
 # Fields
 $(FIELDS)
 """
-struct CenteredVariance{T <: Real, G <: Union{Nothing, Vector{<:Vec3}}} <: Objective
-    """target WF centers, length-`n_wann` vector, Cartesian coordinates in Å"""
-    r0::Vector{Vec3{T}}
+struct ConstrainedCenters{O <: Objective, T <: Real} <: Objective
+    """the objective whose centers are constrained"""
+    objective::O
 
-    """strength of the center penalty `Ωc = λ · Σₙ |r_n − r0[n]|²`"""
+    """target centers, length-`n_wann` vector, Cartesian coordinates in Å"""
+    targets::Vector{Vec3{T}}
+
+    """strength of the center penalty, Å⁻² × Å² (dimensionless)"""
     λ::T
-
-    """fixed guiding centers of the center term, `nothing` for the principal branch"""
-    guiding_centers::G
 end
-CenteredVariance(r0::Vector{Vec3{T}}, λ::T; guiding_centers = nothing) where {T <: Real} =
-    CenteredVariance(r0, λ, _check_guiding_centers(guiding_centers))
-CenteredVariance(r0::AbstractVector, λ::Real; guiding_centers = nothing) =
-    CenteredVariance(Vector{Vec3{float(typeof(λ))}}(r0), float(λ); guiding_centers)
-guiding_centers(obj::CenteredVariance) = obj.guiding_centers
+ConstrainedCenters(objective::Objective, targets::AbstractVector, λ::Real) =
+    ConstrainedCenters(objective, Vector{Vec3{float(typeof(λ))}}(targets), float(λ))
+guiding_centers(obj::ConstrainedCenters) = guiding_centers(obj.objective)
 
-default_layout(model::Model, ::CenteredVariance) = isentangled(model) ? XYLayout() : ULayout()
+"""
+    _constrained_centers_spread(Ω, obj::ConstrainedCenters)
 
-allocate_workspace(model::Model, ::CenteredVariance, ::Layout; backend = CPU()) =
-    FullMeshWorkspace(model)
+Add the center penalty `ωc = λ |r - t|²` of `obj` to the breakdown `Ω` of its
+objective; the public entry point is `evaluate(model, obj, U)`.
+"""
+function _constrained_centers_spread(Ω::AbstractSpread, obj::ConstrainedCenters)
+    ωc = [obj.λ * sum(abs2, Ω.r[n] - obj.targets[n]) for n in eachindex(obj.targets)]
+    Ωc = sum(ωc)
+    return ConstrainedCentersSpread(Ω, Ωc, ωc, _objective_value(Ω) + Ωc)
+end
+
+default_layout(model, obj::ConstrainedCenters) = default_layout(model, obj.objective)
+default_evaluation(model, obj::ConstrainedCenters, layout::Layout) = default_evaluation(model, obj.objective, layout)
+
+_unsupported_center_penalty(obj::ConstrainedCenters) = throw(
+    ArgumentError(
+        "ConstrainedCenters needs the derivative of the centers of $(nameof(typeof(obj.objective))), \
+        which is not implemented; supported: MarzariVanderbilt"
+    ),
+)
+allocate_workspace(model, obj::ConstrainedCenters, layout::Layout; backend = CPU()) =
+    _unsupported_center_penalty(obj)
+
+allocate_workspace(model::Model, obj::ConstrainedCenters{<:MarzariVanderbilt}, layout::Layout; backend = CPU()) =
+    allocate_workspace(model, obj.objective, layout; backend)
 
 function fg!(
         F,
         GU,
         model::Model,
-        obj::CenteredVariance,
+        obj::ConstrainedCenters{<:MarzariVanderbilt},
         U::AbstractArray{<:Complex, 3},
         ws::FullMeshWorkspace,
     )
@@ -228,14 +256,38 @@ function fg!(
     compute_MU_Mt!(ws, kneighbors, overlaps, U)
     # The center penalty rides along inside the penalty-aware `_omega_grad!`
     # kernel, so it costs no extra sweep over the b-vectors.
-    GU === nothing || _omega_grad!(center_penalty(obj.r0, obj.λ), GU, kneighbors, overlaps, ws)
+    GU === nothing || _omega_grad!(center_penalty(obj.targets, obj.λ), GU, kneighbors, overlaps, ws)
     F === nothing && return nothing
-    return _omega_center(_omega!(kneighbors, overlaps, ws); r0 = obj.r0, λ = obj.λ).Ωtotal
+    return _constrained_centers_spread(_omega!(kneighbors, overlaps, ws), obj).Ωtotal
 end
 
 # -------------------------------------------------------------------------
-# SpinCoupledVariance / CenteredSpinCoupledVariance (commit P): SpinModel objectives
+# CoupledSpins: the two spin channels of a SpinModel and their ↑↓ coupling
 # -------------------------------------------------------------------------
+
+"""
+    CoupledSpins(objective, λ)
+
+Co-optimization of the two spin channels of a [`SpinModel`](@ref):
+``\\Omega = \\Omega_\\uparrow + \\Omega_\\downarrow + \\lambda\\, \\Omega_{\\uparrow\\downarrow}``,
+with `objective` evaluated on each channel and
+``\\Omega_{\\uparrow\\downarrow} = n_{\\rm wann} - \\mathrm{tr}|\\langle u_\\uparrow | u_\\downarrow \\rangle|^2``
+the ↑↓ overlap penalty (`_omega_updn`). Any objective that runs on the
+channel models works, e.g. `CoupledSpins(ConstrainedCenters(MarzariVanderbilt(), targets, λc), λ)`.
+[`evaluate`](@ref) returns a [`CoupledSpinsSpread`](@ref).
+
+# Fields
+$(FIELDS)
+"""
+struct CoupledSpins{O <: Objective, T <: Real} <: Objective
+    """the objective of each spin channel"""
+    objective::O
+
+    """weight of the ↑↓ overlap penalty in the total spread"""
+    λ::T
+end
+CoupledSpins(objective::Objective, λ::Integer) = CoupledSpins(objective, float(λ))
+guiding_centers(obj::CoupledSpins) = guiding_centers(obj.objective)
 
 """
     SpinWorkspace{T}(up, dn, overlaps_updn)
@@ -276,16 +328,16 @@ end
 _smallest_diagonal_overlap(ws::SpinWorkspace) = min(_smallest_diagonal_overlap(ws.up), _smallest_diagonal_overlap(ws.dn))
 
 # One channel workspace per factor of the `ProductLayout`, allocated by the
-# per-channel `Variance` objective so any (channel model, channel layout) pair
-# that `Variance` supports works here too.
-function SpinWorkspace(model::SpinModel, layout::ProductLayout)
+# channel objective, so any (channel model, channel layout) pair that it
+# supports works here too.
+function SpinWorkspace(model::SpinModel, objective::Objective, layout::ProductLayout)
     up = allocate_workspace(
-        model.up, Variance(), layout.first,
-        default_evaluation(model.up, Variance(), layout.first),
+        model.up, objective, layout.first,
+        default_evaluation(model.up, objective, layout.first),
     )
     dn = allocate_workspace(
-        model.dn, Variance(), layout.second,
-        default_evaluation(model.dn, Variance(), layout.second),
+        model.dn, objective, layout.second,
+        default_evaluation(model.dn, objective, layout.second),
     )
     nup = length(initial_variables(model.up, layout.first))
     T = real(eltype(model.overlaps_updn))
@@ -298,67 +350,10 @@ end
 # symmetry-constrained channels add a method in src/localization/symmetric/spin.jl.
 _coupling_workspace(::SpinModel) = nothing
 
-"""
-    SpinCoupledVariance(λ_spin; guiding_centers = nothing)
+default_layout(::SpinModel, ::CoupledSpins) = ProductLayout(XYLayout(), XYLayout())
 
-Co-optimization of two spin channels: `Ω = Ωup + Ωdn + λ_spin · Ωupdn` where
-`Ωupdn = n_wann − tr(|⟨u↑|u↓⟩|²)` is the ↑↓ overlap penalty (see
-`_omega_updn`). Operates on a `SpinModel`. `guiding_centers`, shared by
-both channels, fixes the branches of the center terms, see
-[`guiding_centers`](@ref).
-
-# Fields
-$(FIELDS)
-"""
-struct SpinCoupledVariance{T <: Real, G <: Union{Nothing, Vector{<:Vec3}}} <: Objective
-    """weight of the ↑↓ overlap penalty `Ωupdn` in the total spread"""
-    λ_spin::T
-
-    """fixed guiding centers of both center terms, `nothing` for the principal branch"""
-    guiding_centers::G
-end
-SpinCoupledVariance(λ_spin::Real; guiding_centers = nothing) =
-    SpinCoupledVariance(λ_spin, _check_guiding_centers(guiding_centers))
-guiding_centers(obj::SpinCoupledVariance) = obj.guiding_centers
-
-default_layout(::SpinModel, ::SpinCoupledVariance) = ProductLayout(XYLayout(), XYLayout())
-
-allocate_workspace(model::SpinModel, ::SpinCoupledVariance, layout::ProductLayout; backend = CPU()) =
-    SpinWorkspace(model, layout)
-
-"""
-    CenteredSpinCoupledVariance(r0, λ, λ_spin; guiding_centers = nothing)
-
-`SpinCoupledVariance` plus a shared-center penalty applied on both spin
-channels (see `CenteredVariance`).
-
-# Fields
-$(FIELDS)
-"""
-struct CenteredSpinCoupledVariance{T <: Real, G <: Union{Nothing, Vector{<:Vec3}}} <: Objective
-    """target WF centers shared by both spin channels, length-`n_wann` vector,
-    Cartesian coordinates in Å"""
-    r0::Vector{Vec3{T}}
-
-    """strength of the center penalty, applied on both spin channels"""
-    λ::T
-
-    """weight of the ↑↓ overlap penalty `Ωupdn` in the total spread"""
-    λ_spin::T
-
-    """fixed guiding centers of both center terms, `nothing` for the principal branch"""
-    guiding_centers::G
-end
-CenteredSpinCoupledVariance(r0::Vector{Vec3{T}}, λ::T, λ_spin::T; guiding_centers = nothing) where {T <: Real} =
-    CenteredSpinCoupledVariance(r0, λ, λ_spin, _check_guiding_centers(guiding_centers))
-CenteredSpinCoupledVariance(r0::AbstractVector, λ::Real, λ_spin::Real; guiding_centers = nothing) =
-    (T = float(promote_type(typeof(λ), typeof(λ_spin))); CenteredSpinCoupledVariance(Vector{Vec3{T}}(r0), T(λ), T(λ_spin); guiding_centers))
-guiding_centers(obj::CenteredSpinCoupledVariance) = obj.guiding_centers
-
-default_layout(::SpinModel, ::CenteredSpinCoupledVariance) = ProductLayout(XYLayout(), XYLayout())
-
-allocate_workspace(model::SpinModel, ::CenteredSpinCoupledVariance, layout::ProductLayout; backend = CPU()) =
-    SpinWorkspace(model, layout)
+allocate_workspace(model::SpinModel, obj::CoupledSpins, layout::ProductLayout; backend = CPU()) =
+    SpinWorkspace(model, obj.objective, layout)
 
 # -------------------------------------------------------------------------
 # Problem (commit Q): solver-agnostic run bundle
@@ -460,60 +455,24 @@ end
 
 # --- SpinModel objectives, in canonical coordinates -----------------------
 #
-# `U` is the `(up, dn)` gauge pair and `GU` the matching gradient pair. The
-# ↑↓ coupling gradient is added here, in canonical coordinates; converting the
-# sum once is equivalent to converting each term separately because the
-# layout's gradient encoding is linear — and it is one conversion cheaper.
+# `U` is the `(up, dn)` gauge pair and `GU` the matching gradient pair. Each
+# channel runs the `fg!` of the channel objective; the ↑↓ coupling gradient is
+# added here, in canonical coordinates; converting the sum once is equivalent
+# to converting each term separately because the layout's gradient encoding is
+# linear — and it is one conversion cheaper.
 
-function fg!(F, GU, model::SpinModel, obj::SpinCoupledVariance, U::Tuple, ws::SpinWorkspace)
+function fg!(F, GU, model::SpinModel, obj::CoupledSpins, U::Tuple, ws::SpinWorkspace)
     Uup, Udn = U
-    λ = obj.λ_spin
-    compute_MU_Mt!(ws.up, model.up.kneighbors, model.up.overlaps, Uup)
-    compute_MU_Mt!(ws.dn, model.dn.kneighbors, model.dn.overlaps, Udn)
-
-    if GU !== nothing
-        GUup, GUdn = GU
-        _omega_grad!(GUup, model.up.kneighbors, model.up.overlaps, ws.up)
-        _omega_grad!(GUdn, model.dn.kneighbors, model.dn.overlaps, ws.dn)
-        if λ != 0
-            Cup, Cdn = _omega_updn_grad(ws.overlaps_updn, Uup, Udn)
-            GUup .+= λ .* Cup
-            GUdn .+= λ .* Cdn
-        end
+    Gup, Gdn = GU === nothing ? (nothing, nothing) : GU
+    Ωup = fg!(F, Gup, model.up, obj.objective, Uup, ws.up)
+    Ωdn = fg!(F, Gdn, model.dn, obj.objective, Udn, ws.dn)
+    λ = obj.λ
+    if GU !== nothing && λ != 0
+        Cup, Cdn = _omega_updn_grad(ws.overlaps_updn, Uup, Udn)
+        Gup .+= λ .* Cup
+        Gdn .+= λ .* Cdn
     end
-
     F === nothing && return nothing
-    Ωup = _omega!(model.up.kneighbors, model.up.overlaps, ws.up).Ω
-    Ωdn = _omega!(model.dn.kneighbors, model.dn.overlaps, ws.dn).Ω
-    Ωupdn = λ == 0 ? 0.0 : _omega_updn(ws.overlaps_updn, Uup, Udn)
-    return Ωup + Ωdn + λ * Ωupdn
-end
-
-function fg!(F, GU, model::SpinModel, obj::CenteredSpinCoupledVariance, U::Tuple, ws::SpinWorkspace)
-    Uup, Udn = U
-    λ = obj.λ_spin
-    pen = center_penalty(obj.r0, obj.λ)
-    compute_MU_Mt!(ws.up, model.up.kneighbors, model.up.overlaps, Uup)
-    compute_MU_Mt!(ws.dn, model.dn.kneighbors, model.dn.overlaps, Udn)
-
-    if GU !== nothing
-        GUup, GUdn = GU
-        _omega_grad!(pen, GUup, model.up.kneighbors, model.up.overlaps, ws.up)
-        _omega_grad!(pen, GUdn, model.dn.kneighbors, model.dn.overlaps, ws.dn)
-        if λ != 0
-            Cup, Cdn = _omega_updn_grad(ws.overlaps_updn, Uup, Udn)
-            GUup .+= λ .* Cup
-            GUdn .+= λ .* Cdn
-        end
-    end
-
-    F === nothing && return nothing
-    Ωup = _omega_center(
-        _omega!(model.up.kneighbors, model.up.overlaps, ws.up); r0 = obj.r0, λ = obj.λ
-    ).Ωtotal
-    Ωdn = _omega_center(
-        _omega!(model.dn.kneighbors, model.dn.overlaps, ws.dn); r0 = obj.r0, λ = obj.λ
-    ).Ωtotal
     Ωupdn = λ == 0 ? 0.0 : _omega_updn(ws.overlaps_updn, Uup, Udn)
     return Ωup + Ωdn + λ * Ωupdn
 end
@@ -527,11 +486,11 @@ end
 
 Evaluate the objective `obj` at the gauge `U` (default: the gauge stored in
 `model`) and return its breakdown, a result type that depends on `obj`: a
-[`Spread`](@ref) for [`Variance`](@ref), a `Spread` carrying the center
-penalty for [`CenteredVariance`](@ref), and a [`SpinCoupledSpread`](@ref) for
-[`SpinCoupledVariance`](@ref), whose gauge is the `(U_up, U_dn)` pair. The
-objective carries its own parameters, e.g.
-`evaluate(sm, SpinCoupledVariance(λ), (U_up, U_dn))`.
+[`Spread`](@ref) for [`MarzariVanderbilt`](@ref), a
+[`ConstrainedCentersSpread`](@ref) for [`ConstrainedCenters`](@ref), and a
+[`CoupledSpinsSpread`](@ref) for [`CoupledSpins`](@ref), whose gauge is the
+`(U_up, U_dn)` pair. The objective carries its own parameters, e.g.
+`evaluate(sm, CoupledSpins(MarzariVanderbilt(), λ), (U_up, U_dn))`.
 
 `evaluate` is the report that [`fg!`](@ref) is the kernel of: the same
 functional, in the caller's coordinates, without a gradient or a workspace,
@@ -544,19 +503,18 @@ it gets its progress report for free.
 """
 function evaluate end
 
-evaluate(model::Model, ::Variance, U::AbstractArray{<:Complex, 3}) = spread(model, U)
-evaluate(model::Model, obj::CenteredVariance, U::AbstractArray{<:Complex, 3}) =
-    _omega_center(spread(model, U); obj.r0, obj.λ)
+evaluate(model::Model, ::MarzariVanderbilt, U::AbstractArray{<:Complex, 3}) = spread(model, U)
+evaluate(model, obj::ConstrainedCenters, U) = _constrained_centers_spread(evaluate(model, obj.objective, U), obj)
 
-function evaluate(model::SpinModel{<:Model}, obj::SpinCoupledVariance, (Uup, Udn)::Tuple)
-    up = spread(model.up, Uup)
-    dn = spread(model.dn, Udn)
+function evaluate(model::SpinModel{<:Model}, obj::CoupledSpins, (Uup, Udn)::Tuple)
+    up = evaluate(model.up, obj.objective, Uup)
+    dn = evaluate(model.dn, obj.objective, Udn)
     M = overlap_updn(model, Uup, Udn)
     Ωupdn = _omega_updn(M)
-    λ = obj.λ_spin
-    return SpinCoupledSpread(up, dn, Ωupdn, up.Ω + dn.Ω + λ * Ωupdn, M, λ)
+    λ = obj.λ
+    return CoupledSpinsSpread(up, dn, Ωupdn, _objective_value(up) + _objective_value(dn) + λ * Ωupdn, M, λ)
 end
 
-evaluate(model::Model, obj::Union{Variance, CenteredVariance}) = evaluate(model, obj, model.gauges)
-evaluate(model::SpinModel{<:Model}, obj::SpinCoupledVariance) =
+evaluate(model::Model, obj::Union{MarzariVanderbilt, ConstrainedCenters}) = evaluate(model, obj, model.gauges)
+evaluate(model::SpinModel{<:Model}, obj::CoupledSpins) =
     evaluate(model, obj, (model.up.gauges, model.dn.gauges))

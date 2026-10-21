@@ -25,7 +25,7 @@ WFs to be centered at the bond centers, i.e., bonding and anti-bonding orbitals.
 
 1. construct a [`Model`](@ref), by reading the `win`, `amn`, `mmn`, and `eig` files
 2. localize without WF center penalty — `localize(model)`
-3. localize with WF center penalty — `localize(model, CenteredVariance(r0, λ))`
+3. localize with WF center penalty — `localize(model, ConstrainedCenters(MarzariVanderbilt(), r0, λ))`
 =#
 
 # ## Preparation
@@ -80,11 +80,11 @@ We use `1.0` as the Lagrange multiplier,
 
 #=
 The fused penalty-aware spread + gradient is exposed through the
-[`CenteredVariance`](@ref) objective. Running [`localize`](@ref) on it
+[`ConstrainedCenters`](@ref) objective. Running [`localize`](@ref) on it
 dispatches to the same LBFGS driver used for the plain variance case, only
 with the WF-center penalty folded into every `fg!` sweep.
 =#
-U1 = localize(model, CenteredVariance(r0, λ); show_every = 50);
+U1 = localize(model, ConstrainedCenters(MarzariVanderbilt(), r0, λ); show_every = 50);
 
 #=
 Inspect the final base spread and centers

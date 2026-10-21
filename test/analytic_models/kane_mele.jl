@@ -56,7 +56,7 @@
     @test isapprox(spd.Ω, spr.Ω; atol = 1.0e-8)
 
     # the IBZ-factorized objective equals the full-mesh spread
-    prob = Wannier.Problem(sm, Wannier.Variance(), Wannier.SchurLayout(sm))
+    prob = Wannier.Problem(sm, Wannier.MarzariVanderbilt(), Wannier.SchurLayout(sm))
     x = Wannier.initial_variables(sm, prob.layout)
     Ω = objective_and_gradient!(zero(x), prob, x)
     Ufull = Wannier.reconstruct_gauges(Wannier.finalize_result(sm, prob.layout, x), sc)
@@ -128,7 +128,7 @@ end
     model = Wannier.Model(sm)
     sc = sm.constraint
     @test all(verdict(Wannier.wannier_feasibility(sm)))
-    U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 500, g_tol = 1.0e-8, show_every = 0)
+    U_ibz = Wannier.localize(sm, Wannier.MarzariVanderbilt(), Wannier.SchurLayout(sm); max_iter = 500, g_tol = 1.0e-8, show_every = 0)
     U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
     @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-10
     Ω = Wannier.spread(model.kneighbors, model.overlaps, U_fbz).Ω
@@ -171,7 +171,7 @@ end
         model = Wannier.Model(sm)
         sc = sm.constraint
         @test all(c.feasible for k in Wannier.wannier_feasibility(sm) for c in k)
-        U_fbz = Wannier.reconstruct_gauges(Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 1000, g_tol = 1.0e-8, show_every = 0), sc)
+        U_fbz = Wannier.reconstruct_gauges(Wannier.localize(sm, Wannier.MarzariVanderbilt(), Wannier.SchurLayout(sm); max_iter = 1000, g_tol = 1.0e-8, show_every = 0), sc)
         return Wannier.spread(model.kneighbors, model.overlaps, U_fbz).Ω
     end
 
@@ -193,7 +193,7 @@ end
         model = Wannier.Model(sm)
         sc = sm.constraint
         @test all(c.feasible for k in Wannier.wannier_feasibility(sm) for c in k)
-        U_ibz = Wannier.localize(sm, Wannier.Variance(), Wannier.SchurLayout(sm); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
+        U_ibz = Wannier.localize(sm, Wannier.MarzariVanderbilt(), Wannier.SchurLayout(sm); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
         U_fbz = Wannier.reconstruct_gauges(U_ibz, sc)
         @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-10
         Wannier.spread(model.kneighbors, model.overlaps, U_fbz).Ω

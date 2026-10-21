@@ -49,8 +49,8 @@ end
 Run localization against `model` (or `SpinModel` `sm`). Two independent
 dispatch paths live here:
 
-- `Objective` methods ([`Variance`](@ref), [`CenteredVariance`](@ref),
-  [`SpinCoupledVariance`](@ref), [`CenteredSpinCoupledVariance`](@ref)) minimize a
+- `Objective` methods ([`MarzariVanderbilt`](@ref), and the wrappers
+  [`ConstrainedCenters`](@ref) and [`CoupledSpins`](@ref)) minimize a
   scalar spread functional; the call routes through [`Problem`](@ref) +
   [`solve`](@ref) with [`OptimLBFGS`](@ref). `kwargs` forward to the
   solver. The explicit-layout form picks the packing [`Layout`](@ref)
@@ -60,11 +60,11 @@ dispatch paths live here:
   no scalar functional, no solver. The call routes through
   [`parallel_transport`](@ref) directly.
 
-The objective defaults to [`Variance`](@ref), or to
-[`SpinCoupledVariance`](@ref) with `λ_spin` on a `SpinModel`; the layout and
+The objective defaults to [`MarzariVanderbilt`](@ref), or to
+`CoupledSpins(MarzariVanderbilt(), λ_spin)` on a `SpinModel`; the layout and
 evaluation default to what [`default_layout`](@ref) and
 [`default_evaluation`](@ref) pick for it. A [`SymmetricModel`](@ref) therefore
-gets `Variance` with the symmetry-constrained [`SchurLayout`](@ref) and returns
+gets `MarzariVanderbilt` with the symmetry-constrained [`SchurLayout`](@ref) and returns
 the covariant IBZ gauge `U_ibz` (expand it with [`reconstruct_gauges`](@ref));
 its `evaluation` keyword independently selects
 [`IBZEvaluation`](@ref) or [`FBZEvaluation`](@ref).
@@ -92,7 +92,7 @@ function localize(
 end
 
 localize(sm::SpinModel; λ_spin::Real = 1.0, kwargs...) =
-    localize(sm, SpinCoupledVariance(float(λ_spin)); kwargs...)
+    localize(sm, CoupledSpins(MarzariVanderbilt(), λ_spin); kwargs...)
 
 """
 The solution of `result`, with a warning if the run did not converge: `localize`

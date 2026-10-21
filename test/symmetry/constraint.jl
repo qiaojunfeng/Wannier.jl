@@ -214,7 +214,7 @@ end
     ig_trev(sc) = findfirst(op -> op.time_reversal && op.W == I, symmetry_operations(sc))
     blockmin(O, D) = minimum(minimum(svdvals(O[r, c])) for (r, c) in Wannier._orbital_blocks(D))
     solve_sawf(sm) = reconstruct_gauges(
-        solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)).solution,
+        solve(Problem(sm, MarzariVanderbilt()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)).solution,
         sm.constraint,
     )
     function mlwf(model)

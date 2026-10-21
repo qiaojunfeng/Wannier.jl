@@ -132,7 +132,7 @@ covariance exactly. [`localize`](@ref) warns about a run that stops at
 purpose, [`solve`](@ref) returns the whole [`LocalizationResult`](@ref),
 which records that it did not converge.
 =#
-result5 = solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 5))
+result5 = solve(Problem(sm, MarzariVanderbilt()), OptimLBFGS(; max_iter = 5))
 @printf(
     "spread after %d iterations: %.6f Å² (start %.6f, minimum %.6f), converged = %s\n",
     result5.iterations, result5.objective_value, spread(sm).Ω, spread(sm, U_sawf_ibz).Ω, result5.converged

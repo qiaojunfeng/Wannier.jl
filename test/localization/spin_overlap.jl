@@ -11,7 +11,7 @@
     # if λ=0, equivalent to two independent Wannierizations of up and down
     # λ = 0
     λ = 1.0
-    prob = Wannier.Problem(model, Wannier.SpinCoupledVariance(λ))
+    prob = Wannier.Problem(model, Wannier.CoupledSpins(Wannier.MarzariVanderbilt(), λ))
     f(XY) = objective_and_gradient!(nothing, prob, XY)
     function g!(G, XY)
         objective_and_gradient!(G, prob, XY)
@@ -20,7 +20,7 @@
 end
 
 @testitem "coopt spread" setup = [CooptEnv] begin
-    Ω = Wannier.evaluate(model, Wannier.SpinCoupledVariance(λ))
+    Ω = Wannier.evaluate(model, Wannier.CoupledSpins(Wannier.MarzariVanderbilt(), λ))
     @test isapprox(Ω.up.Ω, 5.962059896476422; atol = 1.0e-10)
     @test isapprox(Ω.dn.Ω, 6.361552430790301; atol = 1.0e-10)
     @test isapprox(Ω.Ωupdn, 0.6214634458453414; atol = 1.0e-10)

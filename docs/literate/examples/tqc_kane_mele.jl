@@ -285,12 +285,12 @@ function theta_only(λ_v, target, N)
     sm = SymmetricModel(KaneMele(; sublattice_potential = λ_v), N; target, group = :p1)
     model = Wannier.Model(sm)
     ## the Kramers-paired spread minimum, and the constrained Q4 minimum from it
-    r_sawf = solve(Problem(sm, Variance()), lbfgs(3000))
+    r_sawf = solve(Problem(sm, MarzariVanderbilt()), lbfgs(3000))
     r_Q4 = solve(Problem(SymmetricModel(sm; gauges = r_sawf.solution), Quartic()), lbfgs(10000))
     ## the unconstrained MLWF from parallel transport, and the free Q4 minimum from it
     Random.seed!(20260916)
     U0 = localize(model, ParallelTransport())
-    r_mlwf = solve(Problem(Wannier.Model(model; gauges = U0), Variance()), lbfgs(3000))
+    r_mlwf = solve(Problem(Wannier.Model(model; gauges = U0), MarzariVanderbilt()), lbfgs(3000))
     U_start = r_mlwf.solution
     transferred = joinpath(dataset"KaneMele_model", "gauges", "km_z2_theta_mlwf_N6_u.mat")
     λ_v == 0.1 && N == 6 && (U_start = read_u_mat(transferred).U)

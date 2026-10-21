@@ -319,12 +319,10 @@ _input_spread(prob::Problem) = _evaluate_or_nothing(prob.model, prob.objective)
 _evaluate_or_nothing(args...) = applicable(evaluate, args...) ? evaluate(args...) : nothing
 
 """The `label => value` columns of one progress line; the first is the objective."""
-function _progress_columns(Ω::Spread, value)
-    has_center_penalty(Ω) &&
-        return ("Ωtotal" => Ω.Ωtotal, "Ωc" => Ω.Ωc, "Ω" => Ω.Ω, "ΩI" => Ω.ΩI, "ΩOD" => Ω.ΩOD, "ΩD" => Ω.ΩD)
-    return ("Ω" => Ω.Ω, "ΩI" => Ω.ΩI, "ΩOD" => Ω.ΩOD, "ΩD" => Ω.ΩD)
-end
-_progress_columns(Ω::SpinCoupledSpread, value) = ("Ωtotal" => Ω.Ωtotal, "Ω↑" => Ω.up.Ω, "Ω↓" => Ω.dn.Ω, "Ω↑↓" => Ω.Ωupdn)
+_progress_columns(Ω::Spread, value) = ("Ω" => Ω.Ω, "ΩI" => Ω.ΩI, "ΩOD" => Ω.ΩOD, "ΩD" => Ω.ΩD)
+_progress_columns(Ω::ConstrainedCentersSpread, value) =
+    ("Ωtotal" => Ω.Ωtotal, "Ωc" => Ω.Ωc, _progress_columns(Ω.spread, value)...)
+_progress_columns(Ω::CoupledSpinsSpread, value) = ("Ωtotal" => Ω.Ωtotal, "Ω↑" => Ω.up.Ω, "Ω↓" => Ω.dn.Ω, "Ω↑↓" => Ω.Ωupdn)
 _progress_columns(::Nothing, value) = ("objective" => value,)
 
 const PROGRESS_WIDTH = 14   # fits a four-digit spread at 8 decimals
@@ -654,7 +652,7 @@ end
 function solve(::Problem, ::ManoptLBFGS)
     return error(
         "ManoptLBFGS is not available for this (Objective, Model, Layout). " *
-            "The current extension covers Variance + ULayout (isolated " *
+            "The current extension covers MarzariVanderbilt + ULayout (isolated " *
             "max_localize); other variants still route through OptimLBFGS. " *
             "If Manopt / Manifolds are not yet loaded, `using Manopt, " *
             "Manifolds` will activate the extension."
@@ -696,7 +694,7 @@ The call reuses `prob.workspace`, so one `Problem` must not be evaluated
 from several tasks at once.
 
 ```julia
-prob = Problem(model, Variance())
+prob = Problem(model, MarzariVanderbilt())
 x = initial_variables(prob)
 G = similar(x)
 Ω = objective_and_gradient!(G, prob, x)

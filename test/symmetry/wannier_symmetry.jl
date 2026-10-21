@@ -113,7 +113,7 @@ end
     model = Wannier.Model(sm)
     ws = sm.constraint.wannier_symmetry
     U = reconstruct_gauges(
-        solve(Problem(sm, Variance()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)).solution,
+        solve(Problem(sm, MarzariVanderbilt()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0)).solution,
         sm.constraint,
     )
     @test symmetry_sectors(ws) == [[1, 2]]
