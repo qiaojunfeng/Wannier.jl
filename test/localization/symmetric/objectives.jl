@@ -203,3 +203,107 @@ end
     Ωc = evaluate(model, ConstrainedCenters(MarzariVanderbilt(), r0, λ), Uc_fbz).Ωtotal
     @test Ωc < Ωt_ref
 end
+
+# Exact data: the two evaluations agree to roundoff and the gradients match
+# finite differences, through proper, improper and antiunitary stars.
+@testitem "Stengel–Spaldin and chord spreads on a SymmetricModel" begin
+    using LinearAlgebra, Random
+    using Wannier.AnalyticModels
+
+    function probes(sm, obj; seed = 2)
+        probs = [Problem(sm, obj, SchurLayout(sm); evaluation) for evaluation in (FBZEvaluation(), IBZEvaluation())]
+        Random.seed!(seed)
+        x = initial_variables(probs[1]) .+ 0.3 .* randn(n_real_variables(probs[1]))
+        d = normalize(randn(length(x)))
+        G = [similar(x) for _ in probs]
+        Ω = [objective_and_gradient!(G[i], probs[i], x) for i in eachindex(probs)]
+        fd = map(probs) do prob
+            f(y) = objective_and_gradient!(nothing, prob, y)
+            ε = 1.0e-5
+            (f(x .+ ε .* d) - f(x .- ε .* d)) / (2ε)
+        end
+        directional = maximum(abs(fd[i] - dot(G[i], d)) / abs(fd[i]) for i in eachindex(probs))
+        return (; value = abs(Ω[1] - Ω[2]) / abs(Ω[1]), gradient = norm(G[1] - G[2]) / norm(G[1]), directional)
+    end
+    for sm in (
+            SymmetricModel(QiHughesZhang(), 4),
+            SymmetricModel(QiHughesZhang(; mass = -4.0), 4; group = Symbol("Pm-3m")),
+        )
+        U_ibz = Wannier._initial_U_ibz(sm)
+        Uf = reconstruct_gauges(U_ibz, sm.constraint)
+        for obj in (StengelSpaldin(), Chord())
+            @test default_layout(sm, obj) isa SchurLayout
+            @test Wannier.default_evaluation(sm, obj, SchurLayout(sm)) == IBZEvaluation()
+            p = probes(sm, obj)
+            @test p.value < 1.0e-12
+            @test p.gradient < 1.0e-12
+            @test p.directional < 1.0e-6
+            # evaluated on the IBZ as on the full mesh
+            Ω, Ωf = evaluate(sm, obj, U_ibz), evaluate(Wannier.Model(sm), obj, Uf)
+            @test Ω.Ω ≈ Ωf.Ω
+            @test Ω.z ≈ Ωf.z
+            @test Ω.r ≈ Ωf.r atol = 1.0e-12
+            @test evaluate(sm, obj).Ω == Ω.Ω
+        end
+        result = solve(Problem(sm, Chord()), OptimLBFGS(; max_iter = 200, g_tol = 1.0e-8))
+        @test result.converged
+        @test result.objective_value < evaluate(sm, Chord()).Ω
+    end
+end
+
+# Si2_hse with the little-group matrices cleaned: the full-mesh overlaps
+# reconstructed from the `.immn` data are covariant only to about 1e-6
+# (loosely converged empty bands), which bounds the agreement of the two
+# evaluations, of the spreads on an orbit and of the centers. The 8 s and p
+# functions on the two Si sites form two orbits, so the chord centers are
+# solved twice and mapped six times.
+@testitem "chord centers on a SymmetricModel are equivariant" setup = [Si2HSE] begin
+    using LinearAlgebra, Random, WannierIO
+    using Wannier.Datasets
+    kneighbors, sc = Si2HSE.kneighbors, Si2HSE.sc_cleaned
+    mmn_i = read_mmn(dataset"Si2_hse/Si2.immn")
+    Ai = read_amn(dataset"Si2_hse/Si2.iamn").A
+    Ei = read_eig(dataset"Si2_hse/Si2.ieig")
+    win = read_win(dataset"Si2_hse/Si2.win")
+    Ef = Wannier.reconstruct_eigenvalues(Ei, sc)
+    frozen = first(Wannier.disentanglement_states(Ef; dis_froz_max = get(win, "dis_froz_max", -Inf)))
+    model = Wannier.Model(
+        Crystal(win["unit_cell_cart"], win["atoms_frac"]), kneighbors,
+        Wannier.reconstruct_overlaps(mmn_i.M, sc),
+        Wannier.reconstruct_gauges(Wannier.project_covariant(Ai, sc), sc), Ef, frozen,
+    )
+    sm = SymmetricModel(model, sc)
+    symmetry = sc.wannier_symmetry
+
+    images = Wannier._center_images(symmetry)
+    @test count(i -> last(i) == 0, images) == 2
+    for (n, (m, ig)) in enumerate(images)
+        ig == 0 && continue
+        D = symmetry.orbital_reps[ig].D
+        @test abs(D[n, m]) ≈ 1 && count(x -> abs(x) > 1.0e-6, D[:, m]) == 1
+    end
+
+    # mapped centers: equivariant, and those the solver finds for every WF
+    U_ibz = Wannier._initial_U_ibz(sm)
+    Ω = evaluate(sm, Chord(), U_ibz)
+    Ωf = evaluate(model, Chord(), reconstruct_gauges(U_ibz, sc))
+    @test Ω.Ω ≈ Ωf.Ω rtol = 1.0e-12
+    @test maximum(norm, Ω.r .- Ωf.r) < 1.0e-6
+    @test maximum(Wannier.center_covariance_residual(Ω.r, symmetry, real_lattice(model))) < 1.0e-6
+    @test all(>(0), Ω.center_margin)
+    # equal spreads on each orbit
+    @test all(n -> isapprox(Ω.ω[n], Ω.ω[first(images[n])]; rtol = 1.0e-5), eachindex(images))
+
+    for obj in (StengelSpaldin(), Chord())
+        probs = [Problem(sm, obj, SchurLayout(sm); evaluation) for evaluation in (FBZEvaluation(), IBZEvaluation())]
+        Random.seed!(3)
+        x = initial_variables(probs[1]) .+ 0.1 .* randn(n_real_variables(probs[1]))
+        G = [similar(x) for _ in probs]
+        values = [objective_and_gradient!(G[i], probs[i], x) for i in eachindex(probs)]
+        @test isapprox(values[1], values[2]; rtol = 1.0e-8)
+        @test norm(G[1] - G[2]) < 2.0e-5 * norm(G[1])
+        # a few factorized iterations lower the spread and keep the gauge covariant
+        result = solve(probs[2], OptimLBFGS(; max_iter = 5))
+        @test result.objective_value < evaluate(sm, obj).Ω
+    end
+end

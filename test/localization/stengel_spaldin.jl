@@ -137,7 +137,7 @@ end
     r = [Wannier.Vec3(5.0, -4.0, 3.0), Wannier.Vec3(0.3, 0.2, -0.1)]
     @test maximum(abs(dot(b, r[1])) for b in bvecs) > π
     z = [0.9 * cis(-dot(b, rn)) for rn in r, b in bvecs]
-    @test Wannier._zone_average_centers(kn, z) ≈ r
+    @test Wannier._zone_average_centers(kn.kstencil, z) ≈ r
     # relabeling WF 1 by a lattice vector puts it beyond half a period of the
     # first-order phases, which then wrap independently per b: the
     # consistent branches still give its center, moved by L·R modulo the
@@ -175,7 +175,7 @@ end
     B = reduce(hcat, ks.bvectors[bs.reps])
     @test size(bs.loops) == (length(bs.reps), length(bs.reps) - 3)
     @test maximum(abs, B * bs.loops) < 1.0e-10 && rank(bs.loops) == length(bs.reps) - 3
-    rc = Wannier._zone_average_centers(kn, z)
+    rc = Wannier._zone_average_centers(kn.kstencil, z)
     for (a, b) in zip(rc, r)
         x = supercell \ (a - b)
         @test maximum(abs, x .- round.(x)) < 1.0e-8

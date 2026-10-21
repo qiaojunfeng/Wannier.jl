@@ -206,6 +206,11 @@ struct IBZFactorizedWorkspace{T} <: Workspace
     """fixed guiding centers for Im-log branches (zeros = principal branch)"""
     guiding_centers::Vector{Vec3{T}}
 
+    """centers of the chord spread ([`Chord`](@ref)) carried from one
+    evaluation to the next, Cartesian (Å), length `n_wann`; `r` holds the
+    Marzari–Vanderbilt centers of every sweep"""
+    chord_centers::Vector{Vec3{T}}
+
     """`n_wann × n_wann` scratch"""
     tmp1::Matrix{Complex{T}}
 
@@ -236,7 +241,7 @@ function IBZFactorizedWorkspace(
         zeros(CT, nw, nw, nki), Y_ibz, frozen_ibz, xy,
         zeros(CT, nb, nw, nbv, nki), zeros(CT, nb, nw, nbv, nki),
         zeros(CT, nw, nw, nbv, nki), zeros(CT, nw, nw, nbv, nki),
-        zeros(CT, nw, nbv, nkf), zeros(Vec3{T}, nw), zeros(Vec3{T}, nw),
+        zeros(CT, nw, nbv, nkf), zeros(Vec3{T}, nw), zeros(Vec3{T}, nw), zeros(Vec3{T}, nw),
         zeros(CT, nw, nw), zeros(CT, nw, nw),
     )
 end
@@ -580,6 +585,103 @@ function _fg_factorized_quartic!(
         )
     end
     return Q4, ρ, c
+end
+
+# -----------------------------------------------------------------------------
+# Functionals of the zone-averaged diagonals: the Stengel–Spaldin and chord
+# spreads (stengel_spaldin.jl, chord.jl). They read z_nb = ⟨t_n^{(kf,bf)}⟩_kf
+# alone, which sweep 1 already reconstructs, and their Wirtinger seed K_nb is
+# the same at every kpoint.
+# -----------------------------------------------------------------------------
+
+"""
+The zone averages `z[n, ib]` of the reconstructed full-mesh diagonals
+`ws.tdiag` of the last sweep, the `z` of `_zone_average_overlaps` for the
+full-mesh gauge.
+"""
+function _zone_average_diagonals(ws::IBZFactorizedWorkspace)
+    nkf = size(ws.tdiag, 3)
+    return dropdims(sum(ws.tdiag; dims = 3); dims = 3) ./ nkf
+end
+
+"""
+Canonical gradient `dΩ/dU*(ki)` at the IBZ kpoints of a functional of the
+diagonal overlaps whose Wirtinger derivative
+`K[n, ibf] = ∂Ω/∂conj(t_n^{(kf,bf)})` is the same at every kpoint, from the
+`MU` products of the last sweep. The assembly is bra-only, as for the spread:
+the ket end of the link `(kf, bf)` is the bra end of its reverse
+`(kf+bf, −bf)`, whose diagonal is `conj(t)`, and it carries the same seed
+because `K[n, −b] = conj(K[n, b])` (true of the Stengel–Spaldin and chord
+seeds), so every link contributes `4 conj(K)`.
+"""
+function _factorized_diagonal_grad!(
+        G_ibz, K::AbstractMatrix, sc::SymmetryConstraint{T}, ws::IBZFactorizedWorkspace{T},
+    ) where {T}
+    nw, nki, nkf, nbv = n_wannier(sc), n_kpoints(sc), n_kpoints_fbz(sc), n_bvectors(sc)
+    (; fbz2ibz) = sc.kpoint_stars
+    (; ibi_of, phase) = sc.neighbor_stars
+    trev_f = sc.kpoint_stars.trev
+    (; Lmat) = sc.kpoint_star_reps
+    (; Rmat) = sc.neighbor_star_reps
+    fill!(ws.K, 0)
+    Tn = zeros(Complex{T}, nw)
+    for ikf in 1:nkf
+        iki = fbz2ibz[ikf][1]
+        trev = trev_f[ikf]
+        for ibf in 1:nbv
+            ph = _kconj(phase[ibf, ikf], trev)
+            for n in 1:nw
+                Tn[n] = ph * _kconj(4 * conj(K[n, ibf]), trev)
+            end
+            _add_seed!(view(ws.K, :, :, ibi_of[ibf, ikf], iki), Rmat[ibf, ikf], Lmat[ikf], Tn)
+        end
+    end
+    fill!(G_ibz, 0)
+    for iki in 1:nki, ibi in 1:nbv
+        mul!(
+            view(G_ibz, :, :, iki), view(ws.MU, :, :, ibi, iki),
+            view(ws.K, :, :, ibi, iki), true, true,
+        )
+    end
+    return G_ibz
+end
+
+"""
+IBZ-factorized Stengel–Spaldin spread: value and (unprojected) canonical
+gradient `dΩ/dU*(ki)` of the covariant gauge in `ws.U_ibz`. Returns `(Ω, z)`,
+`Ω = nothing` when `F` is.
+"""
+function _fg_factorized_stengel_spaldin!(
+        F, G_ibz, M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint{T},
+        ws::IBZFactorizedWorkspace{T},
+    ) where {T}
+    _factorized_diagonals!(G_ibz !== nothing, M_ibz, sc, ws)
+    ks = sc.neighbor_stars.kstencil
+    z = _zone_average_diagonals(ws)
+    G_ibz === nothing || _factorized_diagonal_grad!(G_ibz, _stengel_spaldin_seed(ks, z, n_kpoints_fbz(sc)), sc, ws)
+    F === nothing && return nothing, z
+    wb = ks.bweights
+    return 2 * sum(wb[ib] * (1 - abs(z[n, ib])) for n in axes(z, 1), ib in axes(z, 2)), z
+end
+
+"""
+IBZ-factorized chord spread: value and (unprojected) canonical gradient
+`dΩ/dU*(ki)` of the covariant gauge in `ws.U_ibz`, with the centers solved
+from `start` (default: those of [`_chord_start`](@ref)) by
+`solve_centers(z, start)`. Returns `(Ω, z, r)`, `Ω = nothing` when `F` is.
+"""
+function _fg_factorized_chord!(
+        F, G_ibz, obj::Chord, M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint{T},
+        ws::IBZFactorizedWorkspace{T}, start::Union{Nothing, AbstractVector{<:Vec3}} = nothing;
+        solve_centers::Function,
+    ) where {T}
+    _factorized_diagonals!(G_ibz !== nothing, M_ibz, sc, ws)
+    ks = sc.neighbor_stars.kstencil
+    z = _zone_average_diagonals(ws)
+    r = solve_centers(z, something(start, _chord_start(obj, ks, z)))
+    G_ibz === nothing || _factorized_diagonal_grad!(G_ibz, _chord_seed(ks, r, n_kpoints_fbz(sc)), sc, ws)
+    F === nothing && return nothing, z, r
+    return sum(_omega_chord_wf(ks, z, r)), z, r
 end
 
 """

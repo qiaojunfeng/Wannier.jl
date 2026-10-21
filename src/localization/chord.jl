@@ -86,7 +86,10 @@ start. Within one minimization ([`Problem`](@ref)) every evaluation starts
 from the centers of the previous one, the first from those of the starting
 gauge, so that the centers follow the gauge continuously; [`evaluate`](@ref)
 has no such history and starts from the Stengel–Spaldin centers. Runs on
-`Model` with every gauge layout; the stencil may have negative weights.
+`Model` with every gauge layout and on `SymmetricModel` with both
+evaluations, where the centers are solved for one Wannier function of each
+orbit of the symmetry and mapped to the others; the stencil may have negative
+weights.
 """
 struct Chord{G <: Union{Nothing, Vector{<:Vec3}}} <: Objective
     centers::Symbol
@@ -104,7 +107,7 @@ end
 guiding_centers(obj::Chord) = obj.guiding_centers
 
 """
-    _chord_centers(kneighbors, z, start; centers = :newton, atol = 1e-10, max_iter)
+    _chord_centers(kstencil, z, start; centers = :newton, atol = 1e-10, max_iter)
 
 The centers ``\\bar{\\mathbf{r}}_n`` of the chord spread, the solutions of
 ``F_n = 0`` next to `start`, by Newton's method or the fixed-point iteration
@@ -121,11 +124,11 @@ curvature (about 50 steps from some random gauges), hence the Newton default
 of 500.
 """
 function _chord_centers(
-        kneighbors::KpointNeighbors{T}, z::AbstractMatrix, start::AbstractVector{<:Vec3};
+        kstencil::KSpaceStencil{T}, z::AbstractMatrix, start::AbstractVector{<:Vec3};
         centers::Symbol = :newton, atol::Real = 1.0e-10,
         max_iter::Integer = centers == :newton ? 500 : 10_000,
     ) where {T}
-    bvecs, wb = kneighbors.kstencil.bvectors, kneighbors.kstencil.bweights
+    bvecs, wb = kstencil.bvectors, kstencil.bweights
     # φ = Ω_c,n / 2 up to a constant; F = ∇φ, J = ∇²φ
     φ(n, x) = -sum(wb[ib] * real(cis(bvecs[ib] ⋅ x) * z[n, ib]) for ib in eachindex(bvecs))
     smax = π / maximum(norm, bvecs)
@@ -181,7 +184,7 @@ function _chord_centers(
 end
 
 """
-    _chord_start(obj, kneighbors, z) -> Vector{Vec3}
+    _chord_start(obj, kstencil, z) -> Vector{Vec3}
 
 The start of the center iteration: `obj.guiding_centers` when given, else the
 Stengel–Spaldin centers on consistent branches ([`_consistent_phases`](@ref)),
@@ -189,11 +192,11 @@ the minimizer of the linearized one-center fit, so that Newton starts in the
 basin of the global minimum of ``\\Omega_c`` over the centers whenever the
 fit residuals are small (a localized Wannier function).
 """
-_chord_start(obj::Chord, kneighbors::KpointNeighbors, z::AbstractMatrix) =
-    obj.guiding_centers === nothing ? _zone_average_centers(kneighbors, z) : obj.guiding_centers
+_chord_start(obj::Chord, kstencil::KSpaceStencil, z::AbstractMatrix) =
+    obj.guiding_centers === nothing ? _zone_average_centers(kstencil, z) : obj.guiding_centers
 
 """
-    _center_margin(kneighbors, z, r) -> Vector
+    _center_margin(kstencil, z, r) -> Vector
 
 The center margin of each WF, Å²: a lower bound on ``\\Omega_{c,n}`` at any
 center of another branch class (see [`_consistent_phases`](@ref)) minus
@@ -215,8 +218,7 @@ exact for ``z_{-\\mathbf{b}} = \\bar z_{\\mathbf{b}}``. Classes not separated
 by any loop (``D > 1``) are not covered: the margin is then `-Inf`. `NaN`
 for stencils without three independent pairs.
 """
-function _center_margin(kneighbors::KpointNeighbors{T}, z::AbstractMatrix, r::AbstractVector{<:Vec3}) where {T}
-    ks = kneighbors.kstencil
+function _center_margin(ks::KSpaceStencil{T}, z::AbstractMatrix, r::AbstractVector{<:Vec3}) where {T}
     bvecs, wb = ks.bvectors, ks.bweights
     nw = size(z, 1)
     bs = _branch_structure(ks)
@@ -225,7 +227,7 @@ function _center_margin(kneighbors::KpointNeighbors{T}, z::AbstractMatrix, r::Ab
     (; reps, partner, loops) = bs
     links = [[j; findall(==(j), partner)] for j in reps]
     neg = findall(<(0), wb)
-    ωc = _omega_chord_wf(kneighbors, z, r)
+    ωc = _omega_chord_wf(ks, z, r)
     return map(1:nw) do n
         ωss = 2 * sum(wb[ib] * (1 - abs(z[n, ib])) for ib in eachindex(bvecs))
         gain = sum((4 * abs(wb[ib]) * abs(z[n, ib]) for ib in neg); init = zero(T))
@@ -244,8 +246,8 @@ function _center_margin(kneighbors::KpointNeighbors{T}, z::AbstractMatrix, r::Ab
 end
 
 """The chord spread of each WF at the centers `r`."""
-function _omega_chord_wf(kneighbors::KpointNeighbors, z::AbstractMatrix, r::AbstractVector{<:Vec3})
-    bvecs, wb = kneighbors.kstencil.bvectors, kneighbors.kstencil.bweights
+function _omega_chord_wf(kstencil::KSpaceStencil, z::AbstractMatrix, r::AbstractVector{<:Vec3})
+    bvecs, wb = kstencil.bvectors, kstencil.bweights
     return [
         2 * sum(wb[ib] * (1 - real(cis(bvecs[ib] ⋅ r[n]) * z[n, ib])) for ib in eachindex(bvecs))
             for n in axes(z, 1)
@@ -253,43 +255,62 @@ function _omega_chord_wf(kneighbors::KpointNeighbors, z::AbstractMatrix, r::Abst
 end
 
 """
+The Wirtinger seed ``K_{n\\mathbf{b}} = -(w_{\\mathbf{b}}/N_k)
+e^{-i\\mathbf{b}\\cdot\\bar{\\mathbf{r}}_n}`` of the chord spread at the
+centers `r`, the same at every kpoint (see the header of this file).
+"""
+function _chord_seed(kstencil::KSpaceStencil, r::AbstractVector{<:Vec3}, nk::Integer)
+    bvecs, wb = kstencil.bvectors, kstencil.bweights
+    return [-(wb[ib] / nk) * cis(-(bvecs[ib] ⋅ r[n])) for n in eachindex(r), ib in eachindex(bvecs)]
+end
+
+"""
 Value and canonical gradient of the chord spread at the gauge `U` whose
 ``MU`` and ``\\tilde M`` products are in `MU` and `Mt`. Returns `(Ω, z, r)`,
 the spread, the zone-averaged overlaps and the centers, and writes the real
 gradient ``2\\,∂Ω/∂\\bar U`` into `GU` unless it is `nothing`. See the header
-of this file for the formulas.
+of this file for the formulas. `solve_centers(z, start)` returns the centers
+from the zone averages, [`_chord_centers`](@ref) by default; a symmetric model
+maps them over the orbits of the Wannier functions instead.
 """
 function _omega_chord_fg!(
         GU, obj::Chord, kneighbors::KpointNeighbors{T}, M, U, Mt, MU,
-        start::Union{Nothing, AbstractVector{<:Vec3}} = nothing,
+        start::Union{Nothing, AbstractVector{<:Vec3}} = nothing;
+        solve_centers::Function = (z, start) -> _chord_centers(kneighbors.kstencil, z, start; obj.centers),
     ) where {T <: Real}
+    ks = kneighbors.kstencil
     z = _zone_average_overlaps(Mt)
-    start = something(start, _chord_start(obj, kneighbors, z))
-    r = _chord_centers(kneighbors, z, start; obj.centers)
-    Ω = sum(_omega_chord_wf(kneighbors, z, r))
+    r = solve_centers(z, something(start, _chord_start(obj, ks, z)))
+    Ω = sum(_omega_chord_wf(ks, z, r))
     GU === nothing && return Ω, z, r
 
-    bvecs, wb = kneighbors.kstencil.bvectors, kneighbors.kstencil.bweights
-    nk = size(U, 3)
-    K = [-(wb[ib] / nk) * cis(-(bvecs[ib] ⋅ r[n])) for n in axes(z, 1), ib in axes(z, 2)]
     fill!(GU, 0)
-    _diagonal_overlap_grad!(GU, kneighbors, M, U, MU, K)
+    _diagonal_overlap_grad!(GU, kneighbors, M, U, MU, _chord_seed(ks, r, size(U, 3)))
     return Ω, z, r
 end
 
-function evaluate(model::Model, obj::Chord, U::AbstractArray{<:Complex, 3})
-    kneighbors = model.kneighbors
-    ws = FullMeshWorkspace(model)
-    compute_MU_Mt!(ws, kneighbors, model.overlaps, U)
-    Ω, z, r = _omega_chord_fg!(nothing, obj, kneighbors, model.overlaps, U, ws.Mt, ws.MU)
-    margin = _center_margin(kneighbors, z, r)
+"""
+The [`ChordSpread`](@ref) of the zone averages `z` at the centers `r`, with
+their center margin; warns about the centers it does not certify.
+"""
+function _chord_spread(kstencil::KSpaceStencil, z::AbstractMatrix, r::AbstractVector{<:Vec3})
+    ω = _omega_chord_wf(kstencil, z, r)
+    margin = _center_margin(kstencil, z, r)
     uncertified = findall(m -> !(m > 0), margin)
     isempty(uncertified) || all(isnan, margin) || @warn(
         "chord centers of WF $(uncertified) are not certified as the global minimum over the centers \
         (center margin $(round.(margin[uncertified]; sigdigits = 3)) Å²): an ambiguous or delocalized \
         Wannier function, or negative stencil weights too large for the bound"
     )
-    return ChordSpread(Ω, _omega_chord_wf(kneighbors, z, r), r, z, margin)
+    return ChordSpread(sum(ω), ω, Vector(r), Matrix(z), margin)
+end
+
+function evaluate(model::Model, obj::Chord, U::AbstractArray{<:Complex, 3})
+    kneighbors = model.kneighbors
+    ws = FullMeshWorkspace(model)
+    compute_MU_Mt!(ws, kneighbors, model.overlaps, U)
+    _, z, r = _omega_chord_fg!(nothing, obj, kneighbors, model.overlaps, U, ws.Mt, ws.MU)
+    return _chord_spread(kneighbors.kstencil, z, r)
 end
 evaluate(model::Model, obj::Chord) = evaluate(model, obj, model.gauges)
 

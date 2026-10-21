@@ -26,8 +26,8 @@
     Wannier.compute_MU_Mt!(ws.MU, ws.Mt, kn, M, U)
     z = Wannier._zone_average_overlaps(ws.Mt)
     start = [zero(Wannier.Vec3{Float64})]
-    r_newton = Wannier._chord_centers(kn, z, start)
-    r_fixed = Wannier._chord_centers(kn, z, start; centers = :fixed_point)
+    r_newton = Wannier._chord_centers(kn.kstencil, z, start)
+    r_fixed = Wannier._chord_centers(kn.kstencil, z, start; centers = :fixed_point)
     circular = Wannier.Vec3([-angle(z[1, 2j]) / h for j in 1:3]...)
     @test r_newton[1] ≈ τ atol = 1.0e-10
     @test r_fixed[1] ≈ r_newton[1] atol = 1.0e-9
@@ -35,13 +35,13 @@
     # a start a quarter period off on every axis has J = 0: the capped step
     # keeps r near the start and converges to the center up to a period N
     quarter = [τ .+ (N / 4) .* Wannier.Vec3(1, 1, 1)]
-    r_quarter = Wannier._chord_centers(kn, z, quarter)[1]
+    r_quarter = Wannier._chord_centers(kn.kstencil, z, quarter)[1]
     @test all(abs.(mod.(r_quarter .- τ .+ N / 2, N) .- N / 2) .< 1.0e-9)
     @test norm(r_quarter - quarter[1]) < N
     # half a period off along x is a saddle (a maximum along x, F = 0 exactly):
     # the solver leaves it along the negative curvature to the center
     saddle = [τ .+ Wannier.Vec3(N / 2, 0, 0)]
-    r_saddle = Wannier._chord_centers(kn, z, saddle)[1]
+    r_saddle = Wannier._chord_centers(kn.kstencil, z, saddle)[1]
     @test all(abs.(mod.(r_saddle .- τ .+ N / 2, N) .- N / 2) .< 1.0e-9)
     Ωc, _, _ = Wannier._omega_chord_fg!(nothing, Chord(), kn, M, U, ws.Mt, ws.MU)
     Ωss, _ = Wannier._omega_stengel_spaldin_fg!(nothing, kn, M, U, ws.Mt, ws.MU)
@@ -194,24 +194,24 @@ end
     Random.seed!(2)
     ωmin = minimum(1:200) do _
         r = try
-            Wannier._chord_centers(kn, z, [Wannier.Vec3(supercell * rand(3))])
+            Wannier._chord_centers(kn.kstencil, z, [Wannier.Vec3(supercell * rand(3))])
         catch
             return Inf
         end
-        Wannier._omega_chord_wf(kn, z, r)[1]
+        Wannier._omega_chord_wf(kn.kstencil, z, r)[1]
     end
     wrong = Float64[]
     for _ in 1:100
         r = try
-            Wannier._chord_centers(kn, z, [Wannier.Vec3(supercell * rand(3))])
+            Wannier._chord_centers(kn.kstencil, z, [Wannier.Vec3(supercell * rand(3))])
         catch
             continue
         end
-        margin = Wannier._center_margin(kn, z, r)[1]
-        Wannier._omega_chord_wf(kn, z, r)[1] > ωmin + 1.0e-8 && push!(wrong, margin)
+        margin = Wannier._center_margin(kn.kstencil, z, r)[1]
+        Wannier._omega_chord_wf(kn.kstencil, z, r)[1] > ωmin + 1.0e-8 && push!(wrong, margin)
     end
     @test !isempty(wrong) && all(<=(0), wrong)
     # the global minimum over r̄ is certified
-    rg = Wannier._chord_centers(kn, z, Wannier._zone_average_centers(kn, z))
-    @test Wannier._omega_chord_wf(kn, z, rg)[1] ≈ ωmin && Wannier._center_margin(kn, z, rg)[1] > 0
+    rg = Wannier._chord_centers(kn.kstencil, z, Wannier._zone_average_centers(kn.kstencil, z))
+    @test Wannier._omega_chord_wf(kn.kstencil, z, rg)[1] ≈ ωmin && Wannier._center_margin(kn.kstencil, z, rg)[1] > 0
 end

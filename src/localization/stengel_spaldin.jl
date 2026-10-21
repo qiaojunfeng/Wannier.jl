@@ -65,8 +65,8 @@ The Stengel–Spaldin spread ([`StengelSpaldinSpread`](@ref)) as an
 their modulus, so the spread is size consistent and has no branch of a
 logarithm to choose. It agrees with the Marzari–Vanderbilt spread
 ([`MarzariVanderbilt`](@ref)) in the limit of a fine mesh. Runs on `Model` with every
-gauge layout. The stencil may have negative weights (higher-order stencils of
-[`kspace_stencil`](@ref)).
+gauge layout and on `SymmetricModel` with both evaluations. The stencil may
+have negative weights (higher-order stencils of [`kspace_stencil`](@ref)).
 """
 struct StengelSpaldin <: Objective end
 
@@ -139,16 +139,25 @@ function _omega_stengel_spaldin_fg!(
     Ω = 2 * sum(wb[ib] * (1 - abs(z[n, ib])) for n in axes(z, 1), ib in axes(z, 2))
     GU === nothing && return Ω, z
 
-    nk = size(U, 3)
+    fill!(GU, 0)
+    _diagonal_overlap_grad!(GU, kneighbors, M, U, MU, _stengel_spaldin_seed(kneighbors.kstencil, z, size(U, 3)))
+    return Ω, z
+end
+
+"""
+The Wirtinger seed ``K_{n\\mathbf{b}} = -(w_{\\mathbf{b}}/N_k)
+z_{n\\mathbf{b}}/|z_{n\\mathbf{b}}|`` of the Stengel–Spaldin spread, the same
+at every kpoint (see the header of this file).
+"""
+function _stengel_spaldin_seed(kstencil::KSpaceStencil, z::AbstractMatrix, nk::Integer)
+    wb = kstencil.bweights
     K = similar(z)
     for ib in axes(z, 2), n in axes(z, 1)
         a = abs(z[n, ib])
         iszero(a) && throw(_vanishing_zone_average_error(n, ib))
         K[n, ib] = -(wb[ib] / nk) * z[n, ib] / a
     end
-    fill!(GU, 0)
-    _diagonal_overlap_grad!(GU, kneighbors, M, U, MU, K)
-    return Ω, z
+    return K
 end
 
 """
@@ -305,8 +314,7 @@ The centers ``\\mathbf{r}_n = -\\sum_{\\mathbf{b}} w_{\\mathbf{b}} \\mathbf{b}\\
 ([`_consistent_phases`](@ref)), folded into the cell of the supercell of the
 mesh nearest the origin (the center is fixed only modulo the supercell).
 """
-function _zone_average_centers(kneighbors::KpointNeighbors{T}, z::AbstractMatrix) where {T}
-    ks = kneighbors.kstencil
+function _zone_average_centers(ks::KSpaceStencil{T}, z::AbstractMatrix) where {T}
     bvecs, wb = ks.bvectors, ks.bweights
     θ = _consistent_phases(ks, z)
     supercell = 2π * inv(Matrix(ks.recip_lattice))' * Diagonal(ks.kgrid)
@@ -321,7 +329,7 @@ function evaluate(model::Model, ::StengelSpaldin, U::AbstractArray{<:Complex, 3}
     Ω, z = _omega_stengel_spaldin_fg!(nothing, kneighbors, model.overlaps, U, ws.Mt, ws.MU)
     wb = kneighbors.kstencil.bweights
     ω = [2 * sum(wb[ib] * (1 - abs(z[n, ib])) for ib in axes(z, 2)) for n in axes(z, 1)]
-    return StengelSpaldinSpread(Ω, ω, _zone_average_centers(kneighbors, z), z)
+    return StengelSpaldinSpread(Ω, ω, _zone_average_centers(kneighbors.kstencil, z), z)
 end
 evaluate(model::Model, obj::StengelSpaldin) = evaluate(model, obj, model.gauges)
 
