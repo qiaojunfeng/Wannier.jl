@@ -206,6 +206,27 @@ function _chord_centers(
 end
 
 """
+    _group_chord_centers(kstencil, z, start, groups; centers = :newton) -> Vector{Vec3}
+
+The chord centers of the Wannier functions when those of each of `groups`
+share one center, the minimizer of the chord spread of their summed zone
+averages ``\\sum_{n \\in a} z_{n\\mathbf{b}}``, solved from the start of
+the first member. Returns the center of every Wannier function.
+"""
+function _group_chord_centers(
+        kstencil::KSpaceStencil{T}, z::AbstractMatrix, start::AbstractVector{<:Vec3},
+        groups::AbstractVector; centers::Symbol = :newton,
+    ) where {T}
+    zg = reduce(vcat, (sum(z[g, :]; dims = 1) for g in groups))
+    c = _chord_centers(kstencil, zg, [start[first(g)] for g in groups]; centers)
+    r = Vector{Vec3{T}}(undef, size(z, 1))
+    for (a, g) in enumerate(groups)
+        r[g] .= Ref(c[a])
+    end
+    return r
+end
+
+"""
     _chord_start(obj, kstencil, z) -> Vector{Vec3}
 
 The start of the center iteration: `obj.guiding_centers` when given, else the

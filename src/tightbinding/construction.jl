@@ -208,6 +208,7 @@ function TightBindingModel(
         )
         _validate_operator_input(name, operator, n_bands, n_kpts)
     end
+    operator_inputs = map(operator -> _resolve_operator(operator, model, symmetry), operator_inputs)
     operator_descriptions = map(_operator_description, operator_inputs)
 
     centers = if isnothing(symmetry)

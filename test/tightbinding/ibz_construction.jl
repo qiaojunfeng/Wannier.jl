@@ -143,3 +143,29 @@ end
     @test maximum(norm, from_gauge.centers - from_gauge_ref.centers) < 1.0e-6
     @test from_gauge.operators.hamiltonian.coefficients ≈ from_gauge_ref.operators.hamiltonian.coefficients
 end
+
+# Ge4Ru4: the Ru e_g pairs are mixed by their threefold site symmetry; the
+# references of the translation-invariant connection are their common chord
+# centers, which the diagonal returns as the mean over each pair.
+@testitem "IBZ construction: translation-invariant connection with multiplets" begin
+    using LinearAlgebra, WannierIO
+    using Wannier.Datasets
+    sm = read_w90_ibz(dataset"Ge4Ru4/Ge4Ru4")
+    U_ibz = WannierIO.read_u_mat(joinpath(dataset"Ge4Ru4/gauges", "sawf_schur_converged_u_ibz.mat")).U
+    operators = (; berry_connection = BerryConnection(; translation_invariant = true))
+    # the Marzari-Vanderbilt centers of the members of a multiplet differ, so
+    # they define no Wannier symmetry (`centers = :gauge` throws): the
+    # prescribed ones select the R-space replicas
+    tb = TightBindingModel(sm, U_ibz; operators, centers = :target)
+    tb_fbz = TightBindingModel(sm, U_ibz; operators, centers = :target, construction = FBZConstruction())
+    @test tb.Rspace.vectors == tb_fbz.Rspace.vectors
+    A, A_fbz = tb.operators.berry_connection.coefficients, tb_fbz.operators.berry_connection.coefficients
+    @test norm(A - A_fbz) < 1.0e-7 * norm(A_fbz)
+
+    chord = evaluate(sm, Chord(), U_ibz)
+    iR0 = findfirst(iszero, tb.Rspace.vectors)
+    diagonal(n) = real(A[n, n, :, iR0])
+    for g in Wannier._multiplets(sm.constraint.wannier_symmetry)
+        @test norm(sum(diagonal, g) / length(g) - chord.r[first(g)]) < 1.0e-6
+    end
+end

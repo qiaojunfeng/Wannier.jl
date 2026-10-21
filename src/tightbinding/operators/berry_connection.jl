@@ -31,15 +31,22 @@ e^{-i \\mathbf{k}\\cdot\\mathbf{R}}
 ```
 
 so that a rigid shift of every Wannier function by ``\\mathbf{t}`` changes it
-by exactly ``\\mathbf{t}\\, \\delta_{ij} \\delta_{\\mathbf{R}\\mathbf{0}}``:
-postw90's `transl_inv_full` (Lihm et al.). ``\\mathbf{r}_i`` are the
-Wannier centers of [`center`](@ref), the phase
+by exactly ``\\mathbf{t}\\, \\delta_{ij} \\delta_{\\mathbf{R}\\mathbf{0}}``.
+``\\mathbf{r}_i`` are the centers of the chord spread ([`Chord`](@ref)) of
+the gauge, at which the diagonal of the formula returns the center itself:
+the ``\\mathbf{R} = \\mathbf{0}`` diagonal is the center, with no
+logarithm and nothing set by hand. With a symmetry (a `SymmetricModel`, or the
+`symmetry` of `TightBindingModel(::Model)`), the members of a multiplet share
+their center, so the connection is covariant; the diagonal then gives the
+common center as the mean over the multiplet. The phase
 ``e^{-i \\mathbf{b}\\cdot\\mathbf{R}/2}`` is applied on the R-vectors of the
-`Rspace_scheme` (``\\mathbf{R} + \\mathbf{T}`` for [`MinimumDistance`](@ref)),
-and the ``\\mathbf{R} = \\mathbf{0}`` diagonal is set to the centers. The
+`Rspace_scheme` (``\\mathbf{R} + \\mathbf{T}`` for [`MinimumDistance`](@ref)).
+This is postw90's `transl_inv_full` (Lihm et al.) with the chord centers in
+place of the Marzari–Vanderbilt ones, which it pins to the diagonal. The
 overlaps enter without ``-I`` and without the logarithm of the diagonal,
 which no multiplicative phase could make invariant, and without the Hermitian
-symmetrization, so `imlog_diag` and `force_hermiticity` must be `false`.
+symmetrization, Hermiticity holding by construction, so `imlog_diag` and
+`force_hermiticity` must be `false`.
 Both constructions of a `SymmetricModel` support it and give the same
 coefficients; the [`IBZConstruction`](@ref) reconstructs the overlaps of every
 link from those of the irreducible ones.
@@ -55,8 +62,8 @@ struct BerryConnection
     """symmetrize the connection to its Hermitian part, `(A + A') / 2`"""
     force_hermiticity::Bool
 
-    """measure the position from the midpoint of the two Wannier functions,
-    postw90's `transl_inv_full`"""
+    """measure the position from the midpoint of the chord centers of the two
+    Wannier functions"""
     translation_invariant::Bool
 end
 
@@ -177,8 +184,60 @@ function _dense_berry_connection(connection::AbstractVector)
     return values
 end
 
+"""
+The translation-invariant connection with its references resolved: the chord
+centers ``\\bar{\\mathbf{r}}_n`` of the gauge (Cartesian, Å, one per Wannier
+function), the members of a multiplet sharing theirs. `TightBindingModel`
+builds it from `BerryConnection(; translation_invariant = true)`
+([`_resolve_operator`](@ref)).
+"""
+struct _MidpointConnection{T <: Real}
+    centers::Vector{Vec3{T}}
+end
+
+_operator_description(::_MidpointConnection) = (; law = _BerryConnectionLaw(), hermitian = true)
+
+"""
+    _resolve_operator(operator, model, symmetry)
+
+The recipe `TightBindingModel(model; symmetry)` transforms: `operator` itself,
+or for the translation-invariant [`BerryConnection`](@ref) a
+[`_MidpointConnection`](@ref) carrying the chord centers of `model.gauges`,
+with one center per multiplet of `symmetry` (a `WannierSymmetry`, or
+`nothing` for one per Wannier function).
+"""
+_resolve_operator(operator, model::Model, symmetry) = operator
+
+function _resolve_operator(connection::BerryConnection, model::Model, symmetry)
+    connection.translation_invariant || return connection
+    ks = model.kneighbors.kstencil
+    z = _zone_average_diagonal_overlaps(model)
+    groups = isnothing(symmetry) ? [[n] for n in axes(z, 1)] : _multiplets(symmetry)
+    return _MidpointConnection(_group_chord_centers(ks, z, _zone_average_centers(ks, z), groups))
+end
+
+"""The zone averages `z[n, ib]` of the diagonal overlaps of `model.gauges`."""
+function _zone_average_diagonal_overlaps(model::Model)
+    kpb_k, M, U = model.kneighbors.kpb_k, model.overlaps, model.gauges
+    z = zeros(eltype(U), n_wannier(model), n_bvectors(model))
+    MU = similar(U, size(U, 1), size(U, 2))
+    for ik in axes(U, 3), ib in axes(z, 2)
+        mul!(MU, view(M, :, :, ib, ik), view(U, :, :, kpb_k[ib, ik]))
+        for n in axes(z, 1)
+            z[n, ib] += dot(view(U, :, n, ik), view(MU, :, n))
+        end
+    end
+    return z ./= size(U, 3)
+end
+
+_transform_operator_input(connection::_MidpointConnection, model::Model) =
+    _midpoint_berry_connection_kspace(model, connection.centers)
+
+_finalize_wannier_coefficients(
+    connection::_MidpointConnection, coefficients::AbstractArray, vectors::AbstractVector, model::Model,
+) = _midpoint_phase_sum(coefficients, vectors, model.kneighbors.kstencil.bvectors, real_lattice(model), connection.centers)
+
 function _transform_operator_input(connection::BerryConnection, model::Model)
-    connection.translation_invariant && return _midpoint_berry_connection_kspace(model)
     values = _berry_connection_kspace(
         model,
         model.gauges;
@@ -189,19 +248,19 @@ function _transform_operator_input(connection::BerryConnection, model::Model)
 end
 
 """
-    _midpoint_berry_connection_kspace(model) -> Array (n_wann, n_wann, 3, n_bvectors, n_kpoints)
+    _midpoint_berry_connection_kspace(model, r) -> Array (n_wann, n_wann, 3, n_bvectors, n_kpoints)
 
-The b-resolved k-space input of the translation-invariant connection,
+The b-resolved k-space input of the translation-invariant connection with the
+Cartesian references `r`,
 ``i w_{\\mathbf{b}} \\mathbf{b}\\, \\tilde M_{ij}^{(\\mathbf{k},\\mathbf{b})}
 e^{i \\mathbf{b}\\cdot(\\mathbf{r}_i + \\mathbf{r}_j)/2}``, see
 [`BerryConnection`](@ref). The b-vectors stay a separate axis, because the
 phase ``e^{-i \\mathbf{b}\\cdot\\mathbf{R}/2}`` of each is applied after the
 Fourier transform ([`_finalize_wannier_coefficients`](@ref)).
 """
-function _midpoint_berry_connection_kspace(model::Model)
+function _midpoint_berry_connection_kspace(model::Model, r::AbstractVector{<:Vec3})
     kneighbors, M, U = model.kneighbors, model.overlaps, model.gauges
     bvecs, wb = kneighbors.kstencil.bvectors, kneighbors.kstencil.bweights
-    r = center(model)
     n_wann, n_kpts, n_bvecs = n_wannier(model), n_kpoints(model), n_bvectors(model)
     values = zeros(eltype(U), n_wann, n_wann, 3, n_bvecs, n_kpts)
     for ik in 1:n_kpts, ib in 1:n_bvecs
@@ -226,15 +285,6 @@ function _midpoint_link_term!(X::AbstractArray{<:Complex, 3}, Mt::AbstractMatrix
     return X
 end
 
-function _finalize_wannier_coefficients(
-        connection::BerryConnection, coefficients::AbstractArray, vectors::AbstractVector, model::Model
-    )
-    connection.translation_invariant || return coefficients
-    return _midpoint_phase_sum(
-        coefficients, vectors, model.kneighbors.kstencil.bvectors, real_lattice(model), center(model)
-    )
-end
-
 """
     _midpoint_phase_sum(coefficients, vectors, bvecs, lattice, centers)
 
@@ -242,8 +292,8 @@ The translation-invariant connection on the selected R-vectors `vectors`
 (integer fractional coordinates) from its b-resolved coefficients
 `n_wann × n_wann × 3 × n_bvectors × length(vectors)`: their sum over the
 b-vectors, each with the phase ``e^{-i \\mathbf{b}\\cdot\\mathbf{R}/2}`` of
-the selected R-vector, and the ``\\mathbf{R} = \\mathbf{0}`` diagonal set to
-the Cartesian `centers`.
+the selected R-vector, plus the references, the Cartesian `centers`, on the
+``\\mathbf{R} = \\mathbf{0}`` diagonal.
 """
 function _midpoint_phase_sum(
         coefficients::AbstractArray, vectors::AbstractVector, bvecs::AbstractVector{<:Vec3},
@@ -256,9 +306,9 @@ function _midpoint_phase_sum(
         A[:, :, :, iR] .+= view(coefficients, :, :, :, ib, iR) .* phase
     end
     iR0 = findfirst(iszero, vectors)
-    isnothing(iR0) && error("the R-space domain has no R = 0 to pin the Wannier centers to")
+    isnothing(iR0) && error("the R-space domain has no R = 0 for the references")
     for (i, ri) in enumerate(centers), α in 1:3
-        A[i, i, α, iR0] = ri[α]
+        A[i, i, α, iR0] += ri[α]
     end
     return A
 end

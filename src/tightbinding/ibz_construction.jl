@@ -433,15 +433,17 @@ function _ibz_operator_values(name::Symbol, connection::BerryConnection, sm, U_i
         # phase e^{-ib·R/2} belongs to the selected R-vector, not to its class
         # of the kgrid, so the transform stays b-resolved and skips the group
         # average and the orbit expansion, as in `TightBindingModel(::Model)`
+        # references: the chord centers of the gauge, equivariant, one per
+        # multiplet, from the reconstructed diagonals of the IBZ sweep
         sc = sm.constraint
+        ks = sc.neighbor_stars.kstencil
+        z = _zone_average_diagonals(ws)
+        r = _symmetric_chord_centers(Chord(), sc)(z, _chord_start(Chord(), ks, z))
         coefficients = function (selection)
-            values = _ibz_midpoint_berry_connection_kspace(ws.Mt, ws.r, sc)
+            values = _ibz_midpoint_berry_connection_kspace(ws.Mt, r, sc)
             phase = _quotient_fourier_phase(sc.kpoint_stars.kpoints_fbz, _quotient_vectors(selection), eltype(values))
             selected = _apply_Rspace_selection(selection, _quotient_fourier_coefficients(values, phase))
-            return _midpoint_phase_sum(
-                selected, _representative_vectors(selection), sc.neighbor_stars.kstencil.bvectors,
-                real_lattice(sm), ws.r,
-            )
+            return _midpoint_phase_sum(selected, _representative_vectors(selection), ks.bvectors, real_lattice(sm), r)
         end
         return (; coefficients, law = PolarVector(time_reversal = Even()), n_comps = 3)
     end
