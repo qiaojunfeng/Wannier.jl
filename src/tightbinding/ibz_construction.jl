@@ -309,7 +309,9 @@ end
 Fill `values` with a full-mesh Bloch operator rotated by the gauge
 U(kf) = 𝒦_f[U(ki) 𝓛], at the kpoints `ikfs`.
 """
-function _fill_bloch_operator!(values, operator::BlochOperator, U_ibz, sc::SymmetryConstraint, ikfs)
+function _fill_bloch_operator!(
+        values, operator::BlochOperator, U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint, ikfs,
+    )
     (; fbz2ibz, trev) = sc.kpoint_stars
     (; Lmat) = sc.kpoint_star_reps
     O = operator.values
@@ -334,7 +336,9 @@ _unsupported_ibz_operator(name::Symbol, operator) = throw(
     ),
 )
 
-_ibz_operator_values(name::Symbol, operator, sm, U_ibz, ws) = _unsupported_ibz_operator(name, operator)
+_ibz_operator_values(
+    name::Symbol, operator, sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3}, ws::IBZFactorizedWorkspace,
+) = _unsupported_ibz_operator(name, operator)
 
 """
 Check that a full-mesh Bloch operator is given in the band gauge of the
@@ -346,7 +350,7 @@ folded in for an antiunitary `g_0`, as `_component_reps` builds it). Matrices fr
 separate nscf calculation) carry that run's phases and degenerate-subspace
 rotations and fail this at the first star member.
 """
-function _check_reconstructed_gauge(name::Symbol, operator::BlochOperator, sm; rtol::Real = 1.0e-6)
+function _check_reconstructed_gauge(name::Symbol, operator::BlochOperator, sm::SymmetricModel; rtol::Real = 1.0e-6)
     sc = sm.constraint
     (; fbz2ibz, ibz2fbz, trev) = sc.kpoint_stars
     symmetry = sc.wannier_symmetry
@@ -382,14 +386,21 @@ function _check_reconstructed_gauge(name::Symbol, operator::BlochOperator, sm; r
     return nothing
 end
 
-function _ibz_operator_values(name::Symbol, operator::BlochOperator, sm, U_ibz, ws)
+function _ibz_operator_values(
+        name::Symbol, operator::BlochOperator,
+        sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3}, ws::IBZFactorizedWorkspace,
+    )
     _supports_homogeneous_operator_symmetrization(operator.law) || _unsupported_ibz_operator(name, operator)
     _check_reconstructed_gauge(name, operator, sm)
     fill_values! = (values, ikfs) -> _fill_bloch_operator!(values, operator, U_ibz, sm.constraint, ikfs)
     return (; fill_values!, law = operator.law, n_comps = n_components(operator.law), center_shift = false)
 end
 
-function _ibz_operator_values(::Symbol, ::HamiltonianPosition, sm, U_ibz, ws, Ht, centers)
+function _ibz_operator_values(
+        ::Symbol, ::HamiltonianPosition,
+        sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3}, ws::IBZFactorizedWorkspace,
+        Ht::AbstractArray{<:Complex, 3}, centers::AbstractVector{<:Vec3},
+    )
     HMt = similar(ws.Mt)
     for iki in axes(U_ibz, 3), ibi in axes(HMt, 3)
         U = view(U_ibz, :, :, iki)
@@ -398,7 +409,10 @@ function _ibz_operator_values(::Symbol, ::HamiltonianPosition, sm, U_ibz, ws, Ht
     fill_values! = (values, ikfs) -> _fill_hamiltonian_position!(values, HMt, Ht, centers, sm.constraint, ikfs)
     return (; fill_values!, law = PolarVector(time_reversal = Even()), n_comps = 3, center_shift = false, restore_hamiltonian = true)
 end
-_ibz_operator_values(name::Symbol, operator, sm, U_ibz, ws, Ht, centers) = _ibz_operator_values(name, operator, sm, U_ibz, ws)
+_ibz_operator_values(
+    name::Symbol, operator, sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3}, ws::IBZFactorizedWorkspace,
+    Ht::AbstractArray{<:Complex, 3}, centers::AbstractVector{<:Vec3},
+) = _ibz_operator_values(name, operator, sm, U_ibz, ws)
 
 """
 The b-resolved k-space input of the translation-invariant connection on the
@@ -439,7 +453,10 @@ function _gauge_chord_centers(sm::SymmetricModel, ws::IBZFactorizedWorkspace)
     return _symmetric_chord_centers(Chord(), sc)(z, _chord_start(Chord(), sc.neighbor_stars.kstencil, z))
 end
 
-function _ibz_operator_values(name::Symbol, connection::BerryConnection, sm, U_ibz, ws)
+function _ibz_operator_values(
+        name::Symbol, connection::BerryConnection,
+        sm::SymmetricModel, U_ibz::AbstractArray{<:Complex, 3}, ws::IBZFactorizedWorkspace,
+    )
     if connection.translation_invariant
         # a lattice Fourier transform over the links at their midpoints: the
         # phase e^{-ib·R/2} belongs to the selected R-vector, not to its class
