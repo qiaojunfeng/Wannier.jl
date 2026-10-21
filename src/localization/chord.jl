@@ -72,7 +72,7 @@ function Base.show(io::IO, ::MIME"text/plain", Ω::ChordSpread)
 end
 
 """
-    Chord(; centers = :newton, guiding_centers = nothing)
+    Chord(; centers = :newton, multiplets = :common, guiding_centers = nothing)
 
 The chord spread ([`ChordSpread`](@ref)) as an [`Objective`](@ref): the
 Stengel–Spaldin zone averages ``z_{n\\mathbf{b}}`` measured against one
@@ -90,18 +90,40 @@ has no such history and starts from the Stengel–Spaldin centers. Runs on
 evaluations, where the centers are solved for one Wannier function of each
 orbit of the symmetry and mapped to the others; the stencil may have negative
 weights.
+
+`multiplets` matters on a `SymmetricModel` only: the members of a multiplet,
+Wannier functions that some symmetry operation mixes (a two-dimensional site
+irrep, e.g. ``e_g`` on a threefold site), are not images of one another, so
+their individual centers are not symmetry objects. With `:common` (default)
+they share one center, the minimizer of their summed chord spread, which the
+operations map into each other; the spread is then invariant under every
+operation and the midpoint references of the position matrix built from the
+centers are covariant. It is the per-orbital spread plus the spread of the
+members' own centers about the common one. `:separate` keeps one center per
+Wannier function, as on a `Model`.
+
+# Fields
+$(FIELDS)
 """
 struct Chord{G <: Union{Nothing, Vector{<:Vec3}}} <: Objective
+    """center solver, `:newton` or `:fixed_point`"""
     centers::Symbol
+
+    """centers of multiplets on a `SymmetricModel`, `:common` (one per
+    multiplet) or `:separate` (one per Wannier function)"""
+    multiplets::Symbol
+
     """starting centers of the center solver, `nothing` for the
     Stengel–Spaldin centers of the gauge, see [`guiding_centers`](@ref)"""
     guiding_centers::G
 
-    function Chord(; centers::Symbol = :newton, guiding_centers = nothing)
+    function Chord(; centers::Symbol = :newton, multiplets::Symbol = :common, guiding_centers = nothing)
         centers in (:newton, :fixed_point) ||
             throw(ArgumentError("centers must be :newton or :fixed_point, got :$centers"))
+        multiplets in (:common, :separate) ||
+            throw(ArgumentError("multiplets must be :common or :separate, got :$multiplets"))
         guides = _check_guiding_centers(guiding_centers)
-        return new{typeof(guides)}(centers, guides)
+        return new{typeof(guides)}(centers, multiplets, guides)
     end
 end
 guiding_centers(obj::Chord) = obj.guiding_centers
@@ -291,11 +313,19 @@ end
 
 """
 The [`ChordSpread`](@ref) of the zone averages `z` at the centers `r`, with
-their center margin; warns about the centers it does not certify.
+their center margin; warns about the centers it does not certify. The
+Wannier functions of each of `groups` share one center, and their margin is
+that of their summed zone averages.
 """
-function _chord_spread(kstencil::KSpaceStencil, z::AbstractMatrix, r::AbstractVector{<:Vec3})
+function _chord_spread(
+        kstencil::KSpaceStencil, z::AbstractMatrix, r::AbstractVector{<:Vec3},
+        groups::AbstractVector = [[n] for n in axes(z, 1)],
+    )
     ω = _omega_chord_wf(kstencil, z, r)
-    margin = _center_margin(kstencil, z, r)
+    margin = similar(ω)
+    for g in groups
+        margin[g] .= only(_center_margin(kstencil, sum(z[g, :]; dims = 1), r[g[1:1]]))
+    end
     uncertified = findall(m -> !(m > 0), margin)
     isempty(uncertified) || all(isnan, margin) || @warn(
         "chord centers of WF $(uncertified) are not certified as the global minimum over the centers \

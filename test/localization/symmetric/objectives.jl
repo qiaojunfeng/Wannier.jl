@@ -275,7 +275,7 @@ end
     sm = SymmetricModel(model, sc)
     symmetry = sc.wannier_symmetry
 
-    images = Wannier._center_images(symmetry)
+    images = Wannier._center_images(symmetry, Wannier._center_groups(Chord(), symmetry))
     @test count(i -> last(i) == 0, images) == 2
     for (n, (m, ig)) in enumerate(images)
         ig == 0 && continue
@@ -306,4 +306,62 @@ end
         result = solve(probs[2], OptimLBFGS(; max_iter = 5))
         @test result.objective_value < evaluate(sm, obj).Ω
     end
+end
+
+# Ge4Ru4 (P2₁3): the Ru e_g pairs on the threefold sites are mixed by the
+# site symmetry, so their individual centers are not symmetry objects; with
+# `multiplets = :common` each pair shares the center of its summed spread,
+# mapped between the four sites like any other center.
+@testitem "chord spread with common multiplet centers" begin
+    using LinearAlgebra, Random, WannierIO
+    using Wannier.Datasets
+    sm = read_w90_ibz(dataset"Ge4Ru4/Ge4Ru4")
+    sc = sm.constraint
+    symmetry = sc.wannier_symmetry
+    ks = sc.neighbor_stars.kstencil
+    U_ibz = WannierIO.read_u_mat(joinpath(dataset"Ge4Ru4/gauges", "sawf_schur_converged_u_ibz.mat")).U
+
+    groups = Wannier._multiplets(symmetry)
+    multiplets = filter(g -> length(g) > 1, groups)
+    @test multiplets == [[18, 21], [24, 27], [30, 33], [36, 39]]
+    @test length(groups) == 36
+    @test Wannier._center_groups(Chord(; multiplets = :separate), symmetry) == [[n] for n in 1:40]
+    # five orbits: Ge s, Ge p, Ru s, Ru t2g, Ru e_g
+    @test count(i -> last(i) == 0, Wannier._center_images(symmetry, groups)) == 5
+    @test_throws ArgumentError Chord(; multiplets = :shared)
+
+    common = evaluate(sm, Chord(), U_ibz)
+    separate = evaluate(sm, Chord(; multiplets = :separate), U_ibz)
+    # the members share the minimizer of their summed spread, which costs the
+    # spread of their own centers about it
+    for g in multiplets
+        @test common.r[g[1]] == common.r[g[2]]
+        c = Wannier._chord_centers(ks, sum(common.z[g, :]; dims = 1), [common.r[g[1]]])[1]
+        @test norm(common.r[g[1]] - c) < 1.0e-8
+        @test norm(separate.r[g[1]] - separate.r[g[2]]) > 1.0e-2
+    end
+    @test common.Ω > separate.Ω
+    @test common.Ω - separate.Ω ≈ sum(sum(n -> norm(separate.r[n] - common.r[n])^2, g) for g in multiplets) rtol = 0.1
+    # equivariant under every operation, not only those that map the orbits
+    lattice = real_lattice(sm)
+    residual = maximum(Iterators.product(eachindex(groups), eachindex(symmetry.symops))) do (a, ig)
+        op, D = symmetry.symops[ig], symmetry.orbital_reps[ig].D
+        rows = sort(unique(reduce(vcat, (findall(x -> abs(x) > 1.0e-6, D[:, m]) for m in groups[a]))))
+        image = lattice * (op.W * (lattice \ common.r[groups[a][1]]) + op.v - symmetry.translations[ig][groups[a][1]])
+        norm(image - common.r[first(rows)])
+    end
+    @test residual < 1.0e-8
+
+    # both evaluations, against each other and finite differences
+    probs = [Problem(sm, Chord(), SchurLayout(sm); evaluation) for evaluation in (FBZEvaluation(), IBZEvaluation())]
+    Random.seed!(3)
+    x = initial_variables(probs[1]) .+ 0.05 .* randn(n_real_variables(probs[1]))
+    d = normalize(randn(length(x)))
+    G = [similar(x) for _ in probs]
+    Ω = [objective_and_gradient!(G[i], probs[i], x) for i in eachindex(probs)]
+    @test Ω[1] ≈ Ω[2] rtol = 1.0e-12
+    @test norm(G[1] - G[2]) < 1.0e-7 * norm(G[1])
+    f(y) = objective_and_gradient!(nothing, probs[2], y)
+    fd = (f(x .+ 1.0e-5 .* d) - f(x .- 1.0e-5 .* d)) / 2.0e-5
+    @test abs(fd - dot(G[2], d)) < 1.0e-6 * abs(fd)
 end

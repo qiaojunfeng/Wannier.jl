@@ -266,29 +266,66 @@ end
 evaluate(sm::SymmetricModel, obj::StengelSpaldin) = evaluate(sm, obj, _initial_U_ibz(sm))
 
 """
-    _center_images(symmetry::WannierSymmetry; atol = 1e-6) -> Vector{Tuple{Int, Int}}
+    _multiplets(symmetry::WannierSymmetry; atol = 1e-6) -> Vector{Vector{Int}}
 
-The orbits of the Wannier functions under the operations that map one of
-them to one other: `(m, ig)` for Wannier function `n` when column `m` of
-`D(ĝ_ig)` has the single unit entry in row `n`, so that
-``\\hat g w_m = e^{iφ} w_n(\\mathbf{r} - \\mathbf{t})`` with
-``\\mathbf{t}`` = `symmetry.translations[ig][m]`, and `(n, 0)` for the
-representative of each orbit. Each orbit is reached in one step from its
-representative, the group being closed. The members of a multiplet, which
-some operation mixes, are their own representatives unless a monomial column
-reaches them.
+The multiplets of the Wannier functions: the sets that the operations mix,
+the connected rows of the columns of every ``D(\\hat g)``. The rows of one
+column belong to one site, so a multiplet sits on one site (a site irrep of
+dimension above one, e.g. ``e_g`` on a threefold site); a Wannier function
+that every operation maps to one other is a multiplet of one.
 """
-function _center_images(symmetry::WannierSymmetry; atol::Real = 1.0e-6)
-    images = fill((0, 0), n_wannier(symmetry))
-    for m in eachindex(images)
-        first(images[m]) == 0 || continue
-        images[m] = (m, 0)
+function _multiplets(symmetry::WannierSymmetry; atol::Real = 1.0e-6)
+    parent = collect(1:n_wannier(symmetry))
+    root(i) = parent[i] == i ? i : (parent[i] = root(parent[i]))
+    for rep in symmetry.orbital_reps, m in axes(rep.D, 2)
+        rows = findall(x -> abs(x) > atol, view(rep.D, :, m))
+        for n in rows[2:end]
+            parent[root(n)] = root(first(rows))
+        end
+    end
+    groups = Dict{Int, Vector{Int}}()
+    foreach(n -> push!(get!(groups, root(n), Int[]), n), eachindex(parent))
+    return sort!(collect(values(groups)); by = first)
+end
+
+"""
+The groups of Wannier functions that share one chord center: the
+[`_multiplets`](@ref) for `multiplets = :common`, every Wannier function on
+its own for `:separate`.
+"""
+_center_groups(obj::Chord, symmetry::WannierSymmetry) =
+    obj.multiplets == :common ? _multiplets(symmetry) : [[n] for n in 1:n_wannier(symmetry)]
+
+"""
+    _center_images(symmetry::WannierSymmetry, groups; atol = 1e-6) -> Vector{Tuple{Int, Int}}
+
+The orbits of `groups`, Wannier functions that share one center, under the
+operations that map the functions of one group onto those of one other:
+`(a, ig)` for group `a′` when the columns of group `a` of ``D(\\hat g_{ig})``
+have their entries in the rows of `a′` exactly, so that ``\\hat g`` maps the
+total density of `a` to that of `a′` moved by ``\\mathbf{t}`` =
+`symmetry.translations[ig][m]` (`m` in `a`), and `(a′, 0)` for the
+representative of each orbit. Each orbit is reached in one step from its
+representative, the group being closed. A Wannier function of a multiplet
+taken on its own is its own representative unless some operation maps
+another single function to it.
+"""
+function _center_images(symmetry::WannierSymmetry, groups::AbstractVector; atol::Real = 1.0e-6)
+    group_of = zeros(Int, n_wannier(symmetry))
+    for (a, g) in enumerate(groups), n in g
+        group_of[n] = a
+    end
+    images = fill((0, 0), length(groups))
+    for a in eachindex(groups)
+        first(images[a]) == 0 || continue
+        images[a] = (a, 0)
         for (ig, rep) in enumerate(symmetry.orbital_reps)
-            column = view(rep.D, :, m)
-            rows = findall(x -> abs(x) > atol, column)
-            length(rows) == 1 && abs(abs(column[only(rows)]) - 1) <= atol || continue
-            n = only(rows)
-            first(images[n]) == 0 && (images[n] = (m, ig))
+            rows = sort!(unique!(reduce(vcat, (findall(x -> abs(x) > atol, view(rep.D, :, m)) for m in groups[a]))))
+            a′ = group_of[first(rows)]
+            rows == sort(groups[a′]) || continue
+            t = symmetry.translations[ig][first(groups[a])]
+            all(m -> symmetry.translations[ig][m] == t, groups[a]) || continue
+            first(images[a′]) == 0 && (images[a′] = (a, ig))
         end
     end
     return images
@@ -297,30 +334,41 @@ end
 """
     _symmetric_chord_centers(obj::Chord, kstencil, z, start, symmetry) -> Vector{Vec3}
 
-The chord centers of a covariant gauge, equivariant by construction: solved by
-[`_chord_centers`](@ref) for the representative of each orbit of
-[`_center_images`](@ref) only, and mapped to the other members as
-``\\bar{\\mathbf{r}}_n = \\hat g \\bar{\\mathbf{r}}_m - \\mathbf{t}``. In a
-covariant gauge the density of ``w_n`` is that of ``w_m`` moved by
-``\\hat g`` and ``-\\mathbf{t}``, and so is the chord spread as a function of
-the center, since the stencil is closed under the point group with equal
-weights on each orbit; the image of the selected minimum is the minimum the
-solver would select from the image of the start.
+The chord centers of a covariant gauge, one per group of
+[`_center_groups`](@ref), equivariant by construction: the center of a group
+minimizes the chord spread of its summed zone averages ``\\sum_{n \\in a}
+z_{n\\mathbf{b}}`` (the Wannier function itself for a group of one); it is
+solved by [`_chord_centers`](@ref) for the representative of each orbit of
+[`_center_images`](@ref) only, from the start of its first member, and mapped
+to the other groups as ``\\bar{\\mathbf{r}}_{a′} = \\hat g
+\\bar{\\mathbf{r}}_a - \\mathbf{t}``. In a covariant gauge the total
+density of `a′` is that of `a` moved by ``\\hat g`` and
+``-\\mathbf{t}``, and so is its chord spread as a function of the center,
+since the stencil is closed under the point group with equal weights on each
+orbit; the image of the selected minimum is the minimum the solver would
+select from the image of the start. Returns the center of every Wannier
+function, that of its group.
 """
 function _symmetric_chord_centers(
         obj::Chord, kstencil::KSpaceStencil{T}, z::AbstractMatrix, start::AbstractVector{<:Vec3},
         symmetry::WannierSymmetry,
     ) where {T}
-    images = _center_images(symmetry)
-    reps = [n for n in eachindex(images) if last(images[n]) == 0]
-    r = Vector{Vec3{T}}(start)
-    r[reps] = _chord_centers(kstencil, z[reps, :], r[reps]; obj.centers)
+    groups = _center_groups(obj, symmetry)
+    images = _center_images(symmetry, groups)
+    reps = [a for a in eachindex(groups) if last(images[a]) == 0]
+    zg = reduce(vcat, (sum(z[g, :]; dims = 1) for g in groups))
+    c = [Vec3{T}(start[first(g)]) for g in groups]
+    c[reps] = _chord_centers(kstencil, zg[reps, :], c[reps]; obj.centers)
     lattice = 2π * inv(Matrix(kstencil.recip_lattice))'
-    for (n, (m, ig)) in enumerate(images)
+    for (a′, (a, ig)) in enumerate(images)
         ig == 0 && continue
         op = symmetry.symops[ig]
-        f = lattice \ r[m]
-        r[n] = Vec3{T}(lattice * (op.W * f + op.v - symmetry.translations[ig][m]))
+        f = lattice \ c[a]
+        c[a′] = Vec3{T}(lattice * (op.W * f + op.v - symmetry.translations[ig][first(groups[a])]))
+    end
+    r = Vector{Vec3{T}}(undef, size(z, 1))
+    for (a, g) in enumerate(groups)
+        r[g] .= Ref(c[a])
     end
     return r
 end
@@ -382,14 +430,16 @@ end
 
 The [`ChordSpread`](@ref) of the covariant IBZ gauge `U_ibz` (default: the
 starting gauge) on the full mesh, evaluated on the IBZ. The centers are
-solved for one Wannier function of each orbit and mapped to the others by
-the symmetry operations, so they are equivariant.
+solved for one Wannier function, or one multiplet with `multiplets = :common`,
+of each orbit and mapped to the others by the symmetry operations, so they
+are equivariant; the members of a multiplet then share their center and its
+margin.
 """
 function evaluate(sm::SymmetricModel, obj::Chord, U_ibz::AbstractArray{<:Complex, 3})
     ws = IBZFactorizedWorkspace(sm.frozen_states, sm.constraint, sm.included_states)
     copyto!(ws.U_ibz, U_ibz)
     sc = sm.constraint
     _, z, r = _fg_factorized_chord!(nothing, nothing, obj, sm.overlaps, sc, ws; solve_centers = _symmetric_chord_centers(obj, sc))
-    return _chord_spread(sc.neighbor_stars.kstencil, z, r)
+    return _chord_spread(sc.neighbor_stars.kstencil, z, r, _center_groups(obj, sc.wannier_symmetry))
 end
 evaluate(sm::SymmetricModel, obj::Chord) = evaluate(sm, obj, _initial_U_ibz(sm))
