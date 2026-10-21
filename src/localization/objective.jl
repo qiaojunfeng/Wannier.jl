@@ -195,7 +195,9 @@ the Wannier centers ``\\mathbf{r}_n`` of `objective` toward the target centers
 ``\\mathbf{t}_n`` = `targets[n]` (Cartesian, Å), as wannier90's
 `slwf_constrain`. The gradient needs the derivative of the centers with
 respect to the gauge, which each objective supplies; supported:
-[`MarzariVanderbilt`](@ref), whose centers are those of [`spread`](@ref).
+[`MarzariVanderbilt`](@ref), whose centers are those of [`spread`](@ref), and
+[`Frechet`](@ref), whose centers are defined by the stationarity of the spread
+and differentiated implicitly.
 [`evaluate`](@ref) returns a [`ConstrainedCentersSpread`](@ref). The
 branches of the center term are fixed by the `guiding_centers` of
 `objective`, a separate choice from `targets`, which only enter the penalty.
@@ -232,10 +234,13 @@ end
 default_layout(model, obj::ConstrainedCenters) = default_layout(model, obj.objective)
 default_evaluation(model, obj::ConstrainedCenters, layout::Layout) = default_evaluation(model, obj.objective, layout)
 
+# the value of the center penalty at the centers `r`
+_center_penalty_value(r, targets, λ) = λ * sum(n -> sum(abs2, r[n] - targets[n]), eachindex(targets))
+
 _unsupported_center_penalty(obj::ConstrainedCenters) = throw(
     ArgumentError(
         "ConstrainedCenters needs the derivative of the centers of $(nameof(typeof(obj.objective))), \
-        which is not implemented; supported: MarzariVanderbilt"
+        which is not implemented; supported: MarzariVanderbilt, Frechet"
     ),
 )
 allocate_workspace(model, obj::ConstrainedCenters, layout::Layout; backend = CPU()) =

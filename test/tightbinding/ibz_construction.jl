@@ -145,7 +145,7 @@ end
 end
 
 # Ge4Ru4: the Ru e_g pairs are mixed by their threefold site symmetry; the
-# references of the translation-invariant connection are their common chord
+# references of the translation-invariant connection are their common Fréchet
 # centers, which the diagonal returns as the mean over each pair.
 @testitem "IBZ construction: translation-invariant connection with multiplets" begin
     using LinearAlgebra, WannierIO
@@ -159,17 +159,17 @@ end
     A, A_fbz = tb.operators.berry_connection.coefficients, tb_fbz.operators.berry_connection.coefficients
     @test norm(A - A_fbz) < 1.0e-7 * norm(A_fbz)
 
-    chord = evaluate(sm, Chord(), U_ibz)
+    frechet = evaluate(sm, Frechet(), U_ibz)
     iR0 = findfirst(iszero, tb.Rspace.vectors)
     diagonal(n) = real(A[n, n, :, iR0])
     for g in Wannier._multiplets(sm.constraint.wannier_symmetry)
-        @test norm(sum(diagonal, g) / length(g) - chord.r[first(g)]) < 1.0e-6
+        @test norm(sum(diagonal, g) / length(g) - frechet.r[first(g)]) < 1.0e-6
     end
-    # the gauge centers of the model are the chord centers, one per multiplet,
+    # the gauge centers of the model are the Fréchet centers, one per multiplet,
     # which define a Wannier symmetry; the Marzari-Vanderbilt centers of the
     # members of an e_g pair differ by 0.04 Å and do not
     lattice = real_lattice(sm)
-    @test maximum(norm, [lattice * c for c in tb.centers] - chord.r) < 1.0e-10
+    @test maximum(norm, [lattice * c for c in tb.centers] - frechet.r) < 1.0e-10
     @test maximum(norm, tb.centers - tb_fbz.centers) < 1.0e-10
     r_mv = spread(sm, U_ibz).r
     @test norm(r_mv[18] - r_mv[21]) > 1.0e-2

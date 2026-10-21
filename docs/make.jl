@@ -180,6 +180,7 @@ makedocs(;
             "Model" => "api/model.md",
             "``b``-vector" => "api/bvector.md",
             "Localization" => "api/localization.md",
+            "Chord functionals" => "api/chord_functionals.md",
             "Parallel transport" => "api/parallel_transport.md",
             "Symmetry-adapted localization" => "api/symmetry.md",
             "Symmetry operations" => "api/symmetry_operations.md",

@@ -56,10 +56,10 @@ end
     for scheme in (MinimumDistance(), WignerSeitz())
         δ, tb = deviation(BerryConnection(; translation_invariant = true), scheme)
         @test δ < 1.0e-12
-        # the R = 0 diagonal of the formula is the chord center, unset by hand
+        # the R = 0 diagonal of the formula is the Fréchet center, unset by hand
         A = tb.operators.berry_connection.coefficients
         iR0 = findfirst(iszero, tb.Rspace.vectors)
-        rc = evaluate(model, Chord()).r
+        rc = evaluate(model, Frechet()).r
         @test maximum(i -> norm(A[i, i, :, iR0] - rc[i]), axes(A, 1)) < 1.0e-9
         # Hermitian, ⟨0i|r|Rj⟩ = conj ⟨0j|r|-R i⟩, which the phase e^{-ib·R/2}
         # of the selected R-vectors is needed for (the rigid shift does not

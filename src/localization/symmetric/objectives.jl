@@ -103,7 +103,6 @@ end
 # (the same hook as `_omega_grad!` in src/spread.jl); its value term is the
 # same `Ωc = λ Σₙ |r_n − t_n|²` as `_constrained_centers_spread`, computed
 # from the WF centers the core leaves behind.
-_center_penalty_value(r, targets, λ) = λ * sum(n -> sum(abs2, r[n] - targets[n]), eachindex(targets))
 
 function fg!(
         F, G_ibz, sm::SymmetricModel,
@@ -204,13 +203,13 @@ evaluate(sm::SymmetricModel, obj::Quartic, U_ibz::AbstractArray{<:Complex, 3}) =
 evaluate(sm::SymmetricModel, obj::Quartic) = evaluate(sm, obj, _initial_U_ibz(sm))
 
 # -----------------------------------------------------------------------------
-# Stengel–Spaldin and chord spreads on a SymmetricModel: both evaluations. The
+# Stengel–Spaldin and Fréchet spreads on a SymmetricModel: both evaluations. The
 # IBZ-factorized kernels read the zone averages of the reconstructed diagonals
 # of sweep 1 and assemble the gradient bra-only (`_factorized_diagonal_grad!`).
 # -----------------------------------------------------------------------------
 
-default_layout(sm::SymmetricModel, ::Union{StengelSpaldin, Chord}) = SchurLayout(sm)
-default_evaluation(::SymmetricModel, ::Union{StengelSpaldin, Chord}, ::Layout) = IBZEvaluation()
+default_layout(sm::SymmetricModel, ::Chord) = SchurLayout(sm)
+default_evaluation(::SymmetricModel, ::Chord, ::Layout) = IBZEvaluation()
 
 allocate_workspace(sm::SymmetricModel, ::StengelSpaldin, ::SymmetricXYLayout, ::FBZEvaluation; backend = CPU()) =
     SymmetricFullMeshWorkspace(Model(sm), sm.constraint)
@@ -219,7 +218,7 @@ allocate_workspace(sm::SymmetricModel, ::StengelSpaldin, ::SymmetricXYLayout, ::
     IBZFactorizedWorkspace(sm.frozen_states, sm.constraint, sm.included_states)
 
 function allocate_workspace(
-        sm::SymmetricModel, obj::Union{StengelSpaldin, Chord}, layout::SchurLayout,
+        sm::SymmetricModel, obj::Chord, layout::SchurLayout,
         evaluation::SymmetricEvaluation; backend = CPU(),
     )
     inner = allocate_workspace(sm, obj, SymmetricXYLayout(), evaluation; backend)
@@ -250,7 +249,7 @@ function fg!(
 end
 
 fg!(
-    F, G_ibz, sm::SymmetricModel, obj::Union{StengelSpaldin, Chord}, U_ibz::AbstractArray{<:Complex, 3},
+    F, G_ibz, sm::SymmetricModel, obj::Chord, U_ibz::AbstractArray{<:Complex, 3},
     ws::SchurWorkspace,
 ) = fg!(F, G_ibz, sm, obj, U_ibz, ws.inner)
 
@@ -289,11 +288,11 @@ function _multiplets(symmetry::WannierSymmetry; atol::Real = 1.0e-6)
 end
 
 """
-The groups of Wannier functions that share one chord center: the
+The groups of Wannier functions that share one Fréchet center: the
 [`_multiplets`](@ref) for `multiplets = :common`, every Wannier function on
 its own for `:separate`.
 """
-_center_groups(obj::Chord, symmetry::WannierSymmetry) =
+_center_groups(obj::Frechet, symmetry::WannierSymmetry) =
     obj.multiplets == :common ? _multiplets(symmetry) : [[n] for n in 1:n_wannier(symmetry)]
 
 """
@@ -332,25 +331,25 @@ function _center_images(symmetry::WannierSymmetry, groups::AbstractVector; atol:
 end
 
 """
-    _symmetric_chord_centers(obj::Chord, kstencil, z, start, symmetry) -> Vector{Vec3}
+    _symmetric_frechet_centers(obj::Frechet, kstencil, z, start, symmetry) -> Vector{Vec3}
 
-The chord centers of a covariant gauge, one per group of
+The Fréchet centers of a covariant gauge, one per group of
 [`_center_groups`](@ref), equivariant by construction: the center of a group
-minimizes the chord spread of its summed zone averages ``\\sum_{n \\in a}
+minimizes the Fréchet spread of its summed zone averages ``\\sum_{n \\in a}
 z_{n\\mathbf{b}}`` (the Wannier function itself for a group of one); it is
-solved by [`_chord_centers`](@ref) for the representative of each orbit of
+solved by [`_frechet_centers`](@ref) for the representative of each orbit of
 [`_center_images`](@ref) only, from the start of its first member, and mapped
 to the other groups as ``\\bar{\\mathbf{r}}_{a′} = \\hat g
 \\bar{\\mathbf{r}}_a - \\mathbf{t}``. In a covariant gauge the total
 density of `a′` is that of `a` moved by ``\\hat g`` and
-``-\\mathbf{t}``, and so is its chord spread as a function of the center,
+``-\\mathbf{t}``, and so is its Fréchet spread as a function of the center,
 since the stencil is closed under the point group with equal weights on each
 orbit; the image of the selected minimum is the minimum the solver would
 select from the image of the start. Returns the center of every Wannier
 function, that of its group.
 """
-function _symmetric_chord_centers(
-        obj::Chord, kstencil::KSpaceStencil{T}, z::AbstractMatrix, start::AbstractVector{<:Vec3},
+function _symmetric_frechet_centers(
+        obj::Frechet, kstencil::KSpaceStencil{T}, z::AbstractMatrix, start::AbstractVector{<:Vec3},
         symmetry::WannierSymmetry,
     ) where {T}
     groups = _center_groups(obj, symmetry)
@@ -358,7 +357,7 @@ function _symmetric_chord_centers(
     reps = [a for a in eachindex(groups) if last(images[a]) == 0]
     zg = reduce(vcat, (sum(z[g, :]; dims = 1) for g in groups))
     c = [Vec3{T}(start[first(g)]) for g in groups]
-    c[reps] = _chord_centers(kstencil, zg[reps, :], c[reps]; obj.centers)
+    c[reps] = _frechet_centers(kstencil, zg[reps, :], c[reps]; obj.center_solver)
     lattice = 2π * inv(Matrix(kstencil.recip_lattice))'
     for (a′, (a, ig)) in enumerate(images)
         ig == 0 && continue
@@ -373,41 +372,41 @@ function _symmetric_chord_centers(
     return r
 end
 
-_symmetric_chord_centers(obj::Chord, sc::SymmetryConstraint) =
-    (z, start) -> _symmetric_chord_centers(obj, sc.neighbor_stars.kstencil, z, start, sc.wannier_symmetry)
+_symmetric_frechet_centers(obj::Frechet, sc::SymmetryConstraint) =
+    (z, start) -> _symmetric_frechet_centers(obj, sc.neighbor_stars.kstencil, z, start, sc.wannier_symmetry)
 
-# The chord centers persist across the evaluations of one minimization, as on
-# a `Model` (chord.jl): in `ws.chord_centers` of the IBZ workspace, in the
+# The Fréchet centers persist across the evaluations of one minimization, as on
+# a `Model` (frechet.jl): in `ws.frechet_centers` of the IBZ workspace, in the
 # `r` of the full-mesh workspace. The first start: the centers of the
 # starting gauge.
-function allocate_workspace(sm::SymmetricModel, obj::Chord, ::SymmetricXYLayout, ::FBZEvaluation; backend = CPU())
+function allocate_workspace(sm::SymmetricModel, obj::Frechet, ::SymmetricXYLayout, ::FBZEvaluation; backend = CPU())
     ws = SymmetricFullMeshWorkspace(Model(sm), sm.constraint)
     ws.full.r .= evaluate(sm, obj).r
     return ws
 end
 
-function allocate_workspace(sm::SymmetricModel, obj::Chord, ::SymmetricXYLayout, ::IBZEvaluation; backend = CPU())
+function allocate_workspace(sm::SymmetricModel, obj::Frechet, ::SymmetricXYLayout, ::IBZEvaluation; backend = CPU())
     ws = IBZFactorizedWorkspace(sm.frozen_states, sm.constraint, sm.included_states)
-    ws.chord_centers .= evaluate(sm, obj).r
+    ws.frechet_centers .= evaluate(sm, obj).r
     return ws
 end
 
 function fg!(
-        F, G_ibz, sm::SymmetricModel, obj::Chord, U_ibz::AbstractArray{<:Complex, 3},
+        F, G_ibz, sm::SymmetricModel, obj::Frechet, U_ibz::AbstractArray{<:Complex, 3},
         ws::IBZFactorizedWorkspace,
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
     sc = sm.constraint
-    Ω, _, r = _fg_factorized_chord!(
-        F, G_ibz, obj, sm.overlaps, sc, ws, ws.chord_centers;
-        solve_centers = _symmetric_chord_centers(obj, sc),
+    Ω, _, r = _fg_factorized_frechet!(
+        F, G_ibz, obj, sm.overlaps, sc, ws, ws.frechet_centers;
+        solve_centers = _symmetric_frechet_centers(obj, sc),
     )
-    ws.chord_centers .= r
+    ws.frechet_centers .= r
     return Ω
 end
 
 function fg!(
-        F, G_ibz, sm::SymmetricModel, obj::Chord, U_ibz::AbstractArray{<:Complex, 3},
+        F, G_ibz, sm::SymmetricModel, obj::Frechet, U_ibz::AbstractArray{<:Complex, 3},
         ws::SymmetricFullMeshWorkspace,
     )
     U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
@@ -416,9 +415,9 @@ function fg!(
     model, full = ws.model, ws.full
     compute_MU_Mt!(full, model.kneighbors, model.overlaps, full.U)
     GU = G_ibz === nothing ? nothing : full.GU
-    Ω, _, r = _omega_chord_fg!(
+    Ω, _, r = _omega_frechet_fg!(
         GU, obj, model.kneighbors, model.overlaps, full.U, full.Mt, full.MU, full.r;
-        solve_centers = _symmetric_chord_centers(obj, sc),
+        solve_centers = _symmetric_frechet_centers(obj, sc),
     )
     full.r .= r
     G_ibz === nothing || pullback_gauges!(G_ibz, full.GU, sc)
@@ -426,20 +425,72 @@ function fg!(
 end
 
 """
-    evaluate(sm::SymmetricModel, obj::Chord, [U_ibz])
+    evaluate(sm::SymmetricModel, obj::Frechet, [U_ibz])
 
-The [`ChordSpread`](@ref) of the covariant IBZ gauge `U_ibz` (default: the
+The [`FrechetSpread`](@ref) of the covariant IBZ gauge `U_ibz` (default: the
 starting gauge) on the full mesh, evaluated on the IBZ. The centers are
 solved for one Wannier function, or one multiplet with `multiplets = :common`,
 of each orbit and mapped to the others by the symmetry operations, so they
 are equivariant; the members of a multiplet then share their center and its
 margin.
 """
-function evaluate(sm::SymmetricModel, obj::Chord, U_ibz::AbstractArray{<:Complex, 3})
+function evaluate(sm::SymmetricModel, obj::Frechet, U_ibz::AbstractArray{<:Complex, 3})
     ws = IBZFactorizedWorkspace(sm.frozen_states, sm.constraint, sm.included_states)
     copyto!(ws.U_ibz, U_ibz)
     sc = sm.constraint
-    _, z, r = _fg_factorized_chord!(nothing, nothing, obj, sm.overlaps, sc, ws; solve_centers = _symmetric_chord_centers(obj, sc))
-    return _chord_spread(sc.neighbor_stars.kstencil, z, r, _center_groups(obj, sc.wannier_symmetry))
+    _, z, r = _fg_factorized_frechet!(nothing, nothing, obj, sm.overlaps, sc, ws; solve_centers = _symmetric_frechet_centers(obj, sc))
+    return _frechet_spread(sc.neighbor_stars.kstencil, z, r, _center_groups(obj, sc.wannier_symmetry))
 end
-evaluate(sm::SymmetricModel, obj::Chord) = evaluate(sm, obj, _initial_U_ibz(sm))
+evaluate(sm::SymmetricModel, obj::Frechet) = evaluate(sm, obj, _initial_U_ibz(sm))
+
+# ConstrainedCenters(Frechet(), …): the Fréchet kernels with the center-penalty
+# seed of `_frechet_center_penalty_seed`, on the groups of `_center_groups`
+allocate_workspace(
+    sm::SymmetricModel, obj::ConstrainedCenters{<:Frechet}, layout::SymmetricXYLayout, evaluation::SymmetricEvaluation;
+    backend = CPU(),
+) = allocate_workspace(sm, obj.objective, layout, evaluation; backend)
+allocate_workspace(
+    sm::SymmetricModel, obj::ConstrainedCenters{<:Frechet}, layout::SchurLayout, evaluation::SymmetricEvaluation;
+    backend = CPU(),
+) = SchurWorkspace(allocate_workspace(sm, obj, SymmetricXYLayout(), evaluation; backend), layout.basis)
+
+_center_penalty(obj::ConstrainedCenters{<:Frechet}, sc::SymmetryConstraint) =
+    (obj.targets, obj.λ, _center_groups(obj.objective, sc.wannier_symmetry))
+
+function fg!(
+        F, G_ibz, sm::SymmetricModel, obj::ConstrainedCenters{<:Frechet}, U_ibz::AbstractArray{<:Complex, 3},
+        ws::IBZFactorizedWorkspace,
+    )
+    U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
+    sc = sm.constraint
+    Ω, _, r = _fg_factorized_frechet!(
+        F, G_ibz, obj.objective, sm.overlaps, sc, ws, ws.frechet_centers;
+        solve_centers = _symmetric_frechet_centers(obj.objective, sc), penalty = _center_penalty(obj, sc),
+    )
+    ws.frechet_centers .= r
+    return F === nothing ? nothing : Ω + _center_penalty_value(r, obj.targets, obj.λ)
+end
+
+function fg!(
+        F, G_ibz, sm::SymmetricModel, obj::ConstrainedCenters{<:Frechet}, U_ibz::AbstractArray{<:Complex, 3},
+        ws::SymmetricFullMeshWorkspace,
+    )
+    U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
+    sc = sm.constraint
+    reconstruct_gauges!(ws.full.U, ws.U_ibz, sc)
+    model, full = ws.model, ws.full
+    compute_MU_Mt!(full, model.kneighbors, model.overlaps, full.U)
+    GU = G_ibz === nothing ? nothing : full.GU
+    Ω, _, r = _omega_frechet_fg!(
+        GU, obj.objective, model.kneighbors, model.overlaps, full.U, full.Mt, full.MU, full.r;
+        solve_centers = _symmetric_frechet_centers(obj.objective, sc), penalty = _center_penalty(obj, sc),
+    )
+    full.r .= r
+    G_ibz === nothing || pullback_gauges!(G_ibz, full.GU, sc)
+    return F === nothing ? nothing : Ω + _center_penalty_value(r, obj.targets, obj.λ)
+end
+
+fg!(
+    F, G_ibz, sm::SymmetricModel, obj::ConstrainedCenters{<:Frechet}, U_ibz::AbstractArray{<:Complex, 3},
+    ws::SchurWorkspace,
+) = fg!(F, G_ibz, sm, obj, U_ibz, ws.inner)

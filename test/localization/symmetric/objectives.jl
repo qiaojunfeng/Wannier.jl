@@ -206,7 +206,7 @@ end
 
 # Exact data: the two evaluations agree to roundoff and the gradients match
 # finite differences, through proper, improper and antiunitary stars.
-@testitem "Stengel–Spaldin and chord spreads on a SymmetricModel" begin
+@testitem "Stengel–Spaldin and Fréchet spreads on a SymmetricModel" begin
     using LinearAlgebra, Random
     using Wannier.AnalyticModels
 
@@ -231,7 +231,7 @@ end
         )
         U_ibz = Wannier._initial_U_ibz(sm)
         Uf = reconstruct_gauges(U_ibz, sm.constraint)
-        for obj in (StengelSpaldin(), Chord())
+        for obj in (StengelSpaldin(), Frechet())
             @test default_layout(sm, obj) isa SchurLayout
             @test Wannier.default_evaluation(sm, obj, SchurLayout(sm)) == IBZEvaluation()
             p = probes(sm, obj)
@@ -245,9 +245,9 @@ end
             @test Ω.r ≈ Ωf.r atol = 1.0e-12
             @test evaluate(sm, obj).Ω == Ω.Ω
         end
-        result = solve(Problem(sm, Chord()), OptimLBFGS(; max_iter = 200, g_tol = 1.0e-8))
+        result = solve(Problem(sm, Frechet()), OptimLBFGS(; max_iter = 200, g_tol = 1.0e-8))
         @test result.converged
-        @test result.objective_value < evaluate(sm, Chord()).Ω
+        @test result.objective_value < evaluate(sm, Frechet()).Ω
     end
 end
 
@@ -255,9 +255,9 @@ end
 # reconstructed from the `.immn` data are covariant only to about 1e-6
 # (loosely converged empty bands), which bounds the agreement of the two
 # evaluations, of the spreads on an orbit and of the centers. The 8 s and p
-# functions on the two Si sites form two orbits, so the chord centers are
+# functions on the two Si sites form two orbits, so the Fréchet centers are
 # solved twice and mapped six times.
-@testitem "chord centers on a SymmetricModel are equivariant" setup = [Si2HSE] begin
+@testitem "Fréchet centers on a SymmetricModel are equivariant" setup = [Si2HSE] begin
     using LinearAlgebra, Random, WannierIO
     using Wannier.Datasets
     kneighbors, sc = Si2HSE.kneighbors, Si2HSE.sc_cleaned
@@ -275,7 +275,7 @@ end
     sm = SymmetricModel(model, sc)
     symmetry = sc.wannier_symmetry
 
-    images = Wannier._center_images(symmetry, Wannier._center_groups(Chord(), symmetry))
+    images = Wannier._center_images(symmetry, Wannier._center_groups(Frechet(), symmetry))
     @test count(i -> last(i) == 0, images) == 2
     for (n, (m, ig)) in enumerate(images)
         ig == 0 && continue
@@ -285,8 +285,8 @@ end
 
     # mapped centers: equivariant, and those the solver finds for every WF
     U_ibz = Wannier._initial_U_ibz(sm)
-    Ω = evaluate(sm, Chord(), U_ibz)
-    Ωf = evaluate(model, Chord(), reconstruct_gauges(U_ibz, sc))
+    Ω = evaluate(sm, Frechet(), U_ibz)
+    Ωf = evaluate(model, Frechet(), reconstruct_gauges(U_ibz, sc))
     @test Ω.Ω ≈ Ωf.Ω rtol = 1.0e-12
     @test maximum(norm, Ω.r .- Ωf.r) < 1.0e-6
     @test maximum(Wannier.center_covariance_residual(Ω.r, symmetry, real_lattice(model))) < 1.0e-6
@@ -294,7 +294,7 @@ end
     # equal spreads on each orbit
     @test all(n -> isapprox(Ω.ω[n], Ω.ω[first(images[n])]; rtol = 1.0e-5), eachindex(images))
 
-    for obj in (StengelSpaldin(), Chord())
+    for obj in (StengelSpaldin(), Frechet())
         probs = [Problem(sm, obj, SchurLayout(sm); evaluation) for evaluation in (FBZEvaluation(), IBZEvaluation())]
         Random.seed!(3)
         x = initial_variables(probs[1]) .+ 0.1 .* randn(n_real_variables(probs[1]))
@@ -312,7 +312,7 @@ end
 # site symmetry, so their individual centers are not symmetry objects; with
 # `multiplets = :common` each pair shares the center of its summed spread,
 # mapped between the four sites like any other center.
-@testitem "chord spread with common multiplet centers" begin
+@testitem "Fréchet spread with common multiplet centers" begin
     using LinearAlgebra, Random, WannierIO
     using Wannier.Datasets
     sm = read_w90_ibz(dataset"Ge4Ru4/Ge4Ru4")
@@ -325,18 +325,18 @@ end
     multiplets = filter(g -> length(g) > 1, groups)
     @test multiplets == [[18, 21], [24, 27], [30, 33], [36, 39]]
     @test length(groups) == 36
-    @test Wannier._center_groups(Chord(; multiplets = :separate), symmetry) == [[n] for n in 1:40]
+    @test Wannier._center_groups(Frechet(; multiplets = :separate), symmetry) == [[n] for n in 1:40]
     # five orbits: Ge s, Ge p, Ru s, Ru t2g, Ru e_g
     @test count(i -> last(i) == 0, Wannier._center_images(symmetry, groups)) == 5
-    @test_throws ArgumentError Chord(; multiplets = :shared)
+    @test_throws ArgumentError Frechet(; multiplets = :shared)
 
-    common = evaluate(sm, Chord(), U_ibz)
-    separate = evaluate(sm, Chord(; multiplets = :separate), U_ibz)
+    common = evaluate(sm, Frechet(), U_ibz)
+    separate = evaluate(sm, Frechet(; multiplets = :separate), U_ibz)
     # the members share the minimizer of their summed spread, which costs the
     # spread of their own centers about it
     for g in multiplets
         @test common.r[g[1]] == common.r[g[2]]
-        c = Wannier._chord_centers(ks, sum(common.z[g, :]; dims = 1), [common.r[g[1]]])[1]
+        c = Wannier._frechet_centers(ks, sum(common.z[g, :]; dims = 1), [common.r[g[1]]])[1]
         @test norm(common.r[g[1]] - c) < 1.0e-8
         @test norm(separate.r[g[1]] - separate.r[g[2]]) > 1.0e-2
     end
@@ -353,7 +353,7 @@ end
     @test residual < 1.0e-8
 
     # both evaluations, against each other and finite differences
-    probs = [Problem(sm, Chord(), SchurLayout(sm); evaluation) for evaluation in (FBZEvaluation(), IBZEvaluation())]
+    probs = [Problem(sm, Frechet(), SchurLayout(sm); evaluation) for evaluation in (FBZEvaluation(), IBZEvaluation())]
     Random.seed!(3)
     x = initial_variables(probs[1]) .+ 0.05 .* randn(n_real_variables(probs[1]))
     d = normalize(randn(length(x)))
@@ -364,4 +364,43 @@ end
     f(y) = objective_and_gradient!(nothing, probs[2], y)
     fd = (f(x .+ 1.0e-5 .* d) - f(x .- 1.0e-5 .* d)) / 2.0e-5
     @test abs(fd - dot(G[2], d)) < 1.0e-6 * abs(fd)
+end
+
+# ConstrainedCenters on the Fréchet spread: the derivative of the centers is
+# implicit (F = 0), on single Wannier functions and on common multiplet centers
+@testitem "ConstrainedCenters of the Fréchet spread" begin
+    using LinearAlgebra, Random, WannierIO
+    using Wannier.Datasets, Wannier.AnalyticModels
+    function directional(prob; amp = 0.2)
+        Random.seed!(2)
+        x0 = initial_variables(prob)
+        x = x0 .+ amp .* randn(eltype(x0), size(x0))
+        d = randn(eltype(x0), size(x0))
+        d ./= norm(d)
+        G = similar(x)
+        objective_and_gradient!(G, prob, x)
+        f(y) = objective_and_gradient!(nothing, prob, y)
+        fd = (f(x .+ 1.0e-5 .* d) - f(x .- 1.0e-5 .* d)) / 2.0e-5
+        return abs(fd - real(sum(conj.(G) .* d))) / abs(fd)
+    end
+    sm = SymmetricModel(QiHughesZhang(), 4)
+    targets = [Wannier.Vec3(0.3, -0.2, 0.1) for _ in 1:Wannier.n_wannier(sm)]
+    obj = ConstrainedCenters(Frechet(), targets, 2.0)
+    for evaluation in (FBZEvaluation(), IBZEvaluation())
+        @test directional(Problem(sm, obj, SchurLayout(sm); evaluation)) < 1.0e-7
+    end
+    model = Wannier.Model(sm)
+    @test directional(Problem(model, obj)) < 1.0e-7
+    Ω = evaluate(sm, obj)
+    @test Ω.Ωtotal ≈ evaluate(model, obj).Ωtotal
+    @test Ω.Ωtotal ≈ Ω.spread.Ω + Ω.Ωc
+    @test Ω.Ωc ≈ 2.0 * sum(n -> norm(Ω.spread.r[n] - targets[n])^2, eachindex(targets))
+    @test_throws ArgumentError Problem(sm, ConstrainedCenters(StengelSpaldin(), targets, 1.0))
+
+    ge = read_w90_ibz(dataset"Ge4Ru4/Ge4Ru4")
+    zero_targets = [Wannier.Vec3(0.0, 0.0, 0.0) for _ in 1:40]
+    for evaluation in (FBZEvaluation(), IBZEvaluation())
+        prob = Problem(ge, ConstrainedCenters(Frechet(), zero_targets, 0.5), SchurLayout(ge); evaluation)
+        @test directional(prob; amp = 0.02) < 1.0e-6
+    end
 end

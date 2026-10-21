@@ -152,9 +152,12 @@ projection centers or energy thresholds stored in the interface files.
 
 ## Objective
 
+The chord functionals, [`Frechet`](@ref) and [`StengelSpaldin`](@ref), have
+their own page: [Chord functionals](@ref).
+
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["localization/objective.jl", "localization/quartic.jl", "localization/stengel_spaldin.jl", "localization/chord.jl", "localization/subspace_angles.jl"]
+Pages   = ["localization/objective.jl", "localization/quartic.jl", "localization/subspace_angles.jl"]
 ```
 
 ## Solver

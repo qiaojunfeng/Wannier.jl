@@ -10,7 +10,7 @@
 #
 # Stengel and Spaldin, Phys. Rev. B 73, 075121 (2006); Berghold et al., Phys.
 # Rev. B 61, 10040 (2000). `z` is the S_nb of Stengel and Spaldin. The form
-# 2(1 − |z|) is the chord spread maximized over a separate phase at every b,
+# 2(1 − |z|) is the Fréchet spread maximized over a separate phase at every b,
 # and agrees with their 1 − |z|² to first order in 1 − |z|. K is the Wirtinger
 # derivative ∂Ω/∂conj(M̃_nn); the canonical gradient `GU` of this package is
 # the real gradient 2 ∂Ω/∂conj(U) (see "Gradient convention" in spread.jl),
@@ -68,7 +68,7 @@ logarithm to choose. It agrees with the Marzari–Vanderbilt spread
 gauge layout and on `SymmetricModel` with both evaluations. The stencil may
 have negative weights (higher-order stencils of [`kspace_stencil`](@ref)).
 """
-struct StengelSpaldin <: Objective end
+struct StengelSpaldin <: Chord end
 
 """The zone averages `z[n, ib]` of the diagonal overlaps `Mt[n, n, ib, :]`."""
 function _zone_average_overlaps(Mt::AbstractArray{Complex{T}, 4}) where {T}
@@ -183,7 +183,7 @@ end
     _branch_structure(kstencil)
 
 The stencil data of [`_consistent_phases`](@ref) and of the center margin of
-the chord spread, `nothing` for stencils with fewer than three independent
+the Fréchet spread, `nothing` for stencils with fewer than three independent
 first-order pairs (Γ-only meshes): `base`, `multiple` of
 [`_parallel_multiples`](@ref); `reps`, one first-order b-vector of each ±b
 pair, and `partner[ib]`, the pair of a `-b` (0 otherwise); `ω`, the summed
@@ -333,8 +333,6 @@ function evaluate(model::Model, ::StengelSpaldin, U::AbstractArray{<:Complex, 3}
 end
 evaluate(model::Model, obj::StengelSpaldin) = evaluate(model, obj, model.gauges)
 
-default_layout(model::Model, ::StengelSpaldin) = isentangled(model) ? XYLayout() : ULayout()
-
 allocate_workspace(model::Model, ::StengelSpaldin, ::Layout; backend = CPU()) = FullMeshWorkspace(model)
 
 function fg!(F, GU, model::Model, ::StengelSpaldin, U::AbstractArray{<:Complex, 3}, ws::FullMeshWorkspace)
@@ -342,8 +340,5 @@ function fg!(F, GU, model::Model, ::StengelSpaldin, U::AbstractArray{<:Complex, 
     Ω, _ = _omega_stengel_spaldin_fg!(GU, model.kneighbors, model.overlaps, U, ws.Mt, ws.MU)
     return F === nothing ? nothing : Ω
 end
-
-# no logarithm of an overlap: smooth where one vanishes
-_stops_on_vanishing_overlap(::StengelSpaldin) = false
 
 _progress_columns(Ω::StengelSpaldinSpread, value) = ("Ω" => Ω.Ω,)

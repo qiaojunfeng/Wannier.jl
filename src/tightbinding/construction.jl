@@ -297,8 +297,8 @@ which needs `.uHu` matrices, is therefore rejected; [`HamiltonianPosition`](@ref
 comes from the overlaps and eigenvalues, which both constructions provide.
 
 `centers` selects the Wannier centers that define the R-space replica
-selection and the operator symmetrization mapping. `:gauge` (default) takes the chord
-centers of the gauge (those of [`evaluate`](@ref) with [`Chord`](@ref)), so the domain is
+selection and the operator symmetrization mapping. `:gauge` (default) takes the Fréchet
+centers of the gauge (those of [`evaluate`](@ref) with [`Frechet`](@ref)), so the domain is
 built around where the WFs actually are: they are mapped into each other by the
 operations, and the members of a multiplet, which some operation mixes, share theirs, as
 a Wannier symmetry needs (their individual centers are not symmetry objects). The symmetry
@@ -346,7 +346,7 @@ function TightBindingModel(
     gauged = Model(full; gauges = reconstruct_gauges(U_ibz, sc))
     symmetry = sc.wannier_symmetry
     if centers === :gauge
-        fractional = [inv(real_lattice(sm)) * r for r in evaluate(sm, Chord(), U_ibz).r]
+        fractional = [inv(real_lattice(sm)) * r for r in evaluate(sm, Frechet(), U_ibz).r]
         symmetry = WannierSymmetry(symmetry.symops, symmetry.orbital_reps, fractional; symmetry.spinors, atol)
     elseif centers !== :target
         throw(ArgumentError("centers must be :gauge or :target, got :$centers"))

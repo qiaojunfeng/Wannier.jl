@@ -32,7 +32,7 @@ e^{-i \\mathbf{k}\\cdot\\mathbf{R}}
 
 so that a rigid shift of every Wannier function by ``\\mathbf{t}`` changes it
 by exactly ``\\mathbf{t}\\, \\delta_{ij} \\delta_{\\mathbf{R}\\mathbf{0}}``.
-``\\mathbf{r}_i`` are the centers of the chord spread ([`Chord`](@ref)) of
+``\\mathbf{r}_i`` are the centers of the Fréchet spread ([`Frechet`](@ref)) of
 the gauge, at which the diagonal of the formula returns the center itself:
 the ``\\mathbf{R} = \\mathbf{0}`` diagonal is the center, with no
 logarithm and nothing set by hand. With a symmetry (a `SymmetricModel`, or the
@@ -41,7 +41,7 @@ their center, so the connection is covariant; the diagonal then gives the
 common center as the mean over the multiplet. The phase
 ``e^{-i \\mathbf{b}\\cdot\\mathbf{R}/2}`` is applied on the R-vectors of the
 `Rspace_scheme` (``\\mathbf{R} + \\mathbf{T}`` for [`MinimumDistance`](@ref)).
-This is postw90's `transl_inv_full` (Lihm et al.) with the chord centers in
+This is postw90's `transl_inv_full` (Lihm et al.) with the Fréchet centers in
 place of the Marzari–Vanderbilt ones, which it pins to the diagonal. The
 overlaps enter without ``-I`` and without the logarithm of the diagonal,
 which no multiplicative phase could make invariant, and without the Hermitian
@@ -62,7 +62,7 @@ struct BerryConnection
     """symmetrize the connection to its Hermitian part, `(A + A') / 2`"""
     force_hermiticity::Bool
 
-    """measure the position from the midpoint of the chord centers of the two
+    """measure the position from the midpoint of the Fréchet centers of the two
     Wannier functions"""
     translation_invariant::Bool
 end
@@ -185,7 +185,7 @@ function _dense_berry_connection(connection::AbstractVector)
 end
 
 """
-The translation-invariant connection with its references resolved: the chord
+The translation-invariant connection with its references resolved: the Fréchet
 centers ``\\bar{\\mathbf{r}}_n`` of the gauge (Cartesian, Å, one per Wannier
 function), the members of a multiplet sharing theirs. `TightBindingModel`
 builds it from `BerryConnection(; translation_invariant = true)`
@@ -202,7 +202,7 @@ _operator_description(::_MidpointConnection) = (; law = _BerryConnectionLaw(), h
 
 The recipe `TightBindingModel(model; symmetry)` transforms: `operator` itself,
 or for the translation-invariant [`BerryConnection`](@ref) a
-[`_MidpointConnection`](@ref) carrying the chord centers of `model.gauges`,
+[`_MidpointConnection`](@ref) carrying the Fréchet centers of `model.gauges`,
 with one center per multiplet of `symmetry` (a `WannierSymmetry`, or
 `nothing` for one per Wannier function).
 """
@@ -213,7 +213,7 @@ function _resolve_operator(connection::BerryConnection, model::Model, symmetry)
     ks = model.kneighbors.kstencil
     z = _zone_average_diagonal_overlaps(model)
     groups = isnothing(symmetry) ? [[n] for n in axes(z, 1)] : _multiplets(symmetry)
-    return _MidpointConnection(_group_chord_centers(ks, z, _zone_average_centers(ks, z), groups))
+    return _MidpointConnection(_group_frechet_centers(ks, z, _zone_average_centers(ks, z), groups))
 end
 
 """The zone averages `z[n, ib]` of the diagonal overlaps of `model.gauges`."""

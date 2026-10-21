@@ -206,10 +206,10 @@ struct IBZFactorizedWorkspace{T} <: Workspace
     """fixed guiding centers for Im-log branches (zeros = principal branch)"""
     guiding_centers::Vector{Vec3{T}}
 
-    """centers of the chord spread ([`Chord`](@ref)) carried from one
+    """centers of the Fréchet spread ([`Frechet`](@ref)) carried from one
     evaluation to the next, Cartesian (Å), length `n_wann`; `r` holds the
     Marzari–Vanderbilt centers of every sweep"""
-    chord_centers::Vector{Vec3{T}}
+    frechet_centers::Vector{Vec3{T}}
 
     """`n_wann × n_wann` scratch"""
     tmp1::Matrix{Complex{T}}
@@ -588,8 +588,8 @@ function _fg_factorized_quartic!(
 end
 
 # -----------------------------------------------------------------------------
-# Functionals of the zone-averaged diagonals: the Stengel–Spaldin and chord
-# spreads (stengel_spaldin.jl, chord.jl). They read z_nb = ⟨t_n^{(kf,bf)}⟩_kf
+# Functionals of the zone-averaged diagonals: the Stengel–Spaldin and Fréchet
+# spreads (stengel_spaldin.jl, frechet.jl). They read z_nb = ⟨t_n^{(kf,bf)}⟩_kf
 # alone, which sweep 1 already reconstructs, and their Wirtinger seed K_nb is
 # the same at every kpoint.
 # -----------------------------------------------------------------------------
@@ -611,7 +611,7 @@ diagonal overlaps whose Wirtinger derivative
 `MU` products of the last sweep. The assembly is bra-only, as for the spread:
 the ket end of the link `(kf, bf)` is the bra end of its reverse
 `(kf+bf, −bf)`, whose diagonal is `conj(t)`, and it carries the same seed
-because `K[n, −b] = conj(K[n, b])` (true of the Stengel–Spaldin and chord
+because `K[n, −b] = conj(K[n, b])` (true of the Stengel–Spaldin and Fréchet
 seeds), so every link contributes `4 conj(K)`.
 """
 function _factorized_diagonal_grad!(
@@ -665,23 +665,30 @@ function _fg_factorized_stengel_spaldin!(
 end
 
 """
-IBZ-factorized chord spread: value and (unprojected) canonical gradient
+IBZ-factorized Fréchet spread: value and (unprojected) canonical gradient
 `dΩ/dU*(ki)` of the covariant gauge in `ws.U_ibz`, with the centers solved
-from `start` (default: those of [`_chord_start`](@ref)) by
+from `start` (default: those of [`_frechet_start`](@ref)) by
 `solve_centers(z, start)`. Returns `(Ω, z, r)`, `Ω = nothing` when `F` is.
+`penalty = (targets, λ, groups)` adds the gradient of a center penalty
+([`_frechet_center_penalty_seed`](@ref)), not its value.
 """
-function _fg_factorized_chord!(
-        F, G_ibz, obj::Chord, M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint{T},
+function _fg_factorized_frechet!(
+        F, G_ibz, obj::Frechet, M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint{T},
         ws::IBZFactorizedWorkspace{T}, start::Union{Nothing, AbstractVector{<:Vec3}} = nothing;
-        solve_centers::Function,
+        solve_centers::Function, penalty = nothing,
     ) where {T}
     _factorized_diagonals!(G_ibz !== nothing, M_ibz, sc, ws)
     ks = sc.neighbor_stars.kstencil
     z = _zone_average_diagonals(ws)
-    r = solve_centers(z, something(start, _chord_start(obj, ks, z)))
-    G_ibz === nothing || _factorized_diagonal_grad!(G_ibz, _chord_seed(ks, r, n_kpoints_fbz(sc)), sc, ws)
+    r = solve_centers(z, something(start, _frechet_start(obj, ks, z)))
+    if G_ibz !== nothing
+        nk = n_kpoints_fbz(sc)
+        K = _frechet_seed(ks, r, nk)
+        penalty === nothing || (K .+= _frechet_center_penalty_seed(ks, z, r, penalty, nk))
+        _factorized_diagonal_grad!(G_ibz, K, sc, ws)
+    end
     F === nothing && return nothing, z, r
-    return sum(_omega_chord_wf(ks, z, r)), z, r
+    return sum(_omega_frechet_wf(ks, z, r)), z, r
 end
 
 """
