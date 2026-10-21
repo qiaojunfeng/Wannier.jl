@@ -649,16 +649,22 @@ end
 """
 IBZ-factorized Stengel–Spaldin spread: value and (unprojected) canonical
 gradient `dΩ/dU*(ki)` of the covariant gauge in `ws.U_ibz`. Returns `(Ω, z)`,
-`Ω = nothing` when `F` is.
+`Ω = nothing` when `F` is. `penalty = (targets, λ)` adds the gradient of a
+center penalty ([`_stengel_spaldin_center_penalty_seed`](@ref)), not its value.
 """
 function _fg_factorized_stengel_spaldin!(
         F, G_ibz, M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint{T},
-        ws::IBZFactorizedWorkspace{T},
+        ws::IBZFactorizedWorkspace{T}; penalty = nothing,
     ) where {T}
     _factorized_diagonals!(G_ibz !== nothing, M_ibz, sc, ws)
     ks = sc.neighbor_stars.kstencil
     z = _zone_average_diagonals(ws)
-    G_ibz === nothing || _factorized_diagonal_grad!(G_ibz, _stengel_spaldin_seed(ks, z, n_kpoints_fbz(sc)), sc, ws)
+    if G_ibz !== nothing
+        nk = n_kpoints_fbz(sc)
+        K = _stengel_spaldin_seed(ks, z, nk)
+        penalty === nothing || (K .+= _stengel_spaldin_center_penalty_seed(ks, z, penalty, nk))
+        _factorized_diagonal_grad!(G_ibz, K, sc, ws)
+    end
     F === nothing && return nothing, z
     wb = ks.bweights
     return 2 * sum(wb[ib] * (1 - abs(z[n, ib])) for n in axes(z, 1), ib in axes(z, 2)), z

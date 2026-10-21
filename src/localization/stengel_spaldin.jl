@@ -132,15 +132,19 @@ gradient ``2\\,∂Ω/∂\\bar U`` into `GU` unless it is `nothing`. See the head
 of this file for the formulas.
 """
 function _omega_stengel_spaldin_fg!(
-        GU, kneighbors::KpointNeighbors{T}, M, U, Mt, MU
+        GU, kneighbors::KpointNeighbors{T}, M, U, Mt, MU; penalty = nothing,
     ) where {T <: Real}
-    wb = kneighbors.kstencil.bweights
+    ks = kneighbors.kstencil
+    wb = ks.bweights
     z = _zone_average_overlaps(Mt)
     Ω = 2 * sum(wb[ib] * (1 - abs(z[n, ib])) for n in axes(z, 1), ib in axes(z, 2))
     GU === nothing && return Ω, z
 
+    nk = size(U, 3)
+    K = _stengel_spaldin_seed(ks, z, nk)
+    penalty === nothing || (K .+= _stengel_spaldin_center_penalty_seed(ks, z, penalty, nk))
     fill!(GU, 0)
-    _diagonal_overlap_grad!(GU, kneighbors, M, U, MU, _stengel_spaldin_seed(kneighbors.kstencil, z, size(U, 3)))
+    _diagonal_overlap_grad!(GU, kneighbors, M, U, MU, K)
     return Ω, z
 end
 
@@ -156,6 +160,35 @@ function _stengel_spaldin_seed(kstencil::KSpaceStencil, z::AbstractMatrix, nk::I
         a = abs(z[n, ib])
         iszero(a) && throw(_vanishing_zone_average_error(n, ib))
         K[n, ib] = -(wb[ib] / nk) * z[n, ib] / a
+    end
+    return K
+end
+
+"""
+    _stengel_spaldin_center_penalty_seed(kstencil, z, (targets, λ), nk)
+
+The Wirtinger seed of the center penalty ``P = \\lambda \\sum_n
+|\\mathbf{r}_n - \\mathbf{t}_n|^2`` of a [`ConstrainedCenters`](@ref)
+Stengel–Spaldin spread, at its centers ``\\mathbf{r}_n = -\\sum_{\\mathbf{b}}
+w_{\\mathbf{b}} \\mathbf{b}\\, \\theta_{n\\mathbf{b}}``
+([`_zone_average_centers`](@ref)). The branches ``\\theta - \\arg z`` are
+locally constant, so ``\\partial\\theta_{n\\mathbf{b}} / \\partial \\bar
+t_n^{(\\mathbf{k},\\mathbf{b})} = i / 2N_k \\bar z_{n\\mathbf{b}}`` and
+``K_{n\\mathbf{b}} = -i\\lambda (w_{\\mathbf{b}}/N_k)\\, \\mathbf{b}\\cdot
+(\\mathbf{r}_n - \\mathbf{t}_n) / \\bar z_{n\\mathbf{b}}``, the same at every
+kpoint and with ``K_{n,-\\mathbf{b}} = \\overline{K_{n\\mathbf{b}}}``. The
+centers, and the penalty with them, jump where the consistent branches or
+the fold into the supercell switch, as the MV center term does at a branch
+flip of its logarithm.
+"""
+function _stengel_spaldin_center_penalty_seed(kstencil::KSpaceStencil, z::AbstractMatrix, penalty, nk::Integer)
+    targets, λ = penalty
+    bvecs, wb = kstencil.bvectors, kstencil.bweights
+    r = _zone_average_centers(kstencil, z)
+    K = similar(z)
+    for ib in axes(z, 2), n in axes(z, 1)
+        iszero(z[n, ib]) && throw(_vanishing_zone_average_error(n, ib))
+        K[n, ib] = -im * λ * (wb[ib] / nk) * (bvecs[ib] ⋅ (r[n] - targets[n])) / conj(z[n, ib])
     end
     return K
 end
@@ -339,6 +372,23 @@ function fg!(F, GU, model::Model, ::StengelSpaldin, U::AbstractArray{<:Complex, 
     compute_MU_Mt!(ws, model.kneighbors, model.overlaps, U)
     Ω, _ = _omega_stengel_spaldin_fg!(GU, model.kneighbors, model.overlaps, U, ws.Mt, ws.MU)
     return F === nothing ? nothing : Ω
+end
+
+# the center penalty of `ConstrainedCenters`, through the derivative of the
+# centers (`_stengel_spaldin_center_penalty_seed`)
+allocate_workspace(model::Model, obj::ConstrainedCenters{<:StengelSpaldin}, layout::Layout; backend = CPU()) =
+    allocate_workspace(model, obj.objective, layout; backend)
+
+function fg!(
+        F, GU, model::Model, obj::ConstrainedCenters{<:StengelSpaldin}, U::AbstractArray{<:Complex, 3},
+        ws::FullMeshWorkspace,
+    )
+    compute_MU_Mt!(ws, model.kneighbors, model.overlaps, U)
+    Ω, z = _omega_stengel_spaldin_fg!(
+        GU, model.kneighbors, model.overlaps, U, ws.Mt, ws.MU; penalty = (obj.targets, obj.λ),
+    )
+    F === nothing && return nothing
+    return Ω + _center_penalty_value(_zone_average_centers(model.kneighbors.kstencil, z), obj.targets, obj.λ)
 end
 
 _progress_columns(Ω::StengelSpaldinSpread, value) = ("Ω" => Ω.Ω,)

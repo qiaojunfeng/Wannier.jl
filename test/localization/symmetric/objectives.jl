@@ -366,9 +366,10 @@ end
     @test abs(fd - dot(G[2], d)) < 1.0e-6 * abs(fd)
 end
 
-# ConstrainedCenters on the Fréchet spread: the derivative of the centers is
-# implicit (F = 0), on single Wannier functions and on common multiplet centers
-@testitem "ConstrainedCenters of the Fréchet spread" begin
+# ConstrainedCenters on the chord functionals: for the Fréchet spread the
+# derivative of the centers is implicit (F = 0), on single Wannier functions
+# and on common multiplet centers; the Stengel–Spaldin centers are explicit
+@testitem "ConstrainedCenters of the chord functionals" begin
     using LinearAlgebra, Random, WannierIO
     using Wannier.Datasets, Wannier.AnalyticModels
     function directional(prob; amp = 0.2)
@@ -395,7 +396,16 @@ end
     @test Ω.Ωtotal ≈ evaluate(model, obj).Ωtotal
     @test Ω.Ωtotal ≈ Ω.spread.Ω + Ω.Ωc
     @test Ω.Ωc ≈ 2.0 * sum(n -> norm(Ω.spread.r[n] - targets[n])^2, eachindex(targets))
-    @test_throws ArgumentError Problem(sm, ConstrainedCenters(StengelSpaldin(), targets, 1.0))
+    # the Stengel–Spaldin centers: explicit in the phases of z
+    ss = ConstrainedCenters(StengelSpaldin(), targets, 2.0)
+    for evaluation in (FBZEvaluation(), IBZEvaluation())
+        @test directional(Problem(sm, ss, SchurLayout(sm); evaluation)) < 1.0e-7
+    end
+    @test directional(Problem(model, ss)) < 1.0e-7
+    Ωss = evaluate(sm, ss)
+    @test Ωss.Ωtotal ≈ evaluate(model, ss).Ωtotal
+    @test Ωss.Ωc ≈ 2.0 * sum(n -> norm(Ωss.spread.r[n] - targets[n])^2, eachindex(targets))
+    @test_throws ArgumentError Problem(sm, ConstrainedCenters(Quartic(), targets, 1.0))
 
     ge = read_w90_ibz(dataset"Ge4Ru4/Ge4Ru4")
     zero_targets = [Wannier.Vec3(0.0, 0.0, 0.0) for _ in 1:40]

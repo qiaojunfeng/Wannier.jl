@@ -197,7 +197,9 @@ the Wannier centers ``\\mathbf{r}_n`` of `objective` toward the target centers
 respect to the gauge, which each objective supplies; supported:
 [`MarzariVanderbilt`](@ref), whose centers are those of [`spread`](@ref), and
 [`Frechet`](@ref), whose centers are defined by the stationarity of the spread
-and differentiated implicitly.
+and differentiated implicitly, and [`StengelSpaldin`](@ref), whose centers
+are those of [`StengelSpaldinSpread`](@ref) and jump with their phase
+branches as the Marzari–Vanderbilt ones do.
 [`evaluate`](@ref) returns a [`ConstrainedCentersSpread`](@ref). The
 branches of the center term are fixed by the `guiding_centers` of
 `objective`, a separate choice from `targets`, which only enter the penalty.
@@ -240,7 +242,7 @@ _center_penalty_value(r, targets, λ) = λ * sum(n -> sum(abs2, r[n] - targets[n
 _unsupported_center_penalty(obj::ConstrainedCenters) = throw(
     ArgumentError(
         "ConstrainedCenters needs the derivative of the centers of $(nameof(typeof(obj.objective))), \
-        which is not implemented; supported: MarzariVanderbilt, Frechet"
+        which is not implemented; supported: MarzariVanderbilt, Frechet, StengelSpaldin"
     ),
 )
 allocate_workspace(model, obj::ConstrainedCenters, layout::Layout; backend = CPU()) =

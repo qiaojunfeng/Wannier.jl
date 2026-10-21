@@ -494,3 +494,47 @@ fg!(
     F, G_ibz, sm::SymmetricModel, obj::ConstrainedCenters{<:Frechet}, U_ibz::AbstractArray{<:Complex, 3},
     ws::SchurWorkspace,
 ) = fg!(F, G_ibz, sm, obj, U_ibz, ws.inner)
+
+# ConstrainedCenters(StengelSpaldin(), …): the Stengel–Spaldin kernels with the
+# center-penalty seed of `_stengel_spaldin_center_penalty_seed`
+allocate_workspace(
+    sm::SymmetricModel, obj::ConstrainedCenters{<:StengelSpaldin}, layout::SymmetricXYLayout, evaluation::SymmetricEvaluation;
+    backend = CPU(),
+) = allocate_workspace(sm, obj.objective, layout, evaluation; backend)
+allocate_workspace(
+    sm::SymmetricModel, obj::ConstrainedCenters{<:StengelSpaldin}, layout::SchurLayout, evaluation::SymmetricEvaluation;
+    backend = CPU(),
+) = SchurWorkspace(allocate_workspace(sm, obj, SymmetricXYLayout(), evaluation; backend), layout.basis)
+
+function fg!(
+        F, G_ibz, sm::SymmetricModel, obj::ConstrainedCenters{<:StengelSpaldin}, U_ibz::AbstractArray{<:Complex, 3},
+        ws::IBZFactorizedWorkspace,
+    )
+    U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
+    Ω, z = _fg_factorized_stengel_spaldin!(F, G_ibz, sm.overlaps, sm.constraint, ws; penalty = (obj.targets, obj.λ))
+    F === nothing && return nothing
+    r = _zone_average_centers(sm.constraint.neighbor_stars.kstencil, z)
+    return Ω + _center_penalty_value(r, obj.targets, obj.λ)
+end
+
+function fg!(
+        F, G_ibz, sm::SymmetricModel, obj::ConstrainedCenters{<:StengelSpaldin}, U_ibz::AbstractArray{<:Complex, 3},
+        ws::SymmetricFullMeshWorkspace,
+    )
+    U_ibz === ws.U_ibz || copyto!(ws.U_ibz, U_ibz)
+    reconstruct_gauges!(ws.full.U, ws.U_ibz, sm.constraint)
+    model, full = ws.model, ws.full
+    compute_MU_Mt!(full, model.kneighbors, model.overlaps, full.U)
+    GU = G_ibz === nothing ? nothing : full.GU
+    Ω, z = _omega_stengel_spaldin_fg!(
+        GU, model.kneighbors, model.overlaps, full.U, full.Mt, full.MU; penalty = (obj.targets, obj.λ),
+    )
+    G_ibz === nothing || pullback_gauges!(G_ibz, full.GU, sm.constraint)
+    F === nothing && return nothing
+    return Ω + _center_penalty_value(_zone_average_centers(model.kneighbors.kstencil, z), obj.targets, obj.λ)
+end
+
+fg!(
+    F, G_ibz, sm::SymmetricModel, obj::ConstrainedCenters{<:StengelSpaldin}, U_ibz::AbstractArray{<:Complex, 3},
+    ws::SchurWorkspace,
+) = fg!(F, G_ibz, sm, obj, U_ibz, ws.inner)
