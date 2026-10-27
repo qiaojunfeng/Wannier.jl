@@ -206,7 +206,7 @@ end
     isym = read_isym(dataset"Si2_hse/Si2.isym")
     ikig2rep = tabulate_littlegroup_reps(isym)
 
-    @test size(ikig2rep) == (isym.nkpts_ibz,)
+    @test size(ikig2rep) == (isym.n_kpts_ibz,)
     @test all(length(row) == isym.n_symops for row in ikig2rep)
     @test ikig2rep[1][1] === isym.littlegroup_reps[1]
     @test ikig2rep[29][82] === isym.littlegroup_reps[end]

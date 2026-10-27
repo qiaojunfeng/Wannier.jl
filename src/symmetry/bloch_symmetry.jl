@@ -64,7 +64,7 @@ function BlochSymmetry(
     all(op.ig == ig for (ig, op) in enumerate(symops)) ||
         throw(ArgumentError("symmetry operations must be stored in operation order, symops[ig].ig == ig"))
     ikig2rep = tabulate_littlegroup_reps(
-        littlegroup_reps; nkpts_ibz = length(kpoints_ibz), n_symops = length(symops)
+        littlegroup_reps; n_kpts_ibz = length(kpoints_ibz), n_symops = length(symops)
     )
     for (iki, row) in enumerate(ikig2rep)
         any(!isnothing, row) || throw(ArgumentError("IBZ kpoint $iki has no little-group representation"))

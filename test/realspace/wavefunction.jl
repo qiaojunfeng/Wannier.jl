@@ -22,8 +22,8 @@ end
 
         @test all(isapprox.(outxsf.W, refxsf.W; atol = 1.0e-4))
         @test isapprox(outxsf.atom_positions, refxsf.atom_positions; atol = 1.0e-5)
-        # refxsf.atoms = ["si", "si"], written by wannier90
-        @test parse.(Int, outxsf.atoms) == CrystalBase.atomic_number(titlecase.(refxsf.atoms))
+        # refxsf.atom_labels = ["si", "si"], written by wannier90
+        @test parse.(Int, outxsf.atom_labels) == CrystalBase.atomic_number(titlecase.(refxsf.atom_labels))
         @test isapprox(outxsf.convvec, refxsf.convvec; atol = 1.0e-5)
         @test isapprox(outxsf.primvec, refxsf.primvec; atol = 1.0e-5)
         @test isapprox(RealSpaceGrid(outxsf).X, RealSpaceGrid(refxsf).X; atol = 1.0e-5)

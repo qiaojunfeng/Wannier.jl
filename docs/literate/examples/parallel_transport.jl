@@ -233,7 +233,7 @@ convert the fractional grid to Cartesian coordinates,
 =#
 xsf = read_xsf("wjl_00001.xsf");
 X, Y, Z = Wannier.cartesianize_xyz(RealSpaceGrid(xsf));
-iMo = findfirst(==("42"), xsf.atoms)  # Mo, atomic number 42
+iMo = findfirst(==("42"), xsf.atom_labels)  # Mo, atomic number 42
 z_Mo = xsf.atom_positions[iMo][3]
 iz = argmin(abs.(Z[1, 1, :] .- z_Mo))
 

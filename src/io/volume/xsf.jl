@@ -17,7 +17,7 @@ RealSpaceGrid(xsf::WannierIO.Xsf) = RealSpaceGrid(xsf.span_vectors, xsf.origin, 
 # The atoms are labeled by atomic number.
 function _xsf(crystal::Crystal, rgrid::RealSpaceGrid, W::AbstractArray{<:Real, 3})
     lattice, atom_positions = crystal.lattice, crystal.atom_positions
-    atoms = string.(crystal.atom_numbers)
+    atom_labels = string.(crystal.atom_numbers)
 
     # atom_positions are fractional coordinates w.r.t. `lattice`; convert to Cartesian
     atom_positions_cart = vec3.(frac_to_cart(lattice, atom_positions))
@@ -33,7 +33,7 @@ function _xsf(crystal::Crystal, rgrid::RealSpaceGrid, W::AbstractArray{<:Real, 3
     return WannierIO.Xsf(
         mat3(lattice),
         mat3(lattice),
-        atoms,
+        atom_labels,
         atom_positions_cart,
         Vec3{Float64}(O),
         mat3(spanvec),

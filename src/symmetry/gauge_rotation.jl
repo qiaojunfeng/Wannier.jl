@@ -142,7 +142,7 @@ function symmetrize_gauges(
     U_sym = zeros_gauge(ComplexF64, nband, nwann, nk_ibz)
 
     ikig2rep = tabulate_littlegroup_reps(
-        littlegroup_reps; nkpts_ibz = nk_ibz, n_symops = nsym
+        littlegroup_reps; n_kpts_ibz = nk_ibz, n_symops = nsym
     )
 
     for ik in 1:nk_ibz
