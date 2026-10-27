@@ -85,6 +85,7 @@ include("io/w90/interpolation.jl")
 include("io/w90/tb.jl")
 include("io/w90/hr.jl")
 include("io/w90/spn.jl")
+include("io/operator_pack.jl")
 # Interpolation: evaluate a TightBindingModel at arbitrary kpoints
 include("interpolation/fourier_kernel.jl")
 include("interpolation/diagonalization.jl")

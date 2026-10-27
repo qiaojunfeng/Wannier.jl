@@ -31,6 +31,7 @@ evaluation:
 | Construct from a Wannier model | `TightBindingModel(model; operators, Rspace_scheme, symmetry)` |
 | Construct from a symmetry-constrained model | `TightBindingModel(sm, U_ibz; operators, Rspace_scheme, construction, Rspace_storage)` |
 | Construct from Wannier90 R-space data | `read_w90_hr`, `read_w90_tb`, or `read_w90_tb_chk_spn` |
+| Store in or load from HDF5, JLD2 or Zarr | `write_operator(file, OperatorPack(tb))`, `TightBindingModel(read_operator(file))` |
 | Symmetrize the operators of an existing model | `symmetrize(tb, symmetry)`, `covariance_residual(tb, symmetry)` |
 | Test covariance at chosen kpoints | `covariance_residual(tb, symmetry, kpoints)`, `covariance_residual(tb, observable, symops, kpoints)` |
 | Evaluate one or several observables | `interpolate(tb, observable_or_tuple, kpoints)` |
@@ -300,6 +301,27 @@ second R-space representation. `read_w90_tb_chk_spn` similarly combines
 `tb.dat`, `chk`, and `spn` directly into a model with a shared `:spin`
 primitive.
 
+## Compressed storage
+
+For compact files, a model is exported to a `WannierIO.OperatorPack` and
+written in HDF5, JLD2 or Zarr; the backend package must be loaded:
+
+```julia
+using HDF5
+
+write_operator("tb.h5", OperatorPack(tb); atol = 1e-10)
+tb = TightBindingModel(read_operator("tb.h5"); crystal)
+```
+
+The pack keeps the coefficients of every operator on the packed R-space
+domain, under the operator names, with their component axes. It does not keep
+the atoms, the Wannier centers, the operator laws or the symmetry: reading
+back takes the `crystal`, the `fractional_centers` (inferred from
+`:berry_connection` by default) and a `symmetry` as keywords, and knows the
+laws of the operators Wannier.jl builds by name. The sparse format drops
+entries below `atol` and stores `Float32` values by default; pass
+`value_type = ComplexF64` (and `atol = 0`) for a lossless file.
+
 ## General operators
 
 Additional lattice-periodic operators are supplied in Bloch space:
@@ -464,6 +486,7 @@ Pages = [
     "io/w90/interpolation.jl",
     "io/w90/hr.jl",
     "io/w90/spn.jl",
+    "io/operator_pack.jl",
     "interpolation/planning.jl",
     "interpolation/diagonalization.jl",
     "interpolation/observables/band_energy.jl",
