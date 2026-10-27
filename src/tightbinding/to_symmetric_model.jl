@@ -21,7 +21,7 @@
 # stored operation; `orbital_reps[ig].D` stores the matrix part D(g_ig) of the
 # action on the target Wannier functions (acting as D·c, or D·conj(c) for an
 # antiunitary operation), with the same SU(2) sign choice as d: the `u` field of the
-# operation, which is also what `WannierIO.standardize` gives for `.isym`
+# operation, which is also what `WannierIO.Isym(raw)` gives for `.isym`
 # files. Consumers that need the inverse operation use `_inverse_matrix`.
 # -----------------------------------------------------------------------------
 

@@ -8,7 +8,7 @@ export RelativisticHydrogenOrbital, orbital_reps, orbital_reps_mismatch, snap_ce
 # `rotmat` written to the `Rotation matrix of Wannier functions` section of
 # `.isym`) without its 32-point angular quadrature, which is exact only for
 # operations that map the quadrature grid onto itself. Conventions, all in the
-# standard Seitz form of `WannierIO.standardize` (see the header of
+# standard Seitz form of `WannierIO.Isym(raw)` (see the header of
 # `symops.jl`):
 # - ĝ r = W r + v in fractional coordinates; its Cartesian rotation is
 #   R = A W A⁻¹ (A: lattice vectors as columns), re-orthogonalized because the
@@ -33,7 +33,7 @@ export RelativisticHydrogenOrbital, orbital_reps, orbital_reps_mismatch, snap_ce
 #   each operation): pw2wannier90's `rotate_evc` rotates the wave functions
 #   with `U(R)` (`t_rev_spin · conjg(u_spin)` after conjugation for
 #   antiunitary ĝ), it writes the same `U(R)` as the `u` field of the `.isym`
-#   operations, and `WannierIO.standardize` inverts its raw orbital matrix of
+#   operations, and `WannierIO.Isym(raw)` inverts its raw orbital matrix of
 #   ĝ⁻¹ into D(ĝ) without changing the sign choice. Another sign choice
 #   (e.g. `U(R⁻¹)†`, which differs from `U(R)` by a sign for the twofold
 #   rotations and mirrors) relabels double-valued irreps.
@@ -464,7 +464,7 @@ The returned `Vector{WannierIO.OrbitalRep}` follows the convention of
 ``ĝ w_n = Σ_{n'} D_{n'n} w_{n'}(r − R_{n'})`` (column = original orbital; an
 antiunitary ĝ acts as `D K`), the inverse of the matrix pw2wannier90's
 `get_rotation_matrix` writes for the inverse operation, as
-`WannierIO.standardize` returns it. The entry `(i, j)` is
+`WannierIO.Isym(raw)` returns it. The entry `(i, j)` is
 ``∫ Y_i(x) Y_j(R⁻¹x) dΩ`` over the unit sphere, with `R` the Cartesian
 rotation of ĝ and `Y` the real spherical harmonics (l = 0..3) or w90 hybrids
 (sp, sp2, sp3, sp3d, sp3d2) in each orbital's `zaxis`/`xaxis` local axes; for

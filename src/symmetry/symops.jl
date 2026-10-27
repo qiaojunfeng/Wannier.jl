@@ -4,7 +4,7 @@ using WannierIO: SymOp, OrbitalRep, LittleGroupRep
 export clean_littlegroup_reps!, littlegroup_unitarity_residual, tabulate_littlegroup_reps
 
 # All symmetry operations are in the standard (ITA) Seitz convention as
-# returned by `WannierIO.read_isym` (see `WannierIO.standardize`):
+# returned by `WannierIO.read_isym` (see `WannierIO.Isym(raw)`):
 # - real space (fractional): ĝ r = W r + v
 # - kpoints (fractional): k′ = Wk k, with Wk = transpose(inv(W));
 #   for antiunitary (time-reversal) operations k′ = -Wk k
