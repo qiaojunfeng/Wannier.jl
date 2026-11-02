@@ -215,12 +215,16 @@ end
 # usage line replaces the Julia signature they print.
 function _docstring(command::Command)
     binding = Base.Docs.Binding(parentmodule(command.f), nameof(command.f))
-    multidoc = get(Base.Docs.meta(binding.mod), binding, nothing)
-    multidoc === nothing && return ""
-    index = findfirst(sig -> command.signature <: sig, multidoc.order)
-    index === nothing && return ""
-    docstr = multidoc.docs[multidoc.order[index]]
-    return strip(join(part for part in docstr.text if part isa AbstractString))
+    # a Tools method of a Wannier function keeps its docstring in Tools
+    for mod in unique((@__MODULE__, binding.mod))
+        multidoc = get(Base.Docs.meta(mod), binding, nothing)
+        multidoc === nothing && continue
+        index = findfirst(sig -> command.signature <: sig, multidoc.order)
+        index === nothing && continue
+        docstr = multidoc.docs[multidoc.order[index]]
+        return strip(join(part for part in docstr.text if part isa AbstractString))
+    end
+    return ""
 end
 
 function _print_commands(io::IO)

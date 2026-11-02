@@ -64,20 +64,6 @@ Pages   = [
 ]
 ```
 
-## File manipulation
-
-### Truncate Wannier90 matrices
-
-!!! tip
-
-    Here are some functions to remove some bands from `mmn`, `eig`, or `UNK` files,
-    so as to skip rerunning NSCF calculations and `pw2wannier90.x`.
-
-```@autodocs
-Modules = [Wannier]
-Pages   = ["io/truncate.jl"]
-```
-
 ## 3D visualization files
 
 ```@autodocs

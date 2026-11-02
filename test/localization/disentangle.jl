@@ -108,9 +108,9 @@ end
         @test U[f, :, ik] * U[f, :, ik]' ≈ I
     end
 
-    # truncation keeps the mask of the kept bands
-    truncated = Wannier.truncate(model, 1:12)
-    @test truncated.included_states == model.included_states[1:12, :]
+    # extracting bands keeps the mask of the kept bands
+    extracted = extract_bands(model, 1:12)
+    @test extracted.included_states == model.included_states[1:12, :]
 end
 
 @testitem "Laplacian preconditioner of the XY layout" setup = [DisentangleEnv] begin

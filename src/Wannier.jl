@@ -31,6 +31,7 @@ include("models/model.jl")
 include("models/spin_model.jl")
 include("models/gauge.jl")
 include("models/disentanglement.jl")
+include("models/extract_bands.jl")
 
 # Localization: Objective → Layout → Workspace → Problem/Solver
 include("localization/layouts.jl")
@@ -52,7 +53,6 @@ include("io/w90/amn.jl")
 include("io/w90/mmn.jl")
 include("io/w90/chk.jl")
 include("io/w90/model.jl")
-include("io/truncate.jl")
 
 include("Datasets.jl")
 

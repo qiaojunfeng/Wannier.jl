@@ -24,7 +24,7 @@ thus more efficient than SCDM, which requires wavefunctions in real space.
 ## Outline
 
 1. construct a [`Model`](@ref), by reading the `win`, `amn`, `mmn`, and `eig` files
-2. truncate the `Model` to the valence bands
+2. keep only the valence bands of the `Model`
 3. run `Wannier.jl` [`parallel_transport`](@ref) on the new `Model` to construct PTG
 4. further rotate the gauge to remove the gauge arbitraness of the first kpoint
 5. maxiaml localize to smoothen the gauge
@@ -72,7 +72,7 @@ U = localize(model);
 To Wannierize the valence bands, we need to remove the conduction bands from the `model`,
 i.e., keeping the first 7 bands (the second `1:7` means targeting 7 WFs)
 =#
-model_val = Wannier.truncate(model, 1:7, 1:7)
+model_val = extract_bands(model, 1:7, 1:7)
 #=
 In most cases, the initial gauge after truncation is often useless,
 we can inspect the initial spread by
@@ -184,7 +184,7 @@ Rerun with a finer kgrid and look at the differences.
 
 Similarly, we can Wannierize only the top valence band, with PTG
 =#
-model_top = Wannier.truncate(model, [7], [1])
+model_top = extract_bands(model, [7], [1])
 #=
 note the `[1]` specifies which WF to be kept, but this does not matter
 since we won't use the gauge from the previous `model.gauges`. We use
@@ -221,10 +221,10 @@ Again, rerun with a finer kgrid and see the improvements of interpolation qualit
 
 To plot the WF, first keep only the 7th band in the `UNK` files of the dataset,
 =#
-Wannier.truncate_unk(dataset"MoS2", [7], "truncate")
-# the new `UNK`s are stored in a subfolder `truncate`,
+extract_bands(dataset"MoS2/MoS2", [7]; unk = true)
+# the new `mmn`, `eig` and `UNK`s are stored in a subfolder `extracted`,
 # now write the real space WF
-write_realspace_wf("wjl", model_top; n_supercells = [3, 3, 1], unkdir = "truncate")
+write_realspace_wf("wjl", model_top; n_supercells = [3, 3, 1], unkdir = "extracted")
 #=
 and visualize the `wjl_00001.xsf` with your favorite tool, e.g., `vesta`.
 

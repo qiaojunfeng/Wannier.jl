@@ -67,7 +67,7 @@ end
     # Before commit a1b05ae, the `parallel_transport` function will fail with at `index_bvector`.
     model = read_w90(dataset"GaAs_coarse/GaAs")
     # only 4 valence bands as an isolated manifold
-    model = Wannier.truncate(model, 1:4, 1:4)
+    model = extract_bands(model, 1:4, 1:4)
     U, _ = parallel_transport(model)
     @test Wannier.isunitary(U)
     ϵ0, ϵ1 = Wannier.compute_error(model, U)
@@ -256,7 +256,7 @@ end
     end
     # (a) one band: the linearization is exact and one step gives div A = 0
     si = read_w90(dataset"Si2_valence_coarse/Si2")
-    si1 = Wannier.truncate(si, 1:1, 1:1)
+    si1 = extract_bands(si, 1:1, 1:1)
     n = Tuple(Wannier.kgrid(si1))
     function divergence(model, U)
         A, _ = Wannier.link_generators(model, U)

@@ -28,6 +28,13 @@ Modules = [Wannier]
 Pages   = ["models/model.jl"]
 ```
 
+## Band subsets
+
+```@autodocs
+Modules = [Wannier]
+Pages   = ["models/extract_bands.jl"]
+```
+
 ## Spread
 
 ```@autodocs

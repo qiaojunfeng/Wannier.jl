@@ -60,6 +60,16 @@ Modules = [Wannier.Tools]
 Pages   = ["tools/tb2hr.jl"]
 ```
 
+## Band subsets
+
+Keep some bands of the `mmn`, `eig` and `UNK` files, so as to skip rerunning
+the NSCF calculation and `pw2wannier90.x`.
+
+```@autodocs
+Modules = [Wannier.Tools]
+Pages   = ["tools/extract_bands.jl"]
+```
+
 ## Command line
 
 The Tools marked with [`@command`](@ref) are also subcommands of the `wannier`
