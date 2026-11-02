@@ -152,7 +152,9 @@ package's only solver hierarchy.
 - `dmat`, `d` — the little-group band-space representation
   `d(ĥ, k) = ⟨ψ_m|ĥ ψ_n⟩` (`littlegroup_reps`)
 - `a2b` — a mapping from index space `a` to index space `b`, indexed by
-  `a` (`fbz2ibz`, `ibz2fbz`, `b2b`, `ikig2rep`); read it as "a to b"
+  `a` (`fbz2ibz`, `ibz2fbz`, `b2b`, `ikig2rep`); read it as "a to b". Only
+  a `wannier` file-conversion command takes the style for formats instead
+  (`tb2hr`, `ibz2fbz`); in Julia code it is always an index map
 - `tb` — a `TightBindingModel`: persistent Wannier operators on one
   common R-space domain (also the w90 `_tb.dat` stem it is read from and
   written to)
@@ -200,6 +202,42 @@ on disk. It is the users' own vocabulary, so spelling it out ("overlap
 matrix file") would make the API harder to guess, not easier. The
 exception covers file-format names only — it does not license new
 abbreviations elsewhere in the exported surface.
+
+## Tools and the `wannier` command line
+`Wannier.Tools` (`src/tools/`) holds the file-to-file workflows: each reads
+input files, writes output files and returns its result, so the common tasks
+need no knowledge of the core API. Everything else belongs in the core layers;
+a Tools function only reads, calls the core, and writes.
+
+- **Commands.** A Tools method marked `@command` is also a subcommand of the
+  `wannier` Pkg app (`[apps.wannier]`, or `julia -m Wannier.Tools`). Its
+  positional arguments are paths, prefixes or the few numbers the task needs;
+  every argument and keyword carries a type the command line can parse
+  (string, `Bool`, integer, real, integer list), with no `kwargs...`. The
+  macro reads the types and defaults from the signature, so there is no table
+  to keep in sync, and `--help` prints the method's docstring.
+- **One function per quantity.** When the core already has a function for the
+  quantity, the file method is a method of it (`band_structure`,
+  `fermi_energy`, `localize`, `extract_bands`), not a second name.
+- **Command names.** A command that produces a quantity is named by its noun
+  (`band-structure`, `fermi-surface`, `fermi-energy`); one that acts on its
+  input files by a verb (`localize`, `extract-bands`, `remix-manifolds`); a
+  file conversion by the formats it maps, in the `a2b` style of `w90chk2chk`
+  (`tb2hr`). The command is the function name with dashes. `@command "name"`
+  overrides it only where the Julia name must differ, today only `ibz2fbz` for
+  `reconstruct_fbz_files`, since `ibz2fbz` already names the index map.
+- **Keywords** follow the tier-1 rule and mean the same thing in every command:
+  `out_prefix` and `out_dir` for outputs, `kgrid` for a uniform mesh,
+  `fermi_energy`, and `nothing` for an option that is off, never a sentinel
+  value. Outputs default to `out_prefix = "wjl"`, so that they never overwrite
+  the wannier90 files of the input prefix.
+- **Errors.** Reject invalid input with an `ArgumentError`; the command line
+  reports it in one line with exit code 1, and keeps the stack trace of any
+  other exception.
+- **Gauges** are written as one `prefix_u.mat`, the whole `n_bands × n_wann`
+  `U(k)` in DFT band order, as the datasets store them; wannier90's split into
+  `u_dis.mat` and `u.mat`, and its band order inside the outer window, belong
+  to `write_chk` only.
 
 ## Code Style
 - Use 4 spaces for indentation.
