@@ -59,7 +59,7 @@ usage: wannier <command> [<arguments>] [--<option>=<value> ...]
        wannier <command> --help
 
 commands:
-  wannier fermisurf <prefix> [--nk=<Int>] [--dk=<Float64>] [--ef=<Float64>] [--outprefix=<String>]
+  wannier band-structure <prefix> [--win-file=<String>] [--out-prefix=<String>]
   ...
 ```
 

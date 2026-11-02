@@ -1,40 +1,37 @@
+export fermi_surface
+
 """
     $(SIGNATURES)
 
-Interpolate the Fermi surface of `tb` and write it to `outprefix.bxsf`.
+Interpolate the band energies of `tb` on a uniform kgrid of the whole
+Brillouin zone and write them to `out_prefix.bxsf`, for Fermi-surface viewers
+such as XCrySDen or FermiSurfer. Returns the `WannierIO.Bxsf`.
 
 See the method on a `prefix` for the keywords.
 """
-function fermisurf(
+function fermi_surface(
         tb::TightBindingModel;
-        nk::Int = 50,
-        dk::Float64 = -0.04,
-        ef::Float64 = 0.0,
-        outprefix::String = "wjl",
+        kgrid::AbstractVector{<:Integer} = [50, 50, 50],
+        kgrid_spacing::Union{Nothing, Real} = nothing,
+        fermi_energy::Real = 0.0,
+        out_prefix::AbstractString = "wjl",
     )
     @printf("* Fermi surface interpolation started on %s\n", string(now()))
 
     recip_latt = reciprocal_lattice(tb)
-
-    if dk > 0
-        nk = map(eachcol(recip_latt)) do b
-            round(Int, norm(b) / dk)
-        end
+    if !isnothing(kgrid_spacing)
+        kgrid = map(b -> round(Int, norm(b) / kgrid_spacing), eachcol(recip_latt))
     end
-
-    nks = _get_bxsf_nks(nk)
+    length(kgrid) == 3 || throw(ArgumentError("kgrid needs 3 entries, got $(length(kgrid))"))
+    # bxsf needs a general grid, whose last kpoint is the periodic image of the
+    # first one, so each direction has one more point
+    nks = kgrid .+ 1
     @printf("Interpolation grid: %d %d %d\n", nks...)
 
     # kpoints are in fractional coordinates
     kpoints = Wannier.uniform_kpoints(nks; endpoint = true)
 
     eigenvalues = interpolate(tb, BandEnergy(), kpoints).band_energy
-
-    # kpoints = reshape(kpoints, 3, n_kz, n_ky, n_kx)
-    # E = reshape(E, nwann, n_kz, n_ky, n_kx)
-    # # and permutedims
-    # kpoints = permutedims(kpoints, (1, 4, 3, 2))
-    # E = permutedims(E, (1, 4, 3, 2))
 
     # reshape eigenvalues to a nwann * nkx * nky * nkz array
     E = zeros(n_wannier(tb), nks...)
@@ -51,55 +48,44 @@ function fermisurf(
 
     coordinates = map(size -> collect(range(0.0, 1.0; length = size)), nks)
     bxsf = WannierIO.Bxsf(
-        ef,
+        fermi_energy,
         Vec3(0.0, 0.0, 0.0),
         recip_latt,
         coordinates...,
         E,
     )
-    WannierIO.write_bxsf("$outprefix.bxsf", bxsf)
+    WannierIO.write_bxsf("$out_prefix.bxsf", bxsf)
 
     @printf("* Fermi surface interpolation finished on %s\n", string(now()))
-    return nothing
+    return bxsf
 end
 
 """
     $(SIGNATURES)
 
-Interpolate the Fermi surface of the tight-binding model in `prefix_tb.dat`
-(and `prefix_wsvec.dat` when present), and write it to `outprefix.bxsf`.
+Interpolate the band energies of the tight-binding model in `prefix_tb.dat`
+(and `prefix_wsvec.dat` when present) on a uniform kgrid of the whole
+Brillouin zone and write them to `out_prefix.bxsf`, for Fermi-surface viewers
+such as XCrySDen or FermiSurfer. Returns the `WannierIO.Bxsf`.
 
 # Keyword Arguments
-- `nk`: number of interpolated kpoints along each reciprocal lattice vector.
-    Default is `50`. Note in output bxsf, there will be 51 points, since the
-    bxsf format requires general grid, i.e., the last kpoint is the periodic
-    image of the first one. This also restores the behavior of wannier90.
-- `dk`: spacing of interpolated kpoints along each reciprocal lattice vector,
-    in unit of `Å^-1`. Default is a negative number, meaning `nk` is used
-    instead; if `dk` > 0, `dk` will take precedence.
-    The number of interpolated kpoints is the nearest integer to `b/dk`,
-    where `b` is the norm of each reciprocal lattice vector. Also plus 1 due to
-    the same reason in `nk`.
-- `ef`: Fermi energy. Default is `0.0`.
-- `outprefix`: output prefix for bxsf. Default is `wjl`
+- `kgrid`: number of kpoints along each reciprocal lattice vector, e.g.
+    `50,50,50` on the command line. Default is `[50, 50, 50]`. The bxsf has one
+    more point along each, since its general grid ends on the periodic image
+    of the first kpoint, as wannier90 writes it.
+- `kgrid_spacing`: spacing of the kpoints along each reciprocal lattice
+    vector, in Å⁻¹. When given, it replaces `kgrid` by the nearest integers to
+    `|b| / kgrid_spacing`, with `|b|` the norm of each reciprocal lattice vector.
+- `fermi_energy`: Fermi energy in eV, recorded in the bxsf. Default is `0.0`.
+- `out_prefix`: prefix of the output bxsf. Default is `wjl`.
 """
-@command function fermisurf(
+@command function fermi_surface(
         prefix::AbstractString;
-        nk::Int = 50,
-        dk::Float64 = -0.04,
-        ef::Float64 = 0.0,
-        outprefix::String = "wjl",
+        kgrid::AbstractVector{<:Integer} = [50, 50, 50],
+        kgrid_spacing::Union{Nothing, Float64} = nothing,
+        fermi_energy::Float64 = 0.0,
+        out_prefix::AbstractString = "wjl",
     )
-    return fermisurf(read_w90_tb(prefix); nk, dk, ef, outprefix)
-end
-
-function _get_bxsf_nks(nks::AbstractVector)
-    @assert length(nks) == 3 "nks must be a 3-element vector"
-    # bxsf need general grid, i.e., the last kpoint is the periodic image of the
-    # first one, so I increase the n_k by 1
-    return map(n -> n + 1, nks)
-end
-
-function _get_bxsf_nks(nk::Integer)
-    return _get_bxsf_nks([nk, nk, nk])
+    tb = read_w90_tb(prefix)
+    return fermi_surface(tb; kgrid, kgrid_spacing, fermi_energy, out_prefix)
 end

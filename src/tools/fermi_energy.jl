@@ -19,7 +19,7 @@ which is refined adaptively near the Fermi surface. Prints and returns it.
 - `prefactor`: electrons per state, 2 without spin-orbit coupling and 1 with
     it. Default is `2`.
 """
-@command function Wannier.compute_fermi_energy(
+@command "fermi-energy" function Wannier.compute_fermi_energy(
         prefix::AbstractString,
         n_electrons::Real,
         kgrid::AbstractVector{<:Integer};

@@ -100,10 +100,10 @@ fig
 ## Fermi surface
 
 Interpolate eigenvalues on a uniform ``30 \times 30 \times 30`` mesh.
-`Wannier.Tools.fermisurf` handles the endpoint convention (bxsf needs the last kpoint
+`Wannier.Tools.fermi_surface` handles the endpoint convention (bxsf needs the last kpoint
 to be the periodic image of the first, so the actual grid is ``31^3``).
 =#
-Wannier.Tools.fermisurf(tb; nk = 30, ef = εF, outprefix = "Cu")
+Wannier.Tools.fermi_surface(tb; kgrid = [30, 30, 30], fermi_energy = εF, out_prefix = "Cu");
 
 #=
 The output `Cu.bxsf` can be visualised with e.g. FermiSurfer or VESTA.

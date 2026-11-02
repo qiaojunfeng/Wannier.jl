@@ -29,7 +29,7 @@ Pages = ["tools.md"]
 
 ```@autodocs
 Modules = [Wannier.Tools]
-Pages   = ["tools/mrwf.jl"]
+Pages   = ["tools/remix_manifolds.jl"]
 ```
 
 ## IBZ reconstruction
@@ -64,7 +64,7 @@ Pages   = ["tools/fermi_energy.jl"]
 
 ```@autodocs
 Modules = [Wannier.Tools]
-Pages   = ["tools/interpolate_bands.jl"]
+Pages   = ["tools/band_structure.jl"]
 ```
 
 ## File conversion
@@ -92,20 +92,29 @@ without installing as `julia --project -m Wannier.Tools`:
 
 ```bash
 wannier --help                     # list the commands
-wannier fermisurf --help           # usage, defaults and docstring of one
-wannier fermisurf silicon --nk=40 --ef 6.2
-wannier reconstruct-fbz-files silicon
-wannier interpolate-bands silicon --out-prefix=wjl
-wannier tb2hr silicon silicon_new
+wannier fermi-surface --help       # usage, defaults and docstring of one
 wannier localize silicon --max-iter=500    # writes the gauge to wjl_u.mat
-wannier compute-fermi-energy silicon 8 24,24,24 --smearing=fermi-dirac
-wannier extract-bands silicon 1:4 --outdir=valence
+wannier band-structure silicon
+wannier fermi-surface silicon --kgrid=40,40,40 --fermi-energy 6.2
+wannier fermi-energy silicon 8 24,24,24 --smearing=fermi-dirac
+wannier extract-bands silicon 1:4 --out-dir=valence
+wannier remix-manifolds silicon groups.toml --run-max-localization
+wannier ibz2fbz silicon
+wannier tb2hr silicon silicon_new
 ```
 
 A subcommand is named after its function, with dashes for underscores, and
-calls the method its `@command` marks. Positional arguments are paths or
+calls the method its `@command` marks. Two are named for the command line
+instead: `fermi-energy` runs `compute_fermi_energy`, since `fermi_energy` is
+a common variable name, and `ibz2fbz` runs `reconstruct_fbz_files`, in the
+`a2b` style of file conversions like `tb2hr`, since `ibz2fbz` already names
+the IBZ-to-FBZ index map in the code. The names follow one rule: a command
+that produces a quantity is named by its noun (`band-structure`,
+`fermi-surface`, `fermi-energy`), one that acts on its input files by a verb
+(`localize`, `extract-bands`, `remix-manifolds`), and a file conversion by
+the formats it maps (`tb2hr`, `ibz2fbz`). Positional arguments are paths or
 prefixes, keywords are written `--key=value` or `--key value`, and a `Bool`
-keyword alone (`--run-dis`) means `true`. A vector of integers is written as a
+keyword alone (`--run-disentanglement`) means `true`. A vector of integers is written as a
 comma-separated list of numbers and ranges, e.g. `1:16,20`. The argument types are those of the
 method signature, so a new Tools method becomes a command by adding
 `@command` before its `function`.

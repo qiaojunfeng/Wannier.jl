@@ -16,13 +16,13 @@ using ..Wannier: Model
 
 include("command.jl")
 
-include("mrwf.jl")
+include("remix_manifolds.jl")
 
 include("reconstruct.jl")
 
 include("fermi_surface.jl")
 
-include("interpolate_bands.jl")
+include("band_structure.jl")
 
 include("tb2hr.jl")
 
@@ -52,8 +52,8 @@ include("localize.jl")
     @compile_workload begin
         redirect_stdout(devnull) do
             main(["--help"])
-            main(["fermisurf", "--help"])
-            main(["fermisurf", prefix, "--nk=3", "--outprefix=$prefix"])
+            main(["fermi-surface", "--help"])
+            main(["fermi-surface", prefix, "--kgrid=3,3,3", "--out-prefix=$prefix"])
         end
     end
     rm(directory; recursive = true)

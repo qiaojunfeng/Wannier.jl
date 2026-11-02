@@ -20,8 +20,8 @@ end
     code, output = run_main(["--help"])
     @test code == 0
     for name in (
-            "compute-fermi-energy", "extract-bands", "fermisurf", "interpolate-bands",
-            "localize", "mrwf", "reconstruct-fbz-files", "tb2hr",
+            "band-structure", "extract-bands", "fermi-energy", "fermi-surface",
+            "ibz2fbz", "localize", "remix-manifolds", "tb2hr",
         )
         @test occursin("wannier $name <prefix>", output)
     end
@@ -32,15 +32,20 @@ end
     @test occursin("unknown command `nope`", output)
 
     # the help of a command is its usage, the keyword defaults and the docstring
-    code, output = run_main(["fermisurf", "--help"])
+    code, output = run_main(["fermi-surface", "--help"])
     @test code == 0
-    @test occursin("[--nk=<Int>] [--dk=<Float64>]", output)
-    @test occursin(r"--outprefix\s+wjl", output)
-    @test occursin("write it to `outprefix.bxsf`", output)
+    @test occursin("[--kgrid=<Int list>] [--kgrid-spacing=<Float64>]", output)
+    @test occursin(r"--out-prefix\s+wjl", output)
+    @test occursin("write them to `out_prefix.bxsf`", output)
     # a default that depends on an earlier argument is shown as written
-    @test occursin("\"\$(prefix).chk\"", last(run_main(["mrwf", "--help"])))
+    @test occursin("\"\$(prefix).chk\"", last(run_main(["remix-manifolds", "--help"])))
     # a `Bool` option takes no value
-    @test occursin(" [--run-dis] ", last(run_main(["mrwf", "--help"])))
+    @test occursin(" [--run-disentanglement] ", last(run_main(["remix-manifolds", "--help"])))
+    # a command named apart from its function prints the docstring of that function
+    code, output = run_main(["fermi-energy", "--help"])
+    @test code == 0
+    @test occursin("usage: wannier fermi-energy <prefix> <n_electrons> <kgrid>", output)
+    @test occursin("Fermi energy in eV of the tight-binding model", output)
 
     # an invalid input the tool itself detects is reported the same way
     code, output = run_main(["tb2hr", "same", "same"])
@@ -48,12 +53,12 @@ end
     @test occursin("wannier tb2hr: out_prefix must differ from prefix", output)
 
     for (args, message) in (
-            (["fermisurf"], "expected 1 argument, got 0"),
-            (["fermisurf", "a", "b"], "expected 1 argument, got 2"),
-            (["mrwf", "a"], "expected 2 to 3 arguments, got 1"),
-            (["fermisurf", "x", "--nk=abc"], "option --nk expects Int, got \"abc\""),
-            (["fermisurf", "x", "--nk"], "option --nk needs a value"),
-            (["fermisurf", "x", "--bogus=1"], "unknown option --bogus"),
+            (["fermi-surface"], "expected 1 argument, got 0"),
+            (["fermi-surface", "a", "b"], "expected 1 argument, got 2"),
+            (["remix-manifolds", "a"], "expected 2 to 3 arguments, got 1"),
+            (["fermi-surface", "x", "--fermi-energy=abc"], "option --fermi-energy expects Float64, got \"abc\""),
+            (["fermi-surface", "x", "--kgrid"], "option --kgrid needs a value"),
+            (["fermi-surface", "x", "--bogus=1"], "unknown option --bogus"),
         )
         status, printed = run_main(args)
         @test status == 1
@@ -65,12 +70,12 @@ end
 @testitem "Tools.@command reads the types from the signature" begin
     using Wannier.Tools: @command
 
-    (; arguments, n_required, keywords, signature) = Wannier.Tools.COMMANDS["mrwf"]
+    (; arguments, n_required, keywords, signature) = Wannier.Tools.COMMANDS["remix-manifolds"]
     @test arguments == [:prefix => String, :config_file => String, :mmn_cubic => String]
     @test n_required == 2
     @test keywords == [
-        :chk => String, :rot_unk => Bool, :run_dis => Bool, :run_optrot => Bool,
-        :run_maxloc => Bool,
+        :chk => String, :rotate_unk => Bool, :run_disentanglement => Bool,
+        :run_optimal_rotation => Bool, :run_max_localization => Bool,
     ]
     @test signature == Tuple{AbstractString, AbstractString}
 
@@ -98,7 +103,7 @@ end
     @test !haskey(Wannier.Tools.COMMANDS, "g")
 end
 
-@testitem "Tools.main runs fermisurf as the Julia call" setup = [CommandLine] begin
+@testitem "Tools.main runs fermi-surface as the Julia call" setup = [CommandLine] begin
     using Wannier.Datasets
     using WannierIO: read_bxsf
 
@@ -106,17 +111,21 @@ end
     directory = mktempdir()
     cli, api = joinpath(directory, "cli"), joinpath(directory, "api")
     # both option spellings, `--key value` and `--key=value`
-    code, _ = run_main(["fermisurf", prefix, "--nk", "4", "--ef=1.5", "--outprefix=$cli"])
+    code, _ = run_main(
+        ["fermi-surface", prefix, "--kgrid", "4,4,4", "--fermi-energy=1.5", "--out-prefix=$cli"]
+    )
     @test code == 0
-    redirect_stdout(devnull) do
-        Wannier.Tools.fermisurf(read_w90_tb(prefix); nk = 4, ef = 1.5, outprefix = api)
+    bxsf_api = redirect_stdout(devnull) do
+        Wannier.Tools.fermi_surface(read_w90_tb(prefix); kgrid = [4, 4, 4], fermi_energy = 1.5, out_prefix = api)
     end
-    bxsf_cli, bxsf_api = read_bxsf("$cli.bxsf"), read_bxsf("$api.bxsf")
+    bxsf_cli = read_bxsf("$cli.bxsf")
     @test bxsf_cli.fermi_energy == 1.5
-    @test bxsf_cli.E == bxsf_api.E
+    @test bxsf_cli.E == read_bxsf("$api.bxsf").E
+    # the returned bxsf is the one written, to the precision of the file
+    @test bxsf_api.E ≈ bxsf_cli.E
 end
 
-@testitem "Tools.main runs reconstruct-fbz-files" setup = [CommandLine] begin
+@testitem "Tools.main runs ibz2fbz" setup = [CommandLine] begin
     using Wannier.Datasets
 
     mktempdir() do directory
@@ -126,7 +135,7 @@ end
         end
         symlink(dataset"Si2_hse/outputs/Si2.nnkp", "$prefix.nnkp")
         out = joinpath(directory, "out")
-        @test first(run_main(["reconstruct-fbz-files", prefix, out])) == 0
+        @test first(run_main(["ibz2fbz", prefix, out])) == 0
         @test read_eig("$out.eig") == read_eig(dataset"Si2_hse/Si2.eig")
         @test isfile("$out.amn") && isfile("$out.mmn")
     end

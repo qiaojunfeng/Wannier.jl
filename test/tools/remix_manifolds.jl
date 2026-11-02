@@ -78,7 +78,7 @@ end
         gauge_matrices(read_chk(dataset"TiO2/outputs/val/TiO2.chk"))
 end
 
-@testitem "Tools.mrwf validates the cubic mmn" begin
+@testitem "Tools.remix_manifolds validates the cubic mmn" begin
     using Wannier.Datasets
     using WannierIO: read_mmn
 
@@ -90,7 +90,7 @@ end
     outdirs = [mktempdir(), mktempdir()]
 
     # the default `mmn` has 10 b-vectors, so it must be refused
-    @test_throws "number of b-vectors in mmn_cubic must be 6" Wannier.Tools.mrwf(
+    @test_throws "number of b-vectors in mmn_cubic must be 6" Wannier.Tools.remix_manifolds(
         dataset"TiO2/TiO2", indices, outdirs, dataset"TiO2/TiO2.mmn"
     )
 
@@ -101,7 +101,7 @@ end
     reading `kpb_k[1]` instead yields 1 and trips the b-vector check first.
     Both checks run before any parallel transport, so this stays cheap.
     =#
-    @test_throws "number of kpoints in mmn_cubic must match" Wannier.Tools.mrwf(
+    @test_throws "number of kpoints in mmn_cubic must match" Wannier.Tools.remix_manifolds(
         dataset"Si2/Si2", [1:2, 3:4], outdirs, dataset"TiO2/TiO2_cubic.mmn";
         chk = dataset"Si2/outputs/Si2.chk"
     )

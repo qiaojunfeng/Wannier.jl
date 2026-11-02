@@ -1,6 +1,8 @@
 using OrderedCollections
 using TOML: parsefile
 
+export remix_manifolds
+
 """
     $(SIGNATURES)
 
@@ -21,25 +23,25 @@ then this command split MLWFs into several subgroups.
     1st argument `model`.
 
 # Keyword Arguments
-- `run_dis`: run disentangle on the `model`
-- `run_optrot`: max localize w.r.t. single unitary matrix after parallel transport.
+- `run_disentanglement`: run disentangle on the `model`
+- `run_optimal_rotation`: max localize w.r.t. single unitary matrix after parallel transport.
     Should further reduce the spread and much closer to the true max localization.
-- `run_maxloc`: run a final max localize w.r.t. all kpoints.
+- `run_max_localization`: run a final max localize w.r.t. all kpoints.
     Should reach the true max localization.
 """
-function mrwf(
+function remix_manifolds(
         model::Model,
         indices::AbstractVector{T},
         model_cubic::Model = model;
-        run_dis::Bool = false,
-        run_optrot::Bool = false,
-        run_maxloc::Bool = false,
+        run_disentanglement::Bool = false,
+        run_optimal_rotation::Bool = false,
+        run_max_localization::Bool = false,
     ) where {T <: AbstractVector}
     # Check input
     length(indices) > 0 || @error "indices must not be empty"
 
     # The valcond MLWFs
-    run_dis && (model.gauges .= localize(model))
+    run_disentanglement && (model.gauges .= localize(model))
 
     # @info "Spread of input model"
     # show(spread(model))
@@ -58,14 +60,14 @@ function mrwf(
         @info "Group $i after parallel transport:" spread(m)
         println("\n")
 
-        if run_optrot
+        if run_optimal_rotation
             @info "Run optimal rotation"
             println()
             W = localize(m, MarzariVanderbilt(), WLayout())
             m.gauges .= merge_gauge(m.gauges, W)
         end
 
-        if run_maxloc
+        if run_max_localization
             @info "Run max localization"
             println()
             m.gauges .= localize(m)
@@ -92,15 +94,15 @@ end
 # Keyword Arguments
 - `chk`: path of chk file to get the unitary matrices for the `prefix.mmn`
     calculation, if `nothing`, read the initial gauges from `prefix.amn` file.
-- `rot_unk`: generate `unk` files for subgroups, for plotting WFs
+- `rotate_unk`: generate `unk` files for subgroups, for plotting WFs
 """
-function mrwf(
+function remix_manifolds(
         prefix::AbstractString,
         indices::AbstractVector{T},
         outdirs::AbstractVector{S},
         mmn_cubic::Union{Nothing, AbstractString} = nothing;
         chk::Union{Nothing, AbstractString} = "$prefix.chk",
-        rot_unk::Bool = false,
+        rotate_unk::Bool = false,
         kwargs...,
     ) where {T <: AbstractVector, S <: AbstractString}
     length(indices) == length(outdirs) ||
@@ -118,7 +120,7 @@ function mrwf(
     end
 
     if isnothing(mmn_cubic)
-        models_Us = mrwf(model, indices; kwargs...)
+        models_Us = remix_manifolds(model, indices; kwargs...)
     else
         # Read mmn file for cubic neighbors
         # I assume the kpoints,
@@ -146,7 +148,7 @@ function mrwf(
             model; kneighbors = kneighbors_cubic,
             overlaps = Wannier.invpermute_bvectors(M_cubic, order),
         )
-        models_Us = mrwf(model, indices, model_cubic; kwargs...)
+        models_Us = remix_manifolds(model, indices, model_cubic; kwargs...)
     end
 
     win = read_win("$prefix.win")
@@ -190,7 +192,7 @@ function mrwf(
     end
 
     # UNK files for plotting WFs
-    if rot_unk
+    if rotate_unk
         dir = dirname(prefix)
         isempty(dir) && (dir = ".")
         # This writes to the folder of prefix
@@ -216,26 +218,26 @@ end
     see the method on `indices` and `outdirs`.
 
 # Keyword Arguments
-- `chk`, `rot_unk`: see the method on `indices` and `outdirs`.
-- `run_dis`, `run_optrot`, `run_maxloc`: see the method on a `Model`.
+- `chk`, `rotate_unk`: see the method on `indices` and `outdirs`.
+- `run_disentanglement`, `run_optimal_rotation`, `run_max_localization`: see the method on a `Model`.
 """
-@command function mrwf(
+@command function remix_manifolds(
         prefix::AbstractString,
         config_file::AbstractString,
         mmn_cubic::Union{Nothing, AbstractString} = nothing;
         chk::Union{Nothing, AbstractString} = "$prefix.chk",
-        rot_unk::Bool = false,
-        run_dis::Bool = false,
-        run_optrot::Bool = false,
-        run_maxloc::Bool = false,
+        rotate_unk::Bool = false,
+        run_disentanglement::Bool = false,
+        run_optimal_rotation::Bool = false,
+        run_max_localization::Bool = false,
     )
     @info "reading config file: $config_file"
     groups = parsefile(config_file)["groups"]
     indices = groups["indices"]
     outdirs = groups["outdirs"]
-    return mrwf(
+    return remix_manifolds(
         prefix, indices, outdirs, mmn_cubic;
-        chk, rot_unk, run_dis, run_optrot, run_maxloc,
+        chk, rotate_unk, run_disentanglement, run_optimal_rotation, run_max_localization,
     )
 end
 
@@ -248,9 +250,9 @@ end
 - `outdir_cond`: dirname for output conduction `amn`/`mmn`/`eig`. Default is `cond`
 
 # Keyword Arguments
-See [`mrwf`](@ref) for more details.
+See [`remix_manifolds`](@ref) for more details.
 """
-function mrwf(
+function remix_manifolds(
         prefix::AbstractString,
         nval::Integer,
         outdir_val::AbstractString = "val",
@@ -266,7 +268,7 @@ function mrwf(
     indices = [[1:nval, (nval + 1):nwan]]
     outdirs = [[outdir_val, outdir_cond]]
 
-    return mrwf(prefix, indices, outdirs, mmn_cubic; kwargs...)
+    return remix_manifolds(prefix, indices, outdirs, mmn_cubic; kwargs...)
 end
 
 """

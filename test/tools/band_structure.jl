@@ -1,11 +1,11 @@
-@testitem "Tools.interpolate_bands reproduces the wannier90 band files" begin
+@testitem "band_structure of a tb.dat reproduces the wannier90 band files" begin
     using Wannier.Datasets
 
     prefix = dataset"Si2_valence/outputs/MDRS/Si2_valence"
     out_prefix = joinpath(mktempdir(), "si")
     code = Wannier.Tools.main(
         [
-            "interpolate-bands", prefix,
+            "band-structure", prefix,
             "--win-file=$(dataset"Si2_valence/Si2_valence.win")", "--out-prefix=$out_prefix",
         ]
     )
@@ -23,7 +23,7 @@
     first_line = findfirst(contains("begin kpoint_path"), lines)
     last_line = findfirst(contains("end kpoint_path"), lines)
     write(win_file, join(lines[setdiff(eachindex(lines), first_line:last_line)], "\n"))
-    @test_throws "has no kpoint_path block" Wannier.Tools.interpolate_bands(
+    @test_throws "has no kpoint_path block" band_structure(
         prefix; win_file, out_prefix
     )
 end

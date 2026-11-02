@@ -9,7 +9,7 @@
     @test isapprox(εF, 4.637512665199997; atol = 1.0e-3)
     # the same through the command line
     code = redirect_stdout(devnull) do
-        Wannier.Tools.main(["compute-fermi-energy", prefix, "7.1", "12,12,12", "--kBT=0.01"])
+        Wannier.Tools.main(["fermi-energy", prefix, "7.1", "12,12,12", "--kBT=0.01"])
     end
     @test code == 0
 

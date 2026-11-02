@@ -93,8 +93,8 @@ fermi_energy = compute_fermi_energy(
     [12, 12, 12],
 )
 
-Wannier.Tools.fermisurf(
-    tb; nk = 50, ef = fermi_energy, outprefix = "bands"
+Wannier.Tools.fermi_surface(
+    tb; kgrid = [50, 50, 50], fermi_energy, out_prefix = "bands"
 )
 ```
 

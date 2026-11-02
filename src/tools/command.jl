@@ -45,22 +45,33 @@ _option_name(keyword::Symbol) = "--" * replace(string(keyword), '_' => '-')
 
 """
     @command function f(prefix::AbstractString, ...; key::T = default, ...) ... end
+    @command "name" function f(...) ... end
 
 Define a Tools method and register it as the subcommand `f` of the `wannier`
-command line, with underscores of the name written as dashes. Every
-positional argument and keyword must carry a type the command line can parse:
-a string, a `Bool`, an integer, a real number or a vector of integers
-(written `1:16,20`), or one of these in a `Union{Nothing, T}`. A docstring placed above `@command` documents the method
-and is printed by `wannier f --help`.
+command line, with underscores of the name written as dashes, or as the
+subcommand `name` when one is given. A name is given only where the command
+line reads better than the Julia function can be named (`fermi-energy` for
+`compute_fermi_energy`, since `fermi_energy` is a common variable).
+
+Every positional argument and keyword must carry a type the command line can
+parse: a string, a `Bool`, an integer, a real number or a vector of integers
+(written `1:16,20`), or one of these in a `Union{Nothing, T}`. A docstring
+placed above `@command` documents the method and is printed by
+`wannier f --help`.
 """
-macro command(def)
+macro command(args...)
+    length(args) in (1, 2) || error("@command expects an optional name and a function definition")
+    def = last(args)
+    command_name = length(args) == 2 ? first(args) : nothing
+    isnothing(command_name) || command_name isa String ||
+        error("@command: the name must be a string literal")
     Meta.isexpr(def, (:function, :(=))) || error("@command expects a function definition")
     sig = def.args[1]
     while Meta.isexpr(sig, (:where, :(::)))
         sig = sig.args[1]
     end
     Meta.isexpr(sig, :call) || error("@command expects a function definition")
-    name = sig.args[1]
+    f = sig.args[1]
     parameters = filter(a -> Meta.isexpr(a, :parameters), sig.args[2:end])
     positional = filter(a -> !Meta.isexpr(a, :parameters), sig.args[2:end])
     keywords = isempty(parameters) ? [] : only(parameters).args
@@ -76,8 +87,8 @@ macro command(def)
     return quote
         Base.@__doc__ $(esc(def))
         _register_command!(
-            $(esc(name)), $(pairs_expr(arguments)), $n_required,
-            $(pairs_expr(kwargs)), $defaults,
+            $(esc(f)), $(pairs_expr(arguments)), $n_required,
+            $(pairs_expr(kwargs)), $defaults, $command_name,
         )
     end
 end
@@ -93,8 +104,8 @@ function _command_argument(ex)
     return (; name = ex.args[1], type = ex.args[2], default)
 end
 
-function _register_command!(f, arguments, n_required, keywords, defaults)
-    name = _command_name(f)
+function _register_command!(f, arguments, n_required, keywords, defaults, name)
+    name = something(name, _command_name(f))
     haskey(COMMANDS, name) && error("@command: `$name` is already a command")
     parse_type(pair) = first(pair) => _argument_type(last(pair), first(pair))
     signature = Tuple{(last(a) for a in arguments[1:n_required])...}

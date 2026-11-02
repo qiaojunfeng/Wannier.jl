@@ -16,7 +16,7 @@ separately.
 1. construct a [`Model`](@ref) for a Wannier90-Wannierized
     valence + conduction calculation of TiO$_2$
 2. split the `Model` into two groups for valence and conduction, respectively,
-    and get initial gauge matrices for the two groups through [`mrwf`](@ref Wannier.Tools.mrwf)
+    and get initial gauge matrices for the two groups through [`remix_manifolds`](@ref Wannier.Tools.remix_manifolds)
 3. maximally localize the two groups of WFs
 =#
 
@@ -99,9 +99,9 @@ indices = [1:16, 17:26]
 
 #=
 Apart from calling the [`split_model`](@ref) function, we can also use a
-convenience function [`mrwf`](@ref Wannier.Tools.mrwf),
+convenience function [`remix_manifolds`](@ref Wannier.Tools.remix_manifolds),
 =#
-(model_v, U_v), (model_c, U_c) = Wannier.Tools.mrwf(model, indices, model_cubic);
+(model_v, U_v), (model_c, U_c) = Wannier.Tools.remix_manifolds(model, indices, model_cubic);
 #=
 Returned are two separated `Model`s, and the two corresponding gauge transformation
 matrices from the total manifold to the two separated submanifolds.
@@ -163,7 +163,7 @@ spread(model_c_test)
     valence or conduction in the `val` or `cond` folder, respectively.
 =#
 outdirs = ["val", "cond"]
-Wannier.Tools.mrwf(dataset"TiO2/TiO2", indices, outdirs, dataset"TiO2/TiO2_cubic.mmn")
+Wannier.Tools.remix_manifolds(dataset"TiO2/TiO2", indices, outdirs, dataset"TiO2/TiO2_cubic.mmn")
 
 #=
 Specifically, the returned gauge matrices `U_v` and `U_c` are written to the
@@ -182,7 +182,7 @@ U_v2 = WannierIO.gauge_matrices(read_chk(dataset"TiO2/outputs/val/TiO2.chk"));
 U_c2 = WannierIO.gauge_matrices(read_chk(dataset"TiO2/outputs/cond/TiO2.chk"));
 
 #=
-Note that since each run of [`mrwf`](@ref Wannier.Tools.mrwf) might give different gauge matrices,
+Note that since each run of [`remix_manifolds`](@ref Wannier.Tools.remix_manifolds) might give different gauge matrices,
 we use `U_v` from previous result so that we can compare spreads wrt. that from Wannier90.
 =#
 model_v = transform_gauge(model, U_v);
