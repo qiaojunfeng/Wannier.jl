@@ -156,7 +156,7 @@ end
 """
 The wannier90 pair `(Udis, Uml)` of `gauges`, with `Udis * Uml = gauges`: for
 an entangled `model`, the disentanglement gauge `Udis` rotates the Hamiltonian
-to a diagonal one, as wannier90 requires of its `chk` and `u_dis.mat`; for an
+to a diagonal one, as wannier90 requires of its `chk`; for an
 isolated one, `Udis` is unused and zero, as in a `chk`, and `Uml = gauges`.
 """
 function _w90_gauge_split(model::Model, gauges::AbstractArray{<:Complex, 3})
@@ -197,7 +197,7 @@ end
 
 """
 The rows of the disentanglement gauge `Udis` in the order wannier90 stores
-them in its `chk` and `u_dis.mat`: at each kpoint, the bands inside the outer
+them in its `chk`: at each kpoint, the bands inside the outer
 window (`included_states`) first, each group in band order. This is the
 inverse of the permutation of `WannierIO.gauge_matrices_dis`.
 """

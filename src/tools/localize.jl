@@ -4,20 +4,22 @@
 Wannierize from the wannier90 files `prefix.win`/`amn`/`mmn`/`eig`, starting
 from the projections of the `amn`, with the default objective and layout of
 the `Model` (maximal localization, disentangled when the bands are
-entangled). Writes the gauges as `out_prefix_u.mat`, and for entangled bands
-also `out_prefix_u_dis.mat`, and returns them.
+entangled). Writes the gauges to `out_prefix_u.mat`, and returns them.
 
-The files follow wannier90: `u_dis.mat` rotates the Hamiltonian to a diagonal
-one and lists the bands inside the outer window first at each kpoint, so that
-`U(k) = P(k) Udis(k) U_ml(k)` with `P(k)` that permutation. They store
-`digits` decimals, 16 by default, which keeps a `Float64` gauge exactly;
-wannier90 itself writes 10.
+The file holds the whole gauge ``U(\\mathbf{k})``, `n_bands × n_wann` at each
+kpoint, with the bands in the order of the DFT calculation, for isolated and
+entangled bands alike; read it back with `read_u_mat(file).U`. This differs
+from the `u.mat` of wannier90, which for entangled bands holds only the
+rotation within the disentangled subspace, the rest going to `u_dis.mat`; a
+wannier90 restart file is [`write_chk`](@ref). The file stores `digits`
+decimals, 16 by default, which keeps a `Float64` gauge exactly; wannier90
+itself writes 10.
 
 # Keyword Arguments
-- `out_prefix`: prefix of the output files. Default is `wjl`, so that the
-    wannier90 `u.mat` files of `prefix` are not overwritten.
+- `out_prefix`: prefix of the output file. Default is `wjl`, so that the
+    wannier90 files of `prefix` are not overwritten.
 - `max_iter`: maximum number of iterations; the solver default when not given.
-- `digits`: decimal digits of the `u.mat` files.
+- `digits`: decimal digits of the `u.mat` file.
 """
 @command function Wannier.localize(
         prefix::AbstractString;
@@ -29,20 +31,7 @@ wannier90 itself writes 10.
     # the solver prints the initial and final spreads
     options = isnothing(max_iter) ? (;) : (; max_iter)
     U = localize(model; options...)
-    _write_u_mats(out_prefix, model, U; digits)
+    header = WannierIO.default_header() * " gauge U(k), n_bands × n_wann in DFT band order"
+    write_u_mat("$(out_prefix)_u.mat", U, kpoints(model); header, digits)
     return U
-end
-
-# `U` as the wannier90 `prefix_u.mat`, and `prefix_u_dis.mat` if `model` is
-# entangled, with the bands of the outer window first in each `u_dis.mat` block
-function _write_u_mats(
-        prefix::AbstractString, model::Model, U::AbstractArray{<:Complex, 3}; digits::Integer
-    )
-    Udis, Uml = Wannier._w90_gauge_split(model, U)
-    kpts = kpoints(model)
-    write_u_mat("$(prefix)_u.mat", Uml, kpts; digits)
-    isentangled(model) || return nothing
-    Udis_w90 = Wannier._w90_dis_order(Udis, model.included_states)
-    write_u_mat("$(prefix)_u_dis.mat", Udis_w90, kpts; digits)
-    return nothing
 end
