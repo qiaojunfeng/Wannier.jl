@@ -24,4 +24,17 @@
     @test size(U_read) == (n_bands(model), n_wannier(model), n_kpoints(model))
     @test maximum(abs, U_read - U) < 1.0e-12
     @test !isfile("$(out)_u_dis.mat")
+
+    # symmetric: the gauge of the irreducible kpoints, in its own file
+    prefix = dataset"graphene_sawf/graphene_sawf"
+    out = joinpath(mktempdir(), "graphene")
+    code = redirect_stdout(devnull) do
+        Wannier.Tools.main(["localize", prefix, "--symmetric", "--out-prefix=$out", "--max-iter=20"])
+    end
+    @test code == 0
+    sm = read_w90_ibz(prefix)
+    U_ibz = read_u_mat("$(out)_u_ibz.mat")
+    @test size(U_ibz.U) == (n_bands(sm), n_wannier(sm), n_kpoints(sm))
+    @test all(isapprox.(U_ibz.kpoints, kpoints(sm); atol = 1.0e-10))
+    @test !isfile("$(out)_u.mat")
 end

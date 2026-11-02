@@ -21,7 +21,7 @@ end
     @test code == 0
     for name in (
             "band-structure", "extract-bands", "fermi-energy", "fermi-surface",
-            "ibz2fbz", "localize", "remix-manifolds", "tb2hr",
+            "ibz2fbz", "localize", "nnkp", "remix-manifolds", "spread", "tb", "tb2hr",
         )
         @test occursin("wannier $name <prefix>", output)
     end

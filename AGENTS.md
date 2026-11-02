@@ -223,14 +223,24 @@ a Tools function only reads, calls the core, and writes.
   (`band-structure`, `fermi-surface`, `fermi-energy`); one that acts on its
   input files by a verb (`localize`, `extract-bands`, `remix-manifolds`); a
   file conversion by the formats it maps, in the `a2b` style of `w90chk2chk`
-  (`tb2hr`). The command is the function name with dashes. `@command "name"`
-  overrides it only where the Julia name must differ, today only `ibz2fbz` for
-  `reconstruct_fbz_files`, since `ibz2fbz` already names the index map.
+  (`tb2hr`); and a command whose job is a wannier90 file for the next program
+  by the stem of that file (`nnkp`, `tb`). The command is the function name
+  with dashes. `@command "name"` overrides it only where that name already
+  means something else in the code: `nnkp` (`generate_nnkp`) and `tb`
+  (`tight_binding_model`) are the glossary's variables for a parsed file and a
+  `TightBindingModel`, and `ibz2fbz` (`reconstruct_fbz_files`) its index map.
+- **`--symmetric`.** A command with an IBZ form takes `symmetric::Bool`: it
+  reads the IBZ files with `read_w90_ibz` and gauges of the irreducible
+  kpoints, `prefix_u_ibz.mat`. An explicit flag, never the presence of a
+  `.isym` next to the inputs, so that a stray file cannot change a result.
 - **Keywords** follow the tier-1 rule and mean the same thing in every command:
   `out_prefix` and `out_dir` for outputs, `kgrid` for a uniform mesh,
   `fermi_energy`, and `nothing` for an option that is off, never a sentinel
   value. Outputs default to `out_prefix = "wjl"`, so that they never overwrite
-  the wannier90 files of the input prefix.
+  the wannier90 files of the input prefix; the exception is a file the next
+  program finds by that prefix, which defaults to it (`nnkp`, read by
+  `pw2wannier90.x`). A command that takes a gauge checks its size and kpoints
+  against the model, so that a gauge of another mesh fails with a message.
 - **Errors.** Reject invalid input with an `ArgumentError`; the command line
   reports it in one line with exit code 1, and keeps the stack trace of any
   other exception.

@@ -32,6 +32,12 @@ include("fermi_energy.jl")
 
 include("localize.jl")
 
+include("tight_binding_model.jl")
+
+include("spread.jl")
+
+include("nnkp.jl")
+
 # The command line on a synthetic Kane-Mele `_tb.dat`, so the first `wannier`
 # call does not compile the parsing, the tb reader and the interpolation
 @setup_workload begin
