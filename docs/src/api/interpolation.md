@@ -37,7 +37,7 @@ evaluation:
 | Evaluate one or several observables | `interpolate(tb, observable_or_tuple, kpoints)` |
 | Retain labeled path metadata | `band_structure(tb, kpath)` |
 | Reconstruct a uniform mesh from its irreducible kpoints | `interpolate(tb, observable_or_tuple, IrreducibleKpoints(tb, kgrid))` |
-| Compute a Fermi energy | `compute_fermi_energy(tb, n_electrons, kBT, smearing, grid_size)` |
+| Compute a Fermi energy | `fermi_energy(tb, n_electrons, kBT, smearing, grid_size)` |
 | Compute a density of states | `density_of_states(tb, energies, kBT, smearing, kgrid)` |
 
 Query points are length-three fractional reciprocal coordinates and need not
@@ -85,7 +85,7 @@ Adaptive Fermi-energy refinement and Fermi-surface export consume the same
 model rather than constructing a separate Hamiltonian interpolator:
 
 ```julia
-fermi_energy = compute_fermi_energy(
+εF = fermi_energy(
     tb,
     number_electrons,
     kBT,
@@ -94,7 +94,7 @@ fermi_energy = compute_fermi_energy(
 )
 
 Wannier.Tools.fermi_surface(
-    tb; kgrid = [50, 50, 50], fermi_energy, out_prefix = "bands"
+    tb; kgrid = [50, 50, 50], fermi_energy = εF, out_prefix = "bands"
 )
 ```
 
@@ -244,7 +244,7 @@ the operation, and time-odd quantities change sign under an antiunitary one.
 
 ```julia
 ibz = IrreducibleKpoints(tb, [60, 60, 60])
-result = interpolate(tb, (BandEnergy(), BerryCurvature(fermi_energy)), ibz)
+result = interpolate(tb, (BandEnergy(), BerryCurvature(εF)), ibz)
 ```
 
 The result has the layout of a direct evaluation on `ibz.kpoints_fbz`, by
@@ -428,7 +428,7 @@ and returns an antisymmetric Cartesian tensor of shape `3 × 3 × n_kpoints` in
 ```julia
 occupied = interpolate(
     tb,
-    BerryCurvature(fermi_energy),
+    BerryCurvature(εF),
     kpoints,
 )
 
@@ -462,7 +462,7 @@ tb = TightBindingModel(
 
 result = interpolate(
     tb,
-    OrbitalMagnetization(fermi_energy),
+    OrbitalMagnetization(εF),
     kpoints,
 )
 ```

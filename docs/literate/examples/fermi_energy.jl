@@ -18,7 +18,7 @@ kbT = 0.01  # eV
 # For NoneSmearing, usually need a larger tolerance, otherwise cannot bisect Fermi energy
 # smearing = Wannier.NoneSmearing()
 # tol_n_electrons = 1e-4
-# εF = Wannier.compute_fermi_energy(tb, num_electrons, kbT, smearing, kgrid)
+# εF = Wannier.fermi_energy(tb, num_electrons, kbT, smearing, kgrid)
 
 n_electrons = 8
 # This is a TB Hamiltonian from a SOC calculation
@@ -31,7 +31,7 @@ tol_εF = 5.0e-3  # convergence tolerance for Fermi energy in eV
 εF_scf = read_win(dataset"Fe_soc/Fe.win")["fermi_energy"]
 
 # You can directly compute Fermi energy by
-εF = Wannier.compute_fermi_energy(
+εF = Wannier.fermi_energy(
     tb, n_electrons, kbT, smearing, kgrid; prefactor, tol_εF
 )
 
@@ -114,10 +114,10 @@ E = WannierIO.read_bxsf("Fe_soc.bxsf").E
 adpt_kgrid_bxsf = to_adpt_kgrid(E)
 
 # then compute Fermi energy
-εF = Wannier.compute_fermi_energy!(
+εF = Wannier.fermi_energy!(
     adpt_kgrid, tb, n_electrons, kbT, smearing; prefactor, tol_εF
 )
-# The `Wannier.compute_fermi_energy!` function is a lower-level function,
+# The `Wannier.fermi_energy!` function is a lower-level function,
 # will modify the input `adpt_kgrid`, and from `adpt_kgrid` we can retrieve
 # all the interpolated eigenvalues that are used to compute Fermi energy.
 # For example, the fractional coordinates of the 1st kpoint is

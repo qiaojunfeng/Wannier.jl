@@ -50,8 +50,8 @@ _option_name(keyword::Symbol) = "--" * replace(string(keyword), '_' => '-')
 Define a Tools method and register it as the subcommand `f` of the `wannier`
 command line, with underscores of the name written as dashes, or as the
 subcommand `name` when one is given. A name is given only where the command
-line reads better than the Julia function can be named (`fermi-energy` for
-`compute_fermi_energy`, since `fermi_energy` is a common variable).
+line reads better than the Julia function can be named (`ibz2fbz` for
+`reconstruct_fbz_files`, since `ibz2fbz` names an index map in the code).
 
 Every positional argument and keyword must carry a type the command line can
 parse: a string, a `Bool`, an integer, a real number or a vector of integers

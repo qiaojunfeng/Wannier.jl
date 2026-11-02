@@ -19,7 +19,7 @@ which is refined adaptively near the Fermi surface. Prints and returns it.
 - `prefactor`: electrons per state, 2 without spin-orbit coupling and 1 with
     it. Default is `2`.
 """
-@command "fermi-energy" function Wannier.compute_fermi_energy(
+@command function Wannier.fermi_energy(
         prefix::AbstractString,
         n_electrons::Real,
         kgrid::AbstractVector{<:Integer};
@@ -35,7 +35,7 @@ which is refined adaptively near the Fermi surface. Prints and returns it.
     )
     length(kgrid) == 3 || throw(ArgumentError("kgrid needs 3 entries, got $(length(kgrid))"))
     tb = read_w90_tb(prefix)
-    εF = Wannier.compute_fermi_energy(tb, n_electrons, kBT, smearing_function, kgrid; prefactor)
+    εF = fermi_energy(tb, n_electrons, kBT, smearing_function, kgrid; prefactor)
     @printf("Fermi energy: %.8f eV\n", εF)
     return εF
 end

@@ -1,4 +1,4 @@
-@testitem "compute_fermi_energy" begin
+@testitem "fermi_energy" begin
     using Wannier.Datasets
     model = read_w90(
         dataset"Si2_valence/Si2_valence"; chk = dataset"Si2_valence/outputs/Si2_valence.chk.fmt"
@@ -6,14 +6,14 @@
     tb = TightBindingModel(model)
     kgrid = [12, 12, 12]
 
-    εF = Wannier.compute_fermi_energy(
+    εF = Wannier.fermi_energy(
         tb, 7.1, 1.0e-2, Wannier.ColdSmearing(), kgrid
     )
     εF_ref = 4.637512665199997
     @test isapprox(εF, εF_ref; atol = 1.0e-3)
 end
 
-@testitem "compute_fermi_energy graphene" begin
+@testitem "fermi_energy graphene" begin
     using Wannier.Datasets
     model = read_w90(dataset"graphene_coarse/graphene")
     model.gauges .= read_amn(dataset"graphene_coarse/outputs/graphene.dis.amn").A
@@ -22,7 +22,7 @@ end
     # a simple Fermi energy search would fail.
     kgrid = [5, 5, 1]
 
-    εF = Wannier.compute_fermi_energy(
+    εF = Wannier.fermi_energy(
         tb, 8, 0, Wannier.NoneSmearing(), kgrid
     )
     εF_ref = -1.03673405699654

@@ -2,6 +2,8 @@ import Base.Broadcast.broadcastable
 using Roots
 using SpecialFunctions: erf
 
+export fermi_energy
+
 abstract type SmearingFunction end
 
 Base.Broadcast.broadcastable(S::SmearingFunction) = Ref(S)
@@ -110,7 +112,7 @@ Compute Fermi energy with given density of states and number of electrons.
 # Return
 - `εF`: Fermi energy, in eV unit
 """
-function compute_fermi_energy(
+function fermi_energy(
         energy::AbstractVector,
         dos::AbstractVector,
         n_electrons::Real;
@@ -128,7 +130,7 @@ function compute_fermi_energy(
     return energy[idx]
 end
 
-function compute_fermi_energy(
+function fermi_energy(
         eigenvalues::AbstractVector,
         n_electrons::Real,
         kBT::Real,
@@ -285,7 +287,7 @@ Compute Fermi energy by recursively refining the kgrid when interpolating the Ha
 # Return
 - `εF`: Fermi energy
 """
-function compute_fermi_energy(
+function fermi_energy(
         tb::TightBindingModel,
         n_electrons::Real,
         kBT::Real,
@@ -296,7 +298,7 @@ function compute_fermi_energy(
     kpoints = uniform_kpoints(kgrid)
     eigenvalues = _interpolated_band_energy(tb, kpoints)
     adaptive_grid = AdaptiveKgrid(kpoints, eigenvalues)
-    return compute_fermi_energy!(
+    return fermi_energy!(
         adaptive_grid, tb, n_electrons, kBT, smearing; kwargs...
     )
 end
@@ -325,7 +327,7 @@ Compute Fermi energy by recursively refining the kgrid when interpolating the Ha
 # Return
 - `εF`: Fermi energy
 """
-function compute_fermi_energy!(
+function fermi_energy!(
         adpt_kgrid::AdaptiveKgrid,
         tb::TightBindingModel,
         n_electrons::Real,
@@ -339,7 +341,7 @@ function compute_fermi_energy!(
         axes::AbstractVector = [true, true, true],
     )
     # the initial guessing Fermi energy
-    εF = compute_fermi_energy(
+    εF = fermi_energy(
         adpt_kgrid.vals,
         n_electrons,
         kBT,
@@ -369,7 +371,7 @@ function compute_fermi_energy!(
         refine!(adpt_kgrid, refine_iks, interpolation; n_subvoxels, axes)
 
         εF_prev = εF
-        εF = compute_fermi_energy(
+        εF = fermi_energy(
             adpt_kgrid.vals,
             n_electrons,
             kBT,

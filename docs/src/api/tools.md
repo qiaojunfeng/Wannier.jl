@@ -104,11 +104,10 @@ wannier tb2hr silicon silicon_new
 ```
 
 A subcommand is named after its function, with dashes for underscores, and
-calls the method its `@command` marks. Two are named for the command line
-instead: `fermi-energy` runs `compute_fermi_energy`, since `fermi_energy` is
-a common variable name, and `ibz2fbz` runs `reconstruct_fbz_files`, in the
-`a2b` style of file conversions like `tb2hr`, since `ibz2fbz` already names
-the IBZ-to-FBZ index map in the code. The names follow one rule: a command
+calls the method its `@command` marks. One is named for the command line
+instead: `ibz2fbz` runs `reconstruct_fbz_files`, in the `a2b` style of file
+conversions like `tb2hr`, since `ibz2fbz` already names the IBZ-to-FBZ index
+map in the code. The names follow one rule: a command
 that produces a quantity is named by its noun (`band-structure`,
 `fermi-surface`, `fermi-energy`), one that acts on its input files by a verb
 (`localize`, `extract-bands`, `remix-manifolds`), and a file conversion by
