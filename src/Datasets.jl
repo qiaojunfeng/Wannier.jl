@@ -16,10 +16,15 @@ the artifact built and tested.
 """
 module Datasets
 
-# need this for lazy artifacts
-using LazyArtifacts
-
 using Artifacts
+
+const ARTIFACTS_TOML = joinpath(dirname(@__DIR__), "Artifacts.toml")
+
+# Downloading a lazy artifact needs Pkg, through LazyArtifacts. Loading it costs
+# ~0.25 s, so it is loaded on the first download, not with `using Wannier`
+const LAZY_ARTIFACTS = Base.PkgId(
+    Base.UUID("4af54fe1-eca0-43a8-85a7-787d91b784e3"), "LazyArtifacts"
+)
 
 export list_datasets, show_dataset, @dataset_str
 
@@ -29,9 +34,7 @@ export list_datasets, show_dataset, @dataset_str
 List the names of all available datasets.
 """
 function list_datasets()
-    artifacts_toml = Artifacts.find_artifacts_toml(@__DIR__)
-    artifact_dict = Artifacts.load_artifacts_toml(artifacts_toml)
-    return collect(keys(artifact_dict))
+    return collect(keys(Artifacts.load_artifacts_toml(ARTIFACTS_TOML)))
 end
 
 """
@@ -109,16 +112,23 @@ the artifact of `Wannier.jl/Artifacts.toml`, downloaded on first use.
 """
 function dataset_path(name::AbstractString)
     root = get(ENV, "WANNIER_DATASETS_DIR", "")
-    if isempty(root)
-        # `Artifacts.@artifact_str` finds its `Artifacts.toml` from
-        # `__source__.file`; `@eval` resolves it against this file, not the caller's
-        return @eval Artifacts.@artifact_str $name
-    end
+    folder, rest... = splitpath(name)
+    isempty(root) && return joinpath(_artifact_directory(folder), rest...)
     # only the dataset folder must exist: `name` may be a file prefix like "Si2/Si2"
-    folder = first(splitpath(name))
     isdir(joinpath(root, folder)) ||
         throw(ArgumentError("dataset $folder not found under WANNIER_DATASETS_DIR = $root"))
     return joinpath(root, name)
+end
+
+# The installed artifact of the dataset `folder`, downloaded if it is missing
+function _artifact_directory(folder::AbstractString)
+    hash = Artifacts.artifact_hash(folder, ARTIFACTS_TOML)
+    isnothing(hash) && throw(ArgumentError("no dataset $folder in $ARTIFACTS_TOML"))
+    Artifacts.artifact_exists(hash) && return Artifacts.artifact_path(hash)
+    LazyArtifacts = Base.require(LAZY_ARTIFACTS)
+    return Base.invokelatest(
+        LazyArtifacts.ensure_artifact_installed, String(folder), ARTIFACTS_TOML
+    )::String
 end
 
 """
