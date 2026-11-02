@@ -275,6 +275,14 @@ function (@main)(args::AbstractVector{<:AbstractString})
         _print_usage(stderr, name, command)
         return 1
     end
-    command.f(first(parsed)...; last(parsed)...)
+    # an invalid input the tool detects is reported like a usage error; any
+    # other exception keeps its stack trace
+    try
+        command.f(first(parsed)...; last(parsed)...)
+    catch err
+        err isa ArgumentError || rethrow()
+        println(stderr, "wannier $name: ", err.msg)
+        return 1
+    end
     return 0
 end

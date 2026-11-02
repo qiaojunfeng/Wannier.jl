@@ -37,38 +37,7 @@ function write_chk(
     have_disentangled = isentangled(model)
     Ω = spread(model, gauges)
 
-    if have_disentangled
-        # W90 has a special convention that the rotated Hamiltonian (by the Udis),
-        # i.e., the Hamiltonian rotated by the gauge matrix from disentanglement,
-        # needs to be diagonal. If I just store the whole unitary matrices Uᵈ*Uml
-        # into the Udis of chk, W90 will interpolate wrongly the band structure from
-        # the written chk file.
-        # Here, I first diagonalize the Hamiltonian Udis' * E * Udis, and store the
-        # corresponding rotations into the Uml part of chk, to satisfy such convention.
-        @assert !iszero(model.eigenvalues) "E is all zero, cannot write chk file"
-
-        H = transform_gauge(model.eigenvalues, gauges)
-        if all(ik -> isdiag(view(H, :, :, ik)), axes(H, 3))
-            # Udis saved as disentanglement matrix, Uml saved as max loc matrix
-            Udis = gauges
-            Uml = identity_gauge(eltype(gauges), n_wannier(model), n_kpoints(model))
-        else
-            n_kpts = size(H, 3)
-            n_wann = size(H, 1)
-            V = zeros(eltype(H), n_wann, n_wann, n_kpts)
-            for ik in 1:n_kpts
-                V[:, :, ik] .= eigen(Hermitian(H[:, :, ik])).vectors
-            end
-            Udis = merge_gauge(gauges, V)
-            Uml = zeros(eltype(V), n_wann, n_wann, n_kpts)
-            for ik in 1:n_kpts
-                Uml[:, :, ik] .= view(V, :, :, ik)'
-            end
-        end
-    else
-        Udis = zeros_gauge(eltype(gauges), n_wannier(model), n_kpoints(model))
-        Uml = gauges
-    end
+    Udis, Uml = _w90_gauge_split(model, gauges)
     # the chk file indexes the neighbors in the per-kpoint order of wannier90
     overlaps = permute_bvectors(
         transform_gauge(model.overlaps, kpb_k(model), gauges),
@@ -181,4 +150,46 @@ function Model(
         eigenvalues,
         frozen_states,
     )
+end
+
+"""
+The wannier90 pair `(Udis, Uml)` of `gauges`, with `Udis * Uml = gauges`: for
+an entangled `model`, the disentanglement gauge `Udis` rotates the Hamiltonian
+to a diagonal one, as wannier90 requires of its `chk` and `u_dis.mat`; for an
+isolated one, `Udis` is unused and zero, as in a `chk`, and `Uml = gauges`.
+"""
+function _w90_gauge_split(model::Model, gauges::AbstractArray{<:Complex, 3})
+    if isentangled(model)
+        # W90 has a special convention that the rotated Hamiltonian (by the Udis),
+        # i.e., the Hamiltonian rotated by the gauge matrix from disentanglement,
+        # needs to be diagonal. If I just store the whole unitary matrices Uᵈ*Uml
+        # into the Udis of chk, W90 will interpolate wrongly the band structure from
+        # the written chk file.
+        # Here, I first diagonalize the Hamiltonian Udis' * E * Udis, and store the
+        # corresponding rotations into the Uml part of chk, to satisfy such convention.
+        @assert !iszero(model.eigenvalues) "E is all zero, cannot write chk file"
+
+        H = transform_gauge(model.eigenvalues, gauges)
+        if all(ik -> isdiag(view(H, :, :, ik)), axes(H, 3))
+            # Udis saved as disentanglement matrix, Uml saved as max loc matrix
+            Udis = gauges
+            Uml = identity_gauge(eltype(gauges), n_wannier(model), n_kpoints(model))
+        else
+            n_kpts = size(H, 3)
+            n_wann = size(H, 1)
+            V = zeros(eltype(H), n_wann, n_wann, n_kpts)
+            for ik in 1:n_kpts
+                V[:, :, ik] .= eigen(Hermitian(H[:, :, ik])).vectors
+            end
+            Udis = merge_gauge(gauges, V)
+            Uml = zeros(eltype(V), n_wann, n_wann, n_kpts)
+            for ik in 1:n_kpts
+                Uml[:, :, ik] .= view(V, :, :, ik)'
+            end
+        end
+    else
+        Udis = zeros_gauge(eltype(gauges), n_wannier(model), n_kpoints(model))
+        Uml = gauges
+    end
+    return Udis, Uml
 end

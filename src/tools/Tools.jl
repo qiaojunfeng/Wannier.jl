@@ -28,6 +28,10 @@ include("tb2hr.jl")
 
 include("extract_bands.jl")
 
+include("fermi_energy.jl")
+
+include("localize.jl")
+
 # The command line on a synthetic Kane-Mele `_tb.dat`, so the first `wannier`
 # call does not compile the parsing, the tb reader and the interpolation
 @setup_workload begin

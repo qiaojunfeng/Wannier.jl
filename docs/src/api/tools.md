@@ -46,6 +46,20 @@ Modules = [Wannier.Tools]
 Pages   = ["tools/fermi_surface.jl"]
 ```
 
+## Wannierization
+
+```@autodocs
+Modules = [Wannier.Tools]
+Pages   = ["tools/localize.jl"]
+```
+
+## Fermi energy
+
+```@autodocs
+Modules = [Wannier.Tools]
+Pages   = ["tools/fermi_energy.jl"]
+```
+
 ## Band structure
 
 ```@autodocs
@@ -83,6 +97,9 @@ wannier fermisurf silicon --nk=40 --ef 6.2
 wannier reconstruct-fbz-files silicon
 wannier interpolate-bands silicon --out-prefix=wjl
 wannier tb2hr silicon silicon_new
+wannier localize silicon --max-iter=500    # writes wjl_u.mat (and wjl_u_dis.mat)
+wannier compute-fermi-energy silicon 8 24,24,24 --smearing=fermi-dirac
+wannier extract-bands silicon 1:4 --outdir=valence
 ```
 
 A subcommand is named after its function, with dashes for underscores, and

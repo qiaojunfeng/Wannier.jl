@@ -19,7 +19,10 @@ end
 @testitem "Tools.main: help and usage errors" setup = [CommandLine] begin
     code, output = run_main(["--help"])
     @test code == 0
-    for name in ("fermisurf", "interpolate-bands", "mrwf", "reconstruct-fbz-files", "tb2hr")
+    for name in (
+            "compute-fermi-energy", "extract-bands", "fermisurf", "interpolate-bands",
+            "localize", "mrwf", "reconstruct-fbz-files", "tb2hr",
+        )
         @test occursin("wannier $name <prefix>", output)
     end
     @test first(run_main(String[])) == 1
@@ -38,6 +41,11 @@ end
     @test occursin("\"\$(prefix).chk\"", last(run_main(["mrwf", "--help"])))
     # a `Bool` option takes no value
     @test occursin(" [--run-dis] ", last(run_main(["mrwf", "--help"])))
+
+    # an invalid input the tool itself detects is reported the same way
+    code, output = run_main(["tb2hr", "same", "same"])
+    @test code == 1
+    @test occursin("wannier tb2hr: out_prefix must differ from prefix", output)
 
     for (args, message) in (
             (["fermisurf"], "expected 1 argument, got 0"),
