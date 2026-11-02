@@ -1,24 +1,9 @@
 """
-Interpolate Fermi surface.
+    $(SIGNATURES)
 
-# Arguments
+Interpolate the Fermi surface of `tb` and write it to `outprefix.bxsf`.
 
-- `tb`: the [`TightBindingModel`](@ref) to interpolate
-
-# Options
-
-- `--nk`: number of interpolated kpoints along each reciprocal lattice vector.
-    Default is `50`. Note in output bxsf, there will be 51 points, since the
-    bxsf format requires general grid, i.e., the last kpoint is the periodic
-    image of the first one. This also restores the behavior of wannier90.
-- `--dk`: spacing of interpolated kpoints along each reciprocal lattice vector,
-    in unit of `Å^-1`. Default is a negative number, meaning I will use `--nk`
-    instead; if `dk` > 0, `dk` will take precedence.
-    The number of interpolated kpoints is the nearest integer to `b/dk`,
-    where `b` is the norm of each reciprocal lattice vector. Also plus 1 due to
-    the same reason in `--nk`.
-- `--ef`: Fermi energy. Default is `0.0`.
-- `--outprefix`: output prefix for bxsf. Default is `wjl`
+See the method on a `prefix` for the keywords.
 """
 function fermisurf(
         tb::TightBindingModel;
@@ -76,6 +61,36 @@ function fermisurf(
 
     @printf("* Fermi surface interpolation finished on %s\n", string(now()))
     return nothing
+end
+
+"""
+    $(SIGNATURES)
+
+Interpolate the Fermi surface of the tight-binding model in `prefix_tb.dat`
+(and `prefix_wsvec.dat` when present), and write it to `outprefix.bxsf`.
+
+# Keyword Arguments
+- `nk`: number of interpolated kpoints along each reciprocal lattice vector.
+    Default is `50`. Note in output bxsf, there will be 51 points, since the
+    bxsf format requires general grid, i.e., the last kpoint is the periodic
+    image of the first one. This also restores the behavior of wannier90.
+- `dk`: spacing of interpolated kpoints along each reciprocal lattice vector,
+    in unit of `Å^-1`. Default is a negative number, meaning `nk` is used
+    instead; if `dk` > 0, `dk` will take precedence.
+    The number of interpolated kpoints is the nearest integer to `b/dk`,
+    where `b` is the norm of each reciprocal lattice vector. Also plus 1 due to
+    the same reason in `nk`.
+- `ef`: Fermi energy. Default is `0.0`.
+- `outprefix`: output prefix for bxsf. Default is `wjl`
+"""
+@command function fermisurf(
+        prefix::AbstractString;
+        nk::Int = 50,
+        dk::Float64 = -0.04,
+        ef::Float64 = 0.0,
+        outprefix::String = "wjl",
+    )
+    return fermisurf(read_w90_tb(prefix); nk, dk, ef, outprefix)
 end
 
 function _get_bxsf_nks(nks::AbstractVector)

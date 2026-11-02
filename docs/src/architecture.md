@@ -54,7 +54,7 @@ includes them in dependency order.
 | `io/` | wannier90 files (`w90/`) and volumetric formats (`volume/`) |
 | `band_topology/` | the types and stubs of the band-representation analysis, filled by the Crystalline extension |
 | `analytic_models/` | the `Wannier.AnalyticModels` submodule of ready-made models |
-| `tools/` | the `Wannier.Tools` submodule |
+| `tools/` | the `Wannier.Tools` submodule of file-to-file workflows, and the `wannier` command line that runs them (`command.jl`) |
 
 `Datasets.jl` is the `Wannier.Datasets` submodule and `extensions.jl` holds the
 stubs of the package extensions.

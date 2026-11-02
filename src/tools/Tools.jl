@@ -1,16 +1,52 @@
+"""
+High-level workflows that read input files and write output files, so the
+most common operations need no knowledge of the core API. Each one marked
+[`@command`](@ref) is also a subcommand of the `wannier` command line, see
+[`main`](@ref).
+"""
 module Tools
 
 using Dates: now
 using Printf: @printf
 using DocStringExtensions
 using LinearAlgebra
+using PrecompileTools: @setup_workload, @compile_workload
 using ..Wannier
 using ..Wannier: Model
+
+include("command.jl")
 
 include("mrwf.jl")
 
 include("reconstruct.jl")
 
 include("fermi_surface.jl")
+
+# The command line on a synthetic Kane-Mele `_tb.dat`, so the first `wannier`
+# call does not compile the parsing, the tb reader and the interpolation
+@setup_workload begin
+    tb = TightBindingModel(Wannier.AnalyticModels.KaneMele())
+    hamiltonian = tb.operators.hamiltonian
+    n_wann, _, n_Rvecs = size(hamiltonian.coefficients)
+    # `_tb.dat` also stores the Berry connection, which is zero here
+    berry_connection = Wannier.WannierOperator(
+        zeros(ComplexF64, n_wann, n_wann, 3, n_Rvecs),
+        Wannier._BerryConnectionLaw(), tb.Rspace; hermitian = true,
+    )
+    tb = TightBindingModel(
+        tb.crystal, tb.centers, tb.Rspace, (; hamiltonian, berry_connection), nothing
+    )
+    directory = mktempdir()
+    prefix = joinpath(directory, "kane_mele")
+    write_w90_tb(prefix, tb)
+    @compile_workload begin
+        redirect_stdout(devnull) do
+            main(["--help"])
+            main(["fermisurf", "--help"])
+            main(["fermisurf", prefix, "--nk=3", "--outprefix=$prefix"])
+        end
+    end
+    rm(directory; recursive = true)
+end
 
 end

@@ -205,27 +205,38 @@ end
     $(SIGNATURES)
 
 # Arguments
+- `prefix`: prefix for W90 `win`/`amn`/`mmn`/`eig`/`chk` files.
 - `config_file`: config file for subgroups, e.g.
     ```toml
     [groups]
     indices = [[1, 2], [3, 4, 5, 6], [7, 8,]]
     outdirs = ["val_1", "val_2", "cond_3"]
     ```
+- `mmn_cubic`: filename for the `mmn` file of the 6 cubic nearest neighbors,
+    see the method on `indices` and `outdirs`.
 
 # Keyword Arguments
-See [`mrwf`](@ref) for more details.
+- `chk`, `rot_unk`: see the method on `indices` and `outdirs`.
+- `run_dis`, `run_optrot`, `run_maxloc`: see the method on a `Model`.
 """
-function mrwf(
+@command function mrwf(
         prefix::AbstractString,
         config_file::AbstractString,
         mmn_cubic::Union{Nothing, AbstractString} = nothing;
-        kwargs...,
+        chk::Union{Nothing, AbstractString} = "$prefix.chk",
+        rot_unk::Bool = false,
+        run_dis::Bool = false,
+        run_optrot::Bool = false,
+        run_maxloc::Bool = false,
     )
     @info "reading config file: $config_file"
     groups = parsefile(config_file)["groups"]
     indices = groups["indices"]
     outdirs = groups["outdirs"]
-    return mrwf(prefix, indices, outdirs, mmn_cubic; kwargs...)
+    return mrwf(
+        prefix, indices, outdirs, mmn_cubic;
+        chk, rot_unk, run_dis, run_optrot, run_maxloc,
+    )
 end
 
 """

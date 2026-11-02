@@ -42,32 +42,30 @@ or
 julia> using Pkg; Pkg.add("Wannier")
 ```
 
-### CLI
+### Command line
 
-Additionally, there is a command line interface
+The most common file-to-file operations are also a `wannier` command, installed
+as a [Pkg app](https://pkgdocs.julialang.org/v1/apps/) (Julia 1.12 or later):
 
-```bash
-julia --project deps/build.jl install  # install CLI
+```jl
+pkg> app add Wannier
 ```
 
-The executable will be installed in ```~/.julia/bin/wannier```.
-After appending `~/.julia/bin` to your `$PATH`, you can use the CLI as follows:
+After appending `~/.julia/bin` to your `$PATH`:
 
 ```bash
-$ wannier -h
+$ wannier --help
+usage: wannier <command> [<arguments>] [--<option>=<value> ...]
+       wannier <command> --help
 
-
-  wannier v0.1.0
-
-Julia package for Wannier functions.
-
-Usage
-
-  wannier <command>
-...
+commands:
+  wannier fermisurf <prefix> [--nk=<Int>] [--dk=<Float64>] [--ef=<Float64>] [--outprefix=<String>]
+  ...
 ```
 
-Note since julia needs precompilation of the code, there will be some delay when running the CLI.
+Without installing, `julia --project -m Wannier.Tools <command> ...` runs the
+same entry point. Each command is a function of `Wannier.Tools`, which can be
+called from Julia as well.
 
 ## Usage
 

@@ -1,0 +1,259 @@
+#=
+The command line of the Tools. `@command` registers one Tools method as a
+subcommand of the `wannier` app (`[apps.wannier]` in Project.toml), and
+`main` runs it from `ARGS`, also as `julia -m Wannier.Tools`. The argument
+and keyword types are read from the method signature, which is therefore the
+only place they are written: a subcommand cannot drift from its method.
+=#
+
+"""
+One subcommand of the `wannier` command line, recorded by [`@command`](@ref)
+from the signature of a Tools method.
+
+# Fields
+$(FIELDS)
+"""
+struct Command
+    """the Tools function the subcommand calls"""
+    f::Function
+
+    """positional arguments in order, as `name => type` with the type each
+    command-line string is parsed into"""
+    arguments::Vector{Pair{Symbol, DataType}}
+
+    """number of leading positional arguments without a default"""
+    n_required::Int
+
+    """keywords as `name => type`, spelled `--name-with-dashes` on the
+    command line"""
+    keywords::Vector{Pair{Symbol, DataType}}
+
+    """default of each keyword, as written in the source"""
+    defaults::Vector{String}
+
+    """argument types of the required positional arguments, for the
+    docstring lookup of the method"""
+    signature::Type
+end
+
+"""subcommand name => [`Command`](@ref), filled by [`@command`](@ref)"""
+const COMMANDS = Dict{String, Command}()
+
+_type_name(T::Type) = T === Int ? "Int" : string(T)
+_command_name(f::Function) = replace(string(nameof(f)), '_' => '-')
+_option_name(keyword::Symbol) = "--" * replace(string(keyword), '_' => '-')
+
+"""
+    @command function f(prefix::AbstractString, ...; key::T = default, ...) ... end
+
+Define a Tools method and register it as the subcommand `f` of the `wannier`
+command line, with underscores of the name written as dashes. Every
+positional argument and keyword must carry a type the command line can parse:
+a string, a `Bool`, an integer or a real number, or one of these in a
+`Union{Nothing, T}`. A docstring placed above `@command` documents the method
+and is printed by `wannier f --help`.
+"""
+macro command(def)
+    Meta.isexpr(def, (:function, :(=))) || error("@command expects a function definition")
+    sig = def.args[1]
+    while Meta.isexpr(sig, (:where, :(::)))
+        sig = sig.args[1]
+    end
+    Meta.isexpr(sig, :call) || error("@command expects a function definition")
+    name = sig.args[1]
+    parameters = filter(a -> Meta.isexpr(a, :parameters), sig.args[2:end])
+    positional = filter(a -> !Meta.isexpr(a, :parameters), sig.args[2:end])
+    keywords = isempty(parameters) ? [] : only(parameters).args
+
+    arguments = map(_command_argument, positional)
+    n_required = count(a -> a.default === nothing, arguments)
+    all(a -> a.default === nothing, arguments[1:n_required]) ||
+        error("@command: optional positional arguments must come last")
+    kwargs = map(_command_argument, keywords)
+
+    pairs_expr(list) = Expr(:vect, (:($(QuoteNode(a.name)) => $(esc(a.type))) for a in list)...)
+    defaults = [string(something(a.default, "required")) for a in kwargs]
+    return quote
+        Base.@__doc__ $(esc(def))
+        _register_command!(
+            $(esc(name)), $(pairs_expr(arguments)), $n_required,
+            $(pairs_expr(kwargs)), $defaults,
+        )
+    end
+end
+
+# `x::T` or `x::T = default` of a signature, with `nothing` for no default
+function _command_argument(ex)
+    default = nothing
+    if Meta.isexpr(ex, :kw)
+        ex, default = ex.args
+    end
+    Meta.isexpr(ex, :(::)) && length(ex.args) == 2 ||
+        error("@command: argument `$ex` needs a type annotation (and `kwargs...` is not allowed)")
+    return (; name = ex.args[1], type = ex.args[2], default)
+end
+
+function _register_command!(f, arguments, n_required, keywords, defaults)
+    name = _command_name(f)
+    haskey(COMMANDS, name) && error("@command: `$name` is already a command")
+    parse_type(pair) = first(pair) => _argument_type(last(pair), first(pair))
+    signature = Tuple{(last(a) for a in arguments[1:n_required])...}
+    COMMANDS[name] = Command(
+        f, map(parse_type, arguments), n_required, map(parse_type, keywords),
+        defaults, signature,
+    )
+    return nothing
+end
+
+# The type a command-line string is parsed into, for an argument declared `T`
+function _argument_type(T::Type, name::Symbol)
+    S = Base.nonnothingtype(T)
+    S === Bool && return Bool
+    String <: S && return String
+    S <: Integer && Int <: S && return Int
+    S <: Number && Float64 <: S && return Float64
+    S <: Number && isconcretetype(S) && return S
+    return error("@command: `$name::$T` cannot be parsed from the command line")
+end
+
+_parse_argument(::Type{String}, value, _) = String(value)
+function _parse_argument(T::Type, value, what)
+    parsed = tryparse(T, value)
+    parsed === nothing && throw(ArgumentError("$what expects $(_type_name(T)), got \"$value\""))
+    return parsed
+end
+
+# Split `tokens` into the positional arguments and keywords of `command`
+function _parse_command_line(command::Command, tokens::AbstractVector{<:AbstractString})
+    keyword_types = Dict(command.keywords)
+    values = String[]
+    kwargs = Pair{Symbol, Any}[]
+    i = 1
+    while i <= length(tokens)
+        token = tokens[i]
+        if startswith(token, "--")
+            key, value = occursin('=', token) ?
+                split(token[3:end], '='; limit = 2) : (token[3:end], nothing)
+            keyword = Symbol(replace(key, '-' => '_'))
+            T = get(keyword_types, keyword, nothing)
+            T === nothing && throw(ArgumentError("unknown option --$key"))
+            if value === nothing
+                if T === Bool
+                    value = "true"
+                else
+                    i += 1
+                    i <= length(tokens) || throw(ArgumentError("option --$key needs a value"))
+                    value = tokens[i]
+                end
+            end
+            push!(kwargs, keyword => _parse_argument(T, value, "option --$key"))
+        else
+            push!(values, token)
+        end
+        i += 1
+    end
+    n_max = length(command.arguments)
+    n_min = command.n_required
+    if !(n_min <= length(values) <= n_max)
+        expected = n_min == n_max ? "$n_max" : "$n_min to $n_max"
+        throw(
+            ArgumentError(
+                "expected $expected argument$(n_max == 1 ? "" : "s"), got $(length(values))"
+            )
+        )
+    end
+    args = map(zip(command.arguments, values)) do ((name, T), value)
+        _parse_argument(T, value, "argument <$name>")
+    end
+    return args, kwargs
+end
+
+function _print_usage(io::IO, name::AbstractString, command::Command)
+    print(io, "wannier ", name)
+    for (i, (arg, _)) in enumerate(command.arguments)
+        print(io, i <= command.n_required ? " <$arg>" : " [<$arg>]")
+    end
+    for (keyword, T) in command.keywords
+        print(io, " [", _option_name(keyword), T === Bool ? "" : "=<$(_type_name(T))>", "]")
+    end
+    return println(io)
+end
+
+function _print_help(io::IO, name::AbstractString, command::Command)
+    print(io, "usage: ")
+    _print_usage(io, name, command)
+    if !isempty(command.keywords)
+        println(io, "\noptions (default):")
+        for ((keyword, _), default) in zip(command.keywords, command.defaults)
+            println(io, "  ", rpad(_option_name(keyword), 16), " ", default)
+        end
+    end
+    println(io)
+    return println(io, _docstring(command))
+end
+
+# The Markdown source of the docstring of the method of `command`, read with
+# `Base.Docs.meta` since `Base.Docs.doc` lives in the REPL stdlib, which the
+# command line skips. The DocStringExtensions abbreviations are left out: the
+# usage line replaces the Julia signature they print.
+function _docstring(command::Command)
+    binding = Base.Docs.Binding(parentmodule(command.f), nameof(command.f))
+    multidoc = get(Base.Docs.meta(binding.mod), binding, nothing)
+    multidoc === nothing && return ""
+    index = findfirst(sig -> command.signature <: sig, multidoc.order)
+    index === nothing && return ""
+    docstr = multidoc.docs[multidoc.order[index]]
+    return strip(join(part for part in docstr.text if part isa AbstractString))
+end
+
+function _print_commands(io::IO)
+    println(io, "usage: wannier <command> [<arguments>] [--<option>=<value> ...]")
+    println(io, "       wannier <command> --help\n\ncommands:")
+    for name in sort!(collect(keys(COMMANDS)))
+        print(io, "  ")
+        _print_usage(io, name, COMMANDS[name])
+    end
+    return nothing
+end
+
+"""
+    main(args)
+
+Entry point of the `wannier` command line, `wannier <command> [<arguments>]
+[--<option>=<value> ...]`: run the [`@command`](@ref) method `command` on the
+parsed `args`, and return the exit code. Options are written `--key=value`
+or `--key value`, and a `Bool` option alone (`--run-dis`) means `true`.
+`wannier --help` lists the commands, and `wannier <command> --help` prints the
+docstring of one.
+"""
+function (@main)(args::AbstractVector{<:AbstractString})
+    if isempty(args)
+        _print_commands(stderr)
+        return 1
+    elseif args[1] in ("-h", "--help")
+        _print_commands(stdout)
+        return 0
+    end
+    name = args[1]
+    command = get(COMMANDS, name, nothing)
+    if command === nothing
+        println(stderr, "wannier: unknown command `$name`; see `wannier --help`")
+        return 1
+    end
+    tokens = args[2:end]
+    if any(in(("-h", "--help")), tokens)
+        _print_help(stdout, name, command)
+        return 0
+    end
+    parsed = try
+        _parse_command_line(command, tokens)
+    catch err
+        err isa ArgumentError || rethrow()
+        println(stderr, "wannier $name: ", err.msg)
+        print(stderr, "usage: ")
+        _print_usage(stderr, name, command)
+        return 1
+    end
+    command.f(first(parsed)...; last(parsed)...)
+    return 0
+end

@@ -1,10 +1,15 @@
 # Tools
 
 Convenience workflows built on top of the core API, in the `Wannier.Tools`
-submodule.
+submodule. Each reads input files and writes output files, so the common
+operations need no knowledge of the core API.
 
 ```@meta
 CurrentModule = Wannier.Tools
+```
+
+```@docs
+Wannier.Tools
 ```
 
 ## Contents
@@ -39,4 +44,29 @@ Pages   = ["tools/reconstruct.jl"]
 ```@autodocs
 Modules = [Wannier.Tools]
 Pages   = ["tools/fermi_surface.jl"]
+```
+
+## Command line
+
+The Tools marked with [`@command`](@ref) are also subcommands of the `wannier`
+command line. Install it as a Pkg app with `pkg> app add Wannier`, or run it
+without installing as `julia --project -m Wannier.Tools`:
+
+```bash
+wannier --help                     # list the commands
+wannier fermisurf --help           # usage, defaults and docstring of one
+wannier fermisurf silicon --nk=40 --ef 6.2
+wannier reconstruct-fbz-files silicon
+```
+
+A subcommand is named after its function, with dashes for underscores, and
+calls the method its `@command` marks. Positional arguments are paths or
+prefixes, keywords are written `--key=value` or `--key value`, and a `Bool`
+keyword alone (`--run-dis`) means `true`. The argument types are those of the
+method signature, so a new Tools method becomes a command by adding
+`@command` before its `function`.
+
+```@autodocs
+Modules = [Wannier.Tools]
+Pages   = ["tools/command.jl"]
 ```

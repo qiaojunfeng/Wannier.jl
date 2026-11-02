@@ -26,7 +26,7 @@ https://doi.org/10.1016/j.cpc.2022.108645
 - `prefix.mmn`: overlap matrix in FBZ, with the neighbors of each kpoint in
     the order of the input `nnkp` file.
 """
-function reconstruct_fbz_files(
+@command function reconstruct_fbz_files(
         prefix::AbstractString, out_prefix::AbstractString = prefix
     )
     nnkp = read_nnkp("$prefix.nnkp")
