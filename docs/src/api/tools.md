@@ -46,6 +46,20 @@ Modules = [Wannier.Tools]
 Pages   = ["tools/fermi_surface.jl"]
 ```
 
+## Band structure
+
+```@autodocs
+Modules = [Wannier.Tools]
+Pages   = ["tools/interpolate_bands.jl"]
+```
+
+## File conversion
+
+```@autodocs
+Modules = [Wannier.Tools]
+Pages   = ["tools/tb2hr.jl"]
+```
+
 ## Command line
 
 The Tools marked with [`@command`](@ref) are also subcommands of the `wannier`
@@ -57,12 +71,15 @@ wannier --help                     # list the commands
 wannier fermisurf --help           # usage, defaults and docstring of one
 wannier fermisurf silicon --nk=40 --ef 6.2
 wannier reconstruct-fbz-files silicon
+wannier interpolate-bands silicon --out-prefix=wjl
+wannier tb2hr silicon silicon_new
 ```
 
 A subcommand is named after its function, with dashes for underscores, and
 calls the method its `@command` marks. Positional arguments are paths or
 prefixes, keywords are written `--key=value` or `--key value`, and a `Bool`
-keyword alone (`--run-dis`) means `true`. The argument types are those of the
+keyword alone (`--run-dis`) means `true`. A vector of integers is written as a
+comma-separated list of numbers and ranges, e.g. `1:16,20`. The argument types are those of the
 method signature, so a new Tools method becomes a command by adding
 `@command` before its `function`.
 

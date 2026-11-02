@@ -39,7 +39,7 @@ end
 """subcommand name => [`Command`](@ref), filled by [`@command`](@ref)"""
 const COMMANDS = Dict{String, Command}()
 
-_type_name(T::Type) = T === Int ? "Int" : string(T)
+_type_name(T::Type) = T === Int ? "Int" : T === Vector{Int} ? "Int list" : string(T)
 _command_name(f::Function) = replace(string(nameof(f)), '_' => '-')
 _option_name(keyword::Symbol) = "--" * replace(string(keyword), '_' => '-')
 
@@ -49,8 +49,8 @@ _option_name(keyword::Symbol) = "--" * replace(string(keyword), '_' => '-')
 Define a Tools method and register it as the subcommand `f` of the `wannier`
 command line, with underscores of the name written as dashes. Every
 positional argument and keyword must carry a type the command line can parse:
-a string, a `Bool`, an integer or a real number, or one of these in a
-`Union{Nothing, T}`. A docstring placed above `@command` documents the method
+a string, a `Bool`, an integer, a real number or a vector of integers
+(written `1:16,20`), or one of these in a `Union{Nothing, T}`. A docstring placed above `@command` documents the method
 and is printed by `wannier f --help`.
 """
 macro command(def)
@@ -113,10 +113,27 @@ function _argument_type(T::Type, name::Symbol)
     S <: Integer && Int <: S && return Int
     S <: Number && Float64 <: S && return Float64
     S <: Number && isconcretetype(S) && return S
+    S <: AbstractVector && Vector{Int} <: S && return Vector{Int}
     return error("@command: `$name::$T` cannot be parsed from the command line")
 end
 
 _parse_argument(::Type{String}, value, _) = String(value)
+
+# A comma-separated list of integers and ranges, e.g. `1:16,20` or `48,48,1`
+function _parse_argument(::Type{Vector{Int}}, value, what)
+    list = Int[]
+    for item in split(value, ',')
+        bounds = map(b -> tryparse(Int, b), split(item, ':'))
+        if length(bounds) == 1 && !isnothing(bounds[1])
+            push!(list, bounds[1])
+        elseif length(bounds) == 2 && !any(isnothing, bounds)
+            append!(list, bounds[1]:bounds[2])
+        else
+            throw(ArgumentError("$what expects a list like 1:16,20, got \"$value\""))
+        end
+    end
+    return list
+end
 function _parse_argument(T::Type, value, what)
     parsed = tryparse(T, value)
     parsed === nothing && throw(ArgumentError("$what expects $(_type_name(T)), got \"$value\""))

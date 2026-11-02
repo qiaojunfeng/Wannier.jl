@@ -19,7 +19,7 @@ end
 @testitem "Tools.main: help and usage errors" setup = [CommandLine] begin
     code, output = run_main(["--help"])
     @test code == 0
-    for name in ("fermisurf", "mrwf", "reconstruct-fbz-files")
+    for name in ("fermisurf", "interpolate-bands", "mrwf", "reconstruct-fbz-files", "tb2hr")
         @test occursin("wannier $name <prefix>", output)
     end
     @test first(run_main(String[])) == 1
@@ -73,13 +73,20 @@ end
     @test T(Integer) == Int
     @test T(Real) == Float64
     @test T(Float32) == Float32
+    @test T(AbstractVector{<:Integer}) == Vector{Int}
+
+    parse_list(value) = Wannier.Tools._parse_argument(Vector{Int}, value, "--bands")
+    @test parse_list("1:4,7") == [1, 2, 3, 4, 7]
+    @test parse_list("48,48,1") == [48, 48, 1]
+    @test_throws "--bands expects a list like 1:16,20, got \"1:a\"" parse_list("1:a")
+    @test_throws "expects a list" parse_list("1:2:3")
 
     # a signature the command line cannot parse fails where it is defined
     m = Module()
     Core.eval(m, :(using Wannier.Tools: @command))
     @test_throws "needs a type annotation" Core.eval(m, :(@command f(x) = x))
     @test_throws "kwargs" Core.eval(m, :(@command f(x::String; kwargs...) = x))
-    @test_throws "cannot be parsed" Core.eval(m, :(@command g(x::Vector{Int}) = x))
+    @test_throws "cannot be parsed" Core.eval(m, :(@command g(x::Matrix{Float64}) = x))
     @test !haskey(Wannier.Tools.COMMANDS, "g")
 end
 
