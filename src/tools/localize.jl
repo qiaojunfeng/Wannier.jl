@@ -42,12 +42,7 @@ function _write_u_mats(
     kpts = kpoints(model)
     write_u_mat("$(prefix)_u.mat", Uml, kpts; digits)
     isentangled(model) || return nothing
-    Udis_w90 = similar(Udis)
-    for ik in axes(Udis, 3)
-        # stable, so the bands keep their order within and outside the window
-        p = sortperm(view(model.included_states, :, ik); rev = true)
-        Udis_w90[:, :, ik] = Udis[p, :, ik]
-    end
+    Udis_w90 = Wannier._w90_dis_order(Udis, model.included_states)
     write_u_mat("$(prefix)_u_dis.mat", Udis_w90, kpts; digits)
     return nothing
 end

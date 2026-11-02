@@ -38,6 +38,7 @@ function write_chk(
     Ω = spread(model, gauges)
 
     Udis, Uml = _w90_gauge_split(model, gauges)
+    have_disentangled && (Udis = _w90_dis_order(Udis, model.included_states))
     # the chk file indexes the neighbors in the per-kpoint order of wannier90
     overlaps = permute_bvectors(
         transform_gauge(model.overlaps, kpb_k(model), gauges),
@@ -192,4 +193,20 @@ function _w90_gauge_split(model::Model, gauges::AbstractArray{<:Complex, 3})
         Uml = gauges
     end
     return Udis, Uml
+end
+
+"""
+The rows of the disentanglement gauge `Udis` in the order wannier90 stores
+them in its `chk` and `u_dis.mat`: at each kpoint, the bands inside the outer
+window (`included_states`) first, each group in band order. This is the
+inverse of the permutation of `WannierIO.gauge_matrices_dis`.
+"""
+function _w90_dis_order(Udis::AbstractArray{<:Number, 3}, included_states::AbstractMatrix{Bool})
+    Udis_w90 = similar(Udis)
+    for ik in axes(Udis, 3)
+        # stable, so the bands keep their order within and outside the window
+        p = sortperm(view(included_states, :, ik); rev = true)
+        Udis_w90[:, :, ik] = Udis[p, :, ik]
+    end
+    return Udis_w90
 end

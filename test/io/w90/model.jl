@@ -232,3 +232,29 @@ end
     @test_throws ErrorException read_w90(joinpath(dir, "Si2_valence"))
     @test_throws AssertionError read_w90(joinpath(dir, "Si2_valence"); use_mmn_bvectors = false)
 end
+
+@testitem "write chk with a band excluded below the outer window" begin
+    using Wannier.Datasets
+    using LinearAlgebra
+
+    model = read_w90(dataset"graphene_coarse/graphene")
+    model.gauges .= read_amn(dataset"graphene_coarse/outputs/graphene.dis.amn").A
+    # exclude the lowest band at the first kpoint, with a gauge that does not use it
+    included_states = copy(model.included_states)
+    frozen_states = copy(model.frozen_states)
+    included_states[1, 1] = frozen_states[1, 1] = false
+    U = copy(model.gauges)
+    # orthonormalize the other rows alone, so that row 1 stays exactly zero
+    U[1, :, 1] .= 0
+    U[2:end, :, 1] = Wannier.lowdin_orthonormalize(U[2:end, :, 1])
+    model = Wannier.Model(model; included_states, frozen_states, gauges = U)
+
+    tmpfile = tempname(; cleanup = true)
+    write_chk(tmpfile, model)
+    chk = read_chk(tmpfile)
+    # wannier90 stores the bands of the outer window first, so the excluded
+    # band is the last row of Udis, and the reader permutes it back
+    @test chk.dis_bands == included_states
+    @test maximum(abs, chk.Udis[end, :, 1]) < 1.0e-12
+    @test maximum(abs, WannierIO.gauge_matrices(chk) - U) < 1.0e-12
+end

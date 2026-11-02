@@ -61,8 +61,9 @@ end
     frozen_states = copy(model.frozen_states)
     included_states[1, 1] = frozen_states[1, 1] = false
     U = copy(model.gauges)
+    # orthonormalize the other rows alone, so that row 1 stays exactly zero
     U[1, :, 1] .= 0
-    U[:, :, 1] = Wannier.lowdin_orthonormalize(U[:, :, 1])
+    U[2:end, :, 1] = Wannier.lowdin_orthonormalize(U[2:end, :, 1])
     model = Wannier.Model(model; included_states, frozen_states, gauges = U)
     out = joinpath(mktempdir(), "graphene")
     Wannier.Tools._write_u_mats(out, model, U; digits = 16)
