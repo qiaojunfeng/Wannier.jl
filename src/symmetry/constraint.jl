@@ -199,24 +199,11 @@ function NeighborStars(
             ikbi_ibz, ig_kbi = fbz2ibz[ikbi_fbz]
             ig_kbf = fbz2ibz[kneighbors.kpb_k[ibf, ikf]][2]
 
-            # ĥ = g₀⁻¹(ki+bi) ∘ g₀⁻¹(kf) ∘ g₀(kf+bf) ∈ G_kb  (up to t_T)
-            ih, factor, T_lat = compose_symops(
-                isspinor(bloch_symmetry), symops, [ig_kbi, ig_kf, ig_kbf], [true, true, false]
+            ih, phase[ibf, ikf] = _reconstruction_phase(
+                isspinor(bloch_symmetry), symops, ig_kf, ig_kbi, ig_kbf, bf, kpts_ibz[ikbi_ibz]
             )
             jh[ibf, ikf] = ig2jh[ikbi_ibz][ih]
             jh[ibf, ikf] == 0 && error("ĥ is not in the little group of kb")
-
-            # Phase e^{-i b_f·v₀} with v₀ the translation of g₀(k_f), identical
-            # for unitary and antiunitary g₀(k_f), and e^{-i k_b·T} from the
-            # lattice translation t_T, conjugated once for each antiunitary
-            # operation it passes through (g₀(ki+bi), ĥ, and the final g₀(k_f)
-            # conjugation): a net sign (-1)^(trev_kbi ⊻ trev_h ⊻ trev_kf) =
-            # (-1)^(trev_kbf). The double-group sign `factor` is part of it, so
-            # it enters exactly once.
-            θ1 = dot(bf, symops[ig_kf].v)
-            θ2 = dot(kpts_ibz[ikbi_ibz], T_lat)
-            symops[ig_kbf].time_reversal && (θ2 = -θ2)
-            phase[ibf, ikf] = factor * cispi(-2 * (θ1 + θ2))
 
             ibi_of[ibf, ikf] = ibi
             # every star member of (ki, bi) reaches the same point ki + bi
@@ -228,6 +215,38 @@ function NeighborStars(
         kneighbors.kstencil, ibi_of, ikpb_fbz, _opposite_bvector_indices(bvecs_frac), jh, phase,
         Matrix{Int}(kneighbors.kpb_k),
     )
+end
+
+"""
+    _reconstruction_phase(spinors, symops, ig_kf, ig_kbi, ig_kbf, bf, kb) -> (ih, phase)
+
+The little-group residual and the phase of the overlap reconstruction of
+the full-mesh link (kf, bf) from its IBZ link (ki, bi) (SM Eq.
+(Mreconstruction)), given the table entries `ig_kf`, `ig_kbi` and `ig_kbf`
+of kf, ki + bi and kf + bf, the fractional `bf` and the IBZ representative
+`kb` of ki + bi. The residual ĥ = g₀⁻¹(ki+bi) ∘ g₀⁻¹(kf) ∘ g₀(kf+bf) ∘ t_T⁻¹
+(index `ih` in `symops`) is the stored operation the composite equals up to
+a lattice translation t_T on its *right* (`compose_symops`).
+
+The phase is e^{-i b_f·v₀}, with v₀ the translation of g₀(kf), identical for
+unitary and antiunitary g₀(kf), times e^{-i k_b·T} from t_T, conjugated once
+for each antiunitary operation it passes through: t_T acts first on the kb
+states, so the c-number passes through ĥ, g₀(ki+bi) and the final g₀(kf)
+conjugation, a net sign (-1)^(trev_h ⊻ trev_kbi ⊻ trev_kf) = (-1)^(trev_kbf).
+Had the translation been split off on the left of ĥ, the sign would be
+(-1)^(trev_kbi ⊻ trev_kf) instead (the two differ by k_b·(S_h T) ≡ ±k_b·T).
+The double-group sign of the composition is part of the phase, so it enters
+exactly once. M^{(kf,bf)} = phase · 𝒦_f[ M^{(ki,bi)} · 𝒦_kbi[d(ĥ,kb)] ].
+"""
+function _reconstruction_phase(
+        spinors::Bool, symops::AbstractVector{SymOp}, ig_kf::Integer, ig_kbi::Integer,
+        ig_kbf::Integer, bf::AbstractVector, kb::AbstractVector,
+    )
+    ih, factor, T_lat = compose_symops(spinors, symops, [ig_kbi, ig_kf, ig_kbf], [true, true, false])
+    θ1 = dot(bf, symops[ig_kf].v)
+    θ2 = dot(kb, T_lat)
+    symops[ig_kbf].time_reversal && (θ2 = -θ2)
+    return ih, factor * cispi(-2 * (θ1 + θ2))
 end
 
 """

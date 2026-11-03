@@ -99,6 +99,13 @@ end
         @test covariance_residual(U_ibz, sm) < 1.0e-9
         @test reconstruction_residual(U, U_ibz, sm) < 1.0e-13
     end
+    # the reconstructed overlaps keep the Hermiticity pair M(k+b, −b) = M(k, b)† to
+    # representation noise. Ge4Ru4 (nonsymmorphic, no inversion) is the dataset
+    # whose links include an antiunitary little-group residual ĥ with a nontrivial
+    # lattice phase k_b·T (10 of 384 links): the sign of that phase
+    # (`_reconstruction_phase`) is invisible on Si2 and GaAs, and a wrong sign
+    # breaks the pairing here by O(10).
+    @test overlap_hermiticity_residual(sm) < 1.0e-5
     @test isapprox(
         covariance_residual(extract_ibz_gauges(gauges.sawf_schur_converged, sm.constraint), sm),
         converged.covariance_residual[method_row(converged, :sawf_schur_converged)]; rtol = 1.0e-3,

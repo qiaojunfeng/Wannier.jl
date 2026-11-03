@@ -53,6 +53,59 @@
     @test isapprox(ip(G, Wannier.reconstruct_gauges(U, sc)), ip(Gi, U); rtol = 1.0e-12)
 end
 
+@testitem "reconstruction phase: antiunitary little-group residual" begin
+    # Spinless plane waves ψ_k(r) = e^{2πi k·r} (fractional k and r, cubic a = 1)
+    # under the nonsymmorphic magnetic group {E, C2z, {m_y|½00}Θ, {m_x|½00}Θ} (the 2D
+    # group {E, I, m_yΘ, m_xΘ} with ½00 translations, embedded in 3D): the
+    # table entry of kf is antiunitary, so is the residual ĥ, and k_b·T is not an
+    # integer, so the sign of the lattice phase decides the result. The reference
+    # is the overlap of the explicitly transformed states (the 2D example of the
+    # 2026 correctness audit of the IBZ SAWF manuscript, SM Eq. (Mreconstruction)).
+    using LinearAlgebra
+    using WannierIO: SymOp
+    using Wannier: Vec3, Mat3, SMatrix
+
+    m3(d) = Mat3{Int}(Diagonal(collect(d)))
+    symop(ig, Wd, v, trev, ig_inv) = SymOp(
+        "toy $ig", m3(Wd), Vec3{Float64}(v), m3(Wd), trev, SMatrix{2, 2, ComplexF64}(I), ig, ig_inv
+    )
+    symops = [
+        symop(1, (1, 1, 1), (0, 0, 0), false, 1),        # E
+        symop(2, (-1, -1, 1), (0, 0, 0), false, 2),      # C2z, the in-plane inversion
+        symop(3, (1, -1, 1), (0.5, 0, 0), true, 3),      # {m_y|½00}Θ, self-inverse up to a lattice vector
+        symop(4, (-1, 1, 1), (0.5, 0, 0), true, 4),      # {m_x|½00}Θ
+    ]
+    # a state (c, q) is c·e^{2πi q·r}; {W|v}: q ↦ Wq with c·e^{-2πi (Wq)·v}; Θ: (c̄, −q)
+    function apply(op::SymOp, (c, q))
+        op.time_reversal && ((c, q) = (conj(c), -q))
+        q2 = op.W * q
+        return (c * cispi(-2 * dot(q2, op.v)), q2)
+    end
+    shift(b, (c, q)) = (c, q - b)
+    overlap((c1, q1), (c2, q2)) = (@assert q1 ≈ q2; conj(c1) * c2)
+
+    ki = [1 / 6, 1 / 8, 0.0]; kb = [1 / 3, 0.0, 0.0]; bi = kb - ki
+    ig_kf, ig_kbi, ig_kbf = 3, 1, 2                 # g₀(kf), g₀(ki+bi) = E, g₀(kf+bf) = C2z
+    kf = -symops[ig_kf].W * ki                       # antiunitary entry: k ↦ −Wk
+    bf = -symops[ig_kf].W * bi                       # bi = −S₀⁻¹ bf
+    @test kf + bf ≈ symops[ig_kbf].W * kb
+    ψ(k) = (1.0 + 0im, k)
+    Mf_direct = overlap(apply(symops[ig_kf], ψ(ki)), shift(bf, apply(symops[ig_kbf], ψ(kb))))
+    Mi = overlap(ψ(ki), shift(bi, ψ(kb)))
+    ih, phase = Wannier._reconstruction_phase(false, symops, ig_kf, ig_kbi, ig_kbf, bf, kb)
+    @test ih == 4                                    # ĥ = {m_x|½00}Θ ∈ G_kb, antiunitary
+    d_h = overlap(ψ(kb), apply(symops[ih], ψ(kb)))   # ĥψ_kb = ψ_kb d(ĥ)
+    @test d_h ≈ cispi(-1 / 3)
+    # M^{(kf,bf)} = phase · 𝒦_f[M^{(ki,bi)} · 𝒦_kbi[d(ĥ)]], flags f = 1, kbi = 0
+    @test phase * conj(Mi * d_h) ≈ Mf_direct atol = 1.0e-13
+    # the lattice translation is T = (1, 0, 0) on the right of ĥ: k_b·T = 1/3; the sign
+    # rule for a translation on the left of ĥ would be off by √3 here
+    _, _, T = Wannier.compose_symops(false, symops, [ig_kbi, ig_kf, ig_kbf], [true, true, false])
+    @test T == [1, 0, 0]
+    phase_left = cispi(-2 * (dot(bf, symops[ig_kf].v) - dot(kb, T)))
+    @test abs(phase_left * conj(Mi * d_h) - Mf_direct) ≈ sqrt(3) atol = 1.0e-12
+end
+
 @testitem "covariance projector" setup = [Si2HSE] begin
     using WannierIO, LinearAlgebra
     using Wannier.Datasets
