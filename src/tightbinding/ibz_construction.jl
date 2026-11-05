@@ -1,4 +1,4 @@
-export SymmetricConstruction, FBZConstruction, IBZConstruction
+export SymmetricConstruction, FBZConstruction, IBZConstruction, reconstruct_bloch_operator
 
 # Construction of the Wannier operators of a `SymmetricModel` (SM Sec.
 # interp_symmetry_map, "The fastest route"). `FBZConstruction` expands the
@@ -341,46 +341,104 @@ _ibz_operator_values(
 ) = _unsupported_ibz_operator(name, operator)
 
 """
+    reconstruct_bloch_operator(operator_ibz, sm::SymmetricModel)
+    reconstruct_bloch_operator(operator_ibz, sc::SymmetryConstraint, lattice)
+
+Reconstruct a Bloch operator from the IBZ kpoints on the full mesh, in the band
+gauge of the reconstructed states ``\\hat g_0 \\psi_{k_i}`` of
+[`Model(sm)`](@ref) (the gauge of [`reconstruct_overlaps`](@ref)):
+```math
+O(g_0 k_i) = Γ(g_0) ⊗ 𝒦_f[O(k_i)],
+```
+with no band rotation (SM Lemma Oband in band space). ``Γ(g_0)`` is the tensor
+representation of the operator law with its time-reversal parity folded in for
+an antiunitary ``g_0``, and ``𝒦_f`` the complex conjugation of an antiunitary
+``g_0``. For the spin, an axial vector odd under time reversal, this reads
+``S_a(g_0 k_i) = \\det(R) \\sum_b R_{ab} S_b(k_i)`` and
+``S_a(g_0 k_i) = -\\det(R) \\sum_b R_{ab} \\overline{S_b(k_i)}`` for
+an antiunitary ``g_0``, with ``R`` the Cartesian rotation of ``g_0``.
+
+`operator_ibz` has the layout of a [`BlochOperator`](@ref) with the IBZ
+kpoints of the constraint (the order of the `.ieig`, `.iamn` and `.immn`
+files) on its last axis. Its matrices must come from the same DFT run as the
+IBZ files: `pw2wannier90.x` with `irr_bz = .true.` and `write_spn = .true.`
+writes the spin matrices to `prefix.ispn`, in the format of `prefix.spn`:
+```julia
+spin = reconstruct_bloch_operator(BlochOperator(read_spn("prefix.ispn")), sm)
+tb = TightBindingModel(sm, U_ibz; operators = (; spin))
+```
+"""
+function reconstruct_bloch_operator(
+        operator::BlochOperator, sc::SymmetryConstraint, lattice::AbstractMatrix,
+    )
+    (; fbz2ibz, trev) = sc.kpoint_stars
+    O = operator.values
+    n_kpts_ibz = n_kpoints(sc)
+    size(O, ndims(O)) == n_kpts_ibz || throw(
+        DimensionMismatch(
+            "operator has $(size(O, ndims(O))) kpoints; expected the $n_kpts_ibz IBZ kpoints",
+        ),
+    )
+    component_reps = _component_reps(operator.law, sc.wannier_symmetry, lattice)
+    if ndims(O) == 2  # band-diagonal scalar: Γ is the time-reversal parity
+        values = similar(O, size(O, 1), length(fbz2ibz))
+        for (ikf, (iki, ig)) in enumerate(fbz2ibz)
+            x = view(O, :, iki)
+            view(values, :, ikf) .= only(component_reps[ig]) .* (trev[ikf] ? conj.(x) : x)
+        end
+        return BlochOperator(values, operator.law, operator.hermitian)
+    end
+    n_bands = size(O, 1)
+    X = reshape(O, n_bands, n_bands, :, n_kpts_ibz)
+    Y = similar(X, n_bands, n_bands, size(X, 3), length(fbz2ibz))
+    for (ikf, (iki, ig)) in enumerate(fbz2ibz)
+        Γ = component_reps[ig]
+        for β in axes(Y, 3)
+            Yβ = fill!(view(Y, :, :, β, ikf), 0)
+            for α in axes(X, 3)
+                iszero(Γ[β, α]) || (Yβ .+= Γ[β, α] .* view(X, :, :, α, iki))
+            end
+            trev[ikf] && (Yβ .= conj.(Yβ))
+        end
+    end
+    values = reshape(Y, size(O)[1:(end - 1)]..., length(fbz2ibz))
+    return BlochOperator(values, operator.law, operator.hermitian)
+end
+
+reconstruct_bloch_operator(operator::BlochOperator, sm::SymmetricModel) =
+    reconstruct_bloch_operator(operator, sm.constraint, real_lattice(sm))
+
+"""
 Check that a full-mesh Bloch operator is given in the band gauge of the
-reconstructed states ``\\hat g_0 \\psi_{k_i}``, in which every star member is
-fixed by its IBZ value, ``O(g_0 k_i) = Γ(g_0) ⊗ 𝒦[O(k_i)]`` with no band
-rotation at all (SM Lemma Oband in band space; `Γ(g_0) = η_O^θ D^(O)(S_0)`,
-the tensor representation of the operator law with its time-reversal parity
-folded in for an antiunitary `g_0`, as `_component_reps` builds it). Matrices from an independent DFT run (a `.spn` file of a
-separate nscf calculation) carry that run's phases and degenerate-subspace
-rotations and fail this at the first star member.
+reconstructed states ``\\hat g_0 \\psi_{k_i}``: every star member must equal the
+[`reconstruct_bloch_operator`](@ref) of the IBZ values. Matrices from an
+independent DFT run (a `.spn` file of a separate nscf calculation) carry that
+run's phases and degenerate-subspace rotations and fail this at the first star
+member.
 """
 function _check_reconstructed_gauge(name::Symbol, operator::BlochOperator, sm::SymmetricModel; rtol::Real = 1.0e-6)
-    sc = sm.constraint
-    (; fbz2ibz, ibz2fbz, trev) = sc.kpoint_stars
-    symmetry = sc.wannier_symmetry
     O = operator.values
     ndims(O) == 2 && return nothing  # a diagonal scalar operator is gauge invariant
+    ibz2fbz = sm.constraint.kpoint_stars.ibz2fbz
+    O_ibz = BlochOperator(O[ntuple(_ -> Colon(), ndims(O) - 1)..., ibz2fbz], operator.law, operator.hermitian)
     n_bands = size(O, 1)
     Ok = reshape(O, n_bands, n_bands, :, size(O, ndims(O)))
-    component_reps = _component_reps(operator.law, symmetry, real_lattice(sm))
+    expected = reshape(reconstruct_bloch_operator(O_ibz, sm).values, size(Ok))
     worst = 0.0
-    for ikf in axes(Ok, 4)
-        iki, ig = fbz2ibz[ikf]
-        Γ = component_reps[ig]
-        X = view(Ok, :, :, :, ibz2fbz[iki])
-        for β in axes(Ok, 3)
-            expected = zeros(eltype(O), n_bands, n_bands)
-            for α in axes(Ok, 3)
-                iszero(Γ[β, α]) || (expected .+= Γ[β, α] .* view(X, :, :, α))
-            end
-            trev[ikf] && (expected = conj.(expected))
-            scale = max(norm(expected), eps(real(eltype(O))))
-            worst = max(worst, norm(view(Ok, :, :, β, ikf) - expected) / scale)
-        end
+    for ikf in axes(Ok, 4), β in axes(Ok, 3)
+        E = view(expected, :, :, β, ikf)
+        scale = max(norm(E), eps(real(eltype(O))))
+        worst = max(worst, norm(view(Ok, :, :, β, ikf) - E) / scale)
     end
     worst <= rtol || throw(
         ArgumentError(
             "operator :$name is not in the band gauge of the states reconstructed from " *
                 "the irreducible wedge (relative covariance residual $worst at the star " *
                 "members). Matrices of an independent DFT run, such as a `.spn` file, " *
-                "carry that run's gauge and cannot be used with IBZConstruction; use " *
-                "construction = FBZConstruction() with a full-mesh model",
+                "carry that run's gauge and cannot be used with IBZConstruction; " *
+                "reconstruct the matrices of the IBZ run (`.ispn`) with " *
+                "reconstruct_bloch_operator, or use construction = FBZConstruction() " *
+                "with a full-mesh model",
         ),
     )
     return nothing

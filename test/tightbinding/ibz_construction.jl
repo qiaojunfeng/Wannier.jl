@@ -74,6 +74,53 @@
     @test_throws ArgumentError TightBindingModel(sm; centers = :nowhere)
 end
 
+@testitem "reconstruct_bloch_operator: Kane-Mele spin" begin
+    using Wannier.AnalyticModels
+    using LinearAlgebra
+    AM = Wannier.AnalyticModels
+
+    # the exact spin matrices of the Bloch states: at the IBZ kpoints in the
+    # eigensolver gauge, and on the full mesh in the reconstructed gauge
+    # ĝ₀ψ(ki) of the SymmetricModel (basis A↑, A↓, B↑, B↓)
+    km = KaneMele(; sublattice_potential = 0.5)
+    N = 6
+    sm = SymmetricModel(km, N; target = :B, group = :p3m1)
+    sc = sm.constraint
+    basis = AM.km_basis_symmetry(km, AM.km_symops(:p3m1; time_reversal = true))
+    ibz = Wannier.IrreducibleKpoints([N, N, 1], Wannier.symmetry_operations(basis))
+    states = Wannier._tb_reconstructed_states(TightBindingModel(km), basis, ibz, 1:2)
+    @test ibz.fbz2ibz == sc.kpoint_stars.fbz2ibz
+    @test any(sc.kpoint_stars.trev)  # antiunitary star members are exercised
+    σ = (ComplexF64[0 1; 1 0], ComplexF64[0 -im; im 0], ComplexF64[1 0; 0 -1])
+    spin(C) = cat((C' * kron(Matrix(I, 2, 2), s) * C for s in σ)...; dims = 3)
+    S_ibz = stack(spin, states.C_ibz)
+    S_fbz = stack(spin, states.Csym)
+
+    law = Wannier.AxialVector(time_reversal = Wannier.Odd())
+    spin_fbz = reconstruct_bloch_operator(BlochOperator(S_ibz; law, hermitian = true), sm)
+    @test size(spin_fbz.values) == size(S_fbz)
+    @test spin_fbz.values ≈ S_fbz atol = 1.0e-12
+    @test Wannier._check_reconstructed_gauge(:spin, spin_fbz, sm) === nothing
+    # a time-reversal-even law fails at the antiunitary star members
+    even = Wannier.AxialVector(time_reversal = Wannier.Even())
+    wrong = reconstruct_bloch_operator(BlochOperator(S_ibz; law = even, hermitian = true), sm)
+    @test maximum(abs, wrong.values - S_fbz) > 1.0e-2
+    # the IBZ construction from the reconstructed operator equals the FBZ
+    # construction from the exact full-mesh matrices
+    operators = (; spin = spin_fbz)
+    factorized = TightBindingModel(sm; centers = :target, operators)
+    reference = TightBindingModel(
+        sm; centers = :target, construction = FBZConstruction(),
+        operators = (; spin = BlochOperator(S_fbz; law, hermitian = true)),
+    )
+    @test factorized.operators.spin.coefficients ≈ reference.operators.spin.coefficients atol = 1.0e-10
+    # a band-diagonal scalar takes the eigenvalue path
+    scalar = Wannier.Scalar(time_reversal = Wannier.Even())
+    squared = reconstruct_bloch_operator(BlochOperator(sm.eigenvalues .^ 2; law = scalar, hermitian = true), sm)
+    @test squared.values ≈ Wannier.reconstruct_eigenvalues(sm.eigenvalues, sc) .^ 2
+    @test_throws DimensionMismatch reconstruct_bloch_operator(BlochOperator(S_fbz; law, hermitian = true), sm)
+end
+
 @testitem "IBZ construction: Si2" setup = [Si2HSE] begin
     using WannierIO, Wannier.Datasets
     using LinearAlgebra

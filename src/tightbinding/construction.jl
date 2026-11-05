@@ -289,9 +289,10 @@ expansion per kpoint batch during interpolation.
 `operators` are built in the band gauge of the reconstructed states
 ``\\hat g_0 \\psi_{k_i}`` of [`Model(sm)`](@ref): a [`BlochOperator`](@ref) must
 be given in that gauge on the full mesh, so full-mesh files of a separate DFT
-run (`.spn`, `.uHu`) do not apply; the IBZ run writes no such file, and the
-matrices of another nscf run carry that run's phases and degenerate-subspace
-rotations. The construction checks that every star member equals the
+run (`.spn`, `.uHu`) do not apply: the matrices of another nscf run carry that
+run's phases and degenerate-subspace rotations. The spin matrices of the IBZ
+run (`.ispn`) give it with [`reconstruct_bloch_operator`](@ref). The
+construction checks that every star member equals the
 tensor-rotated IBZ value and rejects an operator that fails. [`PositionHamiltonianPosition`](@ref),
 which needs `.uHu` matrices, is therefore rejected; [`HamiltonianPosition`](@ref)
 comes from the overlaps and eigenvalues, which both constructions provide.
