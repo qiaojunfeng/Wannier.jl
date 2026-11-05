@@ -6,8 +6,12 @@ export RelativisticHydrogenOrbital, orbital_reps, orbital_reps_mismatch, snap_ce
 #
 # This file reproduces `get_rotation_matrix` of pw2wannier90.f90 (the
 # `rotmat` written to the `Rotation matrix of Wannier functions` section of
-# `.isym`) without its 32-point angular quadrature, which is exact only for
-# operations that map the quadrature grid onto itself. Conventions, all in the
+# `.isym`) with exact block rotations instead of its 32-point angular
+# quadrature. The quadrature itself is exact for the products of harmonics it
+# integrates (polynomials up to degree 9, so l <= 4, for any rotation); the
+# file's matrices differ from the exact ones by the finite printed digits of
+# the geometry they are built from (up to 1e-6 for threefold axes), which the
+# exact construction removes by re-orthogonalizing R. Conventions, all in the
 # standard Seitz form of `WannierIO.Isym(raw)` (see the header of
 # `symops.jl`):
 # - ĝ r = W r + v in fractional coordinates; its Cartesian rotation is
@@ -481,9 +485,9 @@ choice in `u`, which `D` follows. Unlike the file, the
 angular integrals are computed exactly: the harmonics are expanded per l
 block and rotated with exact (2l+1)×(2l+1) block rotation matrices, so the
 result is unitary and satisfies the group multiplication law to roundoff for
-every crystal system (the file's 32-point quadrature is exact only for
-operations that preserve its grid, and is off by ``10^{-7}``–``10^{-6}`` for
-3-fold axes).
+every crystal system. The file's matrices carry the finite printed digits of
+the geometry they are built from, ``10^{-7}``–``10^{-6}`` for threefold axes;
+its 32-point angular quadrature is exact for ``l ≤ 4``.
 
 An entry is nonzero only when ĝ maps the center of orbital `j` onto the
 center of orbital `i` modulo a lattice vector (matched with `atol`, as
@@ -587,7 +591,8 @@ end
 Largest entrywise deviation `max |D_a(ĝ) − D_b(ĝ)|` between two sets of
 orbital representation matrices in the same operation order (e.g. the analytic
 [`orbital_reps`](@ref) and the `orbital_reps` read from a `.isym` file).
-Deviations at the 1e-7–1e-6 level are the quadrature error of pw2wannier90;
+Deviations at the 1e-7–1e-6 level come from the finite printed digits of the
+geometry of the files;
 O(1) deviations signal a convention mismatch (different `mr` ordering, local
 axes, or spinor phase).
 """

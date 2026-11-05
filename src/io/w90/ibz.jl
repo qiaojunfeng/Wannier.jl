@@ -52,9 +52,9 @@ symmetry constraint. `:analytic` (default) computes them exactly from the
 `.nnkp` projections with [`orbital_reps`](@ref) and checks them against the
 matrices stored in `.isym`: a deviation larger than `atol_orbital_reps`
 signals a convention mismatch and throws an `ArgumentError`, otherwise the
-analytic matrices replace the file's, whose angular quadrature is off by up
-to ``10^{-6}`` for 3-fold axes and floors the covariance residual of
-symmetry-adapted gauges. When the `.nnkp` projections cannot be interpreted
+analytic matrices replace the file's, whose entries carry the finite printed
+digits of the geometry (up to ``10^{-6}`` for threefold axes) and floor the
+covariance residual of symmetry-adapted gauges. When the `.nnkp` projections cannot be interpreted
 (no projection block, `random` projections, unsupported orbitals) the file's
 matrices are used with a warning. `:isym` always uses the file's matrices.
 
