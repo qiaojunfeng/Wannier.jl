@@ -112,6 +112,7 @@ wannier localize silicon           # writes the gauge to wjl_u.mat
 wannier spread silicon wjl_u.mat
 wannier tb silicon wjl_u.mat       # wjl_tb.dat and wjl_wsvec.dat
 wannier band-structure wjl --win-file=silicon.win
+wannier band-kpath silicon         # wjl_band.kpt, after K_POINTS crystal in pw.x
 wannier localize silicon --symmetric       # from the IBZ files, wjl_u_ibz.mat
 wannier tb silicon wjl_u_ibz.mat --symmetric
 wannier fermi-surface silicon --kgrid=40,40,40 --fermi-energy 6.2

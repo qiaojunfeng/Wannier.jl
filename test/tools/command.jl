@@ -20,7 +20,7 @@ end
     code, output = run_main(["--help"])
     @test code == 0
     for name in (
-            "band-structure", "extract-bands", "fermi-energy", "fermi-surface",
+            "band-kpath", "band-structure", "extract-bands", "fermi-energy", "fermi-surface",
             "ibz2fbz", "localize", "nnkp", "remix-manifolds", "spread", "tb", "tb2hr",
         )
         @test occursin("\n  $name ", output)
