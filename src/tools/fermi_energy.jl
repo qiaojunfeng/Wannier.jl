@@ -7,6 +7,8 @@ const SMEARING_FUNCTIONS = Dict(
 """
     $(SIGNATURES)
 
+Compute the Fermi energy of a tight-binding model.
+
 Fermi energy in eV of the tight-binding model in `prefix_tb.dat` (and
 `prefix_wsvec.dat` when present) with `n_electrons` electrons, from its bands
 interpolated on the uniform `kgrid` (e.g. `24,24,24` on the command line),

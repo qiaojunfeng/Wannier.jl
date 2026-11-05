@@ -1,6 +1,8 @@
 """
     $(SIGNATURES)
 
+Keep a subset of the bands of the `mmn`, `eig` and `UNK` files.
+
 Keep the bands `keep_bands` of the `prefix.mmn` and `prefix.eig` files, and
 of the `UNK` files next to them when `unk` is set, and write the results to
 `out_dir`. The method on a `Model` does the same in memory.

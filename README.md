@@ -59,7 +59,7 @@ usage: wannier <command> [<arguments>] [--<option>=<value> ...]
        wannier <command> --help
 
 commands:
-  wannier band-structure <prefix> [--win-file=<String>] [--out-prefix=<String>]
+  band-structure   Interpolate the bands along the kpoint_path of the win file.
   ...
 ```
 

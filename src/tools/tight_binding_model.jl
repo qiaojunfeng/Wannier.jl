@@ -3,6 +3,8 @@ export tight_binding_model
 """
     $(SIGNATURES)
 
+Build the tight-binding model of a gauge, as `_tb.dat`.
+
 Build the tight-binding model of the wannier90 files of `prefix` in the gauge
 of `gauge_file`, a `u.mat` written by the `localize` command, with its
 Hamiltonian and Berry connection, and write it to `out_prefix_tb.dat` and

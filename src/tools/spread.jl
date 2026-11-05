@@ -1,6 +1,8 @@
 """
     $(SIGNATURES)
 
+Print the spread and centers of the Wannier functions.
+
 Print and return the spread and the centers of the Wannier functions of the
 wannier90 files of `prefix`, in the gauge of `gauge_file`, a `u.mat` written
 by the `localize` command, or in the initial gauge of the `amn` when it is

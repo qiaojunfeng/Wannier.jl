@@ -215,7 +215,9 @@ a Tools function only reads, calls the core, and writes.
   every argument and keyword carries a type the command line can parse
   (string, `Bool`, integer, real, integer list), with no `kwargs...`. The
   macro reads the types and defaults from the signature, so there is no table
-  to keep in sync, and `--help` prints the method's docstring.
+  to keep in sync, and `--help` prints the method's docstring. The first
+  paragraph of that docstring is a one-line summary of at most 60 characters,
+  which `wannier --help` lists beside the command; a test enforces it.
 - **One function per quantity.** When the core already has a function for the
   quantity, the file method is a method of it (`band_structure`,
   `fermi_energy`, `localize`, `extract_bands`), not a second name.

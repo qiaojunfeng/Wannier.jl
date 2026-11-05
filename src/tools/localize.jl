@@ -1,6 +1,8 @@
 """
     $(SIGNATURES)
 
+Wannierize from the wannier90 files and write the gauge.
+
 Wannierize from the wannier90 files of `prefix`, starting from the
 projections of its `amn`, with the default objective and layout (maximal
 localization, disentangled when the bands are entangled). Writes the gauges

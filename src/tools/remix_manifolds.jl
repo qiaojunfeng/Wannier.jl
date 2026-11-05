@@ -206,6 +206,12 @@ end
 """
     $(SIGNATURES)
 
+Split the Wannier functions into separately localized sets.
+
+Read the groups of Wannier functions from `config_file`, split the
+Wannierization of `prefix` into them by parallel transport, and write the
+wannier90 files of each group to its folder.
+
 # Arguments
 - `prefix`: prefix for W90 `win`/`amn`/`mmn`/`eig`/`chk` files.
 - `config_file`: config file for subgroups, e.g.

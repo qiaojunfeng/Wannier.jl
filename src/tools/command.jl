@@ -53,6 +53,9 @@ subcommand `name` when one is given. A name is given only where the command
 line reads better than the Julia function can be named (`ibz2fbz` for
 `reconstruct_fbz_files`, since `ibz2fbz` names an index map in the code).
 
+The first paragraph of the docstring placed above `@command` is a one-line
+summary of the command (at most 60 characters), which `wannier --help` lists.
+
 Every positional argument and keyword must carry a type the command line can
 parse: a string, a `Bool`, an integer, a real number or a vector of integers
 (written `1:16,20`), or one of these in a `Union{Nothing, T}`. A docstring
@@ -208,6 +211,8 @@ function _print_usage(io::IO, name::AbstractString, command::Command)
 end
 
 function _print_help(io::IO, name::AbstractString, command::Command)
+    summary, details = _split_summary(_docstring(command))
+    isempty(summary) || println(io, summary, "\n")
     print(io, "usage: ")
     _print_usage(io, name, command)
     if !isempty(command.keywords)
@@ -216,9 +221,19 @@ function _print_help(io::IO, name::AbstractString, command::Command)
             println(io, "  ", rpad(_option_name(keyword), 16), " ", default)
         end
     end
-    println(io)
-    return println(io, _docstring(command))
+    isempty(details) || println(io, "\n", details)
+    return nothing
 end
+
+# The first paragraph of a docstring, its one-line summary with the Markdown
+# backticks dropped, and the rest
+function _split_summary(docstring::AbstractString)
+    paragraphs = split(docstring, r"\n\s*\n"; limit = 2)
+    summary = replace(join(split(first(paragraphs)), ' '), '`' => "")
+    return summary, length(paragraphs) == 2 ? strip(last(paragraphs)) : ""
+end
+
+_summary(command::Command) = first(_split_summary(_docstring(command)))
 
 # The Markdown source of the docstring of the method of `command`, read with
 # `Base.Docs.meta` since `Base.Docs.doc` lives in the REPL stdlib, which the
@@ -241,9 +256,10 @@ end
 function _print_commands(io::IO)
     println(io, "usage: wannier <command> [<arguments>] [--<option>=<value> ...]")
     println(io, "       wannier <command> --help\n\ncommands:")
-    for name in sort!(collect(keys(COMMANDS)))
-        print(io, "  ")
-        _print_usage(io, name, COMMANDS[name])
+    names = sort!(collect(keys(COMMANDS)))
+    width = maximum(length, names) + 2
+    for name in names
+        println(io, "  ", rpad(name, width), _summary(COMMANDS[name]))
     end
     return nothing
 end

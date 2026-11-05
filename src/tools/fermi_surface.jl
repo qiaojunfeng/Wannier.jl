@@ -3,6 +3,8 @@ export fermi_surface
 """
     $(SIGNATURES)
 
+Write the band energies on a full-zone kgrid as a bxsf.
+
 Interpolate the band energies of `tb` on a uniform kgrid of the whole
 Brillouin zone and write them to `out_prefix.bxsf`, for Fermi-surface viewers
 such as XCrySDen or FermiSurfer. Returns the `WannierIO.Bxsf`.
@@ -62,6 +64,8 @@ end
 
 """
     $(SIGNATURES)
+
+Write the band energies on a full-zone kgrid as a bxsf.
 
 Interpolate the band energies of the tight-binding model in `prefix_tb.dat`
 (and `prefix_wsvec.dat` when present) on a uniform kgrid of the whole

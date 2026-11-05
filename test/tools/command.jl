@@ -23,9 +23,19 @@ end
             "band-structure", "extract-bands", "fermi-energy", "fermi-surface",
             "ibz2fbz", "localize", "nnkp", "remix-manifolds", "spread", "tb", "tb2hr",
         )
-        @test occursin("wannier $name <prefix>", output)
+        @test occursin("\n  $name ", output)
+        # the arguments are in the help of the command
+        @test occursin("usage: wannier $name <prefix>", last(run_main([name, "--help"])))
     end
     @test first(run_main(String[])) == 1
+
+    # every command lists a one-line summary, the first paragraph of its
+    # docstring, short enough for the list to fit in 80 columns
+    for (name, command) in Wannier.Tools.COMMANDS
+        summary = Wannier.Tools._summary(command)
+        @test 0 < length(summary) <= 60
+        @test occursin("  $(rpad(name, 17))$summary", output)
+    end
 
     code, output = run_main(["nope"])
     @test code == 1
@@ -45,6 +55,8 @@ end
     code, output = run_main(["fermi-energy", "--help"])
     @test code == 0
     @test occursin("usage: wannier fermi-energy <prefix> <n_electrons> <kgrid>", output)
+    # the summary heads the help, and the rest of the docstring follows the options
+    @test startswith(output, "Compute the Fermi energy of a tight-binding model.\n\nusage:")
     @test occursin("Fermi energy in eV of the tight-binding model", output)
 
     # an invalid input the tool itself detects is reported the same way

@@ -7,6 +7,8 @@ const KSPACE_STENCILS = Dict(
 """
     $(SIGNATURES)
 
+Write the `nnkp` file for `pw2wannier90.x`, as `wannier90.x -pp`.
+
 Write the `nnkp` file of `prefix.win` to `out_prefix.nnkp`, as
 `wannier90.x -pp` does, so that `pw2wannier90.x` can run without wannier90.
 Returns the `WannierIO.Nnkp`. The output prefix defaults to `prefix`, since

@@ -3,6 +3,8 @@ export tb2hr
 """
     $(SIGNATURES)
 
+Convert a `_tb.dat` to the Hamiltonian-only `_hr.dat`.
+
 Convert the tight-binding model in `prefix_tb.dat` (and `prefix_wsvec.dat`
 when present) to `out_prefix_hr.dat`, for codes that read only the
 Hamiltonian. The MDRS replicas of `prefix_wsvec.dat` are already expanded

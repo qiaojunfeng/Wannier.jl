@@ -1,6 +1,8 @@
 """
     $(SIGNATURES)
 
+Interpolate the bands along the `kpoint_path` of the win file.
+
 Interpolate the band structure of the tight-binding model in `prefix_tb.dat`
 (and `prefix_wsvec.dat` when present) along the `kpoint_path` block of the
 win file, and write the wannier90 files `out_prefix_band.dat`,

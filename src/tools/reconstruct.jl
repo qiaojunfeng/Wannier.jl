@@ -3,11 +3,10 @@ export reconstruct_fbz_files
 """
     $(SIGNATURES)
 
+Reconstruct the full-mesh `eig`, `amn`, `mmn` from the IBZ files.
+
 Reconstruct the full-Brillouin-zone (FBZ) files from those computed in the
 irreducible Brillouin zone (IBZ).
-
-Ref: T. Koretsune, CPC 2023, 108645.
-https://doi.org/10.1016/j.cpc.2022.108645
 
 # Arguments
 - `prefix`: prefix of the input files, e.g. `wannier`.
