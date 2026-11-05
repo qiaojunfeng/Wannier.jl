@@ -38,8 +38,9 @@ end
 
 @testitem "analytic orbital representations reproduce exact .isym files" setup = [OrbitalRepsData] begin
     using LinearAlgebra
-    # cubic and tetragonal groups map pw2wannier90's quadrature grid onto
-    # itself, so the file is exact and the analytic matrices must agree to roundoff
+    # cubic and tetragonal groups have rotation matrices of exactly printed
+    # entries (0, ±1), so the file is exact and the analytic matrices must agree
+    # to roundoff
     for name in ("Ge4Ru4", "ZrSiS_soc", "Fe_soc_sawf", "graphene_sawf", "Si2_wyckoff")
         reps, isym = analytic_and_file(prefixes[name])
         @test length(reps) == length(isym.symops)
@@ -55,7 +56,7 @@ end
     for name in ("Bi2Se3_soc", "CsAu3S2_soc dp")
         reps, isym = analytic_and_file(prefixes[name])
         mismatch = orbital_reps_mismatch(reps, isym.orbital_reps)
-        @test 1.0e-9 < mismatch < 3.0e-6      # the file's 32-point quadrature is off
+        @test 1.0e-9 < mismatch < 3.0e-6      # the file carries the printed digits of the geometry
         @test unitarity_error(reps) < 1.0e-12  # the analytic matrices are not
         @test closure_error(isym.symops, reps) < 1.0e-12
         @test unitarity_error(isym.orbital_reps) > 1.0e-9
