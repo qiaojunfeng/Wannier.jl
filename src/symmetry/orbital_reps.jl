@@ -1,4 +1,4 @@
-using WannierIO: Orbital, HydrogenOrbital, SpinorHydrogenOrbital
+using WannierIO: Orbital, HydrogenOrbital, SpinorHydrogenOrbital, AtomicOrbital
 
 export RelativisticHydrogenOrbital, orbital_reps, orbital_reps_mismatch, snap_centers
 
@@ -313,6 +313,29 @@ function _spinor_coefficients(p::RelativisticHydrogenOrbital)
     return Dict(p.l => c)
 end
 
+# `WannierIO.AtomicOrbital` (the atom_proj projectors of a `prefix.orb` file)
+# stores its coefficients c[mr, s] in the real harmonics of the Cartesian axes
+# already; its radial function is identified by species and radial key.
+_spinor_coefficients(p::AtomicOrbital) = Dict(p.l => Matrix{ComplexF64}(p.coefficients))
+
+"""Whether a trial orbital has two spin components."""
+_is_spinor(::HydrogenOrbital) = false
+_is_spinor(::Union{SpinorHydrogenOrbital, RelativisticHydrogenOrbital}) = true
+_is_spinor(p::AtomicOrbital) = size(p.coefficients, 2) == 2
+
+"""Coefficients of a spinless trial orbital per l block, as `_orbital_coefficients`."""
+_scalar_coefficients(p::HydrogenOrbital) = _orbital_coefficients(p.l, p.m, _local_axes(p.zaxis, p.xaxis))
+_scalar_coefficients(p::AtomicOrbital) = Dict(p.l => vec(p.coefficients))
+
+"""
+Whether two trial orbitals have the same radial function: `n` and `α` for the
+hydrogen-like orbitals, species and radial key for `AtomicOrbital`s.
+"""
+_same_radial(a::Orbital, b::Orbital; atol::Real) = a.n == b.n && isapprox(a.α, b.α; atol)
+_same_radial(a::AtomicOrbital, b::AtomicOrbital; atol::Real) = a.species == b.species && a.radial == b.radial
+_same_radial(::AtomicOrbital, ::Orbital; atol::Real) = false
+_same_radial(::Orbital, ::AtomicOrbital; atol::Real) = false
+
 """
 Rotation axis (QE `versor` orientation: tip in z > 0, else x > 0, else
 y > 0) and angle in degrees (QE `angle_rot`) of a proper rotation `s`.
@@ -456,8 +479,11 @@ symmetry operation, a drop-in replacement for the numerically integrated
 `orbital_reps` of a `.isym` file (`WannierIO.Isym`).
 
 `projections` are the `HydrogenOrbital`s (or `SpinorHydrogenOrbital`s) of the
-`.nnkp` file, or spinor orbitals mixing `SpinorHydrogenOrbital`s and
-[`RelativisticHydrogenOrbital`](@ref)s, `symops` the operations of
+`.nnkp` file, spinor orbitals mixing `SpinorHydrogenOrbital`s and
+[`RelativisticHydrogenOrbital`](@ref)s, or the `WannierIO.AtomicOrbital`s of a
+`prefix.orb` file (the `atom_proj` projectors of pw2wannier90, whose
+coefficients are given in the real harmonics of the Cartesian axes and whose
+radial function is identified by species and radial key), `symops` the operations of
 `read_isym` (standard Seitz convention), and `lattice` has the lattice
 vectors as columns. The
 second form takes the parsed `.nnkp` dictionary (`read_nnkp`) and uses its
@@ -492,7 +518,7 @@ its 32-point angular quadrature is exact for ``l ≤ 4``.
 An entry is nonzero only when ĝ maps the center of orbital `j` onto the
 center of orbital `i` modulo a lattice vector (matched with `atol`, as
 [`WannierSymmetry`](@ref) does) and both orbitals have the same radial
-function (`n` and `α`), so that two shells of one site, e.g. an `s` and a
+function (`n` and `α`, or species and radial key), so that two shells of one site, e.g. an `s` and a
 second `s` with `n = 2`, are distinct orthogonal orbitals; entries below `atol_zero` in modulus are set
 to exact zeros so the sparsity pattern is clean. Throws an `ArgumentError`
 when some center has no image among the centers (the projections are not a
@@ -508,14 +534,14 @@ function orbital_reps(
     )
     n = length(projections)
     n > 0 || throw(ArgumentError("need at least one projection"))
-    spinors = all(p -> p isa Union{SpinorHydrogenOrbital, RelativisticHydrogenOrbital}, projections)
-    spinors || all(p -> p isa HydrogenOrbital, projections) ||
-        throw(ArgumentError("the projections must all be spinor orbitals or all HydrogenOrbitals"))
+    spinors = all(_is_spinor, projections)
+    spinors || !any(_is_spinor, projections) ||
+        throw(ArgumentError("the projections must all be spinor orbitals or all spinless"))
     centers = [Vec3{Float64}(p.center) for p in projections]
     coefficients = if spinors
         [_spinor_coefficients(p) for p in projections]
     else
-        [_orbital_coefficients(p.l, p.m, _local_axes(p.zaxis, p.xaxis)) for p in projections]
+        [_scalar_coefficients(p) for p in projections]
     end
     ls = sort!(unique(l for c in coefficients for l in keys(c)))
 
@@ -548,15 +574,15 @@ function orbital_reps(
             cj = if spinors
                 Dict(l => _kconj(c, op.time_reversal) * transpose(spin_rotation) for (l, c) in coefficients[j])
             else
-                coefficients[j]
+                # real for the hydrogen-like orbitals, complex for an AtomicOrbital in general
+                Dict(l => _kconj(c, op.time_reversal) for (l, c) in coefficients[j])
             end
             for i in partners
                 # orbitals of different radial functions (`n`, `α`) on one site
                 # are distinct, orthogonal trial functions, as in
                 # `_projection_combination`: without this, two s-like spinors on
                 # a site would be indistinguishable and D non-unitary
-                pi, pj = projections[i], projections[j]
-                pi.n == pj.n && isapprox(pi.α, pj.α; atol) || continue
+                _same_radial(projections[i], projections[j]; atol) || continue
                 value = zero(ComplexF64)
                 for (l, aj) in cj
                     ai = get(coefficients[i], l, nothing)

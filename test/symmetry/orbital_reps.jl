@@ -163,7 +163,7 @@ end
         WannierIO.write_nnkp(
             "$target.nnkp", with((; spinor_projections = nothing, auto_projections = length(nnkp.spinor_projections)))
         )
-        sm = @test_logs (:warn, r"no projection block") match_mode = :any read_w90_ibz(
+        sm = @test_logs (:warn, r"no projections") match_mode = :any read_w90_ibz(
             target; centers = Wannier.projection_centers(nnkp)
         )
         @test sm.constraint.wannier_symmetry.orbital_reps ==
@@ -384,4 +384,108 @@ end
     @test_throws ArgumentError rel(1, 3 // 2, 1 // 1)
     @test_throws ArgumentError rel(-1, 1 // 2, 1 // 2)
     @test_throws ArgumentError rel(4, 7 // 2, 1 // 2)
+end
+
+# The atom_proj projectors of pw2wannier90 (`prefix.orb`, `WannierIO.AtomicOrbital`)
+# carry their coefficients c[mr, s] in the Cartesian real harmonics: the same
+# functions written as AtomicOrbitals must give the same representations.
+@testitem "orbital_reps: AtomicOrbital" begin
+    using LinearAlgebra
+    using WannierIO: WannierIO, AtomicOrbital
+    using Wannier.AnalyticModels
+    AM = Wannier.AnalyticModels
+
+    lattice = AM.qhz_lattice(QiHughesZhang())
+    symops = AM.qhz_symops(Symbol("Pm-3m"))
+    @test any(op -> op.time_reversal, symops)
+    origin = [0.0, 0.0, 0.0]
+    z, x = [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]
+    atomic(o, c; radial = o.n) = AtomicOrbital(;
+        center = o.center, atom = 1, species = "X", radial, l = o.l, label = "", coefficients = c,
+    )
+    from_spinor(o; kw...) = atomic(o, Wannier._spinor_coefficients(o)[o.l]; kw...)
+
+    # spinless real harmonics, including a rotated d shell
+    scalar = [
+        WannierIO.HydrogenOrbital(; center = origin, n = 1, l, m, α = 1.0, zaxis = z, xaxis = x)
+            for l in 0:2 for m in 1:(2l + 1)
+    ]
+    as_atomic = [atomic(o, reshape(Wannier._scalar_coefficients(o)[o.l], :, 1)) for o in scalar]
+    @test orbital_reps_mismatch(orbital_reps(as_atomic, symops, lattice), orbital_reps(scalar, symops, lattice)) < 1.0e-12
+
+    # spinors: real harmonics times spin, and the complex |l j m_j> spinors of a
+    # spin-orbit pseudopotential, under the antiunitary operations too
+    spinor = [
+        WannierIO.SpinorHydrogenOrbital(; center = origin, n = 1, l = 1, m, α = 1.0, zaxis = z, xaxis = x, spin, spin_qaxis = z)
+            for m in 1:3 for spin in (1, -1)
+    ]
+    @test orbital_reps_mismatch(
+        orbital_reps(from_spinor.(spinor), symops, lattice), orbital_reps(spinor, symops, lattice)
+    ) < 1.0e-12
+    relativistic = [
+        RelativisticHydrogenOrbital(; center = origin, n = 1, l = 1, j, mj)
+            for j in (1 // 2, 3 // 2) for mj in j:-1:(-j)
+    ]
+    @test orbital_reps_mismatch(
+        orbital_reps(from_spinor.(relativistic), symops, lattice), orbital_reps(relativistic, symops, lattice)
+    ) < 1.0e-12
+
+    # shells of one atom with different radial keys do not mix; equal keys do
+    s_shell = [
+        WannierIO.SpinorHydrogenOrbital(; center = origin, n = 1, l = 0, m = 1, α = 1.0, zaxis = z, xaxis = x, spin, spin_qaxis = z)
+            for spin in (1, -1)
+    ]
+    two_shells = [from_spinor(o; radial) for radial in (1, 2) for o in s_shell]
+    for rep in orbital_reps(two_shells, symops, lattice)
+        @test iszero(rep.D[1:2, 3:4]) && iszero(rep.D[3:4, 1:2])
+    end
+    one_key = [from_spinor(o; radial = 1) for _ in 1:2 for o in s_shell]
+    @test_throws ArgumentError orbital_reps(one_key, symops, lattice)
+    # spinor and spinless projectors cannot be mixed
+    @test_throws ArgumentError orbital_reps([as_atomic[1], two_shells[1]], symops, lattice)
+end
+
+@testitem "read_w90_ibz: centers and orbital representations from prefix.orb" begin
+    using WannierIO: WannierIO, AtomicOrbital
+    using Wannier.Datasets
+    prefix = joinpath(dataset"Si2_hse", "Si2")
+    nnkp = WannierIO.read_nnkp(joinpath(dataset"Si2_hse", "outputs", "Si2.nnkp"))
+    win = WannierIO.read_win("$prefix.win")
+    mktempdir() do directory
+        target = joinpath(directory, "Si2")
+        for extension in ("isym", "iamn", "win", "ieig", "immn")
+            symlink("$prefix.$extension", "$target.$extension")
+        end
+        symlink(joinpath(dataset"Si2_hse", "outputs", "Si2.nnkp"), "$target.nnkp")
+        reference = read_w90_ibz(target)
+        rm("$target.nnkp")
+        # atom_proj: wannier90 writes an empty projection block (auto_projections)
+        blocks = NamedTuple(f => getfield(nnkp, f) for f in fieldnames(WannierIO.Nnkp))
+        WannierIO.write_nnkp(
+            "$target.nnkp", WannierIO.Nnkp(;
+                merge(blocks, (; projections = WannierIO.HydrogenOrbital[], auto_projections = length(nnkp.projections)))...
+            ),
+        )
+        @test isempty(WannierIO.read_nnkp("$target.nnkp").projections)
+        # without .orb there is nothing to build the representations from
+        sm = @test_logs (:warn, r"no .orb file") match_mode = :any read_w90_ibz(
+            target; centers = reference.constraint.wannier_symmetry.centers
+        )
+        @test sm.constraint.wannier_symmetry.orbital_reps == WannierIO.read_isym("$prefix.isym").orbital_reps
+        # the same s, p projectors as an .orb file, at full precision
+        centers = snap_centers(Wannier.projection_centers(nnkp), win["atoms_frac"])
+        orbitals = [
+            AtomicOrbital(;
+                center, atom = center == centers[1] ? 1 : 2, species = "Si", radial = p.n, p.l,
+                label = "m=$(p.m)", coefficients = reshape(ComplexF64.(Wannier._scalar_coefficients(p)[p.l]), :, 1),
+            ) for (p, center) in zip(nnkp.projections, centers)
+        ]
+        WannierIO.write_orb("$target.orb", WannierIO.Orb(["test"], false, orbitals))
+        sm = read_w90_ibz(target)
+        @test sm.constraint.wannier_symmetry.centers ≈ reference.constraint.wannier_symmetry.centers
+        @test orbital_reps_mismatch(
+            sm.constraint.wannier_symmetry.orbital_reps, reference.constraint.wannier_symmetry.orbital_reps
+        ) < 1.0e-12
+        @test sm.gauges ≈ reference.gauges
+    end
 end

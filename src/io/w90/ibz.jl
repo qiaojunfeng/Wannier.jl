@@ -39,7 +39,10 @@ By default, WF centers come from the projections in `.nnkp` (the
 `spinor_projections` block when present, `projections` otherwise), restored
 to full precision by [`snap_centers`](@ref) with the `atoms_frac` of `.win`
 (the `.nnkp` prints five decimals, which does not preserve special Wyckoff
-coordinates), frozen bands come from `dis_froz_min`/`dis_froz_max` in
+coordinates). With `atom_proj` of pw2wannier90 the `.nnkp` has no projection
+block (`auto_projections`), and the optional `prefix.orb`
+(`WannierIO.read_orb`) lists the atomic projectors of the `.iamn` columns:
+their atoms, at full precision, are then the centers, frozen bands come from `dis_froz_min`/`dis_froz_max` in
 `.win`, and the included states from its outer window `dis_win_min`/`dis_win_max`;
 with `dis_froz_proj` both come from the projectability of `.iamn` averaged over
 each degenerate multiplet, as in [`disentanglement_states`](@ref). Pass exact
@@ -50,13 +53,15 @@ place for a band selection no window describes.
 `orbital_reps` selects the orbital representation matrices ``D(ĝ)`` of the
 symmetry constraint. `:analytic` (default) computes them exactly from the
 `.nnkp` projections with [`orbital_reps`](@ref) and checks them against the
-matrices stored in `.isym`: a deviation larger than `atol_orbital_reps`
+matrices stored in `.isym` (from the `prefix.orb` projectors when the `.nnkp`
+has no projection block): a deviation larger than `atol_orbital_reps`
 signals a convention mismatch and throws an `ArgumentError`, otherwise the
 analytic matrices replace the file's, whose entries carry the finite printed
 digits of the geometry (up to ``10^{-6}`` for threefold axes) and floor the
 covariance residual of symmetry-adapted gauges. When the `.nnkp` projections cannot be interpreted
 (no projection block, `random` projections, unsupported orbitals) the file's
-matrices are used with a warning. `:isym` always uses the file's matrices.
+matrices are used with a warning (likewise without projection block and
+`prefix.orb`). `:isym` always uses the file's matrices.
 
 With `clean_representations = true` (default) the little-group matrices
 ``d(ĥ, k)`` are cleaned twice: [`clean_littlegroup_reps!`](@ref) makes every
@@ -119,12 +124,17 @@ function read_w90_ibz(
         normalize_diagonal_littlegroup_reps!(isym.littlegroup_reps)
     end
 
-    reps = _select_orbital_reps(nnkp, isym, orbital_reps, atol_orbital_reps)
+    # with atom_proj the .nnkp has no projection block; pw2wannier90 lists the
+    # atomic projectors of the .iamn columns in prefix.orb instead
+    orb = _read_orb_without_nnkp_projections(prefix, nnkp)
+    reps = _select_orbital_reps(nnkp, orb, isym, orbital_reps, atol_orbital_reps)
 
-    target_centers = if isnothing(centers)
-        snap_centers(projection_centers(nnkp), win["atoms_frac"])
-    else
+    target_centers = if !isnothing(centers)
         collect(centers)
+    elseif !isnothing(orb)
+        [o.center for o in orb.orbitals]
+    else
+        snap_centers(projection_centers(nnkp), win["atoms_frac"])
     end
     wannier_symmetry = WannierSymmetry(isym.symops, reps, target_centers; isym.spinors)
     constraint = SymmetryConstraint(kneighbors, BlochSymmetry(isym), wannier_symmetry)
@@ -180,31 +190,54 @@ function _multiplet_average(values::AbstractMatrix, E::AbstractMatrix; atol_dege
 end
 
 """
+Whether the `.nnkp` lists projections: wannier90 writes an empty block with
+`auto_projections` (`atom_proj` of pw2wannier90).
+"""
+function _has_nnkp_projections(nnkp::WannierIO.Nnkp)
+    projections = something(nnkp.spinor_projections, nnkp.projections, Some(nothing))
+    return !isnothing(projections) && !isempty(projections)
+end
+
+"""
+The `prefix.orb` of `read_w90_ibz` when the `.nnkp` lists no projections
+(`atom_proj` of pw2wannier90) and the file exists, `nothing` otherwise.
+"""
+function _read_orb_without_nnkp_projections(prefix::AbstractString, nnkp::WannierIO.Nnkp)
+    _has_nnkp_projections(nnkp) && return nothing
+    path = "$prefix.orb"
+    return isfile(path) ? read_orb(path) : nothing
+end
+
+"""
 Orbital representation matrices for `read_w90_ibz`: the file's
 (`choice = :isym`) or the analytic ones verified against the file
-(`choice = :analytic`, falling back to the file's with a warning when the
-`.nnkp` projections cannot be interpreted).
+(`choice = :analytic`), from the `.nnkp` projections or, without them, from
+the atomic projectors of `orb` (a `prefix.orb`, or `nothing`). Falls back to
+the file's matrices with a warning when neither can be interpreted.
 """
-function _select_orbital_reps(nnkp::WannierIO.Nnkp, isym, choice::Symbol, atol::Real)
+function _select_orbital_reps(nnkp::WannierIO.Nnkp, orb, isym, choice::Symbol, atol::Real)
     choice === :isym && return isym.orbital_reps
     choice === :analytic || throw(
         ArgumentError("orbital_reps must be :analytic or :isym, got $(repr(choice))")
     )
-    if isnothing(nnkp.projections) && isnothing(nnkp.spinor_projections)
-        @warn "the .nnkp has no projection block; using the orbital representations of the .isym file"
+    if !_has_nnkp_projections(nnkp) && isnothing(orb)
+        @warn "the .nnkp lists no projections and there is no .orb file; using the " *
+            "orbital representations of the .isym file"
         return isym.orbital_reps
     end
+    source = isnothing(orb) ? ".nnkp projections" : ".orb projectors"
     analytic = try
-        orbital_reps(nnkp, isym.symops)
+        isnothing(orb) ? orbital_reps(nnkp, isym.symops) :
+            orbital_reps(orb.orbitals, isym.symops, nnkp.lattice)
     catch err
         err isa ArgumentError || rethrow()
-        @warn "cannot build analytic orbital representations from the .nnkp projections; " *
+        @warn "cannot build analytic orbital representations from the $source; " *
             "using the orbital representations of the .isym file" exception = err
         return isym.orbital_reps
     end
     n_analytic, n_file = size(analytic[1].D, 1), size(isym.orbital_reps[1].D, 1)
     if n_analytic != n_file
-        @warn "the .nnkp has $n_analytic projections but the .isym has $n_file Wannier " *
+        @warn "the $source are $n_analytic orbitals but the .isym has $n_file Wannier " *
             "functions; using the orbital representations of the .isym file"
         return isym.orbital_reps
     end
@@ -212,7 +245,7 @@ function _select_orbital_reps(nnkp::WannierIO.Nnkp, isym, choice::Symbol, atol::
     mismatch <= atol || throw(
         ArgumentError(
             "the analytic orbital representations deviate from the .isym file by " *
-                "$mismatch > atol_orbital_reps = $atol; the .nnkp projections and the " *
+                "$mismatch > atol_orbital_reps = $atol; the $source and the " *
                 ".isym matrices follow different conventions (pass orbital_reps = :isym " *
                 "to use the file's matrices)",
         ),
