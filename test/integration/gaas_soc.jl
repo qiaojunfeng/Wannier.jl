@@ -19,7 +19,7 @@
 
     sm_l = read_w90_ibz(joinpath(dir, "GaAs"))
     sm_j = read_w90_ibz(joinpath(dir, "atom_proj", "GaAs"))
-    @test n_kpoints(sm_l) == 16 && n_wannier(sm_l) == n_wannier(sm_j) == 16
+    @test n_kpoints(sm_l) == 29 && n_wannier(sm_l) == n_wannier(sm_j) == 16
     # without nnkp projections the centers and the exact representations come from the .orb
     orb = read_orb(joinpath(dir, "atom_proj", "GaAs.orb"))
     @test sm_j.constraint.wannier_symmetry.centers == [o.center for o in orb.orbitals]
@@ -84,4 +84,52 @@
         end
     end
     @test all(<(10), rms.rms_meV)   # a few meV for every interpolant and cutoff
+
+    # spin of the projectability-disentangled SAWF from the IBZ run (.ispn)
+    spin_ref = read_table(joinpath(reference_dir, "spin.csv"))
+    spin_value(name) = spin_ref.value[findfirst(==(name), spin_ref.quantity)]
+    spin_ibz = BlochOperator(read_spn(joinpath(dir, "GaAs.ispn")))
+    @test size(spin_ibz.values) == (40, 40, 3, 29)
+    tb = TightBindingModel(
+        sm_j, gauges.atom_proj; centers = :target, operators = (; spin = reconstruct_bloch_operator(spin_ibz, sm_j))
+    )
+    # frozen multiplets on the mesh, matched by energy to the interpolated bands
+    kpoints_ibz = sm_j.constraint.kpoint_stars.kpoints_ibz
+    mesh = interpolate(tb, (BandEnergy(), SpinExpectation()), kpoints_ibz)
+    mismatch = maximum(eachindex(kpoints_ibz)) do iki
+        E = sm_j.eigenvalues[:, iki]
+        maximum(findall(sm_j.frozen_states[:, iki]); init = 0.0) do n
+            dft = findall(m -> abs(E[m] - E[n]) < 1.0e-5, eachindex(E))
+            interpolated = findall(m -> abs(mesh.band_energy[m, iki] - E[n]) < 1.0e-5, axes(mesh.band_energy, 1))
+            @test length(interpolated) == length(dft)
+            S_dft = [sum(real(spin_ibz.values[m, m, α, iki]) for m in dft) for α in 1:3]
+            norm(vec(sum(mesh.spin_expectation[:, interpolated, iki]; dims = 2)) - S_dft)
+        end
+    end
+    @test mismatch < 1.0e-8 && spin_value("frozen_spin_mismatch") < 1.0e-8
+    # Dresselhaus splitting along Γ-K within splitting_kmax of Γ, against DFT
+    lattice = real_lattice(sm_j)
+    a = sqrt(2) * norm(lattice[:, 1])
+    labels = String.(path.label)
+    segment = filter(findlast(==("K"), labels):findlast(==("Γ"), labels)) do i
+        norm(inv(lattice') * points[i] * a) <= config["spin"]["splitting_kmax"] + 1.0e-9
+    end
+    E = interpolate(tb, BandEnergy(), points[segment]).band_energy
+    error_cb = maximum(abs, (E[10, :] - E[9, :]) - (E_dft[excluded + 10, segment] - E_dft[excluded + 9, segment]))
+    @test isapprox(1000 * error_cb, spin_value("conduction_splitting_error_meV"); rtol = 1.0e-5)
+    @test 1000 * error_cb < 2
+    # the conduction spin texture on a ring follows the Dresselhaus vector
+    r = config["spin"]["ring_radius"]
+    θs = range(0, 2π; length = 25)[1:(end - 1)]
+    ring_k = [r .* [cos(θ), sin(θ), 0.0] for θ in θs]
+    ring = interpolate(tb, (BandEnergy(), SpinExpectation()), [Wannier.Vec3((lattice' * u / a)...) for u in ring_k])
+    alignment = minimum(eachindex(ring_k)) do i
+        k = ring_k[i]
+        g = [k[1] * (k[2]^2 - k[3]^2), k[2] * (k[3]^2 - k[1]^2), k[3] * (k[1]^2 - k[2]^2)]
+        norm(g) < 1.0e-3 * r^3 && return 1.0
+        s = ring.spin_expectation[:, 9, i]
+        abs(dot(s, g)) / (norm(s) * norm(g))
+    end
+    @test isapprox(alignment, spin_value("texture_min_abs_cosine"); atol = 1.0e-6)
+    @test alignment > 0.99
 end

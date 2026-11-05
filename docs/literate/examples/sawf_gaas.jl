@@ -32,6 +32,7 @@ We will
 4. read the spin–orbit splitting from the on-site Hamiltonian
 5. let the projectability choose the frozen states
 6. compare the interpolated bands with DFT
+7. interpolate the spin texture of the Dresselhaus splitting
 =#
 
 # ## Preparation
@@ -60,7 +61,7 @@ end
 #=
 ## The two sets of IBZ files
 
-Zincblende GaAs on a 6 × 6 × 6 mesh (16 irreducible k-points), 40 bands
+Zincblende GaAs on an 8 × 8 × 8 mesh (29 irreducible k-points), 40 bands
 after excluding the 20 Ga and As 3d semicore spinor bands, 16 spinor Wannier
 functions of s and p character on both atoms. The top level holds the files
 of the Wannier90 projections; `atom_proj/` those of the pseudo-atomic
@@ -254,6 +255,101 @@ end
 fig
 
 #=
+## Spin texture: the Dresselhaus splitting
+
+GaAs has no inversion center, so spin–orbit coupling splits the bands into
+pairs of opposite spin away from Γ and the other time-reversal-invariant
+momenta (the Dresselhaus effect). The spin of the interpolated bands needs
+the spin operator in the band gauge of the states reconstructed from the IBZ.
+`pw2wannier90.x` with `write_spn = .true.` and `irr_bz = .true.` writes the
+spin matrices of the irreducible k-points to `GaAs.ispn`, in the format of a
+`.spn` file, and [`reconstruct_bloch_operator`](@ref) expands them to the full
+mesh. The same file serves both bases, since it describes the Bloch states.
+=#
+spin_ibz = BlochOperator(read_spn(joinpath(dataset_dir, "GaAs.ispn")))
+tb_spin = TightBindingModel(
+    sm_j, U_pd; centers = :target, operators = (; spin = reconstruct_bloch_operator(spin_ibz, sm_j))
+)
+spin_reference = read_table(joinpath(reference_dir, "spin.csv"))
+spin_value(name) = spin_reference.value[findfirst(==(name), spin_reference.quantity)]
+
+#=
+The splitting is small near Γ, cubic in ``|\mathbf k|`` for the conduction
+band, and only a dense enough mesh resolves it. On this 8 × 8 × 8 mesh the
+SAWF follows the DFT splitting along Γ–K to about a meV within ``0.3 \times
+2π/a`` of Γ; on a 6 × 6 × 6 mesh the error is of the size of the splitting
+itself.
+=#
+lattice = real_lattice(sm_j)
+a = sqrt(2) * norm(lattice[:, 1])                       # cubic lattice constant, Å
+to_fractional(u) = Wannier.Vec3((lattice' * u / a)...)  # Cartesian k in units of 2π/a
+kmax = config["spin"]["splitting_kmax"]
+segment = filter(findlast(==("K"), path.label):findlast(==("Γ"), path.label)) do i
+    norm(inv(lattice') * points[i] * a) <= kmax + 1.0e-9
+end
+k_segment = [norm(inv(lattice') * points[i] * a) for i in segment]
+E_segment = interpolate(tb_spin, BandEnergy(), points[segment]).band_energy
+## splitting of the Wannier bands (m, n), and of the same DFT bands above the excluded ones
+splitting_sawf(m, n) = E_segment[n, :] - E_segment[m, :]
+splitting_dft(m, n) = E_dft[excluded + n, segment] - E_dft[excluded + m, segment]
+@printf(
+    "Γ-K splitting error: conduction %.3f meV (reference %.3f), valence %.3f meV (reference %.3f)\n",
+    1000maximum(abs, splitting_sawf(9, 10) - splitting_dft(9, 10)), spin_value("conduction_splitting_error_meV"),
+    1000maximum(abs, splitting_sawf(7, 8) - splitting_dft(7, 8)), spin_value("valence_splitting_error_meV")
+)
+
+#=
+In the ``k_z = 0`` plane, T_d symmetry fixes the direction of the spin of the
+split conduction band near Γ along the Dresselhaus vector
+``\mathbf g(\mathbf k) = (k_x(k_y^2 - k_z^2), k_y(k_z^2 - k_x^2), k_z(k_x^2 - k_y^2))``:
+in the plane it is tangential, ``\propto k_x k_y (k_y, -k_x, 0)``, and vanishes
+on the [100] and [010] axes, where the pair stays degenerate. On a ring
+around Γ, the interpolated spin of the lower band is parallel or
+antiparallel to ``\mathbf g`` everywhere:
+=#
+ring_radius = config["spin"]["ring_radius"]
+θs = range(0, 2π; length = 25)[1:(end - 1)]
+ring_k = [ring_radius .* [cos(θ), sin(θ), 0.0] for θ in θs]
+ring = interpolate(tb_spin, (BandEnergy(), SpinExpectation()), to_fractional.(ring_k))
+dresselhaus(k) = [k[1] * (k[2]^2 - k[3]^2), k[2] * (k[3]^2 - k[1]^2), k[3] * (k[1]^2 - k[2]^2)]
+alignment = minimum(eachindex(ring_k)) do i
+    g = dresselhaus(ring_k[i])
+    norm(g) < 1.0e-3 * ring_radius^3 && return 1.0   # degenerate on the axes
+    s = ring.spin_expectation[:, 9, i]
+    abs(dot(s, g)) / (norm(s) * norm(g))
+end
+@printf("min |cos(⟨σ⟩, g)| on the ring: %.6f   reference %.6f\n", alignment, spin_value("texture_min_abs_cosine"))
+
+#=
+Left: the spin splitting of the lowest conduction pair and of the top
+valence pair along Γ–K, SAWF against DFT. Right: the spin texture of the
+lower conduction band in the ``k_z = 0`` plane, the arrows giving the
+in-plane ``\langle \boldsymbol\sigma \rangle`` and the color the splitting.
+On the axes the pair is degenerate, the spin of one band of it is not
+defined, and those points are left out.
+=#
+grid = range(-0.15, 0.15; length = 13)
+plane_k = [[x, y, 0.0] for y in grid for x in grid]
+plane = interpolate(tb_spin, (BandEnergy(), SpinExpectation()), to_fractional.(plane_k))
+plane_splitting = 1000 .* (plane.band_energy[10, :] - plane.band_energy[9, :])
+split = findall(>(0.05), plane_splitting)   # meV
+fig_spin = Figure(; size = (950, 430))
+ax1 = Axis(fig_spin[1, 1]; xlabel = "|k| along Γ–K (2π/a)", ylabel = "spin splitting (meV)")
+scatter!(ax1, k_segment, 1000splitting_dft(9, 10); color = :gray40, label = "conduction, DFT")
+lines!(ax1, k_segment, 1000splitting_sawf(9, 10); color = :crimson, label = "conduction, SAWF")
+scatter!(ax1, k_segment, 1000splitting_dft(7, 8); color = :gray40, marker = :utriangle, label = "valence, DFT")
+lines!(ax1, k_segment, 1000splitting_sawf(7, 8); color = :royalblue, label = "valence, SAWF")
+axislegend(ax1; position = :lt)
+ax2 = Axis(fig_spin[1, 2]; aspect = 1, xlabel = "k_x (2π/a)", ylabel = "k_y (2π/a)", title = "lower conduction band, k_z = 0")
+arrows2d!(
+    ax2, [plane_k[i][1] for i in split], [plane_k[i][2] for i in split],
+    plane.spin_expectation[1, 9, split], plane.spin_expectation[2, 9, split];
+    lengthscale = 0.02, color = plane_splitting[split], colormap = :viridis,
+)
+Colorbar(fig_spin[1, 3]; colormap = :viridis, colorrange = extrema(plane_splitting[split]), label = "spin splitting (meV)")
+fig_spin
+
+#=
 ## What to take away
 
 - `pw2wannier90.x` with `atom_proj` and `irr_bz` writes the IBZ files of the
@@ -264,8 +360,12 @@ fig
   Marzari–Vanderbilt spread separates them by a small, mesh-dependent amount
   because it is not linear in the overlaps.
 - Only the j basis makes the on-site Hamiltonian diagonal and gives the
-  spin–orbit splitting of the p shells directly (0.29 eV for As p).
+  spin–orbit splitting of the p shells directly (0.3 eV for As p).
 - Projectability windows freeze the conduction states of s, p character by
   themselves and reproduce the valence and the lowest conduction bands to a
   few meV.
+- The spin matrices of the IBZ run (`.ispn`) give the spin of the
+  interpolated bands. On this mesh the SAWF follows the Dresselhaus
+  splitting of DFT to about a meV near Γ, and its spin texture has the
+  direction the T_d symmetry prescribes.
 =#
