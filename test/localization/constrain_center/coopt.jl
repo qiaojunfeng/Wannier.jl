@@ -99,3 +99,21 @@ end
     G_ref = NLSolversBase.gradient!(d, XY0)
     @test isapprox(G, G_ref; atol = 1.0e-6)
 end
+
+@testitem "coopt center progress report" setup = [CooptCenterEnv] begin
+    out = mktemp() do path, io
+        redirect_stdout(() -> localize(model, obj; max_iter = 1, show_every = 1), io)
+        close(io)
+        read(path, String)
+    end
+    @test occursin(r" iter\s+Ωtotal\s+Ωc\s+Ω↑\s+Ω↓\s+Ω↑↓\s+Δ", out)
+    # the columns of the iteration-0 line add up to the objective
+    line = split(out, '\n')[findfirst(l -> startswith(l, " iter"), split(out, '\n')) + 1]
+    Ωtotal, Ωc, Ωup, Ωdn, Ωupdn = parse.(Float64, split(line)[2:6])
+    @test Ωtotal ≈ Ωc + Ωup + Ωdn + λ_spin * Ωupdn atol = 1.0e-7
+    Ω = Wannier.evaluate(model, obj)
+    # the breakdown displays, with the channel objectives summing to Ωtotal
+    shown = sprint(show, MIME"text/plain"(), Ω)
+    @test occursin("Sum spread: Ωtotal = Ω↑ + Ω↓ + λ * Ω↑↓", shown)
+    @test Ω.up.Ωtotal + Ω.dn.Ωtotal + λ_spin * Ω.Ωupdn ≈ Ω.Ωtotal
+end

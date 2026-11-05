@@ -45,9 +45,11 @@ function Base.show(io::IO, M::MIME"text/plain", Ω::CoupledSpinsSpread)
     show_indexed_table(io, ["<↑|↓> (Å²)"], [CrystalBase._fmt_aligned(diag(Ω.M))]; index_header = "WF")
     println(io, "")
 
+    # Ω↑ and Ω↓ are the objective values of the channels, which include the
+    # center penalty of a constrained objective
     println(io, "Sum spread: Ωtotal = Ω↑ + Ω↓ + λ * Ω↑↓")
     labels = ["Ω↑", "Ω↓", "Ω↑↓", "Ωtotal"]
-    return show_labelled_values(io, labels, [Ω.up.Ω, Ω.dn.Ω, Ω.Ωupdn, Ω.Ωtotal])
+    return show_labelled_values(io, labels, [_objective_value(Ω.up), _objective_value(Ω.dn), Ω.Ωupdn, Ω.Ωtotal])
 end
 
 """

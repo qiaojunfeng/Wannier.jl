@@ -325,6 +325,11 @@ _progress_columns(Ω::Spread, value) = ("Ω" => Ω.Ω, "ΩI" => Ω.ΩI, "ΩOD" =
 _progress_columns(Ω::ConstrainedCentersSpread, value) =
     ("Ωtotal" => Ω.Ωtotal, "Ωc" => Ω.Ωc, _progress_columns(Ω.spread, value)...)
 _progress_columns(Ω::CoupledSpinsSpread, value) = ("Ωtotal" => Ω.Ωtotal, "Ω↑" => Ω.up.Ω, "Ω↓" => Ω.dn.Ω, "Ω↑↓" => Ω.Ωupdn)
+# constrained channels: Ω↑ and Ω↓ are the spreads, Ωc the center penalty of both
+_progress_columns(Ω::CoupledSpinsSpread{<:Real, <:ConstrainedCentersSpread}, value) = (
+    "Ωtotal" => Ω.Ωtotal, "Ωc" => Ω.up.Ωc + Ω.dn.Ωc,
+    "Ω↑" => _objective_value(Ω.up.spread), "Ω↓" => _objective_value(Ω.dn.spread), "Ω↑↓" => Ω.Ωupdn,
+)
 _progress_columns(::Nothing, value) = ("objective" => value,)
 
 const PROGRESS_WIDTH = 14   # fits a four-digit spread at 8 decimals
