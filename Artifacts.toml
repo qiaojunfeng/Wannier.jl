@@ -87,11 +87,11 @@ lazy = true
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/Fe_soc_coarse.tar.gz"
 
 [Fe_soc_sawf]
-git-tree-sha1 = "9eec946d99e893f7c42c24c46e837d7e19b04bba"
+git-tree-sha1 = "572de2e19e77a9ba4272303cd612035989cc4ce6"
 lazy = true
 
     [[Fe_soc_sawf.download]]
-    sha256 = "6db6a8e46c6b393ad6bb56f36ee4d454160da12add2e98ac383663bd7320fb05"
+    sha256 = "a6b4ea2eaa57ed729b0f99ef265dd60f6e36157e7dc656dfbbc555762218bee8"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/Fe_soc_sawf.tar.gz"
 
 [GaAs]

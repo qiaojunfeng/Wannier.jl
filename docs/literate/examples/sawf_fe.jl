@@ -32,7 +32,8 @@ We will
 3. interpolate the bands along the DFT path and measure the RMS error
 4. test the covariance of the Berry curvature at random k-points
 5. draw the curvature and its covariance residual on a plane through Γ
-6. evaluate a dense-mesh Brillouin-zone sum on the irreducible kpoints alone
+6. interpolate the spin from the spin matrices of the IBZ run
+7. evaluate a dense-mesh Brillouin-zone sum on the irreducible kpoints alone
 =#
 
 # ## Preparation
@@ -126,8 +127,19 @@ connection over the little groups of the irreducible kpoints, around the
 prescribed centers (`centers = :target`, all at the origin here), which makes
 every Fourier-interpolated operator exactly covariant without changing the
 gauge.
+
+The models also carry the spin operator. A Bloch operator must be given in
+the band gauge of the states reconstructed from the IBZ, so the `.spn` of a
+separate full-mesh run cannot be used. With `irr_bz = .true.` and
+`write_spn = .true.`, `pw2wannier90.x` writes the spin matrices of the 59
+irreducible kpoints to `Fe.ispn`, in the format of a `.spn` file, and
+[`reconstruct_bloch_operator`](@ref) expands them to the full mesh as an axial
+vector odd under time reversal, ``S(g\mathbf k) = \pm \det(R_g) R_g\,
+\mathcal K[S(\mathbf k)]``.
 =#
-operators = (; berry_connection = BerryConnection(imlog_diag = false))
+spin_ibz = BlochOperator(read_spn("$prefix.ispn"))
+spin = reconstruct_bloch_operator(spin_ibz, sm)
+operators = (; berry_connection = BerryConnection(imlog_diag = false), spin)
 tb_recon = TightBindingModel(model, U_recon; operators)
 tb_raw = TightBindingModel(model, U_sawf; operators)
 tb_sawf = TightBindingModel(sm, U_sawf_ibz; operators, centers = :target)
@@ -309,6 +321,98 @@ end
 fig
 
 #=
+## Spin from the irreducible wedge
+
+On the mesh, every interpolant reproduces the DFT spin of the frozen states,
+which lie in the Wannier subspace. The comparison sums the expectations over
+each degenerate multiplet, since the value of a single band of a multiplet
+depends on its gauge.
+=#
+function multiplet_sums(S, E; atol = 1.0e-5)
+    sums, first_band = Vector{Vector{Float64}}(), 1
+    for n in eachindex(E)
+        n == lastindex(E) || E[n + 1] - E[n] > atol || continue
+        push!(sums, vec(sum(S[:, first_band:n]; dims = 2)))
+        first_band = n + 1
+    end
+    return sums
+end
+models = (; mlwf_reconstructed = tb_recon, sawf_raw = tb_raw, sawf_os = tb_sawf)
+spin_mesh = read_table(joinpath(reference_dir, "spin_mesh.csv"))
+kpoints_ibz = sm.constraint.kpoint_stars.kpoints_ibz
+for (name, tb) in pairs(models)
+    result = interpolate(tb, (BandEnergy(), SpinExpectation()), kpoints_ibz)
+    mismatch = maximum(eachindex(kpoints_ibz)) do iki
+        E = sm.eigenvalues[:, iki]
+        frozen = findall(<=(win["dis_froz_max"]), E)
+        S_dft = real.(reduce(hcat, [diag(spin_ibz.values[:, :, a, iki])[frozen] for a in 1:3])')
+        maximum(norm, multiplet_sums(result.spin_expectation[:, frozen, iki], E[frozen]) - multiplet_sums(S_dft, E[frozen]))
+    end
+    i = findfirst(==(String(name)), spin_mesh.method)
+    @printf("%-20s max |ΔS| over the frozen states %.1e   reference %.1e\n", name, mismatch, spin_mesh.max_spin_mismatch[i])
+end
+
+#=
+Off the mesh, the spin of the occupied states,
+``\mathbf M(\mathbf k) = \sum_{\varepsilon_n(\mathbf k) < E_F} \langle \boldsymbol\sigma \rangle_n(\mathbf k)``,
+must transform like the magnetization: ``\mathbf M(g\mathbf k) = \pm \det(R_g) R_g \mathbf M(\mathbf k)``,
+with the minus sign for the antiunitary operations. The test uses the same 32
+random momenta and all 16 operations as the Berry curvature.
+=#
+law = Wannier.AxialVector(time_reversal = Wannier.Odd())
+occupied_spin(tb, ks) = let r = interpolate(tb, (BandEnergy(), SpinExpectation()), ks)
+    reduce(hcat, [vec(sum(r.spin_expectation[:, r.band_energy[:, ik] .< E_F, ik]; dims = 2)) for ik in eachindex(ks)])
+end
+function spin_covariance(tb)
+    M = occupied_spin(tb, test_kpoints)
+    residual, scale = Float64[], Float64[]
+    for op in symmetry_operations(sm)
+        Mg = occupied_spin(tb, [Wannier.rotate_kpoint(k, op) for k in test_kpoints])
+        for ik in eachindex(test_kpoints)
+            push!(residual, norm(Mg[:, ik] - Wannier._transform_observable(M[:, ik], law, op, lattice)))
+            push!(scale, max(norm(M[:, ik]), norm(Mg[:, ik])))
+        end
+    end
+    return (; maximum = maximum(residual), global_relative = sqrt(sum(abs2, residual) / sum(abs2, scale)))
+end
+spin_reference = read_table(joinpath(reference_dir, "spin_covariance_summary.csv"))
+@printf("%-20s %14s %12s   %s\n", "model", "max |ΔM|", "δ_M", "reference max / δ_M")
+for (name, tb) in pairs(models)
+    d = spin_covariance(tb)
+    i = findfirst(==(String(name)), spin_reference.method)
+    @printf(
+        "%-20s %14.2e %12.2e   %.2e / %.2e\n", name, d.maximum, d.global_relative,
+        spin_reference.max_absolute[i], spin_reference.global_relative[i]
+    )
+end
+
+#=
+The spin texture of the bands along the DFT path, from SAWF + OS: the color
+is ``\langle \sigma_z \rangle`` of each band, along the magnetization.
+=#
+spin_path = interpolate(tb_sawf, (BandEnergy(), SpinExpectation([0, 0, 1])), points)
+# the path jumps from H to P at one distance: break the lines there
+jumps = findall(iszero, diff(distance))
+function with_breaks(values)
+    v = collect(Float64, values)
+    for i in reverse(jumps)
+        insert!(v, i + 1, NaN)
+    end
+    return v
+end
+fig_spin = Figure(; size = (720, 420))
+ax = Axis(fig_spin[1, 1]; xlabel = "path (Å⁻¹)", ylabel = "E - E_F (eV)", limits = (nothing, (-8, 4)))
+for n in axes(spin_path.band_energy, 1)
+    lines!(
+        ax, with_breaks(distance), with_breaks(spin_path.band_energy[n, :] .- E_F);
+        color = with_breaks(spin_path.spin_expectation[n, :]), colormap = :RdBu, colorrange = (-1, 1), linewidth = 2,
+    )
+end
+hlines!(ax, [0.0]; color = :gray, linestyle = :dash)
+Colorbar(fig_spin[1, 2]; colormap = :RdBu, colorrange = (-1, 1), label = "⟨σ_z⟩")
+fig_spin
+
+#=
 ## Brillouin-zone sums from the irreducible kpoints
 
 A covariant interpolant need not be evaluated on a whole dense mesh: its
@@ -363,6 +467,11 @@ end
   ``10^{-13}``, roundoff, for SAWF + OS (``2.4 \times 10^{-13}`` in the
   paper); one momentum at the Fermi surface carries more than 99.9% of the
   MLWF residual.
+- The spin matrices of the IBZ run (`Fe.ispn`) give the spin operator of all
+  three interpolants, which reproduce the DFT spin of the frozen states on the
+  mesh to ``10^{-11}``. Off the mesh the occupied-state spin of the
+  reconstructed MLWF breaks its covariance by up to ``1`` (``δ_M = 0.07``),
+  that of the SAWF by ``10^{-10}``, and SAWF + OS is covariant to roundoff.
 - Evaluated on the irreducible kpoints of a dense mesh and expanded, SAWF + OS
   reproduces the full-mesh Berry curvature to roundoff, at a cost reduced by
   the mesh reduction factor; an MLWF interpolant is silently symmetrized

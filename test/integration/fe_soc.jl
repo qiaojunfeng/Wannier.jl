@@ -3,7 +3,8 @@
     # example of the SAWF paper; docs/literate/examples/sawf_fe.jl shows the same
     # quantities with prose. Both must agree with reference/ in the artifact.
     using Wannier, Wannier.Datasets, WannierIO, DelimitedFiles
-    export sm, model, win, U_recon, U_sawf, U_sawf_ibz, reference_dir, operators, tb_recon, tb_raw, tb_sawf, read_table
+    export sm, model, win, U_recon, U_sawf, U_sawf_ibz, reference_dir, operators, tb_recon, tb_raw, tb_sawf, read_table,
+        spin_ibz
 
     prefix = dataset"Fe_soc_sawf/Fe"
     reference_dir = dataset"Fe_soc_sawf/reference"
@@ -19,7 +20,11 @@
     U_sawf_ibz = read_gauge("sawf_schur_u_ibz.mat")
     U_sawf = reconstruct_gauges(U_sawf_ibz, sm.constraint)
 
-    operators = (; berry_connection = BerryConnection(imlog_diag = false))
+    # the spin matrices of the IBZ run, reconstructed on the full mesh in the
+    # band gauge of the reconstructed states
+    spin_ibz = BlochOperator(read_spn("$prefix.ispn"))
+    spin = reconstruct_bloch_operator(spin_ibz, sm)
+    operators = (; berry_connection = BerryConnection(imlog_diag = false), spin)
     tb_recon = TightBindingModel(model, U_recon; operators)
     tb_raw = TightBindingModel(model, U_sawf; operators)
     tb_sawf = TightBindingModel(sm, U_sawf_ibz; operators, centers = :target)
@@ -164,4 +169,70 @@ end
     @test mismatch.sawf_os.curvature < 1.0e-11 && mismatch.sawf_os.energy < 1.0e-11
     @test 1.0e-11 < mismatch.sawf_raw.curvature < 1.0e-7
     @test mismatch.mlwf_reconstructed.curvature > 0.1
+end
+
+@testitem "Fe SOC: spin from the IBZ run" setup = [FeSOC] begin
+    using LinearAlgebra, Random, Statistics
+    sc = sm.constraint
+    E_F, frozen_max = win["fermi_energy"], win["dis_froz_max"]
+    @test size(spin_ibz.values) == (40, 40, 3, 59)
+    models = (; mlwf_reconstructed = tb_recon, sawf_raw = tb_raw, sawf_os = tb_sawf)
+
+    # on the mesh: the frozen states reproduce the DFT spin of Fe.ispn, summed
+    # over degenerate multiplets (whose single-band values are gauge dependent)
+    function multiplet_sums(S, E; atol = 1.0e-5)
+        sums, first_band = Vector{Vector{Float64}}(), 1
+        for n in eachindex(E)
+            n == lastindex(E) || E[n + 1] - E[n] > atol || continue
+            push!(sums, vec(sum(S[:, first_band:n]; dims = 2)))
+            first_band = n + 1
+        end
+        return sums
+    end
+    spin_mesh = read_table(joinpath(reference_dir, "spin_mesh.csv"))
+    for (name, tb) in pairs(models)
+        result = interpolate(tb, (BandEnergy(), SpinExpectation()), sc.kpoint_stars.kpoints_ibz)
+        mismatch = maximum(1:n_kpoints(sc)) do iki
+            E = sm.eigenvalues[:, iki]
+            frozen = findall(<=(frozen_max), E)
+            S_dft = real.(reduce(hcat, [diag(spin_ibz.values[:, :, a, iki])[frozen] for a in 1:3])')
+            maximum(norm, multiplet_sums(result.spin_expectation[:, frozen, iki], E[frozen]) - multiplet_sums(S_dft, E[frozen]))
+        end
+        i = findfirst(==(String(name)), spin_mesh.method)
+        @test spin_mesh.n_frozen_states[i] == count(sm.eigenvalues .<= frozen_max)
+        # 7e-12 to 2e-11 in the reference
+        @test mismatch < 1.0e-9 && spin_mesh.max_spin_mismatch[i] < 1.0e-9
+    end
+
+    # off the mesh: the occupied-state spin M(k) is an axial vector odd under
+    # time reversal, M(gk) = ± det(R) R M(k)
+    rng = MersenneTwister(20260904)
+    kpoints = [Wannier.vec3(rand(rng, 3) .- 0.5) for _ in 1:32]
+    law = Wannier.AxialVector(time_reversal = Wannier.Odd())
+    occupied_spin(tb, ks) = let r = interpolate(tb, (BandEnergy(), SpinExpectation()), ks)
+        reduce(hcat, [vec(sum(r.spin_expectation[:, r.band_energy[:, ik] .< E_F, ik]; dims = 2)) for ik in eachindex(ks)])
+    end
+    function spin_residuals(tb)
+        M = occupied_spin(tb, kpoints)
+        residual, scale = Float64[], Float64[]
+        for op in symmetry_operations(sm)
+            Mg = occupied_spin(tb, [Wannier.rotate_kpoint(k, op) for k in kpoints])
+            for ik in eachindex(kpoints)
+                push!(residual, norm(Mg[:, ik] - Wannier._transform_observable(M[:, ik], law, op, real_lattice(sm))))
+                push!(scale, max(norm(M[:, ik]), norm(Mg[:, ik])))
+            end
+        end
+        return (; maximum = maximum(residual), global_relative = sqrt(sum(abs2, residual) / sum(abs2, scale)))
+    end
+    summary_reference = read_table(joinpath(reference_dir, "spin_covariance_summary.csv"))
+    reference(name) = map(column -> column[findfirst(==(name), summary_reference.method)], summary_reference)
+    d = map(spin_residuals, models)
+    for name in ("mlwf_reconstructed", "sawf_raw")
+        @test isapprox(d[Symbol(name)].maximum, reference(name).max_absolute; rtol = 1.0e-3)
+        @test isapprox(d[Symbol(name)].global_relative, reference(name).global_relative; rtol = 1.0e-3)
+    end
+    # the SAWF + OS residual is round-off, only its order of magnitude is reproducible
+    @test d.sawf_os.maximum < 1.0e-10 && reference("sawf_os").max_absolute < 1.0e-10
+    # reference: max 0.99 (δ_M = 0.068) for the reconstructed MLWF, 1.3e-10 for the raw SAWF
+    @test d.sawf_raw.maximum < 1.0e-9 && d.mlwf_reconstructed.maximum > 0.5
 end
