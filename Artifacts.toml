@@ -110,6 +110,14 @@ lazy = true
     sha256 = "7cb9d2a4157e6c1435ff5810272aece0b34da8d6d916d426e86de2698bcb6ea3"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/GaAs_coarse.tar.gz"
 
+[GaAs_soc]
+git-tree-sha1 = "4e961bc29b99d46e130c2113f324afcccf98dd24"
+lazy = true
+
+    [[GaAs_soc.download]]
+    sha256 = "6aceb5c22681de7933286cb0ed45034a9aed9c67b86856dbd6a95107c18eb910"
+    url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/GaAs_soc.tar.gz"
+
 [GaAs_wyckoff]
 git-tree-sha1 = "177f6954d9cb6ebaa0b0d78266d7db282e048e94"
 lazy = true

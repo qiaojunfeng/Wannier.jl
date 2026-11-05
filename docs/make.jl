@@ -47,6 +47,7 @@ EXAMPLES = [
         "Graphene" => "examples/sawf_graphene.md",
         "Ge4Ru4" => "examples/sawf_ge4ru4.md",
         "ZrSiS with SOC" => "examples/sawf_zrsis.md",
+        "GaAs: projectability with SOC" => "examples/sawf_gaas.md",
         "Fe Berry curvature" => "examples/sawf_fe.md",
         "Gauge transfer between meshes" => "examples/sawf_transfer.md",
         "Representation noise: Si HSE" => "examples/sawf_si_hse.md",
