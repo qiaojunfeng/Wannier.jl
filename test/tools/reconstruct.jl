@@ -141,3 +141,27 @@ end
     @test mismatch.amn < 1.0e-6
     @test mismatch.mmn < 1.0e-6
 end
+
+@testitem "reconstruct_fbz_files takes the atom_proj centers from prefix.orb" begin
+    using Wannier.Datasets
+    using Wannier.Tools: reconstruct_fbz_files
+    using WannierIO: read_amn
+
+    # with atom_proj the nnkp lists no projections: the centers come from GaAs.orb, and
+    # the reconstructed amn is the full-mesh gauge of the IBZ model with raw projections
+    source = joinpath(dataset"GaAs_soc", "atom_proj")
+    mktempdir() do directory
+        for file in readdir(source)
+            symlink(realpath(joinpath(source, file)), joinpath(directory, file))
+        end
+        prefix = joinpath(directory, "GaAs")
+        reconstruct_fbz_files(prefix, joinpath(directory, "out"))
+        sm = read_w90_ibz(prefix; orthonormalize_projections = false)
+        A = read_amn(joinpath(directory, "out.amn")).A
+        @test size(A) == (40, 16, 512)
+        @test maximum(abs, A - Wannier.Model(sm).gauges) < 1.0e-9   # 5e-11
+
+        rm("$prefix.orb")
+        @test_throws ArgumentError reconstruct_fbz_files(prefix, joinpath(directory, "out"))
+    end
+end

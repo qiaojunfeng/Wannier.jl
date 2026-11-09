@@ -18,6 +18,8 @@ irreducible Brillouin zone (IBZ).
 - `prefix.ieig`: eigenvalue file in IBZ.
 - `prefix.iamn`: projection matrix in IBZ.
 - `prefix.immn`: overlap matrix element file in IBZ.
+- `prefix.orb`: the atomic projectors of `atom_proj`, read for their centers
+    when the `nnkp` lists no projections.
 
 # Output
 - `prefix.eig`: eigenvalue file in FBZ.
@@ -50,8 +52,7 @@ irreducible Brillouin zone (IBZ).
     # amn
     Ai = WannierIO.read_amn("$prefix.iamn").A
     # The factor exp(-i kᵢ R_{n'}) appearing in CPC Eq. 9
-    # spinor runs list their projections in the `spinor_projections` block
-    centers = [p.center for p in something(nnkp.spinor_projections, nnkp.projections)]
+    centers = _projection_centers(prefix, nnkp)
     Rs = Wannier.orbital_translations(symops, orbital_reps, centers)
     Asymm = Wannier.symmetrize_gauges(Ai, kpoints_ibz, symops, littlegroup_reps, orbital_reps, Rs)
     Af = Wannier.reconstruct_gauges(Asymm, kpoints_ibz, f2i, symops, orbital_reps, Rs)
@@ -69,4 +70,16 @@ irreducible Brillouin zone (IBZ).
     write_mmn("$out_prefix.mmn", Mf, kneighbors; order)
 
     return nothing
+end
+
+# The centers of the projections of the `.iamn` columns: the `nnkp` projections
+# (spinor runs list them in the `spinor_projections` block) or, with `atom_proj`,
+# whose `nnkp` lists none, the atomic projectors of `prefix.orb`
+function _projection_centers(prefix::AbstractString, nnkp::WannierIO.Nnkp)
+    orb = Wannier._read_orb_without_nnkp_projections(prefix, nnkp)
+    isnothing(orb) || return [o.center for o in orb.orbitals]
+    Wannier._has_nnkp_projections(nnkp) || throw(
+        ArgumentError("$prefix.nnkp lists no projections and there is no $prefix.orb to take their centers from")
+    )
+    return [p.center for p in something(nnkp.spinor_projections, nnkp.projections)]
 end
