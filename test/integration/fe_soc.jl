@@ -162,7 +162,9 @@ end
     for name in (:mlwf_reconstructed, :sawf_raw)
         i = findfirst(j -> reference.mesh[j] == 20 && reference.method[j] == String(name), eachindex(reference.mesh))
         @test isapprox(mismatch[name].curvature, reference.relative_curvature_mismatch[i]; rtol = 1.0e-3)
-        @test isapprox(mismatch[name].energy, reference.max_energy_mismatch_eV[i]; rtol = 1.0e-3)
+        # the raw SAWF energy mismatch sits at the roundoff floor (8e-13 eV), which
+        # any change of the rounding moves by more than rtol (snap_nnkp: 2%)
+        @test isapprox(mismatch[name].energy, reference.max_energy_mismatch_eV[i]; rtol = 1.0e-3, atol = 1.0e-13)
     end
     # three regimes: roundoff for SAWF + OS, the gauge's representation noise
     # for the raw SAWF, order one for the MLWF
