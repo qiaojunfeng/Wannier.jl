@@ -1,7 +1,7 @@
 # `write_nnkp(filename, ::KpointNeighbors)` is a method of the `WannierIO` function.
 import WannierIO: write_nnkp
 
-export generate_nnkp
+export generate_nnkp, snap_nnkp
 
 """
     KpointNeighbors(nnkp::WannierIO.Nnkp)
@@ -179,6 +179,76 @@ function generate_nnkp(
         auto_projections = auto ? win["num_wann"] : nothing,
         exclude_bands = get(win, "exclude_bands", Int[]),
     )
+end
+
+"""
+    snap_nnkp(nnkp, win; atol = 1e-4) -> WannierIO.Nnkp
+
+The parsed `nnkp` with the full precision of the parsed `win` it was written
+from ([`read_win`](@ref)). `wannier90.x -pp` prints the lattice with 7
+digits, the kpoints with 8 and the projection centers and axes with fewer;
+the rounding tilts the threefold rotations of a hexagonal cell by ~1e-8,
+which the exact orbital representations ([`orbital_reps`](@ref)) and the
+phases of every expansion matrix would carry. The lattice and reciprocal
+lattice become those of `unit_cell_cart`, the kpoints those of `kpoints`
+restored to the exact `mp_grid` ([`snap_kpoints`](@ref)), and the projections
+those of the `projections` block ([`parse_projections`](@ref), exact centers
+and axes); without one (`auto_projections`, or projections that cannot be
+parsed) the centers of the nnkp projections are restored with
+[`snap_centers`](@ref). The neighbor tables and `exclude_bands` are kept.
+
+Throws an `ArgumentError` when the two files differ by more than the
+rounding of the nnkp: a lattice or kpoint off by more than `atol`, a
+different number of kpoints, or projections of another orbital, center or axis.
+"""
+function snap_nnkp(nnkp::WannierIO.Nnkp, win::AbstractDict; atol::Real = 1.0e-4)
+    lattice = Mat3{Float64}(win["unit_cell_cart"])
+    isapprox(nnkp.lattice, lattice; atol) ||
+        throw(ArgumentError("the nnkp and win lattices differ by more than atol = $atol"))
+    kpoints = snap_kpoints(win["kpoints"], win["mp_grid"])
+    length(nnkp.kpoints) == length(kpoints) ||
+        throw(ArgumentError("the nnkp and win list different numbers of kpoints"))
+    all(isapprox.(nnkp.kpoints, kpoints; atol)) ||
+        throw(ArgumentError("the nnkp and win list different kpoints"))
+    projections = _snap_projections(nnkp.projections, win, atol)
+    spinor_projections = _snap_projections(nnkp.spinor_projections, win, atol)
+    return WannierIO.Nnkp(;
+        lattice, recip_lattice = reciprocal_lattice(lattice), kpoints,
+        projections, spinor_projections, nnkp.auto_projections,
+        nnkp.kpb_k, nnkp.kpb_G, nnkp.exclude_bands,
+    )
+end
+
+_snap_projections(::Nothing, win, atol) = nothing
+
+# The projections of the win block when it parses to the same orbitals,
+# otherwise the nnkp projections with their centers snapped to the win atoms
+function _snap_projections(projections::AbstractVector, win, atol)
+    isempty(projections) && return projections
+    parsed = isempty(get(win, "projections", String[])) ? nothing :
+        try
+            parse_projections(win)
+    catch err
+            err isa ArgumentError || rethrow()
+            nothing
+    end
+    if !isnothing(parsed)
+        length(parsed) == length(projections) && eltype(parsed) == eltype(projections) || throw(
+            ArgumentError("the win projections define $(length(parsed)) orbitals, the nnkp $(length(projections))")
+        )
+        for (p, q) in zip(parsed, projections)
+            a, b = NamedTuple(p), NamedTuple(q)
+            same = all(keys(a)) do key
+                key === :center ? isapprox(round.(a.center - b.center), a.center - b.center; atol) :
+                    a[key] isa Real || a[key] isa AbstractVector ? isapprox(a[key], b[key]; atol) : a[key] == b[key]
+            end
+            same || throw(ArgumentError("the win and nnkp projections differ: $p and $q"))
+        end
+        return parsed
+    end
+    centers = snap_centers([p.center for p in projections], win["atoms_frac"])
+    T = eltype(projections)
+    return [T(; NamedTuple(p)..., center = c) for (p, c) in zip(projections, centers)]
 end
 
 function _kspace_stencil(win, algo::Union{FirstOrderKSpaceStencil, PositiveWeightKSpaceStencil}; atol)

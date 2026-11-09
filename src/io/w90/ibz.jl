@@ -28,18 +28,20 @@ symmetry constraint, and keeps the overlaps, eigenvalues and initial gauge on
 the IBZ kpoints; [`Model(::SymmetricModel)`](@ref) reconstructs the full mesh
 when needed.
 
-The full mesh is the `kpoints` block of `.win` and the irreducible points
-are those of `.isym`, both restored to the exact `mp_grid` mesh by
-[`snap_kpoints`](@ref): the `.nnkp` prints eight decimals and the `.isym`
-ten, and a rounding of ``10^{-8}`` in a kpoint leaves symmetry defects of
-order ``10^{-7}`` eV in every interpolant. The `.nnkp` contributes only the
-neighbor tables and the projections.
+The `.nnkp` is first restored to the full precision of the `.win` by
+[`snap_nnkp`](@ref): lattice, full-mesh kpoints (the exact `mp_grid` mesh)
+and projections. A `wannier90 -pp` file prints the lattice with 7 digits
+and the kpoints with 8; the lattice rounding tilts the threefold rotations
+of a hexagonal cell by ``10^{-8}``, and a kpoint rounding of ``10^{-8}``
+leaves symmetry defects of order ``10^{-7}`` eV in every interpolant. The
+irreducible points of `.isym` are restored to the mesh by
+[`snap_kpoints`](@ref). The `.nnkp` thus contributes only the neighbor
+tables and which projections there are.
 
-By default, WF centers come from the projections in `.nnkp` (the
-`spinor_projections` block when present, `projections` otherwise), restored
-to full precision by [`snap_centers`](@ref) with the `atoms_frac` of `.win`
-(the `.nnkp` prints five decimals, which does not preserve special Wyckoff
-coordinates). With `atom_proj` of pw2wannier90 the `.nnkp` has no projection
+By default, WF centers come from the projections (the `spinor_projections`
+block when present, `projections` otherwise), with special Wyckoff
+coordinates and bond centers snapped by [`snap_centers`](@ref) to the
+`atoms_frac` of `.win` and to simple fractions. With `atom_proj` of pw2wannier90 the `.nnkp` has no projection
 block (`auto_projections`), and the optional `prefix.orb`
 (`WannierIO.read_orb`) lists the atomic projectors of the `.iamn` columns:
 their atoms, at full precision, are then the centers, frozen bands come from `dis_froz_min`/`dis_froz_max` in
@@ -97,21 +99,13 @@ function read_w90_ibz(
         isfile(path) || error("$path file does not exist")
     end
 
-    nnkp = read_nnkp("$prefix.nnkp")
     win = read_win("$prefix.win")
-    # the full mesh comes from the .win, restored to the exact mp_grid: the
-    # .nnkp prints eight decimals, and the rounding would enter the phases of
-    # every expansion matrix and Fourier sum (the .isym kpoints are restored
-    # by BlochSymmetry)
-    kpoints = snap_kpoints(win["kpoints"], win["mp_grid"])
-    length(nnkp.kpoints) == length(kpoints) || error(
-        "$prefix.nnkp and $prefix.win list different numbers of kpoints"
-    )
-    all(isapprox.(nnkp.kpoints, kpoints; atol = 1.0e-5)) ||
-        error("$prefix.nnkp and $prefix.win list different kpoints")
-    kneighbors = KpointNeighbors(
-        reciprocal_lattice(win["unit_cell_cart"]), kpoints, nnkp.kpb_k, nnkp.kpb_G
-    )
+    # the .nnkp with the full precision of the .win: its rounded lattice,
+    # kpoints and projections would tilt the orbital representations and enter
+    # the phases of every expansion matrix and Fourier sum (the .isym kpoints
+    # are restored by BlochSymmetry)
+    nnkp = snap_nnkp(read_nnkp("$prefix.nnkp"), win)
+    kneighbors = KpointNeighbors(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
     isym = read_isym("$prefix.isym")
     eigenvalues_ibz = read_eig("$prefix.ieig")
     if clean_representations
@@ -127,13 +121,14 @@ function read_w90_ibz(
     # with atom_proj the .nnkp has no projection block; pw2wannier90 lists the
     # atomic projectors of the .iamn columns in prefix.orb instead
     orb = _read_orb_without_nnkp_projections(prefix, nnkp)
-    reps = _select_orbital_reps(nnkp, orb, isym, win["unit_cell_cart"], orbital_reps, atol_orbital_reps)
+    reps = _select_orbital_reps(nnkp, orb, isym, orbital_reps, atol_orbital_reps)
 
     target_centers = if !isnothing(centers)
         collect(centers)
     elseif !isnothing(orb)
         [o.center for o in orb.orbitals]
     else
+        # w90 bond centers (`f=0.3333333,...`) are exact fractions only in intent
         snap_centers(projection_centers(nnkp), win["atoms_frac"])
     end
     wannier_symmetry = WannierSymmetry(isym.symops, reps, target_centers; isym.spinors)
@@ -213,14 +208,13 @@ Orbital representation matrices for `read_w90_ibz`: the file's
 (`choice = :isym`) or the analytic ones verified against the file
 (`choice = :analytic`), from the `.nnkp` projections or, without them, from
 the atomic projectors of `orb` (a `prefix.orb`, or `nothing`). Falls back to
-the file's matrices with a warning when neither can be interpreted. The
-Cartesian rotations come from `lattice`, the `.win` cell: the 7 digits of the
-`.nnkp` lattice tilt the threefold rotations of a hexagonal cell by ~1e-8,
-which the analytic matrices would carry into every covariance check.
+the file's matrices with a warning when neither can be interpreted. `nnkp`
+must carry the full precision of the `.win` ([`snap_nnkp`](@ref)): the 7
+digits of a `wannier90 -pp` lattice tilt the threefold rotations of a
+hexagonal cell by ~1e-8, which the analytic matrices would carry into every
+covariance check.
 """
-function _select_orbital_reps(
-        nnkp::WannierIO.Nnkp, orb, isym, lattice::AbstractMatrix, choice::Symbol, atol::Real,
-    )
+function _select_orbital_reps(nnkp::WannierIO.Nnkp, orb, isym, choice::Symbol, atol::Real)
     choice === :isym && return isym.orbital_reps
     choice === :analytic || throw(
         ArgumentError("orbital_reps must be :analytic or :isym, got $(repr(choice))")
@@ -232,9 +226,8 @@ function _select_orbital_reps(
     end
     source = isnothing(orb) ? ".nnkp projections" : ".orb projectors"
     analytic = try
-        projections = isnothing(orb) ?
-            something(nnkp.spinor_projections, nnkp.projections) : orb.orbitals
-        orbital_reps(projections, isym.symops, lattice)
+        isnothing(orb) ? orbital_reps(nnkp, isym.symops) :
+            orbital_reps(orb.orbitals, isym.symops, nnkp.lattice)
     catch err
         err isa ArgumentError || rethrow()
         @warn "cannot build analytic orbital representations from the $source; " *

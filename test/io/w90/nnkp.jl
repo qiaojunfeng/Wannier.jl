@@ -148,3 +148,34 @@ end
     @test all(k -> k .* kgrid == round.(k .* kgrid), kneighbors.kpoints)
     @test kneighbors.kpoints ≈ nnkp.kpoints atol = 1.0e-7
 end
+
+@testitem "snap_nnkp restores the win precision of a wannier90 nnkp" begin
+    using Wannier.Datasets, LinearAlgebra
+    import WannierIO
+
+    # graphene_sawf.nnkp comes from wannier90 -pp: a 7-digit hexagonal lattice
+    # beside the 12 digits of the win
+    prefix = dataset"graphene_sawf/graphene_sawf"
+    win, nnkp = read_win("$prefix.win"), read_nnkp("$prefix.nnkp")
+    snapped = snap_nnkp(nnkp, win)
+    @test snapped.lattice == win["unit_cell_cart"]
+    @test snapped.recip_lattice ≈ 2π * inv(snapped.lattice)' rtol = 1.0e-14
+    @test snapped.kpoints == snap_kpoints(win["kpoints"], win["mp_grid"])
+    @test (snapped.kpb_k, snapped.kpb_G, snapped.exclude_bands) == (nnkp.kpb_k, nnkp.kpb_G, nnkp.exclude_bands)
+    @test snapped.projections == WannierIO.parse_projections(win)
+    @test 1.0e-9 < maximum(abs, nnkp.lattice - snapped.lattice) < 1.0e-6
+
+    # in-plane orbitals feel the rounding: the 7-digit lattice tilts the
+    # threefold rotations of their exact representations by ~1e-8
+    symops = read_isym("$prefix.isym").symops
+    p = WannierIO.parse_projections(["C:p"], win["unit_cell_cart"], win["atoms_frac"])
+    @test orbital_reps_mismatch(orbital_reps(p, symops, nnkp.lattice), orbital_reps(p, symops, snapped.lattice)) > 1.0e-9
+
+    # without parsable win projections the nnkp centers are snapped to the atoms
+    no_block = merge(win, Dict("projections" => String[]))
+    @test [o.center for o in snap_nnkp(nnkp, no_block).projections] ==
+        snap_centers([o.center for o in nnkp.projections], win["atoms_frac"])
+
+    # a win of another structure is rejected
+    @test_throws ArgumentError snap_nnkp(nnkp, merge(win, Dict("unit_cell_cart" => 1.01 * win["unit_cell_cart"])))
+end
