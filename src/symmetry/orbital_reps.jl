@@ -17,9 +17,10 @@ export RelativisticHydrogenOrbital, orbital_reps, orbital_reps_mismatch, snap_ce
 # `symops.jl`):
 # - ĝ r = W r + v in fractional coordinates; its Cartesian rotation is
 #   R = A W A⁻¹ (A: lattice vectors as columns), projected onto O(3). The
-#   projection restores orthogonality but not the exact angle: a lattice with
-#   few digits (the 7 of a `wannier90 -pp` `.nnkp`) tilts a threefold rotation
-#   by its rounding, so `read_w90_ibz` restores the `.win` precision first
+#   projection removes the strain of a lattice with few digits (the 7 of a
+#   `wannier90 -pp` `.nnkp`) from a rotation about a principal axis of the
+#   strain, but not the tilt of other axes (the in-plane twofold axes of a
+#   hexagonal cell, by ~1e-8), so `read_w90_ibz` restores the `.win` precision first
 #   (`snap_nnkp`).
 # - a scalar trial orbital j on site τ_j is w_j(r) = f(|r−τ_j|) Y_j(r−τ_j),
 #   with Y_j the real spherical harmonic (or w90 hybrid) in the orbital's local
@@ -492,8 +493,8 @@ radial function is identified by species and radial key), `symops` the operation
 vectors as columns. The
 second form takes the parsed `.nnkp` dictionary (`read_nnkp`) and uses its
 `spinor_projections` block when present, `projections` otherwise, with its
-lattice. The 7 digits of a `wannier90 -pp` lattice tilt the threefold
-rotations of a hexagonal cell by ~1e-8: pass `snap_nnkp(nnkp, win)`
+lattice. The 7 digits of a `wannier90 -pp` lattice tilt the in-plane
+twofold axes of a hexagonal cell by ~1e-8: pass `snap_nnkp(nnkp, win)`
 ([`snap_nnkp`](@ref)) for exact matrices, as `read_w90_ibz` does.
 
 The returned `Vector{WannierIO.OrbitalRep}` follows the convention of

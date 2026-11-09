@@ -31,7 +31,7 @@ when needed.
 The `.nnkp` is first restored to the full precision of the `.win` by
 [`snap_nnkp`](@ref): lattice, full-mesh kpoints (the exact `mp_grid` mesh)
 and projections. A `wannier90 -pp` file prints the lattice with 7 digits
-and the kpoints with 8; the lattice rounding tilts the threefold rotations
+and the kpoints with 8; the lattice rounding tilts the in-plane twofold axes
 of a hexagonal cell by ``10^{-8}``, and a kpoint rounding of ``10^{-8}``
 leaves symmetry defects of order ``10^{-7}`` eV in every interpolant. The
 irreducible points of `.isym` are restored to the mesh by
@@ -210,7 +210,7 @@ Orbital representation matrices for `read_w90_ibz`: the file's
 the atomic projectors of `orb` (a `prefix.orb`, or `nothing`). Falls back to
 the file's matrices with a warning when neither can be interpreted. `nnkp`
 must carry the full precision of the `.win` ([`snap_nnkp`](@ref)): the 7
-digits of a `wannier90 -pp` lattice tilt the threefold rotations of a
+digits of a `wannier90 -pp` lattice tilt the in-plane twofold axes of a
 hexagonal cell by ~1e-8, which the analytic matrices would carry into every
 covariance check.
 """

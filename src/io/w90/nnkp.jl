@@ -187,19 +187,22 @@ end
 The parsed `nnkp` with the full precision of the parsed `win` it was written
 from ([`read_win`](@ref)). `wannier90.x -pp` prints the lattice with 7
 digits, the kpoints with 8 and the projection centers and axes with fewer;
-the rounding tilts the threefold rotations of a hexagonal cell by ~1e-8,
-which the exact orbital representations ([`orbital_reps`](@ref)) and the
-phases of every expansion matrix would carry. The lattice and reciprocal
+the rounding strains the cell, which tilts the axes of rotations that are
+not along a principal axis of the strain (the in-plane twofold axes of a
+hexagonal cell, by ~1e-8), and the exact orbital representations
+([`orbital_reps`](@ref)) and the phases of every expansion matrix would
+carry it. The lattice and reciprocal
 lattice become those of `unit_cell_cart`, the kpoints those of `kpoints`
 restored to the exact `mp_grid` ([`snap_kpoints`](@ref)), and the projections
 those of the `projections` block ([`parse_projections`](@ref), exact centers
 and axes); without one (`auto_projections`, or projections that cannot be
-parsed) the centers of the nnkp projections are restored with
-[`snap_centers`](@ref). The neighbor tables and `exclude_bands` are kept.
+parsed, or that describe other orbitals than the nnkp, with a warning) the
+nnkp projections are kept, which define the columns of the amn, with their
+centers restored by [`snap_centers`](@ref). The neighbor tables and
+`exclude_bands` are kept.
 
-Throws an `ArgumentError` when the two files differ by more than the
-rounding of the nnkp: a lattice or kpoint off by more than `atol`, a
-different number of kpoints, or projections of another orbital, center or axis.
+Throws an `ArgumentError` when the lattice or a kpoint differs by more than
+`atol` or the number of kpoints differs: the files are not of one structure.
 """
 function snap_nnkp(nnkp::WannierIO.Nnkp, win::AbstractDict; atol::Real = 1.0e-4)
     lattice = Mat3{Float64}(win["unit_cell_cart"])
@@ -221,8 +224,9 @@ end
 
 _snap_projections(::Nothing, win, atol) = nothing
 
-# The projections of the win block when it parses to the same orbitals,
-# otherwise the nnkp projections with their centers snapped to the win atoms
+# The projections of the win block when it parses to the same orbitals (exact
+# centers and axes), otherwise those of the nnkp, which define the columns of
+# the amn, with their centers snapped to the win atoms
 function _snap_projections(projections::AbstractVector, win, atol)
     isempty(projections) && return projections
     parsed = isempty(get(win, "projections", String[])) ? nothing :
@@ -233,22 +237,31 @@ function _snap_projections(projections::AbstractVector, win, atol)
             nothing
     end
     if !isnothing(parsed)
-        length(parsed) == length(projections) && eltype(parsed) == eltype(projections) || throw(
-            ArgumentError("the win projections define $(length(parsed)) orbitals, the nnkp $(length(projections))")
-        )
-        for (p, q) in zip(parsed, projections)
-            a, b = NamedTuple(p), NamedTuple(q)
-            same = all(keys(a)) do key
-                key === :center ? isapprox(round.(a.center - b.center), a.center - b.center; atol) :
-                    a[key] isa Real || a[key] isa AbstractVector ? isapprox(a[key], b[key]; atol) : a[key] == b[key]
-            end
-            same || throw(ArgumentError("the win and nnkp projections differ: $p and $q"))
-        end
-        return parsed
+        _same_projections(parsed, projections, atol) && return parsed
+        @warn "the win projections are not those of the nnkp; keeping the nnkp ones, " *
+            "which define the amn columns"
     end
     centers = snap_centers([p.center for p in projections], win["atoms_frac"])
     T = eltype(projections)
     return [T(; NamedTuple(p)..., center = c) for (p, c) in zip(projections, centers)]
+end
+
+# the same orbitals up to the rounding of the nnkp (centers modulo a lattice vector)
+function _same_projections(parsed, projections, atol)
+    length(parsed) == length(projections) && eltype(parsed) == eltype(projections) || return false
+    return all(zip(parsed, projections)) do (p, q)
+        a, b = NamedTuple(p), NamedTuple(q)
+        all(keys(a)) do key
+            if key === :center
+                d = a.center - b.center
+                isapprox(d, round.(d); atol)
+            elseif a[key] isa AbstractVector || a[key] isa AbstractFloat
+                isapprox(a[key], b[key]; atol)
+            else
+                a[key] == b[key]
+            end
+        end
+    end
 end
 
 function _kspace_stencil(win, algo::Union{FirstOrderKSpaceStencil, PositiveWeightKSpaceStencil}; atol)

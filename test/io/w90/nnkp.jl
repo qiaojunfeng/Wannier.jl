@@ -165,16 +165,24 @@ end
     @test snapped.projections == WannierIO.parse_projections(win)
     @test 1.0e-9 < maximum(abs, nnkp.lattice - snapped.lattice) < 1.0e-6
 
-    # in-plane orbitals feel the rounding: the 7-digit lattice tilts the
-    # threefold rotations of their exact representations by ~1e-8
+    # the 7-digit rounding of a general hexagonal cell (that of Cu2P2Zr; graphene's
+    # only strains it along y) tilts the in-plane twofold axes of its exact orbital
+    # representations by ~1e-8
     symops = read_isym("$prefix.isym").symops
-    p = WannierIO.parse_projections(["C:p"], win["unit_cell_cart"], win["atoms_frac"])
-    @test orbital_reps_mismatch(orbital_reps(p, symops, nnkp.lattice), orbital_reps(p, symops, snapped.lattice)) > 1.0e-9
+    a, c = 3.7794344524, 6.0575103844
+    exact = [a -a / 2 0; 0 a * sqrt(3) / 2 0; 0 0 c]
+    p = WannierIO.parse_projections(["C:p"], exact, win["atoms_frac"])
+    @test orbital_reps_mismatch(orbital_reps(p, symops, round.(exact; digits = 7)), orbital_reps(p, symops, exact)) > 1.0e-9
 
     # without parsable win projections the nnkp centers are snapped to the atoms
     no_block = merge(win, Dict("projections" => String[]))
     @test [o.center for o in snap_nnkp(nnkp, no_block).projections] ==
         snap_centers([o.center for o in nnkp.projections], win["atoms_frac"])
+
+    # projections of the win that are not those of the nnkp: keep the nnkp ones
+    other = merge(win, Dict("projections" => ["C:s", "f=0.5,0.5,0:s", "f=0,0.5,0:s", "f=0.5,0,0:s"]))
+    @test (@test_logs (:warn, r"not those of the nnkp") snap_nnkp(nnkp, other)).projections ==
+        snap_nnkp(nnkp, no_block).projections
 
     # a win of another structure is rejected
     @test_throws ArgumentError snap_nnkp(nnkp, merge(win, Dict("unit_cell_cart" => 1.01 * win["unit_cell_cart"])))
