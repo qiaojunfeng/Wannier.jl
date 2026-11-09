@@ -10,13 +10,16 @@ export RelativisticHydrogenOrbital, orbital_reps, orbital_reps_mismatch, snap_ce
 # quadrature. The quadrature itself is exact for the products of harmonics it
 # integrates (polynomials up to degree 9, so l <= 4, for any rotation); the
 # file's matrices differ from the exact ones by the finite printed digits of
-# the geometry they are built from (up to 1e-6 for threefold axes), which the
-# exact construction removes by re-orthogonalizing R. Conventions, all in the
+# the pw.x geometry they are built from (up to 1e-6 for threefold axes with a
+# 6-digit CELL_PARAMETERS). The exact construction is only as exact as the
+# lattice it is given (see R below). Conventions, all in the
 # standard Seitz form of `WannierIO.Isym(raw)` (see the header of
 # `symops.jl`):
 # - ĝ r = W r + v in fractional coordinates; its Cartesian rotation is
-#   R = A W A⁻¹ (A: lattice vectors as columns), re-orthogonalized because the
-#   `.nnkp` lattice carries few digits.
+#   R = A W A⁻¹ (A: lattice vectors as columns), projected onto O(3). The
+#   projection restores orthogonality but not the exact angle: a lattice with
+#   few digits (the 7 of the `.nnkp`) tilts a threefold rotation by its
+#   rounding, so `read_w90_ibz` passes the full-precision `.win` cell.
 # - a scalar trial orbital j on site τ_j is w_j(r) = f(|r−τ_j|) Y_j(r−τ_j),
 #   with Y_j the real spherical harmonic (or w90 hybrid) in the orbital's local
 #   axes `vaxis` (rows x̂, ŷ, ẑ built from `xaxis`, `zaxis` as in
@@ -487,7 +490,10 @@ radial function is identified by species and radial key), `symops` the operation
 `read_isym` (standard Seitz convention), and `lattice` has the lattice
 vectors as columns. The
 second form takes the parsed `.nnkp` dictionary (`read_nnkp`) and uses its
-`spinor_projections` block when present, `projections` otherwise.
+`spinor_projections` block when present, `projections` otherwise, with the
+`.nnkp` lattice: its 7 digits tilt the threefold rotations of a hexagonal
+cell by ~1e-8, so pass the `.win` cell to the first form for exact matrices
+(as `read_w90_ibz` does).
 
 The returned `Vector{WannierIO.OrbitalRep}` follows the convention of
 `Isym.orbital_reps`: entry `ig` is ``D(ĝ_{ig})``, in the order of `symops`, with

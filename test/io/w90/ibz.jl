@@ -61,3 +61,17 @@ end
     with_spinor = WannierIO.Nnkp(; merge(blocks, (; spinor_projections = spinor))...)
     @test Wannier.projection_centers(with_spinor) == [p.center .+ 0.25 for p in nnkp.projections]
 end
+
+@testitem "read_w90_ibz builds the analytic orbital reps on the win lattice" begin
+    using Wannier.Datasets
+
+    # graphene_sawf.win gives the hexagonal cell with 12 decimals, the nnkp with 7:
+    # the rounding tilts the threefold rotations, so the exact matrices need the win cell
+    prefix = dataset"graphene_sawf/graphene_sawf"
+    win, nnkp, isym = read_win("$prefix.win"), read_nnkp("$prefix.nnkp"), read_isym("$prefix.isym")
+    @test isapprox(nnkp.lattice, win["unit_cell_cart"]; atol = 1.0e-6)
+    exact = orbital_reps(something(nnkp.spinor_projections, nnkp.projections), isym.symops, win["unit_cell_cart"])
+    sm = read_w90_ibz(prefix)
+    @test orbital_reps_mismatch(sm.constraint.wannier_symmetry.orbital_reps, exact) == 0
+    @test orbital_reps_mismatch(orbital_reps(nnkp, isym.symops), exact) > 1.0e-9
+end

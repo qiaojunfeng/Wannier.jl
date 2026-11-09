@@ -127,7 +127,7 @@ function read_w90_ibz(
     # with atom_proj the .nnkp has no projection block; pw2wannier90 lists the
     # atomic projectors of the .iamn columns in prefix.orb instead
     orb = _read_orb_without_nnkp_projections(prefix, nnkp)
-    reps = _select_orbital_reps(nnkp, orb, isym, orbital_reps, atol_orbital_reps)
+    reps = _select_orbital_reps(nnkp, orb, isym, win["unit_cell_cart"], orbital_reps, atol_orbital_reps)
 
     target_centers = if !isnothing(centers)
         collect(centers)
@@ -213,9 +213,14 @@ Orbital representation matrices for `read_w90_ibz`: the file's
 (`choice = :isym`) or the analytic ones verified against the file
 (`choice = :analytic`), from the `.nnkp` projections or, without them, from
 the atomic projectors of `orb` (a `prefix.orb`, or `nothing`). Falls back to
-the file's matrices with a warning when neither can be interpreted.
+the file's matrices with a warning when neither can be interpreted. The
+Cartesian rotations come from `lattice`, the `.win` cell: the 7 digits of the
+`.nnkp` lattice tilt the threefold rotations of a hexagonal cell by ~1e-8,
+which the analytic matrices would carry into every covariance check.
 """
-function _select_orbital_reps(nnkp::WannierIO.Nnkp, orb, isym, choice::Symbol, atol::Real)
+function _select_orbital_reps(
+        nnkp::WannierIO.Nnkp, orb, isym, lattice::AbstractMatrix, choice::Symbol, atol::Real,
+    )
     choice === :isym && return isym.orbital_reps
     choice === :analytic || throw(
         ArgumentError("orbital_reps must be :analytic or :isym, got $(repr(choice))")
@@ -227,8 +232,9 @@ function _select_orbital_reps(nnkp::WannierIO.Nnkp, orb, isym, choice::Symbol, a
     end
     source = isnothing(orb) ? ".nnkp projections" : ".orb projectors"
     analytic = try
-        isnothing(orb) ? orbital_reps(nnkp, isym.symops) :
-            orbital_reps(orb.orbitals, isym.symops, nnkp.lattice)
+        projections = isnothing(orb) ?
+            something(nnkp.spinor_projections, nnkp.projections) : orb.orbitals
+        orbital_reps(projections, isym.symops, lattice)
     catch err
         err isa ArgumentError || rethrow()
         @warn "cannot build analytic orbital representations from the $source; " *
