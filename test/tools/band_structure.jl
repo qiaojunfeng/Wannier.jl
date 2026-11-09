@@ -23,9 +23,29 @@
     first_line = findfirst(contains("begin kpoint_path"), lines)
     last_line = findfirst(contains("end kpoint_path"), lines)
     write(win_file, join(lines[setdiff(eachindex(lines), first_line:last_line)], "\n"))
-    @test_throws "has no kpoint_path block" band_structure(
+    @test_throws "neither a kpoint_path nor an explicit_kpath" band_structure(
         prefix; win_file, out_prefix
     )
+
+    # the same path as an explicit_kpath block (as aiida writes the win), labeled by
+    # explicit_kpath_labels: the same kpoints, labels and energies
+    kpath_win = Wannier.Tools._win_kpath(dataset"Si2_valence/Si2_valence.win")
+    corners = [(l, v) for sp in kpath_win.subpaths for (l, v) in zip(sp.labels, sp.vertices) if !isempty(l)]
+    explicit = vcat(
+        lines[setdiff(eachindex(lines), first_line:last_line)],
+        "begin explicit_kpath", [join(string.(k), " ") for k in kpoints(kpath_win)], "end explicit_kpath",
+        "begin explicit_kpath_labels", [join([l; string.(v)], " ") for (l, v) in corners], "end explicit_kpath_labels",
+    )
+    write(win_file, join(explicit, "\n"))
+    explicit_prefix = joinpath(mktempdir(), "explicit")
+    redirect_stdout(devnull) do
+        band_structure(prefix; win_file, out_prefix = explicit_prefix)
+    end
+    kpath_explicit, E_explicit = read_w90_band(explicit_prefix, recip_lattice)
+    @test kpoints(kpath_explicit) == kpoints(kpath)
+    @test E_explicit == E
+    labels(path) = [l for sp in path.subpaths for l in sp.labels if !isempty(l)]
+    @test labels(kpath_explicit) == labels(kpath)
 end
 
 @testitem "band_kpath writes the band.kpt of wannier90" begin
