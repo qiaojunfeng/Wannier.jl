@@ -22,7 +22,8 @@
         @test (nnkp.kpb_k, nnkp.kpb_G) == (ref.kpb_k, ref.kpb_G)
         @test nnkp.lattice ≈ ref.lattice atol = 1.0e-6
         @test nnkp.recip_lattice ≈ ref.recip_lattice atol = 1.0e-6
-        @test nnkp.kpoints ≈ ref.kpoints atol = 1.0e-7
+        # exact mesh against the 8 decimals of wannier90, per kpoint
+        @test maximum(k -> maximum(abs, k), nnkp.kpoints .- ref.kpoints) <= 5.0e-9
         @test nnkp.exclude_bands == ref.exclude_bands
         @test nnkp.auto_projections == ref.auto_projections
         @test isnothing(nnkp.projections) == isnothing(ref.projections)
@@ -49,6 +50,21 @@
     nnkp2 = read_nnkp(file)
     @test (nnkp2.kpb_k, nnkp2.kpb_G) == (nnkp.kpb_k, nnkp.kpb_G)
     @test length(nnkp2.projections) == length(nnkp.projections)
+end
+
+@testitem "generate_nnkp keeps full precision" begin
+    using Wannier.Datasets
+    # the graphene win lists its 9x9x1 mesh with 8 decimals (0.11111111): the
+    # nnkp carries the exact mesh, the centers and axes of the win, and reads
+    # back bitwise, so pw2wannier90 sees no rounding of its own
+    win = read_win(dataset"graphene/graphene.win")
+    nnkp = generate_nnkp(win)
+    @test nnkp.kpoints == [[i / 9, j / 9, 0] for i in 0:8 for j in 0:8]
+    @test nnkp.projections[1].center == last(win["atoms_frac"][1])
+    @test nnkp.projections[3].center == [0.16666667, 0.33333333, 0.0]
+    file = joinpath(mktempdir(), "graphene.nnkp")
+    write_nnkp(file, nnkp)
+    @test read_nnkp(file) == nnkp
 end
 
 @testitem "generate_nnkp unsupported options" begin

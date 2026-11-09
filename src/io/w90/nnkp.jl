@@ -141,6 +141,11 @@ projections are those of [`parse_projections`](@ref); without a
 `pw2wannier90.x` builds SCDM projections for the latter). `exclude_bands` is
 copied.
 
+The kpoints are those of the `win`, restored to the exact `mp_grid` mesh by
+[`snap_kpoints`](@ref) (a `.win` lists them with 8 to 12 decimals), so that
+`write_nnkp` passes them to `pw2wannier90.x` at full precision, along with
+the lattice and the projection centers and axes of the `win`.
+
 Throws an `ArgumentError` for the stencil options it does not implement:
 `shell_list`, `higher_order_nearest_shells` and `gamma_only`. A
 `higher_order_n` is passed to [`kspace_stencil`](@ref) as its `order`.
@@ -157,7 +162,8 @@ function generate_nnkp(
         found && throw(ArgumentError("generate_nnkp does not support `$key`"))
     end
 
-    lattice, kpoints = win["unit_cell_cart"], win["kpoints"]
+    lattice = win["unit_cell_cart"]
+    kpoints = snap_kpoints(win["kpoints"], win["mp_grid"])
     kstencil, atol = _kspace_stencil(win, algo)
     kneighbors = KpointNeighbors(kstencil, kpoints)
     kpb_k, kpb_G = kpb_tables(kneighbors, w90_bvector_order(kneighbors; atol))
