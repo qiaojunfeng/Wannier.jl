@@ -8,6 +8,28 @@
     @test all(size(Q, 2) == 1 for (Q, _) in copies)
 end
 
+@testitem "irrep-copy decomposition splits clusters that merge inequivalent irreps" begin
+    using LinearAlgebra, Random
+
+    # Z2 = {E, C} with 200 copies of each one-dimensional irrep, in a random
+    # basis: the commutant spectra of the two isotypic components are
+    # independent and collide within the clustering tolerance in practically
+    # every draw (as for the 122 bands of Cu2P2Zr under a two-element little
+    # group), so redrawing alone fails and the merged clusters must be split
+    n = 200
+    rng = MersenneTwister(20261109)
+    U = Matrix(qr(randn(rng, ComplexF64, 2n, 2n)).Q)
+    C = U * Diagonal([ones(n); -ones(n)]) * U'
+    representation = [Matrix{ComplexF64}(I, 2n, 2n), C]
+    @test !all(Wannier._is_irreducible(ρQ) for (_, ρQ) in Wannier._commutant_copies(representation, MersenneTwister(1)))
+    copies = Wannier._irrep_copies(representation, MersenneTwister(1))
+    @test length(copies) == 2n
+    @test count(((_, ρQ),) -> real(tr(ρQ[2])) > 0, copies) == n
+    Q = reduce(hcat, first.(copies))
+    @test norm(Q' * Q - I) < 1.0e-10
+    @test maximum(norm(ρ * Qc - Qc * ρQ[i]) for (Qc, ρQ) in copies for (i, ρ) in enumerate(representation)) < 1.0e-10
+end
+
 @testitem "irrep alignment does not discard an equivalent copy with zero probe overlap" begin
     using LinearAlgebra
 

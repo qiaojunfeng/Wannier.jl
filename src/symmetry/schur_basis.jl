@@ -140,26 +140,66 @@ end
 # distinct commutant eigenvalues can merge copies, so validate the resulting
 # blocks by character orthogonality and redraw in that case.
 function _irrep_copies(ρs::Vector{Matrix{CT}}, rng; max_attempts = 8) where {CT}
+    copies = _find_irrep_copies(ρs, rng, max_attempts)
+    isnothing(copies) &&
+        error("failed to separate irreducible copies after $max_attempts commutant draws")
+    return copies
+end
+
+_is_irreducible(ρQ) = abs(_character_norm(ρQ) - 1) < 0.25
+
+# The irrep copies of ρs, or `nothing`. The eigenvalues of the commutant
+# element on different isotypic components are independent, so with many
+# copies (a large band space under a small little group) two of them fall
+# within the clustering tolerance of `_cluster` in most draws, and redrawing
+# alone fails. A cluster that holds several copies (character norm above one)
+# is an invariant subspace of small dimension: split it again with a commutant
+# element of its own, where a collision is improbable. Whole draws come first,
+# so a representation that the redraws separate keeps its random stream.
+function _find_irrep_copies(ρs::Vector{Matrix{CT}}, rng, max_attempts) where {CT}
+    for _ in 1:max_attempts
+        copies = _commutant_copies(ρs, rng)
+        all(_is_irreducible(ρQ) for (_, ρQ) in copies) && return copies
+    end
     dim = size(ρs[1], 1)
     for _ in 1:max_attempts
-        H = randn(rng, CT, dim, dim)
-        H = Matrix(Hermitian(H + H'))
-        Hc = zeros(CT, dim, dim)
-        for ρ in ρs
-            Hc .+= ρ * H * ρ'
+        refined = Tuple{Matrix{CT}, Vector{Matrix{CT}}}[]
+        for (Q, ρQ) in _commutant_copies(ρs, rng)
+            if _is_irreducible(ρQ)
+                push!(refined, (Q, ρQ))
+                continue
+            end
+            # a split piece (norm below one) or the whole space: redraw
+            _character_norm(ρQ) > 1 && size(Q, 2) < dim || (refined = nothing; break)
+            sub = _find_irrep_copies(ρQ, rng, max_attempts)
+            isnothing(sub) && (refined = nothing; break)
+            for (Qs, ρs_sub) in sub
+                push!(refined, (Q * Qs, ρs_sub))
+            end
         end
-        Hc ./= length(ρs)
-        E, V = eigen(Hermitian((Hc + Hc') / 2))
-        copies = Tuple{Matrix{CT}, Vector{Matrix{CT}}}[]
-        for g in _cluster(E)
-            Q = V[:, g]
-            ρQ = [Q' * ρ * Q for ρ in ρs]
-            push!(copies, (Q, ρQ))
-        end
-        all(abs(_character_norm(ρQ) - 1) < 0.25 for (_, ρQ) in copies) &&
-            return copies
+        isnothing(refined) || return refined
     end
-    error("failed to separate irreducible copies after $max_attempts commutant draws")
+    return nothing
+end
+
+# Clusters of the eigenvectors of one random element of the commutant of ρs,
+# each with the representation restricted to it
+function _commutant_copies(ρs::Vector{Matrix{CT}}, rng) where {CT}
+    dim = size(ρs[1], 1)
+    H = randn(rng, CT, dim, dim)
+    H = Matrix(Hermitian(H + H'))
+    Hc = zeros(CT, dim, dim)
+    for ρ in ρs
+        Hc .+= ρ * H * ρ'
+    end
+    Hc ./= length(ρs)
+    E, V = eigen(Hermitian((Hc + Hc') / 2))
+    copies = Tuple{Matrix{CT}, Vector{Matrix{CT}}}[]
+    for g in _cluster(E)
+        Q = V[:, g]
+        push!(copies, (Q, [Q' * ρ * Q for ρ in ρs]))
+    end
+    return copies
 end
 
 # SM, "Constructing the adapted bases": character orthogonality decides
