@@ -304,23 +304,40 @@ primitive.
 ## Compressed storage
 
 For compact files, a model is exported to a `WannierIO.OperatorPack` and
-written in HDF5, JLD2 or Zarr; the backend package must be loaded:
+written in HDF5, JLD2 or Zarr; the backend package must be loaded. The pack is
+stored sparse, and two choices cover most uses:
 
 ```julia
 using HDF5
 
-write_operator("tb.h5", OperatorPack(tb); atol = 1e-10)
+# lossless: every element in Float64, none dropped
+write_operator("tb.h5", OperatorPack(tb); atol = 0.0, value_type = ComplexF64)
+
+# most compact (the default): Float32 values, elements below atol = 1e-6 dropped
+write_operator("tb.h5", OperatorPack(tb))
+
 tb = TightBindingModel(read_operator("tb.h5"); crystal)
 ```
+
+The lossless file reads back as the same model, bit for bit; it is still much
+smaller than `tb.dat` and `wsvec.dat`, since the files are compressed and the
+elements that are exactly zero (many, for a symmetry-adapted model) are not
+stored. The compact file keeps about 7 significant digits per element and drops
+those below `atol`; the lattice (in Float64) and the integer R-vectors are
+stored exactly in both, so only the operator values change. For a 70-WF Cu₂P₂Zr
+model with spin-orbit coupling (923 R-vectors), `tb.dat` and `wsvec.dat` take
+950 MB, the lossless file 112 MB and the compact one 45 MB, whose Hamiltonian
+and Berry connection differ by up to 1.4e-6 eV and 1.4e-6 Å, and whose bands
+differ by up to 30 µeV. Pass a smaller `atol` or `value_type = ComplexF64` alone
+for an intermediate file.
 
 The pack keeps the coefficients of every operator on the packed R-space
 domain, under the operator names, with their component axes. It does not keep
 the atoms, the Wannier centers, the operator laws or the symmetry: reading
 back takes the `crystal`, the `fractional_centers` (inferred from
 `:berry_connection` by default) and a `symmetry` as keywords, and knows the
-laws of the operators Wannier.jl builds by name. The sparse format drops
-entries below `atol` and stores `Float32` values by default; pass
-`value_type = ComplexF64` (and `atol = 0`) for a lossless file.
+laws of the operators Wannier.jl builds by name. A reduced-precision pack is
+promoted back to Float64 on reading.
 
 ## General operators
 
