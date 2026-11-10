@@ -28,6 +28,11 @@ end
         @test occursin("usage: wannier $name <prefix>", last(run_main([name, "--help"])))
     end
     @test first(run_main(String[])) == 1
+    # listed in the order of a Wannierization, not alphabetically
+    @test Wannier.Tools.COMMAND_NAMES[1] == "nnkp"
+    @test findfirst(==("localize"), Wannier.Tools.COMMAND_NAMES) <
+        findfirst(==("tb"), Wannier.Tools.COMMAND_NAMES)
+    @test sort(Wannier.Tools.COMMAND_NAMES) == sort!(collect(keys(Wannier.Tools.COMMANDS)))
 
     # every command lists a one-line summary, the first paragraph of its
     # docstring, short enough for the list to fit in 80 columns

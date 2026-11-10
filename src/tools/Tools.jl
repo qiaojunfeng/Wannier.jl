@@ -16,27 +16,21 @@ using ..Wannier: Model
 
 include("command.jl")
 
-include("remix_manifolds.jl")
-
-include("reconstruct.jl")
-
-include("fermi_surface.jl")
-
-include("band_structure.jl")
-
-include("tb2hr.jl")
-
-include("extract_bands.jl")
-
-include("fermi_energy.jl")
-
-include("localize.jl")
-
-include("tight_binding_model.jl")
-
-include("spread.jl")
-
+# In the order of a Wannierization, which is the order `wannier --help` lists
+# the commands in: the nnkp for pw2wannier90.x, the band subsets and the
+# full-mesh files of its outputs, the localization, then what is computed
+# from the gauge
 include("nnkp.jl")
+include("reconstruct.jl")
+include("extract_bands.jl")
+include("localize.jl")
+include("remix_manifolds.jl")
+include("spread.jl")
+include("tight_binding_model.jl")
+include("tb2hr.jl")
+include("band_structure.jl")
+include("fermi_energy.jl")
+include("fermi_surface.jl")
 
 # The command line on a synthetic Kane-Mele `_tb.dat`, so the first `wannier`
 # call does not compile the parsing, the tb reader and the interpolation

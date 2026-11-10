@@ -59,7 +59,7 @@ usage: wannier <command> [<arguments>] [--<option>=<value> ...]
        wannier <command> --help
 
 commands:
-  band-structure   Interpolate the bands along the kpoint_path of the win file.
+  nnkp             Write the nnkp file for pw2wannier90.x, as wannier90.x -pp.
   ...
 ```
 

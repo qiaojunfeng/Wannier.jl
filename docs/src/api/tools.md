@@ -25,41 +25,6 @@ Depth = 2
 Pages = ["tools.md"]
 ```
 
-## Manifold remixing
-
-```@autodocs
-Modules = [Wannier.Tools]
-Pages   = ["tools/remix_manifolds.jl"]
-```
-
-## IBZ reconstruction
-
-```@autodocs
-Modules = [Wannier.Tools]
-Pages   = ["tools/reconstruct.jl"]
-```
-
-## Fermi surface
-
-```@autodocs
-Modules = [Wannier.Tools]
-Pages   = ["tools/fermi_surface.jl"]
-```
-
-## Wannierization
-
-```@autodocs
-Modules = [Wannier.Tools]
-Pages   = ["tools/localize.jl", "tools/spread.jl"]
-```
-
-## Tight-binding model
-
-```@autodocs
-Modules = [Wannier.Tools]
-Pages   = ["tools/tight_binding_model.jl"]
-```
-
 ## Neighbor file
 
 ```@autodocs
@@ -67,25 +32,11 @@ Modules = [Wannier.Tools]
 Pages   = ["tools/nnkp.jl"]
 ```
 
-## Fermi energy
+## IBZ reconstruction
 
 ```@autodocs
 Modules = [Wannier.Tools]
-Pages   = ["tools/fermi_energy.jl"]
-```
-
-## Band structure
-
-```@autodocs
-Modules = [Wannier.Tools]
-Pages   = ["tools/band_structure.jl"]
-```
-
-## File conversion
-
-```@autodocs
-Modules = [Wannier.Tools]
-Pages   = ["tools/tb2hr.jl"]
+Pages   = ["tools/reconstruct.jl"]
 ```
 
 ## Band subsets
@@ -98,6 +49,55 @@ Modules = [Wannier.Tools]
 Pages   = ["tools/extract_bands.jl"]
 ```
 
+## Wannierization
+
+```@autodocs
+Modules = [Wannier.Tools]
+Pages   = ["tools/localize.jl", "tools/spread.jl"]
+```
+
+## Manifold remixing
+
+```@autodocs
+Modules = [Wannier.Tools]
+Pages   = ["tools/remix_manifolds.jl"]
+```
+
+## Tight-binding model
+
+```@autodocs
+Modules = [Wannier.Tools]
+Pages   = ["tools/tight_binding_model.jl"]
+```
+
+## File conversion
+
+```@autodocs
+Modules = [Wannier.Tools]
+Pages   = ["tools/tb2hr.jl"]
+```
+
+## Band structure
+
+```@autodocs
+Modules = [Wannier.Tools]
+Pages   = ["tools/band_structure.jl"]
+```
+
+## Fermi energy
+
+```@autodocs
+Modules = [Wannier.Tools]
+Pages   = ["tools/fermi_energy.jl"]
+```
+
+## Fermi surface
+
+```@autodocs
+Modules = [Wannier.Tools]
+Pages   = ["tools/fermi_surface.jl"]
+```
+
 ## Command line
 
 The Tools marked with [`@command`](@ref) are also subcommands of the `wannier`
@@ -108,19 +108,19 @@ without installing as `julia --project -m Wannier.Tools`:
 wannier --help                     # list the commands
 wannier fermi-surface --help       # usage, defaults and docstring of one
 wannier nnkp silicon               # silicon.nnkp for pw2wannier90.x
+wannier ibz2fbz silicon
+wannier extract-bands silicon 1:4 --out-dir=valence
 wannier localize silicon           # writes the gauge to wjl_u.mat
+wannier localize silicon --symmetric       # from the IBZ files, wjl_u_ibz.mat
+wannier remix-manifolds silicon groups.toml --run-max-localization
 wannier spread silicon wjl_u.mat
 wannier tb silicon wjl_u.mat       # wjl_tb.dat and wjl_wsvec.dat
+wannier tb silicon wjl_u_ibz.mat --symmetric
+wannier tb2hr silicon silicon_new
 wannier band-structure wjl --win-file=silicon.win
 wannier band-kpath silicon         # wjl_band.kpt, after K_POINTS crystal in pw.x
-wannier localize silicon --symmetric       # from the IBZ files, wjl_u_ibz.mat
-wannier tb silicon wjl_u_ibz.mat --symmetric
-wannier fermi-surface silicon --kgrid=40,40,40 --fermi-energy 6.2
 wannier fermi-energy silicon 8 24,24,24 --smearing=fermi-dirac
-wannier extract-bands silicon 1:4 --out-dir=valence
-wannier remix-manifolds silicon groups.toml --run-max-localization
-wannier ibz2fbz silicon
-wannier tb2hr silicon silicon_new
+wannier fermi-surface silicon --kgrid=40,40,40 --fermi-energy 6.2
 ```
 
 A subcommand is named after its function, with dashes for underscores, and

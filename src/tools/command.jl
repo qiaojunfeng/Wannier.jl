@@ -39,6 +39,10 @@ end
 """subcommand name => [`Command`](@ref), filled by [`@command`](@ref)"""
 const COMMANDS = Dict{String, Command}()
 
+"""subcommand names in the order [`@command`](@ref) registered them, the order
+`wannier --help` lists them in"""
+const COMMAND_NAMES = String[]
+
 _type_name(T::Type) = T === Int ? "Int" : T === Vector{Int} ? "Int list" : string(T)
 _command_name(f::Function) = replace(string(nameof(f)), '_' => '-')
 _option_name(keyword::Symbol) = "--" * replace(string(keyword), '_' => '-')
@@ -116,6 +120,7 @@ function _register_command!(f, arguments, n_required, keywords, defaults, name)
         f, map(parse_type, arguments), n_required, map(parse_type, keywords),
         defaults, signature,
     )
+    push!(COMMAND_NAMES, name)
     return nothing
 end
 
@@ -256,9 +261,8 @@ end
 function _print_commands(io::IO)
     println(io, "usage: wannier <command> [<arguments>] [--<option>=<value> ...]")
     println(io, "       wannier <command> --help\n\ncommands:")
-    names = sort!(collect(keys(COMMANDS)))
-    width = maximum(length, names) + 2
-    for name in names
+    width = maximum(length, COMMAND_NAMES) + 2
+    for name in COMMAND_NAMES
         println(io, "  ", rpad(name, width), _summary(COMMANDS[name]))
     end
     return nothing
