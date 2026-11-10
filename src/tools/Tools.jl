@@ -17,10 +17,11 @@ using ..Wannier: Model
 include("command.jl")
 
 # In the order of a Wannierization, which is the order `wannier --help` lists
-# the commands in: the nnkp for pw2wannier90.x, the band subsets and the
-# full-mesh files of its outputs, the localization, then what is computed
-# from the gauge
+# the commands in: the inputs of the DFT runs (the nnkp for pw2wannier90.x,
+# the band path for pw.x), the band subsets and the full-mesh files of the
+# pw2wannier90.x outputs, the localization, then what is computed from the gauge
 include("nnkp.jl")
+include("band_kpath.jl")
 include("reconstruct.jl")
 include("extract_bands.jl")
 include("localize.jl")

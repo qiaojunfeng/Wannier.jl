@@ -32,6 +32,13 @@ Modules = [Wannier.Tools]
 Pages   = ["tools/nnkp.jl"]
 ```
 
+## Band path
+
+```@autodocs
+Modules = [Wannier.Tools]
+Pages   = ["tools/band_kpath.jl"]
+```
+
 ## IBZ reconstruction
 
 ```@autodocs
@@ -108,6 +115,7 @@ without installing as `julia --project -m Wannier.Tools`:
 wannier --help                     # list the commands
 wannier fermi-surface --help       # usage, defaults and docstring of one
 wannier nnkp silicon               # silicon.nnkp for pw2wannier90.x
+wannier band-kpath silicon         # wjl_band.kpt, after K_POINTS crystal in pw.x
 wannier ibz2fbz silicon
 wannier extract-bands silicon 1:4 --out-dir=valence
 wannier localize silicon           # writes the gauge to wjl_u.mat
@@ -118,7 +126,6 @@ wannier tb silicon wjl_u.mat       # wjl_tb.dat and wjl_wsvec.dat
 wannier tb silicon wjl_u_ibz.mat --symmetric
 wannier tb2hr silicon silicon_new
 wannier band-structure wjl --win-file=silicon.win
-wannier band-kpath silicon         # wjl_band.kpt, after K_POINTS crystal in pw.x
 wannier fermi-energy silicon 8 24,24,24 --smearing=fermi-dirac
 wannier fermi-surface silicon --kgrid=40,40,40 --fermi-energy 6.2
 ```
