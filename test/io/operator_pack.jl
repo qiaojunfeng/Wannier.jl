@@ -19,8 +19,7 @@ end
 
     tb = read_w90_tb(dataset"Si2_valence/outputs/MDRS/Si2_valence")
     # through the sparse storage format of `write_operator`, losslessly
-    lossless = WannierIO.SparseOption(; atol = 0.0, value_type = ComplexF64)
-    pack = densify(sparsify(OperatorPack(tb), lossless))
+    pack = OperatorPack(SparseOperatorPack(OperatorPack(tb)))
     tb2 = TightBindingModel(pack)
 
     @test tb2.Rspace.vectors == tb.Rspace.vectors
@@ -35,7 +34,7 @@ end
     end
 
     # a reduced-precision pack is promoted to Float64
-    tb32 = TightBindingModel(densify(sparsify(OperatorPack(tb))))
+    tb32 = TightBindingModel(OperatorPack(SparseOperatorPack{Float32}(OperatorPack(tb); atol = 1.0e-6)))
     @test eltype(tb32.operators.hamiltonian.coefficients) == ComplexF64
     @test maximum(abs, tb32.operators.hamiltonian.coefficients - tb.operators.hamiltonian.coefficients) < 2.0e-6
 

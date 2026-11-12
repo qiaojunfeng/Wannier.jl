@@ -1,5 +1,6 @@
-# Export of a `TightBindingModel` to a `WannierIO.OperatorPack`, the storage
-# container behind `write_operator` (HDF5, JLD2, Zarr), and import back.
+# Export of a `TightBindingModel` to a `WannierIO.OperatorPack`, the dense
+# container that `SparseOperatorPack` stores with `write_operator` (HDF5, JLD2,
+# Zarr), and import back.
 #
 # A pack keeps the coefficients of each operator on the R-vectors of
 # `tb.Rspace` with their layout `n_wann × n_wann × component_size... × n_Rvecs`,
@@ -13,8 +14,8 @@
 """
     OperatorPack(tb::TightBindingModel; header = default_header())
 
-Pack the operators of `tb` into a `WannierIO.OperatorPack`, for storage with
-`write_operator` in HDF5, JLD2 or Zarr files. Each operator keeps its name, as
+Pack the operators of `tb` into a `WannierIO.OperatorPack`, for storage in
+HDF5, JLD2 or Zarr files with `write_operator(file, SparseOperatorPack(pack))`. Each operator keeps its name, as
 a string (`"hamiltonian"`, `"berry_connection"`, …), and its coefficients
 `n_wannier × n_wannier × component_size... × n_Rvectors` on the R-vectors of
 `tb.Rspace`.
@@ -57,9 +58,9 @@ end
     TightBindingModel(pack::OperatorPack; fractional_centers = nothing,
                       crystal = nothing, symmetry = nothing)
 
-Construct a tight-binding model from a `WannierIO.OperatorPack`, e.g. one read
-by `read_operator` from a file written with `write_operator(file,
-OperatorPack(tb))`. The pack must hold a `"hamiltonian"`; its operators must be
+Construct a tight-binding model from a `WannierIO.OperatorPack`, e.g.
+`OperatorPack(read_operator(file))` of a file written with `write_operator(file,
+SparseOperatorPack(OperatorPack(tb)))`. The pack must hold a `"hamiltonian"`; its operators must be
 ones Wannier.jl builds (`"hamiltonian"`, `"berry_connection"`, `"spin"`,
 `"hamiltonian_position"`, `"position_hamiltonian_position"`), whose laws are
 known by name.
