@@ -330,8 +330,11 @@ in every file, so only the operator values change. For a 70-WF Cu₂P₂Zr model
 with spin-orbit coupling (923 R-vectors), `tb.dat` and `wsvec.dat` take 950 MB;
 the lossless file takes 110 MB, the Float32 one 72 MB with bands within
 0.8 µeV, and the compact one 45 MB with bands within 16 µeV. Rounding costs
-little, dropping more: each dropped element shifts the Fourier sum by up to
-`atol`.
+little, and across the models of WannierDatasets Float32 halves the lossless
+file with bands within about 1 µeV. The cost of `atol` depends on the model,
+from no gain at 5 µeV (Fe) to half the file at 130 µeV (Si, 18 WFs), since
+it zeroes the small imaginary parts of the kept elements; Float32 alone is the
+safe compact choice, and an `atol` calls for a check of the bands.
 
 The pack keeps the coefficients of every operator on the packed R-space
 domain, under the operator names, with their component axes. It does not keep
