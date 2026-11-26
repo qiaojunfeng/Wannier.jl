@@ -22,9 +22,9 @@ The scripts and the full report live outside the repo (`~/wjl_gpu_bench/` on
 theoswsgpu; report in `~/Documents/parallelization_benchmark/`).
 
 MPI's computation alone (total minus the gathers) scaled to about 19× at 24
-ranks against 11× for 24 threads, most likely because each rank's overlaps
-sit in its own socket's memory. Thread pinning and first-touch placement are
-an open item below.
+ranks against 11× for 24 threads. Open item 2 traced this to unpinned
+threads landing on hyperthreads, not to memory placement: pinned threads
+beat MPI's computation alone.
 
 ## Goals
 
@@ -50,7 +50,8 @@ an open item below.
   helper of this plan but is planned there.
 - File reading, `Model` construction, disentanglement initialization, parallel
   transport, `generate_nnkp`, and other one-shot setup code.
-- Thread pinning or NUMA placement in the first version (open item).
+- Pinning threads from inside Wannier, and NUMA first-touch placement
+  (open item 2: pinning is documented for users, placement is not worth it).
 
 ## Design
 
@@ -60,33 +61,60 @@ All threaded loops go through one internal helper, so that BLAS control,
 chunking, determinism and exception handling live in one place:
 
 ```julia
-_kpoint_chunks(n_kpts) -> Vector{UnitRange{Int}}
-_foreach_chunk(f, chunks)   # calls f(ic, range) for each chunk, as tasks
+_kpoint_chunks(n_kpts) -> Vector{UnitRange{Int}}     # one range per thread
+_reduction_chunks(n_kpts) -> Vector{UnitRange{Int}}  # fixed count, see Determinism
+_foreach_chunk(f, chunks)   # calls f(ic, range) for each chunk
 ```
 
+Execution and determinism are decoupled: how kpoints are split over threads
+may depend on the thread count, because no result depends on that split
+(Determinism below). The split is chosen for speed alone, from the
+measurements of open item 2.
+
 - **Chunks.** `_kpoint_chunks` splits `1:n_kpts` into
-  `min(n_kpts, KPOINT_CHUNK_COUNT)` contiguous ranges, with a constant count
-  (start with 128) that does not depend on `Threads.nthreads()`. 128 chunks
-  balance load for up to about 64 threads; revisit if larger nodes matter.
-- **Serial fallback.** With `Threads.nthreads() == 1`, `_foreach_chunk` runs
-  the chunks in order on the calling task and leaves BLAS untouched.
+  `min(n_kpts, Threads.nthreads(:default))` contiguous ranges of near-equal
+  length, one per thread. Measured on 48 pinned threads, this beats a fixed
+  128 chunks by 12–15% (with 128, each thread gets 2 or 3 chunks).
+- **Scheduling.** `_foreach_chunk` runs `@threads :static` over the chunk
+  index, so chunk `ic` always runs on default-pool thread `ic`; with pinned
+  threads this was 15–35% faster than `Threads.@spawn` per chunk (cause not
+  identified). `:static` throws when nested in another threaded loop (and
+  when two start at the same instant), so `_foreach_chunk` first checks
+  `ccall(:jl_in_threaded_region, Cint, ()) != 0` and in that case falls back
+  to `Threads.@spawn` per chunk inside `@sync`; this covers a localization
+  called from interpolation's batches or from a user's `@threads` loop. The
+  check is internal Julia API: guard it with a test, so that a Julia release
+  that changes it fails loudly. Scratch is always indexed by chunk, never by
+  `threadid()`.
+- **Serial fallback.** With `Threads.nthreads(:default) == 1`,
+  `_foreach_chunk` runs the chunks in order on the calling task and leaves
+  BLAS untouched.
 - **BLAS.** With more threads, `_foreach_chunk` sets
   `BLAS.set_num_threads(1)` for its duration and restores the previous value
   in a `finally`. The BLAS setting is global, so two concurrent localizations
   in one process share it; document that, nothing more.
-- **Tasks.** `Threads.@spawn` per chunk inside `@sync`, never `@threads` with
-  `threadid()`-indexed scratch (tasks can migrate between threads).
-- **Exceptions.** `_foreach_chunk` catches the `CompositeException` of `@sync`
-  and rethrows the first `TaskFailedException`'s original exception, so
-  callers and tests see the `DomainError` itself.
+- **Exceptions.** `@threads` and `@sync` both wrap task failures in a
+  `CompositeException` of `TaskFailedException`s; `_foreach_chunk` catches it
+  and rethrows the first original exception, so callers and tests see the
+  `DomainError` itself.
 
 ### Determinism
 
-A reduction over kpoints (centers, Ω terms, the `WLayout` gradient, the
-smallest diagonal overlap) accumulates one partial per chunk into a
-preallocated vector indexed by chunk, then sums the partials in chunk order
-on the calling task. Since the partition is fixed, the result is bitwise
-independent of the thread count.
+Every reduction over kpoints gives a result that is bitwise independent of
+the thread count, without depending on the execution split:
+
+- **Per-kpoint partials** for the small reductions: the Ω terms (one scalar
+  per kpoint) and the centers (`3 × n_wann` per kpoint) are written into
+  preallocated arrays indexed by kpoint, then summed in kpoint order on the
+  calling task. The arrays cost `n_kpts × (3 n_wann + 2)` reals, a few MB.
+- **The smallest diagonal overlap** is a minimum, exact in any order: one
+  partial per chunk, then the minimum of the partials.
+- **The `WLayout` gradient** (`n_wann × n_wann` per partial, too large per
+  kpoint) accumulates over a fixed partition, `_reduction_chunks(n_kpts)`:
+  `min(n_kpts, 128)` contiguous ranges, independent of the thread count, run
+  through `_foreach_chunk` and summed in chunk order. The 2-or-3-chunks
+  granularity loss applies only to this pullback, which costs much less than
+  `fg!`.
 
 It is not bitwise equal to today's single running sum. Expect a one-time
 shift of order 1e-15 relative; reference values in tests that compare tighter
@@ -95,11 +123,12 @@ round-off.
 
 ### Scratch
 
-Per-chunk scratch (the `n_bands × n_wann` buffer of `_omega_grad!`, the
-`r²` and partial-center accumulators) is preallocated in the workspace as one
-buffer per chunk, so the hot loop stays allocation-free. Workspace structs
-gain fields; their constructors size them from `_kpoint_chunks(n_kpts)`.
-Field docstrings follow the DocStringExtensions rule in `AGENTS.md`.
+Per-chunk scratch (the `n_bands × n_wann` buffer of `_omega_grad!`) and the
+per-kpoint partial arrays are preallocated in the workspace, so the hot loop
+stays allocation-free. Workspace structs gain fields; their constructors size
+the scratch from `_kpoint_chunks(n_kpts)`, which depends on
+`Threads.nthreads()` and so is fixed for the process. Field docstrings follow
+the DocStringExtensions rule in `AGENTS.md`.
 
 ## Loop inventory
 
@@ -180,19 +209,24 @@ three kinds above before editing it.
 
 - A short "Performance" section in `docs/src/api/localization.md` (or
   `docs/src/start.md` if it reads better to new users): start Julia with
-  `-t N` (at most the physical core count); BLAS is set to one thread inside
-  the threaded loops automatically.
+  `-t N` (at most the physical core count) and pin the threads to physical
+  cores (ThreadPinning.jl `pinthreads(:cores)`, or `JULIA_EXCLUSIVE=1` where
+  the CPU numbering allows; 1.7–1.9× on a 48-core node, open item 2); BLAS is
+  set to one thread inside the threaded loops automatically; `using MKL` is
+  optional and somewhat faster on Intel CPUs.
 - `test/runtests.jl --jobs=N` keeps its workers at `-t 1` and divides the BLAS
   threads among them as today, since many small tests gain nothing from
   threads.
 
 ## Tests
 
-- `test/utils/threading.jl`: `_kpoint_chunks` covers `1:n_kpts` exactly once
-  and in order, including `n_kpts` below the chunk count; `_foreach_chunk`
-  restores the BLAS thread count after a normal return and after an
-  exception; an exception thrown in one chunk reaches the caller as itself,
-  not as a `TaskFailedException`.
+- `test/utils/threading.jl`: `_kpoint_chunks` and `_reduction_chunks` cover
+  `1:n_kpts` exactly once and in order, including `n_kpts` below the chunk
+  count; `_foreach_chunk` restores the BLAS thread count after a normal
+  return and after an exception; an exception thrown in one chunk reaches the
+  caller as itself, not as a `TaskFailedException`; called inside a
+  `@threads` loop, it takes the `@spawn` fallback and returns the same result
+  instead of throwing (this also guards the `jl_in_threaded_region` check).
 - `test/utils/linalg.jl`: the polar-retraction helper agrees with the SVD
   polar factor to round-off near the manifold, takes the SVD fallback far
   from it (e.g. a random non-unitary `X`) and for a slowly converging one,
@@ -235,15 +269,41 @@ three kinds above before editing it.
    `svd` (gesdd) 1.21 s, slower than at 12 threads (0.64 s), cause not
    identified; `svd(; alg = QRIteration())` 0.61 s, 4× slower serially;
    Hermitian-eigen Löwdin 0.36 s; Newton–Schulz, 3 iterations, 0.13 s,
-   matching the SVD to 1e-14. Still to measure before fixing the iteration
+   matching the SVD to 1e-14. These polar-factor timings ran on unpinned
+   threads (open item 2), which may explain part of the `svd` slowdown past
+   12 threads; re-measure pinned. Still to measure before fixing the iteration
    count: `‖X'X − I‖` of the trial points of a real `localize` (the 1e-3
    offset above is synthetic), and how often the SVD fallback triggers.
-2. **Pinning and NUMA.** Measure `-t 48` with threads pinned to cores
-   (`JULIA_EXCLUSIVE=1` or ThreadPinning.jl) and with the overlaps first
-   touched in the same chunks as the kernels, against the MPI computation-only
-   numbers above. Document the setting if it closes the gap; first-touch
-   would belong in `read_mmn` and `Model` construction, which this plan
-   otherwise leaves alone.
+2. **Pinning and NUMA. Decided 2026-11-26:** document pinning, do not pin
+   in Wannier, no first-touch changes; it also changed the Design section
+   (one chunk per thread, `:static`). Measured on theoswsgpu (scripts and
+   logs in `~/wjl_gpu_bench/numa/`), 48 threads, BLAS 1, seconds per `fg!`
+   for the 200 / 100 and 400 / 200 synthetic cases:
+
+   | setup | 200 / 100 | 400 / 200 |
+   |---|---|---|
+   | unpinned, one chunk per thread, `@spawn` (the first benchmark) | 0.299 | 0.945 |
+   | pinned, one chunk per thread, `:static`, first touch per chunk | 0.157 | 0.569 |
+   | same, all data first-touched by one thread | 0.170 | 0.574 |
+   | same as pinned row, MKL instead of OpenBLAS | 0.140 | 0.487 |
+   | pinned, one chunk per thread, `@spawn` | 0.187 | 0.633 |
+   | pinned, 128 chunks, `:static` | 0.182 | 0.627 |
+   | pinned, 128 chunks, `@spawn` | 0.244 | 0.830 |
+   | MPI computation only, 48 / 24 ranks | 0.26 / 0.25 | 1.10 / 0.87 |
+
+   - Unpinned, Linux placed many Julia threads on hyperthreads (CPUs 48–95,
+     siblings of 0–47) while physical cores stayed idle. Pinning gives
+     1.7–1.9× and puts threads ahead of MPI's computation alone, so the 19×
+     against 11× gap above was thread placement, not memory.
+   - First touch matters at most 8%: the kernels are compute-bound. The
+     overlaps stay allocated as today.
+   - Wannier does not pin threads itself (a process-global side effect and
+     a new dependency). The "Performance" docs say how: ThreadPinning.jl's
+     `pinthreads(:cores)`, or `JULIA_EXCLUSIVE=1` where CPUs `0…N−1` are
+     distinct physical cores (`lscpu -e` shows it). MKL (`using MKL`) is
+     worth a line, 11–14% faster than OpenBLAS here.
+   - Since Julia 1.12, `-t 48` also starts one interactive thread, which
+     `JULIA_EXCLUSIVE=1` leaves unpinned; it idles during the kernels.
 3. **Small meshes.** With `n_kpts` well below the thread count (e.g. 4 × 4 × 4
    on 128 cores), threaded BLAS on large bands may beat kpoint threads.
    Decide from a measurement whether `_foreach_chunk` should fall back to the
@@ -272,7 +332,7 @@ three kinds above before editing it.
 - [ ] Phase 1 benchmark on theoswsgpu recorded in this file
 - [ ] Phase 2 objectives threaded
 - [ ] Phase 3 symmetric kernels threaded, IBZ scatter regrouped
-- [x] Open item 1 measured and decided (2026-11-26)
-- [ ] Open items 2–4 measured and decided
+- [x] Open items 1 and 2 measured and decided (2026-11-26)
+- [ ] Open items 3–4 measured and decided
 - [ ] Docs "Performance" section; `docs/make.jl` builds
 - [ ] The test file of the helper mirrors its source path (`test/utils/threading.jl`)
