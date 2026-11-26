@@ -207,13 +207,21 @@ three kinds above before editing it.
 
 ### Phase 4: documentation and defaults
 
-- A short "Performance" section in `docs/src/api/localization.md` (or
-  `docs/src/start.md` if it reads better to new users): start Julia with
-  `-t N` (at most the physical core count) and pin the threads to physical
-  cores (ThreadPinning.jl `pinthreads(:cores)`, or `JULIA_EXCLUSIVE=1` where
-  the CPU numbering allows; 1.7–1.9× on a 48-core node, open item 2); BLAS is
-  set to one thread inside the threaded loops automatically; `using MKL` is
-  optional and somewhat faster on Intel CPUs.
+- A dedicated page `docs/src/performance.md` ("Performance", in the
+  `docs/make.jl` navigation after "Getting Started"), since pinning is the
+  user's job and is worth 1.7–1.9× (open item 2). It covers:
+  - threads: start Julia with `-t N`, at most the physical core count; BLAS
+    is set to one thread inside the threaded loops automatically;
+  - pinning, on Linux: `JULIA_EXCLUSIVE=1` (no package) where CPUs `0…N−1`
+    are distinct physical cores, how to check that with `lscpu -e`, and
+    ThreadPinning.jl `pinthreads(:cores)` from the user's own environment
+    otherwise; under SLURM, the scheduler's `--cpu-bind` instead; never pin
+    when several Julia processes share the machine, since each would pin to
+    the same cores; macOS cannot pin threads;
+  - the `wannier` CLI: the same through environment variables,
+    `JULIA_NUM_THREADS=N JULIA_EXCLUSIVE=1 wannier localize …`;
+  - BLAS: `using MKL` is optional, 11–14% faster than OpenBLAS on the Intel
+    node of open item 2.
 - `test/runtests.jl --jobs=N` keeps its workers at `-t 1` and divides the BLAS
   threads among them as today, since many small tests gain nothing from
   threads.
@@ -297,11 +305,17 @@ three kinds above before editing it.
      against 11× gap above was thread placement, not memory.
    - First touch matters at most 8%: the kernels are compute-bound. The
      overlaps stay allocated as today.
-   - Wannier does not pin threads itself (a process-global side effect and
-     a new dependency). The "Performance" docs say how: ThreadPinning.jl's
-     `pinthreads(:cores)`, or `JULIA_EXCLUSIVE=1` where CPUs `0…N−1` are
-     distinct physical cores (`lscpu -e` shows it). MKL (`using MKL`) is
-     worth a line, 11–14% faster than OpenBLAS here.
+   - Wannier does not pin threads, by default or on request, and adds no
+     ThreadPinning.jl dependency, neither for the library nor for the
+     `wannier` CLI (which is the root project's app, so a CLI flag would make
+     it a dependency of Wannier itself). Reasons: several Julia processes on
+     one machine (parallel restarts, `runtests.jl --jobs=N`) would each pin
+     to the same cores; cluster schedulers already bind jobs to cores that
+     are often not `0…N−1`; pinning changes every thread of the session; it
+     works only on Linux; and the gain comes from hyperthread placement, so
+     nodes with hyperthreading off may gain little (not measured). No
+     unpinned-threads hint either. The dedicated "Performance" docs page of
+     phase 4 tells users how to pin.
    - Since Julia 1.12, `-t 48` also starts one interactive thread, which
      `JULIA_EXCLUSIVE=1` leaves unpinned; it idles during the kernels.
 3. **Small meshes.** With `n_kpts` well below the thread count (e.g. 4 × 4 × 4
@@ -334,5 +348,5 @@ three kinds above before editing it.
 - [ ] Phase 3 symmetric kernels threaded, IBZ scatter regrouped
 - [x] Open items 1 and 2 measured and decided (2026-11-26)
 - [ ] Open items 3–4 measured and decided
-- [ ] Docs "Performance" section; `docs/make.jl` builds
+- [ ] Docs "Performance" page (`docs/src/performance.md`); `docs/make.jl` builds
 - [ ] The test file of the helper mirrors its source path (`test/utils/threading.jl`)
