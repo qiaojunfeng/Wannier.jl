@@ -118,13 +118,33 @@ add into one shared target).
 | `_smallest_diagonal_overlap` | `src/localization/workspaces.jl` | reduction (minimum) |
 | `assemble_gauge!` / `_unpack_xy!` / `_form_u_compact!` (`XYLayout`) | `src/localization/layouts.jl` | independent per block |
 | `pullback_gradient!` (`XYLayout`) | `src/localization/layouts.jl` | independent per block |
-| `Optim.retract!`, `Optim.project_tangent!` (`XYManifold`) | `src/localization/layouts.jl` | independent per block (Löwdin SVDs) |
+| `Optim.retract!`, `Optim.project_tangent!` (`XYManifold`) | `src/localization/layouts.jl` | independent per block; retraction through the polar helper below |
+| `Optim.retract!`, `Optim.project_tangent!` (new `ULayout` manifold) | `src/localization/layouts.jl` | independent per kpoint; retraction through the polar helper below |
 | `assemble_gauge!` (`WLayout`) | `src/localization/layouts.jl` | independent |
 | `pullback_gradient!` (`WLayout`) | `src/localization/layouts.jl` | reduction (per-chunk `n_wann × n_wann` partials) |
 
-`ConstrainedCenters` reuses these kernels and needs nothing of its own. The
-isolated-manifold `ULayout` retracts through Optim's `PowerManifold` of
-`Stiefel_SVD`, which is serial: see open items.
+`ConstrainedCenters` reuses these kernels and needs nothing of its own.
+
+**Manifold operations.** The retraction, not `fg!`, is the largest cost of an
+isolated-manifold evaluation once `fg!` is threaded (open item 1, decided).
+Phase 1 therefore also:
+
+- replaces `manifold(model, ::ULayout)`, today Optim's
+  `PowerManifold(Stiefel_SVD(), …)` with a serial loop of SVDs, with a
+  Wannier-owned `Optim.Manifold` on the `n_wann × n_wann × n_kpts` array,
+  like `XYManifold`, whose `retract!` and `project_tangent!` run over
+  `_foreach_chunk` with per-chunk scratch;
+- adds one polar-retraction helper in `src/utils/linalg.jl`, used by both
+  manifolds (and by `lowdin_orthonormalize` callers on the `fg!` path, which
+  today use the same SVD): Newton–Schulz, `X ← X (3I − X'X) / 2`, iterated
+  until `‖X'X − I‖` is at round-off, in place on preallocated buffers. It
+  falls back to the SVD polar factor `U V'` when `‖X'X − I‖_F ≥ 1/2` on entry
+  (Newton–Schulz needs the singular values of `X` in `(0, √3)`; the Frobenius
+  bound is a safe proxy for the spectral one) or when it has not converged
+  after a fixed number of iterations. The choice is made per kpoint from
+  `X` alone, so it does not depend on the thread count. The polar factor is
+  unique for full-rank `X`, so results differ from today's at round-off only,
+  under the rule of the Determinism section.
 
 Acceptance for phase 1: the full test suite passes under `-t 1` and `-t 4`;
 on theoswsgpu with `-t 48`, one `fg!` of the 200 / 100 synthetic case is at
@@ -173,6 +193,13 @@ three kinds above before editing it.
   restores the BLAS thread count after a normal return and after an
   exception; an exception thrown in one chunk reaches the caller as itself,
   not as a `TaskFailedException`.
+- `test/utils/linalg.jl`: the polar-retraction helper agrees with the SVD
+  polar factor to round-off near the manifold, takes the SVD fallback far
+  from it (e.g. a random non-unitary `X`) and for a slowly converging one,
+  and leaves an exactly unitary `X` unitary.
+- The `ULayout` manifold: `retract!` and `project_tangent!` agree with
+  Optim's `PowerManifold(Stiefel_SVD())` to round-off, and an isolated
+  `localize` (`Si2_valence`) converges to the same spread as before.
 - Thread-count independence: one test runs a subprocess
   `julia -t 4 --project=test` that evaluates `fg!` (value and gradient) on a
   small dataset (`Si2_valence`; for phase 3, a symmetric one) and writes the
@@ -188,10 +215,29 @@ three kinds above before editing it.
 
 ## Open items
 
-1. **`ULayout` retraction.** Optim's `PowerManifold(Stiefel_SVD())` loops over
-   kpoints serially. Either a small Wannier-owned manifold like `XYManifold`
-   whose `retract!` and `project_tangent!` use `_foreach_chunk`, or leave it
-   if profiling shows the SVDs are a small share.
+1. **`ULayout` retraction. Decided 2026-11-26:** a Wannier-owned manifold
+   with a threaded Newton–Schulz retraction and SVD fallback, for `ULayout`
+   and `XYManifold` alike (see "Manifold operations" under phase 1).
+   Measured on theoswsgpu (scripts and logs in
+   `~/wjl_gpu_bench/ulayout/`), isolated manifold, gauge 1e-3 off the
+   manifold. Optim's L-BFGS does about 2 retraction sweeps and 3 tangent
+   projections per `fg!` (`update_state!`, plus the `retract` copy and
+   projection of `ManifoldObjective`). Seconds per call:
+
+   | n_wann, n_kpts | `fg!` today (BLAS 48) | retract today | `fg!` 48 threads | manifold ops share, threaded `fg!` + Optim's serial manifold |
+   |---|---|---|---|---|
+   | 40, 1000 | 0.25 | 0.37 | 0.026 | 97% |
+   | 100, 1000 | 1.35 | 5.6 | 0.125 | 98% |
+   | 200, 512 | 2.2 | 8.6 | 0.36 | 98% |
+
+   The manifold operations already cost 3.5–8.7× one `fg!` today. Polar
+   factor per kpoint at 48 threads, BLAS 1 (n_wann = 100, 1000 kpoints):
+   `svd` (gesdd) 1.21 s, slower than at 12 threads (0.64 s), cause not
+   identified; `svd(; alg = QRIteration())` 0.61 s, 4× slower serially;
+   Hermitian-eigen Löwdin 0.36 s; Newton–Schulz, 3 iterations, 0.13 s,
+   matching the SVD to 1e-14. Still to measure before fixing the iteration
+   count: `‖X'X − I‖` of the trial points of a real `localize` (the 1e-3
+   offset above is synthetic), and how often the SVD fallback triggers.
 2. **Pinning and NUMA.** Measure `-t 48` with threads pinned to cores
    (`JULIA_EXCLUSIVE=1` or ThreadPinning.jl) and with the overlaps first
    touched in the same chunks as the kernels, against the MPI computation-only
@@ -211,7 +257,7 @@ three kinds above before editing it.
 | Phase | Estimate |
 |---|---|
 | Helper and its tests | 0.5 day |
-| 1. Full-mesh MV path, benchmark | 2–3 days |
+| 1. Full-mesh MV path, manifolds, benchmark | 3–4 days |
 | 2. Other objectives | 2 days |
 | 3. Symmetric models (IBZ regrouping) | 2–3 days |
 | 4. Documentation | 0.5 day |
@@ -220,10 +266,13 @@ three kinds above before editing it.
 
 - [ ] `src/utils/threading.jl` with `_kpoint_chunks` and `_foreach_chunk`, tested
 - [ ] Phase 1 loops threaded; suite passes under `-t 1` and `-t 4`
+- [ ] `ULayout` manifold and polar-retraction helper (Newton–Schulz, SVD
+      fallback), used by `XYManifold` too; tested
 - [ ] Thread-count independence test (subprocess) passes bitwise
 - [ ] Phase 1 benchmark on theoswsgpu recorded in this file
 - [ ] Phase 2 objectives threaded
 - [ ] Phase 3 symmetric kernels threaded, IBZ scatter regrouped
-- [ ] Open items 1–4 measured and decided
+- [x] Open item 1 measured and decided (2026-11-26)
+- [ ] Open items 2–4 measured and decided
 - [ ] Docs "Performance" section; `docs/make.jl` builds
 - [ ] The test file of the helper mirrors its source path (`test/utils/threading.jl`)
