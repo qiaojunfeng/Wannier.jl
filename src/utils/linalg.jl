@@ -40,6 +40,94 @@ function orthonormalize_cholesky(U)
     return U / chol(U'U)
 end
 
+# ---- Stiefel retraction and tangent projection ------------------------------
+#
+# The manifolds of the localization layouts retract a trial point X (m × n,
+# m ≥ n) to its polar factor, the orthonormal X(X'X)^(-1/2) that
+# `lowdin_orthonormalize` computes by an SVD. Near the manifold the
+# Newton–Schulz iteration X ← X (3I − X'X)/2 reaches it with matrix products
+# alone, several times faster than the SVD and allocation-free
+# (plans/kpoint-threading.md, open item 1).
+
+"""
+Scratch of `_polar!` and `_project_stiefel_tangent!` for matrices of up to
+`m × n`; one per chunk of a threaded loop.
+
+# Fields
+$(FIELDS)
+"""
+struct _StiefelScratch{T}
+    """`n × n`: the Gram matrix `X'X`, or `X'G`"""
+    XtX::Matrix{T}
+
+    """`m × n`: a product of `X`, before it is copied back"""
+    XS::Matrix{T}
+end
+
+_StiefelScratch{T}(m::Integer, n::Integer) where {T} =
+    _StiefelScratch{T}(zeros(T, n, n), zeros(T, m, n))
+
+# Newton–Schulz converges for singular values in (0, √3); a Frobenius distance
+# of the Gram matrix to the identity below 1/2 bounds them to (0.7, 1.3).
+const POLAR_NEWTON_SCHULZ_RADIUS = 0.5
+const POLAR_MAX_ITERATIONS = 10
+
+"""
+    _polar!(X, scratch) -> X
+
+Replace `X` (`m × n`, `m ≥ n`, full rank) in place by its polar factor
+`X (X'X)^(-1/2)`, the closest matrix with orthonormal columns. Newton–Schulz
+iterations when `‖X'X − I‖_F < 1/2`; otherwise, or if they have not converged
+after `POLAR_MAX_ITERATIONS`, the SVD of `lowdin_orthonormalize`. The result
+depends on `X` alone, not on where or how often it is called.
+"""
+function _polar!(X::AbstractMatrix, scratch::_StiefelScratch)
+    m, n = size(X)
+    S = view(scratch.XtX, 1:n, 1:n)
+    XS = view(scratch.XS, 1:m, 1:n)
+    # the distance is squared at each step: one step from below √eps reaches
+    # round-off
+    last_step = sqrt(eps(real(eltype(X))))
+    for _ in 1:POLAR_MAX_ITERATIONS
+        mul!(S, X', X)
+        for j in 1:n
+            S[j, j] -= 1
+        end
+        distance = norm(S)
+        distance < POLAR_NEWTON_SCHULZ_RADIUS || break
+        # X ← X (3I − X'X)/2 = X (I − (X'X − I)/2)
+        S .*= -0.5
+        for j in 1:n
+            S[j, j] += 1
+        end
+        mul!(XS, X, S)
+        copyto!(X, XS)
+        distance < last_step && return X
+    end
+    X .= lowdin_orthonormalize(X)
+    return X
+end
+
+"""
+    _project_stiefel_tangent!(G, X, scratch) -> G
+
+Project `G` onto the tangent space of the Stiefel manifold at `X` (orthonormal
+columns), `G ← G − X sym(X'G)`, in the metric inherited from the ambient
+matrices; the same map as `Optim.project_tangent!` of `Optim.Stiefel`.
+"""
+function _project_stiefel_tangent!(G::AbstractMatrix, X::AbstractMatrix, scratch::_StiefelScratch)
+    n = size(X, 2)
+    S = view(scratch.XtX, 1:n, 1:n)
+    mul!(S, X', G)
+    for j in 1:n, i in 1:j
+        s = (S[i, j] + conj(S[j, i])) / 2
+        S[i, j] = s
+        S[j, i] = conj(s)
+    end
+    mul!(G, X, S, -1, true)
+    return G
+end
+
 """
     $(SIGNATURES)
 

@@ -43,7 +43,7 @@ includes them in dependency order.
 
 | Folder | Holds |
 |:--|:--|
-| `utils/` | helpers without Wannier types: constants, printing, linear algebra, atomic neighbors |
+| `utils/` | helpers without Wannier types: constants, printing, linear algebra, kpoint threading, atomic neighbors |
 | `kpoints/` | kpoint lists, the k-space stencil and its neighbor tables |
 | `models/` | the data layer: `Model`, `SpinModel`, `SymmetricModel`, their sizes, gauges and disentanglement states |
 | `localization/` | the optimization layer: spread, layouts, workspaces, objectives, solvers, `localize`, parallel transport; `symmetric/` holds the evaluations, layouts and objectives of a `SymmetricModel` |
@@ -332,6 +332,19 @@ follows the model and the evaluation:
 
 A workspace displays as its type, float type, and memory, e.g.
 `FullMeshWorkspace{Float64} (3.2 MiB)`.
+
+### Threads
+
+The kpoint loops of the spread kernels, the layouts and their manifolds run
+on Julia's threads (`julia -t N`) through one helper, `_foreach_chunk` in
+`src/utils/threading.jl`. It splits the kpoints into one contiguous chunk per
+thread, sets BLAS to one thread meanwhile, and with `-t 1` runs serially and
+leaves BLAS threaded as before. A loop goes through it under one rule: no
+result may depend on the thread count. A kernel either writes only the
+entries of its own kpoints, or stores one partial per kpoint (as `center!`
+and `_omega!` do) and sums the partials in kpoint order on the calling task;
+a test compares the results of two thread counts bitwise. Scratch is indexed
+by chunk, never by `threadid()`.
 
 ### Problem and Solver
 

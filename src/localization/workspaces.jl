@@ -85,11 +85,17 @@ bookkeeping report `Inf` (no vanishing overlap known).
 _smallest_diagonal_overlap(ws) = Inf
 function _smallest_diagonal_overlap(ws::FullMeshWorkspace)
     Mt = ws.Mt
-    smallest = Inf
-    @inbounds for ik in axes(Mt, 4), ib in axes(Mt, 3), n in 1:min(size(Mt, 1), size(Mt, 2))
-        smallest = min(smallest, abs(Mt[n, n, ib, ik]))
+    # a minimum is exact in any order: one partial per chunk
+    chunks = _kpoint_chunks(size(Mt, 4))
+    smallest = fill(Inf, length(chunks))
+    _foreach_chunk(chunks) do ic, ks
+        s = Inf
+        @inbounds for ik in ks, ib in axes(Mt, 3), n in 1:min(size(Mt, 1), size(Mt, 2))
+            s = min(s, abs(Mt[n, n, ib, ik]))
+        end
+        smallest[ic] = s
     end
-    return smallest
+    return minimum(smallest; init = Inf)
 end
 
 function FullMeshWorkspace(

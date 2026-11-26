@@ -246,20 +246,23 @@ function _unpack_xy!(X::AbstractArray, Y::AbstractArray, xy::_XYStructure, x::Ab
         )
     )
     nwann = xy.nwann
-    for (ik, block) in enumerate(xy.blocks)
-        copyto!(view(X, :, :, ik), reshape(view(x, block.x_range), nwann, nwann))
-        nfrozen = length(block.frozen)
-        Yactive = reshape(
-            view(x, block.y_range), length(block.nonfrozen), nwann - nfrozen
-        )
-        if block.frozen_first
-            copyto!(
-                view(Y, (nfrozen + 1):xy.nbands, (nfrozen + 1):nwann, ik),
-                Yactive,
+    _foreach_chunk(_kpoint_chunks(length(xy.blocks))) do _, ks
+        for ik in ks
+            block = xy.blocks[ik]
+            copyto!(view(X, :, :, ik), reshape(view(x, block.x_range), nwann, nwann))
+            nfrozen = length(block.frozen)
+            Yactive = reshape(
+                view(x, block.y_range), length(block.nonfrozen), nwann - nfrozen
             )
-        else
-            for column in axes(Yactive, 2), (row_index, row) in enumerate(block.nonfrozen)
-                Y[row, nfrozen + column, ik] = Yactive[row_index, column]
+            if block.frozen_first
+                copyto!(
+                    view(Y, (nfrozen + 1):xy.nbands, (nfrozen + 1):nwann, ik),
+                    Yactive,
+                )
+            else
+                for column in axes(Yactive, 2), (row_index, row) in enumerate(block.nonfrozen)
+                    Y[row, nfrozen + column, ik] = Yactive[row_index, column]
+                end
             end
         end
     end
@@ -267,38 +270,46 @@ function _unpack_xy!(X::AbstractArray, Y::AbstractArray, xy::_XYStructure, x::Ab
 end
 
 function _form_u_compact!(U::AbstractArray, xy::_XYStructure, X::AbstractArray, Y::AbstractArray)
-    nwann = xy.nwann
-    for (ik, block) in enumerate(xy.blocks)
-        nfrozen = length(block.frozen)
-        nactive = nwann - nfrozen
-        if block.frozen_first
-            nfrozen > 0 && copyto!(
-                view(U, 1:nfrozen, :, ik), view(X, 1:nfrozen, :, ik)
-            )
-            if nactive > 0
-                mul!(
-                    view(U, (nfrozen + 1):xy.nbands, :, ik),
-                    view(Y, (nfrozen + 1):xy.nbands, (nfrozen + 1):nwann, ik),
-                    view(X, (nfrozen + 1):nwann, :, ik),
-                )
-            elseif xy.nbands > nfrozen
-                fill!(view(U, (nfrozen + 1):xy.nbands, :, ik), zero(eltype(U)))
-            end
-            continue
+    _foreach_chunk(_kpoint_chunks(length(xy.blocks))) do _, ks
+        for ik in ks
+            _form_u_compact!(U, xy, X, Y, ik)
         end
+    end
+    return U
+end
 
-        # excluded states keep zero rows
-        fill!(view(U, :, :, ik), zero(eltype(U)))
-        for (column, row) in enumerate(block.frozen), n in 1:nwann
-            U[row, n, ik] = X[column, n, ik]
+function _form_u_compact!(U::AbstractArray, xy::_XYStructure, X::AbstractArray, Y::AbstractArray, ik::Integer)
+    nwann = xy.nwann
+    block = xy.blocks[ik]
+    nfrozen = length(block.frozen)
+    nactive = nwann - nfrozen
+    if block.frozen_first
+        nfrozen > 0 && copyto!(
+            view(U, 1:nfrozen, :, ik), view(X, 1:nfrozen, :, ik)
+        )
+        if nactive > 0
+            mul!(
+                view(U, (nfrozen + 1):xy.nbands, :, ik),
+                view(Y, (nfrozen + 1):xy.nbands, (nfrozen + 1):nwann, ik),
+                view(X, (nfrozen + 1):nwann, :, ik),
+            )
+        elseif xy.nbands > nfrozen
+            fill!(view(U, (nfrozen + 1):xy.nbands, :, ik), zero(eltype(U)))
         end
-        for row in block.nonfrozen, n in 1:nwann
-            value = zero(eltype(U))
-            for column in 1:nactive
-                value += Y[row, nfrozen + column, ik] * X[nfrozen + column, n, ik]
-            end
-            U[row, n, ik] = value
+        return U
+    end
+
+    # excluded states keep zero rows
+    fill!(view(U, :, :, ik), zero(eltype(U)))
+    for (column, row) in enumerate(block.frozen), n in 1:nwann
+        U[row, n, ik] = X[column, n, ik]
+    end
+    for row in block.nonfrozen, n in 1:nwann
+        value = zero(eltype(U))
+        for column in 1:nactive
+            value += Y[row, nfrozen + column, ik] * X[nfrozen + column, n, ik]
         end
+        U[row, n, ik] = value
     end
     return U
 end
@@ -317,47 +328,58 @@ function pullback_gradient!(
             "compact XY gradient has length $(length(g)); expected $(xy.nvariables)"
         )
     )
+    _foreach_chunk(_kpoint_chunks(length(xy.blocks))) do _, ks
+        for ik in ks
+            _pullback_xy_block!(g, xy, X, Y, GU, ik)
+        end
+    end
+    return g
+end
+
+function _pullback_xy_block!(
+        g::AbstractVector, xy::_XYStructure, X::AbstractArray, Y::AbstractArray,
+        GU::AbstractArray, ik::Integer,
+    )
     nwann = xy.nwann
-    for (ik, block) in enumerate(xy.blocks)
-        nfrozen = length(block.frozen)
-        nactive = nwann - nfrozen
-        GX = reshape(view(g, block.x_range), nwann, nwann)
-        GY = reshape(view(g, block.y_range), length(block.nonfrozen), nactive)
+    block = xy.blocks[ik]
+    nfrozen = length(block.frozen)
+    nactive = nwann - nfrozen
+    GX = reshape(view(g, block.x_range), nwann, nwann)
+    GY = reshape(view(g, block.y_range), length(block.nonfrozen), nactive)
 
-        if block.frozen_first
-            nfrozen > 0 && copyto!(view(GX, 1:nfrozen, :), view(GU, 1:nfrozen, :, ik))
-            if nactive > 0
-                mul!(
-                    view(GX, (nfrozen + 1):nwann, :),
-                    view(Y, (nfrozen + 1):xy.nbands, (nfrozen + 1):nwann, ik)',
-                    view(GU, (nfrozen + 1):xy.nbands, :, ik),
-                )
-                mul!(
-                    GY,
-                    view(GU, (nfrozen + 1):xy.nbands, :, ik),
-                    view(X, (nfrozen + 1):nwann, :, ik)',
-                )
-            end
-            continue
+    if block.frozen_first
+        nfrozen > 0 && copyto!(view(GX, 1:nfrozen, :), view(GU, 1:nfrozen, :, ik))
+        if nactive > 0
+            mul!(
+                view(GX, (nfrozen + 1):nwann, :),
+                view(Y, (nfrozen + 1):xy.nbands, (nfrozen + 1):nwann, ik)',
+                view(GU, (nfrozen + 1):xy.nbands, :, ik),
+            )
+            mul!(
+                GY,
+                view(GU, (nfrozen + 1):xy.nbands, :, ik),
+                view(X, (nfrozen + 1):nwann, :, ik)',
+            )
         end
+        return g
+    end
 
-        for row in 1:nfrozen, n in 1:nwann
-            GX[row, n] = GU[block.frozen[row], n, ik]
+    for row in 1:nfrozen, n in 1:nwann
+        GX[row, n] = GU[block.frozen[row], n, ik]
+    end
+    for row in 1:nactive, n in 1:nwann
+        value = zero(eltype(g))
+        for band in block.nonfrozen
+            value += conj(Y[band, nfrozen + row, ik]) * GU[band, n, ik]
         end
-        for row in 1:nactive, n in 1:nwann
-            value = zero(eltype(g))
-            for band in block.nonfrozen
-                value += conj(Y[band, nfrozen + row, ik]) * GU[band, n, ik]
-            end
-            GX[nfrozen + row, n] = value
+        GX[nfrozen + row, n] = value
+    end
+    for column in 1:nactive, (row_index, band) in enumerate(block.nonfrozen)
+        value = zero(eltype(g))
+        for n in 1:nwann
+            value += GU[band, n, ik] * conj(X[nfrozen + column, n, ik])
         end
-        for column in 1:nactive, (row_index, band) in enumerate(block.nonfrozen)
-            value = zero(eltype(g))
-            for n in 1:nwann
-                value += GU[band, n, ik] * conj(X[nfrozen + column, n, ik])
-            end
-            GY[row_index, column] = value
-        end
+        GY[row_index, column] = value
     end
     return g
 end
@@ -409,17 +431,31 @@ initial_variables(model, ::WLayout) =
 
 # The canonical gauge is the same rotation applied at every kpoint: UW_k = U_k W.
 function assemble_gauge!(model, ::WLayout, W::AbstractMatrix, ws)
-    @inbounds for ik in axes(ws.U, 3)
-        mul!(view(ws.U, :, :, ik), view(model.gauges, :, :, ik), W)
+    _foreach_chunk(_kpoint_chunks(size(ws.U, 3))) do _, ks
+        @inbounds for ik in ks
+            mul!(view(ws.U, :, :, ik), view(model.gauges, :, :, ik), W)
+        end
     end
     return ws.U
 end
 
+# Columns of dΩ/dW* per task of the `WLayout` pullback: a split fixed
+# independently of the thread count, so the result does not depend on it.
+const WLAYOUT_COLUMN_BLOCK = 8
+
 # Chain rule for UW_k = U_k W collapses the k index: dΩ/dW* = Σ_k U_k† dΩ/dUW_k*.
+# Threaded over fixed blocks of columns of g, each summing over the kpoints in
+# order, rather than over kpoints, which would need an n_wann × n_wann partial
+# per kpoint.
 function pullback_gradient!(g::AbstractMatrix, model, ::WLayout, ws)
     fill!(g, 0)
-    @inbounds for ik in axes(ws.GU, 3)
-        mul!(g, view(model.gauges, :, :, ik)', view(ws.GU, :, :, ik), true, true)
+    n = size(g, 2)
+    columns = [j:min(j + WLAYOUT_COLUMN_BLOCK - 1, n) for j in 1:WLAYOUT_COLUMN_BLOCK:n]
+    _foreach_chunk(_kpoint_chunks(length(columns))) do _, blocks
+        @inbounds for jb in blocks, ik in axes(ws.GU, 3)
+            js = columns[jb]
+            mul!(view(g, :, js), view(model.gauges, :, :, ik)', view(ws.GU, :, js, ik), true, true)
+        end
     end
     return g
 end
@@ -478,9 +514,51 @@ until then the single-argument form returns an Optim.jl manifold.
 """
 function manifold end
 
+"""
+Product over kpoints of the Stiefel manifolds of the gauges `U(k)`
+(`n_bands × n_wannier` with orthonormal columns), the manifold of a
+[`ULayout`](@ref). It retracts each `U(k)` to its polar factor and projects
+onto the tangent space kpoint by kpoint, threaded over kpoints; the same
+manifold as Optim's `PowerManifold` of `Stiefel_SVD`, whose retraction runs
+an SVD per kpoint serially.
+
+# Fields
+$(FIELDS)
+"""
+struct UManifold{T} <: Optim.Manifold
+    """the kpoint split of the threaded loops, `_kpoint_chunks(n_kpoints)`"""
+    chunks::Vector{UnitRange{Int}}
+
+    """scratch of each chunk"""
+    scratch::Vector{_StiefelScratch{T}}
+end
+
+function UManifold{T}(n_bands::Integer, n_wann::Integer, n_kpts::Integer) where {T}
+    chunks = _kpoint_chunks(n_kpts)
+    return UManifold{T}(chunks, [_StiefelScratch{T}(n_bands, n_wann) for _ in chunks])
+end
+
+function Optim.retract!(M::UManifold, x)
+    _foreach_chunk(M.chunks) do ic, ks
+        for ik in ks
+            _polar!(view(x, :, :, ik), M.scratch[ic])
+        end
+    end
+    return x
+end
+
+function Optim.project_tangent!(M::UManifold, g, x)
+    _foreach_chunk(M.chunks) do ic, ks
+        for ik in ks
+            _project_stiefel_tangent!(view(g, :, :, ik), view(x, :, :, ik), M.scratch[ic])
+        end
+    end
+    return g
+end
+
 function manifold(model, ::ULayout)
-    nw = n_wannier(model)
-    return Optim.PowerManifold(Optim.Stiefel_SVD(), (nw, nw), (n_kpoints(model),))
+    n_bands, n_wann, n_kpts = size(model.gauges)
+    return UManifold{eltype(model.gauges)}(n_bands, n_wann, n_kpts)
 end
 
 """
@@ -513,16 +591,24 @@ Product of the variably sized Stiefel factors in a compact `XYLayout`.
 # Fields
 $(FIELDS)
 """
-struct XYManifold <: Optim.Manifold
+struct XYManifold{T} <: Optim.Manifold
     """one block per kpoint; blocks of several `_XYStructure`s have their
     ranges shifted onto one flat vector"""
     blocks::Vector{_XYManifoldBlock}
+
+    """the split of `blocks` over threads, `_kpoint_chunks(length(blocks))`"""
+    chunks::Vector{UnitRange{Int}}
+
+    """scratch of each chunk, sized for the largest X or Y factor"""
+    scratch::Vector{_StiefelScratch{T}}
 end
 
 _shift_range(range::UnitRange, offset::Int) =
     (first(range) + offset):(last(range) + offset)
 
-function XYManifold(structures::_XYStructure...)
+XYManifold(structures::_XYStructure...) = XYManifold{ComplexF64}(structures...)
+
+function XYManifold{T}(structures::_XYStructure...) where {T}
     blocks = _XYManifoldBlock[]
     offset = 0
     for xy in structures
@@ -541,37 +627,47 @@ function XYManifold(structures::_XYStructure...)
         end
         offset += xy.nvariables
     end
-    return XYManifold(blocks)
+    chunks = _kpoint_chunks(length(blocks))
+    rows = maximum(block -> max(block.nwann, block.ynrows), blocks; init = 0)
+    columns = maximum(block -> block.nwann, blocks; init = 0)
+    return XYManifold{T}(blocks, chunks, [_StiefelScratch{T}(rows, columns) for _ in chunks])
 end
 
 function Optim.retract!(M::XYManifold, x)
-    for block in M.blocks
-        X = reshape(view(x, block.x_range), block.nwann, block.nwann)
-        X .= lowdin_orthonormalize(X)
-        if !isempty(block.y_range)
-            Y = reshape(view(x, block.y_range), block.ynrows, block.yncols)
-            Y .= lowdin_orthonormalize(Y)
+    _foreach_chunk(M.chunks) do ic, ks
+        scratch = M.scratch[ic]
+        for ik in ks
+            block = M.blocks[ik]
+            _polar!(reshape(view(x, block.x_range), block.nwann, block.nwann), scratch)
+            if !isempty(block.y_range)
+                _polar!(reshape(view(x, block.y_range), block.ynrows, block.yncols), scratch)
+            end
         end
     end
     return x
 end
 
 function Optim.project_tangent!(M::XYManifold, g, x)
-    for block in M.blocks
-        X = reshape(view(x, block.x_range), block.nwann, block.nwann)
-        GX = reshape(view(g, block.x_range), block.nwann, block.nwann)
-        GX .-= X * ((X' * GX .+ GX' * X) ./ 2)
-        if !isempty(block.y_range)
-            Y = reshape(view(x, block.y_range), block.ynrows, block.yncols)
-            GY = reshape(view(g, block.y_range), block.ynrows, block.yncols)
-            GY .-= Y * ((Y' * GY .+ GY' * Y) ./ 2)
+    _foreach_chunk(M.chunks) do ic, ks
+        scratch = M.scratch[ic]
+        for ik in ks
+            block = M.blocks[ik]
+            X = reshape(view(x, block.x_range), block.nwann, block.nwann)
+            GX = reshape(view(g, block.x_range), block.nwann, block.nwann)
+            _project_stiefel_tangent!(GX, X, scratch)
+            if !isempty(block.y_range)
+                Y = reshape(view(x, block.y_range), block.ynrows, block.yncols)
+                GY = reshape(view(g, block.y_range), block.ynrows, block.yncols)
+                _project_stiefel_tangent!(GY, Y, scratch)
+            end
         end
     end
     return g
 end
 
 function manifold(model, ::XYLayout)
-    return XYManifold(_xy_structure(model.frozen_states, n_wannier(model), model.included_states))
+    xy = _xy_structure(model.frozen_states, n_wannier(model), model.included_states)
+    return XYManifold{eltype(model.gauges)}(xy)
 end
 
 manifold(_model, ::WLayout) = Optim.Stiefel_SVD()

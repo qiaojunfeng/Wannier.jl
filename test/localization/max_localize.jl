@@ -120,6 +120,7 @@ end
 end
 
 @testitem "show_every progress report" setup = [MaxlocEnv] begin
+    using Random
     using Wannier.Datasets
     function captured(f)
         return mktemp() do path, io
@@ -134,8 +135,14 @@ end
     @test startswith(captured(() -> localize(model; max_iter = 2)), "Initial spread:")
     @test isempty(captured(() -> @test_logs localize(model; max_iter = 2, show_every = 0)))
 
-    # no stopping rule but the iteration cap, so every report line is known
-    unconverged = read_w90(dataset"Si2_valence_coarse/Si2")
+    # no stopping rule but the iteration cap, so every report line is known; a
+    # random start keeps the spread changing at each of these iterations (an
+    # unchanged objective stops Optim whatever the tolerances, and the
+    # projection gauge converges within round-off in two)
+    unconverged = let model = read_w90(dataset"Si2_valence_coarse/Si2")
+        perturbed = model.gauges .+ 0.5 .* randn(Random.Xoshiro(3), eltype(model.gauges), size(model.gauges))
+        Wannier.Model(model; gauges = lowdin_orthonormalize(perturbed))
+    end
     @test isempty(
         captured() do
             @test_logs (:warn, r"did not converge.*\(iteration_limit\)") localize(unconverged; max_iter = 2, g_tol = 0, spread_tol = 0, show_every = 0)

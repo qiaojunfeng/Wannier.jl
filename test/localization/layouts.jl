@@ -33,6 +33,25 @@
     @test Optim.project_tangent!(M, copy(g), xr) ≈ Optim.project_tangent!(Mxy, copy(g), xr)
 end
 
+@testitem "ULayout manifold" begin
+    using LinearAlgebra, Random
+    const Optim = Wannier.Optim
+    rng = Xoshiro(11)
+    for (n_bands, n_wann, n_kpts) in ((4, 4, 9), (7, 3, 5))
+        M = Wannier.UManifold{ComplexF64}(n_bands, n_wann, n_kpts)
+        reference = Optim.PowerManifold(Optim.Stiefel_SVD(), (n_bands, n_wann), (n_kpts,))
+        U = cat([Matrix(qr(randn(rng, ComplexF64, n_bands, n_wann)).Q) for _ in 1:n_kpts]...; dims = 3)
+        x = U .+ 1.0e-2 .* randn(rng, ComplexF64, size(U))
+        x[:, :, 2] .*= 3   # far from the manifold at one kpoint: SVD fallback
+        @test Optim.retract!(M, copy(x)) ≈ Optim.retract!(reference, copy(x)) atol = 1.0e-12
+        g = randn(rng, ComplexF64, size(U))
+        @test Optim.project_tangent!(M, copy(g), U) ≈ Optim.project_tangent!(reference, copy(g), U)
+    end
+    using Wannier.Datasets
+    model = read_w90(dataset"Si2_valence/Si2_valence")
+    @test Wannier.manifold(model, Wannier.ULayout()) isa Wannier.UManifold{ComplexF64}
+end
+
 @testitem "compact XY layout" setup = [DisentangleEnv] begin
     layout = Wannier.XYLayout()
     @test Wannier.Problem(model, Wannier.MarzariVanderbilt(), layout).evaluation === nothing

@@ -70,3 +70,52 @@ end
         @test isapprox(rem(d, 2π, RoundNearest), 0; atol = 1.0e-12)
     end
 end
+
+@testitem "spread and gradient do not depend on the thread count" begin
+    using Serialization
+    # the same evaluations in this process and in a child with another thread
+    # count must agree bitwise (`_foreach_chunk` and its per-kpoint partials)
+    code = raw"""
+    using Wannier, Wannier.Datasets, Random
+    function threading_results()
+        results = Dict{String, Any}()
+        cases = (
+            ("isolated", dataset"Si2_valence/Si2_valence", Wannier.ULayout()),
+            ("entangled", dataset"Si2_coarse/Si2", Wannier.XYLayout()),
+            ("rotation", dataset"Si2_valence/Si2_valence", Wannier.WLayout()),
+        )
+        for (name, path, layout) in cases
+            model = read_w90(path)
+            prob = Wannier.Problem(model, Wannier.MarzariVanderbilt(), layout)
+            M = Wannier.manifold(model, layout)
+            x = Wannier.initial_variables(model, layout)
+            x .+= 1.0e-3 .* randn(Xoshiro(1), eltype(x), size(x))
+            Wannier.Optim.retract!(M, x)
+            G = zero(x)
+            Ω = objective_and_gradient!(G, prob, x)
+            PG = Wannier.Optim.project_tangent!(M, copy(G), x)
+            smallest = Wannier._smallest_diagonal_overlap(prob.workspace)
+            results[name] = (; Ω, G, x, PG, smallest)
+        end
+        model = read_w90(dataset"Si2_valence/Si2_valence")
+        Ω = spread(model)
+        results["spread"] = (Ω.Ω, Ω.ΩI, Ω.ΩOD, Ω.ΩD, Ω.ω, Ω.r, center(model))
+        return results
+    end
+    """
+    include_string(@__MODULE__, code)
+    here = threading_results()
+
+    child_threads = Threads.nthreads() == 3 ? 2 : 3
+    out = tempname()
+    script = code * "\nusing Serialization; serialize(ARGS[1], threading_results())"
+    julia = `$(Base.julia_cmd()) --project=$(Base.active_project()) -t $child_threads`
+    run(`$julia -e $script $out`)
+    there = deserialize(out)
+    rm(out)
+
+    @test keys(here) == keys(there)
+    for name in keys(here)
+        @test isequal(here[name], there[name])
+    end
+end

@@ -127,7 +127,6 @@ function _omega!(
         guide::AbstractVector{<:Vec3} = zeros(Vec3{FT}, length(r)),
     ) where {FT <: Real}
     rg = guide
-    fill!(r, zero(eltype(r)))
 
     nw = length(r)
     nk = size(Mt, 4)
@@ -138,14 +137,18 @@ function _omega!(
     bvecs = kneighbors.kstencil.bvectors
     wb = kneighbors.kstencil.bweights
 
-    r² = zeros(FT, nw)
+    # Threaded over kpoints with one partial per kpoint, summed in kpoint order
+    # on this task, so that the result does not depend on the thread count
+    # (`_foreach_chunk`).
+    chunks = _kpoint_chunks(nk)
+    r_k = zeros(eltype(r), nw, nk)
+    r²_k = zeros(FT, nw, nk)
+    ΩI_k = zeros(FT, nk)
+    ΩOD_k = zeros(FT, nk)
+    ΩD_k = zeros(FT, nk)
 
-    ΩI::FT = 0.0
-    ΩOD::FT = 0.0
-    ΩD::FT = 0.0
-
-    @inbounds for ik in 1:nk
-        for ib in 1:n_bvecs
+    _foreach_chunk(chunks) do _, ks
+        @inbounds for ik in ks, ib in 1:n_bvecs
             Mtkb = view(Mt, :, :, ib, ik)
             b = bvecs[ib]
 
@@ -163,39 +166,45 @@ function _omega!(
                     if i == j
                         imlogN = imaglog_guided(nt, b ⋅ rg[i])
 
-                        r[i] -= imlogN * wb_b
-                        r²[i] += wᵇ * (1 - a2 + imlogN^2)
+                        r_k[i, ik] -= imlogN * wb_b
+                        r²_k[i, ik] += wᵇ * (1 - a2 + imlogN^2)
                     else
                         ts2 += a2
                     end
                 end
             end
 
-            ΩI += wᵇ * (nw - ts)
-            ΩOD += wᵇ * ts2
+            ΩI_k[ik] += wᵇ * (nw - ts)
+            ΩOD_k[ik] += wᵇ * ts2
         end
     end
 
     # in place: the caller's workspace keeps the true centers (they seed the
     # Im-log branch guides of the next evaluation)
+    fill!(r, zero(eltype(r)))
+    r² = zeros(FT, nw)
+    for ik in 1:nk, n in 1:nw
+        r[n] += r_k[n, ik]
+        r²[n] += r²_k[n, ik]
+    end
     r .= r ./ nk
-    r² /= nk
-    ΩI /= nk
-    ΩOD /= nk
+    r² ./= nk
+    ΩI = sum(ΩI_k) / nk
+    ΩOD = sum(ΩOD_k) / nk
 
-    @inbounds for ik in 1:nk
-        for ib in 1:n_bvecs
+    _foreach_chunk(chunks) do _, ks
+        @inbounds for ik in ks, ib in 1:n_bvecs
             Mtkb = view(Mt, :, :, ib, ik)
             b = bvecs[ib]
             wᵇ = wb[ib]
 
             for n in 1:nw
-                ΩD += wᵇ * (-imaglog_guided(Mtkb[n, n], b ⋅ rg[n]) - b' * r[n])^2
+                ΩD_k[ik] += wᵇ * (-imaglog_guided(Mtkb[n, n], b ⋅ rg[n]) - b' * r[n])^2
             end
         end
     end
 
-    ΩD /= nk
+    ΩD = sum(ΩD_k) / nk
     Ωtilde = ΩOD + ΩD
     ω = r² - map(x -> sum(abs.(x .^ 2)), r)
     Ω = ΩI + Ωtilde
@@ -278,11 +287,7 @@ function _omega_grad!(
         MU::AbstractArray{<:Complex, 4};
         rg::AbstractVector{<:Vec3} = zeros(eltype(r), length(r)),
     )
-    fill!(G, 0)
-
     n_bands, n_wann, n_kpts = size(G)
-    scratch = zeros(eltype(G), n_bands, n_wann)
-
     n_bvecs = size(Mt, 3)
 
     center!(r, kneighbors, Mt; guide = rg)
@@ -292,46 +297,46 @@ function _omega_grad!(
     bvecs = kneighbors.kstencil.bvectors
     wb = kneighbors.kstencil.bweights
 
-    @inbounds for ik in 1:n_kpts
-        for ib in 1:n_bvecs
-            MUkb = view(MU, :, :, ib, ik)
-            Mtkb = view(Mt, :, :, ib, ik)
-            b = bvecs[ib]
-
-            wᵇ = wb[ib]
-
-            for n in 1:n_wann
-                t = Mtkb[n, n]
-                q = imaglog_guided(t, b ⋅ rg[n]) + penalty(r[n], n) ⋅ b
-                # c = −i q / t − conj(t), the conjugate of the bracket −t + i q / conj(t)
-                # of SM Lemma "Local overlap-space gradient" (∂Ω/∂conj(M̃) there,
-                # conjugated here because `G` is dΩ/dU*).
-                c = -im * q / t - conj(t)
-                # the phase term −i q / t is undefined where the diagonal overlap
-                # vanishes exactly (e.g. an s-orbital projection of a band-inverted
-                # manifold): the spread is not differentiable there, so refuse
-                # instead of propagating NaN. Small but nonzero overlaps are kept:
-                # the gradient then matches the value, and `OptimLBFGS` stops or
-                # backtracks before they vanish (see `DIAGONAL_OVERLAP_TOL`).
-                isfinite(c) || throw(
-                    DomainError(
-                        abs(t),
-                        "spread gradient: the diagonal overlap ⟨u_$n(k)|u_$n(k+b)⟩ vanishes at kpoint $ik, \
-                        b-vector $ib; the spread is not differentiable in this gauge. Start the localization \
-                        from a gauge whose diagonal overlaps do not vanish (a projection onto orbitals that \
-                        overlap every band, a perturbed projection, or parallel transport)."
+    # each kpoint writes only its own G(k): threaded with no reduction
+    _foreach_chunk(_kpoint_chunks(n_kpts)) do _, ks
+        @inbounds for ik in ks
+            Gk = view(G, :, :, ik)
+            fill!(Gk, 0)
+            for ib in 1:n_bvecs
+                MUkb = view(MU, :, :, ib, ik)
+                Mtkb = view(Mt, :, :, ib, ik)
+                b = bvecs[ib]
+                w4 = 4 * wb[ib]
+                for n in 1:n_wann
+                    t = Mtkb[n, n]
+                    q = imaglog_guided(t, b ⋅ rg[n]) + penalty(r[n], n) ⋅ b
+                    # c = −i q / t − conj(t), the conjugate of the bracket −t + i q / conj(t)
+                    # of SM Lemma "Local overlap-space gradient" (∂Ω/∂conj(M̃) there,
+                    # conjugated here because `G` is dΩ/dU*).
+                    c = -im * q / t - conj(t)
+                    # the phase term −i q / t is undefined where the diagonal overlap
+                    # vanishes exactly (e.g. an s-orbital projection of a band-inverted
+                    # manifold): the spread is not differentiable there, so refuse
+                    # instead of propagating NaN. Small but nonzero overlaps are kept:
+                    # the gradient then matches the value, and `OptimLBFGS` stops or
+                    # backtracks before they vanish (see `DIAGONAL_OVERLAP_TOL`).
+                    isfinite(c) || throw(
+                        DomainError(
+                            abs(t),
+                            "spread gradient: the diagonal overlap ⟨u_$n(k)|u_$n(k+b)⟩ vanishes at kpoint $ik, \
+                            b-vector $ib; the spread is not differentiable in this gauge. Start the localization \
+                            from a gauge whose diagonal overlaps do not vanish (a projection onto orbitals that \
+                            overlap every band, a perturbed projection, or parallel transport)."
+                        )
                     )
-                )
-                for m in 1:n_bands
-                    scratch[m, n] = MUkb[m, n] * c
+                    for m in 1:n_bands
+                        Gk[m, n] += w4 * (MUkb[m, n] * c)
+                    end
                 end
             end
-
-            view(G, :, :, ik) .+= 4 .* wᵇ .* scratch
+            Gk ./= n_kpts
         end
     end
-
-    G ./= n_kpts
 
     return G
 end
@@ -405,7 +410,6 @@ function center!(
         guide::AbstractVector{<:Vec3} = zeros(eltype(r), length(r)),
     )
     rg = guide
-    fill!(r, zero(eltype(r)))
     n_wann = length(r)
 
     # the b-vectors are the same at every kpoint (see the note on kpoint
@@ -416,19 +420,26 @@ function center!(
     nk = size(Mt, 4)
     nb = size(Mt, 3)
 
-    @inbounds for ik in 1:nk
-        for ib in 1:nb
+    # one partial per kpoint, summed in kpoint order on this task: the result
+    # does not depend on the thread count
+    r_k = zeros(eltype(r), n_wann, nk)
+    _foreach_chunk(_kpoint_chunks(nk)) do _, ks
+        @inbounds for ik in ks, ib in 1:nb
             Mtkb = view(Mt, :, :, ib, ik)
             b = bvecs[ib]
             w = wb[ib]
 
             for n in 1:n_wann
                 fac = w * imaglog_guided(Mtkb[n, n], b ⋅ rg[n])
-                r[n] -= b * fac
+                r_k[n, ik] -= b * fac
             end
         end
     end
 
+    fill!(r, zero(eltype(r)))
+    for ik in 1:nk, n in 1:n_wann
+        r[n] += r_k[n, ik]
+    end
     r ./= nk
 
     return r
@@ -588,15 +599,18 @@ function compute_MU_Mt!(
     kpb_k = kneighbors.kpb_k
     n_bvecs = size(kpb_k, 1)
 
-    @inbounds for ik in axes(U, 3)
-        Uk = view(U, :, :, ik)
-        for ib in 1:n_bvecs
-            ikpb = kpb_k[ib, ik]
-            Ukpb = view(U, :, :, ikpb)
-            MUkb = view(MU, :, :, ib, ik)
-            Mtkb = view(Mt, :, :, ib, ik)
-            mul!(MUkb, view(M, :, :, ib, ik), Ukpb)
-            mul!(Mtkb, Uk', MUkb)
+    # each kpoint writes only its own links
+    _foreach_chunk(_kpoint_chunks(size(U, 3))) do _, ks
+        @inbounds for ik in ks
+            Uk = view(U, :, :, ik)
+            for ib in 1:n_bvecs
+                ikpb = kpb_k[ib, ik]
+                Ukpb = view(U, :, :, ikpb)
+                MUkb = view(MU, :, :, ib, ik)
+                Mtkb = view(Mt, :, :, ib, ik)
+                mul!(MUkb, view(M, :, :, ib, ik), Ukpb)
+                mul!(Mtkb, Uk', MUkb)
+            end
         end
     end
     return MU, Mt
