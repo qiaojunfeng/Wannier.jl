@@ -70,10 +70,19 @@ function overlap_updn(
         Udn::AbstractArray{<:Complex, 3},
     )
     n_bands, n_wann, n_kpts = size(Uup)
-    Mᵂ = zeros(eltype(M), n_wann, n_wann)
-
+    T = promote_type(eltype(M), eltype(Uup), eltype(Udn))
+    # one partial per kpoint, summed in kpoint order
+    partials = zeros(T, n_wann, n_wann, n_kpts)
+    _foreach_chunk(_kpoint_chunks(n_kpts)) do _, ks
+        MUdn = zeros(T, n_bands, n_wann)
+        for ik in ks
+            mul!(MUdn, view(M, :, :, ik), view(Udn, :, :, ik))
+            mul!(view(partials, :, :, ik), view(Uup, :, :, ik)', MUdn)
+        end
+    end
+    Mᵂ = zeros(T, n_wann, n_wann)
     for ik in 1:n_kpts
-        Mᵂ .+= view(Uup, :, :, ik)' * view(M, :, :, ik) * view(Udn, :, :, ik)
+        Mᵂ .+= view(partials, :, :, ik)
     end
 
     return abs2.(Mᵂ) ./ n_kpts^2
@@ -129,27 +138,36 @@ function overlap_updn_grad(
     n_bands, n_wann, n_kpts = size(Uup)
 
     T = eltype(Uup)
-    Mᵂ = zeros(T, n_wann, n_wann)
     GUup = zeros(T, n_bands, n_wann, n_kpts)
     GUdn = zeros(T, n_bands, n_wann, n_kpts)
-
+    # only the diagonal of Mᵂ = Σ_k Uup' M Udn enters: one partial per kpoint,
+    # summed in kpoint order
+    partials = zeros(T, n_wann, n_kpts)
+    chunks = _kpoint_chunks(n_kpts)
+    _foreach_chunk(chunks) do _, ks
+        for ik in ks
+            Mk = view(M, :, :, ik)
+            MUdn = view(GUup, :, :, ik)
+            mul!(MUdn, Mk, view(Udn, :, :, ik))
+            mul!(view(GUdn, :, :, ik), Mk', view(Uup, :, :, ik))
+            for n in 1:n_wann
+                partials[n, ik] = dot(view(Uup, :, n, ik), view(MUdn, :, n))
+            end
+        end
+    end
+    diagM = zeros(T, n_wann)
     for ik in 1:n_kpts
-        Uupk = view(Uup, :, :, ik)
-        Udnk = view(Udn, :, :, ik)
-        Mk = view(M, :, :, ik)
-        MUdn = Mk * Udnk
-        Mᵂ += Uupk' * MUdn
-
-        GUup[:, :, ik] .= MUdn
-        GUdn[:, :, ik] .= Mk' * Uupk
+        diagM .+= view(partials, :, ik)
     end
 
-    diagM = diagm(diag(Mᵂ))
-    for ik in 1:n_kpts
-        view(GUup, :, :, ik) .= view(GUup, :, :, ik) * diagM'
-        view(GUdn, :, :, ik) .= view(GUdn, :, :, ik) * diagM
+    # GUup = M Udn diagM', GUdn = M' Uup diagM, over n_kpts²
+    _foreach_chunk(chunks) do _, ks
+        for ik in ks, n in 1:n_wann
+            view(GUup, :, n, ik) .*= conj(diagM[n]) / n_kpts^2
+            view(GUdn, :, n, ik) .*= diagM[n] / n_kpts^2
+        end
     end
-    return GUup ./ n_kpts^2, GUdn ./ n_kpts^2
+    return GUup, GUdn
 end
 
 function overlap_updn_grad(model::SpinModel, Uup, Udn)

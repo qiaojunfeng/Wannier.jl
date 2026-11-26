@@ -176,10 +176,9 @@ function quartic_fg!(
         centering::Symbol = :actual, references = nothing,
         guide::AbstractVector{<:Vec3} = zeros(Vec3{T}, length(r)), chain::Bool = true,
     ) where {T <: Real}
-    nb, nw, nk = size(U)
+    _, nw, nk = size(U)
     bvecs = kneighbors.kstencil.bvectors
     wb = kneighbors.kstencil.bweights
-    kpb_k = kneighbors.kpb_k
     nbv = length(bvecs)
     _check_positive_bweights(wb)
 
@@ -187,62 +186,58 @@ function quartic_fg!(
     c = _quartic_centers(centering, references, r)
     length(c) == nw || throw(DimensionMismatch("$(length(c)) centers for $nw Wannier functions"))
 
+    chunks = _kpoint_chunks(nk)
     ρ = zeros(T, nk)
-    @inbounds for ik in 1:nk, ib in 1:nbv
-        b = bvecs[ib]
-        for n in 1:nw
-            ρ[ik] += 2 * wb[ib] * (1 - real(cis(b ⋅ c[n]) * Mt[n, n, ib, ik]))
+    _foreach_chunk(chunks) do _, ks
+        @inbounds for ik in ks, ib in 1:nbv
+            b = bvecs[ib]
+            for n in 1:nw
+                ρ[ik] += 2 * wb[ib] * (1 - real(cis(b ⋅ c[n]) * Mt[n, n, ib, ik]))
+            end
         end
     end
     Q4 = sum(abs2, ρ) / nk
     GU === nothing && return Q4, ρ, c
 
-    # derivative through the moving centers, Eq. (B); zero unless the centers move
+    # derivative through the moving centers, Eq. (B); zero unless the centers
+    # move. One partial per kpoint, summed in kpoint order.
     B = zeros(Vec3{T}, nw)
     if centering == :actual && chain
-        @inbounds for ik in 1:nk, ib in 1:nbv
-            b = bvecs[ib]
-            for n in 1:nw
-                z = cis(b ⋅ c[n]) * Mt[n, n, ib, ik]
-                B[n] += (4 / nk) * wb[ib] * ρ[ik] * imag(z) * b
+        Bk = zeros(Vec3{T}, nw, nk)
+        _foreach_chunk(chunks) do _, ks
+            @inbounds for ik in ks, ib in 1:nbv
+                b = bvecs[ib]
+                for n in 1:nw
+                    z = cis(b ⋅ c[n]) * Mt[n, n, ib, ik]
+                    Bk[n, ik] += (4 / nk) * wb[ib] * ρ[ik] * imag(z) * b
+                end
             end
+        end
+        for ik in 1:nk, n in 1:nw
+            B[n] += Bk[n, ik]
         end
     end
 
-    fill!(GU, 0)
-    K = zeros(Complex{T}, nw)
-    MdU = zeros(Complex{T}, nb, nw)
-    @inbounds for ik in 1:nk, ib in 1:nbv
-        b = bvecs[ib]
-        ikpb = kpb_k[ib, ik]
-        for n in 1:nw
-            t = Mt[n, n, ib, ik]
-            K[n] = -(2 * wb[ib] * ρ[ik] / nk) * cis(-(b ⋅ c[n]))
-            if centering == :actual && chain
-                # the phase term is undefined where the diagonal overlap
-                # vanishes, as for the spread (see `_omega_grad!`)
-                isfinite(1 / abs(t)) || throw(_vanishing_overlap_error(abs(t), n, ik, ib))
-                K[n] -= im * wb[ib] * (b ⋅ B[n]) / (2 * nk * conj(t))
-            end
-        end
-        # real gradient = 2 × Wirtinger, both kpoints of the link (k and k+b)
-        Gk = view(GU, :, :, ik)
-        MUkb = view(MU, :, :, ib, ik)
-        for n in 1:nw
-            Kc = 2 * conj(K[n])
-            for m in 1:nb
-                Gk[m, n] += MUkb[m, n] * Kc
-            end
-        end
-        mul!(MdU, view(M, :, :, ib, ik)', view(U, :, :, ik))
-        Gkb = view(GU, :, :, ikpb)
-        for n in 1:nw
-            Kn = 2 * K[n]
-            for m in 1:nb
-                Gkb[m, n] += MdU[m, n] * Kn
+    # the Wirtinger seed K[n, ib, ik] of every link
+    K = zeros(Complex{T}, nw, nbv, nk)
+    _foreach_chunk(chunks) do _, ks
+        @inbounds for ik in ks, ib in 1:nbv
+            b = bvecs[ib]
+            for n in 1:nw
+                t = Mt[n, n, ib, ik]
+                K[n, ib, ik] = -(2 * wb[ib] * ρ[ik] / nk) * cis(-(b ⋅ c[n]))
+                if centering == :actual && chain
+                    # the phase term is undefined where the diagonal overlap
+                    # vanishes, as for the spread (see `_omega_grad!`)
+                    isfinite(1 / abs(t)) || throw(_vanishing_overlap_error(abs(t), n, ik, ib))
+                    K[n, ib, ik] -= im * wb[ib] * (b ⋅ B[n]) / (2 * nk * conj(t))
+                end
             end
         end
     end
+    # real gradient = 2 × Wirtinger, both kpoints of the link (k and k+b)
+    fill!(GU, 0)
+    _diagonal_overlap_grad!(GU, kneighbors, M, U, MU, K)
     return Q4, ρ, c
 end
 

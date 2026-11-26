@@ -85,37 +85,68 @@ end
 
 Add to `GU` the canonical gradient ``2\\,∂Ω/∂\\bar U`` of a functional of the
 diagonal overlaps ``t_n^{(\\mathbf{k},\\mathbf{b})} = \\tilde
-M_{nn}^{(\\mathbf{k},\\mathbf{b})}`` whose Wirtinger derivative
-``∂Ω/∂\\bar t_n^{(\\mathbf{k},\\mathbf{b})} = K_{n\\mathbf{b}}`` is the same at
-every kpoint. Both endpoints of every link are assembled, ``G_{\\mathbf{k}}
-\\mathrel{+}= 2\\, MU\\, \\bar K`` and ``G_{\\mathbf{k}+\\mathbf{b}}
-\\mathrel{+}= 2\\, M^\\dagger U_{\\mathbf{k}} K``, so the stencil need not be
-closed under ``\\mathbf{b} \\to -\\mathbf{b}``.
+M_{nn}^{(\\mathbf{k},\\mathbf{b})}`` with the Wirtinger derivative
+``∂Ω/∂\\bar t_n^{(\\mathbf{k},\\mathbf{b})} = K_{n\\mathbf{b}}``, the same at
+every kpoint (`K[n, ib]`, the Stengel–Spaldin and Fréchet spreads), or
+``K_{n\\mathbf{b}}(\\mathbf{k})`` per link (`K[n, ib, ik]`, the quartic
+energy). Both endpoints of every link get their term,
+``G_{\\mathbf{k}} \\mathrel{+}= 2\\, MU\\, \\bar K`` and
+``G_{\\mathbf{k}+\\mathbf{b}} \\mathrel{+}= 2\\, M^\\dagger U_{\\mathbf{k}} K``,
+so the stencil need not be closed under ``\\mathbf{b} \\to -\\mathbf{b}``.
+Each kpoint gathers the terms of its own links and of the links that end at it
+([`_link_sources`](@ref)), so the kpoints run independently over threads.
 """
 function _diagonal_overlap_grad!(
-        GU, kneighbors::KpointNeighbors, M, U, MU, K::AbstractMatrix{<:Complex}
+        GU, kneighbors::KpointNeighbors, M, U, MU, K::AbstractArray{<:Complex}
     )
     nb, nw, nk = size(U)
-    kpb_k = kneighbors.kpb_k
-    MdU = zeros(eltype(GU), nb, nw)
-    @inbounds for ik in 1:nk, ib in axes(K, 2)
-        Gk = view(GU, :, :, ik)
-        for n in 1:nw
-            Kc = 2 * conj(K[n, ib])
-            for m in 1:nb
-                Gk[m, n] += MU[m, n, ib, ik] * Kc
-            end
-        end
-        mul!(MdU, view(M, :, :, ib, ik)', view(U, :, :, ik))
-        Gkb = view(GU, :, :, kpb_k[ib, ik])
-        for n in 1:nw
-            Kn = 2 * K[n, ib]
-            for m in 1:nb
-                Gkb[m, n] += MdU[m, n] * Kn
+    nbv = size(MU, 3)
+    source = _link_sources(kneighbors)
+    _foreach_chunk(_kpoint_chunks(nk)) do _, ks
+        MdU = zeros(eltype(GU), nb, nw)
+        @inbounds for ik in ks
+            Gk = view(GU, :, :, ik)
+            for ib in 1:nbv
+                # the link (k, b) at its start k
+                for n in 1:nw
+                    Kc = 2 * conj(_link_seed(K, n, ib, ik))
+                    for m in 1:nb
+                        Gk[m, n] += MU[m, n, ib, ik] * Kc
+                    end
+                end
+                # the link (k', b) at its end k = k' + b
+                jk = source[ib, ik]
+                mul!(MdU, view(M, :, :, ib, jk)', view(U, :, :, jk))
+                for n in 1:nw
+                    Kn = 2 * _link_seed(K, n, ib, jk)
+                    for m in 1:nb
+                        Gk[m, n] += MdU[m, n] * Kn
+                    end
+                end
             end
         end
     end
     return GU
+end
+
+_link_seed(K::AbstractMatrix, n, ib, ik) = K[n, ib]
+_link_seed(K::AbstractArray{<:Any, 3}, n, ib, ik) = K[n, ib, ik]
+
+"""
+    _link_sources(kneighbors) -> Matrix{Int}
+
+`source[ib, ik]`: the kpoint `k'` whose neighbor along b-vector `ib` is `ik`,
+`kpb_k[ib, k'] == ik`, the inverse of `k' → k' + b`, which permutes the
+kpoints of a uniform mesh.
+"""
+function _link_sources(kneighbors::KpointNeighbors)
+    kpb_k = kneighbors.kpb_k
+    source = zeros(Int, size(kpb_k))
+    for ik in axes(kpb_k, 2), ib in axes(kpb_k, 1)
+        source[ib, kpb_k[ib, ik]] = ik
+    end
+    all(>(0), source) || throw(ArgumentError("k → k + b does not permute the kpoints: not a uniform mesh"))
+    return source
 end
 
 _vanishing_zone_average_error(n, ib) = DomainError(

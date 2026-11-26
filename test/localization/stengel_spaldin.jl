@@ -181,3 +181,15 @@ end
         @test maximum(abs, x .- round.(x)) < 1.0e-8
     end
 end
+
+@testitem "link sources invert k → k + b" begin
+    using Wannier.Datasets
+    kneighbors = read_w90(dataset"Si2_valence/Si2_valence").kneighbors
+    kpb_k = kneighbors.kpb_k
+    source = Wannier._link_sources(kneighbors)
+    @test all(source[ib, kpb_k[ib, ik]] == ik for ib in axes(kpb_k, 1), ik in axes(kpb_k, 2))
+    # a table that is not a permutation of the kpoints is refused
+    broken = deepcopy(kneighbors)
+    broken.kpb_k[1, 2] = broken.kpb_k[1, 1]
+    @test_throws ArgumentError Wannier._link_sources(broken)
+end

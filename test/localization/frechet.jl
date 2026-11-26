@@ -153,7 +153,8 @@ end
     Ω = evaluate(model, Frechet(), result.solution)
     @test Ω.Ω < Ω0.Ω
     @test Ω.Ω ≈ result.objective_value
-    @test Ω.Ω >= evaluate(model, StengelSpaldin(), result.solution).Ω
+    # Ω_F ≥ Ω_SS, with equality under inversion (Si2), so up to round-off
+    @test Ω.Ω >= evaluate(model, StengelSpaldin(), result.solution).Ω - 1.0e-12
     mv = spread(model, localize(model))
     @test isapprox(Ω.Ω, mv.Ω; rtol = 0.05)
 

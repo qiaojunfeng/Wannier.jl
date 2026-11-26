@@ -79,14 +79,24 @@ end
     using Wannier, Wannier.Datasets, Random
     function threading_results()
         results = Dict{String, Any}()
-        cases = (
-            ("isolated", dataset"Si2_valence/Si2_valence", Wannier.ULayout()),
-            ("entangled", dataset"Si2_coarse/Si2", Wannier.XYLayout()),
-            ("rotation", dataset"Si2_valence/Si2_valence", Wannier.WLayout()),
+        valence = read_w90(dataset"Si2_valence/Si2_valence")
+        entangled = read_w90(dataset"Si2_coarse/Si2")
+        spin = Wannier.SpinModel(
+            read_w90(dataset"Fe_collinear_coarse/Fe_up"), read_w90(dataset"Fe_collinear_coarse/Fe_dn"),
+            read_amn(dataset"Fe_collinear_coarse/Fe_updn.mud").A,
         )
-        for (name, path, layout) in cases
-            model = read_w90(path)
-            prob = Wannier.Problem(model, Wannier.MarzariVanderbilt(), layout)
+        MV = Wannier.MarzariVanderbilt()
+        cases = (
+            ("isolated", valence, MV, Wannier.ULayout()),
+            ("entangled", entangled, MV, Wannier.XYLayout()),
+            ("rotation", valence, MV, Wannier.WLayout()),
+            ("quartic", entangled, Wannier.Quartic(), Wannier.XYLayout()),
+            ("stengel_spaldin", entangled, Wannier.StengelSpaldin(), Wannier.XYLayout()),
+            ("frechet", valence, Wannier.Frechet(), Wannier.ULayout()),
+            ("coupled_spins", spin, Wannier.CoupledSpins(MV, 1.0), Wannier.default_layout(spin, Wannier.CoupledSpins(MV, 1.0))),
+        )
+        for (name, model, obj, layout) in cases
+            prob = Wannier.Problem(model, obj, layout)
             M = Wannier.manifold(model, layout)
             x = Wannier.initial_variables(model, layout)
             x .+= 1.0e-3 .* randn(Xoshiro(1), eltype(x), size(x))
@@ -97,9 +107,9 @@ end
             smallest = Wannier._smallest_diagonal_overlap(prob.workspace)
             results[name] = (; Ω, G, x, PG, smallest)
         end
-        model = read_w90(dataset"Si2_valence/Si2_valence")
-        Ω = spread(model)
-        results["spread"] = (Ω.Ω, Ω.ΩI, Ω.ΩOD, Ω.ΩD, Ω.ω, Ω.r, center(model))
+        Ω = spread(valence)
+        results["spread"] = (Ω.Ω, Ω.ΩI, Ω.ΩOD, Ω.ΩD, Ω.ω, Ω.r, center(valence))
+        results["overlap_updn"] = (Wannier.overlap_updn(spin), Wannier.overlap_updn_grad(spin, spin.up.gauges, spin.dn.gauges))
         return results
     end
     """
