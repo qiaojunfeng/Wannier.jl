@@ -776,18 +776,20 @@ approximate it to O(mε) — see [`project_covariant!`](@ref).
 """
 function _group_average_entries!(U_ibz, projector, nk_ibz)
     nb, nw = size(U_ibz, 1), size(U_ibz, 2)
-    Uk = similar(U_ibz, nb, nw)
-    UL = similar(U_ibz, nb, nw)
-    acc = similar(U_ibz, nb, nw)
-    for iki in 1:nk_ibz
-        Uk .= view(U_ibz, :, :, iki)
-        fill!(acc, 0)
-        for (d, L, trev) in projector[iki]
-            mul!(UL, Uk, L)
-            trev && (UL .= conj.(UL))
-            mul!(acc, d, UL, true, true)
+    _foreach_chunk(_kpoint_chunks(nk_ibz)) do _, kis
+        Uk = similar(U_ibz, nb, nw)
+        UL = similar(U_ibz, nb, nw)
+        acc = similar(U_ibz, nb, nw)
+        for iki in kis
+            Uk .= view(U_ibz, :, :, iki)
+            fill!(acc, 0)
+            for (d, L, trev) in projector[iki]
+                mul!(UL, Uk, L)
+                trev && (UL .= conj.(UL))
+                mul!(acc, d, UL, true, true)
+            end
+            view(U_ibz, :, :, iki) .= acc ./ length(projector[iki])
         end
-        view(U_ibz, :, :, iki) .= acc ./ length(projector[iki])
     end
     return U_ibz
 end
@@ -819,11 +821,13 @@ function project_covariant!(
         U_ibz::AbstractArray{<:Complex, 3}, sc::SymmetryConstraint;
         niter::Integer = sc.projector.iterations,
     )
-    for iki in 1:n_kpoints(sc)
-        _mask_bands!(
-            view(U_ibz, :, :, iki), sc.projector.covariant_bands[iki],
-            sc.projector.covariant_subspaces[iki],
-        )
+    _foreach_chunk(_kpoint_chunks(n_kpoints(sc))) do _, kis
+        for iki in kis
+            _mask_bands!(
+                view(U_ibz, :, :, iki), sc.projector.covariant_bands[iki],
+                sc.projector.covariant_subspaces[iki],
+            )
+        end
     end
     for _ in 1:niter
         group_average!(U_ibz, sc)
@@ -1038,11 +1042,13 @@ function reconstruct_gauges!(
     (; fbz2ibz) = sc.kpoint_stars
     (; Lmat) = sc.kpoint_star_reps
     trev_f = sc.kpoint_stars.trev
-    for ikf in 1:n_kpoints_fbz(sc)
-        iki = fbz2ibz[ikf][1]
-        Uf = view(U_fbz, :, :, ikf)
-        mul!(Uf, view(U_ibz, :, :, iki), Lmat[ikf])
-        trev_f[ikf] && (Uf .= conj.(Uf))
+    _foreach_chunk(_kpoint_chunks(n_kpoints_fbz(sc))) do _, kfs
+        for ikf in kfs
+            iki = fbz2ibz[ikf][1]
+            Uf = view(U_fbz, :, :, ikf)
+            mul!(Uf, view(U_ibz, :, :, iki), Lmat[ikf])
+            trev_f[ikf] && (Uf .= conj.(Uf))
+        end
     end
     return U_fbz
 end
@@ -1080,13 +1086,15 @@ function pullback_gauges!(
         sc::SymmetryConstraint,
     )
     fill!(G_ibz, 0)
-    (; fbz2ibz) = sc.kpoint_stars
+    (; members) = sc.kpoint_stars
     (; Lmat) = sc.kpoint_star_reps
     trev_f = sc.kpoint_stars.trev
-    for ikf in 1:n_kpoints_fbz(sc)
-        iki = fbz2ibz[ikf][1]
-        Gf = _kconj(view(G_fbz, :, :, ikf), trev_f[ikf])
-        mul!(view(G_ibz, :, :, iki), Gf, Lmat[ikf]', true, true)
+    # gathered per IBZ kpoint over its star, members in ascending order
+    _foreach_chunk(_kpoint_chunks(n_kpoints(sc))) do _, kis
+        for iki in kis, ikf in members[iki]
+            Gf = _kconj(view(G_fbz, :, :, ikf), trev_f[ikf])
+            mul!(view(G_ibz, :, :, iki), Gf, Lmat[ikf]', true, true)
+        end
     end
     return G_ibz
 end

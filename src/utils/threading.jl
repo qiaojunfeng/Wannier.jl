@@ -8,27 +8,36 @@
 # partials in order on the calling task.
 
 """
-    _even_chunks(n, n_chunks) -> Vector{UnitRange{Int}}
+    _EvenChunks(n, n_chunks)
+
+The `n_chunks` contiguous ranges of `1:n` whose lengths differ by at most
+one, the longer ones first, as a vector computed on access: building and
+iterating it allocates nothing.
+"""
+struct _EvenChunks <: AbstractVector{UnitRange{Int}}
+    n::Int
+    n_chunks::Int
+end
+
+Base.size(chunks::_EvenChunks) = (chunks.n_chunks,)
+
+function Base.getindex(chunks::_EvenChunks, ic::Int)
+    @boundscheck checkbounds(chunks, ic)
+    q, extra = divrem(chunks.n, chunks.n_chunks)
+    start = (ic - 1) * q + min(ic - 1, extra) + 1
+    return start:(start + q - (ic > extra))
+end
+
+"""
+    _even_chunks(n, n_chunks) -> _EvenChunks
 
 Split `1:n` into `min(n, n_chunks)` contiguous ranges whose lengths differ by
 at most one, the longer ones first.
 """
-function _even_chunks(n::Integer, n_chunks::Integer)
-    n_chunks = min(n, n_chunks)
-    n_chunks > 0 || return UnitRange{Int}[]
-    q, extra = divrem(n, n_chunks)
-    chunks = Vector{UnitRange{Int}}(undef, n_chunks)
-    start = 1
-    for ic in 1:n_chunks
-        stop = start + q - (ic > extra)
-        chunks[ic] = start:stop
-        start = stop + 1
-    end
-    return chunks
-end
+_even_chunks(n::Integer, n_chunks::Integer) = _EvenChunks(n, max(min(n, n_chunks), 0))
 
 """
-    _kpoint_chunks(n_kpts) -> Vector{UnitRange{Int}}
+    _kpoint_chunks(n_kpts) -> _EvenChunks
 
 The split of `1:n_kpts` that `_foreach_chunk` runs: one contiguous
 range per thread of the default pool, or one per kpoint on a mesh smaller than

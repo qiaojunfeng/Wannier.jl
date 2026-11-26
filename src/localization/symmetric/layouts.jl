@@ -302,11 +302,34 @@ function assemble_gauge!(
         ws::AbstractVector{<:SchurBlockWorkspace} = _schur_block_workspaces(sb),
     )
     fill!(U_ibz, 0)
-    for bw in ws
-        _assemble_block!(U_ibz, sb, x, bw)
+    # the blocks of one IBZ kpoint add into the same U(ki), so the chunks are
+    # of kpoints, each running the blocks of its kpoints
+    issorted(ws; by = bw -> bw.iki) ||
+        throw(ArgumentError("the block workspaces must be ordered by IBZ kpoint"))
+    _foreach_chunk(_kpoint_chunks(size(U_ibz, 3))) do _, kis
+        for ib in _first_block(ws, first(kis)):(_first_block(ws, last(kis) + 1) - 1)
+            _assemble_block!(U_ibz, sb, x, ws[ib])
+        end
     end
     return U_ibz
 end
+
+# the index of the first block of `ws` (ordered by kpoint) at a kpoint ≥ `iki`
+function _first_block(ws::AbstractVector{<:SchurBlockWorkspace}, iki::Integer)
+    lo, hi = firstindex(ws), lastindex(ws) + 1
+    while lo < hi
+        mid = (lo + hi) >>> 1
+        if ws[mid].iki < iki
+            lo = mid + 1
+        else
+            hi = mid
+        end
+    end
+    return lo
+end
+
+# one chunk of Schur blocks per thread; each block owns its variable ranges
+_block_chunks(n_blocks::Integer) = _even_chunks(n_blocks, Threads.nthreads(:default))
 
 # U(ki) += Σⱼ Bb[j] C Bo[j]†, plus the conjugate copy on the pairing partner
 function _assemble_block!(U_ibz, sb::SchurBasis, x, bw::SchurBlockWorkspace)
@@ -343,8 +366,10 @@ function pullback_gradient!(
         x::AbstractVector{<:Real}, G_ibz::AbstractArray{<:Complex, 3},
         ws::AbstractVector{<:SchurBlockWorkspace} = _schur_block_workspaces(sb),
     )
-    for bw in ws
-        _pullback_block!(g, sb, x, G_ibz, bw)
+    _foreach_chunk(_block_chunks(length(ws))) do _, ibs
+        for ib in ibs
+            _pullback_block!(g, sb, x, G_ibz, ws[ib])
+        end
     end
     return g
 end
@@ -446,27 +471,37 @@ struct SchurManifold <: Optim.Manifold
 end
 SchurManifold(sb::SchurBasis) = SchurManifold(_schur_ranges(sb))
 
+# the polar factor of `_polar!` (Newton–Schulz, SVD far from the manifold),
+# which preserves the real and quaternionic structure of a block
+_schur_polar(X::AbstractMatrix) = _polar!(X, _StiefelScratch{eltype(X)}(size(X)...))
+
 function Optim.retract!(M::SchurManifold, x)
-    for (_, blk, rX, rY) in M.ranges
-        _schur_setM!(x, blk, rX, lowdin_orthonormalize(_schur_getX(x, blk, rX)))
-        if !isempty(rY)
-            _schur_setM!(x, blk, rY, lowdin_orthonormalize(_schur_getY(x, blk, rY)))
+    _foreach_chunk(_block_chunks(length(M.ranges))) do _, ibs
+        for ib in ibs
+            (_, blk, rX, rY) = M.ranges[ib]
+            _schur_setM!(x, blk, rX, _schur_polar(_schur_getX(x, blk, rX)))
+            if !isempty(rY)
+                _schur_setM!(x, blk, rY, _schur_polar(_schur_getY(x, blk, rY)))
+            end
         end
     end
     return x
 end
 
 function Optim.project_tangent!(M::SchurManifold, g, x)
-    for (_, blk, rX, rY) in M.ranges
-        X = _schur_getX(x, blk, rX)
-        GX = _schur_getX(g, blk, rX)
-        GX .-= X * ((X' * GX .+ GX' * X) ./ 2)
-        _schur_setM!(g, blk, rX, GX)
-        if !isempty(rY)
-            Y = _schur_getY(x, blk, rY)
-            GY = _schur_getY(g, blk, rY)
-            GY .-= Y * ((Y' * GY .+ GY' * Y) ./ 2)
-            _schur_setM!(g, blk, rY, GY)
+    _foreach_chunk(_block_chunks(length(M.ranges))) do _, ibs
+        for ib in ibs
+            (_, blk, rX, rY) = M.ranges[ib]
+            X = _schur_getX(x, blk, rX)
+            GX = _schur_getX(g, blk, rX)
+            GX .-= X * ((X' * GX .+ GX' * X) ./ 2)
+            _schur_setM!(g, blk, rX, GX)
+            if !isempty(rY)
+                Y = _schur_getY(x, blk, rY)
+                GY = _schur_getY(g, blk, rY)
+                GY .-= Y * ((Y' * GY .+ GY' * Y) ./ 2)
+                _schur_setM!(g, blk, rY, GY)
+            end
         end
     end
     return g

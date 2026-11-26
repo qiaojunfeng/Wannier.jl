@@ -85,18 +85,24 @@ end
             read_w90(dataset"Fe_collinear_coarse/Fe_up"), read_w90(dataset"Fe_collinear_coarse/Fe_dn"),
             read_amn(dataset"Fe_collinear_coarse/Fe_updn.mud").A,
         )
+        sm = read_w90_ibz(dataset"Si2_hse/Si2")
         MV = Wannier.MarzariVanderbilt()
         cases = (
-            ("isolated", valence, MV, Wannier.ULayout()),
-            ("entangled", entangled, MV, Wannier.XYLayout()),
-            ("rotation", valence, MV, Wannier.WLayout()),
-            ("quartic", entangled, Wannier.Quartic(), Wannier.XYLayout()),
-            ("stengel_spaldin", entangled, Wannier.StengelSpaldin(), Wannier.XYLayout()),
-            ("frechet", valence, Wannier.Frechet(), Wannier.ULayout()),
-            ("coupled_spins", spin, Wannier.CoupledSpins(MV, 1.0), Wannier.default_layout(spin, Wannier.CoupledSpins(MV, 1.0))),
+            ("isolated", valence, MV, Wannier.ULayout(), nothing),
+            ("entangled", entangled, MV, Wannier.XYLayout(), nothing),
+            ("rotation", valence, MV, Wannier.WLayout(), nothing),
+            ("quartic", entangled, Wannier.Quartic(), Wannier.XYLayout(), nothing),
+            ("stengel_spaldin", entangled, Wannier.StengelSpaldin(), Wannier.XYLayout(), nothing),
+            ("frechet", valence, Wannier.Frechet(), Wannier.ULayout(), nothing),
+            ("coupled_spins", spin, Wannier.CoupledSpins(MV, 1.0), Wannier.default_layout(spin, Wannier.CoupledSpins(MV, 1.0)), nothing),
+            # symmetric: Schur layout, both evaluations
+            ("symmetric_ibz", sm, MV, Wannier.SchurLayout(sm), Wannier.IBZEvaluation()),
+            ("symmetric_fbz", sm, MV, Wannier.SchurLayout(sm), Wannier.FBZEvaluation()),
+            ("symmetric_quartic", sm, Wannier.Quartic(), Wannier.SchurLayout(sm), Wannier.IBZEvaluation()),
+            ("symmetric_stengel_spaldin", sm, Wannier.StengelSpaldin(), Wannier.SchurLayout(sm), Wannier.IBZEvaluation()),
         )
-        for (name, model, obj, layout) in cases
-            prob = Wannier.Problem(model, obj, layout)
+        for (name, model, obj, layout, evaluation) in cases
+            prob = Wannier.Problem(model, obj, layout; evaluation)
             M = Wannier.manifold(model, layout)
             x = Wannier.initial_variables(model, layout)
             x .+= 1.0e-3 .* randn(Xoshiro(1), eltype(x), size(x))
@@ -110,6 +116,10 @@ end
         Ω = spread(valence)
         results["spread"] = (Ω.Ω, Ω.ΩI, Ω.ΩOD, Ω.ΩD, Ω.ω, Ω.r, center(valence))
         results["overlap_updn"] = (Wannier.overlap_updn(spin), Wannier.overlap_updn_grad(spin, spin.up.gauges, spin.dn.gauges))
+        sc = sm.constraint
+        U_fbz = reconstruct_gauges(sm.gauges, sc)
+        G_fbz = U_fbz .+ 1.0e-3 .* randn(Xoshiro(2), eltype(U_fbz), size(U_fbz))
+        results["transfer"] = (U_fbz, Wannier.pullback_gauges!(similar(sm.gauges), G_fbz, sc), project_covariant(sm.gauges .+ 1.0e-3, sc))
         return results
     end
     """

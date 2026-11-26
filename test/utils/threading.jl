@@ -83,3 +83,11 @@ end
     @test_throws DomainError Wannier._with_single_threaded_blas(() -> throw(DomainError(0)))
     @test BLAS.get_num_threads() == blas_threads
 end
+
+@testitem "even chunks are lazy" begin
+    chunks = Wannier._even_chunks(103, 7)
+    @test chunks == [1:15, 16:30, 31:45, 46:60, 61:75, 76:89, 90:103]
+    @test isbits(chunks)
+    @test (@allocated Wannier._kpoint_chunks(1000)) == 0
+    @test_throws BoundsError chunks[8]
+end

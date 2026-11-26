@@ -527,7 +527,7 @@ $(FIELDS)
 """
 struct UManifold{T} <: Optim.Manifold
     """the kpoint split of the threaded loops, `_kpoint_chunks(n_kpoints)`"""
-    chunks::Vector{UnitRange{Int}}
+    chunks::_EvenChunks
 
     """scratch of each chunk"""
     scratch::Vector{_StiefelScratch{T}}
@@ -597,7 +597,7 @@ struct XYManifold{T} <: Optim.Manifold
     blocks::Vector{_XYManifoldBlock}
 
     """the split of `blocks` over threads, `_kpoint_chunks(length(blocks))`"""
-    chunks::Vector{UnitRange{Int}}
+    chunks::_EvenChunks
 
     """scratch of each chunk, sized for the largest X or Y factor"""
     scratch::Vector{_StiefelScratch{T}}

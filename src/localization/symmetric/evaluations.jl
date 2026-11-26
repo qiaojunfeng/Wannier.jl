@@ -210,12 +210,6 @@ struct IBZFactorizedWorkspace{T} <: Workspace
     evaluation to the next, Cartesian (Å), length `n_wann`; `r` holds the
     Marzari–Vanderbilt centers of every sweep"""
     frechet_centers::Vector{Vec3{T}}
-
-    """`n_wann × n_wann` scratch"""
-    tmp1::Matrix{Complex{T}}
-
-    """`n_wann × n_wann` scratch"""
-    tmp2::Matrix{Complex{T}}
 end
 
 # the reconstructed full-mesh diagonals of the last evaluation
@@ -242,7 +236,6 @@ function IBZFactorizedWorkspace(
         zeros(CT, nb, nw, nbv, nki), zeros(CT, nb, nw, nbv, nki),
         zeros(CT, nw, nw, nbv, nki), zeros(CT, nw, nw, nbv, nki),
         zeros(CT, nw, nbv, nkf), zeros(Vec3{T}, nw), zeros(Vec3{T}, nw), zeros(Vec3{T}, nw),
-        zeros(CT, nw, nw), zeros(CT, nw, nw),
     )
 end
 
@@ -342,74 +335,90 @@ function _factorized_diagonals!(
     # there. The value-only path skips MU here entirely and skips U(ki+bi)
     # for the derived links (unused there) — that is where the pass-0 gain
     # lives.
-    for iki in 1:nki, ibi in 1:nbv
-        G_ibz === nothing && link_derived(iki, ibi) && continue
-        # U(ki+bi) = 𝒦_f[U(kb) · 𝓛(ki+bi)], the gauge of the full-mesh point
-        ikpb = ikpb_fbz[ibi, iki]
-        kb = first(fbz2ibz[ikpb])
-        Uk = view(ws.Ukb, :, :, ibi, iki)
-        mul!(Uk, view(ws.U_ibz, :, :, kb), Lmat[ikpb])
-        trev_f[ikpb] && (Uk .= conj.(Uk))
-        if G_ibz !== nothing
-            mul!(view(ws.MU, :, :, ibi, iki), view(M_ibz, :, :, ibi, iki), Uk)
+    ibz_chunks = _kpoint_chunks(nki)
+    _foreach_chunk(ibz_chunks) do _, kis
+        for iki in kis, ibi in 1:nbv
+            G_ibz === nothing && link_derived(iki, ibi) && continue
+            # U(ki+bi) = 𝒦_f[U(kb) · 𝓛(ki+bi)], the gauge of the full-mesh point
+            ikpb = ikpb_fbz[ibi, iki]
+            kb = first(fbz2ibz[ikpb])
+            Uk = view(ws.Ukb, :, :, ibi, iki)
+            mul!(Uk, view(ws.U_ibz, :, :, kb), Lmat[ikpb])
+            trev_f[ikpb] && (Uk .= conj.(Uk))
+            if G_ibz !== nothing
+                mul!(view(ws.MU, :, :, ibi, iki), view(M_ibz, :, :, ibi, iki), Uk)
+            end
         end
     end
     # Loop B (canonical links only): M̃_i = U(ki)† (M·U(ki+bi)); on the
     # value-only path the M·U product is formed here, for the canonical
     # links only, reusing the MU slice as scratch.
-    for iki in 1:nki, ibi in 1:nbv
-        link_derived(iki, ibi) && continue
-        MUv = view(ws.MU, :, :, ibi, iki)
-        if G_ibz === nothing
-            mul!(MUv, view(M_ibz, :, :, ibi, iki), view(ws.Ukb, :, :, ibi, iki))
+    _foreach_chunk(ibz_chunks) do _, kis
+        for iki in kis, ibi in 1:nbv
+            link_derived(iki, ibi) && continue
+            MUv = view(ws.MU, :, :, ibi, iki)
+            if G_ibz === nothing
+                mul!(MUv, view(M_ibz, :, :, ibi, iki), view(ws.Ukb, :, :, ibi, iki))
+            end
+            mul!(view(ws.Mt, :, :, ibi, iki), view(ws.U_ibz, :, :, iki)', MUv)
         end
-        mul!(view(ws.Mt, :, :, ibi, iki), view(ws.U_ibz, :, :, iki)', MUv)
     end
     # Loop C (derived links): M̃ from the canonical partner via the
     # Hermiticity-pair identity (HP) — no band-dimension GEMM. The partner of a derived link is the
-    # smaller-key member of a 2-cycle, hence canonical and already computed.
-    for iki in 1:nki, ibi in 1:nbv
-        link_derived(iki, ibi) || continue
-        kb, ibi2 = partner_of(iki, ibi)
-        ikpb = ikpb_fbz[ibi, iki]
-        ib2 = minus_b[ibi]
-        Mq = view(ws.Mt, :, :, ibi, iki)
-        ws.tmp1 .= view(ws.Mt, :, :, ibi2, kb)'
-        mul!(ws.tmp2, Rmat[ib2, ikpb]', ws.tmp1)
-        mul!(Mq, ws.tmp2, Lmat[ikpb])
-        trev_f[ikpb] && (Mq .= conj.(Mq))
-        Mq .*= conj(phase[ib2, ikpb])
+    # smaller-key member of a 2-cycle, hence canonical and already computed
+    # (by loop B, which has finished).
+    _foreach_chunk(ibz_chunks) do _, kis
+        tmp1, tmp2 = zeros(Complex{T}, nw, nw), zeros(Complex{T}, nw, nw)
+        for iki in kis, ibi in 1:nbv
+            link_derived(iki, ibi) || continue
+            kb, ibi2 = partner_of(iki, ibi)
+            ikpb = ikpb_fbz[ibi, iki]
+            ib2 = minus_b[ibi]
+            Mq = view(ws.Mt, :, :, ibi, iki)
+            tmp1 .= view(ws.Mt, :, :, ibi2, kb)'
+            mul!(tmp2, Rmat[ib2, ikpb]', tmp1)
+            mul!(Mq, tmp2, Lmat[ikpb])
+            trev_f[ikpb] && (Mq .= conj.(Mq))
+            Mq .*= conj(phase[ib2, ikpb])
+        end
     end
 
     # Sweep 1 (light, full mesh): reconstructed diagonals and centers.
     # `ws.guiding_centers` fixes the Im-log branches (cf. spread.jl; zeros by default).
+    # The centers are summed from one partial per kpoint, in kpoint order.
     rg = ws.guiding_centers
-    fill!(ws.r, zero(Vec3{T}))
-    for ikf in 1:nkf
-        iki = fbz2ibz[ikf][1]
-        L = Lmat[ikf]
-        Lrv, Lnz = rowvals(L), nonzeros(L)
-        for ibf in 1:nbv
-            ibi = ibi_of[ibf, ikf]
-            R = Rmat[ibf, ikf]
-            Rrv, Rnz = rowvals(R), nonzeros(R)
-            Mt = view(ws.Mt, :, :, ibi, iki)
-            ph = phase[ibf, ikf]
-            trev = trev_f[ikf]
-            # t_n = (L e_n)† M̃_i (R e_n): O(s²) per diagonal via the sparse
-            # columns of the block-monomial expansion matrices
-            @inbounds for n in 1:nw
-                t = zero(Complex{T})
-                for iL in nzrange(L, n), iR in nzrange(R, n)
-                    t += conj(Lnz[iL]) * Mt[Lrv[iL], Rrv[iR]] * Rnz[iR]
+    r_k = zeros(Vec3{T}, nw, nkf)
+    _foreach_chunk(_kpoint_chunks(nkf)) do _, kfs
+        for ikf in kfs
+            iki = fbz2ibz[ikf][1]
+            L = Lmat[ikf]
+            Lrv, Lnz = rowvals(L), nonzeros(L)
+            for ibf in 1:nbv
+                ibi = ibi_of[ibf, ikf]
+                R = Rmat[ibf, ikf]
+                Rrv, Rnz = rowvals(R), nonzeros(R)
+                Mt = view(ws.Mt, :, :, ibi, iki)
+                ph = phase[ibf, ikf]
+                trev = trev_f[ikf]
+                # t_n = (L e_n)† M̃_i (R e_n): O(s²) per diagonal via the sparse
+                # columns of the block-monomial expansion matrices
+                @inbounds for n in 1:nw
+                    t = zero(Complex{T})
+                    for iL in nzrange(L, n), iR in nzrange(R, n)
+                        t += conj(Lnz[iL]) * Mt[Lrv[iL], Rrv[iR]] * Rnz[iR]
+                    end
+                    trev && (t = conj(t))
+                    t *= ph
+                    ws.tdiag[n, ibf, ikf] = t
+                    gl = imaglog_guided(t, bvecs[ibf] ⋅ rg[n])
+                    r_k[n, ikf] -= gl * (wb[ibf] * bvecs[ibf])
                 end
-                trev && (t = conj(t))
-                t *= ph
-                ws.tdiag[n, ibf, ikf] = t
-                gl = imaglog_guided(t, bvecs[ibf] ⋅ rg[n])
-                ws.r[n] -= gl * (wb[ibf] * bvecs[ibf])
             end
         end
+    end
+    fill!(ws.r, zero(Vec3{T}))
+    for ikf in 1:nkf, n in 1:nw
+        ws.r[n] += r_k[n, ikf]
     end
     ws.r ./= nkf
     return ws
@@ -435,64 +444,93 @@ function _add_seed!(Kv, R, L, Tn)
     return Kv
 end
 
+"""
+    _assemble_ibz_gradient!(seed!, G_ibz, sc, ws)
+
+Sweep 2 of the IBZ-factorized kernels and the assembly behind it. The seed
+`diag(T)` of every full-mesh link `(kf, bf)`, written into `Tn` by
+`seed!(Tn, ikf, ibf)`, is accumulated on the IBZ link `(ki, ibi_of[bf, kf])`
+of its star as `R diag(T) L†` ([`_add_seed!`](@ref)), and then
+`dΩ/dU*(ki) = Σ_bi MU_i 𝒦` is written into `G_ibz`. The links are grouped
+by the IBZ kpoint they accumulate on, with the star members in ascending
+order, so the IBZ kpoints run independently over threads and every seed is
+summed in the order of a loop over the full mesh.
+"""
+function _assemble_ibz_gradient!(
+        seed!, G_ibz, sc::SymmetryConstraint{T}, ws::IBZFactorizedWorkspace{T},
+    ) where {T}
+    nw, nki, nbv = n_wannier(sc), n_kpoints(sc), n_bvectors(sc)
+    (; members) = sc.kpoint_stars
+    (; ibi_of) = sc.neighbor_stars
+    (; Lmat) = sc.kpoint_star_reps
+    (; Rmat) = sc.neighbor_star_reps
+    fill!(ws.K, 0)
+    fill!(G_ibz, 0)
+    _foreach_chunk(_kpoint_chunks(nki)) do _, kis
+        Tn = zeros(Complex{T}, nw)
+        for iki in kis
+            for ikf in members[iki], ibf in 1:nbv
+                seed!(Tn, ikf, ibf)
+                _add_seed!(view(ws.K, :, :, ibi_of[ibf, ikf], iki), Rmat[ibf, ikf], Lmat[ikf], Tn)
+            end
+            for ibi in 1:nbv
+                mul!(
+                    view(G_ibz, :, :, iki), view(ws.MU, :, :, ibi, iki),
+                    view(ws.K, :, :, ibi, iki), true, true,
+                )
+            end
+        end
+    end
+    return G_ibz
+end
+
 function _fg_factorized_core!(
         F, G_ibz, penalty::Function,
         M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint{T},
         ws::IBZFactorizedWorkspace{T},
     ) where {T}
-    nw, nki, nkf, nbv = n_wannier(sc), n_kpoints(sc), n_kpoints_fbz(sc), n_bvectors(sc)
-    (; fbz2ibz) = sc.kpoint_stars
-    (; ibi_of, phase) = sc.neighbor_stars
+    nw, nkf, nbv = n_wannier(sc), n_kpoints_fbz(sc), n_bvectors(sc)
+    (; phase) = sc.neighbor_stars
     trev_f = sc.kpoint_stars.trev
-    (; Lmat) = sc.kpoint_star_reps
-    (; Rmat) = sc.neighbor_star_reps
     bvecs, wb = sc.neighbor_stars.kstencil.bvectors, sc.neighbor_stars.kstencil.bweights
     rg = ws.guiding_centers
     _factorized_diagonals!(G_ibz !== nothing, M_ibz, sc, ws)
 
     Ω = nothing
     if F !== nothing
+        # one partial per kpoint, summed in kpoint order
+        Ω_k = zeros(T, nkf)
+        _foreach_chunk(_kpoint_chunks(nkf)) do _, kfs
+            @inbounds for ikf in kfs, ibf in 1:nbv, n in 1:nw
+                t = ws.tdiag[n, ibf, ikf]
+                gl = imaglog_guided(t, bvecs[ibf] ⋅ rg[n])
+                Ω_k[ikf] += wb[ibf] * (1 - abs2(t) + gl^2)
+            end
+        end
         Ω = zero(T)
-        @inbounds for ikf in 1:nkf, ibf in 1:nbv, n in 1:nw
-            t = ws.tdiag[n, ibf, ikf]
-            gl = imaglog_guided(t, bvecs[ibf] ⋅ rg[n])
-            Ω += wb[ibf] * (1 - abs2(t) + gl^2)
+        for ikf in 1:nkf
+            Ω += Ω_k[ikf]
         end
         Ω = Ω / nkf - sum(r -> sum(abs2, r), ws.r)
     end
 
     if G_ibz !== nothing
-        # Sweep 2: accumulate the seeds 𝒦 on the IBZ links
-        fill!(ws.K, 0)
-        Tn = zeros(Complex{T}, nw)
-        for ikf in 1:nkf
-            iki = fbz2ibz[ikf][1]
-            L = Lmat[ikf]
+        # Sweep 2: the seeds 𝒦 on the IBZ links, then the assembly
+        _assemble_ibz_gradient!(G_ibz, sc, ws) do Tn, ikf, ibf
             trev = trev_f[ikf]
-            for ibf in 1:nbv
-                ibi = ibi_of[ibf, ikf]
-                c = 4 * wb[ibf] / nkf
-                # 𝒦_f[phase · diag(T)]: both factors conjugated for
-                # time-reversal star members, neither otherwise
-                ph = _kconj(phase[ibf, ikf], trev)
-                @inbounds for n in 1:nw
-                    t = ws.tdiag[n, ibf, ikf]
-                    q = imaglog_guided(t, bvecs[ibf] ⋅ rg[n]) +
-                        bvecs[ibf] ⋅ penalty(ws.r[n], n)
-                    s = -im * q / t - conj(t)
-                    trev && (s = conj(s))
-                    Tn[n] = c * ph * s
-                end
-                _add_seed!(view(ws.K, :, :, ibi, iki), Rmat[ibf, ikf], L, Tn)
+            c = 4 * wb[ibf] / nkf
+            # 𝒦_f[phase · diag(T)]: both factors conjugated for
+            # time-reversal star members, neither otherwise
+            ph = _kconj(phase[ibf, ikf], trev)
+            @inbounds for n in 1:nw
+                t = ws.tdiag[n, ibf, ikf]
+                q = imaglog_guided(t, bvecs[ibf] ⋅ rg[n]) +
+                    bvecs[ibf] ⋅ penalty(ws.r[n], n)
+                s = -im * q / t - conj(t)
+                trev && (s = conj(s))
+                Tn[n] = c * ph * s
             end
-        end
-        # assembly: dΩ/dU*(ki) = Σ_bi MU_i 𝒦
-        fill!(G_ibz, 0)
-        for iki in 1:nki, ibi in 1:nbv
-            mul!(
-                view(G_ibz, :, :, iki), view(ws.MU, :, :, ibi, iki),
-                view(ws.K, :, :, ibi, iki), true, true,
-            )
+            return Tn
         end
     end
 
@@ -516,73 +554,66 @@ function _fg_factorized_quartic!(
         M_ibz::AbstractArray{<:Complex, 4}, sc::SymmetryConstraint{T},
         ws::IBZFactorizedWorkspace{T},
     ) where {T}
-    nw, nki, nkf, nbv = n_wannier(sc), n_kpoints(sc), n_kpoints_fbz(sc), n_bvectors(sc)
-    (; fbz2ibz) = sc.kpoint_stars
-    (; ibi_of, phase, kpb_fbz) = sc.neighbor_stars
+    nw, nkf, nbv = n_wannier(sc), n_kpoints_fbz(sc), n_bvectors(sc)
+    (; phase, kpb_fbz) = sc.neighbor_stars
     trev_f = sc.kpoint_stars.trev
-    (; Lmat) = sc.kpoint_star_reps
-    (; Rmat) = sc.neighbor_star_reps
     bvecs, wb = sc.neighbor_stars.kstencil.bvectors, sc.neighbor_stars.kstencil.bweights
     _check_positive_bweights(wb)
     _factorized_diagonals!(G_ibz !== nothing, M_ibz, sc, ws)
     c = _quartic_centers(obj.centering, obj.references, ws.r)
     length(c) == nw || throw(DimensionMismatch("$(length(c)) centers for $nw Wannier functions"))
 
+    full_chunks = _kpoint_chunks(nkf)
     ρ = zeros(T, nkf)
-    @inbounds for ikf in 1:nkf, ibf in 1:nbv
-        b = bvecs[ibf]
-        for n in 1:nw
-            ρ[ikf] += 2 * wb[ibf] * (1 - real(cis(b ⋅ c[n]) * ws.tdiag[n, ibf, ikf]))
+    _foreach_chunk(full_chunks) do _, kfs
+        @inbounds for ikf in kfs, ibf in 1:nbv
+            b = bvecs[ibf]
+            for n in 1:nw
+                ρ[ikf] += 2 * wb[ibf] * (1 - real(cis(b ⋅ c[n]) * ws.tdiag[n, ibf, ikf]))
+            end
         end
     end
     Q4 = F === nothing ? nothing : sum(abs2, ρ) / nkf
     G_ibz === nothing && return Q4, ρ, c
 
+    # B from one partial per kpoint, summed in kpoint order
     chain = obj.centering == :actual
     B = zeros(Vec3{T}, nw)
     if chain
-        @inbounds for ikf in 1:nkf, ibf in 1:nbv
-            b = bvecs[ibf]
-            for n in 1:nw
-                z = cis(b ⋅ c[n]) * ws.tdiag[n, ibf, ikf]
-                B[n] += (4 / nkf) * wb[ibf] * ρ[ikf] * imag(z) * b
+        B_k = zeros(Vec3{T}, nw, nkf)
+        _foreach_chunk(full_chunks) do _, kfs
+            @inbounds for ikf in kfs, ibf in 1:nbv
+                b = bvecs[ibf]
+                for n in 1:nw
+                    z = cis(b ⋅ c[n]) * ws.tdiag[n, ibf, ikf]
+                    B_k[n, ikf] += (4 / nkf) * wb[ibf] * ρ[ikf] * imag(z) * b
+                end
             end
+        end
+        for ikf in 1:nkf, n in 1:nw
+            B[n] += B_k[n, ikf]
         end
     end
 
-    fill!(ws.K, 0)
-    Tn = zeros(Complex{T}, nw)
-    for ikf in 1:nkf
-        iki = fbz2ibz[ikf][1]
-        L = Lmat[ikf]
+    _assemble_ibz_gradient!(G_ibz, sc, ws) do Tn, ikf, ibf
         trev = trev_f[ikf]
-        for ibf in 1:nbv
-            ibi = ibi_of[ibf, ikf]
-            b = bvecs[ibf]
-            ikpb = kpb_fbz[ibf, ikf]
-            ph = _kconj(phase[ibf, ikf], trev)
-            @inbounds for n in 1:nw
-                t = ws.tdiag[n, ibf, ikf]
-                Ks = -(wb[ibf] / nkf) * (ρ[ikf] + ρ[ikpb]) * cis(-(b ⋅ c[n]))
-                if chain
-                    isfinite(1 / abs(t)) || throw(_vanishing_overlap_error(abs(t), n, ikf, ibf))
-                    Ks -= im * wb[ibf] * (b ⋅ B[n]) / (2 * nkf * conj(t))
-                end
-                # real gradient 2 × Wirtinger, both kpoints of the link folded by
-                # the Hermiticity pairing of K^sym: 4 conj(K) per link
-                s = 4 * conj(Ks)
-                trev && (s = conj(s))
-                Tn[n] = ph * s
+        b = bvecs[ibf]
+        ikpb = kpb_fbz[ibf, ikf]
+        ph = _kconj(phase[ibf, ikf], trev)
+        @inbounds for n in 1:nw
+            t = ws.tdiag[n, ibf, ikf]
+            Ks = -(wb[ibf] / nkf) * (ρ[ikf] + ρ[ikpb]) * cis(-(b ⋅ c[n]))
+            if chain
+                isfinite(1 / abs(t)) || throw(_vanishing_overlap_error(abs(t), n, ikf, ibf))
+                Ks -= im * wb[ibf] * (b ⋅ B[n]) / (2 * nkf * conj(t))
             end
-            _add_seed!(view(ws.K, :, :, ibi, iki), Rmat[ibf, ikf], L, Tn)
+            # real gradient 2 × Wirtinger, both kpoints of the link folded by
+            # the Hermiticity pairing of K^sym: 4 conj(K) per link
+            s = 4 * conj(Ks)
+            trev && (s = conj(s))
+            Tn[n] = ph * s
         end
-    end
-    fill!(G_ibz, 0)
-    for iki in 1:nki, ibi in 1:nbv
-        mul!(
-            view(G_ibz, :, :, iki), view(ws.MU, :, :, ibi, iki),
-            view(ws.K, :, :, ibi, iki), true, true,
-        )
+        return Tn
     end
     return Q4, ρ, c
 end
@@ -617,33 +648,16 @@ seeds), so every link contributes `4 conj(K)`.
 function _factorized_diagonal_grad!(
         G_ibz, K::AbstractMatrix, sc::SymmetryConstraint{T}, ws::IBZFactorizedWorkspace{T},
     ) where {T}
-    nw, nki, nkf, nbv = n_wannier(sc), n_kpoints(sc), n_kpoints_fbz(sc), n_bvectors(sc)
-    (; fbz2ibz) = sc.kpoint_stars
-    (; ibi_of, phase) = sc.neighbor_stars
+    (; phase) = sc.neighbor_stars
     trev_f = sc.kpoint_stars.trev
-    (; Lmat) = sc.kpoint_star_reps
-    (; Rmat) = sc.neighbor_star_reps
-    fill!(ws.K, 0)
-    Tn = zeros(Complex{T}, nw)
-    for ikf in 1:nkf
-        iki = fbz2ibz[ikf][1]
+    return _assemble_ibz_gradient!(G_ibz, sc, ws) do Tn, ikf, ibf
         trev = trev_f[ikf]
-        for ibf in 1:nbv
-            ph = _kconj(phase[ibf, ikf], trev)
-            for n in 1:nw
-                Tn[n] = ph * _kconj(4 * conj(K[n, ibf]), trev)
-            end
-            _add_seed!(view(ws.K, :, :, ibi_of[ibf, ikf], iki), Rmat[ibf, ikf], Lmat[ikf], Tn)
+        ph = _kconj(phase[ibf, ikf], trev)
+        for n in eachindex(Tn)
+            Tn[n] = ph * _kconj(4 * conj(K[n, ibf]), trev)
         end
+        return Tn
     end
-    fill!(G_ibz, 0)
-    for iki in 1:nki, ibi in 1:nbv
-        mul!(
-            view(G_ibz, :, :, iki), view(ws.MU, :, :, ibi, iki),
-            view(ws.K, :, :, ibi, iki), true, true,
-        )
-    end
-    return G_ibz
 end
 
 """

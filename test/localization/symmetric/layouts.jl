@@ -71,15 +71,17 @@
     @test isfinite(Ω)
 
     # with the per-block scratch, the Schur maps reproduce the allocating
-    # calls and allocate nothing
+    # calls and allocate nothing (on one thread; several start tasks)
     blocks = Wannier._schur_block_workspaces(sb)
     U_ws, g_ws = similar(Ud), zero(g)
     assemble_allocated(U, x) = @allocated Wannier.assemble_gauge!(U, sb, x, blocks)
     pullback_allocated(g, x, G) = @allocated Wannier.pullback_gradient!(g, sb, x, G, blocks)
     assemble_allocated(U_ws, x0)
     pullback_allocated(g_ws, x0, ws2.G_ibz)
-    @test assemble_allocated(U_ws, x0) == 0
-    @test pullback_allocated(g_ws, x0, ws2.G_ibz) == 0
+    if Threads.nthreads() == 1
+        @test assemble_allocated(U_ws, x0) == 0
+        @test pullback_allocated(g_ws, x0, ws2.G_ibz) == 0
+    end
     @test U_ws == Wannier.assemble_gauge!(similar(Ud), sb, x0)
     @test g_ws == Wannier.pullback_gradient!(zero(g), sb, x0, ws2.G_ibz)
 
