@@ -339,7 +339,9 @@ The kpoint loops of the spread kernels, the layouts and their manifolds run
 on Julia's threads (`julia -t N`) through one helper, `_foreach_chunk` in
 `src/utils/threading.jl`. It splits the kpoints into one contiguous chunk per
 thread, sets BLAS to one thread meanwhile, and with `-t 1` runs serially and
-leaves BLAS threaded as before. A loop goes through it under one rule: no
+leaves BLAS threaded as before. A solver sets BLAS to one thread once around
+the whole optimization (`_with_single_threaded_blas`), so that the loops
+inside do not switch it back and forth. A loop goes through it under one rule: no
 result may depend on the thread count. A kernel either writes only the
 entries of its own kpoints, or stores one partial per kpoint (as `center!`
 and `_omega!` do) and sums the partials in kpoint order on the calling task;

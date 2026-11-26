@@ -45,10 +45,11 @@ Call `f(ic, chunks[ic])` for every chunk, on the threads of the default pool.
 - With one thread, or at most one chunk, the chunks run in order on the
   calling task and BLAS is left alone, so `julia -t 1` behaves as without
   threading.
-- Otherwise BLAS is set to one thread for the duration and restored after,
-  and chunk `ic` runs on thread `ic` (`@threads :static`); inside another
-  threaded loop, where `:static` is not allowed, each chunk is spawned
-  instead. Scratch is therefore indexed by chunk, never by `threadid()`.
+- Otherwise BLAS runs on one thread for the duration
+  (`_with_single_threaded_blas`), and chunk `ic` runs on thread `ic`
+  (`@threads :static`); inside another threaded loop, where `:static` is not
+  allowed, each chunk is spawned instead. Scratch is therefore indexed by
+  chunk, never by `threadid()`.
 - An exception thrown in a chunk reaches the caller as itself, not wrapped in
   a `TaskFailedException`; when several chunks fail, which one is reported is
   not specified.
@@ -63,24 +64,47 @@ function _foreach_chunk(f, chunks::AbstractVector{<:AbstractUnitRange})
         end
         return nothing
     end
+    _with_single_threaded_blas() do
+        try
+            if _in_threaded_loop()
+                @sync for ic in eachindex(chunks)
+                    Threads.@spawn f(ic, chunks[ic])
+                end
+            else
+                Threads.@threads :static for ic in eachindex(chunks)
+                    f(ic, chunks[ic])
+                end
+            end
+        catch err
+            throw(_task_exception(err))
+        end
+    end
+    return nothing
+end
+
+"""
+    _with_single_threaded_blas(f)
+
+Return `f()`, run with BLAS on one thread when the default pool has several
+threads, and the BLAS thread count restored after; with one Julia thread, or
+BLAS already on one, `f()` runs as is.
+
+`_foreach_chunk` calls it around every threaded loop. A solver calls it
+around the whole optimization, so that the loops inside find BLAS on one
+thread already: switching the count before and after every loop, and the
+BLAS threads it wakes in between, made a localization with 48 pinned
+threads up to 2.8× slower (plans/kpoint-threading.md, open item 4).
+"""
+function _with_single_threaded_blas(f)
+    Threads.nthreads(:default) == 1 && return f()
     blas_threads = BLAS.get_num_threads()
+    blas_threads == 1 && return f()
     BLAS.set_num_threads(1)
     try
-        if _in_threaded_loop()
-            @sync for ic in eachindex(chunks)
-                Threads.@spawn f(ic, chunks[ic])
-            end
-        else
-            Threads.@threads :static for ic in eachindex(chunks)
-                f(ic, chunks[ic])
-            end
-        end
-    catch err
-        throw(_task_exception(err))
+        return f()
     finally
         BLAS.set_num_threads(blas_threads)
     end
-    return nothing
 end
 
 # `@threads :static` throws when nested in another threaded loop; Julia keeps

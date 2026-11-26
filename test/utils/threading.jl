@@ -64,3 +64,22 @@ end
     @test all(flags)
     @test !Wannier._in_threaded_loop()
 end
+
+@testitem "_with_single_threaded_blas" begin
+    using LinearAlgebra
+    blas_threads = BLAS.get_num_threads()
+    several = Threads.nthreads(:default) > 1
+    @test Wannier._with_single_threaded_blas(BLAS.get_num_threads) == (several ? 1 : blas_threads)
+    @test BLAS.get_num_threads() == blas_threads
+
+    # nested loops find BLAS on one thread and leave it there
+    inside = Wannier._with_single_threaded_blas() do
+        Wannier._foreach_chunk((_, _) -> nothing, Wannier._even_chunks(10, 3))
+        BLAS.get_num_threads()
+    end
+    @test inside == (several ? 1 : blas_threads)
+    @test BLAS.get_num_threads() == blas_threads
+
+    @test_throws DomainError Wannier._with_single_threaded_blas(() -> throw(DomainError(0)))
+    @test BLAS.get_num_threads() == blas_threads
+end

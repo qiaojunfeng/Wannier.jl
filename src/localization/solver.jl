@@ -753,22 +753,19 @@ function _run_optim(fg!, x0, man, solver::OptimLBFGS; P = nothing, callback = no
     method = isnothing(P) ?
         Optim.LBFGS(; manifold = man, linesearch = solver.linesearch, m = solver.history_size) :
         Optim.LBFGS(; manifold = man, linesearch = solver.linesearch, m = solver.history_size, P, precondprep = (P, x) -> nothing)
-    return Optim.optimize(
-        Optim.only_fg!(fg!),
-        x0,
-        method,
-        Optim.Options(;
-            f_reltol = solver.f_tol,
-            g_tol = solver.g_tol,
-            iterations = solver.max_iter,
-            allow_f_increases = true,
-            store_trace = solver.store_trace,
-            # `show_every` is printed by `ProgressReport`, which reads the
-            # accepted iterate from the extended trace
-            extended_trace = solver.show_every > 0,
-            callback,
-        ),
+    options = Optim.Options(;
+        f_reltol = solver.f_tol,
+        g_tol = solver.g_tol,
+        iterations = solver.max_iter,
+        allow_f_increases = true,
+        store_trace = solver.store_trace,
+        # `show_every` is printed by `ProgressReport`, which reads the
+        # accepted iterate from the extended trace
+        extended_trace = solver.show_every > 0,
+        callback,
     )
+    # BLAS on one thread for the whole run, not toggled around every kpoint loop
+    return _with_single_threaded_blas(() -> Optim.optimize(Optim.only_fg!(fg!), x0, method, options))
 end
 
 function _optim_termination_reason(opt, vanishing)
