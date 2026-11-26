@@ -15,6 +15,7 @@ import WannierIO: n_bvectors, n_bands, n_wannier, n_Rvectors
 
 include("utils/constants.jl")
 include("utils/printing.jl")
+include("utils/threading.jl")
 include("utils/linalg.jl")
 include("utils/neighbors.jl")
 
