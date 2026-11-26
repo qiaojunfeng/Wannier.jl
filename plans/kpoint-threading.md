@@ -252,6 +252,24 @@ Each objective's `fg!` kernels, in the files that define them:
 threaded). Classify every kpoint loop on the `fg!` path of each file with the
 three kinds above before editing it.
 
+Done 2026-11-26:
+
+| Function | File | Kind | Done |
+|---|---|---|---|
+| `_diagonal_overlap_grad!` (Stengel–Spaldin, Fréchet, quartic) | `stengel_spaldin.jl` | scatter: both endpoints of every link | gather per kpoint: own links, and the links ending at it through `_link_sources` (the inverse of `kpb_k[ib, :]`) |
+| ρ, seeds `K[n, ib, ik]` of `quartic_fg!` | `quartic.jl` | independent | threaded; `DomainError` from a chunk |
+| `B` of `quartic_fg!` | `quartic.jl` | reduction | per-kpoint partials |
+| `_zone_average_overlaps` | `stengel_spaldin.jl` | reduction | serial: `n_wann · n_bvecs` adds per kpoint |
+| `overlap_updn`, `overlap_updn_grad` | `spin_overlap.jl` | independent + reduction | per-kpoint partials (only the diagonal in the gradient) |
+| `CoupledSpins`, `ProductLayout` | `objective.jl`, `layouts.jl` | — | nothing of their own: channels and the kernels above |
+
+`_diagonal_overlap_grad!` now takes the seed per b-vector (`K[n, ib]`) or per
+link (`K[n, ib, ik]`), so the quartic energy shares it instead of its own copy
+of the scatter. The thread-count independence test covers every objective
+(`Quartic`, `StengelSpaldin`, `Frechet`, `CoupledSpins` on Fe). One test
+assertion depended on round-off: Ω_F ≥ Ω_SS holds with equality under
+inversion (Si2), and failed by one ulp; it now allows 1e-12.
+
 ### Phase 3: symmetric models
 
 `src/localization/symmetric/evaluations.jl`:
@@ -479,7 +497,7 @@ three kinds above before editing it.
       fallback), used by `XYManifold` too; tested
 - [x] Thread-count independence test (subprocess) passes bitwise
 - [x] Phase 1 benchmark on theoswsgpu recorded in this file
-- [ ] Phase 2 objectives threaded
+- [x] Phase 2 objectives threaded
 - [ ] Phase 3 symmetric kernels threaded, IBZ scatter regrouped
 - [x] Open items 1–3 measured and decided (2026-11-26)
 - [x] Open item 4 measured and decided; BLAS set once per solve
