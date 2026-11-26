@@ -2,8 +2,8 @@
 
 ## Status and motivation
 
-Phase 1 done 2026-11-26 (branch `kpoint-threading`, benchmark below);
-phases 2–4 open. Decided 2026-11-11 over MPI and GPU, from a benchmark of the
+Phases 1–4 done 2026-11-26 (branch `kpoint-threading`, benchmarks below).
+Decided 2026-11-11 over MPI and GPU, from a benchmark of the
 full-mesh Marzari-Vanderbilt evaluation (`compute_MU_Mt!`, `center!`,
 `_omega!`, `_omega_grad!`) on synthetic overlaps, 6 b-vectors, on a
 2 × 24-core Xeon Gold 6248R with an RTX 3090. Seconds per evaluation:
@@ -540,5 +540,5 @@ at `-t 1`.
 - [x] Phase 3 symmetric kernels threaded, IBZ scatter regrouped
 - [x] Open items 1–3 measured and decided (2026-11-26)
 - [x] Open item 4 measured and decided; BLAS set once per solve
-- [ ] Docs "Performance" page (`docs/src/performance.md`); `docs/make.jl` builds
+- [x] Docs "Performance" page (`docs/src/performance.md`); `docs/make.jl` builds
 - [x] The test file of the helper mirrors its source path (`test/utils/threading.jl`)
