@@ -221,7 +221,10 @@ three kinds above before editing it.
   - the `wannier` CLI: the same through environment variables,
     `JULIA_NUM_THREADS=N JULIA_EXCLUSIVE=1 wannier localize …`;
   - BLAS: `using MKL` is optional, 11–14% faster than OpenBLAS on the Intel
-    node of open item 2.
+    node of open item 2; do not set `OMP_PROC_BIND` / `OMP_PLACES` with
+    MKL and Julia threads, which made it 5–100× slower (open item 3);
+  - small meshes: threads help even with fewer kpoints than threads (open
+    item 3), so `-t N` is the right choice there too.
 - `test/runtests.jl --jobs=N` keeps its workers at `-t 1` and divides the BLAS
   threads among them as today, since many small tests gain nothing from
   threads.
@@ -318,10 +321,39 @@ three kinds above before editing it.
      phase 4 tells users how to pin.
    - Since Julia 1.12, `-t 48` also starts one interactive thread, which
      `JULIA_EXCLUSIVE=1` leaves unpinned; it idles during the kernels.
-3. **Small meshes.** With `n_kpts` well below the thread count (e.g. 4 × 4 × 4
-   on 128 cores), threaded BLAS on large bands may beat kpoint threads.
-   Decide from a measurement whether `_foreach_chunk` should fall back to the
-   serial path below some `n_kpts / nthreads()` ratio.
+3. **Small meshes. Decided 2026-11-26:** kpoint threads always, no serial
+   fallback in `_foreach_chunk`. Measured on theoswsgpu
+   (`~/wjl_gpu_bench/numa/small_bench.jl`, `small.log`), 48 pinned threads,
+   OpenBLAS, seconds per `fg!`; "today" is the serial kpoint loop with BLAS
+   48, kpoint threads use BLAS 1, hybrid runs 8 kpoint chunks with BLAS 6
+   each (it differs only at 8 kpoints):
+
+   | bands / WFs | n_kpts | today | kpoint threads | hybrid |
+   |---|---|---|---|---|
+   | 60 / 40 | 8 | 0.0038 | 0.0013 | 0.0237 |
+   | 60 / 40 | 64 | 0.0228 | 0.0056 | — |
+   | 200 / 100 | 8 | 0.0188 | 0.0062 | 0.0128 |
+   | 200 / 100 | 64 | 0.150 | 0.0165 | — |
+   | 400 / 200 | 8 | 0.068 | 0.037 | 0.032 |
+   | 400 / 200 | 27 | 0.208 | 0.057 | — |
+   | 800 / 400 | 8 | 0.320 | 0.246 | 0.164 |
+   | 800 / 400 | 27 | 0.989 | 0.404 | — |
+   | 800 / 400 | 216 | 8.05 | 3.69 | — |
+
+   - Kpoint threads beat today's path in all 16 cases (bands 60–800, meshes
+     2³–6³); even at 8 kpoints, with 40 of 48 cores idle, by 1.3–3×,
+     because BLAS on 48 threads scales poorly on these matrix sizes.
+   - Hybrid wins only at 8 kpoints with large bands (1.1× at 400 / 200,
+     1.5× at 800 / 400) and loses up to 18× on small bands. Not in this
+     plan: a later improvement could give each chunk `nthreads() ÷ n_chunks`
+     BLAS threads when `n_kpts ≤ nthreads() ÷ 4` and the bands are large,
+     after tuning that threshold on more than one machine and checking that
+     concurrent multithreaded OpenBLAS calls return correct results (not
+     checked here).
+   - An MKL run with `OMP_PLACES=cores OMP_PROC_BIND=close` was 5–100×
+     slower in every mode and is discarded: most likely the first OpenMP
+     call of each Julia thread bound it to the same core. The docs page
+     warns against it.
 4. **Share outside the kernels.** Profile one `localize` iteration end to end
    (L-BFGS vector updates, line search, gauge assembly) after phase 1, to know
    the ceiling the kernels leave.
@@ -346,7 +378,7 @@ three kinds above before editing it.
 - [ ] Phase 1 benchmark on theoswsgpu recorded in this file
 - [ ] Phase 2 objectives threaded
 - [ ] Phase 3 symmetric kernels threaded, IBZ scatter regrouped
-- [x] Open items 1 and 2 measured and decided (2026-11-26)
-- [ ] Open items 3–4 measured and decided
+- [x] Open items 1–3 measured and decided (2026-11-26)
+- [ ] Open item 4 measured and decided
 - [ ] Docs "Performance" page (`docs/src/performance.md`); `docs/make.jl` builds
 - [ ] The test file of the helper mirrors its source path (`test/utils/threading.jl`)
