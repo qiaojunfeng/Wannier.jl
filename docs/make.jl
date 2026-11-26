@@ -166,6 +166,7 @@ makedocs(;
     pages = [
         "Home" => "index.md",
         "Getting Started" => "start.md",
+        "Performance" => "performance.md",
         "Architecture" => "architecture.md",
         "Examples" => examples_pages,
         "Theory" => [
