@@ -285,6 +285,45 @@ inversion (Si2), and failed by one ulp; it now allows 1e-12.
 - `SchurWorkspace` assembly and pullback in `symmetric/layouts.jl`, and
   `symmetric/transfer.jl`, `symmetric/spin.jl`: classify, then thread.
 
+Done 2026-11-26:
+
+| Function | File | Kind | Done |
+|---|---|---|---|
+| `reconstruct_gauges!` | `symmetry/constraint.jl` | independent per full-mesh kpoint | threaded |
+| `pullback_gauges!` | `symmetry/constraint.jl` | scatter onto the IBZ | gather per IBZ kpoint over `members[iki]` (ascending, the order of the serial loop) |
+| `project_covariant!` (band mask, `_group_average_entries!`) | `symmetry/constraint.jl` | independent per IBZ kpoint | threaded, scratch per chunk |
+| `_factorized_diagonals!` loops A, B, C | `symmetric/evaluations.jl` | independent per IBZ kpoint | threaded; C after B (it reads canonical partners); its `tmp1`/`tmp2` move from the workspace into each chunk |
+| `_factorized_diagonals!` sweep 1 | `symmetric/evaluations.jl` | independent per full-mesh kpoint + reduction (centers) | threaded, per-kpoint partials |
+| value of `_fg_factorized_core!`; ρ, B of `_fg_factorized_quartic!` | `symmetric/evaluations.jl` | reduction / independent | per-kpoint partials |
+| sweep 2 + assembly (core, quartic, `_factorized_diagonal_grad!`) | `symmetric/evaluations.jl` | scatter onto IBZ links | one helper `_assemble_ibz_gradient!(seed!, …)`: per IBZ kpoint, its star members in ascending order, then `Σ_bi MU_i 𝒦`; the three copies now pass their seed |
+| `spread_ibz`, `_symmetric_part`, `transfer_gauges` | | not on the `fg!` path | serial |
+| Schur `assemble_gauge!` | `symmetric/layouts.jl` | blocks of one kpoint add into one `U(ki)` | chunks of IBZ kpoints; each finds its blocks by binary search (`_first_block`) |
+| Schur `pullback_gradient!`, `SchurManifold` | `symmetric/layouts.jl` | independent per block | chunks of blocks; the retraction is `_polar!` (Newton–Schulz) instead of the SVD |
+| symmetric `CoupledSpins` | `symmetric/spin.jl` | — | through the transfers and `overlap_updn*` |
+
+The regrouped scatters sum every target in the order of the serial loop, so
+they are bitwise those of today's code. The Schur maps allocated nothing with
+their per-block scratch, and a test checks it: `_even_chunks` now returns a
+lazy `_EvenChunks <: AbstractVector{UnitRange{Int}}`, so that `-t 1` still
+allocates nothing (with several threads, `@threads` allocates its tasks and
+the test checks only one thread). The thread-count independence test covers
+the Si2_hse `SymmetricModel` with both evaluations, the quartic and the
+Stengel–Spaldin objectives, and the transfers.
+
+Benchmark (theoswsgpu, `profile_wjl.jl`, log `profile_sym.log`): 30 L-BFGS
+iterations of the MV spread on the default `SchurLayout` with
+`IBZEvaluation`, today = `orb` at `-t 1` with BLAS 48:
+
+| dataset (bands / WFs, IBZ / full kpoints) | today | branch `-t 1` | branch `-t 48` |
+|---|---|---|---|
+| Ge4Ru4 (80 / 40, 11 IBZ kpoints) | 1.51 s | 1.35 s | 0.44 s (3.4×) |
+| Fe SOC SAWF (40 / 18, 59 IBZ kpoints) | 4.13 s | 3.75 s | 1.23 s (3.4×) |
+
+Same Ω to all digits printed. The IBZ meshes are small: pass 0, the heavy
+part, has only 11 or 59 IBZ kpoints to share among 48 threads, so `fg!`
+gains 3.8–3.9×. The Newton–Schulz retraction is 3–4× faster than the SVD
+at `-t 1`.
+
 ### Phase 4: documentation and defaults
 
 - A dedicated page `docs/src/performance.md` ("Performance", in the
@@ -498,7 +537,7 @@ inversion (Si2), and failed by one ulp; it now allows 1e-12.
 - [x] Thread-count independence test (subprocess) passes bitwise
 - [x] Phase 1 benchmark on theoswsgpu recorded in this file
 - [x] Phase 2 objectives threaded
-- [ ] Phase 3 symmetric kernels threaded, IBZ scatter regrouped
+- [x] Phase 3 symmetric kernels threaded, IBZ scatter regrouped
 - [x] Open items 1–3 measured and decided (2026-11-26)
 - [x] Open item 4 measured and decided; BLAS set once per solve
 - [ ] Docs "Performance" page (`docs/src/performance.md`); `docs/make.jl` builds
