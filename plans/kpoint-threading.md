@@ -2,7 +2,8 @@
 
 ## Status and motivation
 
-Not started. Decided 2026-11-11 over MPI and GPU, from a benchmark of the
+Phase 1 done 2026-11-26 (branch `kpoint-threading`, benchmark below);
+phases 2–4 open. Decided 2026-11-11 over MPI and GPU, from a benchmark of the
 full-mesh Marzari-Vanderbilt evaluation (`compute_MU_Mt!`, `center!`,
 `_omega!`, `_omega_grad!`) on synthetic overlaps, 6 b-vectors, on a
 2 × 24-core Xeon Gold 6248R with an RTX 3090. Seconds per evaluation:
@@ -61,8 +62,8 @@ All threaded loops go through one internal helper, so that BLAS control,
 chunking, determinism and exception handling live in one place:
 
 ```julia
-_kpoint_chunks(n_kpts) -> Vector{UnitRange{Int}}     # one range per thread
-_reduction_chunks(n_kpts) -> Vector{UnitRange{Int}}  # fixed count, see Determinism
+_even_chunks(n, n_chunks) -> Vector{UnitRange{Int}}  # contiguous, near-equal
+_kpoint_chunks(n_kpts) = _even_chunks(n_kpts, Threads.nthreads(:default))
 _foreach_chunk(f, chunks)   # calls f(ic, range) for each chunk
 ```
 
@@ -89,10 +90,15 @@ measurements of open item 2.
 - **Serial fallback.** With `Threads.nthreads(:default) == 1`,
   `_foreach_chunk` runs the chunks in order on the calling task and leaves
   BLAS untouched.
-- **BLAS.** With more threads, `_foreach_chunk` sets
-  `BLAS.set_num_threads(1)` for its duration and restores the previous value
-  in a `finally`. The BLAS setting is global, so two concurrent localizations
-  in one process share it; document that, nothing more.
+- **BLAS.** With more threads, `_foreach_chunk` runs its chunks inside
+  `_with_single_threaded_blas`, which sets `BLAS.set_num_threads(1)` and
+  restores the previous value in a `finally`, and does nothing when BLAS is
+  on one thread already. `_run_optim` wraps the whole `Optim.optimize` in it,
+  so the loops of a localization find BLAS on one thread and never switch it:
+  switching around every loop (about ten per `fg!`) made a localization with
+  48 pinned threads 1.7–2.8× slower (open item 4). The BLAS setting is global, so two
+  concurrent localizations in one process share it; document that, nothing
+  more.
 - **Exceptions.** `@threads` and `@sync` both wrap task failures in a
   `CompositeException` of `TaskFailedException`s; `_foreach_chunk` catches it
   and rethrows the first original exception, so callers and tests see the
@@ -109,12 +115,12 @@ the thread count, without depending on the execution split:
   calling task. The arrays cost `n_kpts × (3 n_wann + 2)` reals, a few MB.
 - **The smallest diagonal overlap** is a minimum, exact in any order: one
   partial per chunk, then the minimum of the partials.
-- **The `WLayout` gradient** (`n_wann × n_wann` per partial, too large per
-  kpoint) accumulates over a fixed partition, `_reduction_chunks(n_kpts)`:
-  `min(n_kpts, 128)` contiguous ranges, independent of the thread count, run
-  through `_foreach_chunk` and summed in chunk order. The 2-or-3-chunks
-  granularity loss applies only to this pullback, which costs much less than
-  `fg!`.
+- **The `WLayout` gradient** `Σ_k U(k)' G(k)` (`n_wann × n_wann`, too large
+  for a partial per kpoint) is split over fixed blocks of 8 of its columns
+  instead of over kpoints: each block is summed over the kpoints in order by
+  one task, with no partials, and the blocks do not depend on the thread
+  count. (Implemented so in place of the fixed 128-chunk partition of
+  partials planned first, which cost `128 n_wann²` complex numbers per call.)
 
 It is not bitwise equal to today's single running sum. Expect a one-time
 shift of order 1e-15 relative; reference values in tests that compare tighter
@@ -123,12 +129,17 @@ round-off.
 
 ### Scratch
 
-Per-chunk scratch (the `n_bands × n_wann` buffer of `_omega_grad!`) and the
-per-kpoint partial arrays are preallocated in the workspace, so the hot loop
-stays allocation-free. Workspace structs gain fields; their constructors size
-the scratch from `_kpoint_chunks(n_kpts)`, which depends on
-`Threads.nthreads()` and so is fixed for the process. Field docstrings follow
-the DocStringExtensions rule in `AGENTS.md`.
+As implemented, no workspace struct gained fields:
+
+- `_omega_grad!` needs no scratch: it accumulates `4 w_b (MU c)` straight
+  into `G(k)`, with the same rounding as the former buffer.
+- The per-kpoint partials of `center!` and `_omega!` are allocated per call,
+  `n_kpts × n_wann × 4` reals (6 MB at 1000 kpoints and 200 WFs), small
+  against the kernels; the low-level kernels behind `spread` and `center`
+  then keep one signature, without a workspace.
+- The manifolds (`UManifold`, `XYManifold`) hold one `_StiefelScratch` per
+  chunk, sized at construction from `_kpoint_chunks`, which depends on
+  `Threads.nthreads()` and so is fixed for the process.
 
 ## Loop inventory
 
@@ -175,10 +186,61 @@ Phase 1 therefore also:
   unique for full-rank `X`, so results differ from today's at round-off only,
   under the rule of the Determinism section.
 
+As implemented (2026-11-26): the manifold is `UManifold{T}` (on the
+`n_bands × n_wann × n_kpts` gauge, not only square ones), the helpers are
+`_polar!` and `_project_stiefel_tangent!` with a `_StiefelScratch` per chunk.
+Like the SVD of `lowdin_orthonormalize`, `_polar!` is not bitwise idempotent:
+on an orthonormal point it still takes one step, which moves it by 1e-16.
+That matters only where the objective jumps (an Im-log branch of the centers
+flipping), and there either choice is luck: making it idempotent stopped the
+`ConstrainedCenters` valence test at a jump (Ω 44.8 instead of 6.95, Optim's
+"objective unchanged"), where the non-idempotent step lets L-BFGS take an
+uphill step (`allow_f_increases`) and go on, as on `orb`; it also lets the
+principal-branch quartic minimization of `Si2_coarse` wander uphill from its
+stall at 137 to 195, where `orb` stopped at 137. Kept non-idempotent.
+
+Two tests depended on round-off and were made robust in the same change, both
+traced to the objective, not the threading: the progress-report test of
+`max_localize.jl` started from a gauge converged within round-off in two
+iterations, so Optim's "objective unchanged" stop could fire before the
+iteration cap (it now starts from a random gauge); and the quartic
+minimization test asserted "converged" at that stall (it now uses guiding
+centers and reaches the minimum, Q4 = 118.62 with |g| < 1e-3, on `orb` and
+here alike). `evaluate(model, ::Quartic, U)` ignores the objective's guiding
+centers, as `evaluate(model, ::MarzariVanderbilt, U)` does: it reports the
+principal branch, a pre-existing behavior this plan leaves alone.
+
 Acceptance for phase 1: the full test suite passes under `-t 1` and `-t 4`;
 on theoswsgpu with `-t 48`, one `fg!` of the 200 / 100 synthetic case is at
 least 5× faster than today's code with BLAS 48, and an end-to-end `localize`
 of the largest dataset is reported with its speedup.
+
+**Phase 1 benchmark (2026-11-26, theoswsgpu).** Met. Today = `orb` at
+`-t 1` with BLAS 48; branch = `kpoint-threading` at `-t 48` with BLAS 48
+(the default; the solver switches it to one thread). Isolated calls are the
+minimum of three; the solve is 30 L-BFGS iterations of the MV spread from
+the dataset's gauge (2 on the synthetic models, whose random overlaps stop
+on a vanishing overlap after 2), timed inside the solve. Scripts
+`bench_wjl.jl` (isolated calls) and `profile_wjl.jl` (in-solve split) in
+`~/wjl_gpu_bench/code/`; logs `phase1.log`, `profile.log`.
+
+| case (bands / WFs, n_kpts, layout) | `fg!` today → branch | retract today → branch | solve today → branch |
+|---|---|---|---|
+| synthetic 200 / 100, 1000, XY | 2.11 → 0.218 s (9.7×) | 14.2 → 0.39 s (36×) | — |
+| synthetic 100 / 100, 1000, U | 1.19 → 0.159 s (7.5×) | 5.55 → 0.13 s (42×) | 50.0 → 14.0 s (3.6×) |
+| Si2_3d 40 / 18, 729, XY | 0.116 → 0.027 s (4.2×) | 0.080 → 0.019 s (4.2×) | 26.6 → 6.2 s (4.3×) |
+| TiO2 26 / 26, 288, U | 0.046 → 0.014 s (3.4×) | 0.044 → 0.005 s (8.8×) | 14.5 → 2.6 s (5.5×) |
+
+Pinned (`JULIA_EXCLUSIVE=1`) and unpinned solves are within 2% on the two
+datasets; branch at `-t 1` is 1.5× faster than today (the Newton–Schulz
+retraction), and allocates 0.7 GB instead of 10.9 GB in the Si2_3d solve.
+In the solve, a retraction of the synthetic models costs 9–11× its isolated
+time: their line search steps far from the manifold, beyond the
+Newton–Schulz radius, and the SVD fallback runs (1.1 s per retraction of the
+100 / 100 case, 4.1 s of the 200 / 100 one). The datasets stay on the
+Newton–Schulz path (in-solve retraction = isolated). A cheaper fallback
+(the polar factor from the Hermitian eigendecomposition of `X'X`) would help
+only starts far from the manifold; not pursued.
 
 ### Phase 2: the other objectives
 
@@ -209,7 +271,10 @@ three kinds above before editing it.
 
 - A dedicated page `docs/src/performance.md` ("Performance", in the
   `docs/make.jl` navigation after "Getting Started"), since pinning is the
-  user's job and is worth 1.7–1.9× (open item 2). It covers:
+  user's job and is worth 1.7–1.9× on one large `fg!` (open item 2),
+  1.3× on the in-solve `fg!` of the 100 / 100 synthetic case, and nothing on
+  the Si2_3d and TiO2 solves once BLAS is set per solve (open item 4). It
+  covers:
   - threads: start Julia with `-t N`, at most the physical core count; BLAS
     is set to one thread inside the threaded loops automatically;
   - pinning, on Linux: `JULIA_EXCLUSIVE=1` (no package) where CPUs `0…N−1`
@@ -231,7 +296,7 @@ three kinds above before editing it.
 
 ## Tests
 
-- `test/utils/threading.jl`: `_kpoint_chunks` and `_reduction_chunks` cover
+- `test/utils/threading.jl`: `_even_chunks` and `_kpoint_chunks` cover
   `1:n_kpts` exactly once and in order, including `n_kpts` below the chunk
   count; `_foreach_chunk` restores the BLAS thread count after a normal
   return and after an exception; an exception thrown in one chunk reaches the
@@ -358,6 +423,44 @@ three kinds above before editing it.
    (L-BFGS vector updates, line search, gauge assembly) after phase 1, to know
    the ceiling the kernels leave.
 
+   *Decided 2026-11-26: Optim's share stays; BLAS is set once per solve.*
+   Measured inside the solve (a timed `fg!` closure, including the
+   vanishing-overlap check, and a timed manifold around `_run_optim`), 30
+   iterations, `-t 48`. Per iteration L-BFGS makes about 3 `fg!` calls, 4
+   retractions and 6 projections:
+
+   | | s / iteration | `fg!` | retract | project | rest (Optim) |
+   |---|---|---|---|---|---|
+   | Si2_3d, today | 0.887 | 41% | 45% | 8% | 6% |
+   | Si2_3d, BLAS toggled per loop | 0.331 | 44% | 22% | 15% | 19% |
+   | Si2_3d, BLAS once per solve | 0.205 | 32% | 25% | 14% | 29% |
+   | TiO2, today | 0.483 | 36% | 50% | 8% | 6% |
+   | TiO2, BLAS toggled per loop | 0.171 | 52% | 15% | 13% | 20% |
+   | TiO2, BLAS once per solve | 0.088 | 40% | 13% | 8% | 38% |
+
+   - The first phase 1 code toggled BLAS between 48 and 1 threads around
+     every threaded loop. In the solve, `fg!` then cost 1.7–2.7× its
+     isolated time, and pinned threads were slower than unpinned (Si2_3d
+     10.7 against 7.9 s, TiO2 7.3 against 3.2 s): Optim's vector operations
+     in between woke the 48 OpenBLAS threads, which competed with the
+     pinned Julia threads. Setting BLAS to one thread around the whole
+     `Optim.optimize` (`_with_single_threaded_blas` in `_run_optim`) brings
+     `fg!` back to its isolated time and pinned to unpinned, and costs the
+     rest nothing: Optim's part was 1.9 s with BLAS 48 and 1.9 s with BLAS 1
+     on Si2_3d, so its vector operations gained nothing from BLAS threads.
+   - The rest is Optim's own serial work, 1.7–1.9 s of Si2_3d and 0.8–1.0 s
+     of TiO2 at any thread count (memory-bound vector updates, the copies of its
+     manifold objective, line search bookkeeping), 0.03–0.06 s per
+     iteration. It caps any further speedup of the kernels at 3.4× for
+     Si2_3d and 2.6× for TiO2 at 48 threads. Reducing it needs an L-BFGS of
+     our own with threaded vector operations, outside this plan; not
+     pursued.
+   - The Laplacian preconditioner (opt-in, `precondition = :laplacian`) runs
+     its mesh DFT as GEMMs inside the solve, now on one BLAS thread. Their
+     inner dimension is one mesh size (≤ 12), so they are memory-bound and
+     BLAS threads gained little; not measured. Phase 2 can move them into
+     `_foreach_chunk` if a preconditioned benchmark shows them.
+
 ## Effort
 
 | Phase | Estimate |
@@ -370,15 +473,15 @@ three kinds above before editing it.
 
 ## Completion checklist
 
-- [ ] `src/utils/threading.jl` with `_kpoint_chunks` and `_foreach_chunk`, tested
-- [ ] Phase 1 loops threaded; suite passes under `-t 1` and `-t 4`
-- [ ] `ULayout` manifold and polar-retraction helper (Newton–Schulz, SVD
+- [x] `src/utils/threading.jl` with `_kpoint_chunks` and `_foreach_chunk`, tested
+- [x] Phase 1 loops threaded; suite passes under `-t 1` and `-t 4`
+- [x] `ULayout` manifold and polar-retraction helper (Newton–Schulz, SVD
       fallback), used by `XYManifold` too; tested
-- [ ] Thread-count independence test (subprocess) passes bitwise
-- [ ] Phase 1 benchmark on theoswsgpu recorded in this file
+- [x] Thread-count independence test (subprocess) passes bitwise
+- [x] Phase 1 benchmark on theoswsgpu recorded in this file
 - [ ] Phase 2 objectives threaded
 - [ ] Phase 3 symmetric kernels threaded, IBZ scatter regrouped
 - [x] Open items 1–3 measured and decided (2026-11-26)
-- [ ] Open item 4 measured and decided
+- [x] Open item 4 measured and decided; BLAS set once per solve
 - [ ] Docs "Performance" page (`docs/src/performance.md`); `docs/make.jl` builds
-- [ ] The test file of the helper mirrors its source path (`test/utils/threading.jl`)
+- [x] The test file of the helper mirrors its source path (`test/utils/threading.jl`)
