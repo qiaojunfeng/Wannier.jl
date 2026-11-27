@@ -1,7 +1,9 @@
 @testitem "interpolate does not depend on the thread count" begin
     using Serialization
     # the same interpolation in this process and in a child with another
-    # thread count; each thread interpolates its own block of kpoints
+    # thread count; each thread interpolates its own block of kpoints. Equal
+    # up to rounding, not bitwise: the batch width and the BLAS threads of the
+    # Fourier sum change with the thread count
     code = raw"""
     using Wannier, Wannier.Datasets
     function threading_results()
@@ -41,7 +43,7 @@
     for name in (:few, :many)
         @test keys(here[name]) == keys(there[name])
         for key in keys(here[name])
-            @test isequal(here[name][key], there[name][key])
+            @test isapprox(here[name][key], there[name][key]; rtol = 1.0e-12, atol = 1.0e-12)
         end
     end
 end
