@@ -85,6 +85,23 @@
     @test U_ws == Wannier.assemble_gauge!(similar(Ud), sb, x0)
     @test g_ws == Wannier.pullback_gradient!(zero(g), sb, x0, ws2.G_ibz)
 
+    # the manifold keeps its scratch per chunk too: retraction and tangent
+    # projection allocate nothing on one thread
+    M = Wannier.SchurManifold(sb)
+    x_off = x0 .+ 1.0e-3 .* randn(MersenneTwister(7), length(x0))
+    retract_allocated(x) = @allocated Wannier.Optim.retract!(M, x)
+    project_allocated(g, x) = @allocated Wannier.Optim.project_tangent!(M, g, x)
+    retract_allocated(copy(x_off))
+    project_allocated(copy(g), x0)
+    if Threads.nthreads() == 1
+        @test retract_allocated(copy(x_off)) == 0
+        @test project_allocated(copy(g), x0) == 0
+    end
+    x_ret = Wannier.Optim.retract!(M, copy(x_off))
+    @test Wannier.Optim.retract!(M, copy(x_ret)) ≈ x_ret atol = 1.0e-12
+    pg = Wannier.Optim.project_tangent!(M, copy(g), x0)
+    @test Wannier.Optim.project_tangent!(M, copy(pg), x0) ≈ pg atol = 1.0e-12
+
     # directional FD of the Schur objective (exact chain; tolerance set by
     # FD truncation at this dataset's Im-log conditioning)
     rng = MersenneTwister(1234)

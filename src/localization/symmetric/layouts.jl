@@ -226,8 +226,8 @@ manifold(sm::SymmetricModel, layout::SchurLayout) = SchurManifold(layout.basis)
 
 # iterate the flat REAL variable vector over the variable-bearing blocks:
 # yields (iki, blk, Xrange, Yrange)
-function _schur_ranges(sb::SchurBasis)
-    out = Tuple{Int, SchurBlock, UnitRange{Int}, UnitRange{Int}}[]
+function _schur_ranges(sb::SchurBasis{T}) where {T}
+    out = Tuple{Int, SchurBlock{T}, UnitRange{Int}, UnitRange{Int}}[]
     off = 0
     for (iki, blks) in enumerate(sb.blocks), blk in blks
         blk.akind == ANTIUNITARY_PAIRING_DERIVED && continue
@@ -457,51 +457,116 @@ function initial_variables(
 end
 
 """
+Scratch of one chunk of a [`SchurManifold`](@ref): a block matrix and its
+gradient, flat and sized for the largest block, with the Stiefel scratch, for
+the blocks stored as matrices of type `S` (real, or complex).
+
+# Fields
+$(FIELDS)
+"""
+struct _SchurManifoldScratch{S}
+    """the entries of a block matrix"""
+    values::Vector{S}
+
+    """the entries of its gradient"""
+    gradient::Vector{S}
+
+    """scratch of `_polar!` and `_project_stiefel_tangent!`"""
+    stiefel::_StiefelScratch{S}
+end
+
+function _SchurManifoldScratch{S}(rows::Integer, columns::Integer) where {S}
+    return _SchurManifoldScratch{S}(
+        zeros(S, rows * columns), zeros(S, rows * columns), _StiefelScratch{S}(rows, columns)
+    )
+end
+
+"""
 Product-of-Stiefel manifold over the per-(kpoint, irrep) Schur blocks.
 
 # Fields
 $(FIELDS)
 """
-struct SchurManifold <: Optim.Manifold
+struct SchurManifold{T} <: Optim.Manifold
     """per parameterized block, `(iki, blk, rX, rY)`: the IBZ kpoint index,
     the [`SchurBlock`](@ref), and the ranges of its `X` and `Y` variables in
     the flat REAL variable vector (from `_schur_ranges`, which skips
     pairing-derived blocks)"""
-    ranges::Vector{Tuple{Int, SchurBlock, UnitRange{Int}, UnitRange{Int}}}
+    ranges::Vector{Tuple{Int, SchurBlock{T}, UnitRange{Int}, UnitRange{Int}}}
+
+    """the split of `ranges` over threads, `_block_chunks(length(ranges))`"""
+    chunks::_EvenChunks
+
+    """per chunk, the scratch of the blocks stored as real matrices"""
+    real_scratch::Vector{_SchurManifoldScratch{T}}
+
+    """per chunk, the scratch of the blocks stored as complex matrices"""
+    complex_scratch::Vector{_SchurManifoldScratch{Complex{T}}}
 end
-SchurManifold(sb::SchurBasis) = SchurManifold(_schur_ranges(sb))
+
+function SchurManifold(sb::SchurBasis{T}) where {T}
+    ranges = _schur_ranges(sb)
+    chunks = _block_chunks(length(ranges))
+    # X is mo × mo, Y is (mb - mf) × (mo - mf)
+    rows = maximum(r -> max(r[2].mo, r[2].mb - r[2].mf), ranges; init = 0)
+    columns = maximum(r -> r[2].mo, ranges; init = 0)
+    return SchurManifold{T}(
+        ranges, chunks,
+        [_SchurManifoldScratch{T}(rows, columns) for _ in chunks],
+        [_SchurManifoldScratch{Complex{T}}(rows, columns) for _ in chunks],
+    )
+end
+
+_block_matrix(buffer, m1, m2) = reshape(view(buffer, 1:(m1 * m2)), m1, m2)
 
 # the polar factor of `_polar!` (Newton–Schulz, SVD far from the manifold),
 # which preserves the real and quaternionic structure of a block
-_schur_polar(X::AbstractMatrix) = _polar!(X, _StiefelScratch{eltype(X)}(size(X)...))
+function _retract_block!(x, blk, r, m1, m2, scratch::_SchurManifoldScratch)
+    X = _schur_getM!(_block_matrix(scratch.values, m1, m2), x, blk, r)
+    _polar!(X, scratch.stiefel)
+    _schur_setM!(x, blk, r, X)
+    return x
+end
+
+function _project_block!(g, x, blk, r, m1, m2, scratch::_SchurManifoldScratch)
+    X = _schur_getM!(_block_matrix(scratch.values, m1, m2), x, blk, r)
+    G = _schur_getM!(_block_matrix(scratch.gradient, m1, m2), g, blk, r)
+    _project_stiefel_tangent!(G, X, scratch.stiefel)
+    _schur_setM!(g, blk, r, G)
+    return g
+end
+
+# the scratch of chunk `ic` in the storage type of `blk`, chosen by a branch
+# rather than returned, which would box it
+function _retract_block!(x, blk, r, m1, m2, M::SchurManifold, ic)
+    return blk.akind == ANTIUNITARY_WIGNER_REAL ?
+        _retract_block!(x, blk, r, m1, m2, M.real_scratch[ic]) :
+        _retract_block!(x, blk, r, m1, m2, M.complex_scratch[ic])
+end
+
+function _project_block!(g, x, blk, r, m1, m2, M::SchurManifold, ic)
+    return blk.akind == ANTIUNITARY_WIGNER_REAL ?
+        _project_block!(g, x, blk, r, m1, m2, M.real_scratch[ic]) :
+        _project_block!(g, x, blk, r, m1, m2, M.complex_scratch[ic])
+end
 
 function Optim.retract!(M::SchurManifold, x)
-    _foreach_chunk(_block_chunks(length(M.ranges))) do _, ibs
+    _foreach_chunk(M.chunks) do ic, ibs
         for ib in ibs
             (_, blk, rX, rY) = M.ranges[ib]
-            _schur_setM!(x, blk, rX, _schur_polar(_schur_getX(x, blk, rX)))
-            if !isempty(rY)
-                _schur_setM!(x, blk, rY, _schur_polar(_schur_getY(x, blk, rY)))
-            end
+            _retract_block!(x, blk, rX, blk.mo, blk.mo, M, ic)
+            isempty(rY) || _retract_block!(x, blk, rY, blk.mb - blk.mf, blk.mo - blk.mf, M, ic)
         end
     end
     return x
 end
 
 function Optim.project_tangent!(M::SchurManifold, g, x)
-    _foreach_chunk(_block_chunks(length(M.ranges))) do _, ibs
+    _foreach_chunk(M.chunks) do ic, ibs
         for ib in ibs
             (_, blk, rX, rY) = M.ranges[ib]
-            X = _schur_getX(x, blk, rX)
-            GX = _schur_getX(g, blk, rX)
-            GX .-= X * ((X' * GX .+ GX' * X) ./ 2)
-            _schur_setM!(g, blk, rX, GX)
-            if !isempty(rY)
-                Y = _schur_getY(x, blk, rY)
-                GY = _schur_getY(g, blk, rY)
-                GY .-= Y * ((Y' * GY .+ GY' * Y) ./ 2)
-                _schur_setM!(g, blk, rY, GY)
-            end
+            _project_block!(g, x, blk, rX, blk.mo, blk.mo, M, ic)
+            isempty(rY) || _project_block!(g, x, blk, rY, blk.mb - blk.mf, blk.mo - blk.mf, M, ic)
         end
     end
     return g
