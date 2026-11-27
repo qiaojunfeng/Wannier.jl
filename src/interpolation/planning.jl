@@ -125,10 +125,14 @@ function _derivative_operator(intermediate::Symbol)
     return nothing
 end
 
+# `n_kpts` is the number of kpoints one workspace interpolates; the memory
+# budget of a batch is shared among the `n_workspaces` workspaces that
+# interpolate concurrently, one per thread.
 function _plan_interpolation(
         tb::TightBindingModel,
         observables::Tuple,
-        n_kpts::Integer,
+        n_kpts::Integer;
+        n_workspaces::Integer = 1,
     )
     recipes = _normalize_observables(observables)
 
@@ -174,6 +178,7 @@ function _plan_interpolation(
         n_kpts;
         operator_names = primitive_operators,
         derivative_operator_names = derivative_operators,
+        memory = _DEFAULT_INTERPOLATION_MEMORY ÷ n_workspaces,
     )
     half_lattices = Dict{Symbol, Union{Nothing, _HalfLattice}}(
         name => _hermitian_half_lattice(getproperty(tb.operators, name), tb.Rspace)
@@ -360,7 +365,8 @@ end
 Interpolate one observable recipe or a tuple of recipes at fractional-coordinate
 `kpoints`. The result is always a named tuple, with the k-point index on the
 final axis of every result array. A combined request shares Fourier phases,
-Hamiltonian derivatives, and eigendecompositions.
+Hamiltonian derivatives, and eigendecompositions. The kpoints are split over
+Julia's threads, one contiguous block per thread.
 """
 function interpolate(
         tb::TightBindingModel,
@@ -377,18 +383,24 @@ function interpolate(
     )
     n_kpts = length(kpoints)
     n_kpts > 0 || throw(ArgumentError("kpoints cannot be empty"))
-    plan = _plan_interpolation(tb, observables, n_kpts)
+    chunks = _kpoint_chunks(n_kpts)
+    plan = _plan_interpolation(
+        tb, observables, length(first(chunks)); n_workspaces = length(chunks)
+    )
     result = _allocate_interpolation_result(tb, plan.observables, n_kpts)
-    workspace = _allocate_interpolation_workspace(plan)
-
-    for first_index in 1:plan.batch_size:n_kpts
-        indices = first_index:min(first_index + plan.batch_size - 1, n_kpts)
-        interpolate!(
-            _result_batch_view(result, indices),
-            plan,
-            view(kpoints, indices),
-            workspace,
-        )
+    # every kpoint is interpolated on its own, so the chunks share nothing but
+    # the result, each writing its own kpoints
+    _foreach_chunk(chunks) do _, chunk
+        workspace = _allocate_interpolation_workspace(plan)
+        for first_index in first(chunk):plan.batch_size:last(chunk)
+            indices = first_index:min(first_index + plan.batch_size - 1, last(chunk))
+            interpolate!(
+                _result_batch_view(result, indices),
+                plan,
+                view(kpoints, indices),
+                workspace,
+            )
+        end
     end
     return result
 end

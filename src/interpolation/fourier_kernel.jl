@@ -6,6 +6,7 @@ function _interpolation_batch_size(
         n_kpts::Integer;
         operator_names::Tuple = (:hamiltonian,),
         derivative_operator_names::Tuple = (),
+        memory::Integer = _DEFAULT_INTERPOLATION_MEMORY,
     )
     n_kpts > 0 || return 0
     T = eltype(tb.operators.hamiltonian.coefficients)
@@ -26,7 +27,7 @@ function _interpolation_batch_size(
         number_complex_values += prod(size(operator.coefficients)[1:(end - 1)])
     end
     bytes_per_kpoint = sizeof(T) * number_complex_values
-    memory_limited = max(1, _DEFAULT_INTERPOLATION_MEMORY ÷ max(1, bytes_per_kpoint))
+    memory_limited = max(1, memory ÷ max(1, bytes_per_kpoint))
     return min(n_kpts, memory_limited, _MAXIMUM_INTERPOLATION_BATCH)
 end
 
