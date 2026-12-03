@@ -32,12 +32,16 @@ pinning the threads and interleaving the memory (see
 JULIA_EXCLUSIVE=1 numactl --interleave=all julia -t 128
 ```
 
-Under SLURM, with `--cpus-per-task` set to the number of cores:
+Under SLURM, in a job with the whole node (`--exclusive`), one task per node
+and `--cpus-per-task` set to its number of cores:
 
 ```bash
 export JULIA_NUM_THREADS=$SLURM_CPUS_PER_TASK
-srun --cpu-bind=cores numactl --interleave=all julia script.jl
+JULIA_EXCLUSIVE=1 numactl --interleave=all julia script.jl
 ```
+
+With several Julia processes on one node, pin with ThreadPinning.jl instead
+(see [Pinning threads](@ref performance-pinning)).
 
 ## What runs in parallel
 
@@ -131,8 +135,10 @@ the localization of the Si2_3d and TiO2 datasets. Wannier.jl does not pin
 threads itself; on Linux:
 
 - `JULIA_EXCLUSIVE=1` pins thread `i` to logical CPU `i - 1`, with no package.
-  This is right when CPUs `0…N-1` are distinct physical cores, as `lscpu -e`
-  shows on most Linux machines (the hyperthreads come last).
+  This is right when the process has the machine to itself and CPUs `0…N-1`
+  are distinct physical cores, as `lscpu -e` shows on most Linux machines (the
+  hyperthreads come last). It ignores the CPUs a scheduler assigned: two
+  processes on one node both pin to CPUs `0…N-1`.
 - [ThreadPinning.jl](https://github.com/carstenbauer/ThreadPinning.jl), from
   your own environment, pins to physical cores whatever their numbering:
 
@@ -141,11 +147,16 @@ threads itself; on Linux:
   pinthreads(:cores)
   ```
 
-- Under SLURM, let the scheduler bind the job instead
-  (`srun --cpu-bind=cores`).
+- Under SLURM, `srun --cpu-bind=cores` binds the process, not its threads:
+  every Julia thread may still run on any core of the task, so the threads
+  are not pinned. With the whole node to one Julia process, use
+  `JULIA_EXCLUSIVE=1`; with several processes per node, ThreadPinning.jl's
+  `pinthreads(:affinitymask)` pins each process's threads to the cores SLURM
+  gave it.
 
-Do not pin when several Julia processes share the machine: each would pin to
-the same first cores. macOS does not allow pinning threads.
+Do not use `JULIA_EXCLUSIVE=1` when several Julia processes share the
+machine: each would pin to the same first cores. macOS does not allow pinning
+threads.
 
 ## [Memory on several NUMA domains](@id performance-numa)
 
