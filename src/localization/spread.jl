@@ -599,18 +599,14 @@ function compute_MU_Mt!(
     kpb_k = kneighbors.kpb_k
     n_bvecs = size(kpb_k, 1)
 
-    # each kpoint writes only its own links
-    _foreach_chunk(_kpoint_chunks(size(U, 3))) do _, ks
-        @inbounds for ik in ks
-            Uk = view(U, :, :, ik)
-            for ib in 1:n_bvecs
-                ikpb = kpb_k[ib, ik]
-                Ukpb = view(U, :, :, ikpb)
-                MUkb = view(MU, :, :, ib, ik)
-                Mtkb = view(Mt, :, :, ib, ik)
-                mul!(MUkb, view(M, :, :, ib, ik), Ukpb)
-                mul!(Mtkb, Uk', MUkb)
-            end
+    # each link writes only its own MU and Mt
+    _foreach_chunk(_link_chunks(size(U, 3), n_bvecs)) do _, links
+        @inbounds for l in links
+            ik, ib = _link(l, n_bvecs)
+            ikpb = kpb_k[ib, ik]
+            MUkb = view(MU, :, :, ib, ik)
+            mul!(MUkb, view(M, :, :, ib, ik), view(U, :, :, ikpb))
+            mul!(view(Mt, :, :, ib, ik), view(U, :, :, ik)', MUkb)
         end
     end
     return MU, Mt

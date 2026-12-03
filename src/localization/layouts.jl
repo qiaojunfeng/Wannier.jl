@@ -288,7 +288,7 @@ function _form_u_compact!(U::AbstractArray, xy::_XYStructure, X::AbstractArray, 
             view(U, 1:nfrozen, :, ik), view(X, 1:nfrozen, :, ik)
         )
         if nactive > 0
-            mul!(
+            _blocked_mul!(
                 view(U, (nfrozen + 1):xy.nbands, :, ik),
                 view(Y, (nfrozen + 1):xy.nbands, (nfrozen + 1):nwann, ik),
                 view(X, (nfrozen + 1):nwann, :, ik),
@@ -350,12 +350,12 @@ function _pullback_xy_block!(
     if block.frozen_first
         nfrozen > 0 && copyto!(view(GX, 1:nfrozen, :), view(GU, 1:nfrozen, :, ik))
         if nactive > 0
-            mul!(
+            _blocked_mul!(
                 view(GX, (nfrozen + 1):nwann, :),
                 view(Y, (nfrozen + 1):xy.nbands, (nfrozen + 1):nwann, ik)',
                 view(GU, (nfrozen + 1):xy.nbands, :, ik),
             )
-            mul!(
+            _blocked_mul!(
                 GY,
                 view(GU, (nfrozen + 1):xy.nbands, :, ik),
                 view(X, (nfrozen + 1):nwann, :, ik)',

@@ -92,6 +92,105 @@ function _foreach_chunk(f, chunks::AbstractVector{<:AbstractUnitRange})
 end
 
 """
+    _link_chunks(n_kpts, n_bvecs) -> _EvenChunks
+
+The split of the `n_kpts · n_bvecs` links `(k, b)` that `_foreach_chunk`
+runs, the link index `l` running over the b-vectors fastest (`_link`). There
+are more links than kpoints, so a mesh with fewer kpoints than threads still
+keeps every thread busy.
+"""
+_link_chunks(n_kpts::Integer, n_bvecs::Integer) = _even_chunks(n_kpts * n_bvecs, Threads.nthreads(:default))
+
+"""
+    _link(l, n_bvecs) -> (ik, ib)
+
+The kpoint and b-vector of link `l = (ik − 1) n_bvecs + ib`.
+"""
+function _link(l::Integer, n_bvecs::Integer)
+    ik, ib = divrem(l - 1, n_bvecs)
+    return ik + 1, ib + 1
+end
+
+# ---- Blocks: the products inside one kpoint ---------------------------------
+#
+# A product with many columns is split into column blocks of about
+# `_BLOCK_COLUMNS` that run as tasks, so that a mesh with fewer kpoints than
+# threads still keeps every thread busy, with BLAS on one thread and any BLAS
+# library. The split depends on the matrix size alone, never on the thread
+# count, so the result does not depend on the thread count either.
+
+const _BLOCK_COLUMNS = Ref(128)
+
+_column_blocks(n::Integer) = _even_chunks(n, cld(n, _BLOCK_COLUMNS[]))
+
+# Run `f(item)` for every item, as tasks with several threads and in order
+# with one.
+function _foreach_task(f, items)
+    if Threads.nthreads(:default) == 1
+        foreach(f, items)
+        return nothing
+    end
+    _with_single_threaded_blas() do
+        try
+            @sync for item in items
+                Threads.@spawn f(item)
+            end
+        catch err
+            throw(_task_exception(err))
+        end
+    end
+    return nothing
+end
+
+_columns(B::AbstractMatrix, J) = view(B, :, J)
+_columns(B::Adjoint, J) = view(parent(B), J, :)'
+
+"""
+    _blocked_mul!(C, A, B, α = true, β = false) -> C
+
+`mul!(C, A, B, α, β)`, by column blocks of `C` run as tasks when `C` has more
+than `_BLOCK_COLUMNS` columns.
+"""
+function _blocked_mul!(C, A, B, α = true, β = false)
+    blocks = _column_blocks(size(C, 2))
+    length(blocks) <= 1 && return mul!(C, A, B, α, β)
+    _foreach_task(blocks) do J
+        mul!(view(C, :, J), A, _columns(B, J), α, β)
+    end
+    return C
+end
+
+"""
+    _blocked_gram!(S, X) -> S
+
+The Gram matrix `S = X'X`, by tiles of its upper triangle run as tasks when
+`X` has more than `_BLOCK_COLUMNS` columns: `herk` on the diagonal tiles and
+`gemm` off them, the work of one `herk` (`mul!(S, X', X)`); a split into
+column blocks would double it.
+"""
+function _blocked_gram!(S, X)
+    blocks = _column_blocks(size(X, 2))
+    nb = length(blocks)
+    nb <= 1 && return mul!(S, X', X)
+    # tile t of the upper triangle, column-major: (i, j) with i ≤ j
+    _foreach_task(1:(nb * (nb + 1) ÷ 2)) do t
+        j = floor(Int, (sqrt(8t - 7) + 1) / 2)
+        i = t - j * (j - 1) ÷ 2
+        I, J = blocks[i], blocks[j]
+        if i == j
+            mul!(view(S, J, J), view(X, :, J)', view(X, :, J))   # herk
+        else
+            mul!(view(S, I, J), view(X, :, I)', view(X, :, J))
+        end
+    end
+    n = size(S, 1)
+    @inbounds for j in 1:n, i in (j + 1):n
+        S[i, j] = conj(S[j, i])
+    end
+    return S
+end
+
+"""
     _with_single_threaded_blas(f)
 
 Return `f()`, run with BLAS on one thread when the default pool has several

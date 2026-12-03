@@ -89,7 +89,7 @@ function _polar!(X::AbstractMatrix, scratch::_StiefelScratch)
     # round-off
     last_step = sqrt(eps(real(eltype(X))))
     for _ in 1:POLAR_MAX_ITERATIONS
-        mul!(S, X', X)
+        _blocked_gram!(S, X)
         for j in 1:n
             S[j, j] -= 1
         end
@@ -100,7 +100,7 @@ function _polar!(X::AbstractMatrix, scratch::_StiefelScratch)
         for j in 1:n
             S[j, j] += 1
         end
-        mul!(XS, X, S)
+        _blocked_mul!(XS, X, S)
         copyto!(X, XS)
         distance < last_step && return X
     end
@@ -118,13 +118,13 @@ matrices; the same map as `Optim.project_tangent!` of `Optim.Stiefel`.
 function _project_stiefel_tangent!(G::AbstractMatrix, X::AbstractMatrix, scratch::_StiefelScratch)
     n = size(X, 2)
     S = view(scratch.XtX, 1:n, 1:n)
-    mul!(S, X', G)
+    _blocked_mul!(S, X', G)
     for j in 1:n, i in 1:j
         s = (S[i, j] + conj(S[j, i])) / 2
         S[i, j] = s
         S[j, i] = conj(s)
     end
-    mul!(G, X, S, -1, true)
+    _blocked_mul!(G, X, S, -1, true)
     return G
 end
 

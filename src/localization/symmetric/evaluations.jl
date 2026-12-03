@@ -335,9 +335,10 @@ function _factorized_diagonals!(
     # there. The value-only path skips MU here entirely and skips U(ki+bi)
     # for the derived links (unused there) — that is where the pass-0 gain
     # lives.
-    ibz_chunks = _kpoint_chunks(nki)
-    _foreach_chunk(ibz_chunks) do _, kis
-        for iki in kis, ibi in 1:nbv
+    link_chunks = _link_chunks(nki, nbv)
+    _foreach_chunk(link_chunks) do _, links
+        for l in links
+            iki, ibi = _link(l, nbv)
             G_ibz === nothing && link_derived(iki, ibi) && continue
             # U(ki+bi) = 𝒦_f[U(kb) · 𝓛(ki+bi)], the gauge of the full-mesh point
             ikpb = ikpb_fbz[ibi, iki]
@@ -353,8 +354,9 @@ function _factorized_diagonals!(
     # Loop B (canonical links only): M̃_i = U(ki)† (M·U(ki+bi)); on the
     # value-only path the M·U product is formed here, for the canonical
     # links only, reusing the MU slice as scratch.
-    _foreach_chunk(ibz_chunks) do _, kis
-        for iki in kis, ibi in 1:nbv
+    _foreach_chunk(link_chunks) do _, links
+        for l in links
+            iki, ibi = _link(l, nbv)
             link_derived(iki, ibi) && continue
             MUv = view(ws.MU, :, :, ibi, iki)
             if G_ibz === nothing
@@ -367,9 +369,10 @@ function _factorized_diagonals!(
     # Hermiticity-pair identity (HP) — no band-dimension GEMM. The partner of a derived link is the
     # smaller-key member of a 2-cycle, hence canonical and already computed
     # (by loop B, which has finished).
-    _foreach_chunk(ibz_chunks) do _, kis
+    _foreach_chunk(link_chunks) do _, links
         tmp1, tmp2 = zeros(Complex{T}, nw, nw), zeros(Complex{T}, nw, nw)
-        for iki in kis, ibi in 1:nbv
+        for l in links
+            iki, ibi = _link(l, nbv)
             link_derived(iki, ibi) || continue
             kb, ibi2 = partner_of(iki, ibi)
             ikpb = ikpb_fbz[ibi, iki]
@@ -474,7 +477,7 @@ function _assemble_ibz_gradient!(
                 _add_seed!(view(ws.K, :, :, ibi_of[ibf, ikf], iki), Rmat[ibf, ikf], Lmat[ikf], Tn)
             end
             for ibi in 1:nbv
-                mul!(
+                _blocked_mul!(
                     view(G_ibz, :, :, iki), view(ws.MU, :, :, ibi, iki),
                     view(ws.K, :, :, ibi, iki), true, true,
                 )
