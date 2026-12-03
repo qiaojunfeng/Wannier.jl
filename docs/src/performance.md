@@ -10,11 +10,13 @@ machine (`lscpu` prints `Core(s) per socket` and `Socket(s)`):
 julia -t 16
 ```
 
-The environment variable `JULIA_NUM_THREADS=16` does the same, and is the way
-to reach the `wannier` command line:
+The environment variable `JULIA_NUM_THREADS=16` does the same. The `wannier`
+command line takes either; Julia options go before a `--`, the command after
+it:
 
 ```bash
 JULIA_NUM_THREADS=16 wannier localize si2
+wannier -t 16 -- localize si2
 ```
 
 Nothing else is needed: every localization and interpolation uses the threads
@@ -32,13 +34,25 @@ pinning the threads and interleaving the memory (see
 JULIA_EXCLUSIVE=1 numactl --interleave=all julia -t 128
 ```
 
-Under SLURM, in a job with the whole node (`--exclusive`), one task per node
-and `--cpus-per-task` set to its number of cores:
+Under SLURM, take the whole node (`--exclusive`) with one task, and set
+`--cpus-per-task` to its number of cores; `--hint=nomultithread` makes SLURM
+count physical cores rather than hyperthreads. On a node of two 64-core
+processors:
 
 ```bash
+#!/bin/bash
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=1
+#SBATCH --cpus-per-task=128
+#SBATCH --hint=nomultithread
+#SBATCH --exclusive
+
 export JULIA_NUM_THREADS=$SLURM_CPUS_PER_TASK
-JULIA_EXCLUSIVE=1 numactl --interleave=all julia script.jl
+JULIA_EXCLUSIVE=1 numactl --interleave=all wannier localize si2
 ```
+
+A Julia script runs the same way, with `julia script.jl` in place of
+`wannier localize si2`.
 
 With several Julia processes on one node, pin with ThreadPinning.jl instead
 (see [Pinning threads](@ref performance-pinning)).
