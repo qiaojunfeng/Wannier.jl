@@ -1,4 +1,5 @@
-# Kpoint threading of the localization kernels (plans/kpoint-threading.md).
+# Threading of the localization kernels, over kpoints, links (k, b) and
+# column blocks of the large matrix products.
 #
 # Every threaded loop goes through `_foreach_chunk`, so that chunking, BLAS
 # control and exception handling live in one place. The split of the kpoints
@@ -234,7 +235,7 @@ BLAS already on one, `f()` runs as is.
 around the whole optimization, so that the loops inside find BLAS on one
 thread already: switching the count before and after every loop, and the
 BLAS threads it wakes in between, made a localization with 48 pinned
-threads up to 2.8× slower (plans/kpoint-threading.md, open item 4).
+threads up to 2.8× slower.
 """
 function _with_single_threaded_blas(f)
     Threads.nthreads(:default) == 1 && return f()
