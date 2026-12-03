@@ -109,16 +109,16 @@ function FullMeshWorkspace(
     n_wann = size(U, 2)
     n_bvecs = size(M, 3)
 
-    X = _spread_zeros(Complex{FT}, n_wann, n_wann, n_kpts)
-    Y = _spread_zeros(Complex{FT}, n_bands, n_wann, n_kpts)
+    X = _numa_zeros(Complex{FT}, n_wann, n_wann, n_kpts)
+    Y = _numa_zeros(Complex{FT}, n_bands, n_wann, n_kpts)
     xy = _xy_structure(frozen, n_wann, included)
     _initialize_compact_y!(Y, xy)
-    Ucopy = _spread_zeros(Complex{FT}, n_bands, n_wann, n_kpts)
-    GU = _spread_zeros(Complex{FT}, n_bands, n_wann, n_kpts)
+    Ucopy = _numa_zeros(Complex{FT}, n_bands, n_wann, n_kpts)
+    GU = _numa_zeros(Complex{FT}, n_bands, n_wann, n_kpts)
     r = zeros(Vec3{FT}, n_wann)
 
-    MU = _spread_zeros(Complex{FT}, n_bands, n_wann, n_bvecs, n_kpts)
-    Mt = _spread_zeros(Complex{FT}, n_wann, n_wann, n_bvecs, n_kpts)
+    MU = _numa_zeros(Complex{FT}, n_bands, n_wann, n_bvecs, n_kpts)
+    Mt = _numa_zeros(Complex{FT}, n_wann, n_wann, n_bvecs, n_kpts)
 
     return FullMeshWorkspace(X, Y, xy, Ucopy, GU, r, zeros(Vec3{FT}, n_wann), Mt, MU)
 end
@@ -132,7 +132,7 @@ n_wannier(w::FullMeshWorkspace) = size(w.GU, 2)
 n_kpoints(w::FullMeshWorkspace) = size(w.GU, 3)
 
 function _alloc_mu_mt_packed(::Type{FT}, n_kpts, n_bvecs, n_bands, n_wann) where {FT}
-    MU = _spread_zeros(Complex{FT}, n_bands, n_wann, n_bvecs, n_kpts)
-    Mt = _spread_zeros(Complex{FT}, n_wann, n_wann, n_bvecs, n_kpts)
+    MU = _numa_zeros(Complex{FT}, n_bands, n_wann, n_bvecs, n_kpts)
+    Mt = _numa_zeros(Complex{FT}, n_wann, n_wann, n_bvecs, n_kpts)
     return MU, Mt
 end

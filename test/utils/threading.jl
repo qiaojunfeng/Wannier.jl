@@ -128,18 +128,18 @@ end
     end
 end
 
-@testitem "spread arrays equal their plain counterparts" begin
+@testitem "NUMA-placed arrays equal their plain counterparts" begin
     A = randn(ComplexF64, 4, 3, 2, 5)
-    B = Wannier._spread_copy(ComplexF64, A)
+    B = Wannier._numa_copy(ComplexF64, A)
     @test B == A && B isa Array{ComplexF64, 4} && B !== A
-    @test Wannier._spread_copy(ComplexF32, view(A, :, 1, 1, :)) == ComplexF32.(A[:, 1, 1, :])
-    Z = Wannier._spread_zeros(Float64, 7, 3)
+    @test Wannier._numa_copy(ComplexF32, view(A, :, 1, 1, :)) == ComplexF32.(A[:, 1, 1, :])
+    Z = Wannier._numa_zeros(Float64, 7, 3)
     @test Z == zeros(7, 3)
-    @test size(Wannier._spread_zeros(Float64, 0, 3)) == (0, 3)
+    @test size(Wannier._numa_zeros(Float64, 0, 3)) == (0, 3)
     # inside a threaded loop, as when models are built in parallel
     copies = Vector{Array{ComplexF64, 4}}(undef, 4)
     Threads.@threads for i in 1:4
-        copies[i] = Wannier._spread_copy(ComplexF64, A)
+        copies[i] = Wannier._numa_copy(ComplexF64, A)
     end
     @test all(==(A), copies)
 end

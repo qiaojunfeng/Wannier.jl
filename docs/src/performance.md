@@ -180,7 +180,7 @@ places a page of memory on the domain of the thread that first writes it, so
 an array filled by one thread sits on one domain, whose channels then serve
 every thread. Wannier.jl fills the overlaps of a
 [`Model`](@ref Wannier.Model) and its own work arrays from all threads, which
-spreads them over the domains of the threads. The arrays the optimizer
+places them on the domains of the threads. The arrays the optimizer
 allocates, the variables it updates and its gradient and history, are filled
 by one thread. For large models, interleave all memory over the domains with
 `numactl` (from the `numactl` package of the Linux distribution), as in the
@@ -193,7 +193,7 @@ node of two 64-core AMD EPYC 7742 (8 NUMA domains), 128 threads:
 | | pinned | not pinned |
 |---|---|---|
 | all memory on one domain | 5.2 s | 5.7 s |
-| overlaps and work arrays spread (default) | 2.8 s | 3.4 s |
+| overlaps and work arrays on all domains (default) | 2.8 s | 3.4 s |
 | `numactl --interleave=all` | 2.0 s | |
 
 A laptop or a single-socket desktop has one domain and needs none of this.
