@@ -92,6 +92,39 @@ function _foreach_chunk(f, chunks::AbstractVector{<:AbstractUnitRange})
 end
 
 """
+    _spread_copy(T, A) -> Array{T}
+    _spread_zeros(T, dims...) -> Array{T}
+
+Copies of `A` and zero arrays whose memory pages are spread over the NUMA
+domains of all threads. Linux places a page on the domain of the thread that
+first writes it, so an array filled by the main thread alone sits on one
+domain, whose memory channels then serve every thread. Here each thread
+writes an equal share of the elements.
+"""
+function _spread_copy(::Type{T}, A::AbstractArray) where {T}
+    B = Array{T}(undef, size(A))
+    _foreach_share(length(B)) do r
+        copyto!(B, first(r), A, first(r), length(r))
+    end
+    return B
+end
+
+function _spread_zeros(::Type{T}, dims::Integer...) where {T}
+    B = Array{T}(undef, dims)
+    _foreach_share(length(B)) do r
+        fill!(view(B, r), zero(T))
+    end
+    return B
+end
+
+function _foreach_share(f, n::Integer)
+    @sync for r in _even_chunks(n, Threads.nthreads(:default))
+        Threads.@spawn f(r)
+    end
+    return nothing
+end
+
+"""
     _link_chunks(n_kpts, n_bvecs) -> _EvenChunks
 
 The split of the `n_kpts · n_bvecs` links `(k, b)` that `_foreach_chunk`

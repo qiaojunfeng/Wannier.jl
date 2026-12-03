@@ -91,3 +91,55 @@ end
     @test (@allocated Wannier._kpoint_chunks(1000)) == 0
     @test_throws BoundsError chunks[8]
 end
+
+@testitem "links cover the mesh once, b-vectors fastest" begin
+    n_kpts, n_bvecs = 5, 3
+    links = [Wannier._link(l, n_bvecs) for l in 1:(n_kpts * n_bvecs)]
+    @test links == [(ik, ib) for ik in 1:n_kpts for ib in 1:n_bvecs]
+    chunks = Wannier._link_chunks(n_kpts, n_bvecs)
+    @test reduce(vcat, collect.(chunks)) == 1:(n_kpts * n_bvecs)
+end
+
+@testitem "blocked products match mul!" begin
+    using LinearAlgebra
+    block = Wannier._BLOCK_COLUMNS[]
+    Wannier._BLOCK_COLUMNS[] = 8   # several blocks, including uneven ones
+    try
+        for T in (Float64, ComplexF64)
+            A = randn(T, 13, 11)
+            B = randn(T, 11, 30)
+            C0 = randn(T, 13, 30)
+            @test Wannier._blocked_mul!(zeros(T, 13, 30), A, B) ≈ A * B
+            α, β = T(0.5), T(-2)
+            @test Wannier._blocked_mul!(copy(C0), A, B, α, β) ≈ α * A * B + β * C0
+            X = randn(T, 13, 30)
+            @test Wannier._blocked_mul!(zeros(T, 30, 30), X', X) ≈ X' * X
+            @test Wannier._blocked_mul!(zeros(T, 13, 13), X, X') ≈ X * X'
+
+            S = Wannier._blocked_gram!(zeros(T, 30, 30), X)
+            @test S ≈ X' * X
+            @test S == S'   # the lower triangle mirrors the upper one exactly
+        end
+        # a single block falls back to mul!
+        X = randn(ComplexF64, 6, 5)
+        @test Wannier._blocked_gram!(zeros(ComplexF64, 5, 5), X) ≈ X' * X
+    finally
+        Wannier._BLOCK_COLUMNS[] = block
+    end
+end
+
+@testitem "spread arrays equal their plain counterparts" begin
+    A = randn(ComplexF64, 4, 3, 2, 5)
+    B = Wannier._spread_copy(ComplexF64, A)
+    @test B == A && B isa Array{ComplexF64, 4} && B !== A
+    @test Wannier._spread_copy(ComplexF32, view(A, :, 1, 1, :)) == ComplexF32.(A[:, 1, 1, :])
+    Z = Wannier._spread_zeros(Float64, 7, 3)
+    @test Z == zeros(7, 3)
+    @test size(Wannier._spread_zeros(Float64, 0, 3)) == (0, 3)
+    # inside a threaded loop, as when models are built in parallel
+    copies = Vector{Array{ComplexF64, 4}}(undef, 4)
+    Threads.@threads for i in 1:4
+        copies[i] = Wannier._spread_copy(ComplexF64, A)
+    end
+    @test all(==(A), copies)
+end

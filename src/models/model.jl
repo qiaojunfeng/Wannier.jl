@@ -120,8 +120,8 @@ function Model(
     return Model{T}(
         Crystal{T}(crystal),
         kneighbors,
-        Array{CT, 4}(overlaps),
-        Array{CT, 3}(gauges),
+        _spread_copy(CT, overlaps),
+        _spread_copy(CT, gauges),
         Matrix{T}(eigenvalues),
         frozen,
         BitMatrix(included_states),
