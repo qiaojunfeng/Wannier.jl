@@ -277,8 +277,21 @@ parsed `args`, and return the exit code. Options are written `--key=value`
 or `--key value`, and a `Bool` option alone (`--run-dis`) means `true`.
 `wannier --help` lists the commands, and `wannier <command> --help` prints the
 docstring of one.
+
+When the reader of the output stops early (`wannier --help | head`), the
+command stops quietly with exit code 0, as programs that die on `SIGPIPE`
+do; Julia ignores that signal and raises the write error instead.
 """
 function (@main)(args::AbstractVector{<:AbstractString})
+    try
+        return _main(args)
+    catch err
+        err isa Base.IOError && err.code == Base.UV_EPIPE || rethrow()
+        return 0
+    end
+end
+
+function _main(args::AbstractVector{<:AbstractString})
     if isempty(args)
         _print_commands(stderr)
         return 1

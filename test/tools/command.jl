@@ -84,6 +84,21 @@ end
     end
 end
 
+@testitem "Tools.main stops quietly when the reader closes the pipe" begin
+    # `wannier --help | head -1`: the reader has gone when the help is written
+    pipe = Pipe()
+    Base.link_pipe!(pipe)
+    close(pipe.out)
+    # without the guard, the write raises
+    @test_throws Base.IOError redirect_stdout(pipe.in) do
+        Wannier.Tools._main(["--help"])
+    end
+    code = redirect_stdout(pipe.in) do
+        Wannier.Tools.main(["--help"])
+    end
+    @test code == 0
+end
+
 @testitem "Tools.@command reads the types from the signature" begin
     using Wannier.Tools: @command
 
