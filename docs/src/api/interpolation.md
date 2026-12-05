@@ -506,6 +506,7 @@ Pages = [
     "tightbinding/tightbinding_model.jl",
     "tightbinding/construction.jl",
     "tightbinding/ibz_construction.jl",
+    "tightbinding/hopping_decay.jl",
     "io/w90/interpolation.jl",
     "io/w90/hr.jl",
     "io/w90/spn.jl",

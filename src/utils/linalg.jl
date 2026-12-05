@@ -1,4 +1,4 @@
-export lowdin_orthonormalize, isunitary, isequivalent
+export lowdin_orthonormalize, isunitary, isequivalent, subspace_projectability
 
 """
     $(SIGNATURES)
@@ -255,6 +255,38 @@ be larger than 1.
 """
 function total_projectability(U::AbstractArray{<:Number, 3})
     return dropdims(sum(abs2, U; dims = 2); dims = 2)
+end
+
+"""
+    subspace_projectability(A; rtol = 1e-8) -> Matrix
+
+The weight of each Bloch state inside the span of the columns of `A`
+(`n_bands × n_columns × n_kpoints`, the projections ``A_{mn} = ⟨ψ_m|g_n⟩``
+of a set of trial orbitals): the diagonal of the projector onto that span,
+``p_{m\\mathbf{k}} = [A (A^†A)^{-1} A^†]_{mm}``, an `n_bands × n_kpoints`
+matrix of numbers in ``[0, 1]``.
+
+Unlike [`total_projectability`](@ref), which is ``[A A^†]_{mm}``, it does
+not need orthonormal columns, and it does not change when the columns are
+recombined: it measures the subspace, not the orbitals. The two agree for
+orthonormal columns. Directions whose singular value is below `rtol` times
+the largest one of the kpoint are dropped, so linearly dependent columns
+are allowed.
+"""
+function subspace_projectability(A::AbstractArray{<:Number, 3}; rtol::Real = 1.0e-8)
+    n_bands, _, n_kpts = size(A)
+    P = zeros(real(float(eltype(A))), n_bands, n_kpts)
+    for ik in 1:n_kpts
+        F = svd(A[:, :, ik])
+        (isempty(F.S) || iszero(first(F.S))) && continue
+        for (i, σ) in enumerate(F.S)
+            σ > rtol * first(F.S) || break
+            for m in 1:n_bands
+                P[m, ik] += abs2(F.U[m, i])
+            end
+        end
+    end
+    return P
 end
 
 """

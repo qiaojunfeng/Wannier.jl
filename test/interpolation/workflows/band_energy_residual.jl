@@ -66,3 +66,11 @@ end
     @test smeared.weight > strict.weight
     @test_throws ArgumentError band_energy_residual(E_ref, E_ref; kBT = -1)
 end
+
+@testitem "band_energy_residual reports the kpoint of the largest residual" begin
+    E_ref = [0.0 0.0 0.0; 1.0 1.0 1.0]
+    E = [0.0 0.1 0.0; 1.0 1.0 0.7]
+    @test band_energy_residual(E, E_ref).max_kpoint == 3
+    @test band_energy_residual(E, E_ref; window = (-0.5, 0.5)).max_kpoint == 2
+    @test band_energy_residual(E_ref, E_ref).max_kpoint == 0
+end

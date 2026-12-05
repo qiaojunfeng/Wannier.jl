@@ -34,6 +34,10 @@ struct BandEnergyResidual{T <: Real}
     """total weight of the compared states: their number for a hard window"""
     weight::T
 
+    """the kpoint (column of `E`) of the largest weighted `|ΔE|`, 0 when
+    every compared state is reproduced exactly"""
+    max_kpoint::Int
+
     """per kpoint, the row of `E` paired with the first compared reference
     state, 0 where no state is compared; constant for a pairing by index,
     and along a path it should not jump for a block search"""
@@ -124,6 +128,7 @@ function _band_energy_residual(
     T = float(promote_type(eltype(E), eltype(reference)))
     total, Σ, Σ2, largest = zero(T), zero(T), zero(T), zero(T)
     first_band = zeros(Int, size(E, 2))
+    max_kpoint = 0
     n_wann = size(E, 1)
     for ik in axes(E, 2)
         rows = findall(view(selected, :, ik))
@@ -152,8 +157,11 @@ function _band_energy_residual(
             total += w
             Σ += w * ΔE
             Σ2 += w * ΔE^2
-            largest = max(largest, w * abs(ΔE))
+            if w * abs(ΔE) > largest
+                largest = w * abs(ΔE)
+                max_kpoint = ik
+            end
         end
     end
-    return BandEnergyResidual{T}(sqrt(Σ2 / total), largest, Σ / total, total, first_band)
+    return BandEnergyResidual{T}(sqrt(Σ2 / total), largest, Σ / total, total, max_kpoint, first_band)
 end

@@ -64,3 +64,28 @@ end
     # tangent: X'P is skew-Hermitian
     @test X' * P ≈ -(X' * P)' atol = 1.0e-13
 end
+
+@testitem "subspace_projectability measures the span of the columns" begin
+    using LinearAlgebra, Random
+    rng = MersenneTwister(1)
+    n_bands, n_columns, n_kpts = 7, 3, 2
+    Q = stack([Matrix(qr(randn(rng, ComplexF64, n_bands, n_columns)).Q) for _ in 1:n_kpts])
+    # orthonormal columns: the total projectability
+    @test subspace_projectability(Q) ≈ Wannier.total_projectability(Q)
+    # invariant under a recombination of the columns, which the total is not
+    mix = randn(rng, ComplexF64, n_columns, n_columns)
+    A = stack([Q[:, :, ik] * mix for ik in 1:n_kpts])
+    @test subspace_projectability(A) ≈ subspace_projectability(Q)
+    @test !(Wannier.total_projectability(A) ≈ Wannier.total_projectability(Q))
+    # the weights of a kpoint sum to the dimension of the span
+    @test all(≈(n_columns), sum(subspace_projectability(A); dims = 1))
+    # a linearly dependent column changes nothing
+    dependent = cat(A, A[:, 1:1, :] .+ A[:, 2:2, :]; dims = 2)
+    @test subspace_projectability(dependent) ≈ subspace_projectability(Q)
+    # a state orthogonal to every column has weight 0, one inside the span 1
+    E = zeros(ComplexF64, 4, 2, 1)
+    E[1, 1, 1] = 2.0
+    E[2, 2, 1] = 0.5
+    @test subspace_projectability(E) ≈ [1.0; 1.0; 0.0; 0.0;;]
+    @test subspace_projectability(zeros(ComplexF64, 4, 2, 1)) == zeros(4, 1)
+end

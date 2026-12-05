@@ -246,6 +246,36 @@ end
     @test_throws ArgumentError Wannier._projection_combination(projections, [orbital(site, 0, 1; n = 2)])
 end
 
+@testitem "_projection_combination: AtomicOrbitals of two radial shells" begin
+    using LinearAlgebra
+    using WannierIO: WannierIO, AtomicOrbital
+    site = [0.0, 0.0, 0.0]
+    shell(l, radial; species = "Si") = [
+        AtomicOrbital(;
+            center = site, atom = 1, species, radial, l, label = "m= $m",
+            coefficients = reshape(ComplexF64.(1:(2l + 1) .== m), :, 1),
+        ) for m in 1:(2l + 1)
+    ]
+    # 3s, 3p and a second p shell (4p) on one atom
+    projections = [shell(0, 1); shell(1, 2); shell(1, 3)]
+    # a subset keeps the radial shell apart: 4p is columns 5:7, not 2:4
+    C = Wannier._projection_combination(projections, shell(1, 3))
+    @test C ≈ [zeros(4, 3); I(3)] atol = 1.0e-12
+    # a rotation inside one shell
+    px, py = projections[3], projections[4]
+    mixed = AtomicOrbital(;
+        center = site, atom = 1, species = "Si", radial = 2, l = 1, label = "",
+        coefficients = (px.coefficients .+ py.coefficients) ./ sqrt(2),
+    )
+    C = Wannier._projection_combination(projections, [mixed])
+    @test C ≈ [0, 0, 1, 1, 0, 0, 0] ./ sqrt(2) atol = 1.0e-12
+    # outside the superset: another radial key, another species, a hydrogen-like orbital
+    @test_throws ArgumentError Wannier._projection_combination(projections, shell(1, 4))
+    @test_throws ArgumentError Wannier._projection_combination(projections, shell(1, 2; species = "Ge"))
+    hydrogen = WannierIO.HydrogenOrbital(; center = site, n = 1, l = 0, m = 1, α = 1.0, zaxis = [0.0, 0, 1], xaxis = [1.0, 0, 0])
+    @test_throws ArgumentError Wannier._projection_combination(projections, [hydrogen])
+end
+
 # The relativistic orbitals of a shell are complex combinations of its spinor
 # projections: one `.amn` of p ⊗ ½ serves p1/2 and p3/2 targets.
 @testitem "_projection_combination: spinor projections and relativistic orbitals" begin

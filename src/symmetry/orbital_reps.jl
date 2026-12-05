@@ -424,7 +424,8 @@ The coefficients `C` that write every orbital of `candidates` as a linear
 combination of the orbitals of `projections`, `candidates[i] = Σ_j C[j, i]
 projections[j]`, so that a projection matrix ``A = ⟨ψ|g⟩`` computed with
 `projections` gives ``A C`` for the candidates. An orbital combines only
-orbitals of the same center and radial function (`n`, `α`), through its
+orbitals of the same center and radial function (`n` and `α`, or the
+species and radial key of `WannierIO.AtomicOrbital`s), through its
 coefficients in the real harmonics of each ``l`` block (hybrids span several
 blocks); for spinor orbitals (`SpinorHydrogenOrbital`,
 [`RelativisticHydrogenOrbital`](@ref), in either list) through the
@@ -439,18 +440,19 @@ function _projection_combination(
         projections::AbstractVector{<:Orbital}, candidates::AbstractVector{<:Orbital};
         atol::Real = 1.0e-5,
     )
-    spinors = all(p -> p isa Union{SpinorHydrogenOrbital, RelativisticHydrogenOrbital}, projections)
-    spinors || all(p -> p isa HydrogenOrbital, projections) ||
-        throw(ArgumentError("the projections must all be spinor orbitals or all HydrogenOrbitals"))
-    all(c -> spinors ? c isa Union{SpinorHydrogenOrbital, RelativisticHydrogenOrbital} : c isa HydrogenOrbital, candidates) ||
+    spinors = all(_is_spinor, projections)
+    spinors || !any(_is_spinor, projections) ||
+        throw(ArgumentError("the projections must all be spinor orbitals or all spinless"))
+    all(c -> _is_spinor(c) == spinors, candidates) ||
         throw(ArgumentError("the candidates must be spinor orbitals exactly when the projections are"))
     coefficients(p) = spinors ? Dict(l => vec(transpose(c)) for (l, c) in _spinor_coefficients(p)) :
-        _orbital_coefficients(p.l, p.m, _local_axes(p.zaxis, p.xaxis))
+        _scalar_coefficients(p)
     basis = coefficients.(projections)
-    C = zeros(spinors ? ComplexF64 : Float64, length(projections), length(candidates))
+    real_harmonics = !spinors && all(o -> o isa HydrogenOrbital, projections) && all(o -> o isa HydrogenOrbital, candidates)
+    C = zeros(real_harmonics ? Float64 : ComplexF64, length(projections), length(candidates))
     for (i, c) in enumerate(candidates)
         same_site = findall(
-            p -> isapprox(p.center, c.center; atol) && p.n == c.n && isapprox(p.α, c.α; atol), projections
+            p -> isapprox(p.center, c.center; atol) && _same_radial(p, c; atol), projections
         )
         isempty(same_site) && throw(
             ArgumentError("candidate $i has no projection at its center $(c.center) with the same radial function"),
@@ -474,6 +476,7 @@ end
 
 _orbital_label(o::Union{HydrogenOrbital, SpinorHydrogenOrbital}) = "l = $(o.l), m = $(o.m)"
 _orbital_label(o::RelativisticHydrogenOrbital) = "l = $(o.l), j = $(o.j), mj = $(o.mj)"
+_orbital_label(o::AtomicOrbital) = "$(o.species), radial key $(o.radial), l = $(o.l), $(o.label)"
 
 """
     orbital_reps(projections, symops, lattice; atol = 1e-4, atol_zero = 1e-10)
