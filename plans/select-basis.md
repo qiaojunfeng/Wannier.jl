@@ -44,10 +44,10 @@ wannier select-basis w90 target.toml --out-prefix=selected
 
 `target.toml` holds the target and outer windows, energy reference, validation data, tolerances, the frozen margin and optional search limits. An omitted lower target bound means all retained bands below the upper bound. Solver settings and candidate limits are recorded so a run is reproducible. A Julia caller passes the same data as arguments.
 
-- **Wannier.jl** owns candidate construction, localization, interpolation, scoring and selection, exposed in memory as `select_basis`. `Wannier.Tools` adds a thin file method through the existing command registry. The `cli/` app loads Crystalline and Spglib only when the parsed command needs their methods; a fresh-process check covers `select-basis --help`.
+- **Wannier.jl** owns candidate construction, localization, interpolation, scoring and selection, exposed in memory as `select_basis`, which returns a `BasisSelection`. `Wannier.Tools` adds a thin file method through the existing command registry. The `cli/` app loads Crystalline and Spglib only when the parsed command needs their methods; a fresh-process check covers `select-basis --help`.
 - **Antia** runs and caches SCF, NSCF, PAO generation, the QE IBZ export and the independent reference bands. It invokes the command once per requested window and stages its report and artifacts. A change of window reuses an export that still covers it. The antia recipe is a downstream deliverable.
 
-**Reference bands.** Wannier.jl does not read QE XML. Antia writes the reference in a neutral format: fractional kpoints, eigenvalues in eV, the energy zero, the excluded bands and the spin convention. Points may lie on a path, a shifted uniform mesh or both; a mesh avoids the bias of high-symmetry lines.
+**Reference bands.** Wannier.jl does not read QE XML. Antia writes the reference in the wannier90 band format, `<reference>_band.dat` and `<reference>_band.kpt` (`WannierIO.read_w90_band`): fractional kpoints and eigenvalues in eV on the absolute scale of the `.ieig`. The files carry no metadata, so the request names their prefix and states the energy reference, the excluded bands and the spin convention. The kpoints may lie on a path, a shifted uniform mesh or both; a mesh avoids the bias of high-symmetry lines, and the label file is not needed.
 
 **Superset export.** Antia exports the projections without QE orthogonalization (`atom_proj_ortho = .false.`): a Löwdin step over the whole superset mixes sites and shells into every column, so a subset is no longer the named orbitals. The command records the setting and rejects an orthogonalized superset unless the request allows it. Julia reads with `orthonormalize_projections = false`.
 
@@ -76,7 +76,14 @@ The local checkouts below are siblings under `~/git/`.
 
 Write a machine-readable report: the resolved request, superset identity, mesh, and per candidate its orbitals, dimension, feasibility, projectability, solver outcome, residuals, decay diagnostic and selection reason. Diagnostic fields use the glossary's `residual` and `mismatch` suffixes.
 
-On success write the selected IBZ gauge and enough basis metadata to rebuild its Wannier representation and tight-binding Hamiltonian from the shared export. Verify a round trip when the selected basis is smaller than the superset. Publish a winning model only on success, and remove stale outputs first, so that a retry cannot present an earlier winner as its own.
+On success the outputs under `out_prefix` are a complete IBZ input set of the selected basis plus its gauge, so that the other commands run on it as on any prefix (`wannier tb selected --symmetric`), with no knowledge of the superset:
+
+- `out_prefix_u_ibz.mat`, the gauge in the format of `localize --symmetric`: `n_bands × n_wann` in DFT band order at the irreducible kpoints;
+- the selected orbitals, as the projections of `out_prefix.nnkp` or as `out_prefix.orb` for external PAOs;
+- `out_prefix.iamn`, the superset columns recombined into the selected orbitals, and `out_prefix.isym` with their orbital representations;
+- `out_prefix.immn`, `.ieig` and `.win`, which do not depend on the basis, linked to the shared export.
+
+Verify the round trip: `read_w90_ibz(out_prefix)` with the written gauge reproduces the spread and the tight-binding Hamiltonian of the selection. Publish a winning model only on success, and remove stale outputs first, so that a retry cannot present an earlier winner as its own.
 
 A completed search can end without a passing basis, or with one larger than the smallest feasible one. Both are scientific outcomes, and each names the producer antia reruns:
 
