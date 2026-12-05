@@ -26,6 +26,8 @@ Two more quantities guide the search and explain a failure. Neither accepts or r
 
 Projectability uses the overlap metric, since the raw columns are not orthonormal: with `A` the columns in question at one kpoint, the weight of state `n` is the `n`-th diagonal element of `A (A†A)⁻¹ A†`. Thresholds are keywords of the request.
 
+**Measured on Si** (PseudoDojo, PAO superset 3s 3p 3d 4s 4p on both atoms, 8³ mesh, tolerances 10 and 50 meV). The valence bands select the 3s 3p basis of 8 functions (2.5 meV RMS). For the bands to 4 eV above the valence-band top, no basis passes when the frozen window ends at the target edge: the best, 18 functions (s p d), has 14 meV RMS and 134 meV at worst, at target states next to the edge. With a frozen margin of 1 eV the same basis passes at 4.4 and 37 meV. The margin is therefore not optional for a window that ends inside a group of bands; the antia flow sets 1 eV by default.
+
 ## Ranking
 
 Both the held-out RMS and the maximum absolute residual must pass. Among passing candidates prefer fewer Wannier functions, then the smaller spread, then the smaller maximum residual. Residuals below the tolerance are all acceptable, and the spread tracks robustness to the mesh and the range of the tight-binding model. Exact ties follow a stable orbital ordering.

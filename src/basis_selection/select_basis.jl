@@ -352,6 +352,9 @@ function _selection(
         "selected a basis of $n Wannier functions" * (
             isempty(smaller) ? "" :
                 "; bases of $(join(smaller, ", ")) functions are feasible but the mesh is too coarse for them"
+        ) * (
+            isempty(outside_superset) ? "" :
+                "; band representations outside the superset were skipped: " * join(outside_superset, "; ")
         )
     elseif outcome === :mesh_too_coarse
         "no candidate passes; bases of $(join(sort!(unique(coarse)), ", ")) functions need a denser mesh"
