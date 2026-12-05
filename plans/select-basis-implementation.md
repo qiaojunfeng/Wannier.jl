@@ -25,7 +25,7 @@ Companion of [select-basis.md](select-basis.md), which fixes what the command de
 ### `src/utils/linalg.jl` — projectability in the overlap metric
 
 ```julia
-span_projectability(A::AbstractArray{<:Number, 3}; rtol = 1e-8) -> Matrix   # n_bands × n_kpoints
+subspace_projectability(A::AbstractArray{<:Number, 3}; rtol = 1e-8) -> Matrix   # n_bands × n_kpoints
 ```
 
 The weight of each Bloch state inside the span of the columns of `A` (`n_bands × n_columns × n_kpoints`): the diagonal of `A (A†A)⁻¹ A†`, computed from the thin SVD of `A` at each kpoint with singular values below `rtol` times the largest dropped. It equals `total_projectability` for orthonormal columns. Exported, next to `total_projectability`.
@@ -118,7 +118,7 @@ _band_coverage(eigenvalues, outer_max) -> Union{Nothing, Int}   # the limiting I
 **`candidates.jl`**
 
 ```julia
-_order_candidates!(candidates, sm, projections, frozen)        # by span_projectability, drop the vanishing ones
+_order_candidates!(candidates, sm, projections, frozen)        # by subspace_projectability, drop the vanishing ones
 _radial_variants(option, projections; max_variants)            # one candidate per choice of radial shell
 _off_mesh(kpoints, kgrid; atol = 1e-6) -> BitVector            # reference kpoints outside the training mesh
 ```
@@ -178,7 +178,7 @@ Wannier.select_basis(sm, projections, setting::StandardSetting, kpoints, E_ref; 
 Stubs with docstrings in `src/basis_selection/`, exported, like the stubs of `src/band_topology/`.
 
 - `basis_candidates`: `bloch_irreps(sm, setting; window)` → `decompose_band_representation(irreps; frozen, dimension, basis = :projections, allow_missing_kpoints = true)` → `projection_options(combination, setting; orbitals)` with `orbitals` built from `_radial_shells(projections)` → `_radial_variants`. A combination that `projection_options` cannot realize inside the superset is returned as a candidate of status `:outside_superset`, not as an error.
-- `detached_groups`: gap, `span_projectability` onto the shell columns, and `irreps_mismatch(bloch_irreps(sm, setting; bands), induced_irreps(orbitals, setting))`.
+- `detached_groups`: gap, `subspace_projectability` onto the shell columns, and `irreps_mismatch(bloch_irreps(sm, setting; bands), induced_irreps(orbitals, setting))`.
 - The enumerating `select_basis`: coverage → detached groups → superset projectability → for each dimension from `max(n_frozen)`: `basis_candidates`, order, `select_basis` on the explicit list; stop at the first dimension with a pass.
 
 ### `src/tools/select_basis.jl` (new)
@@ -300,7 +300,7 @@ hopping_decay = 0.21
 
 | File | Covers |
 | --- | --- |
-| `test/utils/linalg.jl` | `span_projectability`: equals `total_projectability` for orthonormal columns, invariant under a change of basis of the columns, 0 for an orthogonal state |
+| `test/utils/linalg.jl` | `subspace_projectability`: equals `total_projectability` for orthonormal columns, invariant under a change of basis of the columns, 0 for an orthogonal state |
 | `test/symmetry/orbital_reps.jl` | `_projection_combination` with `AtomicOrbital`s, two radial shells of one `l` |
 | `test/tightbinding/hopping_decay.jl` | Kane–Mele (short range, exact), Si2_wyckoff 16c vs 16d |
 | `test/interpolation/band_energy_residual.jl` | `max_kpoint` |
@@ -314,7 +314,7 @@ hopping_decay = 0.21
 
 Each step is one commit with its tests, in the order of "Implementation order and acceptance" of the design file.
 
-1. `span_projectability`, `hopping_decay`, `max_kpoint`, the `AtomicOrbital` path of `_projection_combination`.
+1. `subspace_projectability`, `hopping_decay`, `max_kpoint`, the `AtomicOrbital` path of `_projection_combination`.
 2. `src/basis_selection/`: types, windows, the explicit-list `select_basis`; CsSnI₃ integration test.
 3. Extension: `basis_candidates`, `detached_groups`, the enumerating `select_basis`.
 4. `WannierIO.write_isym`; `src/tools/select_basis.jl`, the lazy loading in `main`, the CLI test.
@@ -335,7 +335,7 @@ Facts from the survey of the four repositories:
 
 | File | Change |
 | --- | --- |
-| `jobs/pw2wan.py` | `build_pw2wan_ibz_param(*, atom_proj_dir, write_mmn = True)`: `irr_bz`, `atom_proj`, `atom_proj_ext`, `atom_proj_ortho = False`, no `atom_proj_exclude`. Job `pw2wan_ibz(code, param, nscf_save, nnkp, projectors)` that uploads the `<species>.dat` files and keeps `w90.isym`, `w90.iamn`, `w90.immn`, `w90.ieig`, `w90.orb`. With `write_mmn = False` it is the projection-only rerun, which keeps `w90.iamn`, `w90.isym`, `w90.orb`. |
+| `jobs/pw2wan.py` | Reuse the job `pw2wan`: same executable, checker and correctors. It gains `projectors: Sequence[ArtifactRef] = ()`, uploaded as the `<species>.dat` files of `atom_proj_dir`, and the `remote` entries `Maybe("w90.isym")`, `.iamn`, `.immn`, `.ieig`, `.orb` beside the existing ones, which are already `Maybe`. The defaults differ, so the builder is new: `build_pw2wan_ibz_param(*, write_mmn = True)` sets `irr_bz`, `atom_proj`, `atom_proj_ext`, `atom_proj_dir`, `atom_proj_ortho = False` and no `atom_proj_exclude`. With `write_mmn = False` it is the projection-only rerun. To check: that an optional argument left at its default keeps the cache keys of existing `pw2wan` runs. |
 | `jobs/pw.py` | `build_pw_nscf_param` gains the symmetric IBZ mesh (no `nosym`). Nothing else. |
 
 `pw2wannier90.x` must be the build with the IBZ export and external projectors; the codeset names it as its own `Code`.
@@ -348,16 +348,16 @@ Facts from the survey of the four repositories:
 | `files/select_basis.py` | `SelectBasisRequest` (the TOML above) with `render_select_basis_request`, and `read_select_basis_report` → `SelectBasisReport` (`outcome`, `selected`, `candidates`, `smallest_feasible_dimension`, missing shells, limiting kpoint) |
 | `superset.py` | `superset_shells(pseudo, tier) -> list[str]` (the tier table of the design file, from the valence configuration that `orbital.py` already classifies) and `superset_count(structure, shells)` for the count check |
 | `jobs/pao.py` | `pao_dat(code, param: PaoParam, pseudo) -> JobDef`: `pao <upf> <labels...> -o <species>.dat`, one call per species; `PaoParam` holds the labels and the confinement options |
-| `jobs/select_basis.py` | `wjl_select_basis(code, param: SelectBasisParam, export, reference_bands) -> JobDef`: `wannier select-basis w90 target.toml --out-prefix=selected`; `parser=` reads the report; `remote` keeps the report always and the model files as `Maybe(...)`. A completed search without a selection exits 0, so no `checker` is needed for it |
+| `jobs/wjl.py` | `wjl_nnkp(code, param: WjlNnkpParam) -> JobDef`: renders `w90.win` with the existing `.win` renderer and runs `wannier nnkp w90`, keeping `w90.nnkp` and `w90.win`. `wjl_select_basis(code, param: SelectBasisParam, export, reference_bands) -> JobDef`: `wannier select-basis w90 target.toml --out-prefix=selected`; `parser=` reads the report; `remote` keeps the report always and the model files as `Maybe(...)`. A completed search without a selection exits 0, so no `checker` is needed for it |
 | `flows/wannier_basis.py` | `@flow(spec=WannierBasisSpec) def wannier_basis(code: WannierBasisCode, param: WannierBasisParam) -> WannierBasisOutput` and `build_wannier_basis_param(structure, pseudos, *, target, outer, tolerance, kpoint_density_w90 = KPOINT_DENSITY_W90, prefer_small_basis = False, max_extensions = 2, ...)` |
 | `gears/wannier_basis.py` | the user-facing gear, after `gears/wannier_bands.py` |
 | `tests/test_flows.py` | builders and the pure helper `_next_step(report, state) -> Step` on the report fixture of a real run |
 
-Slots of `WannierBasisCode`: `scf`, `nscf`, `bands`, `w90_pp`, `pao`, `pw2wan`, `select_basis`. The flow body:
+Slots of `WannierBasisCode`: `scf`, `nscf`, `bands`, `nnkp`, `pao`, `pw2wan`, `select_basis`. The flow needs no wannier90: `nnkp` and `select_basis` are two `Code` fields that the codeset binds to the one `wannier` executable of Wannier.jl. The jobs are prefixed `wjl_`, as the wannier90 jobs are `w90_pp` and `w90_wann`. The flow body:
 
 1. `pw_scf` → `pw_bands` on the k-path → an internal job that renders the reference band files.
 2. `pw_nscf` on the IBZ of the mesh, with the bands the outer window needs and every semicore band.
-3. `w90_pp` for the `.nnkp` (or `wannier nnkp`, which writes the same file).
+3. `wjl_nnkp` for the `.nnkp`. It replaces `w90_pp` and with it the `correct_bvector` corrector, so a stencil failure of `wannier nnkp` is a command error the flow reports; to check on the first real run that `generate_nnkp` writes the `auto_projections` block `pw2wannier90.x` expects with `atom_proj`.
 4. `superset_shells` at the lowest tier that passes `superset_count` → `pao_dat` per species → `pw2wan_ibz` → `wjl_select_basis`.
 5. `_next_step` on the report:
 
@@ -371,12 +371,6 @@ Slots of `WannierBasisCode`: `scf`, `nscf`, `bands`, `w90_pp`, `pao`, `pw2wan`, 
 
 `WannierBasisOutput` holds the report, the artifacts of the selected model and the history of steps.
 
-## Open names
+## Decided names
 
-| Name | Where | Question |
-| --- | --- | --- |
-| `span_projectability` | Wannier.jl, exported | or `subspace_projectability` |
-| `hopping_decay` | Wannier.jl, exported | a ratio, not a `residual`; the name follows the existing test |
-| `BasisCandidate`, `DetachedGroup` | Wannier.jl, exported | |
-| `wjl_select_basis` | antia job | the convention wants `<bin>_<mode>` with a bin that is no flow domain, and `wannier` is the domain of `wannier_bands`; `wjl` is the default output prefix of the Julia command |
-| `wannier_basis` | antia flow | beside `wannier_bands` |
+`subspace_projectability` and `hopping_decay` (exported), `BasisCandidate`, `DetachedGroup`, `BasisSelection`, the folder `src/basis_selection/`, the antia jobs `wjl_nnkp` and `wjl_select_basis`, the flow `wannier_basis`.
