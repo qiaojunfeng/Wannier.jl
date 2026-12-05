@@ -334,8 +334,8 @@ Facts from the survey of the four repositories:
 
 | File | Change |
 | --- | --- |
-| `jobs/pw2wan.py` | Reuse the job `pw2wan`: same executable, checker and correctors. It gains `projectors: Sequence[ArtifactRef] = ()`, uploaded as the `<species>.dat` files of `atom_proj_dir`, and the `remote` entries `Maybe("w90.isym")`, `.iamn`, `.immn`, `.ieig`, `.orb` beside the existing ones, which are already `Maybe`. The defaults differ, so the builder is new: `build_pw2wan_ibz_param(*, write_mmn = True)` sets `irr_bz`, `atom_proj`, `atom_proj_ext`, `atom_proj_dir`, `atom_proj_ortho = False` and no `atom_proj_exclude`. With `write_mmn = False` it is the projection-only rerun. To check: that an optional argument left at its default keeps the cache keys of existing `pw2wan` runs. |
-| `jobs/pw.py` | `build_pw_nscf_param` gains the symmetric IBZ mesh (no `nosym`). Nothing else. |
+| `jobs/pw2wan.py` | A dedicated job `pw2wan_ibz(code, param, nscf_save, nnkp, projectors = [])` beside `pw2wan`, with `build_pw2wan_ibz_param(*, write_mmn = True)`. Reusing `pw2wan` was the first choice and was dropped: antia hashes the source of a job and its default-filled arguments into the cache key, so any edit to `pw2wan` would have invalidated every existing run. The job keeps `w90.iamn`, `.isym`, and `Maybe` `.immn`, `.ieig`, `.orb`; it sets `atom_proj_ext` and `atom_proj_dir` when `projectors` are given. |
+| `jobs/pw.py` | Unchanged: `build_pw_nscf_param` no longer forces `nosym`, so the flow builder only swaps the explicit kpoints for `KPointsCard.automatic(mp_grid)`. |
 
 `pw2wannier90.x` must be the build with the IBZ export and external projectors; the codeset names it as its own `Code`.
 
@@ -345,7 +345,7 @@ Facts from the survey of the four repositories:
 | --- | --- |
 | `files/band.py` | `render_w90_band_dat(eigenvalues, kpoints)`, `render_w90_band_kpt(kpoints)`, beside the readers |
 | `files/select_basis.py` | `SelectBasisRequest` (the TOML above) with `render_select_basis_request`, and `read_select_basis_report` → `SelectBasisReport` (`outcome`, `selected`, `candidates`, `smallest_feasible_dimension`, missing shells, limiting kpoint) |
-| `superset.py` | `superset_shells(pseudo, tier) -> list[str]` (the tier table of the design file, from the valence configuration that `orbital.py` already classifies) and `superset_count(structure, shells)` for the count check |
+| `superset.py` | `superset_shells(classification, tier) -> list[str]`, `superset_size`, `starting_tier`; originally sketched as `superset_shells(pseudo, tier) -> list[str]` (the tier table of the design file, from the valence configuration that `orbital.py` already classifies) and `superset_count(structure, shells)` for the count check |
 | `jobs/pao.py` | `pao_dat(code, param: PaoParam, pseudo) -> JobDef`: `pao <upf> <labels...> -o <species>.dat`, one call per species; `PaoParam` holds the labels and the confinement options |
 | `jobs/wjl.py` | `wjl_nnkp(code, param: WjlNnkpParam) -> JobDef`: renders `w90.win` with the existing `.win` renderer and runs `wannier nnkp w90`, keeping `w90.nnkp` and `w90.win`. `wjl_select_basis(code, param: SelectBasisParam, export, reference_bands) -> JobDef`: `wannier select-basis w90 target.toml --out-prefix=selected`; `parser=` reads the report; `remote` keeps the report always and the model files as `Maybe(...)`. A completed search without a selection exits 0, so no `checker` is needed for it |
 | `flows/wannier_basis.py` | `@flow(spec=WannierBasisSpec) def wannier_basis(code: WannierBasisCode, param: WannierBasisParam) -> WannierBasisOutput` and `build_wannier_basis_param(structure, pseudos, *, target, outer, tolerance, kpoint_density_w90 = KPOINT_DENSITY_W90, prefer_small_basis = False, max_extensions = 2, ...)` |

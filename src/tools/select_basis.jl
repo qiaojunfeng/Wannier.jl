@@ -316,7 +316,7 @@ function _write_report(file, selection::BasisSelection, request, prefix, sm, pro
         entry
     end
     open(file, "w") do io
-        println(io, "# ", WannierIO.default_header(), " select-basis report")
+        println(io, WannierIO.default_header(), " select-basis report")
         TOML.print(io, report; sorted = true)
     end
     return nothing
