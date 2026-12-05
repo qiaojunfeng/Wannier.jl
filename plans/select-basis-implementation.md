@@ -12,14 +12,14 @@ Implemented and tested:
 | `select_basis` on explicit lists, the enumerating method, `basis_candidates`, `detached_groups` | Wannier.jl, Crystalline extension | CsSnI₃ 4³ and 12³ (`test/integration/cssni3_select_basis.jl`, `test/band_topology/basis_selection.jl`) |
 | `wannier select-basis`, report, output files, lazy loading of the extension | `src/tools/select_basis.jl`, `cli/` | `test/tools/select_basis.jl` with a `wannier tb` round trip, `cli/test` |
 | `write_isym` | WannierIO.jl, branch `select-basis` | round trip on a dataset `.isym` |
-| `pw2wan_ibz`, `build_pw2wan_ibz_param` | antia-qe, branch `select-basis` | unit tests |
+| `pw2wan` with the `irr_bz` export, `build_pw2wan_ibz_param` | antia-qe, branch `select-basis` | unit tests |
 | `wannier_basis` flow, `pao_dat`, `wjl_nnkp`, `wjl_select_basis`, superset tiers, band-file writers, gear, skill | antia-wannier90, branch `select-basis` | unit tests; live runs on prnmarvel |
 
 Live runs through antia (QE with the IBZ export, `pao`, the `wannier` app; `/mnt/backup/test_antia_wjl/project`):
 
 | System | Window | Mesh | Selected | RMS / max (meV) |
 | --- | --- | --- | --- | --- |
-| Si | to 4 eV above the VBM | 12³ | 12 functions, 3s 3p + 3d (E) | 4.0 / 25 |
+| Si | to 4 eV above the VBM (the reference is now the CBM) | 12³ | 12 functions, 3s 3p + 3d (E) | 4.0 / 25 |
 | Cu | to 3 eV above E_F | 16³ | 9 functions, 4s 3d 4p | 1.4 / 32 |
 
 Not done:
@@ -27,10 +27,9 @@ Not done:
 - The paths of the flow that follow a report were not exercised by a live run: the next superset tier with the projection-only rerun, more bands, the dense mesh. They are covered by unit tests of the pure helpers only.
 - External PAOs in the Wannier.jl test suite (design step 4): the Si export exists (`/mnt/backup/test_antia_wjl/si_manual`, 8³) but is not a dataset.
 - Spin-orbit with PAO supersets. The `j = l ± ½` shells of a fully relativistic pseudopotential have different radial functions, so a `p ⊗ ½` candidate is not a combination of the columns of one radial key; `_radial_variants` covers spinless and hydrogen-like spinor supersets only.
-- The ranking of the next dimension by residual weight (`_residual_weight`); the candidates of one dimension are ordered by projectability.
 - The report names the worst-spanned state, not the shells to add; the flow goes to the next tier.
 - A section of the CsSnI₃ example page that calls `select_basis`.
-- `[sources]` of Wannier.jl still points at the GitHub `orb` branch of WannierIO.jl, which lacks `write_isym`; repin before a push.
+- `[sources]` of Wannier.jl points at the `select-basis` branch of WannierIO.jl, which is local only: push it before Wannier.jl.
 
 ## What exists and what is missing
 
@@ -41,7 +40,7 @@ Not done:
 | Recombination | `SymmetricModel(sm, projections, candidates; frozen_states, included_states)` | `_projection_combination` compares `p.n` and `p.α`, which an `AtomicOrbital` does not have. It must use the existing `_same_radial`, `_scalar_coefficients` and `_spinor_coefficients` |
 | Enumeration | `bloch_irreps`, `decompose_band_representation(; frozen, dimension, basis)`, `projection_options(; orbitals)`, `induced_irreps`, `irreps_mismatch` (Crystalline extension) | Restriction to the superset, expansion over radial shells |
 | Feasibility | `wannier_feasibility(sm, projections; frozen_ibz)`, `isfeasible`, `infeasible_kpoints` | — |
-| Projectability | `total_projectability(U)` = `Σ_n |U_mn|²`, valid for orthonormal columns only | The overlap-metric form and the residual weight |
+| Projectability | `total_projectability(U)` = `Σ_n |U_mn|²`, valid for orthonormal columns only | The overlap-metric form |
 | Localization | `Problem(model, obj, layout)`, `solve(problem, OptimLBFGS(...))` → `LocalizationResult` with `converged`, `termination_reason` | — (`localize` drops the result, so the search calls `solve`) |
 | Interpolation | `TightBindingModel(sm, U_ibz; centers = :target)`, `interpolate(tb, observables, kpoints)` | — |
 | Scoring | `band_energy_residual(E, E_ref; bands, window, block_search)` → `BandEnergyResidual` | The kpoint of the largest residual |
@@ -59,12 +58,6 @@ subspace_projectability(A::AbstractArray{<:Number, 3}; rtol = 1e-8) -> Matrix   
 ```
 
 The weight of each Bloch state inside the span of the columns of `A` (`n_bands × n_columns × n_kpoints`): the diagonal of `A (A†A)⁻¹ A†`, computed from the thin SVD of `A` at each kpoint with singular values below `rtol` times the largest dropped. It equals `total_projectability` for orthonormal columns. Exported, next to `total_projectability`.
-
-```julia
-_residual_weight(A, columns, states) -> Vector   # one weight per column of A
-```
-
-`w_j = Σ_{k, n ∈ states} |⟨φ_j|(1 − P)|ψ_nk⟩|²` with `P` the projector on the span of `A[:, columns, :]`; internal, used to rank the next dimension.
 
 ### `src/symmetry/orbital_reps.jl` — external PAOs as candidates
 
@@ -364,7 +357,7 @@ Facts from the survey of the four repositories:
 
 | File | Change |
 | --- | --- |
-| `jobs/pw2wan.py` | A dedicated job `pw2wan_ibz(code, param, nscf_save, nnkp, projectors = [])` beside `pw2wan`, with `build_pw2wan_ibz_param(*, write_mmn = True)`. Reusing `pw2wan` was the first choice and was dropped: antia hashes the source of a job and its default-filled arguments into the cache key, so any edit to `pw2wan` would have invalidated every existing run. The job keeps `w90.iamn`, `.isym`, and `Maybe` `.immn`, `.ieig`, `.orb`; it sets `atom_proj_ext` and `atom_proj_dir` when `projectors` are given. |
+| `jobs/pw2wan.py` | One job: `pw2wan(code, param, nscf_save, nnkp, projectors = [])` stages the `<species>.dat` files, sets `atom_proj_ext` and `atom_proj_dir` when they are given, and keeps `.iamn`, `.immn`, `.ieig`, `.isym`, `.orb` beside the full-mesh files, all `Maybe`. `build_pw2wan_ibz_param(*, write_mmn = True)` holds the IBZ defaults. A separate `pw2wan_ibz` job existed for a day, to keep the cache keys of existing `pw2wan` runs (antia hashes a job's source and default-filled arguments); the two differed by one upload line and the list of kept files, and losing those keys was judged fine. |
 | `jobs/pw.py` | Unchanged: `build_pw_nscf_param` no longer forces `nosym`, so the flow builder only swaps the explicit kpoints for `KPointsCard.automatic(mp_grid)`. |
 
 `pw2wannier90.x` must be the build with the IBZ export and external projectors; the codeset names it as its own `Code`.
