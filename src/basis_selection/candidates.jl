@@ -78,7 +78,8 @@ function _with_radial(
     coefficients = _is_spinor(o) ? _spinor_coefficients(o)[o.l] :
         reshape(ComplexF64.(_scalar_coefficients(o)[o.l]), :, 1)
     return AtomicOrbital(;
-        shell.center, shell.atom, shell.species, shell.radial, o.l, label = _orbital_label(o), coefficients,
+        shell.center, shell.atom, shell.species, shell.radial, o.l, coefficients,
+        label = _orbital_label(o) * (o isa SpinorHydrogenOrbital ? ", s = $(o.spin)" : ""),
     )
 end
 

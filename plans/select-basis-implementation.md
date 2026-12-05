@@ -24,9 +24,9 @@ Live runs through antia (QE with the IBZ export, `pao`, the `wannier` app; `/mnt
 
 Not done:
 
-- The paths of the flow that follow a report were not exercised by a live run: the next superset tier with the projection-only rerun, more bands, the dense mesh. They are covered by unit tests of the pure helpers only.
+- Of the paths of the flow that follow a report, the next superset tier and the added bands ran live (Si to 10 eV above the CBM); the dense mesh did not. The projection-only rerun was dropped: `pw2wannier90.x` writes the `.isym` in its overlap step only.
 - External PAOs in the Wannier.jl test suite (design step 4): the Si export exists (`/mnt/backup/test_antia_wjl/si_manual`, 8³) but is not a dataset.
-- Spin-orbit with PAO supersets. The `j = l ± ½` shells of a fully relativistic pseudopotential have different radial functions, so a `p ⊗ ½` candidate is not a combination of the columns of one radial key; `_radial_variants` covers spinless and hydrogen-like spinor supersets only.
+- Spin-orbit through antia has no live run (the test project has no fully relativistic library). In Wannier.jl it is done: a superset of `|l j m_j⟩` shells takes its candidates from the elementary coreps (`_is_j_resolved`, `_column_j`). PbTe, PseudoDojo FR, PAOs 5d 6s 6p 6d / 4d 5s 5p 5d, 8³, bands to 3 eV above the CBM: the 20 semicore d bands leave as a detached group, 20 functions are selected at 2.5 meV RMS and 17 meV at worst (`/mnt/backup/test_antia_wjl/pbte_soc`).
 - The report names the worst-spanned state, not the shells to add; the flow goes to the next tier.
 - A section of the CsSnI₃ example page that calls `select_basis`.
 - `[sources]` of Wannier.jl points at the `select-basis` branch of WannierIO.jl, which is local only: push it before Wannier.jl.

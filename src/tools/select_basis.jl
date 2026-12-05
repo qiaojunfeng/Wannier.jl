@@ -207,7 +207,8 @@ function _orbital_name(o::Wannier.Orbital, shells::AbstractDict)
         shell = o.radial <= length(names) ? names[o.radial] : "radial$(o.radial)"
         return "$(o.species)$(o.atom):$shell:$(replace(o.label, " " => ""))"
     end
-    return "($site):l$(o.l):m$(o.m)" * (hasproperty(o, :spin) ? ":s$(o.spin)" : "")
+    label = replace(Wannier._orbital_label(o), " " => "")
+    return "($site):$label" * (hasproperty(o, :spin) ? ",s=$(o.spin)" : "")
 end
 
 # The semicore columns of a request: integers as they are, "species:shell"
