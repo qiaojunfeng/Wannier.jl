@@ -102,8 +102,8 @@ end
 
 Fields carry docstrings and `$(FIELDS)`, as elsewhere. `n_wannier(c::BasisCandidate) = length(c.orbitals)`.
 
-- `outcome`: `:selected`, `:insufficient_band_coverage`, `:projector_outside_superset`, `:mesh_too_coarse`, `:budget_exhausted`.
-- `status`: `:passed`, `:infeasible`, `:outside_superset`, `:not_converged`, `:mesh_too_coarse`, `:residual_unexplained`, `:not_run`.
+- `outcome`: `:selected`, `:insufficient_band_coverage`, `:projector_outside_superset`, `:mesh_too_coarse`, `:budget_exhausted`, `:no_passing_basis`.
+- `status`: `:passed`, `:infeasible`, `:outside_superset`, `:missing_target_state`, `:not_converged`, `:mesh_too_coarse`, `:not_run`.
 
 **`windows.jl`**
 
@@ -145,7 +145,6 @@ Keywords, the same for both methods unless marked:
 | `atol_rms::Real`, `atol_max::Real` | required | tolerances on the held-out residual, eV |
 | `reference_bands::AbstractUnitRange` | `axes(E_ref, 1)` | rows of `E_ref` that correspond to the rows of `sm.eigenvalues`, for bands excluded from either |
 | `min_superset_projectability::Real` | `0.9` | gate of the superset check |
-| `max_hopping_decay::Real` | `0.01` | above it a failed residual is `:mesh_too_coarse` |
 | `stop_at_first_pass::Bool` | `false` | |
 | `max_candidates::Int` | `20` | per dimension |
 | `max_dimension::Union{Nothing, Int}` | `nothing` | enumeration only; `nothing` is the outer bound |

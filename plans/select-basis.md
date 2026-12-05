@@ -17,12 +17,12 @@ The target states are frozen, so every feasible basis reproduces them exactly on
 | Window and counts | hard, before localization | Does the export cover the window, without cutting a multiplet, with `max(n_frozen) ≤ n_wann ≤ min(n_outer)`? | `insufficient_band_coverage` |
 | Superset projectability | hard, before localization | Does the span of all superset columns hold every target state? | `projector_outside_superset` |
 | Symmetry feasibility | hard, before localization | Do the candidate's irrep multiplicities fit between the frozen and outer spaces at every IBZ kpoint? | candidate rejected |
-| Held-out band residual | the judge, after localization | Do the interpolated bands match independent DFT bands away from the mesh? | candidate fails; cause from the decay diagnostic |
+| Held-out band residual | the judge, after localization | Do the interpolated bands match independent DFT bands away from the mesh? | candidate is `mesh_too_coarse` |
 
 Two more quantities guide the search and explain a failure. Neither accepts or rejects.
 
 - **Candidate projectability.** The weight of the frozen states inside the span of the candidate's columns orders the candidates of one dimension, and its complement names the next shell to add (below). It is not a gate: the 4-function Sn 5s 5p basis of CsSnI₃ is the correct minimal basis, yet its Wannier functions are Sn–I antibonding hybrids and the frozen states carry much I 5p weight.
-- **Real-space decay.** For a localized candidate, the ratio of the largest `‖H(R)‖` on the outer shell of the Wigner–Seitz supercell to the largest overall, with `√ω_n` against half the supercell width. A failed residual with a slow decay is `mesh_too_coarse` for that candidate. A failed residual with a fast decay is flagged as suspect (local minimum, ambiguous block matching, mismatched reference).
+- **Real-space decay.** `hopping_decay`, the ratio of the largest `‖H(R)‖` in the outer shell of the R-space domain to the largest overall, is recorded per candidate but decides nothing. Measured on CsSnI₃, it does not separate the cases: the hoppings of a coarse mesh are aliased and look decayed (Sn 5s 5p on 4³: 8·10⁻⁴ with an RMS residual of 0.41 eV; I 5p + Sn 5p on the same mesh: 4·10⁻⁴ with 9 meV). A converged candidate that fails the residual is `mesh_too_coarse` by the argument above, since the frozen states are exact on the mesh; a candidate that did not converge is `not_converged`.
 
 Projectability uses the overlap metric, since the raw columns are not orthonormal: with `A` the columns in question at one kpoint, the weight of state `n` is the `n`-th diagonal element of `A (A†A)⁻¹ A†`. Thresholds are keywords of the request.
 
@@ -110,6 +110,7 @@ A completed search can end without a passing basis, or with one larger than the 
 | `projector_outside_superset` | Target states lie outside the superset, or a band representation needs a missing centre or shell | `pao` with the reported shells, then the projection step of the export, appended to the superset |
 | `mesh_too_coarse` | Feasible candidates exist, none passes, their decay is slow | Denser mesh |
 | `budget_exhausted` | Candidates or dimensions left untested | Raise the limits |
+| `no_passing_basis` | Every candidate was tested and none passes for another reason (infeasible, not converged) | Inspect the report |
 
 Malformed files, an inconsistent column map and an orthogonalized superset are command errors (`ArgumentError`, exit code 1).
 

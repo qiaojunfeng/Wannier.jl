@@ -16,3 +16,14 @@ with `format_projections` of WannierIO.
 Modules = [Wannier]
 Pages   = ["symmetry/setting.jl", "band_topology/band_representations.jl", "band_topology/kpath_irreps.jl"]
 ```
+
+## Basis selection
+
+The smallest basis of an energy window: [`select_basis`](@ref) localizes
+candidate bases recombined from one superset of trial projections and
+compares their interpolated bands with independent reference bands.
+
+```@autodocs
+Modules = [Wannier]
+Pages   = ["basis_selection/types.jl", "basis_selection/select_basis.jl"]
+```

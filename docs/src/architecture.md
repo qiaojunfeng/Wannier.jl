@@ -53,6 +53,7 @@ includes them in dependency order.
 | `realspace/` | real-space grids and Wannier functions |
 | `io/` | wannier90 files (`w90/`) and volumetric formats (`volume/`) |
 | `band_topology/` | the types and stubs of the band-representation analysis, filled by the Crystalline extension |
+| `basis_selection/` | the search for the smallest Wannier basis of an energy window (`select_basis`): the shared windows, the candidates recombined from a superset of projections, their localization and scoring, the result types; the enumeration of the candidates is filled by the Crystalline extension |
 | `analytic_models/` | the `Wannier.AnalyticModels` submodule of ready-made models |
 | `tools/` | the `Wannier.Tools` submodule of file-to-file workflows, and the `wannier` command line that runs them (`command.jl`) |
 
