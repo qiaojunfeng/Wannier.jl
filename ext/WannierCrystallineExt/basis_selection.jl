@@ -10,14 +10,22 @@ using WannierIO: Orbital
 function _superset_preferences(sm::SymmetricModel, projections, setting::StandardSetting, columns)
     shells = Wannier._superset_shells(projections, sm.crystal, columns)
     preferences = Dict{String, Vector{Int}}(label => Int[] for label in unique(setting.atom_labels))
-    for (species, l) in keys(shells)
+    for (species, l, _) in keys(shells)
         haskey(preferences, species) && l >= 0 && push!(preferences[species], l)
     end
+    foreach(unique!, values(preferences))
     for label in _wyckoff_label.(wyckoffs(setting.spacegroup_number, Val(3)))
         label in setting.atom_wyckoff || (preferences[label] = Int[])
     end
     return preferences
 end
+
+# Which band representations the candidates are drawn from. Spinless: the
+# elementary ones. Spinors: site irrep ⊗ spin ½, the products that
+# hydrogen-like and scalar-relativistic projections express, unless the
+# superset holds |l j m_j⟩ shells, whose bases are the elementary coreps.
+_candidate_basis(sm::SymmetricModel, projections) =
+    !Wannier.isspinor(sm) || Wannier._is_j_resolved(projections) ? :elementary : :projections
 
 function Wannier.basis_candidates(
         sm::SymmetricModel, projections::AbstractVector{<:Orbital}, setting::StandardSetting;
@@ -27,7 +35,7 @@ function Wannier.basis_candidates(
     )
     irreps = Wannier.bloch_irreps(sm, setting; window)
     combinations = Wannier.decompose_band_representation(
-        irreps; basis = Wannier.isspinor(sm) ? :projections : :elementary,
+        irreps; basis = _candidate_basis(sm, projections),
         allow_missing_kpoints = true, frozen = frozen_states, dimension,
     )
     preferences = _superset_preferences(sm, projections, setting, columns)

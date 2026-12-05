@@ -162,6 +162,15 @@ end
 # The superset model of the IBZ files of `prefix`, with the raw projections,
 # and its ordered orbitals: those of the `.nnkp`, else of the `.orb`
 function _read_superset(prefix::AbstractString)
+    isfile("$prefix.iamn") || throw(ArgumentError("$prefix.iamn does not exist"))
+    # the header line of the projections: bands, kpoints, projections
+    n_bands, _, n_projections = parse.(Int, split(open(io -> (readline(io); readline(io)), "$prefix.iamn")))
+    n_projections <= n_bands || throw(
+        ArgumentError(
+            "$prefix.iamn projects $n_bands bands on $n_projections orbitals: a superset needs " *
+                "at least as many bands as orbitals, compute more bands",
+        ),
+    )
     sm = read_w90_ibz(prefix; orthonormalize_projections = false)
     nnkp = read_nnkp("$prefix.nnkp")
     projections = if Wannier._has_nnkp_projections(nnkp)
