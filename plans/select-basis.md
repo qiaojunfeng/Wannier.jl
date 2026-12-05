@@ -49,9 +49,17 @@ wannier select-basis w90 target.toml --out-prefix=selected
 
 **Reference bands.** Wannier.jl does not read QE XML. Antia writes the reference in the wannier90 band format, `<reference>_band.dat` and `<reference>_band.kpt` (`WannierIO.read_w90_band`): fractional kpoints and eigenvalues in eV on the absolute scale of the `.ieig`. The files carry no metadata, so the request names their prefix and states the energy reference, the excluded bands and the spin convention. The reference is a band path, the QE bands calculation antia already runs: the training mesh cannot serve, since the frozen states are reproduced on it exactly, and step 7 drops the path points that coincide with it. The reader takes the kpoints from the `.kpt` file alone, without the label file, so any other kpoints off the training mesh are scored the same way.
 
-**Default superset.** The flow starts from a superset that is large enough for most windows and no larger, so that `pw2wannier90.x` normally runs once. Proposed default, per species: the valence shells of the pseudopotential, plus the lowest empty shell of each angular momentum up to one above the highest valence one, dropping the shells whose atomic level lies well above the upper edge of the outer window. The cost of a larger superset is one projection column per orbital in the `.iamn` and more candidates per dimension, bounded by `max_candidates`; it does not change the NSCF or the overlaps.
+**Default superset.** The flow starts from a superset that is large enough for most windows and no larger, so that `pw2wannier90.x` normally runs once. Shells are added in tiers per species:
 
-**Extending the superset.** When the command returns `projector_outside_superset`, the flow calls `pao` for the shells the report names and reruns only the projection step of the export: the NSCF, `.immn` and `.ieig` are reused. New columns are appended, so the existing ones keep their positions and identities. The flow stops after a fixed number of extensions and returns the last report.
+| Tier | Shells | Si | Cu |
+| --- | --- | --- | --- |
+| 0, default | valence shells of the pseudopotential, plus the missing `l ≤ 2` shells of the same row | 3s 3p 3d (9) | 3d 4s 4p (9) |
+| 1 | the next radial shell of each angular momentum present | + 4s 4p (13) | + 5s 4d (15) |
+| 2 | `l = 3`, or the shells a report names | + 4f | + 4f |
+
+Atomic levels do not choose the tier: they have another energy zero than the bands of the solid, they broaden and shift by several eV on bonding, and the level of an empty shell is set by the confinement radius of the PAO. The choice uses quantities of the solid. Before the export, the count of the NSCF eigenvalues: the superset needs at least as many orbitals as the largest number of target states at a kpoint, else the flow starts one tier higher. After the export, the superset projectability the command measures. The cost of a larger superset is one projection column per orbital in the `.iamn` and more candidates per dimension, bounded by `max_candidates`; it does not change the NSCF or the overlaps.
+
+**Extending the superset.** When the command returns `projector_outside_superset`, the flow calls `pao` for the shells the report names, or for the next tier when it names none, and reruns only the projection step of the export: the NSCF, `.immn` and `.ieig` are reused. New columns are appended, so the existing ones keep their positions and identities. The flow stops after a fixed number of extensions and returns the last report.
 
 **Superset export.** Antia exports the projections without QE orthogonalization (`atom_proj_ortho = .false.`): a Löwdin step over the whole superset mixes sites and shells into every column, so a subset is no longer the named orbitals. The command records the setting and rejects an orthogonalized superset unless the request allows it. Julia reads with `orthonormalize_projections = false`.
 
