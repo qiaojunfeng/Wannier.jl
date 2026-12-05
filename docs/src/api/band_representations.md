@@ -25,5 +25,5 @@ compares their interpolated bands with independent reference bands.
 
 ```@autodocs
 Modules = [Wannier]
-Pages   = ["basis_selection/types.jl", "basis_selection/select_basis.jl"]
+Pages   = ["basis_selection/types.jl", "basis_selection/select_basis.jl", "tightbinding/hopping_decay.jl"]
 ```

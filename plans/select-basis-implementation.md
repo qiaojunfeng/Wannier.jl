@@ -2,6 +2,36 @@
 
 Companion of [select-basis.md](select-basis.md), which fixes what the command decides and why. This file fixes where the code goes and what it is called. Signatures follow the argument order of `AGENTS.md`: subject, configuration, point of evaluation; tuning thresholds are keywords.
 
+## Status (2026-12-05)
+
+Implemented and tested:
+
+| Piece | Where | Checked by |
+| --- | --- | --- |
+| `subspace_projectability`, `hopping_decay`, `BandEnergyResidual.max_kpoint`, PAO recombination | Wannier.jl | unit tests |
+| `select_basis` on explicit lists, the enumerating method, `basis_candidates`, `detached_groups` | Wannier.jl, Crystalline extension | CsSnI₃ 4³ and 12³ (`test/integration/cssni3_select_basis.jl`, `test/band_topology/basis_selection.jl`) |
+| `wannier select-basis`, report, output files, lazy loading of the extension | `src/tools/select_basis.jl`, `cli/` | `test/tools/select_basis.jl` with a `wannier tb` round trip, `cli/test` |
+| `write_isym` | WannierIO.jl, branch `select-basis` | round trip on a dataset `.isym` |
+| `pw2wan_ibz`, `build_pw2wan_ibz_param` | antia-qe, branch `select-basis` | unit tests |
+| `wannier_basis` flow, `pao_dat`, `wjl_nnkp`, `wjl_select_basis`, superset tiers, band-file writers, gear, skill | antia-wannier90, branch `select-basis` | unit tests; live runs on prnmarvel |
+
+Live runs through antia (QE with the IBZ export, `pao`, the `wannier` app; `/mnt/backup/test_antia_wjl/project`):
+
+| System | Window | Mesh | Selected | RMS / max (meV) |
+| --- | --- | --- | --- | --- |
+| Si | to 4 eV above the VBM | 12³ | 12 functions, 3s 3p + 3d (E) | 4.0 / 25 |
+| Cu | to 3 eV above E_F | 16³ | 9 functions, 4s 3d 4p | 1.4 / 32 |
+
+Not done:
+
+- The paths of the flow that follow a report were not exercised by a live run: the next superset tier with the projection-only rerun, more bands, the dense mesh. They are covered by unit tests of the pure helpers only.
+- External PAOs in the Wannier.jl test suite (design step 4): the Si export exists (`/mnt/backup/test_antia_wjl/si_manual`, 8³) but is not a dataset.
+- Spin-orbit with PAO supersets. The `j = l ± ½` shells of a fully relativistic pseudopotential have different radial functions, so a `p ⊗ ½` candidate is not a combination of the columns of one radial key; `_radial_variants` covers spinless and hydrogen-like spinor supersets only.
+- The ranking of the next dimension by residual weight (`_residual_weight`); the candidates of one dimension are ordered by projectability.
+- The report names the worst-spanned state, not the shells to add; the flow goes to the next tier.
+- A section of the CsSnI₃ example page that calls `select_basis`.
+- `[sources]` of Wannier.jl still points at the GitHub `orb` branch of WannierIO.jl, which lacks `write_isym`; repin before a push.
+
 ## What exists and what is missing
 
 | Need | Exists | Missing |

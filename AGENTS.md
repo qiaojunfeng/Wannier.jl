@@ -188,6 +188,12 @@ package's only solver hierarchy.
   `reconstruct_fbz_files`). The full-mesh states ψ(k) = ĝ₀(k) ψ(ki) it
   assumes are the *reconstructed* states, in the reconstructed gauge. Never
   "unfold", which means supercell band unfolding
+- superset — the trial projections a basis is selected from
+  (`select_basis`): the orbitals of one projection run, the columns of the
+  model's `gauges`, from which every candidate basis is recombined by
+  `SymmetricModel(sm, projections, candidates)`. In code the list is
+  `projections`, as in that constructor; "superset" names its role in prose,
+  docstrings and the report. Never "pool"
 - `setting` — an ITA crystallographic setting: cell basis and origin,
   related to the input setting by `x_std = P x + p` (`standard_setting`,
   `StandardSetting`). Never configuration; a configurable value is an
