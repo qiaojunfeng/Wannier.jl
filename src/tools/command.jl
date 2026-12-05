@@ -1,6 +1,6 @@
 #=
 The command line of the Tools. `@command` registers one Tools method as a
-subcommand of the `wannier` app (`[apps.wannier]` in Project.toml), and
+subcommand of the `wannier` app (`[apps.wannier]` in cli/Project.toml), and
 `main` runs it from `ARGS`, also as `julia -m Wannier.Tools`. The argument
 and keyword types are read from the method signature, which is therefore the
 only place they are written: a subcommand cannot drift from its method.

@@ -62,34 +62,14 @@ julia --project=. -e 'using Pkg; Pkg.update(); Pkg.resolve(); Pkg.instantiate()'
 
 ### Command-line interface
 
-Additionally, there is a command-line interface (CLI)
+Install the `wannier` app from the repository's `cli/` package with Julia 1.13 or later:
 
-```bash
-cd Wannier.jl
-julia --project deps/build.jl install  # install CLI
+```julia
+using Pkg
+Pkg.Apps.add(url = "https://github.com/qiaojunfeng/Wannier.jl.git", subdir = "cli", rev = "link-split")
 ```
 
-The executable will be installed in ```~/.julia/bin/wjl```.
-
-After appending `~/.julia/bin` to your `$PATH`, you can use the CLI as follows:
-
-```bash
-$ wjl -h
-
-
-  wannier v0.1.0
-
-Julia package for Wannier functions.
-
-Usage
-
-  wannier <command>
-...
-```
-
-!!! note
-
-    Since julia needs precompilation of the code, there will be some delay when running the CLI.
+Add `~/.julia/bin` to your `PATH`, then run `wannier --help` to list the commands.
 
 ## Usage
 

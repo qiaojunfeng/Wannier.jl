@@ -210,8 +210,10 @@ need no knowledge of the core API. Everything else belongs in the core layers;
 a Tools function only reads, calls the core, and writes.
 
 - **Commands.** A Tools method marked `@command` is also a subcommand of the
-  `wannier` Pkg app (`[apps.wannier]`, or `julia -m Wannier.Tools`). Its
-  positional arguments are paths, prefixes or the few numbers the task needs;
+  `wannier` Pkg app in `cli/`. The launcher delegates to `Wannier.Tools.main`.
+  Load the symmetry dependencies when executing a command that requires
+  their extension methods. Positional arguments are paths, prefixes or the
+  few numbers the task needs;
   every argument and keyword carries a type the command line can parse
   (string, `Bool`, integer, real, integer list), with no `kwargs...`. The
   macro reads the types and defaults from the signature, so there is no table

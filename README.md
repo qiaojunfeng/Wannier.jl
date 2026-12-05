@@ -45,10 +45,11 @@ julia> using Pkg; Pkg.add("Wannier")
 ### Command line
 
 The most common file-to-file operations are also a `wannier` command, installed
-as a [Pkg app](https://pkgdocs.julialang.org/v1/apps/) (Julia 1.12 or later):
+as a [Pkg app](https://pkgdocs.julialang.org/v1/apps/) (Julia 1.13 or later):
 
 ```jl
-pkg> app add Wannier
+using Pkg
+Pkg.Apps.add(url = "https://github.com/qiaojunfeng/Wannier.jl.git", subdir = "cli", rev = "link-split")
 ```
 
 After appending `~/.julia/bin` to your `$PATH`:

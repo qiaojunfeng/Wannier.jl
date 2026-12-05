@@ -108,7 +108,7 @@ Pages   = ["tools/fermi_surface.jl"]
 ## Command line
 
 The Tools marked with [`@command`](@ref) are also subcommands of the `wannier`
-command line. Install it as a Pkg app with `pkg> app add Wannier`, or run it
+command line. Follow the [CLI installation instructions](../start.md#Command-line-interface), or run it
 without installing as `julia --project -m Wannier.Tools`:
 
 ```bash
