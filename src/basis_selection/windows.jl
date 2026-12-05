@@ -44,8 +44,9 @@ function _band_coverage(eigenvalues::AbstractMatrix{<:Real}, outer_max::Real)
 end
 
 # Which of the fractional `kpoints` lie outside the uniform mesh `kgrid`
-# (Γ-centered, as every mesh of the package).
-function _off_mesh(kpoints::AbstractVector, kgrid; atol::Real = 1.0e-6)
+# (Γ-centered, as every mesh of the package). `atol` is in units of the mesh
+# spacing, loose enough for the 6 decimals of a wannier90 `_band.kpt`.
+function _off_mesh(kpoints::AbstractVector, kgrid; atol::Real = 1.0e-4)
     return map(kpoints) do k
         x = collect(k) .* collect(kgrid)
         !all(abs.(x .- round.(x)) .< atol)

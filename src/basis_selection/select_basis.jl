@@ -47,8 +47,9 @@ aliased and look decayed (CsSnI₃, Sn 5s 5p basis on ``4^3``: a decay of
 - `atol_rms`, `atol_max`: tolerances on the band residual, in eV.
 - `frozen_margin`: the frozen window is the target window widened by this
   much at each finite edge, so that the scored states lie inside it.
-- `reference_bands`: the rows of `E_ref` that are the bands of `sm`, when
-  either holds bands the other excludes.
+- `reference_bands`: the rows of `E_ref` that are the bands of `sm`, from
+  its first one on, when `E_ref` holds bands the model excludes; they may
+  stop before the last band of `sm`, above the target window.
 - `min_superset_projectability`: a frozen state whose
   [`subspace_projectability`](@ref) onto the superset is lower ends the
   search with `:projector_outside_superset`.
@@ -190,7 +191,7 @@ function _selection_setup(
     )
     size(E_ref, 2) == length(kpoints) ||
         throw(DimensionMismatch("E_ref has $(size(E_ref, 2)) kpoints, kpoints $(length(kpoints))"))
-    length(reference_bands) == n_bands(sm) || throw(
+    length(reference_bands) <= n_bands(sm) || throw(
         DimensionMismatch("reference_bands selects $(length(reference_bands)) bands, the model has $(n_bands(sm))"),
     )
     E = sm.eigenvalues
@@ -219,6 +220,9 @@ function _selection_setup(
     off_mesh = findall(_off_mesh(kpoints, kgrid(sm)))
     isempty(off_mesh) && throw(ArgumentError("every reference kpoint lies on the mesh of the model"))
     reference = Matrix{T}(E_ref[reference_bands, off_mesh])
+    # a reference with fewer bands than the model must still hold every target state
+    all(>(target_window[2]), view(reference, size(reference, 1), :)) || length(reference_bands) == n_bands(sm) ||
+        throw(ArgumentError("the reference bands end inside the target window: the reference needs more bands"))
     # The interpolated bands start at the lowest included band. The pairing by
     # index needs to know which reference band that is: an open target and
     # the same number of bands below the outer window at every kpoint, in

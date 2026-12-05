@@ -1,0 +1,110 @@
+@testmodule SelectBasisCommand begin
+    # The select-basis command on the CsSnI3 superset, 4^3 mesh: the DFT band
+    # path is written in the wannier90 band format the command reads.
+    using Wannier, Wannier.Datasets, WannierIO
+    import Crystalline, Spglib
+    using QuantumEspressoIO: read_pw_xml
+    export prefix, workdir, write_request, run_command
+
+    root = dataset"CsSnI3"
+    prefix = joinpath(root, "k4", "CsSnI3")
+    qe = read_pw_xml(joinpath(root, "outputs", "qe_bands.xml"))
+    workdir = mktempdir()
+    WannierIO.write_w90_band_kpt(joinpath(workdir, "qe_band.kpt"); kpoints = qe.kpoints)
+    WannierIO.write_w90_band_dat(
+        joinpath(workdir, "qe_band.dat"); x = collect(1.0:length(qe.kpoints)), eigenvalues = qe.eigenvalues,
+    )
+    # the windows of test/integration/cssni3_select_basis.jl, relative to 3 eV
+    function write_request(name; rms = 0.01, max = 0.08, search = "", extra = "")
+        file = joinpath(workdir, name)
+        write(
+            file, """
+            [energy]
+            reference = 3.0
+            target = [0.0, 2.6]
+            outer = [-9.0, 6.0]
+
+            [reference_bands]
+            prefix = "qe"
+            first_band = 13
+
+            [tolerance]
+            rms = $rms
+            max = $max
+
+            [search]
+            $search
+
+            [solver]
+            max_iter = 3000
+            g_tol = 1e-6
+            $extra
+            """
+        )
+        return file
+    end
+    run_command(args...) = redirect_stdout(() -> Wannier.Tools.main(["select-basis", args...]), devnull)
+end
+
+@testitem "Tools.select_basis: report and the files of the selected basis" setup = [SelectBasisCommand] begin
+    using TOML, WannierIO
+    out = joinpath(workdir, "selected")
+    # Sn 5s 5p (columns 7:10) and I 5p + Sn 5p (8:19) as explicit candidates
+    request = write_request("explicit.toml"; search = "candidates = [[7, 8, 9, 10], [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]]")
+    @test run_command(prefix, request, "--out-prefix=$out") == 0
+    report = TOML.parsefile("$(out)_select_basis.toml")
+    @test report["outcome"] == "selected" && report["selected"] == 2
+    @test report["smallest_feasible_dimension"] == 4
+    @test report["mesh"]["kgrid"] == [4, 4, 4]
+    @test report["request"]["target_window"] == [3.0, 5.6]
+    @test report["superset"]["n_orbitals"] == 19 && length(report["superset"]["orbitals"]) == 19
+    @test report["windows"]["n_frozen_max"] == 4
+    coarse, selected = report["candidates"]
+    @test coarse["status"] == "mesh_too_coarse" && coarse["n_wann"] == 4 && coarse["feasible"]
+    @test coarse["residual_rms"] > 0.1 && length(coarse["residual_max_kpoint"]) == 3
+    @test selected["status"] == "passed" && selected["residual_rms"] < 0.01
+    @test selected["converged"] && length(selected["spreads"]) == 12
+
+    # the outputs are the IBZ files of the 12-function basis
+    sm = read_w90_ibz(out)
+    @test n_wannier(sm) == 12 && n_bands(sm) == 28
+    @test islink("$out.immn") && islink("$out.ieig") && !isfile("$out.orb")
+    U = read_u_mat("$(out)_u_ibz.mat").U
+    @test size(U) == (28, 12, n_kpoints(sm))
+    @test covariance_residual(U, sm) < 1.0e-6
+    @test spread(sm, U).Ω ≈ selected["spread"] atol = 1.0e-6
+    @test maximum(count(sm.frozen_states; dims = 1)) == 4
+    # and the other commands run on them
+    tb_prefix = joinpath(workdir, "tb")
+    code = redirect_stdout(devnull) do
+        Wannier.Tools.main(["tb", out, "$(out)_u_ibz.mat", "--symmetric", "--out-prefix=$tb_prefix"])
+    end
+    @test code == 0 && isfile("$(tb_prefix)_tb.dat")
+
+    # a rerun that selects nothing removes the model and keeps a report
+    strict = write_request("strict.toml"; rms = 1.0e-6, max = 1.0e-6, search = "candidates = [[7, 8, 9, 10]]")
+    @test run_command(prefix, strict, "--out-prefix=$out") == 0
+    @test TOML.parsefile("$(out)_select_basis.toml")["outcome"] == "mesh_too_coarse"
+    @test !any(isfile, out .* ("_u_ibz.mat", ".iamn", ".isym", ".nnkp", ".win")) && !islink("$out.immn")
+end
+
+@testitem "Tools.select_basis: enumeration and invalid requests" setup = [SelectBasisCommand] begin
+    using TOML
+    out = joinpath(workdir, "enumerated")
+    request = write_request("enumerate.toml"; search = "max_dimension = 5\nmax_candidates = 2")
+    @test run_command(prefix, request, "--out-prefix=$out") == 0
+    report = TOML.parsefile("$(out)_select_basis.toml")
+    @test report["outcome"] == "budget_exhausted" && report["unexplored_dimensions"] == collect(6:16)
+    @test [c["n_wann"] for c in report["candidates"]] == [4, 5]
+    @test report["candidates"][1]["combination"] == "(1b|A₁g) + (1b|T₁ᵤ) [4 bands]"
+    @test !isfile("$(out)_u_ibz.mat")
+
+    # invalid requests are reported in one line with exit code 1
+    failing(request) = redirect_stderr(() -> run_command(prefix, request, "--out-prefix=$out"), devnull)
+    @test failing(joinpath(workdir, "missing.toml")) == 1
+    @test failing(write_request("orthogonalized.toml"; extra = "[superset]\northogonalized = true")) == 1
+    @test failing(write_request("columns.toml"; search = "candidates = [[7, 8, 9, 40]]")) == 1
+    incomplete = joinpath(workdir, "incomplete.toml")
+    write(incomplete, "[energy]\nreference = 0.0\n")
+    @test failing(incomplete) == 1
+end

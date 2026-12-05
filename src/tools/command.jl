@@ -291,6 +291,29 @@ function (@main)(args::AbstractVector{<:AbstractString})
     end
 end
 
+"""the commands that need the symmetry extension of Wannier.jl (Crystalline
+and Spglib), which [`main`](@ref) loads through [`SYMMETRY_LOADER`](@ref)
+before it runs one"""
+const REQUIRES_SYMMETRY = Set{String}()
+
+"""
+A function that loads Crystalline and Spglib, set by the `wannier` app,
+which depends on both; `nothing` in a session that loads them itself. The
+packages are loaded only for a command of [`REQUIRES_SYMMETRY`](@ref), so
+that every other command starts without them.
+"""
+const SYMMETRY_LOADER = Ref{Any}(nothing)
+
+function _load_symmetry(name::AbstractString)
+    extension() = Base.get_extension(Wannier, :WannierCrystallineExt)
+    isnothing(extension()) || return nothing
+    isnothing(SYMMETRY_LOADER[]) || Base.invokelatest(SYMMETRY_LOADER[])
+    isnothing(extension()) && throw(
+        ArgumentError("`$name` needs Crystalline and Spglib: run it as `wannier $name`, or load both packages first"),
+    )
+    return nothing
+end
+
 function _main(args::AbstractVector{<:AbstractString})
     if isempty(args)
         _print_commands(stderr)
@@ -322,7 +345,8 @@ function _main(args::AbstractVector{<:AbstractString})
     # an invalid input the tool detects is reported like a usage error; any
     # other exception keeps its stack trace
     try
-        command.f(first(parsed)...; last(parsed)...)
+        name in REQUIRES_SYMMETRY && _load_symmetry(name)
+        Base.invokelatest(command.f, first(parsed)...; last(parsed)...)
     catch err
         err isa ArgumentError || rethrow()
         println(stderr, "wannier $name: ", err.msg)

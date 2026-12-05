@@ -63,6 +63,13 @@ Modules = [Wannier.Tools]
 Pages   = ["tools/localize.jl", "tools/spread.jl"]
 ```
 
+## Basis selection
+
+```@autodocs
+Modules = [Wannier.Tools]
+Pages   = ["tools/select_basis.jl"]
+```
+
 ## Manifold remixing
 
 ```@autodocs
