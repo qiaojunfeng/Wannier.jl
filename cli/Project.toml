@@ -8,7 +8,8 @@ Spglib = "f761d5c5-86db-4880-b97f-9680a7cccfb5"
 Wannier = "2b19380a-1f7e-4d7d-b1b8-8aa60b3321c9"
 
 [sources]
-Wannier = {url = "https://github.com/qiaojunfeng/Wannier.jl.git", rev = "link-split"}
+# Wannier = {url = "https://github.com/qiaojunfeng/Wannier.jl.git", rev = "link-split"}
+Wannier = {path = ".."}
 
 [weakdeps]
 Bravais = "ada6cbde-b013-4edf-aa94-f6abe8bd6e6b"
