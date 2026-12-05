@@ -33,6 +33,7 @@ end
     @test Wannier._outcome([candidate(4, :mesh_too_coarse), candidate(5, :not_converged)], Int[]) === :mesh_too_coarse
     @test Wannier._outcome([candidate(4, :infeasible), candidate(5, :not_run)], Int[]) === :budget_exhausted
     @test Wannier._outcome([candidate(4, :infeasible)], [5, 6]) === :budget_exhausted
+    @test Wannier._outcome([candidate(4, :mesh_too_coarse)], [5, 6]) === :budget_exhausted
     @test Wannier._outcome([candidate(4, :outside_superset), candidate(5, :outside_superset)], Int[]) === :projector_outside_superset
     @test Wannier._outcome([candidate(4, :infeasible), candidate(5, :not_converged)], Int[]) === :no_passing_basis
     @test Wannier._outcome(BasisCandidate{Float64}[], Int[]) === :no_passing_basis

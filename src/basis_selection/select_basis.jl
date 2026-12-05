@@ -82,60 +82,73 @@ function select_basis(
         atol_degeneracy::Real = 1.0e-4,
         show_progress::Bool = false,
         combinations::AbstractVector{<:AbstractString} = fill("", length(candidates)),
-        excluded_states::AbstractMatrix{Bool} = falses(size(sm.eigenvalues)),
-        detached::AbstractVector{DetachedGroup} = DetachedGroup[],
     ) where {T}
-    setup = _selection_setup(
-        sm, projections, kpoints, E_ref; target_window, outer_window, frozen_margin,
-        reference_bands, min_superset_projectability, atol_degeneracy, excluded_states,
-    )
-    setup isa BasisSelection && return _with_detached(setup, detached)
     length(combinations) == length(candidates) ||
         throw(DimensionMismatch("one combination label per candidate"))
-
+    setup = _selection_setup(
+        sm, projections, kpoints, E_ref; target_window, outer_window, frozen_margin,
+        reference_bands, min_superset_projectability, atol_degeneracy,
+    )
+    setup isa BasisSelection && return setup
     pending = [
         _screen_candidate(sm, projections, collect(Orbital, orbitals), String(label), setup)
             for (orbitals, label) in zip(candidates, combinations)
     ]
-    # by dimension, then by decreasing projectability of the frozen states
-    order = sortperm(pending; by = c -> (n_wannier(c), -c.projectability))
     tested = BasisCandidate{T}[]
+    _test_candidates!(
+        tested, sm, projections, pending, setup;
+        atol_rms, atol_max, stop_at_first_pass, n_restarts, max_iter, g_tol, show_progress,
+    )
+    return _selection(tested, setup)
+end
+
+# Test the screened candidates `pending` by dimension, then by decreasing
+# projectability of the frozen states, appending them to `tested`; stops
+# localizing after the first dimension with a passing candidate (after the
+# first passing candidate with `stop_at_first_pass`). Returns whether one passed.
+function _test_candidates!(
+        tested::Vector{BasisCandidate{T}}, sm, projections, pending, setup;
+        atol_rms, atol_max, stop_at_first_pass, n_restarts, max_iter, g_tol, show_progress,
+    ) where {T}
     passed_dimension = nothing
-    for i in order
+    for i in sortperm(pending; by = c -> (n_wannier(c), -c.projectability))
         candidate = pending[i]
         stop = !isnothing(passed_dimension) &&
             (stop_at_first_pass || n_wannier(candidate) > passed_dimension)
         if candidate.status === :not_run && !stop
             candidate = _evaluate_candidate(
-                sm, projections, candidate, setup;
-                atol_rms, atol_max, n_restarts, max_iter, g_tol,
+                sm, projections, candidate, setup; atol_rms, atol_max, n_restarts, max_iter, g_tol,
             )
             candidate.status === :passed && (passed_dimension = n_wannier(candidate))
         end
         show_progress && println(candidate)
         push!(tested, candidate)
     end
-    return _with_detached(_selection(tested, setup), detached)
+    return !isnothing(passed_dimension)
 end
 
 function select_basis end
 
 """
-    basis_candidates(sm, projections, setting; frozen_states, included_states, dimension,
-                     max_candidates = 20) -> (; candidates, combinations, outside_superset)
+    basis_candidates(sm, projections, setting; window, frozen_states = sm.frozen_states,
+                     dimension, max_candidates = 20, columns = eachindex(projections))
+        -> (; candidates, combinations, outside_superset, truncated, missing_klabels)
 
 The candidate bases of `dimension` Wannier functions that
 [`select_basis`](@ref) tests: every band representation of the space group
-of `setting` that contains the frozen multiplets and fits in the included
-bands of `sm` ([`decompose_band_representation`](@ref)), realized by
-orbitals of the superset `projections` ([`projection_options`](@ref),
-restricted to the angular momenta the superset holds on each site), once
-per choice of the radial functions it holds for them.
+of `setting` that contains the multiplets of `frozen_states` and fits in
+the bands of `sm` inside the energy `window`
+([`decompose_band_representation`](@ref)), realized by orbitals of the
+superset `projections` ([`projection_options`](@ref), restricted to the
+angular momenta the superset holds on each species), once per choice of the
+radial functions it holds for them. `columns` restricts the superset to
+some of its orbitals.
 
 Returns the orbital lists `candidates`, the label of the band
-representation of each in `combinations`, and in `outside_superset` the
-labels of the band representations that no orbitals of the superset
-realize. At most `max_candidates` are returned.
+representation of each in `combinations`, in `outside_superset` the labels
+of the band representations that no orbitals of the superset realize,
+whether more than `max_candidates` exist in `truncated`, and the maximal
+kpoints the mesh misses in `missing_klabels`.
 
 Requires `using Crystalline, Spglib` (package extension).
 """
@@ -148,8 +161,8 @@ function basis_candidates end
 The groups of bands of `sm` below the energy `below` (eV) that can be left
 out of a basis search together with the superset orbitals that carry them.
 A group qualifies when
-1. a gap of at least `atol_gap` separates it from the band above at every
-   IBZ kpoint,
+1. a gap of at least `atol_gap` separates all its bands from all the bands
+   above, so that an energy window leaves it out,
 2. it has as many bands as a closed set of shells of the superset has
    orbitals, and the [`subspace_projectability`](@ref) of its states onto
    them is at least `min_projectability`, and
@@ -170,7 +183,7 @@ function detached_groups end
 function _selection_setup(
         sm::SymmetricModel{T}, projections, kpoints, E_ref;
         target_window, outer_window, frozen_margin, reference_bands,
-        min_superset_projectability, atol_degeneracy, excluded_states,
+        min_superset_projectability, atol_degeneracy, columns = 1:n_wannier(sm),
     ) where {T}
     length(projections) == n_wannier(sm) || throw(
         DimensionMismatch("$(length(projections)) projections for a model with $(n_wannier(sm)) Wannier functions"),
@@ -180,14 +193,9 @@ function _selection_setup(
     length(reference_bands) == n_bands(sm) || throw(
         DimensionMismatch("reference_bands selects $(length(reference_bands)) bands, the model has $(n_bands(sm))"),
     )
-    size(excluded_states) == size(sm.eigenvalues) ||
-        throw(DimensionMismatch("excluded_states must have the size of the eigenvalues"))
     E = sm.eigenvalues
-    states = _selection_states(E, target_window, outer_window, frozen_margin; atol_degeneracy)
-    target = states.target .& .!excluded_states
-    frozen = states.frozen .& .!excluded_states
-    included = states.included .& .!excluded_states
-    projectability = _multiplet_average(subspace_projectability(sm.gauges), E; atol_degeneracy)
+    (; target, frozen, included) = _selection_states(E, target_window, outer_window, frozen_margin; atol_degeneracy)
+    projectability = _multiplet_average(subspace_projectability(sm.gauges[:, columns, :]), E; atol_degeneracy)
     empty_selection(outcome, message; limiting_kpoint = nothing) = BasisSelection{T}(
         outcome, nothing, BasisCandidate{T}[], nothing, target, frozen, included, DetachedGroup[],
         projectability, limiting_kpoint, Int[], message,
@@ -211,16 +219,20 @@ function _selection_setup(
     off_mesh = findall(_off_mesh(kpoints, kgrid(sm)))
     isempty(off_mesh) && throw(ArgumentError("every reference kpoint lies on the mesh of the model"))
     reference = Matrix{T}(E_ref[reference_bands, off_mesh])
-    # bands excluded at every kpoint (a detached group) leave the comparison
-    kept = findall(i -> !all(view(excluded_states, i, :)), axes(E, 1))
-    kept == first(kept):last(kept) || throw(ArgumentError("the excluded bands must be the lowest ones"))
-    reference = reference[first(kept):end, :]
+    # The interpolated bands start at the lowest included band. The pairing by
+    # index needs to know which reference band that is: an open target and
+    # the same number of bands below the outer window at every kpoint, in
+    # which case those bands leave the reference.
+    n_below = vec(count(<(outer_window[1]), E; dims = 1))
+    by_index = !isfinite(target_window[1]) && allequal(n_below)
+    by_index && (reference = reference[(first(n_below) + 1):end, :])
+    score_window = (by_index ? -Inf : max(target_window[1], outer_window[1]), target_window[2])
     n_frozen = vec(count(frozen; dims = 1))
     n_included = vec(count(included; dims = 1))
     return (;
         target, frozen, included, projectability,
         kpoints = [Vec3{T}(k) for k in kpoints[off_mesh]], reference,
-        target_window, by_index = !isfinite(target_window[1]),
+        target_window = score_window, by_index,
         dimensions = maximum(n_frozen):minimum(n_included),
     )
 end
@@ -312,8 +324,9 @@ end
 function _outcome(candidates::AbstractVector{<:BasisCandidate}, unexplored_dimensions)
     has(status) = any(c -> c.status === status, candidates)
     has(:passed) && return :selected
-    has(:mesh_too_coarse) && return :mesh_too_coarse
+    # an incomplete search cannot say that only a denser mesh helps
     isempty(unexplored_dimensions) && !has(:not_run) || return :budget_exhausted
+    has(:mesh_too_coarse) && return :mesh_too_coarse
     !isempty(candidates) && all(c -> c.status === :outside_superset, candidates) &&
         return :projector_outside_superset
     return :no_passing_basis
@@ -321,7 +334,7 @@ end
 
 function _selection(
         candidates::Vector{BasisCandidate{T}}, setup; unexplored_dimensions = Int[],
-        outside_superset = String[],
+        outside_superset = String[], detached = DetachedGroup[], note::AbstractString = "",
     ) where {T}
     selected = _rank(candidates)
     feasible = [n_wannier(c) for c in candidates if !isnothing(c.feasibility) && isfeasible(c.feasibility)]
@@ -339,7 +352,8 @@ function _selection(
     elseif outcome === :mesh_too_coarse
         "no candidate passes; bases of $(join(sort!(unique(coarse)), ", ")) functions need a denser mesh"
     elseif outcome === :budget_exhausted
-        "no candidate passes among those tested; the search did not reach every candidate"
+        "no candidate passes among those tested; the search did not reach every candidate" *
+            (isempty(coarse) ? "" : ", and the mesh is too coarse for the bases of $(join(sort!(unique(coarse)), ", ")) functions")
     elseif outcome === :projector_outside_superset
         "the candidates need orbitals outside the superset" *
             (isempty(outside_superset) ? "" : ": " * join(outside_superset, "; "))
@@ -348,6 +362,7 @@ function _selection(
     end
     return BasisSelection{T}(
         outcome, selected, candidates, smallest, setup.target, setup.frozen, setup.included,
-        DetachedGroup[], setup.projectability, nothing, collect(Int, unexplored_dimensions), message,
+        collect(DetachedGroup, detached), setup.projectability, nothing,
+        collect(Int, unexplored_dimensions), message * note,
     )
 end

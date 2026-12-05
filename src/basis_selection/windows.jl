@@ -10,7 +10,11 @@ function _selection_states(
     target_window[1] <= target_window[2] ||
         throw(ArgumentError("target_window must be (lo, hi) with lo ≤ hi"))
     frozen_margin >= 0 || throw(ArgumentError("frozen_margin must not be negative"))
-    frozen_window = (target_window[1] - frozen_margin, target_window[2] + frozen_margin)
+    # an open lower edge means every included state below the upper edge
+    open_below = !isfinite(target_window[1])
+    lo = open_below ? outer_window[1] : target_window[1]
+    target_window = (lo, target_window[2])
+    frozen_window = (open_below ? lo : lo - frozen_margin, target_window[2] + frozen_margin)
     outer_window[1] <= frozen_window[1] && frozen_window[2] <= outer_window[2] || throw(
         ArgumentError(
             "the outer window $outer_window must contain the target window widened by the " *

@@ -140,6 +140,7 @@ include("band_topology/kpath_irreps.jl")
 # the search for the smallest Wannier basis of an energy window
 include("basis_selection/types.jl")
 include("basis_selection/windows.jl")
+include("basis_selection/candidates.jl")
 include("basis_selection/select_basis.jl")
 
 # Analytic models and tools, as submodules

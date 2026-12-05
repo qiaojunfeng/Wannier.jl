@@ -42,5 +42,6 @@ include("induction.jl")
 include("decomposition.jl")
 include("projections.jl")
 include("kpath_irreps.jl")
+include("basis_selection.jl")
 
 end
