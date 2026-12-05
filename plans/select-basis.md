@@ -111,6 +111,7 @@ A completed search can end without a passing basis, or with one larger than the 
 | `insufficient_band_coverage` | The window needs more bands at some kpoint | NSCF with more bands |
 | `projector_outside_superset` | Target states lie outside the superset, or a band representation needs a missing centre or shell | `pao` with the reported shells, then the projection step of the export, appended to the superset |
 | `mesh_too_coarse` | Feasible candidates exist, none passes, their decay is slow | Denser mesh |
+| `outer_window_too_narrow` | More states are frozen at one kpoint than the outer window holds at another | Raise the outer edge; the flow sets it to the top of the bands the NSCF covers, and adds bands when that leaves too little room |
 | `budget_exhausted` | Candidates or dimensions left untested | Raise the limits |
 | `no_passing_basis` | Every candidate was tested and none passes for another reason (infeasible, not converged) | Inspect the report |
 

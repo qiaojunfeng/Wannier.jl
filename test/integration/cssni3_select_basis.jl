@@ -75,6 +75,10 @@ end
     short = select(4; outer_window = (-6.0, 40.0))
     @test short.outcome === :insufficient_band_coverage && isempty(short.candidates)
     @test short.limiting_kpoint isa Int
+    # an outer window that holds fewer states at one kpoint than are frozen at another
+    narrow = select(4; target_window = (-6.0, 5.6), outer_window = (-6.0, 5.7))
+    @test narrow.outcome === :outer_window_too_narrow && isempty(narrow.candidates)
+    @test occursin("raise its upper edge", narrow.message)
     # an orbital the superset does not hold, and a basis too small for the window
     sn_d = [
         WannierIO.HydrogenOrbital(; center = [0.5, 0.5, 0.5], n = 1, l = 2, m, α = 1.0, zaxis = [0.0, 0, 1], xaxis = [1.0, 0, 0])

@@ -126,6 +126,8 @@ Result of [`select_basis`](@ref).
 - `:selected`: `candidates[selected]` is the smallest basis that passes;
 - `:insufficient_band_coverage`: the bands of the model do not reach the
   top of the outer window at IBZ kpoint `limiting_kpoint`;
+- `:outer_window_too_narrow`: more states are frozen at one kpoint than the
+  outer window holds at another, so that no number of functions fits;
 - `:projector_outside_superset`: a frozen state lies outside the span of
   the superset, or every candidate needs an orbital outside it;
 - `:mesh_too_coarse`: no candidate passes, and at least one fails because

@@ -217,6 +217,15 @@ function _selection_setup(
             "$(round(weakest; digits = 3)) onto the superset, below $min_superset_projectability",
     )
 
+    n_frozen, n_included = vec(count(frozen; dims = 1)), vec(count(included; dims = 1))
+    most_frozen, at_frozen = findmax(n_frozen)
+    fewest_included, at_included = findmin(n_included)
+    most_frozen <= fewest_included || return empty_selection(
+        :outer_window_too_narrow,
+        "no number of Wannier functions fits: $most_frozen states are frozen at IBZ kpoint $at_frozen, " *
+            "but the outer window holds only $fewest_included at IBZ kpoint $at_included; raise its upper edge",
+    )
+
     off_mesh = findall(_off_mesh(kpoints, kgrid(sm)))
     isempty(off_mesh) && throw(ArgumentError("every reference kpoint lies on the mesh of the model"))
     reference = Matrix{T}(E_ref[reference_bands, off_mesh])
@@ -231,13 +240,11 @@ function _selection_setup(
     by_index = !isfinite(target_window[1]) && allequal(n_below)
     by_index && (reference = reference[(first(n_below) + 1):end, :])
     score_window = (by_index ? -Inf : max(target_window[1], outer_window[1]), target_window[2])
-    n_frozen = vec(count(frozen; dims = 1))
-    n_included = vec(count(included; dims = 1))
     return (;
         target, frozen, included, projectability,
         kpoints = [Vec3{T}(k) for k in kpoints[off_mesh]], reference,
         target_window = score_window, by_index,
-        dimensions = maximum(n_frozen):minimum(n_included),
+        dimensions = most_frozen:fewest_included,
     )
 end
 
