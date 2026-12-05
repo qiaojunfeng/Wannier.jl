@@ -21,9 +21,11 @@ Live runs through antia (QE with the IBZ export, `pao`, the `wannier` app; `/mnt
 | --- | --- | --- | --- | --- |
 | Si | to 4 eV above the VBM (the reference is now the CBM) | 12³ | 12 functions, 3s 3p + 3d (E) | 4.0 / 25 |
 | Cu | to 3 eV above E_F | 16³ | 9 functions, 4s 3d 4p | 1.4 / 32 |
+| Si | to 10 eV above the CBM | 12³ | 20 functions, 3s 4s 3p + two of 4p / 3d (T₂) + 3d (E), after tier 0 → 1 → 2 and 26 → 40 bands | 4.6 / 31 |
 
 Not done:
 
+- In that last run the tier-1 selection failed for want of bands, not of orbitals: its outer window ended too low for 20 functions, and the basis finally selected uses no tier-2 shell. The flow reached it because tier 2 forced more bands. A report that says "every candidate needs orbitals outside the superset" does not tell the two apart.
 - Of the paths of the flow that follow a report, the next superset tier and the added bands ran live (Si to 10 eV above the CBM); the dense mesh did not. The projection-only rerun was dropped: `pw2wannier90.x` writes the `.isym` in its overlap step only.
 - External PAOs in the Wannier.jl test suite (design step 4): the Si export exists (`/mnt/backup/test_antia_wjl/si_manual`, 8³) but is not a dataset.
 - Spin-orbit through antia has no live run (the test project has no fully relativistic library). In Wannier.jl it is done: a superset of `|l j m_j⟩` shells takes its candidates from the elementary coreps (`_is_j_resolved`, `_column_j`). PbTe, PseudoDojo FR, PAOs 5d 6s 6p 6d / 4d 5s 5p 5d, 8³, bands to 3 eV above the CBM: the 20 semicore d bands leave as a detached group, 20 functions are selected at 2.5 meV RMS and 17 meV at worst (`/mnt/backup/test_antia_wjl/pbte_soc`).
