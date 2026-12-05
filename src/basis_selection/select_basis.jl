@@ -332,6 +332,14 @@ function _rank(candidates::AbstractVector{<:BasisCandidate})
     return argmin(i -> (n_wannier(candidates[i]), candidates[i].Ω.Ω, candidates[i].residual.max, i), passed)
 end
 
+# "12 band representations (a; b; c; ...)": a count and the first few labels
+function _listing(labels::AbstractVector{<:AbstractString}; shown::Integer = 3)
+    unique_labels = unique(labels)
+    n = length(unique_labels)
+    listed = join(first(unique_labels, shown), "; ") * (n > shown ? "; ..." : "")
+    return "$n band representation$(n == 1 ? "" : "s") ($listed)"
+end
+
 function _outcome(candidates::AbstractVector{<:BasisCandidate}, unexplored_dimensions)
     has(status) = any(c -> c.status === status, candidates)
     has(:passed) && return :selected
@@ -361,7 +369,7 @@ function _selection(
                 "; bases of $(join(smaller, ", ")) functions are feasible but the mesh is too coarse for them"
         ) * (
             isempty(outside_superset) ? "" :
-                "; band representations outside the superset were skipped: " * join(outside_superset, "; ")
+                "; skipped $(_listing(outside_superset)), outside the superset"
         )
     elseif outcome === :mesh_too_coarse
         "no candidate passes; bases of $(join(sort!(unique(coarse)), ", ")) functions need a denser mesh"
@@ -370,7 +378,7 @@ function _selection(
             (isempty(coarse) ? "" : ", and the mesh is too coarse for the bases of $(join(sort!(unique(coarse)), ", ")) functions")
     elseif outcome === :projector_outside_superset
         "the candidates need orbitals outside the superset" *
-            (isempty(outside_superset) ? "" : ": " * join(outside_superset, "; "))
+            (isempty(outside_superset) ? "" : ": " * _listing(outside_superset))
     else
         "no candidate passes"
     end
