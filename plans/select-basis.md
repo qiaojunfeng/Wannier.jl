@@ -49,6 +49,10 @@ wannier select-basis w90 target.toml --out-prefix=selected
 
 **Reference bands.** Wannier.jl does not read QE XML. Antia writes the reference in the wannier90 band format, `<reference>_band.dat` and `<reference>_band.kpt` (`WannierIO.read_w90_band`): fractional kpoints and eigenvalues in eV on the absolute scale of the `.ieig`. The files carry no metadata, so the request names their prefix and states the energy reference, the excluded bands and the spin convention. The reference is a band path, the QE bands calculation antia already runs: the training mesh cannot serve, since the frozen states are reproduced on it exactly, and step 7 drops the path points that coincide with it. The reader takes the kpoints from the `.kpt` file alone, without the label file, so any other kpoints off the training mesh are scored the same way.
 
+**Default superset.** The flow starts from a superset that is large enough for most windows and no larger, so that `pw2wannier90.x` normally runs once. Proposed default, per species: the valence shells of the pseudopotential, plus the lowest empty shell of each angular momentum up to one above the highest valence one, dropping the shells whose atomic level lies well above the upper edge of the outer window. The cost of a larger superset is one projection column per orbital in the `.iamn` and more candidates per dimension, bounded by `max_candidates`; it does not change the NSCF or the overlaps.
+
+**Extending the superset.** When the command returns `projector_outside_superset`, the flow calls `pao` for the shells the report names and reruns only the projection step of the export: the NSCF, `.immn` and `.ieig` are reused. New columns are appended, so the existing ones keep their positions and identities. The flow stops after a fixed number of extensions and returns the last report.
+
 **Superset export.** Antia exports the projections without QE orthogonalization (`atom_proj_ortho = .false.`): a Löwdin step over the whole superset mixes sites and shells into every column, so a subset is no longer the named orbitals. The command records the setting and rejects an orthogonalized superset unless the request allows it. Julia reads with `orthonormalize_projections = false`.
 
 ## Repositories and implementation entry points
@@ -91,7 +95,7 @@ A completed search can end without a passing basis, or with one larger than the 
 | --- | --- | --- |
 | `selected` | A basis passed | Stage the model. If smaller candidates were `mesh_too_coarse` and the flow prefers a small basis, rerun the NSCF and export on a denser mesh and select again. |
 | `insufficient_band_coverage` | The window needs more bands at some kpoint | NSCF with more bands |
-| `projector_outside_superset` | Target states lie outside the superset, or a band representation needs a missing centre or shell | `pao` with the reported shells, then the export |
+| `projector_outside_superset` | Target states lie outside the superset, or a band representation needs a missing centre or shell | `pao` with the reported shells, then the projection step of the export, appended to the superset |
 | `mesh_too_coarse` | Feasible candidates exist, none passes, their decay is slow | Denser mesh |
 | `budget_exhausted` | Candidates or dimensions left untested | Raise the limits |
 
