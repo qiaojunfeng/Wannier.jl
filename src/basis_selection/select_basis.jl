@@ -56,6 +56,10 @@ aliased and look decayed (CsSnI₃, Sn 5s 5p basis on ``4^3``: a decay of
 - `stop_at_first_pass`: stop at the first candidate that passes.
 - `n_restarts`: further localizations of each candidate from perturbed
   starting gauges; the converged one of lowest spread is kept.
+- `objective`: the [`Objective`](@ref) every candidate is localized with.
+  With [`Frechet`](@ref) a localization does not stop at a vanishing
+  diagonal overlap, as the Marzari-Vanderbilt spread does for diffuse
+  functions on a coarse mesh.
 - `max_iter`, `g_tol`: of the solver ([`OptimLBFGS`](@ref)).
 - `atol_degeneracy`: states this close in energy are one multiplet.
 - `show_progress`: print one line per candidate.
@@ -79,6 +83,7 @@ function select_basis(
         min_superset_projectability::Real = 0.9,
         stop_at_first_pass::Bool = false,
         n_restarts::Integer = 0,
+        objective::Objective = default_objective(sm),
         max_iter::Integer = 1000,
         g_tol::Real = 1.0e-5,
         atol_degeneracy::Real = 1.0e-4,
@@ -99,7 +104,7 @@ function select_basis(
     tested = BasisCandidate{T}[]
     _test_candidates!(
         tested, sm, projections, pending, setup;
-        atol_rms, atol_max, stop_at_first_pass, n_restarts, max_iter, g_tol, show_progress,
+        atol_rms, atol_max, stop_at_first_pass, n_restarts, objective, max_iter, g_tol, show_progress,
     )
     return _selection(tested, setup)
 end
@@ -110,7 +115,7 @@ end
 # first passing candidate with `stop_at_first_pass`). Returns whether one passed.
 function _test_candidates!(
         tested::Vector{BasisCandidate{T}}, sm, projections, pending, setup;
-        atol_rms, atol_max, stop_at_first_pass, n_restarts, max_iter, g_tol, show_progress,
+        atol_rms, atol_max, stop_at_first_pass, n_restarts, objective, max_iter, g_tol, show_progress,
     ) where {T}
     passed_dimension = nothing
     for i in sortperm(pending; by = c -> (n_wannier(c), -c.projectability))
@@ -119,7 +124,7 @@ function _test_candidates!(
             (stop_at_first_pass || n_wannier(candidate) > passed_dimension)
         if candidate.status === :not_run && !stop
             candidate = _evaluate_candidate(
-                sm, projections, candidate, setup; atol_rms, atol_max, n_restarts, max_iter, g_tol,
+                sm, projections, candidate, setup; atol_rms, atol_max, n_restarts, objective, max_iter, g_tol,
             )
             candidate.status === :passed && (passed_dimension = n_wannier(candidate))
         end
@@ -283,7 +288,7 @@ end
 # and compare with the reference bands.
 function _evaluate_candidate(
         sm::SymmetricModel{T}, projections, candidate::BasisCandidate{T}, setup;
-        atol_rms, atol_max, n_restarts, max_iter, g_tol,
+        atol_rms, atol_max, n_restarts, objective, max_iter, g_tol,
     ) where {T}
     (; orbitals, combination, feasibility, projectability) = candidate
     finish(status; U = nothing, Ω = nothing, result = nothing, covariance = T(NaN), residual = nothing, decay = T(NaN)) =
@@ -302,7 +307,6 @@ function _evaluate_candidate(
     model = SymmetricModel(
         sm, projections, orbitals; frozen_states = setup.frozen, included_states = setup.included,
     )
-    objective = default_objective(model)
     problem = Problem(model, objective, default_layout(model, objective))
     results = map(0:n_restarts) do seed
         perturbation = seed == 0 ? 0.0 : 1.0e-2

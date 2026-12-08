@@ -159,6 +159,7 @@ function Wannier.select_basis(
         min_superset_projectability::Real = 0.9,
         stop_at_first_pass::Bool = false,
         n_restarts::Integer = 0,
+        objective::Wannier.Objective = Wannier.default_objective(sm),
         max_iter::Integer = 1000,
         g_tol::Real = 1.0e-5,
         atol_degeneracy::Real = 1.0e-4,
@@ -218,7 +219,7 @@ function Wannier.select_basis(
         (found.truncated || !isempty(dropped)) && push!(unexplored, dimension)
         passed = Wannier._test_candidates!(
             tested, sm, projections, pending, setup;
-            atol_rms, atol_max, stop_at_first_pass, n_restarts, max_iter, g_tol, show_progress,
+            atol_rms, atol_max, stop_at_first_pass, n_restarts, objective, max_iter, g_tol, show_progress,
         )
         passed && break
     end

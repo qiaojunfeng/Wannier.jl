@@ -88,6 +88,26 @@ end
     @test !any(isfile, out .* ("_u_ibz.mat", ".iamn", ".isym", ".nnkp", ".win")) && !islink("$out.immn")
 end
 
+@testitem "Tools.select_basis: the Fréchet objective" setup = [SelectBasisCommand] begin
+    using TOML
+    out = joinpath(workdir, "frechet")
+    candidates = "candidates = [[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]]"
+    request = write_request("frechet.toml"; search = candidates, extra = "objective = \"frechet\"")
+    @test run_command(prefix, request, "--out-prefix=$out") == 0
+    report = TOML.parsefile("$(out)_select_basis.toml")
+    @test report["request"]["objective"] == "frechet"
+    @test report["outcome"] == "selected"
+    frechet = only(report["candidates"])
+    @test frechet["converged"] && frechet["residual_rms"] < 0.01
+
+    # the default is the Marzari-Vanderbilt spread, whose minimum has the lower spread
+    request = write_request("default.toml"; search = candidates)
+    @test run_command(prefix, request, "--out-prefix=$out") == 0
+    report = TOML.parsefile("$(out)_select_basis.toml")
+    @test report["request"]["objective"] == "marzari_vanderbilt"
+    @test only(report["candidates"])["spread"] <= frechet["spread"] + 1.0e-6
+end
+
 @testitem "Tools.select_basis: enumeration and invalid requests" setup = [SelectBasisCommand] begin
     using TOML
     out = joinpath(workdir, "enumerated")
@@ -104,6 +124,7 @@ end
     @test failing(joinpath(workdir, "missing.toml")) == 1
     @test failing(write_request("orthogonalized.toml"; extra = "[superset]\northogonalized = true")) == 1
     @test failing(write_request("columns.toml"; search = "candidates = [[7, 8, 9, 40]]")) == 1
+    @test failing(write_request("objective.toml"; extra = "objective = \"spread\"")) == 1
     incomplete = joinpath(workdir, "incomplete.toml")
     write(incomplete, "[energy]\nreference = 0.0\n")
     @test failing(incomplete) == 1
