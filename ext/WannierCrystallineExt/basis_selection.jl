@@ -39,7 +39,8 @@ function Wannier.basis_candidates(
         allow_missing_kpoints = true, frozen = frozen_states, dimension,
     )
     preferences = _superset_preferences(sm, projections, setting, columns)
-    candidates, labels, outside_superset = Vector{Orbital}[], String[], String[]
+    outside_superset = String[]
+    realizations = Tuple{String, Vector{Vector{Orbital}}}[]
     truncated = false
     for combination in combinations
         options, more = try
@@ -50,14 +51,29 @@ function Wannier.basis_candidates(
             continue
         end
         truncated |= more
-        for option in options, variant in Wannier._radial_variants(_narrow_orbitals(option), projections, sm.crystal, columns)
-            if length(candidates) >= max_candidates
-                truncated = true
-                break
-            end
-            push!(candidates, variant)
-            push!(labels, string(combination))
+        variants = Vector{Orbital}[]
+        for option in options
+            remaining = max_candidates - length(variants)
+            remaining > 0 || (truncated = true; break)
+            found = Wannier._radial_variants(
+                _narrow_orbitals(option), projections, sm.crystal, columns; max_variants = remaining + 1,
+            )
+            length(found) > remaining && (truncated = true)
+            append!(variants, first(found, remaining))
         end
+        push!(realizations, (string(combination), variants))
+    end
+    # one candidate of each combination in turn, so that the radial variants
+    # of the first combination do not use up `max_candidates`
+    candidates, labels = Vector{Orbital}[], String[]
+    for i in 1:maximum(r -> length(r[2]), realizations; init = 0), (label, variants) in realizations
+        i <= length(variants) || continue
+        if length(candidates) >= max_candidates
+            truncated = true
+            break
+        end
+        push!(candidates, variants[i])
+        push!(labels, label)
     end
     return (; candidates, combinations = labels, outside_superset, truncated, irreps.missing_klabels)
 end
@@ -147,7 +163,7 @@ function Wannier.select_basis(
         g_tol::Real = 1.0e-5,
         atol_degeneracy::Real = 1.0e-4,
         show_progress::Bool = false,
-        max_candidates::Integer = 20,
+        max_candidates::Integer = 20, max_screened::Integer = 20 * max_candidates,
         max_dimension::Union{Nothing, Integer} = nothing,
         semicore::AbstractVector{<:Integer} = Int[],
         detach::Symbol = :semicore,
@@ -186,15 +202,20 @@ function Wannier.select_basis(
     for dimension in first(setup.dimensions):largest
         found = Wannier.basis_candidates(
             sm, projections, setting; window = outer_window, frozen_states = setup.frozen,
-            dimension, max_candidates, columns,
+            dimension, max_candidates = max_screened, columns,
         )
         append!(outside_superset, found.outside_superset)
         union!(missing_klabels, found.missing_klabels)
-        found.truncated && push!(unexplored, dimension)
         pending = [
             Wannier._screen_candidate(sm, projections, orbitals, label, setup)
                 for (orbitals, label) in zip(found.candidates, found.combinations)
         ]
+        # localize the `max_candidates` of highest projectability only
+        runnable = findall(c -> c.status === :not_run, pending)
+        sort!(runnable; by = i -> -pending[i].projectability)
+        dropped = sort!(runnable[(min(max_candidates, end) + 1):end])
+        deleteat!(pending, dropped)
+        (found.truncated || !isempty(dropped)) && push!(unexplored, dimension)
         passed = Wannier._test_candidates!(
             tested, sm, projections, pending, setup;
             atol_rms, atol_max, stop_at_first_pass, n_restarts, max_iter, g_tol, show_progress,

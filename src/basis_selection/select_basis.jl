@@ -60,8 +60,9 @@ aliased and look decayed (CsSnI₃, Sn 5s 5p basis on ``4^3``: a decay of
 - `atol_degeneracy`: states this close in energy are one multiplet.
 - `show_progress`: print one line per candidate.
 
-The enumerating form also takes `max_candidates` (per dimension),
-`max_dimension`, `semicore` (superset columns of the semicore shells) and
+The enumerating form also takes `max_candidates` (the candidates localized
+per dimension: those of highest projectability among the `max_screened`
+enumerated, which take the band representations in turn), `max_dimension`, `semicore` (superset columns of the semicore shells) and
 `detach` (`:none`, `:semicore`, `:all`), see [`detached_groups`](@ref).
 
 See [`BasisSelection`](@ref) for the outcomes and [`BasisCandidate`](@ref)
