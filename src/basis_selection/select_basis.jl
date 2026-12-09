@@ -56,10 +56,20 @@ aliased and look decayed (CsSnI₃, Sn 5s 5p basis on ``4^3``: a decay of
 - `stop_at_first_pass`: stop at the first candidate that passes.
 - `n_restarts`: further localizations of each candidate from perturbed
   starting gauges; the converged one of lowest spread is kept.
-- `objective`: the [`Objective`](@ref) every candidate is localized with.
-  With [`Frechet`](@ref) a localization does not stop at a vanishing
-  diagonal overlap, as the Marzari-Vanderbilt spread does for diffuse
-  functions on a coarse mesh.
+- `objective`: the [`Objective`](@ref) every candidate is localized with,
+  [`Frechet`](@ref) by default. Its minima are those of
+  [`MarzariVanderbilt`](@ref) to a relative spread of about ``10^{-4}``,
+  and it has no vanishing diagonal overlap to stop at, as the
+  Marzari-Vanderbilt spread does for diffuse functions (CsH on ``16^3``:
+  30 of 34 candidates).
+- `dis_proj_min`, `dis_proj_max`: projectability disentanglement, off by
+  default. With the projectability of the states onto the candidate (their
+  [`subspace_projectability`](@ref), averaged over each multiplet), a state
+  of the outer window is frozen as well from `dis_proj_max` on, and is
+  included only when it is frozen or reaches `dis_proj_min`, as in
+  [`disentanglement_states`](@ref). The states of the frozen window stay
+  frozen. A kpoint where the refined states no longer hold the candidate
+  keeps those of the windows.
 - `max_iter`, `g_tol`: of the solver ([`OptimLBFGS`](@ref)).
 - `atol_degeneracy`: states this close in energy are one multiplet.
 - `show_progress`: print one line per candidate.
@@ -83,7 +93,9 @@ function select_basis(
         min_superset_projectability::Real = 0.9,
         stop_at_first_pass::Bool = false,
         n_restarts::Integer = 0,
-        objective::Objective = default_objective(sm),
+        objective::Objective = Frechet(),
+        dis_proj_min::Union{Nothing, Real} = nothing,
+        dis_proj_max::Union{Nothing, Real} = nothing,
         max_iter::Integer = 1000,
         g_tol::Real = 1.0e-5,
         atol_degeneracy::Real = 1.0e-4,
@@ -104,7 +116,8 @@ function select_basis(
     tested = BasisCandidate{T}[]
     _test_candidates!(
         tested, sm, projections, pending, setup;
-        atol_rms, atol_max, stop_at_first_pass, n_restarts, objective, max_iter, g_tol, show_progress,
+        atol_rms, atol_max, stop_at_first_pass, n_restarts, objective, dis_proj_min, dis_proj_max, max_iter, g_tol,
+        show_progress,
     )
     return _selection(tested, setup)
 end
@@ -115,7 +128,8 @@ end
 # first passing candidate with `stop_at_first_pass`). Returns whether one passed.
 function _test_candidates!(
         tested::Vector{BasisCandidate{T}}, sm, projections, pending, setup;
-        atol_rms, atol_max, stop_at_first_pass, n_restarts, objective, max_iter, g_tol, show_progress,
+        atol_rms, atol_max, stop_at_first_pass, n_restarts, objective, dis_proj_min, dis_proj_max, max_iter, g_tol,
+        show_progress,
     ) where {T}
     passed_dimension = nothing
     for i in sortperm(pending; by = c -> (n_wannier(c), -c.projectability))
@@ -124,7 +138,7 @@ function _test_candidates!(
             (stop_at_first_pass || n_wannier(candidate) > passed_dimension)
         if candidate.status === :not_run && !stop
             candidate = _evaluate_candidate(
-                sm, projections, candidate, setup; atol_rms, atol_max, n_restarts, objective, max_iter, g_tol,
+                sm, projections, candidate, setup; atol_rms, atol_max, n_restarts, objective, dis_proj_min, dis_proj_max, max_iter, g_tol,
             )
             candidate.status === :passed && (passed_dimension = n_wannier(candidate))
         end
@@ -284,11 +298,39 @@ function _screen_candidate(sm::SymmetricModel{T}, projections, orbitals, combina
     return _candidate(orbitals, combination, status, T; feasibility, projectability)
 end
 
+# The frozen and included states of one candidate: those of the windows,
+# refined by the projectability of the states onto the candidate as
+# `disentanglement_states` does. A state of the outer window is also frozen
+# from `dis_proj_max` on, and stays included only when it is frozen or
+# reaches `dis_proj_min`. A kpoint where the refined sets no longer hold the
+# candidate (more frozen states than functions, or fewer included ones)
+# keeps the states of the windows, and so does the whole candidate when the
+# refined frozen states are infeasible under the symmetry.
+function _candidate_states(sm::SymmetricModel, projections, orbitals, setup, dis_proj_min, dis_proj_max)
+    isnothing(dis_proj_min) && isnothing(dis_proj_max) && return setup.frozen, setup.included
+    C = _projection_combination(projections, orbitals)
+    A = stack([sm.gauges[:, :, ik] * C for ik in 1:n_kpoints(sm)])
+    weights = _multiplet_average(subspace_projectability(A), sm.eigenvalues)
+    _check_projectability(weights, sm.eigenvalues, dis_proj_min, dis_proj_max)
+    frozen = isnothing(dis_proj_max) ? copy(setup.frozen) :
+        setup.frozen .| (setup.included .& (weights .>= dis_proj_max))
+    included = isnothing(dis_proj_min) ? copy(setup.included) :
+        setup.included .& (frozen .| (weights .>= dis_proj_min))
+    n_wann = length(orbitals)
+    for ik in axes(frozen, 2)
+        count(view(frozen, :, ik)) <= n_wann <= count(view(included, :, ik)) && continue
+        frozen[:, ik] .= view(setup.frozen, :, ik)
+        included[:, ik] .= view(setup.included, :, ik)
+    end
+    isfeasible(wannier_feasibility(sm, orbitals; frozen_ibz = frozen)) || (frozen = copy(setup.frozen))
+    return frozen, included .| frozen
+end
+
 # Localize one screened candidate, interpolate it at the reference kpoints
 # and compare with the reference bands.
 function _evaluate_candidate(
         sm::SymmetricModel{T}, projections, candidate::BasisCandidate{T}, setup;
-        atol_rms, atol_max, n_restarts, objective, max_iter, g_tol,
+        atol_rms, atol_max, n_restarts, objective, dis_proj_min, dis_proj_max, max_iter, g_tol,
     ) where {T}
     (; orbitals, combination, feasibility, projectability) = candidate
     finish(status; U = nothing, Ω = nothing, result = nothing, covariance = T(NaN), residual = nothing, decay = T(NaN)) =
@@ -304,9 +346,8 @@ function _evaluate_candidate(
     selected = setup.target_window[1] .<= setup.reference .<= setup.target_window[2]
     maximum(count(selected; dims = 1)) <= length(orbitals) || return finish(:missing_target_state)
 
-    model = SymmetricModel(
-        sm, projections, orbitals; frozen_states = setup.frozen, included_states = setup.included,
-    )
+    frozen, included = _candidate_states(sm, projections, orbitals, setup, dis_proj_min, dis_proj_max)
+    model = SymmetricModel(sm, projections, orbitals; frozen_states = frozen, included_states = included)
     problem = Problem(model, objective, default_layout(model, objective))
     results = map(0:n_restarts) do seed
         perturbation = seed == 0 ? 0.0 : 1.0e-2

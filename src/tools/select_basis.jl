@@ -43,8 +43,12 @@ max_dimension = 12
 stop_at_first_pass = false
 candidates = [[1, 2, 3, 4]]   # explicit bases as superset columns, instead of the enumeration
 
+[disentanglement]             # optional: projectability thresholds, off by default
+dis_proj_min = 0.01           # a state below it leaves the included states of a candidate
+dis_proj_max = 0.95           # a state from it on is frozen as well
+
 [solver]                      # optional
-objective = "marzari_vanderbilt"   # or "frechet"
+objective = "frechet"        # or "marzari_vanderbilt"
 max_iter = 1000
 g_tol = 1e-5
 n_restarts = 0
@@ -93,7 +97,7 @@ why, and the files of an earlier selection under `out_prefix` are removed.
         request.target_window, request.outer_window, request.atol_rms, request.atol_max,
         request.frozen_margin, reference_bands, request.min_superset_projectability,
         request.stop_at_first_pass, request.n_restarts, request.max_iter, request.g_tol,
-        objective = _request_objective(request.objective),
+        objective = _request_objective(request.objective), request.dis_proj_min, request.dis_proj_max,
     )
     selection = if isnothing(request.candidates)
         win = read_win("$prefix.win")
@@ -137,6 +141,8 @@ function _read_request(file::AbstractString)
         return (Float64(w[1]) + reference, Float64(w[2]) + reference)
     end
     detach = Symbol(get(search, "detach", "semicore"))
+    disentanglement = section("disentanglement")
+    threshold(key) = haskey(disentanglement, key) ? Float64(disentanglement[key]) : nothing
     reference_prefix = String(required(bands, "reference_bands", "prefix"))
     isabspath(reference_prefix) || (reference_prefix = joinpath(dirname(abspath(file)), reference_prefix))
     return (;
@@ -158,7 +164,8 @@ function _read_request(file::AbstractString)
         candidates = haskey(search, "candidates") ? [Int.(c) for c in search["candidates"]] : nothing,
         max_iter = Int(get(solver, "max_iter", 1000)), g_tol = Float64(get(solver, "g_tol", 1.0e-5)),
         n_restarts = Int(get(solver, "n_restarts", 0)),
-        objective = String(get(solver, "objective", "marzari_vanderbilt")),
+        objective = String(get(solver, "objective", "frechet")),
+        dis_proj_min = threshold("dis_proj_min"), dis_proj_max = threshold("dis_proj_max"),
     )
 end
 
@@ -278,6 +285,7 @@ function _write_report(file, selection::BasisSelection, request, prefix, sm, pro
             "stop_at_first_pass" => request.stop_at_first_pass,
             "max_iter" => request.max_iter, "g_tol" => request.g_tol, "n_restarts" => request.n_restarts,
             "objective" => request.objective,
+            ("$key" => getfield(request, key) for key in (:dis_proj_min, :dis_proj_max) if !isnothing(getfield(request, key)))...,
             "min_superset_projectability" => request.min_superset_projectability,
         ),
         "superset" => Dict{String, Any}(

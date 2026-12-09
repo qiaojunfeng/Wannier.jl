@@ -88,24 +88,51 @@ end
     @test !any(isfile, out .* ("_u_ibz.mat", ".iamn", ".isym", ".nnkp", ".win")) && !islink("$out.immn")
 end
 
-@testitem "Tools.select_basis: the Fréchet objective" setup = [SelectBasisCommand] begin
+@testitem "Tools.select_basis: the objective" setup = [SelectBasisCommand] begin
     using TOML
-    out = joinpath(workdir, "frechet")
+    out = joinpath(workdir, "objective")
     candidates = "candidates = [[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]]"
-    request = write_request("frechet.toml"; search = candidates, extra = "objective = \"frechet\"")
-    @test run_command(prefix, request, "--out-prefix=$out") == 0
+    # the default is the Fréchet spread
+    @test run_command(prefix, write_request("default.toml"; search = candidates), "--out-prefix=$out") == 0
     report = TOML.parsefile("$(out)_select_basis.toml")
-    @test report["request"]["objective"] == "frechet"
-    @test report["outcome"] == "selected"
+    @test report["request"]["objective"] == "frechet" && report["outcome"] == "selected"
     frechet = only(report["candidates"])
     @test frechet["converged"] && frechet["residual_rms"] < 0.01
 
-    # the default is the Marzari-Vanderbilt spread, whose minimum has the lower spread
-    request = write_request("default.toml"; search = candidates)
+    # the minimum of the Marzari-Vanderbilt spread is the same one, slightly lower in that spread
+    request = write_request("mv.toml"; search = candidates, extra = "objective = \"marzari_vanderbilt\"")
     @test run_command(prefix, request, "--out-prefix=$out") == 0
     report = TOML.parsefile("$(out)_select_basis.toml")
     @test report["request"]["objective"] == "marzari_vanderbilt"
-    @test only(report["candidates"])["spread"] <= frechet["spread"] + 1.0e-6
+    mv = only(report["candidates"])
+    @test mv["spread"] <= frechet["spread"] + 1.0e-6
+    @test mv["spread"] ≈ frechet["spread"] rtol = 1.0e-2
+end
+
+@testitem "Tools.select_basis: projectability disentanglement" setup = [SelectBasisCommand] begin
+    using TOML, Wannier
+    out = joinpath(workdir, "projectability")
+    candidates = "candidates = [[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]]"
+    thresholds = "[disentanglement]\ndis_proj_min = 0.01\ndis_proj_max = 0.95"
+    request = write_request("projectability.toml"; search = candidates, extra = thresholds)
+    @test run_command(prefix, request, "--out-prefix=$out") == 0
+    report = TOML.parsefile("$(out)_select_basis.toml")
+    @test report["request"]["dis_proj_min"] == 0.01 && report["request"]["dis_proj_max"] == 0.95
+    candidate = only(report["candidates"])
+    @test candidate["converged"] && candidate["residual_rms"] < 0.05
+
+    # the states of a candidate: those of the windows, more of them frozen, fewer included
+    sm, projections = Wannier.Tools._read_superset(prefix)
+    E = sm.eigenvalues
+    (; frozen, included) = Wannier._selection_states(E, (3.0, 5.6), (-6.0, 9.0), 0.0; atol_degeneracy = 1.0e-4)
+    setup = (; frozen, included)
+    orbitals = projections[8:19]
+    @test Wannier._candidate_states(sm, projections, orbitals, setup, nothing, nothing) == (frozen, included)
+    refined_frozen, refined_included = Wannier._candidate_states(sm, projections, orbitals, setup, 0.01, 0.95)
+    @test all(refined_frozen[frozen]) && all(included[refined_included]) && all(refined_included[refined_frozen])
+    @test count(refined_frozen) > count(frozen) && count(refined_included) < count(included)
+    @test all(<=(12), count(refined_frozen; dims = 1)) && all(>=(12), count(refined_included; dims = 1))
+    @test_throws ArgumentError Wannier._candidate_states(sm, projections, orbitals, setup, 0.5, 0.2)
 end
 
 @testitem "Tools.select_basis: enumeration and invalid requests" setup = [SelectBasisCommand] begin
