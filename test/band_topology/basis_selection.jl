@@ -70,6 +70,9 @@ end
     @test selection.candidates[selection.selected].combination == "(3c|A₂ᵤ) + (3c|Eᵤ) + (1b|T₁ᵤ) [12 bands]"
     @test all(c -> c.status === :mesh_too_coarse, selection.candidates[1:(end - 1)])
     @test selection.smallest_feasible_dimension == 4 && isempty(selection.unexplored_dimensions)
+    # one localization per band representation of a dimension
+    localized = filter(c -> !isnothing(c.residual), selection.candidates)
+    @test allunique((n_wannier(c), c.combination) for c in localized)
     # an open target takes every included state below its upper edge: 13 functions
     valence = enumerate_and_select(; target_window = (-Inf, 5.6))
     @test valence.outcome === :selected && n_wannier(only(valence.candidates)) == 13

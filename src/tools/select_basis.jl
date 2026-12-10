@@ -38,7 +38,7 @@ min_projectability = 0.9
 
 [search]                      # optional
 detach = "semicore"           # "none", "semicore", "all"
-max_candidates = 20
+max_candidates = 20           # band representations localized per dimension
 max_dimension = 12
 stop_at_first_pass = false
 candidates = [[1, 2, 3, 4]]   # explicit bases as superset columns, instead of the enumeration

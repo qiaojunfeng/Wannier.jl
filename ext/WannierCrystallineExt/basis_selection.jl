@@ -213,12 +213,16 @@ function Wannier.select_basis(
             Wannier._screen_candidate(sm, projections, orbitals, label, setup)
                 for (orbitals, label) in zip(found.candidates, found.combinations)
         ]
-        # localize the `max_candidates` of highest projectability only
+        # One localization per band representation: of the candidates that
+        # realize it with different orbitals of the superset, the one of
+        # highest projectability, which gives the lowest residual of them.
+        # Of these, localize the `max_candidates` of highest projectability.
         runnable = findall(c -> c.status === :not_run, pending)
         sort!(runnable; by = i -> -pending[i].projectability)
-        dropped = sort!(runnable[(min(max_candidates, end) + 1):end])
-        deleteat!(pending, dropped)
-        (found.truncated || !isempty(dropped)) && push!(unexplored, dimension)
+        representatives = unique(i -> pending[i].combination, runnable)
+        kept = representatives[1:min(max_candidates, end)]
+        deleteat!(pending, sort!(setdiff(runnable, kept)))
+        (found.truncated || length(representatives) > length(kept)) && push!(unexplored, dimension)
         passed = Wannier._test_candidates!(
             tested, sm, projections, pending, setup;
             atol_rms, atol_max, stop_at_first_pass, n_restarts, objective, dis_proj_min, dis_proj_max, max_iter, g_tol,
