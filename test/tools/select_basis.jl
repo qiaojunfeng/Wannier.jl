@@ -133,6 +133,23 @@ end
     @test count(refined_frozen) > count(frozen) && count(refined_included) < count(included)
     @test all(<=(12), count(refined_frozen; dims = 1)) && all(>=(12), count(refined_included; dims = 1))
     @test_throws ArgumentError Wannier._candidate_states(sm, projections, orbitals, setup, 0.5, 0.2)
+
+    # freeze_by_projectability: the threshold is the smallest projectability of the frozen states
+    C = Wannier._projection_combination(projections, orbitals)
+    A = stack([sm.gauges[:, :, ik] * C for ik in 1:n_kpoints(sm)])
+    weights = Wannier._multiplet_average(subspace_projectability(A), E)
+    own = Wannier._candidate_states(sm, projections, orbitals, setup, nothing, nothing, true)
+    @test own == Wannier._candidate_states(sm, projections, orbitals, setup, nothing, minimum(weights[frozen]))
+    @test all(own[1][frozen]) && own[2] == included
+    @test_throws ArgumentError Wannier._candidate_states(sm, projections, orbitals, setup, nothing, 0.95, true)
+    own_request = write_request(
+        "own.toml"; search = candidates * "\norder = \"projectability\"",
+        extra = "[disentanglement]\nfreeze_by_projectability = true",
+    )
+    @test run_command(prefix, own_request, "--out-prefix=$out") == 0
+    report = TOML.parsefile("$(out)_select_basis.toml")
+    @test report["request"]["freeze_by_projectability"] && report["request"]["order"] == "projectability"
+    @test only(report["candidates"])["converged"]
 end
 
 @testitem "Tools.select_basis: enumeration and invalid requests" setup = [SelectBasisCommand] begin

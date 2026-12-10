@@ -162,6 +162,8 @@ function Wannier.select_basis(
         objective::Wannier.Objective = Wannier.Frechet(),
         dis_proj_min::Union{Nothing, Real} = nothing,
         dis_proj_max::Union{Nothing, Real} = nothing,
+        freeze_by_projectability::Bool = false,
+        order::Symbol = :dimension,
         max_iter::Integer = 1000,
         g_tol::Real = 1.0e-5,
         atol_degeneracy::Real = 1.0e-4,
@@ -172,6 +174,8 @@ function Wannier.select_basis(
         detach::Symbol = :semicore,
         atol_gap::Real = 0.1,
     ) where {T}
+    order in (:dimension, :projectability) ||
+        throw(ArgumentError("order must be :dimension or :projectability, got $(repr(order))"))
     detach in (:none, :semicore, :all) ||
         throw(ArgumentError("detach must be :none, :semicore or :all, got $(repr(detach))"))
     # the groups below the target that leave the search with their orbitals
@@ -199,7 +203,7 @@ function Wannier.select_basis(
     setup isa BasisSelection && return Wannier._with_detached(setup, groups)
 
     largest = isnothing(max_dimension) ? last(setup.dimensions) : min(last(setup.dimensions), max_dimension)
-    tested = BasisCandidate{T}[]
+    tested, screened = BasisCandidate{T}[], BasisCandidate{T}[]
     outside_superset, missing_klabels, unexplored = String[], String[], Int[]
     passed = false
     for dimension in first(setup.dimensions):largest
@@ -223,13 +227,25 @@ function Wannier.select_basis(
         kept = representatives[1:min(max_candidates, end)]
         deleteat!(pending, sort!(setdiff(runnable, kept)))
         (found.truncated || length(representatives) > length(kept)) && push!(unexplored, dimension)
+        if order === :projectability
+            append!(screened, pending)
+            continue
+        end
         passed = Wannier._test_candidates!(
             tested, sm, projections, pending, setup;
-            atol_rms, atol_max, stop_at_first_pass, n_restarts, objective, dis_proj_min, dis_proj_max, max_iter, g_tol,
-            show_progress,
+            atol_rms, atol_max, stop_at_first_pass, order, n_restarts, objective, dis_proj_min, dis_proj_max,
+            freeze_by_projectability, max_iter, g_tol, show_progress,
         )
         passed && break
     end
+    # by projectability: the candidates of every dimension in one order
+    order === :projectability && (
+        passed = Wannier._test_candidates!(
+            tested, sm, projections, screened, setup;
+            atol_rms, atol_max, stop_at_first_pass, order, n_restarts, objective, dis_proj_min, dis_proj_max,
+            freeze_by_projectability, max_iter, g_tol, show_progress,
+        )
+    )
     passed || append!(unexplored, (largest + 1):last(setup.dimensions))
     note = isempty(missing_klabels) ? "" :
         "; the mesh misses the maximal kpoints $(join(missing_klabels, ", ")), so the band representations are under-determined"

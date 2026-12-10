@@ -82,6 +82,14 @@ end
     @test cut.outcome === :budget_exhausted && cut.unexplored_dimensions == 6:16
     @test n_wannier.(cut.candidates) == [4, 5]
     @test_throws ArgumentError enumerate_and_select(; detach = :everything)
+    # by projectability: the most promising basis of any dimension first, up to the first pass
+    ranked = enumerate_and_select(; order = :projectability)
+    localized = filter(c -> !isnothing(c.residual), ranked.candidates)
+    @test ranked.outcome === :selected && last(localized).status === :passed
+    @test issorted(localized; by = c -> (-round(c.projectability; digits = 3), n_wannier(c)))
+    @test count(c -> c.status === :passed, ranked.candidates) == 1
+    @test length(localized) < count(c -> !isnothing(c.residual), selection.candidates)
+    @test_throws ArgumentError enumerate_and_select(; order = :size)
 end
 
 @testitem "select_basis leaves a detached group and its orbitals out" setup = [CsSnI3Enumeration] begin

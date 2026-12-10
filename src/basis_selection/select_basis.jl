@@ -54,6 +54,11 @@ aliased and look decayed (CsSnI₃, Sn 5s 5p basis on ``4^3``: a decay of
   [`subspace_projectability`](@ref) onto the superset is lower ends the
   search with `:projector_outside_superset`.
 - `stop_at_first_pass`: stop at the first candidate that passes.
+- `order`: `:dimension` tests the smallest bases first, those of one
+  dimension by decreasing projectability, and selects the smallest basis
+  that passes; `:projectability` tests by decreasing projectability whatever
+  the dimension (the smaller basis first among equal ones) and stops at the
+  first candidate that passes.
 - `n_restarts`: further localizations of each candidate from perturbed
   starting gauges; the converged one of lowest spread is kept.
 - `objective`: the [`Objective`](@ref) every candidate is localized with,
@@ -70,6 +75,10 @@ aliased and look decayed (CsSnI₃, Sn 5s 5p basis on ``4^3``: a decay of
   [`disentanglement_states`](@ref). The states of the frozen window stay
   frozen. A kpoint where the refined states no longer hold the candidate
   keeps those of the windows.
+- `freeze_by_projectability`: take as `dis_proj_max` of each candidate the
+  smallest projectability of the states its windows freeze, so that every
+  state the candidate holds at least as well as those is frozen too. Not
+  together with `dis_proj_max`.
 - `max_iter`, `g_tol`: of the solver ([`OptimLBFGS`](@ref)).
 - `atol_degeneracy`: states this close in energy are one multiplet.
 - `show_progress`: print one line per candidate.
@@ -100,6 +109,8 @@ function select_basis(
         objective::Objective = Frechet(),
         dis_proj_min::Union{Nothing, Real} = nothing,
         dis_proj_max::Union{Nothing, Real} = nothing,
+        freeze_by_projectability::Bool = false,
+        order::Symbol = :dimension,
         max_iter::Integer = 1000,
         g_tol::Real = 1.0e-5,
         atol_degeneracy::Real = 1.0e-4,
@@ -120,29 +131,37 @@ function select_basis(
     tested = BasisCandidate{T}[]
     _test_candidates!(
         tested, sm, projections, pending, setup;
-        atol_rms, atol_max, stop_at_first_pass, n_restarts, objective, dis_proj_min, dis_proj_max, max_iter, g_tol,
+        atol_rms, atol_max, stop_at_first_pass, order, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, max_iter, g_tol,
         show_progress,
     )
     return _selection(tested, setup)
 end
 
-# Test the screened candidates `pending` by dimension, then by decreasing
-# projectability of the frozen states, appending them to `tested`; stops
-# localizing after the first dimension with a passing candidate (after the
-# first passing candidate with `stop_at_first_pass`). Returns whether one passed.
+# Test the screened candidates `pending`, appending them to `tested`. With
+# `order = :dimension`, by dimension, then by decreasing projectability of
+# the frozen states; stops localizing after the first dimension with a
+# passing candidate (after the first passing candidate with
+# `stop_at_first_pass`). With `order = :projectability`, by decreasing
+# projectability whatever the dimension, up to the first passing candidate.
+# Returns whether one passed.
 function _test_candidates!(
         tested::Vector{BasisCandidate{T}}, sm, projections, pending, setup;
-        atol_rms, atol_max, stop_at_first_pass, n_restarts, objective, dis_proj_min, dis_proj_max, max_iter, g_tol,
+        atol_rms, atol_max, stop_at_first_pass, order, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, max_iter, g_tol,
         show_progress,
     ) where {T}
+    order in (:dimension, :projectability) ||
+        throw(ArgumentError("order must be :dimension or :projectability, got $(repr(order))"))
     passed_dimension = nothing
-    for i in sortperm(pending; by = c -> (n_wannier(c), -c.projectability))
+    # projectabilities that agree to three digits are a tie, which the smaller basis wins
+    by = order === :dimension ? (c -> (n_wannier(c), -c.projectability)) :
+        (c -> (-round(c.projectability; digits = 3), n_wannier(c)))
+    for i in sortperm(pending; by)
         candidate = pending[i]
         stop = !isnothing(passed_dimension) &&
-            (stop_at_first_pass || n_wannier(candidate) > passed_dimension)
+            (stop_at_first_pass || order === :projectability || n_wannier(candidate) > passed_dimension)
         if candidate.status === :not_run && !stop
             candidate = _evaluate_candidate(
-                sm, projections, candidate, setup; atol_rms, atol_max, n_restarts, objective, dis_proj_min, dis_proj_max, max_iter, g_tol,
+                sm, projections, candidate, setup; atol_rms, atol_max, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, max_iter, g_tol,
             )
             candidate.status === :passed && (passed_dimension = n_wannier(candidate))
         end
@@ -309,12 +328,21 @@ end
 # reaches `dis_proj_min`. A kpoint where the refined sets no longer hold the
 # candidate (more frozen states than functions, or fewer included ones)
 # keeps the states of the windows, and so does the whole candidate when the
-# refined frozen states are infeasible under the symmetry.
-function _candidate_states(sm::SymmetricModel, projections, orbitals, setup, dis_proj_min, dis_proj_max)
-    isnothing(dis_proj_min) && isnothing(dis_proj_max) && return setup.frozen, setup.included
+# refined frozen states are infeasible under the symmetry. With
+# `freeze_by_projectability` the threshold of the frozen states is the
+# smallest projectability of the states the windows freeze.
+function _candidate_states(
+        sm::SymmetricModel, projections, orbitals, setup, dis_proj_min, dis_proj_max,
+        freeze_by_projectability = false,
+    )
+    freeze_by_projectability && !isnothing(dis_proj_max) &&
+        throw(ArgumentError("freeze_by_projectability sets the threshold that dis_proj_max gives: pass one of them"))
+    isnothing(dis_proj_min) && isnothing(dis_proj_max) && !freeze_by_projectability &&
+        return setup.frozen, setup.included
     C = _projection_combination(projections, orbitals)
     A = stack([sm.gauges[:, :, ik] * C for ik in 1:n_kpoints(sm)])
     weights = _multiplet_average(subspace_projectability(A), sm.eigenvalues)
+    freeze_by_projectability && (dis_proj_max = minimum(weights[setup.frozen]; init = one(eltype(weights))))
     _check_projectability(weights, sm.eigenvalues, dis_proj_min, dis_proj_max)
     frozen = isnothing(dis_proj_max) ? copy(setup.frozen) :
         setup.frozen .| (setup.included .& (weights .>= dis_proj_max))
@@ -334,7 +362,7 @@ end
 # and compare with the reference bands.
 function _evaluate_candidate(
         sm::SymmetricModel{T}, projections, candidate::BasisCandidate{T}, setup;
-        atol_rms, atol_max, n_restarts, objective, dis_proj_min, dis_proj_max, max_iter, g_tol,
+        atol_rms, atol_max, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, max_iter, g_tol,
     ) where {T}
     (; orbitals, combination, feasibility, projectability) = candidate
     finish(status; U = nothing, Ω = nothing, result = nothing, covariance = T(NaN), residual = nothing, decay = T(NaN)) =
@@ -350,7 +378,9 @@ function _evaluate_candidate(
     selected = setup.target_window[1] .<= setup.reference .<= setup.target_window[2]
     maximum(count(selected; dims = 1)) <= length(orbitals) || return finish(:missing_target_state)
 
-    frozen, included = _candidate_states(sm, projections, orbitals, setup, dis_proj_min, dis_proj_max)
+    frozen, included = _candidate_states(
+        sm, projections, orbitals, setup, dis_proj_min, dis_proj_max, freeze_by_projectability,
+    )
     model = SymmetricModel(sm, projections, orbitals; frozen_states = frozen, included_states = included)
     problem = Problem(model, objective, default_layout(model, objective))
     results = map(0:n_restarts) do seed
