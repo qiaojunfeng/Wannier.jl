@@ -79,6 +79,11 @@ aliased and look decayed (CsSnI₃, Sn 5s 5p basis on ``4^3``: a decay of
   smallest projectability of the states its windows freeze, so that every
   state the candidate holds at least as well as those is frozen too. Not
   together with `dis_proj_max`.
+- `projectability_weight`: soft freezing, off by default. The objective of
+  each candidate gains this price (Å²) per state that its subspace leaves
+  out, the states outside the frozen ones weighted by their projectability
+  onto the candidate, so that the states the candidate holds are pulled into
+  the subspace without a threshold. Meant for a zero `frozen_margin`.
 - `max_iter`, `g_tol`: of the solver ([`OptimLBFGS`](@ref)).
 - `atol_degeneracy`: states this close in energy are one multiplet.
 - `show_progress`: print one line per candidate.
@@ -110,6 +115,7 @@ function select_basis(
         dis_proj_min::Union{Nothing, Real} = nothing,
         dis_proj_max::Union{Nothing, Real} = nothing,
         freeze_by_projectability::Bool = false,
+        projectability_weight::Union{Nothing, Real} = nothing,
         order::Symbol = :dimension,
         max_iter::Integer = 1000,
         g_tol::Real = 1.0e-5,
@@ -131,7 +137,7 @@ function select_basis(
     tested = BasisCandidate{T}[]
     _test_candidates!(
         tested, sm, projections, pending, setup;
-        atol_rms, atol_max, stop_at_first_pass, order, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, max_iter, g_tol,
+        atol_rms, atol_max, stop_at_first_pass, order, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, projectability_weight, max_iter, g_tol,
         show_progress,
     )
     return _selection(tested, setup)
@@ -146,7 +152,7 @@ end
 # Returns whether one passed.
 function _test_candidates!(
         tested::Vector{BasisCandidate{T}}, sm, projections, pending, setup;
-        atol_rms, atol_max, stop_at_first_pass, order, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, max_iter, g_tol,
+        atol_rms, atol_max, stop_at_first_pass, order, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, projectability_weight, max_iter, g_tol,
         show_progress,
     ) where {T}
     order in (:dimension, :projectability) ||
@@ -161,7 +167,7 @@ function _test_candidates!(
             (stop_at_first_pass || order === :projectability || n_wannier(candidate) > passed_dimension)
         if candidate.status === :not_run && !stop
             candidate = _evaluate_candidate(
-                sm, projections, candidate, setup; atol_rms, atol_max, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, max_iter, g_tol,
+                sm, projections, candidate, setup; atol_rms, atol_max, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, projectability_weight, max_iter, g_tol,
             )
             candidate.status === :passed && (passed_dimension = n_wannier(candidate))
         end
@@ -321,6 +327,13 @@ function _screen_candidate(sm::SymmetricModel{T}, projections, orbitals, combina
     return _candidate(orbitals, combination, status, T; feasibility, projectability)
 end
 
+# The projectability of the states onto one candidate, averaged over each multiplet.
+function _candidate_projectability(sm::SymmetricModel, projections, orbitals)
+    C = _projection_combination(projections, orbitals)
+    A = stack([sm.gauges[:, :, ik] * C for ik in 1:n_kpoints(sm)])
+    return _multiplet_average(subspace_projectability(A), sm.eigenvalues)
+end
+
 # The frozen and included states of one candidate: those of the windows,
 # refined by the projectability of the states onto the candidate as
 # `disentanglement_states` does. A state of the outer window is also frozen
@@ -339,9 +352,7 @@ function _candidate_states(
         throw(ArgumentError("freeze_by_projectability sets the threshold that dis_proj_max gives: pass one of them"))
     isnothing(dis_proj_min) && isnothing(dis_proj_max) && !freeze_by_projectability &&
         return setup.frozen, setup.included
-    C = _projection_combination(projections, orbitals)
-    A = stack([sm.gauges[:, :, ik] * C for ik in 1:n_kpoints(sm)])
-    weights = _multiplet_average(subspace_projectability(A), sm.eigenvalues)
+    weights = _candidate_projectability(sm, projections, orbitals)
     freeze_by_projectability && (dis_proj_max = minimum(weights[setup.frozen]; init = one(eltype(weights))))
     _check_projectability(weights, sm.eigenvalues, dis_proj_min, dis_proj_max)
     frozen = isnothing(dis_proj_max) ? copy(setup.frozen) :
@@ -362,7 +373,7 @@ end
 # and compare with the reference bands.
 function _evaluate_candidate(
         sm::SymmetricModel{T}, projections, candidate::BasisCandidate{T}, setup;
-        atol_rms, atol_max, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, max_iter, g_tol,
+        atol_rms, atol_max, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, projectability_weight, max_iter, g_tol,
     ) where {T}
     (; orbitals, combination, feasibility, projectability) = candidate
     finish(status; U = nothing, Ω = nothing, result = nothing, covariance = T(NaN), residual = nothing, decay = T(NaN)) =
@@ -382,6 +393,13 @@ function _evaluate_candidate(
         sm, projections, orbitals, setup, dis_proj_min, dis_proj_max, freeze_by_projectability,
     )
     model = SymmetricModel(sm, projections, orbitals; frozen_states = frozen, included_states = included)
+    # soft freezing: the free states weigh by their projectability onto the candidate
+    isnothing(projectability_weight) || (
+        objective = SubspaceWeight(
+            objective, _candidate_projectability(sm, projections, orbitals) .* (included .& .!frozen),
+            T(projectability_weight),
+        )
+    )
     problem = Problem(model, objective, default_layout(model, objective))
     results = map(0:n_restarts) do seed
         perturbation = seed == 0 ? 0.0 : 1.0e-2

@@ -150,6 +150,13 @@ end
     report = TOML.parsefile("$(out)_select_basis.toml")
     @test report["request"]["freeze_by_projectability"] && report["request"]["order"] == "projectability"
     @test only(report["candidates"])["converged"]
+
+    # soft freezing: the request names the price of a left-out state
+    soft_request = write_request("soft.toml"; search = candidates, extra = "[disentanglement]\nprojectability_weight = 20.0")
+    @test run_command(prefix, soft_request, "--out-prefix=$out") == 0
+    soft = TOML.parsefile("$(out)_select_basis.toml")
+    @test soft["request"]["projectability_weight"] == 20.0
+    @test only(soft["candidates"])["converged"] && only(soft["candidates"])["spread"] > candidate["spread"] - 1.0
 end
 
 @testitem "Tools.select_basis: enumeration and invalid requests" setup = [SelectBasisCommand] begin
