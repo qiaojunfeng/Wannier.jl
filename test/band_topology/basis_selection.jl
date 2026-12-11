@@ -16,7 +16,9 @@
     enumerate_and_select(; target_window = (3.0, 5.6), kwargs...) = select_basis(
         sm, projections, setting, reference.kpoints, reference.E;
         target_window, outer_window = OUTER, atol_rms = 0.01, atol_max = 0.08,
-        reference_bands = reference.bands, max_iter = 3000, g_tol = 1.0e-6, kwargs...,
+        reference_bands = reference.bands, max_iter = 3000, g_tol = 1.0e-6,
+        # by dimension with hard windows, not the defaults
+        order = :dimension, projectability_weight = nothing, kwargs...,
     )
 end
 
@@ -90,6 +92,20 @@ end
     @test count(c -> c.status === :passed, ranked.candidates) == 1
     @test length(localized) < count(c -> !isnothing(c.residual), selection.candidates)
     @test_throws ArgumentError enumerate_and_select(; order = :size)
+    # the search by projectability stops after `max_failures` candidates that do not pass
+    capped = enumerate_and_select(; order = :projectability, atol_rms = 1.0e-5, atol_max = 1.0e-5, max_failures = 2)
+    @test capped.outcome === :budget_exhausted
+    @test count(c -> !isnothing(c.residual), capped.candidates) == 2
+    @test count(c -> c.status === :not_run, capped.candidates) > 0
+    # the defaults: by projectability, soft freezing, at most 4 failures
+    default = select_basis(
+        sm, projections, setting, reference.kpoints, reference.E;
+        target_window = (3.0, 5.6), outer_window = OUTER, atol_rms = 1.0e-5, atol_max = 1.0e-5,
+        reference_bands = reference.bands, max_iter = 3000, g_tol = 1.0e-6,
+    )
+    localized = filter(c -> !isnothing(c.residual), default.candidates)
+    @test default.outcome === :budget_exhausted && length(localized) == 4
+    @test issorted(localized; by = c -> (-round(c.projectability; digits = 3), n_wannier(c)))
 end
 
 @testitem "select_basis leaves a detached group and its orbitals out" setup = [CsSnI3Enumeration] begin

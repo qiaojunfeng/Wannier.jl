@@ -27,11 +27,12 @@ of `setting` ([`standard_setting`](@ref)), in ascending dimension, with
 
 A candidate passes when both the root-mean-square and the largest residual
 of the target states are within `atol_rms` and `atol_max`. The search
-tests the candidates by increasing number of functions and stops at the
-first dimension where one passes; among the passing candidates of that
+tests the candidates by decreasing projectability of the frozen states and
+selects the first that passes (`order = :projectability`), or tests them by
+increasing number of functions and stops at the first dimension where one
+passes (`order = :dimension`); among the passing candidates of that
 dimension it selects the one of smallest spread, then of smallest largest
-residual. The candidates of one dimension are tested by decreasing
-projectability of the frozen states. The frozen states are reproduced
+residual. The frozen states are reproduced
 exactly on the mesh by any feasible basis, so a residual measures the
 interpolation between the mesh points: a converged candidate that fails it
 is `:mesh_too_coarse`, and a denser mesh, not a larger basis, is what it
@@ -54,11 +55,16 @@ aliased and look decayed (CsSnI₃, Sn 5s 5p basis on ``4^3``: a decay of
   [`subspace_projectability`](@ref) onto the superset is lower ends the
   search with `:projector_outside_superset`.
 - `stop_at_first_pass`: stop at the first candidate that passes.
-- `order`: `:dimension` tests the smallest bases first, those of one
-  dimension by decreasing projectability, and selects the smallest basis
-  that passes; `:projectability` tests by decreasing projectability whatever
+- `order`: `:projectability` tests by decreasing projectability whatever
   the dimension (the smaller basis first among equal ones) and stops at the
-  first candidate that passes.
+  first candidate that passes; `:dimension` tests the smallest bases first,
+  those of one dimension by decreasing projectability, and selects the
+  smallest basis that passes.
+- `max_failures`: with `order = :projectability`, the search stops once this
+  many localized candidates have not passed, and ends as `:budget_exhausted`:
+  on a mesh that is too coarse the candidates fail one after the other, and
+  the first few say so (14 materials: the passing candidate is among the
+  first four on the mesh where one passes).
 - `n_restarts`: further localizations of each candidate from perturbed
   starting gauges; the converged one of lowest spread is kept.
 - `objective`: the [`Objective`](@ref) every candidate is localized with,
@@ -79,11 +85,13 @@ aliased and look decayed (CsSnI₃, Sn 5s 5p basis on ``4^3``: a decay of
   smallest projectability of the states its windows freeze, so that every
   state the candidate holds at least as well as those is frozen too. Not
   together with `dis_proj_max`.
-- `projectability_weight`: soft freezing, off by default. The objective of
-  each candidate gains this price (Å²) per state that its subspace leaves
+- `projectability_weight`: soft freezing, `nothing` for none. The objective
+  of each candidate gains this price (Å²) per state that its subspace leaves
   out, the states outside the frozen ones weighted by their projectability
   onto the candidate, so that the states the candidate holds are pulled into
-  the subspace without a threshold. Meant for a zero `frozen_margin`.
+  the subspace without a threshold. It replaces a `frozen_margin`: with 100 Å²
+  and no margin, 14 of 14 test materials reach 10 meV, against 11 with a
+  margin of 1 eV.
 - `max_iter`, `g_tol`: of the solver ([`OptimLBFGS`](@ref)).
 - `atol_degeneracy`: states this close in energy are one multiplet.
 - `show_progress`: print one line per candidate.
@@ -115,8 +123,9 @@ function select_basis(
         dis_proj_min::Union{Nothing, Real} = nothing,
         dis_proj_max::Union{Nothing, Real} = nothing,
         freeze_by_projectability::Bool = false,
-        projectability_weight::Union{Nothing, Real} = nothing,
-        order::Symbol = :dimension,
+        projectability_weight::Union{Nothing, Real} = 100,
+        order::Symbol = :projectability,
+        max_failures::Integer = 4,
         max_iter::Integer = 1000,
         g_tol::Real = 1.0e-5,
         atol_degeneracy::Real = 1.0e-4,
@@ -137,7 +146,7 @@ function select_basis(
     tested = BasisCandidate{T}[]
     _test_candidates!(
         tested, sm, projections, pending, setup;
-        atol_rms, atol_max, stop_at_first_pass, order, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, projectability_weight, max_iter, g_tol,
+        atol_rms, atol_max, stop_at_first_pass, order, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, projectability_weight, max_failures, max_iter, g_tol,
         show_progress,
     )
     return _selection(tested, setup)
@@ -148,11 +157,12 @@ end
 # the frozen states; stops localizing after the first dimension with a
 # passing candidate (after the first passing candidate with
 # `stop_at_first_pass`). With `order = :projectability`, by decreasing
-# projectability whatever the dimension, up to the first passing candidate.
+# projectability whatever the dimension, up to the first passing candidate
+# or to `max_failures` localized candidates that do not pass.
 # Returns whether one passed.
 function _test_candidates!(
         tested::Vector{BasisCandidate{T}}, sm, projections, pending, setup;
-        atol_rms, atol_max, stop_at_first_pass, order, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, projectability_weight, max_iter, g_tol,
+        atol_rms, atol_max, stop_at_first_pass, order, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, projectability_weight, max_failures, max_iter, g_tol,
         show_progress,
     ) where {T}
     order in (:dimension, :projectability) ||
@@ -161,15 +171,16 @@ function _test_candidates!(
     # projectabilities that agree to three digits are a tie, which the smaller basis wins
     by = order === :dimension ? (c -> (n_wannier(c), -c.projectability)) :
         (c -> (-round(c.projectability; digits = 3), n_wannier(c)))
+    n_failed = 0
     for i in sortperm(pending; by)
         candidate = pending[i]
-        stop = !isnothing(passed_dimension) &&
-            (stop_at_first_pass || order === :projectability || n_wannier(candidate) > passed_dimension)
+        stop = order === :projectability ? (!isnothing(passed_dimension) || n_failed >= max_failures) :
+            !isnothing(passed_dimension) && (stop_at_first_pass || n_wannier(candidate) > passed_dimension)
         if candidate.status === :not_run && !stop
             candidate = _evaluate_candidate(
                 sm, projections, candidate, setup; atol_rms, atol_max, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, projectability_weight, max_iter, g_tol,
             )
-            candidate.status === :passed && (passed_dimension = n_wannier(candidate))
+            candidate.status === :passed ? (passed_dimension = n_wannier(candidate)) : (n_failed += 1)
         end
         show_progress && println(candidate)
         push!(tested, candidate)

@@ -41,14 +41,15 @@ detach = "semicore"           # "none", "semicore", "all"
 max_candidates = 20           # band representations localized per dimension
 max_dimension = 12
 stop_at_first_pass = false
-order = "dimension"           # or "projectability": most promising basis first, stop at the first pass
+order = "projectability"      # most promising basis first, stop at the first pass; or "dimension": smallest first
+max_failures = 4              # with that order, stop after this many localized candidates fail
 candidates = [[1, 2, 3, 4]]   # explicit bases as superset columns, instead of the enumeration
 
-[disentanglement]             # optional: projectability thresholds, off by default
+[disentanglement]             # optional
 dis_proj_min = 0.01           # a state below it leaves the included states of a candidate
 dis_proj_max = 0.95           # a state from it on is frozen as well
 freeze_by_projectability = false   # instead of dis_proj_max: the smallest projectability of the frozen states
-projectability_weight = 200.0      # soft freezing: price (Å²) of a left-out state, weighted by projectability
+projectability_weight = 100.0      # soft freezing: price (Å²) of a left-out state, weighted by projectability; 0 for none
 
 [solver]                      # optional
 objective = "frechet"        # or "marzari_vanderbilt"
@@ -101,7 +102,7 @@ why, and the files of an earlier selection under `out_prefix` are removed.
         request.frozen_margin, reference_bands, request.min_superset_projectability,
         request.stop_at_first_pass, request.n_restarts, request.max_iter, request.g_tol,
         objective = _request_objective(request.objective), request.dis_proj_min, request.dis_proj_max,
-        request.freeze_by_projectability, request.projectability_weight, request.order,
+        request.freeze_by_projectability, request.projectability_weight, request.order, request.max_failures,
     )
     selection = if isnothing(request.candidates)
         win = read_win("$prefix.win")
@@ -171,8 +172,9 @@ function _read_request(file::AbstractString)
         objective = String(get(solver, "objective", "frechet")),
         dis_proj_min = threshold("dis_proj_min"), dis_proj_max = threshold("dis_proj_max"),
         freeze_by_projectability = Bool(get(disentanglement, "freeze_by_projectability", false)),
-        projectability_weight = threshold("projectability_weight"),
-        order = Symbol(get(search, "order", "dimension")),
+        projectability_weight = Float64(get(disentanglement, "projectability_weight", 100.0)),
+        order = Symbol(get(search, "order", "projectability")),
+        max_failures = Int(get(search, "max_failures", 4)),
     )
 end
 
@@ -289,7 +291,7 @@ function _write_report(file, selection::BasisSelection, request, prefix, sm, pro
             "reference_bands" => request.reference_prefix, "first_band" => request.first_band,
             "atol_rms" => request.atol_rms, "atol_max" => request.atol_max,
             "detach" => String(request.detach), "max_candidates" => request.max_candidates,
-            "stop_at_first_pass" => request.stop_at_first_pass, "order" => String(request.order),
+            "stop_at_first_pass" => request.stop_at_first_pass, "order" => String(request.order), "max_failures" => request.max_failures,
             "freeze_by_projectability" => request.freeze_by_projectability,
             "max_iter" => request.max_iter, "g_tol" => request.g_tol, "n_restarts" => request.n_restarts,
             "objective" => request.objective,

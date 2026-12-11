@@ -15,7 +15,11 @@
         joinpath(workdir, "qe_band.dat"); x = collect(1.0:length(qe.kpoints)), eigenvalues = qe.eigenvalues,
     )
     # the windows of test/integration/cssni3_select_basis.jl, relative to 3 eV
-    function write_request(name; rms = 0.01, max = 0.08, search = "", extra = "")
+    # by dimension with hard windows unless a test asks for the defaults of the command
+    function write_request(
+            name; rms = 0.01, max = 0.08, search = "", extra = "",
+            order = "order = \"dimension\"", disentanglement = "projectability_weight = 0",
+        )
         file = joinpath(workdir, name)
         write(
             file, """
@@ -33,7 +37,11 @@
             max = $max
 
             [search]
+            $order
             $search
+
+            [disentanglement]
+            $disentanglement
 
             [solver]
             max_iter = 3000
@@ -113,8 +121,8 @@ end
     using TOML, Wannier
     out = joinpath(workdir, "projectability")
     candidates = "candidates = [[8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]]"
-    thresholds = "[disentanglement]\ndis_proj_min = 0.01\ndis_proj_max = 0.95"
-    request = write_request("projectability.toml"; search = candidates, extra = thresholds)
+    thresholds = "projectability_weight = 0\ndis_proj_min = 0.01\ndis_proj_max = 0.95"
+    request = write_request("projectability.toml"; search = candidates, disentanglement = thresholds)
     @test run_command(prefix, request, "--out-prefix=$out") == 0
     report = TOML.parsefile("$(out)_select_basis.toml")
     @test report["request"]["dis_proj_min"] == 0.01 && report["request"]["dis_proj_max"] == 0.95
@@ -143,8 +151,8 @@ end
     @test all(own[1][frozen]) && own[2] == included
     @test_throws ArgumentError Wannier._candidate_states(sm, projections, orbitals, setup, nothing, 0.95, true)
     own_request = write_request(
-        "own.toml"; search = candidates * "\norder = \"projectability\"",
-        extra = "[disentanglement]\nfreeze_by_projectability = true",
+        "own.toml"; search = candidates, order = "order = \"projectability\"",
+        disentanglement = "projectability_weight = 0\nfreeze_by_projectability = true",
     )
     @test run_command(prefix, own_request, "--out-prefix=$out") == 0
     report = TOML.parsefile("$(out)_select_basis.toml")
@@ -152,11 +160,18 @@ end
     @test only(report["candidates"])["converged"]
 
     # soft freezing: the request names the price of a left-out state
-    soft_request = write_request("soft.toml"; search = candidates, extra = "[disentanglement]\nprojectability_weight = 20.0")
+    soft_request = write_request("soft.toml"; search = candidates, disentanglement = "projectability_weight = 20.0")
     @test run_command(prefix, soft_request, "--out-prefix=$out") == 0
     soft = TOML.parsefile("$(out)_select_basis.toml")
     @test soft["request"]["projectability_weight"] == 20.0
     @test only(soft["candidates"])["converged"] && only(soft["candidates"])["spread"] > candidate["spread"] - 1.0
+
+    # the defaults of the command: by projectability, soft freezing at 100 Å², at most 4 failures
+    default_request = write_request("default.toml"; search = candidates, order = "", disentanglement = "")
+    @test run_command(prefix, default_request, "--out-prefix=$out") == 0
+    request = TOML.parsefile("$(out)_select_basis.toml")["request"]
+    @test request["order"] == "projectability" && request["projectability_weight"] == 100.0
+    @test request["max_failures"] == 4 && request["frozen_margin"] == 0.0
 end
 
 @testitem "Tools.select_basis: enumeration and invalid requests" setup = [SelectBasisCommand] begin

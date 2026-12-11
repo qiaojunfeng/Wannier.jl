@@ -163,8 +163,9 @@ function Wannier.select_basis(
         dis_proj_min::Union{Nothing, Real} = nothing,
         dis_proj_max::Union{Nothing, Real} = nothing,
         freeze_by_projectability::Bool = false,
-        projectability_weight::Union{Nothing, Real} = nothing,
-        order::Symbol = :dimension,
+        projectability_weight::Union{Nothing, Real} = 100,
+        order::Symbol = :projectability,
+        max_failures::Integer = 4,
         max_iter::Integer = 1000,
         g_tol::Real = 1.0e-5,
         atol_degeneracy::Real = 1.0e-4,
@@ -235,7 +236,7 @@ function Wannier.select_basis(
         passed = Wannier._test_candidates!(
             tested, sm, projections, pending, setup;
             atol_rms, atol_max, stop_at_first_pass, order, n_restarts, objective, dis_proj_min, dis_proj_max,
-            freeze_by_projectability, projectability_weight, max_iter, g_tol, show_progress,
+            freeze_by_projectability, projectability_weight, max_failures, max_iter, g_tol, show_progress,
         )
         passed && break
     end
@@ -244,7 +245,7 @@ function Wannier.select_basis(
         passed = Wannier._test_candidates!(
             tested, sm, projections, screened, setup;
             atol_rms, atol_max, stop_at_first_pass, order, n_restarts, objective, dis_proj_min, dis_proj_max,
-            freeze_by_projectability, projectability_weight, max_iter, g_tol, show_progress,
+            freeze_by_projectability, projectability_weight, max_failures, max_iter, g_tol, show_progress,
         )
     )
     passed || append!(unexplored, (largest + 1):last(setup.dimensions))

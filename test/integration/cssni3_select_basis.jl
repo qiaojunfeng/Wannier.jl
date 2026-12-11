@@ -26,7 +26,9 @@
     select(mesh, list = candidates; kwargs...) = select_basis(
         superset(mesh), projections, list, reference.kpoints, reference.E;
         target_window = TARGET, outer_window = OUTER, atol_rms = 0.01, atol_max = 0.08,
-        reference_bands = reference.bands, max_iter = 3000, g_tol = 1.0e-6, kwargs...,
+        reference_bands = reference.bands, max_iter = 3000, g_tol = 1.0e-6,
+        # the smallest basis that passes with hard windows, not the defaults
+        order = :dimension, projectability_weight = nothing, kwargs...,
     )
 end
 
