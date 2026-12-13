@@ -42,10 +42,10 @@ end
     # a truncated list takes the band representations in turn
     two = basis_candidates(sm, projections, setting; window = OUTER, frozen_states, dimension = 7, max_candidates = 2)
     @test two.combinations == unique(seven.combinations)[1:2]
-    # without the Sn 5s column, the band representations with (1b|A1g) leave the superset
+    # without the Sn 5s column the superset induces no (1b|A1g), and nothing of 4 functions fits
     without_sn_s = setdiff(1:19, 7)
     found = basis_candidates(sm, projections, setting; window = OUTER, frozen_states, dimension = 4, columns = without_sn_s)
-    @test isempty(found.candidates) && found.outside_superset == ["(1b|A₁g) + (1b|T₁ᵤ) [4 bands]"]
+    @test isempty(found.candidates) && isempty(found.outside_superset)
 end
 
 @testitem "detached_groups: the valence bands of CsSnI3" setup = [CsSnI3Enumeration] begin

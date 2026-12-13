@@ -192,24 +192,37 @@ function select_basis end
 
 """
     basis_candidates(sm, projections, setting; window, frozen_states = sm.frozen_states,
-                     dimension, max_candidates = 20, columns = eachindex(projections))
+                     dimension, max_candidates = 20, max_solutions = 1000,
+                     columns = eachindex(projections))
         -> (; candidates, combinations, outside_superset, truncated, missing_klabels)
 
 The candidate bases of `dimension` Wannier functions that
-[`select_basis`](@ref) tests: every band representation of the space group
-of `setting` that contains the multiplets of `frozen_states` and fits in
-the bands of `sm` inside the energy `window`
-([`decompose_band_representation`](@ref)), realized by orbitals of the
-superset `projections` ([`projection_options`](@ref), restricted to the
-angular momenta the superset holds on each species), once per choice of the
-radial functions it holds for them. `columns` restricts the superset to
-some of its orbitals.
+[`select_basis`](@ref) tests: every combination of the band representations
+the superset `projections` induces that contains the multiplets of
+`frozen_states` and fits in the bands of `sm` inside the energy `window`.
+
+The band representations are those of the superset, not those of the space
+group: one per orbit of atoms and site irrep that a shell of the species
+carries ([`decompose_site_orbitals`](@ref)), with its irreps at the maximal
+kpoints from [`induced_irreps`](@ref) of the orbitals. A basis takes as many
+copies of one as the superset has shells (and copies of the irrep in a
+shell) for it. So an atom on a Wyckoff position that is not maximal has its
+own band representations, labelled by that position, a position without an
+atom has none, and every combination is a set of superset orbitals. A
+Wyckoff letter that several orbits of atoms share is labelled with the
+species, `4c(Na)`. The combinations of one `dimension` are at most
+`max_solutions`, each realized once per choice of the shells of its terms.
+`columns` restricts the superset to some of its orbitals.
+
+Spinor bands take the band representations of the maximal Wyckoff positions
+instead ([`decompose_band_representation`](@ref)), realized by orbitals of
+the superset where they can be ([`projection_options`](@ref)).
 
 Returns the orbital lists `candidates`, the label of the band
 representation of each in `combinations`, in `outside_superset` the labels
-of the band representations that no orbitals of the superset realize,
-whether more than `max_candidates` exist in `truncated`, and the maximal
-kpoints the mesh misses in `missing_klabels`.
+of the band representations that no orbitals of the superset realize
+(spinors only), whether more candidates exist than were returned in
+`truncated`, and the maximal kpoints the mesh misses in `missing_klabels`.
 
 Requires `using Crystalline, Spglib` (package extension).
 """
@@ -468,7 +481,9 @@ function _selection(
     feasible = [n_wannier(c) for c in candidates if !isnothing(c.feasibility) && isfeasible(c.feasibility)]
     smallest = isempty(feasible) ? nothing : minimum(feasible)
     outcome = _outcome(candidates, unexplored_dimensions)
-    outcome === :no_passing_basis && !isempty(outside_superset) && (outcome = :projector_outside_superset)
+    # no band representation of the superset fits either: its orbitals do not carry the window
+    outcome === :no_passing_basis && (!isempty(outside_superset) || isempty(candidates)) &&
+        (outcome = :projector_outside_superset)
     coarse = [n_wannier(c) for c in candidates if c.status === :mesh_too_coarse]
     message = if outcome === :selected
         n = n_wannier(candidates[selected])
@@ -486,7 +501,9 @@ function _selection(
         "no candidate passes among those tested; the search did not reach every candidate" *
             (isempty(coarse) ? "" : ", and the mesh is too coarse for the bases of $(join(sort!(unique(coarse)), ", ")) functions")
     elseif outcome === :projector_outside_superset
-        "the candidates need orbitals outside the superset" *
+        isempty(candidates) && isempty(outside_superset) ?
+            "no band representation that the superset orbitals induce holds the frozen states inside the window" :
+            "the candidates need orbitals outside the superset" *
             (isempty(outside_superset) ? "" : ": " * _listing(outside_superset))
     else
         "no candidate passes"
