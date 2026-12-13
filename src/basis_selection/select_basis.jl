@@ -194,7 +194,7 @@ function select_basis end
     basis_candidates(sm, projections, setting; window, frozen_states = sm.frozen_states,
                      dimension, max_candidates = 20, max_solutions = 1000,
                      columns = eachindex(projections))
-        -> (; candidates, combinations, outside_superset, truncated, missing_klabels)
+        -> (; candidates, combinations, truncated, missing_klabels)
 
 The candidate bases of `dimension` Wannier functions that
 [`select_basis`](@ref) tests: every combination of the band representations
@@ -203,7 +203,9 @@ the superset `projections` induces that contains the multiplets of
 
 The band representations are those of the superset, not those of the space
 group: one per orbit of atoms and site irrep that a shell of the species
-carries ([`decompose_site_orbitals`](@ref)), with its irreps at the maximal
+carries ([`decompose_site_orbitals`](@ref); for spinor bands the site coreps
+of its spinor shells, carried by spinor projections or, in a superset of
+`|l j m_j⟩` shells, by relativistic orbitals), with its irreps at the maximal
 kpoints from [`induced_irreps`](@ref) of the orbitals. A basis takes as many
 copies of one as the superset has shells (and copies of the irrep in a
 shell) for it. So an atom on a Wyckoff position that is not maximal has its
@@ -214,15 +216,10 @@ species, `4c(Na)`. The combinations of one `dimension` are at most
 `max_solutions`, each realized once per choice of the shells of its terms.
 `columns` restricts the superset to some of its orbitals.
 
-Spinor bands take the band representations of the maximal Wyckoff positions
-instead ([`decompose_band_representation`](@ref)), realized by orbitals of
-the superset where they can be ([`projection_options`](@ref)).
-
 Returns the orbital lists `candidates`, the label of the band
-representation of each in `combinations`, in `outside_superset` the labels
-of the band representations that no orbitals of the superset realize
-(spinors only), whether more candidates exist than were returned in
-`truncated`, and the maximal kpoints the mesh misses in `missing_klabels`.
+representation of each in `combinations`, whether more candidates exist
+than were returned in `truncated`, and the maximal kpoints the mesh misses
+in `missing_klabels`.
 
 Requires `using Crystalline, Spglib` (package extension).
 """
@@ -475,15 +472,14 @@ end
 
 function _selection(
         candidates::Vector{BasisCandidate{T}}, setup; unexplored_dimensions = Int[],
-        outside_superset = String[], detached = DetachedGroup[], note::AbstractString = "",
+        detached = DetachedGroup[], note::AbstractString = "",
     ) where {T}
     selected = _rank(candidates)
     feasible = [n_wannier(c) for c in candidates if !isnothing(c.feasibility) && isfeasible(c.feasibility)]
     smallest = isempty(feasible) ? nothing : minimum(feasible)
     outcome = _outcome(candidates, unexplored_dimensions)
     # no band representation of the superset fits either: its orbitals do not carry the window
-    outcome === :no_passing_basis && (!isempty(outside_superset) || isempty(candidates)) &&
-        (outcome = :projector_outside_superset)
+    outcome === :no_passing_basis && isempty(candidates) && (outcome = :projector_outside_superset)
     coarse = [n_wannier(c) for c in candidates if c.status === :mesh_too_coarse]
     message = if outcome === :selected
         n = n_wannier(candidates[selected])
@@ -491,9 +487,6 @@ function _selection(
         "selected a basis of $n Wannier functions" * (
             isempty(smaller) ? "" :
                 "; bases of $(join(smaller, ", ")) functions are feasible but the mesh is too coarse for them"
-        ) * (
-            isempty(outside_superset) ? "" :
-                "; skipped $(_listing(outside_superset)), outside the superset"
         )
     elseif outcome === :mesh_too_coarse
         "no candidate passes; bases of $(join(sort!(unique(coarse)), ", ")) functions need a denser mesh"
@@ -501,10 +494,9 @@ function _selection(
         "no candidate passes among those tested; the search did not reach every candidate" *
             (isempty(coarse) ? "" : ", and the mesh is too coarse for the bases of $(join(sort!(unique(coarse)), ", ")) functions")
     elseif outcome === :projector_outside_superset
-        isempty(candidates) && isempty(outside_superset) ?
+        isempty(candidates) ?
             "no band representation that the superset orbitals induce holds the frozen states inside the window" :
-            "the candidates need orbitals outside the superset" *
-            (isempty(outside_superset) ? "" : ": " * _listing(outside_superset))
+            "the candidates need orbitals outside the superset"
     else
         "no candidate passes"
     end

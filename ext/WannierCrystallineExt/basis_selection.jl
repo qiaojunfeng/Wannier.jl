@@ -5,27 +5,57 @@
 using Wannier: BasisCandidate, BasisSelection, DetachedGroup, SymmetricModel
 using WannierIO: Orbital
 
-# the angular momenta `projection_options` may use per species: those the
-# superset columns hold, and none on the Wyckoff positions without an atom
-function _superset_preferences(sm::SymmetricModel, projections, setting::StandardSetting, columns)
-    shells = Wannier._superset_shells(projections, sm.crystal, columns)
-    preferences = Dict{String, Vector{Int}}(label => Int[] for label in unique(setting.atom_labels))
-    for (species, l, _) in keys(shells)
-        haskey(preferences, species) && l >= 0 && push!(preferences[species], l)
+# The site irreps of the shells `ls` of atom `i`, each copy as the orbitals
+# that carry it on every site of the orbit of the atom (rotated local axes),
+# with its rank `(l, copy)` among the pieces of one site irrep.
+function _site_blocks(setting::StandardSetting, ops, i::Integer, ls)
+    lattice = M3(setting.lattice)
+    x0 = V3(setting.atom_positions[i])
+    sites = Tuple{V3, M3}[]
+    for (W, v) in ops
+        center = W * x0 + v
+        any(site -> _isint(site[1] - center; atol = 1.0e-5), sites) ||
+            push!(sites, (center, Wannier._cartesian_rotation(W, lattice)))
     end
-    foreach(unique!, values(preferences))
-    for label in _wyckoff_label.(wyckoffs(setting.spacegroup_number, Val(3)))
-        label in setting.atom_wyckoff || (preferences[label] = Int[])
+    blocks = NamedTuple[]
+    for l in ls
+        for term in Wannier.decompose_site_orbitals(setting, i, l).terms, (copy, block) in enumerate(term.orbitals)
+            orbit = [
+                HydrogenOrbital(; center, n = 1, o.l, o.m, α = 1.0, zaxis = R * V3(o.zaxis), xaxis = R * V3(o.xaxis))
+                    for (center, R) in sites for o in block
+            ]
+            push!(blocks, (; term.site_irrep, orbit, rank = (l, copy)))
+        end
     end
-    return preferences
+    return blocks
 end
 
-# Which band representations the candidates are drawn from. Spinless: the
-# elementary ones. Spinors: site irrep ⊗ spin ½, the products that
-# hydrogen-like and scalar-relativistic projections express, unless the
-# superset holds |l j m_j⟩ shells, whose bases are the elementary coreps.
-_candidate_basis(sm::SymmetricModel, projections) =
-    !Wannier.isspinor(sm) || Wannier._is_j_resolved(projections) ? :elementary : :projections
+# The same for spinor shells: the site coreps of the site group of `x0`, in
+# the provisional labels of `_corep_labels`, each carried by the spinor
+# projections of a shell (a superset of l ⊗ ½ shells) or by its relativistic
+# |l j m_j⟩ orbitals (a superset of such shells).
+function _spinor_site_blocks(setting::StandardSetting, irreps, projections, x0, ls)
+    ops = _operations(_setting_symops(setting), setting.lattice)
+    sites, cosets, stabilizer = _orbit(ops, x0)
+    identity = findfirst(i -> ops[i].W == I && _isint(ops[i].v), stabilizer)
+    coreps = _site_representations(ops, "", x0, true, irreps.time_reversal)
+    j_resolved = Wannier._is_j_resolved(projections)
+    blocks = NamedTuple[]
+    for (e, label) in zip(coreps, _corep_labels(coreps))
+        χ = e.site_character
+        corep = (; χ, dimension = round(Int, real(χ[identity])), ν = sum(abs2, χ) / length(stabilizer))
+        for (copy, option) in enumerate(_spinor_site_options(ops, stabilizer, corep, ls))
+            # an s shell is s ⊗ ½ and s½ at once
+            (option.family isa Val{:coupled}) == j_resolved || option.l == 0 || continue
+            orbit = Union{SpinorHydrogenOrbital, RelativisticHydrogenOrbital}[
+                _spinor_orbital(option.family, option.l, spec, sites[j], ops[c].R * option.z, ops[c].R * option.x)
+                    for (j, c) in enumerate(cosets) for spec in option.specs
+            ]
+            push!(blocks, (; site_irrep = label, orbit = _narrow_orbitals(orbit), rank = (option.l, copy)))
+        end
+    end
+    return blocks
+end
 
 # The band representations a superset induces, as the columns of the
 # decomposition of a window. A column is one site irrep on one orbit of atoms
@@ -38,7 +68,6 @@ function _superset_system(
         sm::SymmetricModel, projections::AbstractVector{<:Orbital}, setting::StandardSetting, irreps,
         columns::AbstractVector{<:Integer},
     )
-    lattice = M3(setting.lattice)
     ops = [(M3(op.W), V3(op.v)) for op in Wannier.symmetry_operations(sm) if !op.time_reversal]
     same(x, y) = _isint(x - y; atol = 1.0e-5)
     positions = [V3(x) for x in setting.atom_positions]
@@ -59,38 +88,26 @@ function _superset_system(
     found = NamedTuple[]
     for i in representatives
         species = setting.atom_labels[i]
-        sites = Tuple{V3, M3}[]
-        for (W, v) in ops
-            center = W * positions[i] + v
-            any(site -> same(site[1], center), sites) || push!(sites, (center, Wannier._cartesian_rotation(W, lattice)))
-        end
-        ls = sort!(unique(l for (key, l, j) in keys(shells) if key == species && isnothing(j) && 0 <= l <= _MAX_L_HARMONICS))
-        for l in ls
-            decomposition = Wannier.decompose_site_orbitals(setting, i, l)
-            for term in decomposition.terms, (copy, block) in enumerate(term.orbitals)
-                # the block at every site of the orbit, in the rotated local axes
-                orbit = [
-                    HydrogenOrbital(; center, n = 1, o.l, o.m, α = 1.0, zaxis = R * V3(o.zaxis), xaxis = R * V3(o.xaxis))
-                        for (center, R) in sites for o in block
-                ]
-                for (ir, radial) in enumerate(shells[(species, l, nothing)])
-                    piece = Orbital[]
-                    for o in orbit
-                        c = findfirst(columns) do c
-                            q = projections[c]
-                            q.l == o.l && Wannier._radial(q) == radial && same(V3(q.center), V3(o.center))
-                        end
-                        isnothing(c) && break
-                        push!(piece, Wannier._with_radial(o, projections[columns[c]]))
-                    end
-                    length(piece) == length(orbit) || continue
-                    push!(
-                        found, (;
-                            key = (i, term.site_irrep), wyckoff = wyckoff_label(i), decomposition.site_symmetry,
-                            term.site_irrep, orbit, piece, rank = (l, copy, ir),
-                        ),
-                    )
+        ls = sort!(unique(l for (key, l, _) in keys(shells) if key == species && 0 <= l <= _MAX_L_HARMONICS))
+        blocks = Wannier.isspinor(sm) ? _spinor_site_blocks(setting, irreps, projections, positions[i], ls) :
+            _site_blocks(setting, ops, i, ls)
+        site_symmetry = Wannier.decompose_site_orbitals(setting, i, 0).site_symmetry
+        for block in blocks
+            # one piece per radial function the superset holds for the shell
+            variants = Wannier._radial_variants(block.orbit, projections, sm.crystal, columns)
+            for (ir, piece) in enumerate(variants)
+                try
+                    Wannier._projection_combination(view(projections, columns), piece)
+                catch err
+                    err isa ArgumentError || rethrow()
+                    continue
                 end
+                push!(
+                    found, (;
+                        key = (i, block.site_irrep), wyckoff = wyckoff_label(i), site_symmetry, block.site_irrep,
+                        block.orbit, piece, rank = (block.rank..., ir),
+                    ),
+                )
             end
         end
     end
@@ -104,10 +121,13 @@ function _superset_system(
     )
     keys_found = unique(f.key for f in found)
     order = Dict(
-        key => something(findfirst(==((setting.atom_wyckoff[key[1]], key[2])), tabulated), length(tabulated) + n)
-            for (n, key) in enumerate(keys_found)
+        key => (
+            something(findfirst(t -> t[1] == setting.atom_wyckoff[key[1]], tabulated), length(tabulated) + 1),
+            key[1],
+            something(findfirst(==((setting.atom_wyckoff[key[1]], key[2])), tabulated), length(tabulated) + n),
+        ) for (n, key) in enumerate(keys_found)
     )
-    sort!(keys_found; by = key -> (order[key], key[1]))
+    sort!(keys_found; by = key -> order[key])
     members = [sort!(filter(f -> f.key == key, found); by = f -> f.rank) for key in keys_found]
     contents = map(members) do m
         induced = Wannier.induced_irreps(first(m).orbit, setting; irreps.time_reversal)
@@ -185,11 +205,6 @@ function _interleave(realizations, max_candidates::Integer)
     return candidates, labels, truncated
 end
 
-# whether the candidates come from the superset's own band representations
-# (`_superset_system`): spinless bands with time reversal. Spinors go through
-# the band representations of the maximal Wyckoff positions.
-_induces_from_superset(sm::SymmetricModel, irreps) = !Wannier.isspinor(sm) && irreps.time_reversal
-
 function Wannier.basis_candidates(
         sm::SymmetricModel, projections::AbstractVector{<:Orbital}, setting::StandardSetting;
         window::Tuple{Real, Real}, frozen_states::AbstractMatrix{Bool} = sm.frozen_states,
@@ -197,8 +212,6 @@ function Wannier.basis_candidates(
         columns::AbstractVector{<:Integer} = collect(eachindex(projections)),
     )
     irreps = Wannier.bloch_irreps(sm, setting; window)
-    _induces_from_superset(sm, irreps) ||
-        return _maximal_position_candidates(sm, projections, setting, irreps, frozen_states, dimension, max_candidates, columns)
     system = _superset_system(sm, projections, setting, irreps, columns)
     return _basis_candidates(system, irreps, frozen_states, dimension, max_candidates, max_solutions)
 end
@@ -206,43 +219,7 @@ end
 function _basis_candidates(system, irreps, frozen_states, dimension, max_candidates, max_solutions)
     realizations, truncated = _superset_candidates(system, irreps, frozen_states, dimension, max_candidates, max_solutions)
     candidates, labels, more = _interleave(realizations, max_candidates)
-    return (; candidates, combinations = labels, outside_superset = String[], truncated = truncated | more, irreps.missing_klabels)
-end
-
-# Spinors: every band representation of the maximal Wyckoff positions that
-# fits, realized by orbitals of the superset where it can be.
-function _maximal_position_candidates(sm, projections, setting, irreps, frozen_states, dimension, max_candidates, columns)
-    combinations = Wannier.decompose_band_representation(
-        irreps; basis = _candidate_basis(sm, projections),
-        allow_missing_kpoints = true, frozen = frozen_states, dimension,
-    )
-    preferences = _superset_preferences(sm, projections, setting, columns)
-    outside_superset = String[]
-    realizations = Tuple{String, Vector{Vector{Orbital}}}[]
-    truncated = false
-    for combination in combinations
-        options, more = try
-            _projection_options(combination, setting, preferences, max_candidates)
-        catch err
-            err isa ArgumentError || rethrow()
-            push!(outside_superset, string(combination))
-            continue
-        end
-        truncated |= more
-        variants = Vector{Orbital}[]
-        for option in options
-            remaining = max_candidates - length(variants)
-            remaining > 0 || (truncated = true; break)
-            found = Wannier._radial_variants(
-                _narrow_orbitals(option), projections, sm.crystal, columns; max_variants = remaining + 1,
-            )
-            length(found) > remaining && (truncated = true)
-            append!(variants, first(found, remaining))
-        end
-        push!(realizations, (string(combination), variants))
-    end
-    candidates, labels, more = _interleave(realizations, max_candidates)
-    return (; candidates, combinations = labels, outside_superset, truncated = truncated | more, irreps.missing_klabels)
+    return (; candidates, combinations = labels, truncated = truncated | more, irreps.missing_klabels)
 end
 
 # the irreps the orbitals induce, through their Wannier symmetry so that
@@ -373,16 +350,13 @@ function Wannier.select_basis(
 
     largest = isnothing(max_dimension) ? last(setup.dimensions) : min(last(setup.dimensions), max_dimension)
     tested, screened = BasisCandidate{T}[], BasisCandidate{T}[]
-    outside_superset, missing_klabels, unexplored = String[], String[], Int[]
+    missing_klabels, unexplored = String[], Int[]
     passed = false
     # the irreps of the window and the band representations of the superset, once
     irreps = Wannier.bloch_irreps(sm, setting; window = outer_window)
-    system = _induces_from_superset(sm, irreps) ? _superset_system(sm, projections, setting, irreps, columns) : nothing
+    system = _superset_system(sm, projections, setting, irreps, columns)
     for dimension in first(setup.dimensions):largest
-        found = isnothing(system) ?
-            _maximal_position_candidates(sm, projections, setting, irreps, setup.frozen, dimension, max_screened, columns) :
-            _basis_candidates(system, irreps, setup.frozen, dimension, max_screened, 1000)
-        append!(outside_superset, found.outside_superset)
+        found = _basis_candidates(system, irreps, setup.frozen, dimension, max_screened, 1000)
         union!(missing_klabels, found.missing_klabels)
         pending = [
             Wannier._screen_candidate(sm, projections, orbitals, label, setup)
@@ -420,5 +394,5 @@ function Wannier.select_basis(
     passed || append!(unexplored, (largest + 1):last(setup.dimensions))
     note = isempty(missing_klabels) ? "" :
         "; the mesh misses the maximal kpoints $(join(missing_klabels, ", ")), so the band representations are under-determined"
-    return Wannier._selection(tested, setup; unexplored_dimensions = unexplored, outside_superset, detached = groups, note)
+    return Wannier._selection(tested, setup; unexplored_dimensions = unexplored, detached = groups, note)
 end
