@@ -180,7 +180,9 @@ function _test_candidates!(
             candidate = _evaluate_candidate(
                 sm, projections, candidate, setup; atol_rms, atol_max, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, projectability_weight, max_iter, g_tol,
             )
-            candidate.status === :passed ? (passed_dimension = n_wannier(candidate)) : (n_failed += 1)
+            # an infeasible candidate was not localized, so it is no failure
+            candidate.status === :passed ? (passed_dimension = n_wannier(candidate)) :
+                candidate.status === :infeasible || (n_failed += 1)
         end
         show_progress && println(candidate)
         push!(tested, candidate)
@@ -332,7 +334,13 @@ _candidate(orbitals, combination, status, ::Type{T}; feasibility = nothing, proj
 
 # The checks that need no localization: the dimension bounds, the span of
 # the superset, the feasibility on the mesh and the projectability.
-function _screen_candidate(sm::SymmetricModel{T}, projections, orbitals, combination, setup) where {T}
+#
+# `check_feasibility = false` leaves the feasibility, by far the costliest of
+# them, to `_evaluate_candidate`, which then computes it for the candidates
+# that are localized only.
+function _screen_candidate(
+        sm::SymmetricModel{T}, projections, orbitals, combination, setup; check_feasibility::Bool = true,
+    ) where {T}
     length(orbitals) in setup.dimensions || return _candidate(orbitals, combination, :infeasible, T)
     C = try
         _projection_combination(projections, orbitals)
@@ -340,11 +348,11 @@ function _screen_candidate(sm::SymmetricModel{T}, projections, orbitals, combina
         err isa ArgumentError || rethrow()
         return _candidate(orbitals, combination, :outside_superset, T)
     end
-    feasibility = wannier_feasibility(sm, orbitals; frozen_ibz = setup.frozen)
+    feasibility = check_feasibility ? wannier_feasibility(sm, orbitals; frozen_ibz = setup.frozen) : nothing
     A = stack([sm.gauges[:, :, ik] * C for ik in 1:n_kpoints(sm)])
     weights = _multiplet_average(subspace_projectability(A), sm.eigenvalues)
     projectability = minimum(weights[setup.frozen]; init = one(T))
-    status = isfeasible(feasibility) ? :not_run : :infeasible
+    status = isnothing(feasibility) || isfeasible(feasibility) ? :not_run : :infeasible
     return _candidate(orbitals, combination, status, T; feasibility, projectability)
 end
 
@@ -396,7 +404,10 @@ function _evaluate_candidate(
         sm::SymmetricModel{T}, projections, candidate::BasisCandidate{T}, setup;
         atol_rms, atol_max, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, projectability_weight, max_iter, g_tol,
     ) where {T}
-    (; orbitals, combination, feasibility, projectability) = candidate
+    (; orbitals, combination, projectability) = candidate
+    # not screened yet
+    feasibility = isnothing(candidate.feasibility) ?
+        wannier_feasibility(sm, orbitals; frozen_ibz = setup.frozen) : candidate.feasibility
     finish(status; U = nothing, Ω = nothing, result = nothing, covariance = T(NaN), residual = nothing, decay = T(NaN)) =
         BasisCandidate{T}(
         orbitals, combination, status, feasibility, projectability,
@@ -406,6 +417,7 @@ function _evaluate_candidate(
         isnothing(residual) || residual.max_kpoint == 0 ? nothing : setup.kpoints[residual.max_kpoint],
         decay,
     )
+    isfeasible(feasibility) || return finish(:infeasible)
     # a reference kpoint with more target states than functions cannot be matched
     selected = setup.target_window[1] .<= setup.reference .<= setup.target_window[2]
     maximum(count(selected; dims = 1)) <= length(orbitals) || return finish(:missing_target_state)

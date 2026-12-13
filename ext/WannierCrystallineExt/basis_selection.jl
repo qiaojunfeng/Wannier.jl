@@ -359,7 +359,9 @@ function Wannier.select_basis(
         found = _basis_candidates(system, irreps, setup.frozen, dimension, max_screened, 1000)
         union!(missing_klabels, found.missing_klabels)
         pending = [
-            Wannier._screen_candidate(sm, projections, orbitals, label, setup)
+            Wannier._screen_candidate(
+                sm, projections, orbitals, label, setup; check_feasibility = order !== :projectability,
+            )
                 for (orbitals, label) in zip(found.candidates, found.combinations)
         ]
         # One localization per band representation: of the candidates that
