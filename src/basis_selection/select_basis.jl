@@ -79,8 +79,10 @@ aliased and look decayed (CsSnI₃, Sn 5s 5p basis on ``4^3``: a decay of
   of the outer window is frozen as well from `dis_proj_max` on, and is
   included only when it is frozen or reaches `dis_proj_min`, as in
   [`disentanglement_states`](@ref). The states of the frozen window stay
-  frozen. A kpoint where the refined states no longer hold the candidate
-  keeps those of the windows.
+  frozen. A candidate that these states do not hold at every kpoint (an
+  irrep with more frozen copies than the basis has, or fewer included ones)
+  is `:infeasible` and is not localized: its `feasibility` is then that of
+  the refined states.
 - `freeze_by_projectability`: take as `dis_proj_max` of each candidate the
   smallest projectability of the states its windows freeze, so that every
   state the candidate holds at least as well as those is frozen too. Not
@@ -348,7 +350,8 @@ function _screen_candidate(
         err isa ArgumentError || rethrow()
         return _candidate(orbitals, combination, :outside_superset, T)
     end
-    feasibility = check_feasibility ? wannier_feasibility(sm, orbitals; frozen_ibz = setup.frozen) : nothing
+    feasibility = check_feasibility ?
+        wannier_feasibility(sm, orbitals; frozen_ibz = setup.frozen, included_ibz = setup.included) : nothing
     A = stack([sm.gauges[:, :, ik] * C for ik in 1:n_kpoints(sm)])
     weights = _multiplet_average(subspace_projectability(A), sm.eigenvalues)
     projectability = minimum(weights[setup.frozen]; init = one(T))
@@ -367,10 +370,8 @@ end
 # refined by the projectability of the states onto the candidate as
 # `disentanglement_states` does. A state of the outer window is also frozen
 # from `dis_proj_max` on, and stays included only when it is frozen or
-# reaches `dis_proj_min`. A kpoint where the refined sets no longer hold the
-# candidate (more frozen states than functions, or fewer included ones)
-# keeps the states of the windows, and so does the whole candidate when the
-# refined frozen states are infeasible under the symmetry. With
+# reaches `dis_proj_min`. Whether the refined sets still hold the
+# candidate is for the caller to check (`wannier_feasibility`). With
 # `freeze_by_projectability` the threshold of the frozen states is the
 # smallest projectability of the states the windows freeze.
 function _candidate_states(
@@ -388,13 +389,6 @@ function _candidate_states(
         setup.frozen .| (setup.included .& (weights .>= dis_proj_max))
     included = isnothing(dis_proj_min) ? copy(setup.included) :
         setup.included .& (frozen .| (weights .>= dis_proj_min))
-    n_wann = length(orbitals)
-    for ik in axes(frozen, 2)
-        count(view(frozen, :, ik)) <= n_wann <= count(view(included, :, ik)) && continue
-        frozen[:, ik] .= view(setup.frozen, :, ik)
-        included[:, ik] .= view(setup.included, :, ik)
-    end
-    isfeasible(wannier_feasibility(sm, orbitals; frozen_ibz = frozen)) || (frozen = copy(setup.frozen))
     return frozen, included .| frozen
 end
 
@@ -407,7 +401,8 @@ function _evaluate_candidate(
     (; orbitals, combination, projectability) = candidate
     # not screened yet
     feasibility = isnothing(candidate.feasibility) ?
-        wannier_feasibility(sm, orbitals; frozen_ibz = setup.frozen) : candidate.feasibility
+        wannier_feasibility(sm, orbitals; frozen_ibz = setup.frozen, included_ibz = setup.included) :
+        candidate.feasibility
     finish(status; U = nothing, Ω = nothing, result = nothing, covariance = T(NaN), residual = nothing, decay = T(NaN)) =
         BasisCandidate{T}(
         orbitals, combination, status, feasibility, projectability,
@@ -425,6 +420,11 @@ function _evaluate_candidate(
     frozen, included = _candidate_states(
         sm, projections, orbitals, setup, dis_proj_min, dis_proj_max, freeze_by_projectability,
     )
+    # the states the thresholds leave must hold the candidate too: no return to those of the windows
+    if frozen != setup.frozen || included != setup.included
+        feasibility = wannier_feasibility(sm, orbitals; frozen_ibz = frozen, included_ibz = included)
+        isfeasible(feasibility) || return finish(:infeasible)
+    end
     model = SymmetricModel(sm, projections, orbitals; frozen_states = frozen, included_states = included)
     # soft freezing: the free states weigh by their projectability onto the candidate
     isnothing(projectability_weight) || (

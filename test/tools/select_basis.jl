@@ -142,7 +142,20 @@ end
     @test all(<=(12), count(refined_frozen; dims = 1)) && all(>=(12), count(refined_included; dims = 1))
     @test_throws ArgumentError Wannier._candidate_states(sm, projections, orbitals, setup, 0.5, 0.2)
 
-    # freeze_by_projectability: the threshold is the smallest projectability of the frozen states
+    # thresholds that leave too few states: the candidate is rejected, not run with the windows
+    strict = Wannier._candidate_states(sm, projections, orbitals, setup, 0.9, 0.95)
+    @test any(<(12), count(strict[2]; dims = 1))
+    @test !isfeasible(wannier_feasibility(sm, orbitals; frozen_ibz = strict[1], included_ibz = strict[2]))
+    @test isfeasible(wannier_feasibility(sm, orbitals; frozen_ibz = frozen, included_ibz = included))
+    strict_request = write_request(
+        "strict.toml"; search = candidates, disentanglement = "projectability_weight = 0\ndis_proj_min = 0.9\ndis_proj_max = 0.95",
+    )
+    @test run_command(prefix, strict_request, "--out-prefix=$out") == 0
+    report = TOML.parsefile("$(out)_select_basis.toml")
+    rejected = only(report["candidates"])
+    @test rejected["status"] == "infeasible" && !rejected["feasible"] && !isempty(rejected["infeasible_kpoints"])
+    @test report["outcome"] != "selected" && !haskey(rejected, "residual_max")
+
     C = Wannier._projection_combination(projections, orbitals)
     A = stack([sm.gauges[:, :, ik] * C for ik in 1:n_kpoints(sm)])
     weights = Wannier._multiplet_average(subspace_projectability(A), E)

@@ -87,14 +87,17 @@ function Base.show(io::IO, ::MIME"text/plain", r::WannierFeasibility)
 end
 
 """
-    wannier_feasibility(sc, frozen_ibz; setting::Union{Nothing, StandardSetting} = nothing,
+    wannier_feasibility(sc, frozen_ibz; included_ibz = trues(size(frozen_ibz)),
+                        setting::Union{Nothing, StandardSetting} = nothing,
                         rtol = 1e-3, kpoints_ibz = nothing) -> WannierFeasibility
 
 The pointwise feasibility of the Wannier representation of `sc` (its
 orbital representation ``D̃`` and centers) in its band space, given the
 frozen states: the per-irrep multiplicity counts of the condition
 `m_f ≤ m_w ≤ m_b` at every IBZ kpoint, without throwing. `frozen_ibz` is the
-frozen-band mask at the IBZ kpoints. The [`WannierFeasibility`](@ref) holds,
+frozen-band mask at the IBZ kpoints, and `included_ibz` that of the states
+the band space is made of (all of them by default), as the
+`included_states` of a [`SymmetricModel`](@ref). The [`WannierFeasibility`](@ref) holds,
 per IBZ kpoint, a vector of named tuples `(dim, mf, mw, mb, feasible)` with
 the irrep dimension `dim`, the multiplicities of that irrep in the frozen
 subspace (`mf`), the Wannier representation (`mw`), and the band space
@@ -117,13 +120,14 @@ double-group irreps), but their kpoints are labeled.
 """
 function wannier_feasibility(
         sc::SymmetryConstraint{T}, frozen_ibz::AbstractMatrix{Bool};
+        included_ibz::AbstractMatrix{Bool} = trues(size(frozen_ibz)),
         setting::Union{Nothing, StandardSetting} = nothing, rtol::Real = 1.0e-3, kpoints_ibz = nothing,
     ) where {T}
     rng = MersenneTwister(20260819)
     entries = Vector{Vector{FeasibilityEntry}}(undef, n_kpoints(sc))
     klabels = isnothing(setting) ? nothing : Vector{String}(undef, n_kpoints(sc))
     for iki in 1:n_kpoints(sc)
-        classes = vcat(_schur_classes(sc, frozen_ibz, iki, rng; rtol)...)
+        classes = vcat(_schur_classes(sc, frozen_ibz, iki, rng; rtol, included_ibz)...)
         rows = FeasibilityEntry[]
         for (ρref, Qos, Qbs, nf) in classes
             mw, mb, mf = length(Qos), length(Qbs), nf
