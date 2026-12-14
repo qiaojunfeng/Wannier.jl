@@ -17,8 +17,8 @@
         sm, projections, setting, reference.kpoints, reference.E;
         target_window, outer_window = OUTER, atol_rms = 0.01, atol_max = 0.08,
         reference_bands = reference.bands, max_iter = 3000, g_tol = 1.0e-6,
-        # by dimension with hard windows, not the defaults
-        order = :dimension, projectability_weight = nothing, kwargs...,
+        # by dimension with hard windows and no margin, not the defaults
+        order = :dimension, projectability_weight = nothing, frozen_margin = 0, kwargs...,
     )
 end
 
@@ -103,8 +103,10 @@ end
         target_window = (3.0, 5.6), outer_window = OUTER, atol_rms = 1.0e-5, atol_max = 1.0e-5,
         reference_bands = reference.bands, max_iter = 3000, g_tol = 1.0e-6,
     )
-    localized = filter(c -> !isnothing(c.residual), default.candidates)
+    localized = filter(c -> c.status in (:mesh_too_coarse, :not_converged), default.candidates)
     @test default.outcome === :budget_exhausted && length(localized) == 4
+    # a gauge the noise of this mesh leaves above the covariance tolerance fails without stopping the search
+    @test all(c -> isnothing(c.residual) == (c.covariance_residual > 1.0e-6), localized)
     @test issorted(localized; by = c -> (-round(c.projectability; digits = 3), n_wannier(c)))
 end
 

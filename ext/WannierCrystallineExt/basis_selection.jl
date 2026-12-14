@@ -298,7 +298,7 @@ function Wannier.select_basis(
         kpoints::AbstractVector, E_ref::AbstractMatrix{<:Real};
         target_window::Tuple{Real, Real}, outer_window::Tuple{Real, Real},
         atol_rms::Real, atol_max::Real,
-        frozen_margin::Real = 0,
+        frozen_margin::Real = 0.5,
         reference_bands::AbstractUnitRange{<:Integer} = axes(E_ref, 1),
         min_superset_projectability::Real = 0.9,
         stop_at_first_pass::Bool = false,

@@ -19,7 +19,7 @@ The request is a TOML file:
 reference = 6.2031            # eV, the zero of the windows below
 target = [-inf, 10.0]         # the states to reproduce
 outer = [-inf, 14.0]          # the states the Wannier functions may mix
-frozen_margin = 0.5           # optional, default 0
+frozen_margin = 0.5           # optional, default 0.5
 
 [reference_bands]
 prefix = "bands/qe"           # qe_band.dat and qe_band.kpt, eV as in the ieig
@@ -153,7 +153,7 @@ function _read_request(file::AbstractString)
     return (;
         energy_reference = reference,
         target_window = window("target"), outer_window = window("outer"),
-        frozen_margin = Float64(get(energy, "frozen_margin", 0.0)),
+        frozen_margin = Float64(get(energy, "frozen_margin", 0.5)),
         reference_prefix, first_band = Int(get(bands, "first_band", 1)),
         atol_rms = Float64(required(tolerance, "tolerance", "rms")),
         atol_max = Float64(required(tolerance, "tolerance", "max")),

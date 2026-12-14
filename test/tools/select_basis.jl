@@ -184,7 +184,7 @@ end
     @test run_command(prefix, default_request, "--out-prefix=$out") == 0
     request = TOML.parsefile("$(out)_select_basis.toml")["request"]
     @test request["order"] == "projectability" && request["projectability_weight"] == 100.0
-    @test request["max_failures"] == 4 && request["frozen_margin"] == 0.0
+    @test request["max_failures"] == 4 && request["frozen_margin"] == 0.5
 end
 
 @testitem "Tools.select_basis: enumeration and invalid requests" setup = [SelectBasisCommand] begin

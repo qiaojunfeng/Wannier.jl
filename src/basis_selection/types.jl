@@ -55,7 +55,8 @@ later fields keep their empty values (`nothing`, `NaN`).
   projections at its center;
 - `:missing_target_state`: a reference kpoint holds more target states than
   the basis has functions;
-- `:not_converged`: the localization did not converge;
+- `:not_converged`: the localization did not converge, or its gauge has a
+  covariance residual above 1e-6, too large for a tight-binding model;
 - `:mesh_too_coarse`: localized and converged, but the residual exceeds a
   tolerance: the frozen states are exact on the mesh, so the error is that
   of the interpolation between its points;

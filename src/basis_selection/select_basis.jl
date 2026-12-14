@@ -47,7 +47,9 @@ aliased and look decayed (CsSnI₃, Sn 5s 5p basis on ``4^3``: a decay of
 - `outer_window`: `(lo, hi)` in eV, the included states.
 - `atol_rms`, `atol_max`: tolerances on the band residual, in eV.
 - `frozen_margin`: the frozen window is the target window widened by this
-  much at each finite edge, so that the scored states lie inside it.
+  much at each finite edge, so that the scored states lie inside it. Without
+  it the residual gathers in the top 0.5 eV of the target window, whose
+  states are exact on the mesh only.
 - `reference_bands`: the rows of `E_ref` that are the bands of `sm`, from
   its first one on, when `E_ref` holds bands the model excludes; they may
   stop before the last band of `sm`, above the target window.
@@ -91,9 +93,9 @@ aliased and look decayed (CsSnI₃, Sn 5s 5p basis on ``4^3``: a decay of
   of each candidate gains this price (Å²) per state that its subspace leaves
   out, the states outside the frozen ones weighted by their projectability
   onto the candidate, so that the states the candidate holds are pulled into
-  the subspace without a threshold. It replaces a `frozen_margin`: with 100 Å²
-  and no margin, 14 of 14 test materials reach 10 meV, against 11 with a
-  margin of 1 eV.
+  the subspace without a threshold. It acts with the `frozen_margin`, not in
+  its place: at 3 meV rms and 10 meV maximum, a weight of 100 Å² without a
+  margin leaves BiNa and BaTe at 17 and 18 meV, and passes both with 0.5 eV.
 - `max_iter`, `g_tol`: of the solver ([`OptimLBFGS`](@ref)).
 - `atol_degeneracy`: states this close in energy are one multiplet.
 - `show_progress`: print one line per candidate.
@@ -116,7 +118,7 @@ function select_basis(
         kpoints::AbstractVector, E_ref::AbstractMatrix{<:Real};
         target_window::Tuple{Real, Real}, outer_window::Tuple{Real, Real},
         atol_rms::Real, atol_max::Real,
-        frozen_margin::Real = 0,
+        frozen_margin::Real = 0.5,
         reference_bands::AbstractUnitRange{<:Integer} = axes(E_ref, 1),
         min_superset_projectability::Real = 0.9,
         stop_at_first_pass::Bool = false,
@@ -443,9 +445,11 @@ function _evaluate_candidate(
     U = result.solution
     Ω = spread(model, U)
     covariance = T(covariance_residual(U, model))
-    result.converged || return finish(:not_converged; U, Ω, result, covariance)
+    # a gauge this far from covariant builds no tight-binding model: the candidate fails, the search goes on
+    atol = T(1.0e-6)
+    result.converged && covariance <= atol || return finish(:not_converged; U, Ω, result, covariance)
 
-    tb = TightBindingModel(model, U; centers = :target)
+    tb = TightBindingModel(model, U; centers = :target, atol)
     E = interpolate(tb, BandEnergy(), setup.kpoints).band_energy
     residual = band_energy_residual(
         E, setup.reference; window = setup.target_window, block_search = !setup.by_index,
