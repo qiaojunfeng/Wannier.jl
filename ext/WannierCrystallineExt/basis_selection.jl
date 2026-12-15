@@ -255,7 +255,7 @@ end
 function Wannier.detached_groups(
         sm::SymmetricModel, projections::AbstractVector{<:Orbital}, setting::StandardSetting;
         below::Real, semicore::AbstractVector{<:Integer} = Int[],
-        min_projectability::Real = 0.9, atol_gap::Real = 0.1,
+        min_projectability::Real = 0.9, atol_gap::Real = 0.1, projector_overlaps = nothing,
     )
     E = sm.eigenvalues
     n_bands = size(E, 1)
@@ -267,16 +267,19 @@ function Wannier.detached_groups(
         (Wannier._site_species(o.center, sm.crystal), Wannier._radial(o), o.l)
     end
     shells = [findall(==(key), shell_of) for key in unique(shell_of)]
+    shell_weights = isnothing(projector_overlaps) ? nothing :
+        [Wannier._column_weights(sm.gauges, projector_overlaps, shell) for shell in shells]
     groups = DetachedGroup[]
     starts = [1; boundaries .+ 1]
     for (i, top) in enumerate(boundaries), bottom in starts[1:i]
         bands = bottom:top
         # the shells that carry most of the group, with as many orbitals as bands
-        weights = [sum(abs2, view(sm.gauges, bands, shell, :)) for shell in shells]
+        weights = isnothing(shell_weights) ? [sum(abs2, view(sm.gauges, bands, shell, :)) for shell in shells] :
+            [sum(view(w, bands, :)) for w in shell_weights]
         orbitals = _carrying_shells(shells, weights, length(bands))
         length(orbitals) == length(bands) || continue
         sort!(orbitals)
-        projectability = minimum(view(Wannier.subspace_projectability(sm.gauges[:, orbitals, :]), bands, :))
+        projectability = minimum(view(Wannier._column_weights(sm.gauges, projector_overlaps, orbitals), bands, :))
         projectability >= min_projectability || continue
         irreps_match = try
             isempty(
@@ -300,6 +303,7 @@ function Wannier.select_basis(
         atol_rms::Real, atol_max::Real,
         frozen_margin::Real = 0.5,
         reference_bands::AbstractUnitRange{<:Integer} = axes(E_ref, 1),
+        projector_overlaps = nothing,
         min_superset_projectability::Real = 0.9,
         stop_at_first_pass::Bool = false,
         n_restarts::Integer = 0,
@@ -326,7 +330,7 @@ function Wannier.select_basis(
         throw(ArgumentError("detach must be :none, :semicore or :all, got $(repr(detach))"))
     # the groups below the target that leave the search with their orbitals
     groups = detach === :none ? DetachedGroup[] : Wannier.detached_groups(
-            sm, projections, setting; semicore, min_projectability = min_superset_projectability, atol_gap,
+            sm, projections, setting; semicore, projector_overlaps, min_projectability = min_superset_projectability, atol_gap,
             below = isfinite(target_window[1]) ? target_window[1] : target_window[2],
         )
     removable = filter(g -> first(g.bands) == 1 && g.irreps_match && (detach === :all || g.removed), groups)
@@ -344,7 +348,7 @@ function Wannier.select_basis(
 
     setup = Wannier._selection_setup(
         sm, projections, kpoints, E_ref; target_window, outer_window, frozen_margin,
-        reference_bands, min_superset_projectability, atol_degeneracy, columns,
+        reference_bands, min_superset_projectability, atol_degeneracy, columns, projector_overlaps,
     )
     setup isa BasisSelection && return Wannier._with_detached(setup, groups)
 

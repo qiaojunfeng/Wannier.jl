@@ -42,6 +42,9 @@ aliased and look decayed (CsSnI₃, Sn 5s 5p basis on ``4^3``: a decay of
 ``10^{-3}`` with a residual of 0.4 eV).
 
 # Keyword Arguments
+- `projector_overlaps`: optional raw atomic overlaps from `read_sao("seed.isao").S`.
+  With these, use atomic Löwdin projections for screening, weights, and the
+  starting gauge. Otherwise measure projectability in the exported band space.
 - `target_window`: `(lo, hi)` in eV, the states to reproduce; `lo = -Inf`
   for every included state below `hi`.
 - `outer_window`: `(lo, hi)` in eV, the included states.
@@ -120,6 +123,7 @@ function select_basis(
         atol_rms::Real, atol_max::Real,
         frozen_margin::Real = 0.5,
         reference_bands::AbstractUnitRange{<:Integer} = axes(E_ref, 1),
+        projector_overlaps = nothing,
         min_superset_projectability::Real = 0.9,
         stop_at_first_pass::Bool = false,
         n_restarts::Integer = 0,
@@ -140,7 +144,7 @@ function select_basis(
         throw(DimensionMismatch("one combination label per candidate"))
     setup = _selection_setup(
         sm, projections, kpoints, E_ref; target_window, outer_window, frozen_margin,
-        reference_bands, min_superset_projectability, atol_degeneracy,
+        reference_bands, min_superset_projectability, atol_degeneracy, projector_overlaps,
     )
     setup isa BasisSelection && return setup
     pending = [
@@ -260,7 +264,7 @@ function detached_groups end
 function _selection_setup(
         sm::SymmetricModel{T}, projections, kpoints, E_ref;
         target_window, outer_window, frozen_margin, reference_bands,
-        min_superset_projectability, atol_degeneracy, columns = 1:n_wannier(sm),
+        min_superset_projectability, atol_degeneracy, columns = 1:n_wannier(sm), projector_overlaps = nothing,
     ) where {T}
     length(projections) == n_wannier(sm) || throw(
         DimensionMismatch("$(length(projections)) projections for a model with $(n_wannier(sm)) Wannier functions"),
@@ -272,7 +276,12 @@ function _selection_setup(
     )
     E = sm.eigenvalues
     (; target, frozen, included) = _selection_states(E, target_window, outer_window, frozen_margin; atol_degeneracy)
-    projectability = _multiplet_average(subspace_projectability(sm.gauges[:, columns, :]), E; atol_degeneracy)
+    if !isnothing(projector_overlaps)
+        size(projector_overlaps) == (n_wannier(sm), n_wannier(sm), n_kpoints(sm)) ||
+            throw(DimensionMismatch("atomic overlaps do not match the superset"))
+    end
+    weights = _column_weights(sm.gauges, projector_overlaps, columns)
+    projectability = _multiplet_average(weights, E; atol_degeneracy)
     empty_selection(outcome, message; limiting_kpoint = nothing) = BasisSelection{T}(
         outcome, nothing, BasisCandidate{T}[], nothing, target, frozen, included, DetachedGroup[],
         projectability, limiting_kpoint, Int[], message,
@@ -317,7 +326,7 @@ function _selection_setup(
     by_index && (reference = reference[(first(n_below) + 1):end, :])
     score_window = (by_index ? -Inf : max(target_window[1], outer_window[1]), target_window[2])
     return (;
-        target, frozen, included, projectability,
+        target, frozen, included, projectability, projector_overlaps,
         kpoints = [Vec3{T}(k) for k in kpoints[off_mesh]], reference,
         target_window = score_window, by_index,
         dimensions = most_frozen:fewest_included,
@@ -354,18 +363,27 @@ function _screen_candidate(
     end
     feasibility = check_feasibility ?
         wannier_feasibility(sm, orbitals; frozen_ibz = setup.frozen, included_ibz = setup.included) : nothing
-    A = stack([sm.gauges[:, :, ik] * C for ik in 1:n_kpoints(sm)])
-    weights = _multiplet_average(subspace_projectability(A), sm.eigenvalues)
+    weights = _projection_weights(sm, setup.projector_overlaps, C)
     projectability = minimum(weights[setup.frozen]; init = one(T))
     status = isnothing(feasibility) || isfeasible(feasibility) ? :not_run : :infeasible
     return _candidate(orbitals, combination, status, T; feasibility, projectability)
 end
 
 # The projectability of the states onto one candidate, averaged over each multiplet.
-function _candidate_projectability(sm::SymmetricModel, projections, orbitals)
-    C = _projection_combination(projections, orbitals)
-    A = stack([sm.gauges[:, :, ik] * C for ik in 1:n_kpoints(sm)])
-    return _multiplet_average(subspace_projectability(A), sm.eigenvalues)
+function _candidate_projectability(sm::SymmetricModel, projections, orbitals, S = nothing)
+    return _projection_weights(sm, S, _projection_combination(projections, orbitals))
+end
+
+function _projection_weights(sm, S, C)
+    A = _candidate_projections(sm.gauges, S, C)
+    weights = isnothing(S) ? subspace_projectability(A) : total_projectability(A)
+    return _multiplet_average(weights, sm.eigenvalues)
+end
+
+function _column_weights(A, S, columns)
+    a = A[:, columns, :]
+    isnothing(S) && return subspace_projectability(a)
+    return total_projectability(orthonormalize_projectors(a, S[columns, columns, :]))
 end
 
 # The frozen and included states of one candidate: those of the windows,
@@ -384,7 +402,7 @@ function _candidate_states(
         throw(ArgumentError("freeze_by_projectability sets the threshold that dis_proj_max gives: pass one of them"))
     isnothing(dis_proj_min) && isnothing(dis_proj_max) && !freeze_by_projectability &&
         return setup.frozen, setup.included
-    weights = _candidate_projectability(sm, projections, orbitals)
+    weights = _candidate_projectability(sm, projections, orbitals, get(setup, :projector_overlaps, nothing))
     freeze_by_projectability && (dis_proj_max = minimum(weights[setup.frozen]; init = one(eltype(weights))))
     _check_projectability(weights, sm.eigenvalues, dis_proj_min, dis_proj_max)
     frozen = isnothing(dis_proj_max) ? copy(setup.frozen) :
@@ -427,11 +445,13 @@ function _evaluate_candidate(
         feasibility = wannier_feasibility(sm, orbitals; frozen_ibz = frozen, included_ibz = included)
         isfeasible(feasibility) || return finish(:infeasible)
     end
-    model = SymmetricModel(sm, projections, orbitals; frozen_states = frozen, included_states = included)
+    model = SymmetricModel(
+        sm, projections, orbitals; setup.projector_overlaps, frozen_states = frozen, included_states = included,
+    )
     # soft freezing: the free states weigh by their projectability onto the candidate
     isnothing(projectability_weight) || (
         objective = SubspaceWeight(
-            objective, _candidate_projectability(sm, projections, orbitals) .* (included .& .!frozen),
+            objective, _candidate_projectability(sm, projections, orbitals, setup.projector_overlaps) .* (included .& .!frozen),
             T(projectability_weight),
         )
     )

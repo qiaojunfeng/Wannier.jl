@@ -34,6 +34,7 @@ semicore = [1, 2, 3, 4]       # columns of the semicore shells, or "species:shel
 shells = { Cu = ["3s", "3p", "3d", "4s", "4p"] }   # shell of each radial key of the orb file
 orthogonalized = false        # whether pw2wannier90 orthogonalized the projections
 allow_orthogonalized = false
+use_atomic_overlaps = false   # true reads prefix.isao and writes atomic Löwdin iamn
 min_projectability = 0.9
 
 [search]                      # optional
@@ -92,13 +93,16 @@ why, and the files of an earlier selection under `out_prefix` are removed.
                 "or set allow_orthogonalized",
         ),
     )
+    request.use_atomic_overlaps && request.orthogonalized &&
+        throw(ArgumentError("atomic overlaps require raw projections"))
     sm, projections = _read_superset(prefix)
+    projector_overlaps = request.use_atomic_overlaps ? read_sao("$prefix.isao").S : nothing
     kpoints, E_ref = _read_reference_bands(request.reference_prefix)
     1 <= request.first_band <= size(E_ref, 1) ||
         throw(ArgumentError("first_band = $(request.first_band) outside the $(size(E_ref, 1)) reference bands"))
     reference_bands = request.first_band:min(size(E_ref, 1), request.first_band + n_bands(sm) - 1)
     common = (;
-        request.target_window, request.outer_window, request.atol_rms, request.atol_max,
+        projector_overlaps, request.target_window, request.outer_window, request.atol_rms, request.atol_max,
         request.frozen_margin, reference_bands, request.min_superset_projectability,
         request.stop_at_first_pass, request.n_restarts, request.max_iter, request.g_tol,
         objective = _request_objective(request.objective), request.dis_proj_min, request.dis_proj_max,
@@ -122,7 +126,7 @@ why, and the files of an earlier selection under `out_prefix` are removed.
     _remove_outputs(out_prefix)
     _write_report("$(out_prefix)_select_basis.toml", selection, request, prefix, sm, projections)
     isnothing(selection.selected) ||
-        _write_selected_model(out_prefix, prefix, sm, projections, selection)
+        _write_selected_model(out_prefix, prefix, sm, projections, selection, projector_overlaps)
     println(selection.outcome, ": ", selection.message)
     return selection
 end
@@ -160,6 +164,7 @@ function _read_request(file::AbstractString)
         semicore = get(superset, "semicore", Any[]),
         shells = Dict{String, Vector{String}}(k => String.(v) for (k, v) in get(superset, "shells", Dict{String, Any}())),
         orthogonalized = Bool(get(superset, "orthogonalized", false)),
+        use_atomic_overlaps = Bool(get(superset, "use_atomic_overlaps", false)),
         allow_orthogonalized = Bool(get(superset, "allow_orthogonalized", false)),
         min_superset_projectability = Float64(get(superset, "min_projectability", 0.9)),
         detach,
@@ -301,6 +306,7 @@ function _write_report(file, selection::BasisSelection, request, prefix, sm, pro
         "superset" => Dict{String, Any}(
             "prefix" => abspath(prefix), "n_orbitals" => length(projections), "orbitals" => names,
             "orthogonalized" => request.orthogonalized,
+            "use_atomic_overlaps" => request.use_atomic_overlaps,
         ),
         "mesh" => Dict{String, Any}("kgrid" => collect(kgrid(sm)), "n_kpoints_ibz" => n_kpoints(sm)),
         "windows" => Dict{String, Any}(
@@ -362,7 +368,7 @@ function _write_report(file, selection::BasisSelection, request, prefix, sm, pro
 end
 
 # The IBZ files of the selected basis under `out_prefix`: see `select_basis`
-function _write_selected_model(out_prefix, prefix, sm, projections, selection::BasisSelection)
+function _write_selected_model(out_prefix, prefix, sm, projections, selection::BasisSelection, projector_overlaps)
     candidate = selection.candidates[selection.selected]
     orbitals = candidate.orbitals
     n_wann = length(orbitals)
@@ -372,7 +378,7 @@ function _write_selected_model(out_prefix, prefix, sm, projections, selection::B
 
     C = Wannier._projection_combination(projections, orbitals)
     A = read_amn("$prefix.iamn").A
-    write_amn("$out_prefix.iamn", stack([A[:, :, ik] * C for ik in axes(A, 3)]); header)
+    write_amn("$out_prefix.iamn", Wannier._candidate_projections(A, projector_overlaps, C); header)
 
     isym = read_isym("$prefix.isym")
     reps = orbital_reps(orbitals, isym.symops, real_lattice(sm))

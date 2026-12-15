@@ -281,11 +281,14 @@ basis that [`decompose_band_representation`](@ref) and
 `pw2wannier90.x` run per candidate. Read the superset with
 `orthonormalize_projections = false` to combine the raw projections; the
 combination of Löwdin-orthonormalized columns is a different, still
-covariant, starting point.
+covariant, starting point. Pass `projector_overlaps` with raw projections
+to apply atomic Löwdin orthonormalization to the candidate before the
+band-space gauge is constructed.
 """
 function SymmetricModel(
         sm::SymmetricModel, projections::AbstractVector{<:WannierIO.Orbital},
         candidates::AbstractVector{<:WannierIO.Orbital};
+        projector_overlaps = nothing,
         frozen_states::AbstractMatrix{Bool} = falses(size(sm.frozen_states)),
         included_states::AbstractMatrix{Bool} = sm.included_states,
     )
@@ -300,7 +303,7 @@ function SymmetricModel(
     centers = snap_centers([p.center for p in candidates], sm.crystal.atom_positions)
     wannier_symmetry = WannierSymmetry(symops, reps, centers; spinors = isspinor(sc))
     constraint = SymmetryConstraint(kneighbors, sc.bloch_symmetry, wannier_symmetry)
-    gauges = stack([sm.gauges[:, :, ik] * C for ik in 1:n_kpoints(sm)])
+    gauges = _candidate_projections(sm.gauges, projector_overlaps, C)
     gauges = lowdin_orthonormalize(project_covariant(gauges, constraint))
     return SymmetricModel(
         sm.crystal, constraint, sm.overlaps, gauges, sm.eigenvalues, frozen_states, included_states,

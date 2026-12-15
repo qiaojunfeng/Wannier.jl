@@ -412,3 +412,63 @@ a function equivalent to `y -> isequivalent(y, x)`.
 isequivalent(y; kwargs...) = x -> isequivalent(x, y; kwargs...)
 # Cannot use the following as I want to also fix the keyword arguments.
 # isequivalent(x) = Base.Fix2(isequivalent, x)
+
+export orthonormalize_projectors
+
+# Symmetric inverse square root in the atomic metric. The residual block
+# uses the absolute cutoff of compute_amn_with_atomproj in pw2wannier90.
+function _atomic_inverse_sqrt(S, k; cutoff = 0)
+    λ, V = eigen(Hermitian(S))
+    minimum(λ) > 0 && minimum(λ) >= cutoff ||
+        throw(ArgumentError("linearly dependent atomic projectors at kpoint $k"))
+    return V * Diagonal(inv.(sqrt.(λ))) * V'
+end
+
+"""
+    orthonormalize_projectors(A, S, C = I; frozen = Int[])
+
+Reproduce the atomic Löwdin projections of `pw2wannier90` from raw `A`
+(bands × projectors × kpoints) and `S` (projectors × projectors × kpoints)
+from the same run. Columns of `C` define the candidate orbitals. At each
+kpoint return `(A*C) * (C' * S * C)^(-1/2)` for an unfrozen candidate.
+
+`frozen` indexes columns **of the candidate**. Orthonormalize the two
+blocks separately, remove the frozen span from the other block and
+orthonormalize the residual. Keep the original candidate order. For IBZ
+data choose a symmetry-closed frozen block. The result can be passed to
+[`total_projectability`](@ref) without normalizing in band space.
+"""
+function orthonormalize_projectors(
+        A::AbstractArray{<:Number, 3}, S::AbstractArray{<:Number, 3}, C = I;
+        frozen::AbstractVector{<:Integer} = Int[],
+    )
+    _, n, nk = size(A)
+    size(S) == (n, n, nk) || throw(DimensionMismatch("atomic overlaps must have size ($n, $n, $nk)"))
+    m = C === I ? n : size(C, 2)
+    m > 0 || throw(ArgumentError("empty candidate"))
+    allunique(frozen) && all(in(1:m), frozen) || throw(ArgumentError("invalid frozen columns"))
+    free = setdiff(1:m, frozen)
+    return stack(1:nk) do k
+        a = view(A, :, :, k) * C
+        s = view(S, :, :, k)
+        isapprox(s, s') || throw(ArgumentError("non-Hermitian atomic overlap at kpoint $k"))
+        g = C' * s * C
+        if isempty(frozen) || isempty(free)
+            return a * _atomic_inverse_sqrt(g, k)
+        end
+        xf = _atomic_inverse_sqrt(g[frozen, frozen], k)
+        xu = _atomic_inverse_sqrt(g[free, free], k)
+        b = xf' * g[frozen, free] * xu
+        f = a[:, frozen] * xf
+        u = a[:, free] * xu - f * b
+        result = similar(f, size(a))
+        result[:, frozen] = f
+        result[:, free] = u * _atomic_inverse_sqrt(I - b' * b, k; cutoff = 1.0e-8)
+        return result
+    end
+end
+
+function _candidate_projections(A, S, C)
+    isnothing(S) && return stack([a * C for a in eachslice(A; dims = 3)])
+    return orthonormalize_projectors(A, S, C)
+end

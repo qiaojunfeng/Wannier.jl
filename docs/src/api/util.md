@@ -6,6 +6,11 @@ These are some simple convenience functions to smoothen developer experience.
 CurrentModule = Wannier
 ```
 
+To reconstruct atomic Löwdin projections, read raw `A = read_amn("seed.iamn").A`
+and `S = read_sao("seed.isao").S` from the same run. For a subset `cols`,
+call `orthonormalize_projectors(A[:, cols, :], S[cols, cols, :])`.
+The optional `frozen` indices refer to positions within `cols`.
+
 ## Contents
 
 ```@contents

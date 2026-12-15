@@ -208,3 +208,26 @@ end
     write(incomplete, "[energy]\nreference = 0.0\n")
     @test failing(incomplete) == 1
 end
+
+@testitem "Tools.select_basis with atomic overlaps" setup = [SelectBasisCommand] begin
+    using LinearAlgebra, TOML, WannierIO
+    seed = joinpath(workdir, "raw")
+    out = joinpath(workdir, "atomic")
+    for ext in ("iamn", "immn", "ieig", "isym", "nnkp", "win")
+        symlink("$prefix.$ext", "$seed.$ext")
+    end
+    A = read_amn("$seed.iamn").A
+    n = size(A, 2)
+    # A scalar atomic metric rescales the exported projections but leaves
+    # the starting gauge unchanged after normalization in the band space.
+    write_sao("$seed.isao", repeat(4.0 * Matrix(I, n, n), 1, 1, size(A, 3)))
+    request = write_request("atomic.toml"; search = "candidates = [[$(join(8:19, ", "))]]")
+    open(request, "a") do io
+        println(io, "\n[superset]\nuse_atomic_overlaps = true\nmin_projectability = 0.0")
+    end
+    @test run_command(seed, request, "--out-prefix=$out") == 0
+    report = TOML.parsefile("$(out)_select_basis.toml")
+    @test report["superset"]["use_atomic_overlaps"]
+    @test report["outcome"] == "selected"
+    @test read_amn("$out.iamn").A ≈ A[:, 8:19, :] / 2
+end

@@ -89,3 +89,22 @@ end
     @test subspace_projectability(E) ≈ [1.0; 1.0; 0.0; 0.0;;]
     @test subspace_projectability(zeros(ComplexF64, 4, 2, 1)) == zeros(4, 1)
 end
+
+@testitem "atomic Löwdin from raw projections" begin
+    using LinearAlgebra
+    Φ = randn(ComplexF64, 10, 6, 2)
+    S = stack([p' * p for p in eachslice(Φ; dims = 3)])
+    C = randn(ComplexF64, 6, 4)
+    for frozen in (Int[], [2, 4], collect(1:4))
+        U = orthonormalize_projectors(Φ, S, C; frozen)
+        @test all(u -> u' * u ≈ I, eachslice(U; dims = 3))
+        if !isempty(frozen)
+            @test U[:, frozen, :] ≈ orthonormalize_projectors(Φ, S, C[:, frozen])
+        end
+        @test orthonormalize_projectors(Φ[1:3, :, :], S, C; frozen) ≈ U[1:3, :, :]
+    end
+    @test orthonormalize_projectors(Φ, S) ≈ lowdin_orthonormalize(Φ)
+    @test_throws DimensionMismatch orthonormalize_projectors(Φ, S[:, :, 1:1])
+    @test_throws ArgumentError orthonormalize_projectors(Φ, S, C; frozen = [5])
+    @test_throws ArgumentError orthonormalize_projectors(Φ, S, C[:, [1, 1]]; frozen = [1])
+end
