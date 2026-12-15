@@ -34,7 +34,7 @@ semicore = [1, 2, 3, 4]       # columns of the semicore shells, or "species:shel
 shells = { Cu = ["3s", "3p", "3d", "4s", "4p"] }   # shell of each radial key of the orb file
 orthogonalized = false        # whether pw2wannier90 orthogonalized the projections
 allow_orthogonalized = false
-use_atomic_overlaps = false   # true reads prefix.isao and writes atomic Löwdin iamn
+# use_projector_overlaps = true   # omit to detect prefix.isao for raw projections
 min_projectability = 0.9
 
 [search]                      # optional
@@ -65,6 +65,13 @@ ones: with those orthogonalized by pw2wannier90, a subset of columns is no
 longer the orbitals it is named after, and the command refuses them unless
 `allow_orthogonalized`.
 
+For raw projections, the command uses `prefix.isao` when available. Set
+`use_projector_overlaps = true` to require it or `false` to ignore it.
+With projector overlaps, the command scores and exports the atomic Löwdin
+projections. It separately orthonormalizes the starting gauge in band space
+for localization. Without the file, the default score uses the span in
+band space. The report records the resolved choice.
+
 The report `out_prefix_select_basis.toml` holds the outcome, the resolved
 request and every candidate with what was measured on it. When a basis is
 selected, `out_prefix` is also a complete set of IBZ files of that basis,
@@ -85,7 +92,7 @@ why, and the files of an earlier selection under `out_prefix` are removed.
         out_prefix::AbstractString = "wjl",
     )
     isfile(request_file) || throw(ArgumentError("$request_file does not exist"))
-    request = _read_request(request_file)
+    request = _read_request(request_file, prefix)
     request.orthogonalized && !request.allow_orthogonalized && throw(
         ArgumentError(
             "the projections of $prefix were orthogonalized by pw2wannier90 (atom_proj_ortho), so " *
@@ -93,10 +100,12 @@ why, and the files of an earlier selection under `out_prefix` are removed.
                 "or set allow_orthogonalized",
         ),
     )
-    request.use_atomic_overlaps && request.orthogonalized &&
+    request.use_projector_overlaps && request.orthogonalized &&
         throw(ArgumentError("atomic overlaps require raw projections"))
+    request.use_projector_overlaps && !isfile("$prefix.isao") &&
+        throw(ArgumentError("use_projector_overlaps requires $prefix.isao"))
     sm, projections = _read_superset(prefix)
-    projector_overlaps = request.use_atomic_overlaps ? read_sao("$prefix.isao").S : nothing
+    projector_overlaps = request.use_projector_overlaps ? read_sao("$prefix.isao").S : nothing
     kpoints, E_ref = _read_reference_bands(request.reference_prefix)
     1 <= request.first_band <= size(E_ref, 1) ||
         throw(ArgumentError("first_band = $(request.first_band) outside the $(size(E_ref, 1)) reference bands"))
@@ -134,7 +143,7 @@ end
 push!(REQUIRES_SYMMETRY, "select-basis")
 
 # The request of `select_basis`, with its energies made absolute
-function _read_request(file::AbstractString)
+function _read_request(file::AbstractString, prefix::AbstractString)
     toml = TOML.parsefile(file)
     section(name) = get(toml, name, Dict{String, Any}())
     function required(table, name, key)
@@ -143,6 +152,8 @@ function _read_request(file::AbstractString)
     end
     energy, bands, tolerance = section("energy"), section("reference_bands"), section("tolerance")
     superset, search, solver = section("superset"), section("search"), section("solver")
+    orthogonalized = Bool(get(superset, "orthogonalized", false))
+    use_projector_overlaps = Bool(get(superset, "use_projector_overlaps", !orthogonalized && isfile("$prefix.isao")))
     reference = Float64(required(energy, "energy", "reference"))
     function window(key)
         w = required(energy, "energy", key)
@@ -163,8 +174,7 @@ function _read_request(file::AbstractString)
         atol_max = Float64(required(tolerance, "tolerance", "max")),
         semicore = get(superset, "semicore", Any[]),
         shells = Dict{String, Vector{String}}(k => String.(v) for (k, v) in get(superset, "shells", Dict{String, Any}())),
-        orthogonalized = Bool(get(superset, "orthogonalized", false)),
-        use_atomic_overlaps = Bool(get(superset, "use_atomic_overlaps", false)),
+        orthogonalized, use_projector_overlaps,
         allow_orthogonalized = Bool(get(superset, "allow_orthogonalized", false)),
         min_superset_projectability = Float64(get(superset, "min_projectability", 0.9)),
         detach,
@@ -306,7 +316,7 @@ function _write_report(file, selection::BasisSelection, request, prefix, sm, pro
         "superset" => Dict{String, Any}(
             "prefix" => abspath(prefix), "n_orbitals" => length(projections), "orbitals" => names,
             "orthogonalized" => request.orthogonalized,
-            "use_atomic_overlaps" => request.use_atomic_overlaps,
+            "use_projector_overlaps" => request.use_projector_overlaps,
         ),
         "mesh" => Dict{String, Any}("kgrid" => collect(kgrid(sm)), "n_kpoints_ibz" => n_kpoints(sm)),
         "windows" => Dict{String, Any}(

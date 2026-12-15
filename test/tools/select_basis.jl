@@ -66,6 +66,7 @@ end
     @test report["mesh"]["kgrid"] == [4, 4, 4]
     @test report["request"]["target_window"] == [3.0, 5.6]
     @test report["superset"]["n_orbitals"] == 19 && length(report["superset"]["orbitals"]) == 19
+    @test !report["superset"]["use_projector_overlaps"]
     @test report["windows"]["n_frozen_max"] == 4
     coarse, selected = report["candidates"]
     @test coarse["status"] == "mesh_too_coarse" && coarse["n_wann"] == 4 && coarse["feasible"]
@@ -221,13 +222,24 @@ end
     # A scalar atomic metric rescales the exported projections but leaves
     # the starting gauge unchanged after normalization in the band space.
     write_sao("$seed.isao", repeat(4.0 * Matrix(I, n, n), 1, 1, size(A, 3)))
-    request = write_request("atomic.toml"; search = "candidates = [[$(join(8:19, ", "))]]")
-    open(request, "a") do io
-        println(io, "\n[superset]\nuse_atomic_overlaps = true\nmin_projectability = 0.0")
+    candidates = "candidates = [[$(join(8:19, ", "))]]"
+    for (name, option, enabled) in (
+            ("auto", "", true), ("required", "use_projector_overlaps = true", true),
+            ("disabled", "use_projector_overlaps = false", false),
+        )
+        extra = "[superset]\nmin_projectability = 0.0\n$option"
+        request = write_request("$name.toml"; search = candidates, extra)
+        @test run_command(seed, request, "--out-prefix=$out") == 0
+        report = TOML.parsefile("$(out)_select_basis.toml")
+        @test report["superset"]["use_projector_overlaps"] == enabled
+        @test report["outcome"] == "selected"
+        @test read_amn("$out.iamn").A ≈ A[:, 8:19, :] / (enabled ? 2 : 1)
+        model = read_w90_ibz(out)
+        @test all(u -> u' * u ≈ I, eachslice(model.gauges; dims = 3))
     end
-    @test run_command(seed, request, "--out-prefix=$out") == 0
-    report = TOML.parsefile("$(out)_select_basis.toml")
-    @test report["superset"]["use_atomic_overlaps"]
-    @test report["outcome"] == "selected"
-    @test read_amn("$out.iamn").A ≈ A[:, 8:19, :] / 2
+    required = joinpath(workdir, "required.toml")
+    @test redirect_stderr(() -> run_command(prefix, required, "--out-prefix=$out"), devnull) == 1
+    extra = "[superset]\northogonalized = true\nallow_orthogonalized = true"
+    request = write_request("already_orthogonalized.toml"; search = candidates, extra)
+    @test !Wannier.Tools._read_request(request, seed).use_projector_overlaps
 end
