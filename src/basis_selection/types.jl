@@ -60,6 +60,8 @@ later fields keep their empty values (`nothing`, `NaN`).
 - `:mesh_too_coarse`: localized and converged, but the residual exceeds a
   tolerance: the frozen states are exact on the mesh, so the error is that
   of the interpolation between its points;
+- `:error`: testing it threw an exception, which the search reports in a
+  warning before it goes on to the next candidate;
 - `:not_run`: the search stopped before this candidate.
 
 # Fields

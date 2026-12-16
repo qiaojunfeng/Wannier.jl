@@ -108,3 +108,15 @@ end
     @test_throws ArgumentError orthonormalize_projectors(Φ, S, C; frozen = [5])
     @test_throws ArgumentError orthonormalize_projectors(Φ, S, C[:, [1, 1]]; frozen = [1])
 end
+
+@testitem "_svd: the QR iteration gives the same polar factor" begin
+    using LinearAlgebra, Random
+    X = randn(MersenneTwister(1), ComplexF64, 7, 4)
+    A, S, B = Wannier._svd(X)
+    Aq, Sq, Bq = Wannier._svd(X, LinearAlgebra.QRIteration())
+    @test S ≈ Sq
+    @test A * B' ≈ Aq * Bq'
+    @test A * B' ≈ lowdin_orthonormalize(X)
+    # only a LAPACK failure to converge is retried
+    @test_throws ArgumentError Wannier._svd(fill(NaN + 0im, 3, 3))
+end

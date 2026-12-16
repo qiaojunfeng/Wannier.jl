@@ -38,3 +38,27 @@ end
     @test Wannier._outcome([candidate(4, :infeasible), candidate(5, :not_converged)], Int[]) === :no_passing_basis
     @test Wannier._outcome(BasisCandidate{Float64}[], Int[]) === :no_passing_basis
 end
+
+@testitem "_test_candidates!: an exception fails one candidate" setup = [SyntheticCandidates] begin
+    # no model: evaluating a candidate throws
+    pending = [candidate(4, :not_run), candidate(5, :not_run), candidate(3, :infeasible)]
+    tested = BasisCandidate{Float64}[]
+    options = (;
+        atol_rms = 0.01, atol_max = 0.05, stop_at_first_pass = true, order = :dimension, n_restarts = 0,
+        objective = nothing, dis_proj_min = nothing, dis_proj_max = nothing, freeze_by_projectability = false,
+        projectability_weight = nothing, max_failures = 4, max_iter = 10, g_tol = 1.0e-6, show_progress = false,
+    )
+    passed = @test_logs (:warn, r"4 functions.*threw an exception") (:warn, r"5 functions.*threw an exception") Wannier._test_candidates!(
+        tested, nothing, nothing, pending, nothing; options...,
+    )
+    @test !passed
+    @test [c.status for c in tested] == [:infeasible, :error, :error]
+    @test Wannier._outcome(tested, Int[]) === :no_passing_basis
+    # with `order = :projectability` they count against `max_failures`
+    tested = BasisCandidate{Float64}[]
+    @test_logs (:warn,) Wannier._test_candidates!(
+        tested, nothing, nothing, pending, nothing; options..., order = :projectability, max_failures = 1,
+    )
+    @test count(c -> c.status === :error, tested) == 1
+    @test count(c -> c.status === :not_run, tested) == 1
+end

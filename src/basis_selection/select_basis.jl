@@ -185,9 +185,16 @@ function _test_candidates!(
         stop = order === :projectability ? (!isnothing(passed_dimension) || n_failed >= max_failures) :
             !isnothing(passed_dimension) && (stop_at_first_pass || n_wannier(candidate) > passed_dimension)
         if candidate.status === :not_run && !stop
-            candidate = _evaluate_candidate(
-                sm, projections, candidate, setup; atol_rms, atol_max, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, projectability_weight, max_iter, g_tol,
-            )
+            # an exception fails this candidate only: the search goes on
+            candidate = try
+                _evaluate_candidate(
+                    sm, projections, candidate, setup; atol_rms, atol_max, n_restarts, objective, dis_proj_min, dis_proj_max, freeze_by_projectability, projectability_weight, max_iter, g_tol,
+                )
+            catch err
+                err isa InterruptException && rethrow()
+                @warn "the candidate of $(n_wannier(candidate)) functions ($(candidate.combination)) threw an exception" exception = (err, catch_backtrace())
+                _with_status(candidate, :error)
+            end
             # an infeasible candidate was not localized, so it is no failure
             candidate.status === :passed ? (passed_dimension = n_wannier(candidate)) :
                 candidate.status === :infeasible || (n_failed += 1)
@@ -411,6 +418,11 @@ function _candidate_states(
         setup.included .& (frozen .| (weights .>= dis_proj_min))
     return frozen, included .| frozen
 end
+
+_with_status(c::BasisCandidate{T}, status::Symbol) where {T} = BasisCandidate{T}(
+    c.orbitals, c.combination, status, c.feasibility, c.projectability, c.gauges, c.Ω,
+    c.converged, c.termination_reason, c.covariance_residual, c.residual, c.residual_max_kpoint, c.hopping_decay,
+)
 
 # Localize one screened candidate, interpolate it at the reference kpoints
 # and compare with the reference bands.

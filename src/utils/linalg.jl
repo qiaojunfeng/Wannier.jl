@@ -16,9 +16,21 @@ If `U` is a matrix with orthogonal columns and `V` a non-singular matrix,
 then Lowdin-orthogonalizing `U*V` is equivalent to computing `U*lowdin_orthonormalize(V)`.
 """
 function lowdin_orthonormalize(U::AbstractMatrix)
-    A, S, B = svd(U)
+    A, _, B = _svd(U)
     # @assert U ≈ A * Diagonal(S) * B'
     return A * B'
+end
+
+# The thin SVD of `U`. The divide-and-conquer driver of LAPACK (`gesdd`)
+# sometimes does not converge on a well-conditioned matrix; the slower QR
+# iteration (`gesvd`) then does. `alg` is an argument for the tests only.
+function _svd(U::AbstractMatrix, alg = LinearAlgebra.DivideAndConquer())
+    try
+        return svd(U; alg)
+    catch err
+        err isa LinearAlgebra.LAPACKException && alg isa LinearAlgebra.DivideAndConquer || rethrow()
+        return svd(U; alg = LinearAlgebra.QRIteration())
+    end
 end
 
 """
