@@ -62,3 +62,25 @@ end
     @test count(c -> c.status === :error, tested) == 1
     @test count(c -> c.status === :not_run, tested) == 1
 end
+
+@testitem "_without_bands: the span of the remaining orbitals in the remaining bands" begin
+    using LinearAlgebra
+    # Three bands and three orbitals: orbital 1 is band 1, orbital 2 is band 2
+    # with a tail on band 1, orbital 3 is half of band 3.
+    φ = ComplexF64[1 0.8 0; 0 1 0; 0 0 0.6; 0 0 0.8]    # 4 states, bands = the first 3
+    φ[:, 2] ./= norm(φ[:, 2])
+    A = reshape(φ[1:3, :], 3, 3, 1)
+    S = reshape(φ' * φ, 3, 3, 1)
+    @test Wannier._column_weights(A, nothing, 1:3)[2, 1] ≈ 1
+    # band 1 leaves with orbital 1. In the full band space the tail of
+    # orbital 2 on band 1 is counted against band 2.
+    @test Wannier._column_weights(A, nothing, 2:3)[2, 1] ≈ 1 / 1.64
+    @test Wannier._column_weights(A, S, 2:3)[2, 1] ≈ 1 / 1.64
+    rest, S_rest = Wannier._without_bands(A, S, 1:1)
+    @test iszero(rest[1, :, :]) && rest[2:3, :, :] == A[2:3, :, :]
+    @test Wannier._column_weights(rest, nothing, 2:3)[2, 1] ≈ 1
+    # the atomic overlaps keep what an orbital has outside the bands: orbital 3
+    @test Wannier._column_weights(rest, S_rest, 2:3)[:, 1] ≈ [0, 1, 0.36]
+    @test Wannier._without_bands(A, nothing, 1:1)[2] === nothing
+    @test A[1, 1, 1] == 1     # the input is not modified
+end

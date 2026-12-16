@@ -51,6 +51,20 @@ function _site_species(center, crystal::Crystal; atol::Real = 1.0e-5)
     return isnothing(i) ? nothing : crystal.atom_labels[i]
 end
 
+# One number per orbit of symmetry-equivalent atoms: the smallest index among
+# the atoms that `symops` carry the atom at `center` to, or `nothing` away
+# from the atoms.
+function _site_orbit(center, crystal::Crystal, symops; atol::Real = 1.0e-5)
+    at(x) = findfirst(r -> all(y -> abs(y - round(y)) < atol, r - x), crystal.atom_positions)
+    i = at(center)
+    isnothing(i) && return nothing
+    r = crystal.atom_positions[i]
+    return minimum(symops) do op
+        j = at(op.W * r + op.v)
+        isnothing(j) ? i : j
+    end
+end
+
 # (species, l, j) => the radial functions the superset columns `columns` hold
 # for that shell, in order of first appearance; j as in `_column_j`
 function _superset_shells(projections::AbstractVector{<:Orbital}, crystal::Crystal, columns = eachindex(projections))

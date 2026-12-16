@@ -231,54 +231,47 @@ function _induced_irreps(sm::SymmetricModel, orbitals, setting::StandardSetting)
     return Wannier.induced_irreps(symmetry, setting)
 end
 
-# The union of shells with exactly `n` orbitals and the largest total weight,
-# empty when no union has `n` orbitals.
-function _carrying_shells(shells, weights, n::Integer)
-    best, best_weight = Int[], -Inf
-    function visit(i, chosen, size, weight)
-        if size == n
-            weight > best_weight && ((best, best_weight) = (copy(chosen), weight))
-            return
-        end
-        for j in i:length(shells)
-            size + length(shells[j]) <= n || continue
-            push!(chosen, j)
-            visit(j + 1, chosen, size + length(shells[j]), weight + weights[j])
-            pop!(chosen)
-        end
-        return
-    end
-    visit(1, Int[], 0, 0.0)
-    return reduce(vcat, shells[best]; init = Int[])
-end
-
 function Wannier.detached_groups(
         sm::SymmetricModel, projections::AbstractVector{<:Orbital}, setting::StandardSetting;
         below::Real, semicore::AbstractVector{<:Integer} = Int[],
         min_projectability::Real = 0.9, atol_gap::Real = 0.1, projector_overlaps = nothing,
+        E_ref::Union{Nothing, AbstractMatrix{<:Real}} = nothing,
     )
     E = sm.eigenvalues
-    n_bands = size(E, 1)
+    n_bands, n_kpts = size(E)
+    # the gap above band n, on the mesh and on the reference kpoints: a mesh
+    # alone can miss a crossing between its points
+    separation(X, n) = minimum(view(X, n + 1, :)) - maximum(view(X, n, :))
+    gap(n) = isnothing(E_ref) || n >= size(E_ref, 1) ? separation(E, n) : min(separation(E, n), separation(E_ref, n))
     # a boundary after band n: a global gap, so that an energy separates the groups
-    gap(n) = minimum(view(E, n + 1, :)) - maximum(view(E, n, :))
     boundaries = [n for n in 1:(n_bands - 1) if gap(n) >= atol_gap && maximum(view(E, n, :)) < below]
-    # the shells of the superset: columns of one species, radial function and l
+    # the shells of the superset: columns of one orbit of equivalent atoms,
+    # radial function and l
+    symops = Wannier.symmetry_operations(sm)
     shell_of = map(projections) do o
-        (Wannier._site_species(o.center, sm.crystal), Wannier._radial(o), o.l)
+        (Wannier._site_orbit(o.center, sm.crystal, symops), Wannier._radial(o), o.l)
     end
     shells = [findall(==(key), shell_of) for key in unique(shell_of)]
-    shell_weights = isnothing(projector_overlaps) ? nothing :
-        [Wannier._column_weights(sm.gauges, projector_overlaps, shell) for shell in shells]
+    # per shell, the projectability of every state onto it
+    shell_weights = [Wannier._column_weights(sm.gauges, projector_overlaps, shell) for shell in shells]
     groups = DetachedGroup[]
     starts = [1; boundaries .+ 1]
     for (i, top) in enumerate(boundaries), bottom in starts[1:i]
         bands = bottom:top
-        # the shells that carry most of the group, with as many orbitals as bands
-        weights = isnothing(shell_weights) ? [sum(abs2, view(sm.gauges, bands, shell, :)) for shell in shells] :
-            [sum(view(w, bands, :)) for w in shell_weights]
-        orbitals = _carrying_shells(shells, weights, length(bands))
-        length(orbitals) == length(bands) || continue
+        # The shells of the group: those with the largest part of their weight
+        # in its bands, taken in that order until they have as many orbitals
+        # as the group has bands. A shell spans as many states per kpoint as
+        # it has orbitals, so that this part is close to 1 for a shell of the
+        # group. It is not close to 0 for the others: a diffuse orbital
+        # overlaps the shells of its neighbours.
+        part = [sum(view(shell_weights[j], bands, :)) / (length(shell) * n_kpts) for (j, shell) in enumerate(shells)]
+        orbitals = Int[]
+        for j in sortperm(part; rev = true)
+            length(orbitals) < length(bands) || break
+            append!(orbitals, shells[j])
+        end
         sort!(orbitals)
+        length(orbitals) == length(bands) || continue
         projectability = minimum(view(Wannier._column_weights(sm.gauges, projector_overlaps, orbitals), bands, :))
         projectability >= min_projectability || continue
         irreps_match = try
@@ -322,34 +315,49 @@ function Wannier.select_basis(
         max_dimension::Union{Nothing, Integer} = nothing,
         semicore::AbstractVector{<:Integer} = Int[],
         detach::Symbol = :semicore,
+        detach_below::Real = isfinite(target_window[1]) ? target_window[1] : target_window[2],
         atol_gap::Real = 0.1,
     ) where {T}
     order in (:dimension, :projectability) ||
         throw(ArgumentError("order must be :dimension or :projectability, got $(repr(order))"))
     detach in (:none, :semicore, :all) ||
         throw(ArgumentError("detach must be :none, :semicore or :all, got $(repr(detach))"))
-    # the groups below the target that leave the search with their orbitals
+    # the groups below `detach_below` that can leave the search with their orbitals
     groups = detach === :none ? DetachedGroup[] : Wannier.detached_groups(
             sm, projections, setting; semicore, projector_overlaps, min_projectability = min_superset_projectability, atol_gap,
-            below = isfinite(target_window[1]) ? target_window[1] : target_window[2],
+            below = detach_below, E_ref = view(E_ref, reference_bands, :),
         )
     removable = filter(g -> first(g.bands) == 1 && g.irreps_match && (detach === :all || g.removed), groups)
-    columns = collect(eachindex(projections))
-    removed = nothing
-    if !isempty(removable)
-        removed = argmax(g -> last(g.bands), removable)
-        columns = setdiff(columns, removed.orbitals)
-        top = last(removed.bands)
-        edge = (maximum(view(sm.eigenvalues, top, :)) + minimum(view(sm.eigenvalues, top + 1, :))) / 2
-        outer_window = (max(outer_window[1], edge), outer_window[2])
-        isfinite(target_window[1]) && target_window[1] < edge && (target_window = (edge, target_window[2]))
+    sort!(removable; by = g -> last(g.bands), rev = true)
+    # Remove the largest group that leaves the states above it inside the span
+    # of the remaining orbitals, which is measured in the bands above the
+    # group (`_without_bands`).
+    requested = (target_window, outer_window)
+    superset = (sm, projector_overlaps)
+    removed, setup, columns = nothing, nothing, Int[]
+    for group in [removable; nothing]
+        columns = collect(eachindex(projections))
+        target_window, outer_window = requested
+        sm, projector_overlaps = superset
+        if !isnothing(group)
+            columns = setdiff(columns, group.orbitals)
+            top = last(group.bands)
+            edge = (maximum(view(sm.eigenvalues, top, :)) + minimum(view(sm.eigenvalues, top + 1, :))) / 2
+            outer_window = (max(outer_window[1], edge), outer_window[2])
+            isfinite(target_window[1]) && target_window[1] < edge && (target_window = (edge, target_window[2]))
+            gauges, projector_overlaps = Wannier._without_bands(sm.gauges, projector_overlaps, group.bands)
+            sm = SymmetricModel(
+                sm.crystal, sm.constraint, sm.overlaps, gauges, sm.eigenvalues, sm.frozen_states, sm.included_states,
+            )
+        end
+        setup = Wannier._selection_setup(
+            sm, projections, kpoints, E_ref; target_window, outer_window, frozen_margin,
+            reference_bands, min_superset_projectability, atol_degeneracy, columns, projector_overlaps,
+        )
+        removed = group
+        setup isa BasisSelection && setup.outcome === :projector_outside_superset && !isnothing(group) || break
     end
     groups = [DetachedGroup(g.bands, g.gap, g.orbitals, g.projectability, g.irreps_match, g === removed) for g in groups]
-
-    setup = Wannier._selection_setup(
-        sm, projections, kpoints, E_ref; target_window, outer_window, frozen_margin,
-        reference_bands, min_superset_projectability, atol_degeneracy, columns, projector_overlaps,
-    )
     setup isa BasisSelection && return Wannier._with_detached(setup, groups)
 
     largest = isnothing(max_dimension) ? last(setup.dimensions) : min(last(setup.dimensions), max_dimension)

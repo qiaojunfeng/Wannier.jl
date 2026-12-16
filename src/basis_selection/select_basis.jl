@@ -109,8 +109,12 @@ one of highest projectability. It also takes `max_candidates` (the band
 representations localized per dimension: those of highest projectability
 among the `max_screened` candidates enumerated, which take the band
 representations in turn), `max_dimension`, `semicore` (superset columns of
-the semicore shells) and `detach` (`:none`, `:semicore`, `:all`), see
-[`detached_groups`](@ref).
+the shells that may be removed), `detach` (`:none`, `:semicore`, `:all`) and
+`detach_below` (eV, by default the lower edge of the target window, or its
+upper edge without one), see [`detached_groups`](@ref): the largest group of
+bands from the lowest band up that lies below `detach_below` leaves the
+search with its orbitals, provided the frozen states above it stay inside
+the span of the remaining ones (`min_superset_projectability`).
 
 See [`BasisSelection`](@ref) for the outcomes and [`BasisCandidate`](@ref)
 for what is recorded per candidate.
@@ -244,24 +248,32 @@ function basis_candidates end
 
 """
     detached_groups(sm, projections, setting; below, semicore = Int[],
-                    min_projectability = 0.9, atol_gap = 0.1) -> Vector{DetachedGroup}
+                    min_projectability = 0.9, atol_gap = 0.1,
+                    E_ref = nothing) -> Vector{DetachedGroup}
 
 The groups of bands of `sm` below the energy `below` (eV) that can be left
 out of a basis search together with the superset orbitals that carry them.
 A group qualifies when
 1. a gap of at least `atol_gap` separates all its bands from all the bands
-   above, so that an energy window leaves it out,
-2. it has as many bands as a closed set of shells of the superset has
-   orbitals, and the [`subspace_projectability`](@ref) of its states onto
-   them is at least `min_projectability`, and
+   above, so that an energy window leaves it out. The gap is measured on the
+   mesh of `sm` and, with `E_ref` (reference bands, one row per band of
+   `sm`), on the reference kpoints too,
+2. it has as many bands as the shells it holds have orbitals, and the
+   [`subspace_projectability`](@ref) of its states onto them is at least
+   `min_projectability`, and
 3. its irreps at the maximal kpoints are those the shells induce
    ([`irreps_mismatch`](@ref) of [`bloch_irreps`](@ref) and
    [`induced_irreps`](@ref)).
 
-The third condition makes the group a band representation of those orbitals
-alone, so that the bands above lose nothing. `semicore` lists the superset
-columns of the semicore shells; a group is marked by `removed` when all its
-orbitals are among them.
+A shell is the orbitals of one radial function and angular momentum on one
+orbit of symmetry-equivalent atoms, and a group holds the shells with the
+largest part of their weight in its bands, as many as its bands need. The
+shells are read off the projections, so that shells of several species that
+mix into one dispersive group are found as one group. The third condition makes the group a band
+representation of those orbitals alone, so that the bands above lose
+nothing. `semicore` lists the superset columns of the shells that may be
+removed; a group is marked by `removed` when all its orbitals are among
+them.
 
 Requires `using Crystalline, Spglib` (package extension).
 """
@@ -385,6 +397,27 @@ function _projection_weights(sm, S, C)
     A = _candidate_projections(sm.gauges, S, C)
     weights = isnothing(S) ? subspace_projectability(A) : total_projectability(A)
     return _multiplet_average(weights, sm.eigenvalues)
+end
+
+# The projections `A` (`n_bands × n_orbitals × n_kpoints`) and atomic overlaps
+# `S` of a superset with the `bands` of a detached group taken out: the
+# projections onto them set to zero and, with overlaps, those of the orbitals
+# orthogonalized to the bands,
+# ⟨φ_i|(1 - P)|φ_j⟩ = S_ij - Σ_n conj(A_ni) A_nj over the bands n. The
+# span of the remaining orbitals is then measured in the remaining bands. In
+# the full band space a state above the group would seem to lie outside it:
+# an orbital that overlaps the group carries a part of it, which nothing
+# cancels once the orbitals of the group are gone.
+function _without_bands(A::AbstractArray{<:Number, 3}, S, bands::AbstractUnitRange{<:Integer})
+    rest = copy(A)
+    rest[bands, :, :] .= 0
+    isnothing(S) && return rest, nothing
+    S = copy(S)
+    for k in axes(S, 3)
+        a = view(A, bands, :, k)
+        S[:, :, k] .-= a' * a
+    end
+    return rest, S
 end
 
 function _column_weights(A, S, columns)

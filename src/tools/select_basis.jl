@@ -30,7 +30,7 @@ rms = 0.010                   # eV
 max = 0.050
 
 [superset]                    # optional
-semicore = [1, 2, 3, 4]       # columns of the semicore shells, or "species:shell" names
+semicore = [1, 2, 3, 4]       # columns of the shells that may be detached, or "species:shell" names
 shells = { Cu = ["3s", "3p", "3d", "4s", "4p"] }   # shell of each radial key of the orb file
 orthogonalized = false        # whether pw2wannier90 orthogonalized the projections
 allow_orthogonalized = false
@@ -39,6 +39,7 @@ min_projectability = 0.9
 
 [search]                      # optional
 detach = "semicore"           # "none", "semicore", "all"
+detach_depth = 10.0           # eV: detach only groups of bands this far below the reference; default 10
 max_candidates = 20           # band representations localized per dimension
 max_dimension = 12
 stop_at_first_pass = false
@@ -123,6 +124,8 @@ why, and the files of an earlier selection under `out_prefix` are removed.
         select_basis(
             sm, projections, setting, kpoints, E_ref; common..., request.max_candidates,
             request.max_dimension, request.detach,
+            detach_below = isfinite(request.target_window[1]) ? request.target_window[1] :
+                request.energy_reference - request.detach_depth,
             semicore = _semicore_columns(request.semicore, request.shells, projections),
         )
     else
@@ -177,7 +180,7 @@ function _read_request(file::AbstractString, prefix::AbstractString)
         orthogonalized, use_projector_overlaps,
         allow_orthogonalized = Bool(get(superset, "allow_orthogonalized", false)),
         min_superset_projectability = Float64(get(superset, "min_projectability", 0.9)),
-        detach,
+        detach, detach_depth = Float64(get(search, "detach_depth", 10.0)),
         max_candidates = Int(get(search, "max_candidates", 20)),
         max_dimension = haskey(search, "max_dimension") ? Int(search["max_dimension"]) : nothing,
         stop_at_first_pass = Bool(get(search, "stop_at_first_pass", false)),
@@ -305,7 +308,7 @@ function _write_report(file, selection::BasisSelection, request, prefix, sm, pro
             "frozen_margin" => request.frozen_margin,
             "reference_bands" => request.reference_prefix, "first_band" => request.first_band,
             "atol_rms" => request.atol_rms, "atol_max" => request.atol_max,
-            "detach" => String(request.detach), "max_candidates" => request.max_candidates,
+            "detach" => String(request.detach), "detach_depth" => request.detach_depth, "max_candidates" => request.max_candidates,
             "stop_at_first_pass" => request.stop_at_first_pass, "order" => String(request.order), "max_failures" => request.max_failures,
             "freeze_by_projectability" => request.freeze_by_projectability,
             "max_iter" => request.max_iter, "g_tol" => request.g_tol, "n_restarts" => request.n_restarts,

@@ -62,6 +62,16 @@ end
     @test 0.79 < valence.projectability < 0.81
     # nothing below the lowest band
     @test isempty(detached_groups(sm, projections, setting; below = -10.0, min_projectability = 0.75))
+    # a shell is one orbit of equivalent atoms: the three I atoms are one orbit
+    symops = Wannier.symmetry_operations(sm)
+    orbits = [Wannier._site_orbit(o.center, sm.crystal, symops) for o in projections]
+    @test allequal(orbits[11:19]) && length(unique(orbits)) == 3
+    @test Wannier._site_orbit([0.1, 0.2, 0.3], sm.crystal, symops) === nothing
+    # reference bands in which the gap above the valence bands is closed leave no group there
+    E_ref = copy(sm.eigenvalues)
+    E_ref[11, 1] = E_ref[10, 1]
+    closed = detached_groups(sm, projections, setting; below = 4.0, min_projectability = 0.75, E_ref)
+    @test [g.bands for g in closed] == [1:1]
 end
 
 @testitem "select_basis enumerates the candidates by dimension" setup = [CsSnI3Enumeration] begin
@@ -123,6 +133,14 @@ end
     @test n_wannier(sn_p) == 3 && sn_p.combination == "(1b|T₁ᵤ) [3 bands]"
     @test sn_p.residual.rms < 0.1
     @test all(c -> all(o -> !(o.center ≈ [0.5, 0.5, 0.5] && o.l == 0), c.orbitals), selection.candidates)
+    # the states above are measured in the bands above the group: without its
+    # orbitals they are as much inside the superset as with them
+    kept = enumerate_and_select(; target_window = (3.9, 5.6), detach = :none, min_superset_projectability = 0.75, max_dimension = 3)
+    above = selection.frozen_states
+    @test minimum(selection.superset_projectability[above]) > minimum(kept.superset_projectability[above]) - 0.01
+    # a group above `detach_below` stays
+    low = enumerate_and_select(; target_window = (3.9, 5.6), detach = :all, min_superset_projectability = 0.75, detach_below = -100.0, max_dimension = 3)
+    @test isempty(low.detached_groups) && length(low.candidates) == length(kept.candidates)
     # the same request without detaching keeps all 28 bands
     @test isempty(enumerate_and_select(; target_window = (3.9, 5.6), detach = :none, max_dimension = 3).detached_groups)
 end
