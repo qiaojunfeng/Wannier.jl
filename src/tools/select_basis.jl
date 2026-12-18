@@ -43,8 +43,8 @@ detach_depth = 10.0           # eV: detach only groups of bands this far below t
 max_candidates = 20           # band representations localized per dimension
 max_dimension = 12
 stop_at_first_pass = false
-order = "projectability"      # most promising basis first, stop at the first pass; or "dimension": smallest first
-max_failures = 4              # with that order, stop after this many localized candidates fail
+order = "projectability"      # smallest basis that holds the frozen states first, stop at the first pass; or "dimension"
+max_failures = 8              # with that order, stop after this many localized candidates fail
 candidates = [[1, 2, 3, 4]]   # explicit bases as superset columns, instead of the enumeration
 
 [disentanglement]             # optional
@@ -192,7 +192,7 @@ function _read_request(file::AbstractString, prefix::AbstractString)
         freeze_by_projectability = Bool(get(disentanglement, "freeze_by_projectability", false)),
         projectability_weight = Float64(get(disentanglement, "projectability_weight", 100.0)),
         order = Symbol(get(search, "order", "projectability")),
-        max_failures = Int(get(search, "max_failures", 4)),
+        max_failures = Int(get(search, "max_failures", 8)),
     )
 end
 

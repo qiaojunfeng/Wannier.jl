@@ -94,11 +94,12 @@ end
     @test cut.outcome === :budget_exhausted && cut.unexplored_dimensions == 6:16
     @test n_wannier.(cut.candidates) == [4, 5]
     @test_throws ArgumentError enumerate_and_select(; detach = :everything)
-    # by projectability: the most promising basis of any dimension first, up to the first pass
+    # by projectability: the smallest basis that holds the frozen states first, then the others, up to the first pass
+    ranking = c -> c.projectability >= 0.9 ? (0, n_wannier(c), -c.projectability, 0) : (1, 0, -round(c.projectability; digits = 3), n_wannier(c))
     ranked = enumerate_and_select(; order = :projectability)
     localized = filter(c -> !isnothing(c.residual), ranked.candidates)
     @test ranked.outcome === :selected && last(localized).status === :passed
-    @test issorted(localized; by = c -> (-round(c.projectability; digits = 3), n_wannier(c)))
+    @test issorted(localized; by = ranking)
     @test count(c -> c.status === :passed, ranked.candidates) == 1
     @test length(localized) < count(c -> !isnothing(c.residual), selection.candidates)
     @test_throws ArgumentError enumerate_and_select(; order = :size)
@@ -107,17 +108,17 @@ end
     @test capped.outcome === :budget_exhausted
     @test count(c -> !isnothing(c.residual), capped.candidates) == 2
     @test count(c -> c.status === :not_run, capped.candidates) > 0
-    # the defaults: by projectability, soft freezing, at most 4 failures
+    # the defaults: by projectability, soft freezing, at most 8 failures
     default = select_basis(
         sm, projections, setting, reference.kpoints, reference.E;
         target_window = (3.0, 5.6), outer_window = OUTER, atol_rms = 1.0e-5, atol_max = 1.0e-5,
         reference_bands = reference.bands, max_iter = 3000, g_tol = 1.0e-6,
     )
     localized = filter(c -> c.status in (:mesh_too_coarse, :not_converged), default.candidates)
-    @test default.outcome === :budget_exhausted && length(localized) == 4
+    @test default.outcome === :budget_exhausted && length(localized) == 8
     # a gauge the noise of this mesh leaves above the covariance tolerance fails without stopping the search
     @test all(c -> isnothing(c.residual) == (c.covariance_residual > 1.0e-6), localized)
-    @test issorted(localized; by = c -> (-round(c.projectability; digits = 3), n_wannier(c)))
+    @test issorted(localized; by = ranking)
 end
 
 @testitem "select_basis leaves a detached group and its orbitals out" setup = [CsSnI3Enumeration] begin

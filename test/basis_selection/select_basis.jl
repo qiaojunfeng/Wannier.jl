@@ -47,6 +47,7 @@ end
         atol_rms = 0.01, atol_max = 0.05, stop_at_first_pass = true, order = :dimension, n_restarts = 0,
         objective = nothing, dis_proj_min = nothing, dis_proj_max = nothing, freeze_by_projectability = false,
         projectability_weight = nothing, max_failures = 4, max_iter = 10, g_tol = 1.0e-6, show_progress = false,
+        min_projectability = 0.9,
     )
     passed = @test_logs (:warn, r"4 functions.*threw an exception") (:warn, r"5 functions.*threw an exception") Wannier._test_candidates!(
         tested, nothing, nothing, pending, nothing; options...,
