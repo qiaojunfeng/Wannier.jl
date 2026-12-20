@@ -13,6 +13,17 @@ To reproduce the same results when generating ``\\mathbf{b}``-vectors.
 default_w90_kmesh_tol() = 1.0e-6
 
 """
+The tolerances tried in turn when no `kmesh_tol` is given: wannier90's
+default, then looser, then tighter values. A cell whose symmetry holds only
+to about the tolerance (an orthorhombic cell with a 1e-6 Å off-diagonal
+component) fails Eq. (B1) at the default and satisfies it on either side: a
+looser tolerance accepts the residual of the nearest shells, a tighter one
+separates the shells that repair it. The looser ones come first, since they
+keep the smaller stencil.
+"""
+default_kmesh_tols() = (default_w90_kmesh_tol(), 1.0e-5, 1.0e-4, 1.0e-7, 1.0e-8)
+
+"""
 Wannier90's default value for its input parameter `search_shells`.
 To reproduce the same results when generating ``\\mathbf{b}``-vectors.
 """

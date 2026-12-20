@@ -14,7 +14,11 @@ for interpolation.
 [`kspace_stencil`](@ref) groups candidate b vectors into equal-distance
 shells, removes redundant parallel shells, and solves the completeness condition,
 giving the same b vectors as Wannier90. The `atol` keyword controls the
-floating-point comparisons and corresponds to Wannier90's `kmesh_tol`.
+floating-point comparisons and corresponds to Wannier90's `kmesh_tol`, and
+`max_shells` to its `search_shells`. Left at `nothing`, both start from
+Wannier90's defaults; where those do not satisfy the completeness condition,
+as in a cell whose symmetry holds only to about the tolerance, looser and then
+tighter tolerances and then more shells are tried, and the choice is reported.
 In a low-symmetry cell that solution can have negative weights;
 `PositiveWeightKSpaceStencil()` instead searches the candidate shells for
 positive weights ([`compute_positive_bweights`](@ref)), and gives Wannier90's

@@ -40,6 +40,11 @@ struct KSpaceStencilShells{T <: Real}
 
     """bvector weight of each shell, length-`n_shells` vector, Å² unit."""
     bweights::Vector{T}
+
+    """tolerance the shells were grouped and solved with, wannier90's
+    `kmesh_tol`: the one given, or the first of `default_kmesh_tols()` that
+    satisfies the completeness condition."""
+    atol::T
 end
 
 n_kpoints(shells::KSpaceStencilShells) = length(shells.kpoints)
@@ -56,17 +61,18 @@ Convenience constructor of `KSpaceStencilShells`, auto set `n_degens`.
 # Arguments
 See the fields of [`KSpaceStencilShells`](@ref) struct.
 """
-function KSpaceStencilShells(recip_lattice, kgrid, kpoints, bvectors, bweights)
+function KSpaceStencilShells(recip_lattice, kgrid, kpoints, bvectors, bweights, atol)
     n_degens = [length(bvecs) for bvecs in bvectors]
     return KSpaceStencilShells(
-        recip_lattice, Vec3(kgrid), kpoints, n_degens, bvectors, bweights
+        recip_lattice, Vec3(kgrid), kpoints, n_degens, bvectors, bweights,
+        eltype(bweights)(atol),
     )
 end
 
 function KSpaceStencilShells(
         recip_lattice, kgrid, kpoints;
-        atol = default_w90_kmesh_tol(),
-        max_shells = default_w90_bvectors_search_shells(),
+        atol::Union{Nothing, Real} = nothing,
+        max_shells::Union{Nothing, Integer} = nothing,
     )
     return KSpaceStencilShells(compute_bweights, recip_lattice, kgrid, kpoints; atol, max_shells)
 end
@@ -78,12 +84,46 @@ The shells of the stencil whose weights `solve_bweights(shells; atol)` chooses
 among the candidate shells of [`search_shells`](@ref), returning the kept
 shells and their weights, as [`compute_bweights`](@ref) (wannier90) and
 [`compute_positive_bweights`](@ref) do.
+
+A given `atol` (wannier90's `kmesh_tol`) or `max_shells` (`search_shells`) is
+used as it is. With `atol = nothing` the tolerances of `default_kmesh_tols()`
+are tried in turn, and with `max_shells = nothing` wannier90's default
+number of shells and then every shell the neighbor search holds, the tolerances first: the solvers stop at the first
+shells that satisfy Eq. (B1), so more candidates never change a stencil that
+fewer already give. The first combination that satisfies it is kept, its
+tolerance in the field `atol`, and reported when it is not the first one.
 """
 function KSpaceStencilShells(
         solve_bweights, recip_lattice, kgrid, kpoints;
-        atol = default_w90_kmesh_tol(),
-        max_shells = default_w90_bvectors_search_shells(),
+        atol::Union{Nothing, Real} = nothing,
+        max_shells::Union{Nothing, Integer} = nothing,
     )
+    atols = isnothing(atol) ? default_kmesh_tols() : (atol,)
+    shell_counts = isnothing(max_shells) ?
+        (default_w90_bvectors_search_shells(), typemax(Int)) : (max_shells,)
+    failure = nothing
+    for n in shell_counts, tol in atols
+        shells = try
+            _stencil_shells(solve_bweights, recip_lattice, kgrid, kpoints, tol, n)
+        catch e
+            e isa ErrorException || rethrow()
+            isnothing(failure) && (failure = e)
+            continue
+        end
+        isnothing(failure) || @info "the b-vector shells do not satisfy the completeness " *
+            "condition with wannier90's defaults; using" kmesh_tol = tol search_shells =
+            n == typemax(Int) ? "all" : n
+        return shells
+    end
+    length(atols) * length(shell_counts) == 1 && throw(failure)
+    return error(
+        "no b-vector shells satisfy the completeness condition with a kmesh_tol of " *
+            "$(join(atols, ", ")): $(failure.msg)"
+    )
+end
+
+"""The shells of one tolerance `atol` and shell count `max_shells`; throws if they do not satisfy Eq. (B1)."""
+function _stencil_shells(solve_bweights, recip_lattice, kgrid, kpoints, atol, max_shells)
     # find shells
     shells = search_shells(recip_lattice, kgrid, kpoints; atol, max_shells)
     keep_shells = check_parallel(shells)
@@ -92,6 +132,13 @@ function KSpaceStencilShells(
     keep_shells, bweights = solve_bweights(shells; atol)
     shells = delete_shells(shells, keep_shells)
     shells.bweights .= bweights
+    # a link needs its reverse (the Hermiticity pair): a shell cut by the
+    # neighbor search, or split by a tolerance below the noise of the cell,
+    # has a b-vector without its opposite (wannier90's "non-symmetric" error)
+    for bvecs in shells.bvectors
+        all(b -> any(c -> isapprox(c, -b; atol), bvecs), bvecs) ||
+            error("a b-vector shell lacks the opposite of one of its b-vectors")
+    end
 
     # Γ-point calculation only keep half of the bvectors
     if all(kgrid .== 1)
@@ -336,7 +383,7 @@ function search_shells(
     @debug "Found bvector shells" bvectors
 
     bweights = zeros(T, length(shells))
-    return KSpaceStencilShells(recip_lattice, kgrid, kpoints, bvectors, bweights)
+    return KSpaceStencilShells(recip_lattice, kgrid, kpoints, bvectors, bweights, atol)
 end
 
 """
@@ -449,7 +496,7 @@ function delete_shells(shells::KSpaceStencilShells, keep_shells)
     bvectors = delete_shells(shells.bvectors, keep_shells)
     bweights = shells.bweights[keep_shells]
     return KSpaceStencilShells(
-        shells.recip_lattice, shells.kgrid, shells.kpoints, bvectors, bweights
+        shells.recip_lattice, shells.kgrid, shells.kpoints, bvectors, bweights, shells.atol
     )
 end
 
@@ -470,7 +517,7 @@ function delete_shells_Γ(shells::KSpaceStencilShells)
     end
     bweights = [2w for w in shells.bweights]
     return KSpaceStencilShells(
-        shells.recip_lattice, shells.kgrid, shells.kpoints, bvectors, bweights
+        shells.recip_lattice, shells.kgrid, shells.kpoints, bvectors, bweights, shells.atol
     )
 end
 
@@ -562,7 +609,7 @@ Try to guess bvector bweights from MV1997 Eq. (B1).
     To reproduce wannier90's behavior,
     - `atol` should be set to wannier90's input parameter `kmesh_tol`
 """
-function compute_bweights(shells::KSpaceStencilShells; atol = default_w90_kmesh_tol())
+function compute_bweights(shells::KSpaceStencilShells; atol = shells.atol)
     return compute_bweights(shells.bvectors; atol)
 end
 
@@ -627,7 +674,7 @@ function compute_positive_bweights(
     )
 end
 
-function compute_positive_bweights(shells::KSpaceStencilShells; atol = default_w90_kmesh_tol())
+function compute_positive_bweights(shells::KSpaceStencilShells; atol = shells.atol)
     return compute_positive_bweights(shells.bvectors; atol)
 end
 
@@ -668,7 +715,7 @@ Check completeness (B1 condition) of `KSpaceStencilShells`.
     - `atol` should be set to wannier90's input parameter `kmesh_tol`
 """
 function check_completeness(
-        shells::KSpaceStencilShells{T}; atol = default_w90_kmesh_tol()
+        shells::KSpaceStencilShells{T}; atol = shells.atol
     ) where {T}
     M = zeros(T, 3, 3)
 

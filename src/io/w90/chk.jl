@@ -100,7 +100,8 @@ Construct a `Model` from a `WannierIO.Chk` struct.
     so that `E` stores the diagonal eigenvalues of the Hamiltonian.
 """
 function Model(
-        chk::WannierIO.Chk; kmesh_tol = default_w90_kmesh_tol(), atol_hermiticity = 1.0e-6,
+        chk::WannierIO.Chk; kmesh_tol::Union{Nothing, Real} = nothing,
+        atol_hermiticity = 1.0e-6,
     )
     crystal = Crystal(chk.lattice, Vec3{Float64}[], String[])
     @warn "chk file does not contain info on atom positions and labels, set them to empty"
@@ -108,8 +109,8 @@ function Model(
     # I try to generate bvectors, but it might happen that the generated bvectors
     # are different from the calculation corresponding to the chk file,
     # e.g. kmesh_tol is different
-    kstencil = kspace_stencil(
-        chk.recip_lattice, chk.kgrid, chk.kpoints; atol = kmesh_tol
+    kstencil, atol = _kspace_stencil_with_tol(
+        chk.recip_lattice, chk.kgrid, chk.kpoints, default_kstencil_algo(); atol = kmesh_tol
     )
     kneighbors = KpointNeighbors(kstencil, chk.kpoints)
     @warn "The generated bvectors might be different from that used in the " *
@@ -123,7 +124,7 @@ function Model(
 
     # the M in chk is already rotated by the U matrix, and indexes the
     # neighbors in the per-kpoint order of wannier90
-    overlaps = invpermute_bvectors(chk.M, w90_bvector_order(kneighbors; atol = kmesh_tol))
+    overlaps = invpermute_bvectors(chk.M, w90_bvector_order(kneighbors; atol))
     residual = overlap_hermiticity_residual(overlaps, kneighbors)
     residual <= atol_hermiticity || throw(
         ArgumentError(

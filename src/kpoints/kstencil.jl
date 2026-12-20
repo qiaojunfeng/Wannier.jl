@@ -331,7 +331,25 @@ whose weights are solved from Eq. (B1) and scaled by
     To reproduce wannier90's behavior,
     - `atol` should be set to wannier90's input parameter `kmesh_tol`
 """
-function compute_bweights(bvectors::Vector{Vec3{T}}; atol = default_w90_kmesh_tol()) where {T}
+function compute_bweights(
+        bvectors::Vector{Vec3{T}}; atol::Union{Nothing, Real} = nothing
+    ) where {T}
+    isnothing(atol) || return _compute_bweights(bvectors, atol)
+    # as in `KSpaceStencilShells`: the b-vectors of a file may be those of a
+    # tolerance other than wannier90's default
+    failure = nothing
+    for tol in default_kmesh_tols()
+        try
+            return _compute_bweights(bvectors, tol)
+        catch e
+            e isa Union{ErrorException, AssertionError} || rethrow()
+            isnothing(failure) && (failure = e)
+        end
+    end
+    throw(failure)
+end
+
+function _compute_bweights(bvectors::Vector{Vec3{T}}, atol::Real) where {T}
     base, multiple = _split_multiples(bvectors; atol)
     firsts = findall(==(1), multiple)
     weight = Dict(zip(firsts, _first_order_bweights(bvectors[firsts]; atol)))
@@ -643,7 +661,7 @@ kpoint; [`w90_bvector_order`](@ref) recovers the order at the others.
     - `atol` should be set to wannier90's input parameter `kmesh_tol`
 """
 function sort_bvectors(
-        shells::KSpaceStencilShells{T}; atol = default_w90_kmesh_tol()
+        shells::KSpaceStencilShells{T}; atol = shells.atol
     ) where {T}
     kpoints = shells.kpoints
     recip_lattice = shells.recip_lattice
@@ -837,9 +855,14 @@ wannier90 at `kpoints[1]`; apply the stencil to them with
 [`KpointNeighbors`](@ref).
 
 # Keyword Arguments
-- `atol`: floating point tolerance
+- `atol`: tolerance of the shell search and of the completeness condition,
+    wannier90's `kmesh_tol`. With `nothing` (default) it is wannier90's
+    default, and where that fails the first of `default_kmesh_tols()` that
+    satisfies the condition, which is then reported.
 - `max_shells`: the number of shells searched for b-vectors
-    (`FirstOrderKSpaceStencil`, `PositiveWeightKSpaceStencil`)
+    (`FirstOrderKSpaceStencil`, `PositiveWeightKSpaceStencil`), wannier90's
+    `search_shells`. With `nothing` (default) it is wannier90's default, and
+    where that fails every shell the neighbor search holds.
 - `order`: the order ``n`` of the finite-difference formula
     (`FirstOrderKSpaceStencil`, `PositiveWeightKSpaceStencil`), wannier90's
     `higher_order_n`. The first-order
@@ -866,7 +889,8 @@ wannier90 at `kpoints[1]`; apply the stencil to them with
     To fully reproduce wannier90's behavior,
     - `atol` should be set to wannier90's input parameter `kmesh_tol`
     - `max_shells` should be set to wannier90's input parameter `search_shells`
-    [`generate_nnkp`](@ref) does both.
+    [`generate_nnkp`](@ref) does both. The defaults give wannier90's stencil
+    wherever wannier90 finds one, and one where it stops with an error.
 
     The `CubicNearestKSpaceStencil` generates bvectors containing only 6 nearest
     neighbors (cubic case). This is useful for [`parallel_transport`](@ref),
@@ -879,37 +903,43 @@ function kspace_stencil(
         recip_lattice::Mat3,
         kgrid::AbstractVector,
         kpoints::AbstractVector,
-        ::FirstOrderKSpaceStencil;
-        atol = default_w90_kmesh_tol(),
-        max_shells = default_w90_bvectors_search_shells(),
+        algo::Union{FirstOrderKSpaceStencil, PositiveWeightKSpaceStencil};
+        atol::Union{Nothing, Real} = nothing,
+        max_shells::Union{Nothing, Integer} = nothing,
         order::Integer = 1,
         coefficients::AbstractVector = higher_order_coefficients(order),
     )
-    shells = KSpaceStencilShells(recip_lattice, kgrid, kpoints; atol, max_shells)
-    # generate bvectors for each kpoint
-    length(coefficients) == order || throw(
-        ArgumentError("expected $order coefficients, one per multiple, got $(length(coefficients))")
+    kstencil, _ = _kspace_stencil_with_tol(
+        recip_lattice, kgrid, kpoints, algo; atol, max_shells, order, coefficients
     )
-    return _higher_order_stencil(sort_bvectors(shells; atol), coefficients)
+    return kstencil
 end
 
-function kspace_stencil(
+_bweights_solver(::FirstOrderKSpaceStencil) = compute_bweights
+_bweights_solver(::PositiveWeightKSpaceStencil) = compute_positive_bweights
+
+"""
+The stencil of [`kspace_stencil`](@ref) with the tolerance its shells were
+solved with (`KSpaceStencilShells.atol`), which the per-kpoint order of
+[`w90_bvector_order`](@ref) needs as well.
+"""
+function _kspace_stencil_with_tol(
         recip_lattice::Mat3,
         kgrid::AbstractVector,
         kpoints::AbstractVector,
-        ::PositiveWeightKSpaceStencil;
-        atol = default_w90_kmesh_tol(),
-        max_shells = default_w90_bvectors_search_shells(),
+        algo::Union{FirstOrderKSpaceStencil, PositiveWeightKSpaceStencil};
+        atol::Union{Nothing, Real} = nothing,
+        max_shells::Union{Nothing, Integer} = nothing,
         order::Integer = 1,
         coefficients::AbstractVector = higher_order_coefficients(order),
     )
     shells = KSpaceStencilShells(
-        compute_positive_bweights, recip_lattice, kgrid, kpoints; atol, max_shells
+        _bweights_solver(algo), recip_lattice, kgrid, kpoints; atol, max_shells
     )
     length(coefficients) == order || throw(
         ArgumentError("expected $order coefficients, one per multiple, got $(length(coefficients))")
     )
-    return _higher_order_stencil(sort_bvectors(shells; atol), coefficients)
+    return _higher_order_stencil(sort_bvectors(shells), coefficients), shells.atol
 end
 
 """

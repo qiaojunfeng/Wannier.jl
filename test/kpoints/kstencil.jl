@@ -372,3 +372,45 @@ end
     @test ks.bweights ≈ [c[m] * w for m in 1:3 for w in first.bweights]
     @test_throws ArgumentError kspace_stencil(recip_lattice, kgrid, kpoints; order = 2, coefficients = c)
 end
+
+@testitem "kspace_stencil automatic kmesh_tol" begin
+    using LinearAlgebra
+    using Wannier: Vec3, Mat3
+    # Br4Ca2: orthorhombic up to a 7e-6 Å component of the third lattice
+    # vector, so that the three nearest shells satisfy the completeness
+    # condition to 1.5e-6 only, just above wannier90's kmesh_tol
+    lattice = Mat3([6.843171232299997 0.0 -7.3105e-6; 0.0 4.3832079427 0.0; 0.0 0.0 6.8761659563])
+    recip_lattice = reciprocal_lattice(lattice)
+    kgrid = [6, 8, 6]
+    kpoints = [Vec3(i / 6, j / 8, k / 6) for i in 0:5 for j in 0:7 for k in 0:5]
+    completeness(ks) = sum(w * b * b' for (b, w) in zip(ks.bvectors, ks.bweights))
+
+    # a given tolerance is used as it is
+    @test_throws ErrorException kspace_stencil(recip_lattice, kgrid, kpoints; atol = 1.0e-6)
+    # without one the next of `default_kmesh_tols` is taken: the 6 nearest neighbors
+    kstencil = @test_logs (:info, r"completeness") kspace_stencil(recip_lattice, kgrid, kpoints)
+    @test n_bvectors(kstencil) == 6
+    @test isapprox(kstencil, kspace_stencil(recip_lattice, kgrid, kpoints; atol = 1.0e-5))
+    @test norm(completeness(kstencil) - I) < 1.0e-5
+    shells = Wannier.KSpaceStencilShells(recip_lattice, kgrid, kpoints)
+    @test shells.atol == 1.0e-5
+    # a tighter tolerance separates the shells that repair the xz component
+    tight = kspace_stencil(recip_lattice, kgrid, kpoints; atol = 1.0e-8)
+    @test n_bvectors(tight) == 8
+    @test norm(completeness(tight) - I) < 1.0e-12
+
+    # the weights of b-vectors read from a file are recovered the same way,
+    # and the per-kpoint order with them
+    kneighbors = KpointNeighbors(kstencil, kpoints)
+    reread = KpointNeighbors(recip_lattice, kpoints, kneighbors.kpb_k, kneighbors.kpb_G)
+    @test isapprox(reread.kstencil, kstencil)
+    @test_throws ErrorException Wannier.compute_bweights(kstencil.bvectors; atol = 1.0e-6)
+
+    # the symmetric cell takes wannier90's default silently
+    recip_symmetric = reciprocal_lattice(Mat3(Diagonal(diag(lattice))))
+    @test_logs Wannier.KSpaceStencilShells(recip_symmetric, kgrid, kpoints).atol == 1.0e-6
+
+    # more shells never change a stencil that the default number gives
+    @test kspace_stencil(recip_symmetric, kgrid, kpoints; max_shells = 200).bvectors ==
+        kspace_stencil(recip_symmetric, kgrid, kpoints).bvectors
+end

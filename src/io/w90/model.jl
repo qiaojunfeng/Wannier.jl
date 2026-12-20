@@ -90,9 +90,10 @@ function read_w90(
             "the mmn b-vectors are a stencil of order $(maximum(multiple)), the win has higher_order_n = $order"
         )
     else
-        atol = get(win, "kmesh_tol", default_w90_kmesh_tol())
         kstencil = kspace_stencil(
-            recip_lattice, win["mp_grid"], kpoints, kstencil_algorithm; atol, order
+            recip_lattice, win["mp_grid"], kpoints, kstencil_algorithm;
+            atol = get(win, "kmesh_tol", nothing),
+            max_shells = get(win, "search_shells", nothing), order,
         )
         @assert n_bvectors(kstencil) == n_bvecs "different n_bvectors in mmn and win files"
         kneighbors = KpointNeighbors(kstencil, kpoints)
