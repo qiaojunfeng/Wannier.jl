@@ -434,8 +434,10 @@ function _write_selected_model(out_prefix, prefix, sm, projections, selection::B
     set("dis_froz_max", maximum(E[selection.frozen_states]) + 1.0e-6)
     write_win("$out_prefix.win", win)
 
+    # relative links, between the resolved paths: a directory that is itself
+    # a link (the temporary directory of macOS) would break a path with `..`
     for suffix in (".immn", ".ieig")
-        symlink(relpath(abspath(prefix * suffix), dirname(abspath(out_prefix * suffix))), out_prefix * suffix)
+        symlink(relpath(realpath(prefix * suffix), realpath(dirname(abspath(out_prefix * suffix)))), out_prefix * suffix)
     end
     return nothing
 end
