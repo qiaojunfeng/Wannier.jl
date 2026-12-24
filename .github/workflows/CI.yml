@@ -30,6 +30,8 @@ jobs:
   test:
     runs-on: ${{ matrix.os }}
     strategy:
+      # one system failing must not hide the result of the others
+      fail-fast: false
       matrix:
         julia-version:
           - "1"
