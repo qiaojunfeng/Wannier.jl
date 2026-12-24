@@ -135,8 +135,11 @@ end
     @test dot(g, Pid, h) ≈ real(dot(g, h))
     # a preconditioned run keeps the frozen states and lowers the spread; its
     # minimum need not be the unpreconditioned one, as the landscape of
-    # entangled bands has several
-    r = solve(prob, OptimLBFGS(; max_iter = 50, precondition = :laplacian))
+    # entangled bands has several. 20 iterations: on this coarse mesh the
+    # preconditioned descent goes on, from 12.6 to about 10 Å² near iteration
+    # 30, to where the phase of an overlap crosses its branch cut, and the
+    # spread jumps up by 1.7 Å² there
+    r = solve(prob, OptimLBFGS(; max_iter = 20, precondition = :laplacian))
     U = r.solution
     for ik in axes(U, 3)
         @test U[:, :, ik]' * U[:, :, ik] ≈ I

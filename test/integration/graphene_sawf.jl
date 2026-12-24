@@ -80,9 +80,11 @@ end
     res = symmetry_residual(gauges.mlwf_reconstructed, sm)
     @test isapprox(res.covariance, metrics["mlwf_reconstructed"].covariance; rtol = 1.0e-6)
     @test isapprox(res.reconstruction, metrics["mlwf_reconstructed"].reconstruction; rtol = 1.0e-6)
-    # the SAWF gauge is covariant to the representation noise and exactly reconstructed
+    # the SAWF gauge is covariant to the representation noise and exactly
+    # reconstructed; a residual of 3e-14 is round-off, equal between machines
+    # to two digits only
     @test isapprox(
-        covariance_residual(gauges.sawf_ibz, sm), metrics["sawf_schur"].covariance; rtol = 1.0e-6
+        covariance_residual(gauges.sawf_ibz, sm), metrics["sawf_schur"].covariance; rtol = 0.05
     )
     @test reconstruction_residual(gauges.sawf, gauges.sawf_ibz, sm) < 1.0e-12
     @test frozen_eigenvalue_residual(reconstructed, gauges.sawf) < 1.0e-10

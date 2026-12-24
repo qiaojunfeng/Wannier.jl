@@ -43,7 +43,9 @@
         tb, plan.observables, length(kpoints)
     )
     Wannier.interpolate!(destination, plan, kpoints, workspace)
-    @test destination == combined
+    # equal to round-off: BLAS rounds differently with the alignment of an array
+    @test isapprox(destination.band_energy, combined.band_energy; rtol = 1.0e-13)
+    @test isapprox(destination.band_velocity, combined.band_velocity; atol = 1.0e-12)
 
     energy_plan = Wannier._plan_interpolation(
         tb, (BandEnergy(),), length(kpoints)
