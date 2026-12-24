@@ -63,6 +63,7 @@ EXAMPLES = [
         "Constructive test: CsAu3S2" => "examples/tqc_csau3s2.md",
         "Minimal basis of a window: CsSnI3" => "examples/tqc_cssni3.md",
         "Relativistic orbitals" => "examples/tqc_relativistic.md",
+        "Selecting a basis: InP" => "examples/select_basis_inp.md",
     ],
     # "Spin texture" => "examples/spin_texture.md",
     # "Cooptimize spin-polarized WFs" => "examples/10-coopt.md",

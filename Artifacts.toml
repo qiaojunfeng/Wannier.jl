@@ -142,6 +142,14 @@ lazy = true
     sha256 = "4e2f5777e1f248a9badc95f272e5bbb7457f0afa764282342d000403f5ea6c41"
     url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/Ge4Ru4_bandrep.tar.gz"
 
+[InP]
+git-tree-sha1 = "04e20b0486936c4a403731bbafe31f210c090fad"
+lazy = true
+
+    [[InP.download]]
+    sha256 = "64fbb38a9e505d7cd6cf2a6353186ff70ba61dc0202db197f90946086a50294a"
+    url = "https://huggingface.co/datasets/atomology/WannierDatasets/resolve/artifacts/InP.tar.gz"
+
 [KaneMele_model]
 git-tree-sha1 = "7e94a1b488d9482abc197562e5bf61c7d758fa3d"
 lazy = true
