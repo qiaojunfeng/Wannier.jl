@@ -59,9 +59,9 @@ struct KspaceStencil{T <: Real}
     kpb_G::Vector{Vector{Vec3{Int}}}
 end
 
-function KspaceStencil(recip_lattice, kpoints, kpb_k, kpb_G; order::Int = 1)
+function KspaceStencil(recip_lattice, kpoints, kpb_k, kpb_G)
     bvectors = get_bvectors(recip_lattice, kpoints, kpb_k, kpb_G)
-    bweights = compute_bweights(bvectors; order)
+    bweights = compute_bweights(bvectors)
     kgrid_size = vec3(guess_kgrid_size(kpoints))
     return KspaceStencil(
         recip_lattice, kgrid_size, kpoints, bvectors, bweights, kpb_k, kpb_G
@@ -163,9 +163,7 @@ Compute bvector bweights from MV1997 Eq. (B1).
     To reproduce wannier90's behavior,
     - `atol` should be set to wannier90's input parameter `kmesh_tol`
 """
-function compute_bweights(
-        bvectors::Vector{Vec3{T}}; atol = default_w90_kmesh_tol(), order::Int = 1
-    ) where {T}
+function compute_bweights(bvectors::Vector{Vec3{T}}; atol = default_w90_kmesh_tol()) where {T}
     # assume the bvectors are correct: they should be able to be nested into
     # a shell structure
     bvectors_norm = map(norm, bvectors)
@@ -191,7 +189,7 @@ function compute_bweights(
         push!(shells, eqnorm_idxs)
         ib += length(eqnorm_idxs)
     end
-    keep_shells, bweights = compute_bweights(bvectors_nested; atol, order)
+    keep_shells, bweights = compute_bweights(bvectors_nested; atol)
     @assert keep_shells == 1:length(bvectors_nested) "compute_bweights should be " *
         " idempotent to the bvectors, maybe the input bvectors are not complete?"
 
@@ -499,9 +497,8 @@ function generate_kspace_stencil(
         kpoints::AbstractVector,
         ::FirstOrderKspaceStencil;
         atol = default_w90_kmesh_tol(),
-        order::Int = 1,
     )
-    shells = KspaceStencilShells(recip_lattice, kgrid_size, kpoints; atol, order)
+    shells = KspaceStencilShells(recip_lattice, kgrid_size, kpoints; atol)
     # generate bvectors for each kpoint
     return sort_bvectors(shells; atol)
 end
@@ -535,12 +532,11 @@ function generate_kspace_stencil(
         kpoints::AbstractVector,
         ::UnsortedFirstOrderKspaceStencil;
         atol = default_w90_kmesh_tol(),
-        order::Int = 1,
     )
     # I still sort all the bvectors, since I want the bvector order
     # at Γ to be the same as wannier90
     stencil = generate_kspace_stencil(
-        recip_lattice, kgrid_size, kpoints, FirstOrderKspaceStencil(); atol, order
+        recip_lattice, kgrid_size, kpoints, FirstOrderKspaceStencil(); atol
     )
     # now reorder
     return reorder(stencil)
@@ -612,31 +608,20 @@ Get the index of b vector.
 - `kpb_G`
 - `ik`
 - `b`: fractional coordinates
-
-# Keyword Arguments
-- `atol`: tolerance to compare fractional coordinates. The `k+b` vectors are
-    reconstructed from `kpoints`, whose coordinates carry only the precision of
-    the file they were read from, so the same `b` can differ between kpoints by
-    much more than `isapprox`'s default relative tolerance.
 """
 function index_bvector(
         kpoints::AbstractVector,
         kpb_k::AbstractVector,
         kpb_G::AbstractVector,
         ik::Integer,
-        b::AbstractVector;
-        atol = 1.0e-6,
+        b::AbstractVector,
     )
     bvecs = get_bvectors(kpoints, kpb_k, kpb_G, ik)
-    return findfirst(x -> isapprox(x, b; atol), bvecs)
+    return findfirst(isapprox(b), bvecs)
 end
 
-function index_bvector(
-        kstencil::KspaceStencil, ik::Integer, b::AbstractVector; kwargs...
-    )
-    return index_bvector(
-        kstencil.kpoints, kstencil.kpb_k, kstencil.kpb_G, ik, b; kwargs...
-    )
+function index_bvector(kstencil::KspaceStencil, ik::Integer, b::AbstractVector)
+    return index_bvector(kstencil.kpoints, kstencil.kpb_k, kstencil.kpb_G, ik, b)
 end
 
 function generate_kspace_stencil(
