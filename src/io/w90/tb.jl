@@ -1,91 +1,82 @@
 export read_w90_tb, write_w90_tb
 
-"""
-    $(SIGNATURES)
-
-Read `prefix_tb.dat` and `prefix_wsvec.dat` and construct tight-binding models.
-
-# Arguments
-- `prefix`: the prefix of `prefix_tb.dat` and `prefix_wsvec.dat`
-
-# Return
-- a [`TBHamiltonian`](@ref)
-- a [`TBPosition`](@ref)
-
-!!! note
-    This will call [`simplify`](@ref) to absorb the R-vector degeneracies and
-    T-vectors into the operator, leading to faster interpolations.
-"""
-function read_w90_tb(prefix::AbstractString)
-    dat = _raw_read_w90_tb(prefix)
-    Rspace = dat.Rspace
-    H = dat.hamiltonian
-    pos = dat.position
-
-    bare_Rspace, bare_H = simplify(Rspace, H)
-    hamiltonian = TBHamiltonian(bare_Rspace, bare_H)
-
-    _, bare_pos = simplify(Rspace, pos)
-    position = TBPosition(bare_Rspace, bare_pos)
-
-    return (; hamiltonian, position)
+function _read_optional_wsvec(prefix::AbstractString)
+    path = prefix * "_wsvec.dat"
+    return isfile(path) ? read_w90_wsvec_dat(path) : nothing
 end
 
-"""Only read tb files, without further processing"""
-function _raw_read_w90_tb(prefix::AbstractString)
-    wsvec = read_w90_wsvec(prefix * "_wsvec.dat")
-    tbdat = read_w90_tbdat(prefix * "_tb.dat")
-    @assert wsvec.Rvectors ≈ tbdat.Rvectors "R-vectors in tb.dat and wsvec.dat are not identical"
+"""
+    read_w90_tb(prefix; fractional_centers=nothing, crystal=nothing, symmetry=nothing)
 
-    if wsvec.mdrs
-        Rspace = MDRSRspace(
-            tbdat.lattice, tbdat.Rvectors, tbdat.Rdegens, wsvec.Tvectors, wsvec.Tdegens
+Read `prefix_tb.dat` and its optional `prefix_wsvec.dat` directly into an
+[`TightBindingModel`](@ref). The model contains both `:hamiltonian` and
+`:berry_connection` primitive operators. If `fractional_centers` is omitted,
+the centers are inferred from the diagonal `R = 0` position matrix elements.
+`crystal` optionally supplies the atoms; its lattice must match the file.
+"""
+function read_w90_tb(
+        prefix::AbstractString;
+        fractional_centers::Union{Nothing, AbstractVector} = nothing,
+        crystal::Union{Nothing, Crystal} = nothing,
+        symmetry = nothing,
+    )
+    tbdat = read_w90_tb_dat(prefix * "_tb.dat")
+    return TightBindingModel(
+        tbdat;
+        fractional_centers,
+        wsvec = _read_optional_wsvec(prefix),
+        crystal,
+        symmetry,
+    )
+end
+
+"""
+    write_w90_tb(prefix, tb; write_wsvec=true)
+
+Write the Hamiltonian and Berry-connection primitives of an
+[`TightBindingModel`](@ref) to `prefix_tb.dat`. The packed R-space domain
+is written with unit degeneracies. By default a matching non-MDRS
+`prefix_wsvec.dat` records that already-expanded domain.
+"""
+function write_w90_tb(
+        prefix::AbstractString,
+        tb::TightBindingModel;
+        write_wsvec::Bool = true,
+    )
+    haskey(tb.operators, :hamiltonian) ||
+        throw(ArgumentError("the interpolation tb has no :hamiltonian operator"))
+    haskey(tb.operators, :berry_connection) || throw(
+        ArgumentError("the interpolation tb has no :berry_connection operator"),
+    )
+    hamiltonian = tb.operators.hamiltonian
+    position = tb.operators.berry_connection
+    component_size(hamiltonian) == () ||
+        throw(ArgumentError("the :hamiltonian operator must be scalar"))
+    component_size(position) == (3,) ||
+        throw(ArgumentError("the :berry_connection operator must have three components"))
+
+    T = eltype(real_lattice(tb))
+    complex_type = Complex{T}
+    hamiltonian_coefficients = Array{complex_type}(hamiltonian.coefficients)
+    position_coefficients = Array{complex_type}(position.coefficients)
+    vectors = tb.Rspace.vectors
+    degeneracies = ones(Int, length(vectors))
+    tbdat = WannierIO.TbDat(
+        "Written by Wannier.jl",
+        real_lattice(tb),
+        vectors,
+        degeneracies,
+        hamiltonian_coefficients,
+        Array(view(position_coefficients, :, :, 1, :)),
+        Array(view(position_coefficients, :, :, 2, :)),
+        Array(view(position_coefficients, :, :, 3, :)),
+    )
+    WannierIO.write_w90_tb_dat(prefix * "_tb.dat", tbdat)
+    if write_wsvec
+        wsvec = WannierIO.WsvecDat(
+            "Written by Wannier.jl", vectors, n_wannier(tb)
         )
-    else
-        Rspace = WignerSeitzRspace(tbdat.lattice, tbdat.Rvectors, tbdat.Rdegens)
+        WannierIO.write_w90_wsvec_dat(prefix * "_wsvec.dat", wsvec)
     end
-
-    # convert to matrix of MVec3, here mutable since we might need to invoke
-    # some in-place functions in later interpolation steps
-    position = map(zip(tbdat.r_x, tbdat.r_y, tbdat.r_z)) do (x, y, z)
-        MVec3.(x, y, z)
-    end
-
-    return (; Rspace, hamiltonian=tbdat.H, position)
-end
-
-"""
-    $(SIGNATURES)
-
-Write a tight-binding model of Hamiltonian and position operator into
-`prefix_tb.dat` and `prefix_wsvec.dat` files.
-"""
-function write_w90_tb(prefix::AbstractString, hamiltonian::TBOperator, position::TBOperator)
-    @assert hamiltonian.Rspace == position.Rspace "R-space of hamiltonian and position are different"
-
-    # the operators are always BareRspace
-    WannierIO.write_w90_wsvec(
-        prefix * "_wsvec.dat"; hamiltonian.Rspace.Rvectors, n_wann=n_wannier(hamiltonian)
-    )
-
-    r_x = map(position.operator) do O
-        map(x -> x[1], O)
-    end
-    r_y = map(position.operator) do O
-        map(x -> x[2], O)
-    end
-    r_z = map(position.operator) do O
-        map(x -> x[3], O)
-    end
-    WannierIO.write_w90_tbdat(
-        prefix * "_tb.dat";
-        lattice=real_lattice(hamiltonian),
-        hamiltonian.Rspace.Rvectors,
-        Rdegens=ones(n_Rvectors(hamiltonian)),
-        H=hamiltonian.operator,
-        r_x,
-        r_y,
-        r_z,
-    )
     return nothing
 end

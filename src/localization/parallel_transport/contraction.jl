@@ -1,4 +1,5 @@
 using LinearAlgebra
+using Random: MersenneTwister
 
 """
 Propagate U, defined at the first kpt, to the given list of kpts.
@@ -9,22 +10,22 @@ Those must be neighbors, and only the first kpoint is assumed to have been rotat
 - `kpts`: list of kpoints along which to propagate the gauge matrices
 - `dk`: the distance between two consecutive kpoints, in fractional coordinates
 - `M`: overlap matrices
-- `kpoints`: `KspaceStencil.kpoints`, kpoint coordinates of the grid
-- `kpb_k`: `KspaceStencil.kpb_k`
-- `kpb_G`: `KspaceStencil.kpb_G`
+- `kpoints`: `KpointNeighbors.kpoints`, kpoint coordinates of the grid
+- `kpb_k`: `KpointNeighbors.kpb_k`
+- `kpb_G`: `KpointNeighbors.kpb_G`
 """
 function propagate!(
-    U::Vector{Matrix{T}},
-    kpts::Vector{Int},
-    dk::Vector{R},
-    M::Vector{Vector{Matrix{T}}},
-    kpoints::Vector{Vec3{R}},
-    kpb_k::Vector{Vector{Int}},
-    kpb_G::Vector{Vector{Vec3{Int}}},
-) where {T<:Complex,R<:Real}
+        U::AbstractArray{T, 3},
+        kpoints::Vector{Vec3{R}},
+        kpb_k::AbstractMatrix{Int},
+        kpb_G::AbstractMatrix,
+        M::AbstractArray{T, 4},
+        kpts::Vector{Int},
+        dk::Vector{R},
+    ) where {T <: Complex, R <: Real}
     N = length(kpts)
-    n = size(U[1], 1)
-    m = size(U[1], 2)
+    n = size(U, 1)
+    m = size(U, 2)
     @assert n == m "Non square matrix given as argument in propagate"
 
     for i in 2:N
@@ -41,15 +42,15 @@ function propagate!(
         #     b = kpoints[:, ik] - dk - kpoints[:, ik0]
         b = round.(Int, kpoints[ik] - dk - kpoints[ik0])
         ib = index_bvector(kpb_k, kpb_G, ik, ik0, b)
-        Mᵏᵇ = M[ik][ib]
-        U[ik] = orthonorm_lowdin(Mᵏᵇ * U[ik0])
+        Mᵏᵇ = view(M, :, :, ib, ik)
+        view(U, :, :, ik) .= lowdin_orthonormalize(Mᵏᵇ * view(U, :, :, ik0))
     end
 
     return nothing
 end
 
-function propagate!(U, kpts, dk, M, bvectors::KspaceStencil)
-    return propagate!(U, kpts, dk, M, bvectors.kpoints, bvectors.kpb_k, bvectors.kpb_G)
+function propagate!(U, kneighbors::KpointNeighbors, M, kpts, dk)
+    return propagate!(U, kneighbors.kpoints, kneighbors.kpb_k, kneighbors.kpb_G, M, kpts, dk)
 end
 
 """
@@ -57,8 +58,8 @@ Choose the column and the target point to contract the
 vector path of the columns of matrix_path
 """
 function choose_pole(
-    matrix_path::Array{T,3}, columns::Vector{Int}, prev_poles::Matrix{T}
-) where {T<:Complex}
+        matrix_path::AbstractArray{T, 3}, columns::Vector{Int}, prev_poles::AbstractMatrix{T}
+    ) where {T <: Complex}
     # Number of iterations to find a pole far enough from the path
     n_iter = 100
 
@@ -86,6 +87,8 @@ function choose_pole(
     m = 1
     max_dist = 0.0
     max_pole = deepcopy(pole)
+    # fixed seed: the fallback poles are arbitrary, but the gauge must be reproducible
+    rng = MersenneTwister(0)
 
     if diam > 1.5
         # If the diameter of the path on the sphere is too big,
@@ -105,7 +108,7 @@ function choose_pole(
                 pole = zero(pole)
                 pole[m - n_col] = -1
             else
-                pole = randn(n_col) + randn(n_col) * im
+                pole = randn(rng, n_col) + randn(rng, n_col) * im
             end
 
             P = Matrix{T}(I, n_col, n_col) - prev_poles * prev_poles'
@@ -117,18 +120,17 @@ function choose_pole(
 
         pole = max_pole
 
-        # @info "Pole chosen" pole max_dist
         if m <= 2 * n_col
-            @info "Pole chosen by cardinal point" max_dist
+            @debug "Pole chosen by cardinal point" max_dist
         else
-            @info "Pole chosen randomly" max_dist
+            @debug "Pole chosen randomly" max_dist
         end
     else
         # If the diameter of the path is small, the Barycenter of the path is a good pole.
-        @info "Pole chosen by Barycenter of path"
-        pole = dropdims(sum(vec_path; dims=2); dims=2)
+        @debug "Pole chosen by Barycenter of path"
+        pole = dropdims(sum(vec_path; dims = 2); dims = 2)
 
-        @assert norm(pole) > 1e-1
+        @assert norm(pole) > 1.0e-1
         pole = pole / norm(pole)
     end
 
@@ -136,19 +138,68 @@ function choose_pole(
 end
 
 """
+Unwrap a phase field `ϕ` (radians) into a continuous function by adding
+multiples of 2π: along the closed loop `1:n_k` when `grid === nothing`, or
+on the torus `T²` when `grid = (n1, n2)` flattens `(i, j)` to `i + (j-1) n1`
+(first along `i` at `j = 1`, then along `j` for every `i`). The windings
+around the loop(s) are integers by construction; a nonzero one means the
+pointwise phase removal that follows is not a homotopy to the identity, so
+it is reported with `@warn` (`what` names the caller). Returns the windings.
+"""
+function unwrap_phase!(ϕ::AbstractVector{<:Real}, grid::Nothing = nothing; what::AbstractString = "unwrap_phase!")
+    n_k = length(ϕ)
+    for ik in 2:n_k
+        ϕ[ik] = ϕ[ik - 1] + rem2pi(ϕ[ik] - ϕ[ik - 1], RoundNearest)
+    end
+    m = round(Int, (ϕ[end] + rem2pi(ϕ[1] - ϕ[end], RoundNearest) - ϕ[1]) / 2π)
+    @debug "$what winding" m
+    iszero(m) || @warn "$what winds $m times around the loop; the contraction is not a homotopy \
+        to the identity (the k-mesh is likely too coarse)"
+    return (m,)
+end
+
+function unwrap_phase!(ϕ::AbstractVector{<:Real}, grid::NTuple{2, Int}; what::AbstractString = "unwrap_phase!")
+    n1, n2 = grid
+    Φ = reshape(ϕ, n1, n2)
+    for i in 2:n1
+        Φ[i, 1] = Φ[i - 1, 1] + rem2pi(Φ[i, 1] - Φ[i - 1, 1], RoundNearest)
+    end
+    for i in 1:n1, j in 2:n2
+        Φ[i, j] = Φ[i, j - 1] + rem2pi(Φ[i, j] - Φ[i, j - 1], RoundNearest)
+    end
+    winding(a, b) = round(Int, (b + rem2pi(a - b, RoundNearest) - a) / 2π)
+    m1 = winding(Φ[1, 1], Φ[end, 1])
+    m2 = winding(Φ[1, 1], Φ[1, end])
+    # continuity across the rows reached by the second sweep
+    jump = maximum(abs(Φ[i, j] - Φ[i - 1, j]) for i in 2:n1, j in 2:n2; init = 0.0)
+    @debug "$what windings" m1 m2 jump
+    (iszero(m1) && iszero(m2)) || @warn "$what winds ($m1, $m2) times around the torus; the \
+        contraction is not a homotopy to the identity (the k-mesh is likely too coarse)"
+    jump > π && @warn "$what phase jumps by $(round(jump; digits = 2)) rad between neighbouring \
+        points of the torus; the k-mesh is too coarse to resolve the surface obstruction"
+    return (m1, m2)
+end
+
+"""
 Compute the parallel transport of the matrix path (matrix_path)
 along the homotopy of the frame (frame_path) that starts with
 the columns (columns[]) of matrix_path.
+
+The columns whose frame is already built (unit norm) are copied from
+`frame_path`; the free ones are transported one step of `t` at a time by the
+projector `I - F F'` onto the complement of the frame `F`, then Löwdin
+orthonormalized together, so every slice `U[:, :, ik, it]` is unitary.
+`backwards` transports from `t[end]` to `t[1]`.
 
 size(frame_path) = (n_col, n_col, n_k, n_t)
 size(matrix_path) = (n_col, n_col, n_k)
 """
 function matrix_parallel_transport(
-    frame_path::Array{T,4},
-    matrix_path::Array{T,3},
-    columns::Vector{Int},
-    backwards::Bool=false,
-) where {T<:Complex}
+        frame_path::AbstractArray{T, 4},
+        matrix_path::AbstractArray{T, 3},
+        columns::Vector{Int},
+        backwards::Bool = false,
+    ) where {T <: Complex}
     n_k = size(frame_path, 3)
     n_t = size(frame_path, 4)
     n_col = size(matrix_path, 2)
@@ -156,75 +207,28 @@ function matrix_parallel_transport(
     @assert size(frame_path, 1) == n_col
     @assert size(matrix_path) == (n_col, n_col, n_k)
 
-    P = zeros(T, n_col, n_col, n_k, n_t)
     U = zeros(T, n_col, n_col, n_k, n_t)
+    free = Int[]
 
-    # for ik = 1:n_k, ic = 1:n_col, it = 1:n_t
-    # The final spread does not change much w.r.t. the order,
-    # however the numbers in AMN file will be a little bit different.
-    # I choose ic increases the fastest because it is more friendly for cache.
-    for it in 1:n_t, ik in 1:n_k, ic in 1:n_col
-        if !backwards
-            # Compute parallel transport starting from it = 1 to it = n_t
-            P[:, :, ik, it] = I - frame_path[:, :, ik, it] * frame_path[:, :, ik, it]'
+    for step in 1:n_t, ik in 1:n_k
+        # the slice `it` computed in this step, and the one it is transported from
+        it = backwards ? n_t - step + 1 : step
+        it_prev = backwards ? it + 1 : it - 1
+        F = view(frame_path, :, :, ik, it)
+        P = I - F * F'
 
-            # Propagate column ic of matrix_path along frame_path
-            if ic ∈ columns
-                idx = findfirst(column -> column == ic, columns)
-
-                if abs(norm(frame_path[:, idx, ik, it]) - 1) < 1e-2
-                    U[:, ic, ik, it] = frame_path[:, idx, ik, it]
-                else
-                    if it > 1
-                        U[:, ic, ik, it] = P[:, :, ik, it] * U[:, ic, ik, it - 1]
-                    else
-                        U[:, ic, ik, it] = P[:, :, ik, it] * matrix_path[:, ic, ik]
-                    end
-                end
+        empty!(free)
+        for ic in 1:n_col
+            idx = findfirst(==(ic), columns)
+            if !isnothing(idx) && abs(norm(view(F, :, idx)) - 1) < 1.0e-2
+                U[:, ic, ik, it] = view(F, :, idx)
             else
-                if it > 1
-                    U[:, ic, ik, it] = P[:, :, ik, it] * U[:, ic, ik, it - 1]
-                else
-                    U[:, ic, ik, it] = P[:, :, ik, it] * matrix_path[:, ic, ik]
-                end
+                source = step == 1 ? view(matrix_path, :, ic, ik) : view(U, :, ic, ik, it_prev)
+                U[:, ic, ik, it] = P * source
+                push!(free, ic)
             end
-
-            U[:, ic, ik, it] /= norm(U[:, ic, ik, it])
-        else
-            # Compute parallel transport from it = n_t to it = 1
-            iit = n_t - it + 1  # inverse of it
-            P[:, :, ik, iit] = I - frame_path[:, :, ik, iit] * frame_path[:, :, ik, iit]'
-
-            # Propagate column ic of matrix_path along frame_path
-            if ic ∈ columns
-                idx = findfirst(column -> column == ic, columns)
-
-                if abs(norm(frame_path[:, idx, ik, iit]) - 1) < 1e-2
-                    U[:, ic, ik, iit] = frame_path[:, idx, ik, iit]
-                else
-                    if it > 1
-                        U[:, ic, ik, iit] = P[:, :, ik, iit] * U[:, ic, ik, iit + 1]
-                    else
-                        U[:, ic, ik, iit] = P[:, :, ik, iit] * matrix_path[:, ic, ik]
-                    end
-                end
-            else
-                if it > 1
-                    U[:, ic, ik, iit] = P[:, :, ik, iit] * U[:, ic, ik, iit + 1]
-                else
-                    U[:, ic, ik, iit] = P[:, :, ik, iit] * matrix_path[:, ic, ik]
-                end
-            end
-
-            U[:, ic, ik, iit] /= norm(U[:, ic, ik, iit])
         end
-
-        not_columns = [j for j in 1:n_col if j ∉ columns]
-
-        # Normalize the remaining columns
-        if length(not_columns) > 0
-            U[:, not_columns, ik, it] = orthonorm_lowdin(U[:, not_columns, ik, it])
-        end
+        isempty(free) || (U[:, free, ik, it] = lowdin_orthonormalize(U[:, free, ik, it]))
     end
 
     return U
@@ -235,8 +239,8 @@ Create an interpolation path between x and y, unit vectors
 by normalizing the linear interpolation of parameter t[i].
 """
 function interpolate_vec(
-    x::AbstractVector{T}, y::AbstractVector{T}, t::AbstractVector{FT}
-) where {T<:Union{Complex,Real},FT<:Real}
+        x::AbstractVector{T}, y::AbstractVector{T}, t::AbstractVector{FT}
+    ) where {T <: Union{Complex, Real}, FT <: Real}
     @assert length(t) > 2
     @assert length(x) == length(y)
 
@@ -249,7 +253,7 @@ function interpolate_vec(
         v[:, i] = (1 - t[i]) * x + t[i] * y
 
         n = norm(v[:, i])
-        @assert n > 1e-2
+        @assert n > 1.0e-2
 
         v[:, i] /= n
     end
@@ -265,10 +269,20 @@ i.e., contract Obs(k) matrices to constant vectors.
 
 size(matrix_path) = n_wann x n_wann x n_k
 t: vector of kpoint indexes along a different k direction
+
+`grid = (n1, n2)` declares that the `n_k = n1 * n2` path points are a
+column-major flattening of a torus `T²` (GLS2019 Sec. 4.2.1, 2-homotopies):
+the column contraction is pointwise and needs no change, only the phase of
+the last column is unwrapped on the torus instead of along a loop. With
+`grid = nothing` (default) the points form one closed loop (1-homotopy).
 """
-function matrix_transport(matrix_path::Array{Complex{T},3}, t::Vector{T}) where {T<:Real}
+function matrix_transport(
+        matrix_path::AbstractArray{Complex{T}, 3}, t::AbstractVector{T};
+        grid::Union{Nothing, NTuple{2, Int}} = nothing,
+    ) where {T <: Real}
     n_row, n_col, n_k = size(matrix_path)
     @assert n_row == n_col
+    isnothing(grid) || prod(grid) == n_k || throw(DimensionMismatch("grid $grid does not cover $n_k path points"))
 
     # interpolate matrix along t direction
     n_t = length(t)
@@ -281,7 +295,7 @@ function matrix_transport(matrix_path::Array{Complex{T},3}, t::Vector{T}) where 
     @assert begin
         for i in 1:n_k
             P = matrix_path[:, :, i] * matrix_path[:, :, i]'
-            norm(P - I) >= 1e-5 && return false
+            norm(P - I) >= 1.0e-5 && return false
         end
         true
     end
@@ -335,21 +349,8 @@ function matrix_transport(matrix_path::Array{Complex{T},3}, t::Vector{T}) where 
             end
         else
             # Contract the last column by finding a continuous phase.
-            ϕ = zeros(T, n_k)
-
-            for ik in 1:n_k
-                ϕ[ik] = imag(log(pole' * U[:, col, ik, 1]))
-
-                if ik > 1
-                    kmin = argmin([abs(ϕ[ik] + 2π * k - ϕ[ik - 1]) for k in -1:1])
-                    ϕ[ik] += (kmin - 2) * 2π
-                end
-            end
-
-            m = (ϕ[end] - ϕ[1]) / 2π
-            # TODO
-            # @assert m % 1 ≈ 0 "m = $m"
-            @info "Chern number" m
+            ϕ = [imag(log(pole' * U[:, col, ik, 1])) for ik in 1:n_k]
+            unwrap_phase!(ϕ, grid; what = "matrix_transport: the last column")
 
             for i in 1:n_k, j in 1:n_t
                 U[:, col, i, j] *= exp(-im * (1 - t[j]) * ϕ[i])
@@ -358,35 +359,15 @@ function matrix_transport(matrix_path::Array{Complex{T},3}, t::Vector{T}) where 
     end
 
     # Bring the contraction point from Obs to I
-    O = orthonorm_lowdin(U[:, :, 1, 1])
+    O = lowdin_orthonormalize(U[:, :, 1, 1])
     @debug "obstruction matrix" O
 
     for i in 1:n_k
         for j in 1:n_t
             U[:, :, i, j] = powm(O', 1 - t[j]) * U[:, :, i, j]
-            # U[:, :, i, j] = orthonorm_lowdin(U[:, :, i, j])
+            # U[:, :, i, j] = lowdin_orthonormalize(U[:, :, i, j])
         end
     end
 
     return U
-end
-
-struct Obstruction{T<:Complex}
-    # obstruction matrix in x-y plane, at ky = 1 along kx = 0 -> 1
-    Oxy::Array{T,3}
-
-    # obstruction matrix in x-z plane, at kz = 1 along kx = 0 -> 1
-    Oxz::Array{T,3}
-
-    # obstruction matrix in y-z plane, at kz = 1 along ky = 0 -> 1
-    Oyz::Array{T,3}
-
-    # frame in x-y plane, at ky = 1 along kx = 0 -> 1
-    Uxy::Array{T,4}
-
-    # frame in x-z plane, at kz = 1 along kx = 0 -> 1
-    Uxz::Array{T,4}
-
-    # frame in y-z plane, at kz = 1 along ky = 0 -> 1
-    Uyz::Array{T,4}
 end

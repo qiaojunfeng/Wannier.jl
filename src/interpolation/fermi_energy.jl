@@ -2,6 +2,8 @@ import Base.Broadcast.broadcastable
 using Roots
 using SpecialFunctions: erf
 
+export fermi_energy
+
 abstract type SmearingFunction end
 
 Base.Broadcast.broadcastable(S::SmearingFunction) = Ref(S)
@@ -15,8 +17,8 @@ struct ColdSmearing <: SmearingFunction end
 function occupation(x::T, ::ColdSmearing) where {T}
     return (
         -erf(x + 1 / sqrt(T(2))) / 2 +
-        1 / sqrt(2 * T(π)) * exp(-(-x - 1 / sqrt(T(2)))^2) +
-        1 / T(2)
+            1 / sqrt(2 * T(π)) * exp(-(-x - 1 / sqrt(T(2)))^2) +
+            1 / T(2)
     )
 end
 
@@ -38,12 +40,12 @@ Compute occupation given eigenvalues and Fermi energy.
 - `prefactor`: 1 for collinear calculation, 2 for spinless
 """
 function occupation(
-    eigenvalues::AbstractVector,
-    εF::Real,
-    kBT::Real,
-    smearing::SmearingFunction;
-    prefactor::Real=default_occupation_prefactor(),
-)
+        eigenvalues::AbstractVector,
+        εF::Real,
+        kBT::Real,
+        smearing::SmearingFunction;
+        prefactor::Real = default_occupation_prefactor(),
+    )
     T = promote_type(eltype(eltype(eigenvalues)), typeof(εF), typeof(kBT))
     inv_kBT = iszero(kBT) ? T(Inf) : 1 / kBT
 
@@ -70,8 +72,8 @@ Compute number of electrons with given density of states and Fermi energy.
 - `n_electrons`: number of electrons
 """
 function compute_n_electrons(
-    energy::AbstractVector, dos::AbstractVector, εF::Real; tol_energy::Real=5e-3
-)
+        energy::AbstractVector, dos::AbstractVector, εF::Real; tol_energy::Real = 5.0e-3
+    )
     dE = energy[2] - energy[1]
     cum_dos = cumsum(dos) * dE
 
@@ -89,8 +91,8 @@ function default_kweights(eigenvalues::AbstractVector)
 end
 
 function compute_n_electrons(
-    occupation::AbstractVector, kweights=default_kweights(occupation)
-)
+        occupation::AbstractVector, kweights = default_kweights(occupation)
+    )
     return sum(kweights .* sum.(occupation))
 end
 
@@ -110,12 +112,12 @@ Compute Fermi energy with given density of states and number of electrons.
 # Return
 - `εF`: Fermi energy, in eV unit
 """
-function compute_fermi_energy(
-    energy::AbstractVector,
-    dos::AbstractVector,
-    n_electrons::Real;
-    tol_n_electrons::Real=1e-5,
-)
+function fermi_energy(
+        energy::AbstractVector,
+        dos::AbstractVector,
+        n_electrons::Real;
+        tol_n_electrons::Real = 1.0e-5,
+    )
     dE = energy[2] - energy[1]
     cum_dos = cumsum(dos) * dE
 
@@ -128,15 +130,15 @@ function compute_fermi_energy(
     return energy[idx]
 end
 
-function compute_fermi_energy(
-    eigenvalues::AbstractVector,
-    n_electrons::Real,
-    kBT::Real,
-    smearing::SmearingFunction;
-    prefactor::Real=default_occupation_prefactor(),
-    kweights=default_kweights(eigenvalues),
-    tol_n_electrons::Real=1e-6,
-)
+function fermi_energy(
+        eigenvalues::AbstractVector,
+        n_electrons::Real,
+        kBT::Real,
+        smearing::SmearingFunction;
+        prefactor::Real = default_occupation_prefactor(),
+        kweights = default_kweights(eigenvalues),
+        tol_n_electrons::Real = 1.0e-6,
+    )
     # Get rough bounds to bracket εF
     min_ε = minimum(minimum, eigenvalues) - 1
     max_ε = maximum(maximum, eigenvalues) + 1
@@ -147,7 +149,7 @@ function compute_fermi_energy(
     end
     @assert excess(min_ε) <= 0 <= excess(max_ε) "Fermi energy not bracketed $(excess(min_ε)) $(excess(max_ε))"
 
-    εF = Roots.find_zero(excess, (min_ε, max_ε), Roots.Bisection(); atol=tol_n_electrons)
+    εF = Roots.find_zero(excess, (min_ε, max_ε), Roots.Bisection(); atol = tol_n_electrons)
     Δn_elec = excess(εF)
     abs(Δn_elec) > tol_n_electrons &&
         error("Failed to find Fermi energy within tolerance, Δn_elec = $Δn_elec")
@@ -155,7 +157,14 @@ function compute_fermi_energy(
     return εF
 end
 
-struct Kvoxel{T,VT<:AbstractVector{T}}
+"""
+One cell of an [`AdaptiveKgrid`](@ref): a kpoint, the extent of the voxel
+around it, and its integration weight.
+
+# Fields
+$(FIELDS)
+"""
+struct Kvoxel{T, VT <: AbstractVector{T}}
     """fractional coordinates of kpoint"""
     point::VT
 
@@ -166,20 +175,30 @@ struct Kvoxel{T,VT<:AbstractVector{T}}
     weight::T
 end
 
-struct AdaptiveKgrid{KV<:Kvoxel,VT}
+"""
+A kpoint grid refined adaptively by splitting kvoxels into subvoxels, see
+[`refine!`](@ref), together with the eigenvalues at each kvoxel.
+
+# Fields
+$(FIELDS)
+"""
+struct AdaptiveKgrid{KV <: Kvoxel, VT}
+    """the kvoxels, length-`n_kvoxels` vector"""
     kvoxels::Vector{KV}
+
+    """eigenvalues at the point of each kvoxel, length-`n_kvoxels` vector"""
     vals::Vector{VT}
 end
 
 Base.length(ag::AdaptiveKgrid) = length(ag.kvoxels)
 
 function occupation(
-    adpt_grid::AdaptiveKgrid,
-    εF::Real,
-    kBT::Real,
-    smearing::SmearingFunction;
-    prefactor::Real=default_occupation_prefactor(),
-)
+        adpt_grid::AdaptiveKgrid,
+        εF::Real,
+        kBT::Real,
+        smearing::SmearingFunction;
+        prefactor::Real = default_occupation_prefactor(),
+    )
     T = promote_type(eltype(adpt_grid.vals), typeof(εF), typeof(kBT))
     inv_kBT = iszero(kBT) ? T(Inf) : 1 / kBT
 
@@ -200,19 +219,32 @@ Refine the kgrid by splitting the kvoxels into subvoxels.
 
 # Keyword arguments
 - `n_subvoxels`: number of subvoxels along each dimension. 2 -> split into 8 subvoxels
+- `axes`: which axes to refine, e.g., `[true, true, false]` only refine the first two axes
 """
-function refine!(ag::AdaptiveKgrid, iks::AbstractVector, interp::Function; n_subvoxels=2)
+function refine!(
+        ag::AdaptiveKgrid,
+        iks::AbstractVector,
+        interp::Function;
+        n_subvoxels = 2,
+        axes::AbstractVector = [true, true, true],
+    )
     new_kvoxels = eltype(ag.kvoxels)[]
 
     # split the current kvoxel into 8 sub kvoxels, so 7 new kvoxels are added
     range_subs = 0:(n_subvoxels - 1)
-    add_points = [Vec3(i, j, k) for i in range_subs for j in range_subs for k in range_subs]
+    range_subs1 = axes[1] ? range_subs : [0]
+    range_subs2 = axes[2] ? range_subs : [0]
+    range_subs3 = axes[3] ? range_subs : [0]
+    add_points = [
+        Vec3(i, j, k) for i in range_subs1 for j in range_subs2 for k in range_subs3
+    ]
     deleteat!(add_points, 1)
+    n_subs = Vec3(length.([range_subs1, range_subs2, range_subs3]))
 
     for ik in iks
         # split the current kvoxel into 8 sub kvoxels
         vx0 = ag.kvoxels[ik]
-        voxel = Kvoxel(vx0.point, vx0.dv ./ n_subvoxels, vx0.weight / n_subvoxels^3)
+        voxel = Kvoxel(vx0.point, vx0.dv ./ n_subs, vx0.weight / prod(n_subs))
         ag.kvoxels[ik] = voxel
         sub_voxels = map(add_points) do pt
             Kvoxel(voxel.point + pt .* voxel.dv, voxel.dv, voxel.weight)
@@ -232,7 +264,7 @@ do not contain periodically repeated points (i.e., if 0 is included, then 1
 should be excluded).
 """
 function AdaptiveKgrid(kpoints::AbstractVector, eigenvalues::AbstractVector)
-    kgrid = guess_kgrid_size(kpoints)
+    kgrid = guess_kgrid(kpoints)
     dv = Vec3(1 ./ kgrid)
     kweight = default_kweights(eigenvalues)[1]
     kvoxels = map(kpoints) do kpt
@@ -241,24 +273,34 @@ function AdaptiveKgrid(kpoints::AbstractVector, eigenvalues::AbstractVector)
     return AdaptiveKgrid(kvoxels, eigenvalues)
 end
 
+function _interpolated_band_energy(
+        tb::TightBindingModel,
+        kpoints::AbstractVector,
+    )
+    energy = interpolate(tb, BandEnergy(), kpoints).band_energy
+    return [collect(view(energy, :, ik)) for ik in axes(energy, 2)]
+end
+
 """
 Compute Fermi energy by recursively refining the kgrid when interpolating the Hamiltonian.
 
 # Return
 - `εF`: Fermi energy
 """
-function compute_fermi_energy(
-    kgrid::AbstractVector,
-    interp::HamiltonianInterpolator,
-    n_electrons::Real,
-    kBT::Real,
-    smearing::SmearingFunction;
-    kwargs...,
-)
-    kpoints = get_kpoints(kgrid)
-    eigenvals, _ = interp(kpoints)
-    adpt_kgrid = AdaptiveKgrid(kpoints, eigenvals)
-    return compute_fermi_energy!(adpt_kgrid, interp, n_electrons, kBT, smearing; kwargs...)
+function fermi_energy(
+        tb::TightBindingModel,
+        n_electrons::Real,
+        kBT::Real,
+        smearing::SmearingFunction,
+        kgrid::AbstractVector;
+        kwargs...,
+    )
+    kpoints = uniform_kpoints(kgrid)
+    eigenvalues = _interpolated_band_energy(tb, kpoints)
+    adaptive_grid = AdaptiveKgrid(kpoints, eigenvalues)
+    return fermi_energy!(
+        adaptive_grid, tb, n_electrons, kBT, smearing; kwargs...
+    )
 end
 
 @doc raw"""
@@ -267,7 +309,7 @@ Compute Fermi energy by recursively refining the kgrid when interpolating the Ha
 # Arguments
 - `adpt_kgrid`: on input, usually a uniformally-spaced kpoint grid and its eigenvalues;
     on output, it is modified and contains the refined kgrid and eigenvalues.
-- `interp`: interpolator for Hamiltonian
+- `tb`: the [`TightBindingModel`](@ref) to interpolate
 - `n_electrons`: number of electrons
 - `kBT`: smearing with in eV
 - `smearing`: type of Smearing
@@ -285,26 +327,27 @@ Compute Fermi energy by recursively refining the kgrid when interpolating the Ha
 # Return
 - `εF`: Fermi energy
 """
-function compute_fermi_energy!(
-    adpt_kgrid::AdaptiveKgrid,
-    interp::HamiltonianInterpolator,
-    n_electrons::Real,
-    kBT::Real,
-    smearing::SmearingFunction;
-    prefactor::Real=default_occupation_prefactor(),
-    tol_n_electrons::Real=1e-6,
-    tol_εF::Real=5e-3,
-    max_refine::Integer=10,
-    width_εF::Real=0.5,
-)
+function fermi_energy!(
+        adpt_kgrid::AdaptiveKgrid,
+        tb::TightBindingModel,
+        n_electrons::Real,
+        kBT::Real,
+        smearing::SmearingFunction;
+        prefactor::Real = default_occupation_prefactor(),
+        tol_n_electrons::Real = 1.0e-6,
+        tol_εF::Real = 5.0e-3,
+        max_refine::Integer = 10,
+        width_εF::Real = 0.5,
+        axes::AbstractVector = [true, true, true],
+    )
     # the initial guessing Fermi energy
-    εF = compute_fermi_energy(
+    εF = fermi_energy(
         adpt_kgrid.vals,
         n_electrons,
         kBT,
         smearing;
         prefactor,
-        kweights=default_kweights(adpt_kgrid),
+        kweights = default_kweights(adpt_kgrid),
         tol_n_electrons,
     )
     @printf("εF on input kgrid   : %15.9f eV, n_kpoints = %8d\n", εF, length(adpt_kgrid))
@@ -315,21 +358,26 @@ function compute_fermi_energy!(
         refine_iks = filter(1:length(adpt_kgrid)) do ik
             any(abs.(adpt_kgrid.vals[ik] .- εF) .<= width_εF)
         end
+        if isempty(refine_iks)
+            @printf("No kpoint to refine at iteration %3d, stopping refinement.\n", iter)
+            break
+        end
         # alternate between even and odd refinement, so it works for the
         # K/K' point of graphene as well
         # I should iterate odd grid 1st, otherwise it seems the graphene
         # case could still stuck at wrong εF with [8, 8, 1] kgrid
         n_subvoxels = iter % 2 == 0 ? 2 : 3
-        refine!(adpt_kgrid, refine_iks, x -> interp(x)[1]; n_subvoxels)
+        interpolation = kpoints -> _interpolated_band_energy(tb, kpoints)
+        refine!(adpt_kgrid, refine_iks, interpolation; n_subvoxels, axes)
 
         εF_prev = εF
-        εF = compute_fermi_energy(
+        εF = fermi_energy(
             adpt_kgrid.vals,
             n_electrons,
             kBT,
             smearing;
             prefactor,
-            kweights=default_kweights(adpt_kgrid),
+            kweights = default_kweights(adpt_kgrid),
             tol_n_electrons,
         )
         # gradually reduce width_εF to save computation
@@ -342,10 +390,10 @@ function compute_fermi_energy!(
             ΔεF,
         )
         iter += 1
-        # after 10 iters, the width is mutiplied by 0.8^10 ≈ 0.107
-        # width_εF *= 0.8
-        # set next search range according to ΔεF
-        width_εF = min(width_εF, abs(ΔεF) * 5)
+        # After 10 iters, the width is mutiplied by 0.8^10 ≈ 0.107
+        width_εF *= 0.8
+        # Set next search range according to ΔεF, but probably this is too small
+        # width_εF = min(width_εF, abs(ΔεF) * 5)
     end
     return εF
 end
@@ -384,12 +432,27 @@ Find the conduction band minimum.
 - `ik`: index of kpoint for the cbm
 - `n`: index of band for the cbm
 """
-function find_cbm(eigenvals::AbstractVector, εF::Real)
+function find_cbm(eigenvalues::AbstractVector, εF::Real)
     # convert to a n_bands x n_kpoints matrix
-    E = reduce(hcat, eigenvals)
+    E = reduce(hcat, eigenvalues)
     # mask the valence bands
     E[E .< εF] .= Inf
     n, ik = argmin(E).I
     cbm = E[n, ik]
     return cbm, ik, n
+end
+
+"""
+Find VBM and CBM.
+
+To get the indices of kpoints and bands, use [`find_vbm`](@ref) and [`find_cbm`](@ref).
+
+# Return
+- `vbm`: valence band maximum
+- `cbm`: conduction band minimum
+"""
+function find_vbm_cbm(eigenvalues::AbstractVector, εF::Real)
+    vbm = Wannier.find_vbm(eigenvalues, εF)[1]
+    cbm = Wannier.find_cbm(eigenvalues, εF)[1]
+    return vbm, cbm
 end

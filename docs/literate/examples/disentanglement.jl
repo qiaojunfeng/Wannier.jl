@@ -21,41 +21,38 @@ using Wannier.Datasets
 
 We load a pre-computed dataset
 =#
-model = load_dataset("Si2")
+model = read_w90(dataset"Si2/Si2")
 
 #=
 !!! tip
 
-    The [`load_dataset`](@ref) internally calls [`read_w90`](@ref) function, which
-    will parse the `win` file and set the frozen window for the `Model` according to
-    the `dis_froz_min` and `dis_froz_max` parameters in the `win` file.
+    [`read_w90`](@ref) parses the `win` file and sets the frozen window for the
+    `Model` according to its `dis_froz_min` and `dis_froz_max` parameters.
     However, you can also change these parameters by calling the
-    [`set_frozen_win!`](@ref) function.
+    [`set_disentanglement_states!`](@ref) function.
 =#
 
 #=
 ## Disentanglement and maximal localization
 
-The [`disentangle`](@ref) function disentangles and maximally localizes the spread
-functional, and returns the final gauge matrices `U`,
+The [`localize`](@ref) function disentangles and maximally localizes the spread
+functional, and returns the final gauge matrices `U`. It prints the spread every
+10 iterations and at the last one,
 =#
-U = disentangle(model);
-
-# The initial spreads are
-omega(model)
-
-# The final spreads are
-omega(model, U)
+U = localize(model);
 
 #=
-It seems contradictory that the final spread is larger than the initial spread,
-since the frozen window constraint reduces the degrees of freedom for optimization;
-Comparing the final spread with the `Initial spread (with states frozen)` output,
-it is clear that the minimization decreases the spread to a large extent.
+It seems contradictory that the final spread is larger than the spread of the
+input gauge, i.e. the projections in the `amn` file, printed as `Input gauge`
+(`spread(model)` computes it in full). However, the optimization does not start
+from the input gauge itself: the frozen window first forces the states inside
+it into the Wannier subspace, which raises the spread. That is the
+`Initial spread` printed by [`localize`](@ref); compared with it, the
+minimization decreases the spread to a large extent.
 
 !!! note
 
-    See keyword arguments of [`disentangle`](@ref) for convergence thresholds.
+    See keyword arguments of [`localize`](@ref) for convergence thresholds.
 =#
 
 #=
@@ -68,9 +65,9 @@ write_amn("si2.dis.amn", U)
 #=
 Great! Now you have finished the disentanglement tutorial.
 
-As you may have noticed, the workflow is very similar to the previous tutorial:
-the Wannierization functions, `max_localize` and `disentangle`,
-accept a `Model` and some convergence thresholds, and return the gauge matrices.
-This design is also adopted in other Wannierization algorithms,
-as shown in later tutorials.
+As you may have noticed, the workflow is identical to the previous tutorial —
+the same [`localize`](@ref) function drives both the isolated and entangled
+cases. Internally it picks a [`ULayout`](@ref) layout when the model has no
+frozen/disentangled bands and an [`XYLayout`](@ref) layout when it does; the
+caller does not have to distinguish.
 =#

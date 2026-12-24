@@ -12,7 +12,7 @@ the copper and then compute the Fermi surface.
 
 1. generate the `amn`, `mmn`, and `eig` files by using `Quantum ESPRESSO` (QE)
 2. construct a [`Model`](@ref) for `Wannier.jl`, by reading the `win`, `amn`, `mmn`, and `eig` files
-3. run `Wannier.jl` [`disentangle`](@ref) on the `Model` to minimize the spread
+3. run `Wannier.jl` [`localize`](@ref) on the `Model` to minimize the spread
 4. write the maximal localized gauge to a new `amn` file
 =#
 
@@ -21,7 +21,7 @@ the copper and then compute the Fermi surface.
 using WannierIO
 using Wannier
 using Wannier.Datasets
-# using WannierPlots
+using CairoMakie
 
 #=
 !!! tip
@@ -35,30 +35,25 @@ using Wannier.Datasets
 We will use the [`read_w90`](@ref) function to read the
 `win`, `amn`, `mmn`, and `eig` files, and construct a [`Model`](@ref) that abstracts the calculation
 =#
-model = load_dataset("Cu")
+model = read_w90(dataset"Cu/Cu")
 
 #=
 !!! tip
 
     The [`read_w90`](@ref) function will parse the `win` file and set the frozen window for the `Model` according to
     the `dis_froz_min` and `dis_froz_max` parameters in the `win` file. However, you can also change these parameters
-    by calling the [`set_frozen_win!`](@ref) function.
+    by calling the [`set_disentanglement_states!`](@ref) function.
 =#
 
 #=
 ## Disentanglement and maximal localization
 
-The [`disentangle`](@ref) function
+The [`localize`](@ref) function
 will disentangle and maximally localize the spread
-functional, and returns the gauge matrices `U`,
+functional, and returns the gauge matrices `U`; it prints the spread every 10
+iterations and at the last one,
 =#
-U = disentangle(model);
-
-# The initial spread is
-omega(model)
-
-# The final spread is
-omega(model, U)
+U = localize(model);
 
 # save the new gauge to the model
 model.gauges .= U;
@@ -67,56 +62,58 @@ model.gauges .= U;
 !!! note
 
     The convergence thresholds is determined by the
-    keyword arguments of [`disentangle`](@ref), e.g., `f_tol` for the tolerance on spread,
+    keyword arguments of [`localize`](@ref), e.g., `f_tol` for the tolerance on spread,
     and `g_tol` for the tolerance on the norm of spread gradient, etc. You can use stricter thresholds
     to further minimize a bit the spread.
 =#
 
-# load QE band structure
-kpoints_qe, E_qe = WannierIO.read_qe_band(dataset"Cu/reference/qe_bands.dat");
+# load QE band structure from bands.x output
+using QuantumEspressoIO
+qe_bands = QuantumEspressoIO.read_band_dat(dataset"Cu/outputs/qe_bands.dat");
 # the Fermi energy from scf calculation
 εF = 16.8985
 
 #=
-## Generate an [`InterpModel`](@ref)
+## Band structure interpolation
 =#
-# Force using `kpoint_path` in `win` file
-win = read_win(dataset"Cu/Cu.win")
-kpath = Wannier.generate_kpath(win.unit_cell_cart, win.kpoint_path)
-kpi = Wannier.generate_w90_kpoint_path(kpath)
+# Auto-generate kpath from Cu crystal structure (requires Spglib + Brillouin).
+# Cu.win only has a Monkhorst-Pack grid, no explicit kpoint_path block.
+using Spglib
+import Brillouin
+kpath = KPath(model; n_points_first_segment = 100)
 
-H = TBHamiltonian(model)
-interp = HamiltonianInterpolator(H)
+tb = TightBindingModel(model)
 
-# interpolate band structure
-E, V = interp(kpi);
+# interpolate band structure; E is n_bands × n_kpoints
+E = interpolate(tb, BandEnergy(), kpoints(kpath)).band_energy;
 
-# plot band difference
-using PlotlyJS
-P = plot_band_diff(kpi, E_qe, E; fermi_energy=εF)
-Main.HTMLPlot(P, 500)  # hide
-
-#=
-then interpolate the Fermi surface on a ``30 \times 30 \times 30`` mesh
-=#
-kpoints, E_fs = Wannier.fermi_surface(interp_model; n_k=30);
-
-#=
-save to a `bxsf` file
-=#
-# origin of the grid, always zeros
-origin = zeros(Float64, 3)
-WannierIO.write_bxsf("Cu.bxsf", εF, origin, interp_model.recip_lattice, E_fs)
-
-# show the Brillouin zone
-using Brillouin
-using PlotlyJS
-
-# primitive reciprocal basis associated with k-path
-bxsf = Wannier.read_bxsf(dataset"Cu/reference/Cu.bxsf")
-fig = WannierPlots.plot_fermisurf_plotly(bxsf.rgrid, bxsf.fermi_energy, bxsf.E; kpath=kpath)
-fig.layout.width = 500
-fig.layout.height = 500
-fig.layout.autosize = false
+# plot band difference against QE reference
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe_bands.eigenvalues, E;
+    kwargs1 = (label = "QE",),
+    kwargs2 = (label = "Wannier.jl", linestyle = :dash),
+    fermi_energy = εF,
+)
 fig
-Main.HTMLPlot(fig, 500)  # hide
+
+#=
+## Fermi surface
+
+Interpolate eigenvalues on a uniform ``30 \times 30 \times 30`` mesh.
+`Wannier.Tools.fermi_surface` handles the endpoint convention (bxsf needs the last kpoint
+to be the periodic image of the first, so the actual grid is ``31^3``).
+=#
+Wannier.Tools.fermi_surface(tb; kgrid = [30, 30, 30], fermi_energy = εF, out_prefix = "Cu");
+
+#=
+The output `Cu.bxsf` can be visualised with e.g. FermiSurfer or VESTA.
+=#
+bxsf = WannierIO.read_bxsf("Cu.bxsf")
+
+#=
+!!! note
+
+    To render the Fermi surface interactively, load a Makie backend and call
+    the `bandplot` recipe on the bxsf grid, or use an external tool such as
+    [FermiSurfer](https://fermisurfer.osdn.jp/).
+=#

@@ -4,11 +4,12 @@ using LinearAlgebra
 using Wannier
 using Wannier.Datasets
 
-prefix = dataset"Fe_soc/reference/MDRS/Fe"
-tb = read_w90_tb(prefix)
-interp = HamiltonianInterpolator(tb.hamiltonian)
+model = read_w90(
+    dataset"Fe_soc/Fe"; chk = dataset"Fe_soc/outputs/Fe.chk"
+)
+tb = TightBindingModel(model)
 
-lattice = real_lattice(interp)
+lattice = real_lattice(tb)
 recip_lattice = reciprocal_lattice(lattice)
 kdistance = 0.08
 kgrid = round.(Int, [norm(b) for b in eachcol(recip_lattice)] ./ kdistance)
@@ -17,7 +18,7 @@ kbT = 0.01  # eV
 # For NoneSmearing, usually need a larger tolerance, otherwise cannot bisect Fermi energy
 # smearing = Wannier.NoneSmearing()
 # tol_n_electrons = 1e-4
-# εF, adpt_kgrid = Wannier.compute_fermi_energy(kgrid, interp, num_electrons, kbT, smearing, tol_n_electrons)
+# εF = Wannier.fermi_energy(tb, num_electrons, kbT, smearing, kgrid)
 
 n_electrons = 8
 # This is a TB Hamiltonian from a SOC calculation
@@ -25,20 +26,21 @@ prefactor = 1
 
 # smearing = Wannier.FermiDiracSmearing()
 smearing = Wannier.ColdSmearing()
-tol_εF = 5e-3  # convergence tolerance for Fermi energy in eV
+tol_εF = 5.0e-3  # convergence tolerance for Fermi energy in eV
 
-εF_scf = read_win(dataset"Fe_soc/Fe.win").fermi_energy
+εF_scf = read_win(dataset"Fe_soc/Fe.win")["fermi_energy"]
 
 # You can directly compute Fermi energy by
-εF = Wannier.compute_fermi_energy(
-    kgrid, interp, n_electrons, kbT, smearing; prefactor, tol_εF
+εF = Wannier.fermi_energy(
+    tb, n_electrons, kbT, smearing, kgrid; prefactor, tol_εF
 )
 
 # But here we will separate it into two steps, 1st construct the adaptive kgrid,
 # which is actually a uniformlly-spaced grid on input, but the [`AdaptiveKgrid`](@ref)
 # data structure allows it to be iteratively refined on selected kpoints later on.
-kpoints = get_kpoints(kgrid)
-eigenvalues = interp(kpoints)[1]
+kpoints = Wannier.uniform_kpoints(kgrid)
+energy = interpolate(tb, BandEnergy(), kpoints).band_energy
+eigenvalues = collect.(eachcol(energy))
 adpt_kgrid = Wannier.AdaptiveKgrid(kpoints, eigenvalues)
 
 # note one can also store the initial uniform grid to a `bxsf` file
@@ -49,13 +51,13 @@ can be saved to a `bxsf` file.
 !!! warning
 
     This function assumes the kpoints of the input `adpt_kgrid` are constructed
-    by `get_kpoints(kgrid_size; endpoint=false)`, i.e.,
+    by `uniform_kpoints(kgrid; endpoint=false)`, i.e.,
     - uniformly spaced
     - do not contain kpoints having coordinate equal 1
     - the z coordinate increases the fastest
 """
 function to_periodic_vals(adpt_kgrid::Wannier.AdaptiveKgrid)
-    nks = Wannier.guess_kgrid_size([kv.point for kv in adpt_kgrid.kvoxels])
+    nks = Wannier.guess_kgrid([kv.point for kv in adpt_kgrid.kvoxels])
     nbands = length(adpt_kgrid.vals[1])
     E = zeros(Float64, nbands, (nks .+ 1)...)
     counter = 1
@@ -72,9 +74,17 @@ function to_periodic_vals(adpt_kgrid::Wannier.AdaptiveKgrid)
     E[:, end, :, :] .= E[:, 1, :, :]
     return E
 end
-origin = zeros(3)
 E = to_periodic_vals(adpt_kgrid)
-WannierIO.write_bxsf("Fe_soc.bxsf", εF, origin, recip_lattice, E)
+nks = size(E)[2:end]
+coordinates = map(size -> collect(range(0.0, 1.0; length = size)), nks)
+bxsf = WannierIO.Bxsf(
+    εF,
+    Vec3(0.0, 0.0, 0.0),
+    recip_lattice,
+    coordinates...,
+    E,
+)
+WannierIO.write_bxsf("Fe_soc.bxsf", bxsf)
 # or construct the initial uniform grid from a `bxsf` file
 """
 Remove the replica of the last kpoint, and construct an `AdaptiveKgrid` that
@@ -86,7 +96,7 @@ is uniformlly-spaced.
 """
 function to_adpt_kgrid(E::Array{Float64, 4})
     nks = collect(size(E)[2:end] .- 1)
-    kpoints = Wannier.get_kpoints(nks)
+    kpoints = Wannier.uniform_kpoints(nks)
     nbands = size(E, 1)
     eigenvalues = [zeros(nbands) for _ in 1:length(kpoints)]
     counter = 1
@@ -104,10 +114,10 @@ E = WannierIO.read_bxsf("Fe_soc.bxsf").E
 adpt_kgrid_bxsf = to_adpt_kgrid(E)
 
 # then compute Fermi energy
-εF = Wannier.compute_fermi_energy!(
-    adpt_kgrid, interp, n_electrons, kbT, smearing; prefactor, tol_εF
+εF = Wannier.fermi_energy!(
+    adpt_kgrid, tb, n_electrons, kbT, smearing; prefactor, tol_εF
 )
-# The `Wannier.compute_fermi_energy!` function is a lower-level function,
+# The `Wannier.fermi_energy!` function is a lower-level function,
 # will modify the input `adpt_kgrid`, and from `adpt_kgrid` we can retrieve
 # all the interpolated eigenvalues that are used to compute Fermi energy.
 # For example, the fractional coordinates of the 1st kpoint is
@@ -123,7 +133,7 @@ adpt_kgrid.vals[1]
 
 using ProgressMeter
 # Compute n_electrons w.r.t. a range of Fermi energy
-εF_range = range(εF - 1, εF + 1; step=10e-3)
+εF_range = range(εF - 1, εF + 1; step = 10.0e-3)
 n_electrons_range = @showprogress map(εF_range) do εi
     occs = Wannier.occupation(adpt_kgrid, εi, kbT, smearing; prefactor)
     kweights = Wannier.default_kweights(adpt_kgrid)
@@ -138,8 +148,8 @@ using Plots
 plot(εF_range, n_electrons_range)
 xlabel!("Fermi energy (eV)")
 ylabel!("n_electrons")
-vline!([εF]; label="Fermi energy")
-vline!([vbm]; label="VBM")
-vline!([cbm]; label="CBM")
+vline!([εF]; label = "Fermi energy")
+vline!([vbm]; label = "VBM")
+vline!([cbm]; label = "CBM")
 xlims!(εF - 0.5, εF + 0.5)
 # gui()

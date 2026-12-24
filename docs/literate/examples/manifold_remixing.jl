@@ -9,6 +9,7 @@ CurrentModule = Wannier
 #=
 In the previous tutorial, we have seen how to use the `parallel_transport` function
 to automate the construction of WFs for isolated manifold.
+
 In this tutorial, we will again use this technique, combined with disentanglement,
 to Wannierize the valence and conduction manifolds of silicon, separately.
 
@@ -62,7 +63,7 @@ conduction manifolds without human intervention.
 # Load the package
 using Wannier
 using Wannier.Datasets
-using WannierPlots
+using CairoMakie
 
 #=
 ## Model construction
@@ -70,14 +71,14 @@ using WannierPlots
 We will use the [`read_w90`](@ref) function to read the
 `win`, `amn`, `mmn`, and `eig` files, and construct a [`Model`](@ref) that abstracts the calculation
 =#
-model = load_datasets("Si2")
+model = read_w90(dataset"Si2/Si2")
 
 #=
 ## Disentanglement
 
 First let's disentangle the valence + conduction manifold,
 =#
-U = disentangle(model);
+U = localize(model);
 
 #=
 ## Splitting the model
@@ -98,13 +99,13 @@ in that case you need to pass these two matrices to the function
 Next, we construct PTG for the two `Model`s,
 =#
 Uv, _ = parallel_transport(model_v)
-model_v.U .= Uv;
+model_v.gauges .= Uv;
 # and
 Uc, _ = parallel_transport(model_c)
-model_c.U .= Uc;
+model_c.gauges .= Uc;
 # and take a look at the spread
-omega(model_v)
-omega(model_c)
+spread(model_v)
+spread(model_c)
 #=
 !!! tip
 
@@ -115,28 +116,28 @@ omega(model_c)
 
 We can further run maximal localization to smoothen the gauge,
 =#
-Uv = max_localize(model_v)
-model_v.U .= Uv;
+Uv = localize(model_v)
+model_v.gauges .= Uv;
 # and
-Uc = max_localize(model_c)
-model_c.U .= Uc;
+Uc = localize(model_c)
+model_c.gauges .= Uc;
 #=
 !!! tip
 
     For such simple case (few bands, very little kpoints) a direct maximal localization
-    is sufficient. But for more complex scenarios, running an [`opt_rotate`](@ref) might
-    be helpful.
+    is sufficient. But for more complex scenarios, running the `WLayout` form
+    (`localize(model, MarzariVanderbilt(), WLayout())`) might be helpful.
 
 ## Comparing spreads
 
 The valence + conduction,
 =#
-model.U .= U;
-omega(model)
+model.gauges .= U;
+spread(model)
 # the valence,
-omega(model_v)
+spread(model_v)
 # the conduction,
-omega(model_c)
+spread(model_c)
 #=
 Look, we have well-localized WFs for all the three cases,
 the initial 8 s,p orbitals are separated into 4 bonding
@@ -146,28 +147,44 @@ and 4 anti-bonding orbitals! 🚀
 
 Finally, let's compare band interpolation,
 =#
-using PlotlyJS
+# Auto-generate kpath from Si crystal structure
+using Spglib
+import Brillouin
+kpath = KPath(model; n_points_first_segment = 100)
+kpoints = Wannier.kpoints(kpath)
+
 # the valence + conduction,
-interp_model = Wannier.InterpModel(model)
-kpi, E = interpolate(interp_model)
+tb = TightBindingModel(model)
+E = interpolate(tb, BandEnergy(), kpoints).band_energy
+
 # the valence,
-interp_model_v = Wannier.InterpModel(model_v)
-_, Ev = interpolate(interp_model_v)
+tb_v = TightBindingModel(model_v)
+Ev = interpolate(tb_v, BandEnergy(), kpoints).band_energy
+
 # the conduction,
-interp_model_c = Wannier.InterpModel(model_c)
-_, Ec = interpolate(interp_model_c)
-# and compare valence,
-P = plot_band_diff(kpi, E, Ev)
-Main.HTMLPlot(P, 500)  # hide
-# and conduction,
-P = plot_band_diff(kpi, E, Ec)
-Main.HTMLPlot(P, 500)  # hide
+tb_c = TightBindingModel(model_c)
+Ec = interpolate(tb_c, BandEnergy(), kpoints).band_energy
+
+# compare valence vs total,
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, E, Ev;
+    kwargs1 = (label = "val+cond",),
+    kwargs2 = (label = "valence", linestyle = :dash),
+)
+fig
+# compare conduction vs total,
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, E, Ec;
+    kwargs1 = (label = "val+cond",),
+    kwargs2 = (label = "conduction", linestyle = :dash),
+)
+fig
 #=
 !!! note
 
     Again, the interpolation quality is not good (especially for the conduction
-    which has much larger spread WFs), bacause of the very coarse
-    kgrid, increase the kgrid and compare the resulting band structures.
+    which has much larger spread WFs), because of the very coarse
+    kgrid. Increase the kgrid and compare the resulting band structures.
 
 Bravo, we have successfully Wannierized the valence and conduction manifolds,
 by splitting the gauge of a valence + conduction calculation!

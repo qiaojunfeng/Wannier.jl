@@ -1,18 +1,17 @@
 name = "Wannier"
 uuid = "2b19380a-1f7e-4d7d-b1b8-8aa60b3321c9"
-authors = ["Junfeng Qiao <qiaojunfeng@outlook.com>"]
 version = "0.4.0"
+authors = ["Junfeng Qiao <qiaojunfeng@outlook.com>"]
+
+[workspace]
+projects = ["test", "docs", "benchmark"]
 
 [deps]
 Artifacts = "56f22d72-fd6d-98f1-02f0-08ddc0907c33"
-Bravais = "ada6cbde-b013-4edf-aa94-f6abe8bd6e6b"
-Brillouin = "23470ee3-d0df-4052-8b1a-8cbd6363e7f0"
-Comonicon = "863f3e99-da2a-4334-8734-de3dacbe5542"
+CrystalBase = "0ae0509d-b425-412a-aec4-62d47edd1221"
 Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
-DelimitedFiles = "8bb1440f-4735-579b-a4ab-409b98df4dab"
 DocStringExtensions = "ffbed154-4ef7-542d-bbb7-c09d3a79fcae"
 FastLapackInterface = "29a986be-02c6-4525-aec4-84b980013641"
-FileTrees = "72696420-646e-6120-6e77-6f6420746567"
 LazyArtifacts = "4af54fe1-eca0-43a8-85a7-787d91b784e3"
 LazyGrids = "7031d0ef-c40d-4431-b2f8-61a8d2f650db"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
@@ -20,37 +19,61 @@ NLSolversBase = "d41bc354-129a-5804-8e4c-c37616107c6c"
 NearestNeighbors = "b8a86587-4115-5ab1-83bc-aa920d37bbce"
 OffsetArrays = "6fe1bfb0-de20-5000-8ca7-80f57d26f881"
 Optim = "429524aa-4258-5aef-a3af-852621145aeb"
-PeriodicTable = "7b2266bf-644c-5ea3-82d8-af4bbd25a884"
+OrderedCollections = "bac558e1-5e72-5ebc-8fee-abe8a469f55d"
+PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
 Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
 ProgressMeter = "92933f4c-e287-5a05-a399-4b506db050ca"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Reexport = "189a3867-3050-52da-a836-e630ba90ab69"
 Roots = "f2b01f46-fcfa-551c-844a-d8ac1e96c665"
+SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
 SpecialFunctions = "276daf66-3868-5448-9aa4-cd146d93841b"
-Spglib = "f761d5c5-86db-4880-b97f-9680a7cccfb5"
 StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 WannierIO = "cb1bc77f-5443-4951-af9f-05b616a3e422"
+
+[weakdeps]
+Crystalline = "ae5e2be0-a263-11e9-351e-f94dad1eb351"
+Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
+Manifolds = "1cead3c2-87b3-11e9-0ccd-23c62b72b94e"
+Manopt = "0fc0a36d-df90-57f3-8f93-d78a9fc72bb5"
+Spglib = "f761d5c5-86db-4880-b97f-9680a7cccfb5"
+
+[sources]
+WannierIO = {url = "https://github.com/qiaojunfeng/WannierIO.jl.git", rev = "main"}
+# CrystalBase = {path = "../CrystalBase.jl"}
+# WannierIO = {path = "../WannierIO.jl"}
+
+[extensions]
+WannierCrystallineExt = ["Crystalline", "Spglib"]
+WannierMakieExt = "Makie"
+WannierManoptExt = ["Manopt", "Manifolds"]
 
 [compat]
 Artifacts = "1"
-Bravais = "0.1"
-Brillouin = "0.5.8"
-Comonicon = "1"
-DelimitedFiles = "1"
+CrystalBase = "0.3"
+Crystalline = "0.6.28"
 DocStringExtensions = "0.9"
 FastLapackInterface = "2"
-FileTrees = "0.3"
 LazyArtifacts = "1"
 LazyGrids = "0.4, 0.5, 1"
+Makie = "0.24"
+Manifolds = "0.10, 1"
+Manopt = "0.5, 0.6"
 NLSolversBase = "7.8"
 NearestNeighbors = "0.4"
 OffsetArrays = "1.12"
 Optim = "1.7"
-PeriodicTable = "1.1"
+OrderedCollections = "1.8.0"
+PrecompileTools = "1.2"
 ProgressMeter = "1.7"
+Random = "1.11.0"
 Reexport = "1.2"
 Roots = "2"
+SparseArrays = "1.12.0"
 SpecialFunctions = "2"
-Spglib = "0.6, 0.7, 0.8, 0.9"
+Spglib = "1.2"
 StaticArrays = "1"
-WannierIO = "0.2.5"
-julia = "1.8.4"
+TOML = "1.0.3"
+WannierIO = "0.3"
+julia = "1.12"

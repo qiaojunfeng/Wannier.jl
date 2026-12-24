@@ -147,10 +147,10 @@ integrated over the super cell ``NV``)
 
       This means for other DFT codes to interface with `Wannier.jl`, the output `UNK`s
       need to be normalized to ``N`` in the unit cell, otherwise the real space computations,
-      e.g., [`center(rgrid::RGrid, W::AbstractArray)`](@ref center), are wrong!
+      e.g., [`center(rgrid::RealSpaceGrid, W::AbstractArray)`](@ref center), are wrong!
 
 - Then calculating the WF center in real space can be easily achieved
-  in [`center(rgrid::RGrid, W::AbstractArray)`](@ref center).
+  in [`center(rgrid::RealSpaceGrid, W::AbstractArray)`](@ref center).
 
   !!! note
 

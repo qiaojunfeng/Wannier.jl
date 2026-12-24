@@ -10,8 +10,7 @@ Thus, in most cases, this function should be used instead of `WannierIO.read_amn
 where the latter one just parse the `amn` file and return whatever is in it.
 """
 function read_amn_ortho(filename::AbstractString)
-    U = read_amn(filename)
-    U .= orthonorm_lowdin(U)
-    @info "Lowdin orthonormalization applied to U matrices"
+    U = WannierIO.read_amn(filename).A
+    U .= lowdin_orthonormalize(U)
     return U
 end

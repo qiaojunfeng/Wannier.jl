@@ -8,8 +8,8 @@ The reading and writing functions are implemented in the
 [`WannierIO.jl`](https://github.com/qiaojunfeng/WannierIO.jl)
 package. However, here are also some convenience functions which
 wrap the corresponding functions in `WannierIO.jl`, to utilize the
-`struct`s defined in `Wannier90.jl`, e.g. [`KspaceStencil`](@ref),
-[`RGrid`](@ref), etc.
+`struct`s defined in `Wannier90.jl`, e.g. [`KpointNeighbors`](@ref),
+[`RealSpaceGrid`](@ref), etc.
 
 !!! tip
 
@@ -55,26 +55,13 @@ Pages = ["io.md"]
 Modules = [Wannier]
 Pages   = [
     "io/w90/amn.jl",
-    "io/w90/band.jl",
     "io/w90/chk.jl",
+    "io/w90/mmn.jl",
     "io/w90/model.jl",
     "io/w90/nnkp.jl",
+    "io/w90/ibz.jl",
     "io/w90/tb.jl",
 ]
-```
-
-## File manipulation
-
-### Truncate Wannier90 matrices
-
-!!! tip
-
-    Here are some functions to remove some bands from `mmn`, `eig`, or `UNK` files,
-    so as to skip rerunning NSCF calculations and `pw2wannier90.x`.
-
-```@autodocs
-Modules = [Wannier]
-Pages   = ["io/truncate.jl"]
 ```
 
 ## 3D visualization files
@@ -83,7 +70,6 @@ Pages   = ["io/truncate.jl"]
 Modules = [Wannier]
 Pages   = [
     "io/volume/xsf.jl",
-    "io/volume/bxsf.jl",
     "io/volume/cube.jl",
 ]
 ```
@@ -93,6 +79,7 @@ Pages   = [
 ```@autodocs
 Modules = [Wannier]
 Pages   = [
-    "io/interface/mud.jl",
+    "realspace/mud.jl",
+    "tightbinding/operators/uhu.jl",
 ]
 ```

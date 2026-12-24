@@ -1,4 +1,3 @@
-
 using Printf: @sprintf
 using LazyGrids: ndgrid
 
@@ -42,19 +41,19 @@ Read `UNK` files, rotate gauge, and generate real space WFs.
     See also the section [Normalization convention of WFs](@ref) for further explanation.
 """
 function read_realspace_wf(
-    U::Vector{Matrix{Complex{T}}},
-    kpoints::Vector{Vec3{T}},
-    lattice,
-    n_supercells::AbstractVector{Int},
-    unkdir::AbstractString;
-    R::AbstractVector{Int}=[0, 0, 0],
-    wan_plot_list=1:size(U[1], 2),
-) where {T<:Real}
-    n_bands, n_wann = size(U[1])
+        U::AbstractArray{Complex{T}, 3},
+        kpoints::Vector{Vec3{T}},
+        lattice,
+        n_supercells::AbstractVector{Int},
+        unkdir::AbstractString;
+        R::AbstractVector{Int} = [0, 0, 0],
+        wan_plot_list = 1:size(U, 2),
+    ) where {T <: Real}
+    n_bands, n_wann = size(U, 1), size(U, 2)
 
     nwfun = length(wan_plot_list)
 
-    n_kpts = length(U)
+    n_kpts = size(U, 3)
     length(n_supercells) == 3 || error("n_supercells must be 3-vector")
 
     supercells = Vector{UnitRange}()
@@ -80,10 +79,10 @@ function read_realspace_wf(
     nb == n_bands || error("incompatible n_bands")
 
     # WF in realspace
-    W = zeros(eltype(U[1]), n_gx * n_sx, n_gy * n_sy, n_gz * n_sz, ns, nwfun)
+    W = zeros(eltype(U), n_gx * n_sx, n_gy * n_sy, n_gz * n_sz, ns, nwfun)
 
-    # generate X, Y, Z fractional coordinates relative to lattice (here unknown)
-    # actually X./n_gx, Y./n_gy, Z./n_gz are the fractional coordinates w.r.t lattice
+    # # generate X, Y, Z fractional coordinates relative to lattice (here unknown)
+    # # actually X./n_gx, Y./n_gy, Z./n_gz are the fractional coordinates w.r.t lattice
     X = (supercells[1][1] * n_gx):((supercells[1][end] + 1) * n_gx - 1)
     Y = (supercells[2][1] * n_gy):((supercells[2][end] + 1) * n_gy - 1)
     Z = (supercells[3][1] * n_gz):((supercells[3][end] + 1) * n_gz - 1)
@@ -92,9 +91,15 @@ function read_realspace_wf(
     # seems subtracting 1 leads to much worse performance
     #  11.015472 seconds (136.09 M allocations: 5.570 GiB, 10.77% gc time)
     #   3.513259 seconds (25.60 M allocations: 2.728 GiB, 24.68% gc time)
-    # X = X .- 1
-    # Y = Y .- 1
-    # Z = Z .- 1
+    # TODO I restored this for the moment, to reproduce W90 output, but check
+    # in the future, most likely we shouldn't shift the origin.
+    X = X .- 1
+    Y = Y .- 1
+    Z = Z .- 1
+    # X = (supercells[1][1] * n_gx - 1):((supercells[1][end] + 1) * n_gx - 2)
+    # Y = (supercells[2][1] * n_gy - 1):((supercells[2][end] + 1) * n_gy - 2)
+    # Z = (supercells[3][1] * n_gz - 1):((supercells[3][end] + 1) * n_gz - 2)
+
     """Modify W"""
     @inbounds function add_k!(ik, Ψₖ)
         k = kpoints[ik]
@@ -104,7 +109,7 @@ function read_realspace_wf(
         for is in 1:ns
             ΨUₖ = reshape(
                 reshape(view(Ψₖ, :, :, :, :, is), :, n_bands) *
-                view(U[ik], :, wan_plot_list),
+                    view(U, :, wan_plot_list, ik),
                 n_gx,
                 n_gy,
                 n_gz,
@@ -126,10 +131,10 @@ function read_realspace_wf(
                         for (ix, x) in enumerate(X)
                             jx = mod(x, n_gx) + 1
                             # r grid in fractional coordinates
-                            r = Vec3(x / n_gx, y / n_gy, z / n_gz)
+                            r = [x / n_gx, y / n_gy, z / n_gz]
                             # UNK file (and ΨUₖ) is the periodic part of Bloch wavefunction,
                             # need a factor exp(ikr)
-                            f = exp(2π * im * (k ⋅ (r - R)))
+                            f = exp(2π * im * (k' * (r - R)))
                             W[ix, iy, iz, is, iw] += f * ΨUₖ[jx, jy, jz, iw]
                         end
                     end
@@ -147,13 +152,15 @@ function read_realspace_wf(
         _, Ψₖ = read_unk(unk)
         add_k!(ik, Ψₖ)
     end
+    # Normalize by number of kpoints
+    W ./= n_kpts
 
-    # if ns == 1
-    #     for i in 1:nwfun
-    #         f = fix_global_phase(W[:, :, :, 1, i])
-    #         @views W[:, :, :, 1, i] .*= f
-    #     end
-    # end
+    if ns == 1
+        for i in 1:nwfun
+            f = fix_global_phase(W[:, :, :, 1, i])
+            @views W[:, :, :, 1, i] .*= f
+        end
+    end
 
     # for i in 1:nwfun
     #     for is in 1:ns
@@ -164,41 +171,43 @@ function read_realspace_wf(
 
     # to fractional coordinates
     Xg, Yg, Zg = ndgrid(X ./ n_gx, Y ./ n_gy, Z ./ n_gz)
-    rgrid = RGrid(lattice, Xg, Yg, Zg)
+    rgrid = RealSpaceGrid(lattice, Xg, Yg, Zg)
 
     X, Y, Z = cartesianize_xyz(rgrid)
 
     points = [Vec3(x, y, z) for (x, y, z) in zip(X, Y, Z)]
 
     if ns == 1
-        wfuncs_out = Vector{WannierFunction{1,eltype(W).parameters[1]}}(undef, nwfun)
+        wfuncs_out = Vector{WannierFunction{1, eltype(W).parameters[1]}}(undef, nwfun)
         Threads.@threads for i in 1:nwfun
-            wfuncs_out[i] = WannierFunction{1,eltype(W).parameters[1]}(
+            wfuncs_out[i] = WannierFunction{1, eltype(W).parameters[1]}(
                 points, map(x -> SVector(x), view(W, :, :, :, 1, i))
             )
         end
     else
-        wfuncs_out = Vector{WannierFunction{2,eltype(W).parameters[1]}}(undef, nwfun)
+        wfuncs_out = Vector{WannierFunction{2, eltype(W).parameters[1]}}(undef, nwfun)
         Threads.@threads for i in 1:size(wfuncs_all, 1)
-            wfuncs_out[i] = WannierFunction{2,eltype(W).parameters[1]}(
+            wfuncs_out[i] = WannierFunction{2, eltype(W).parameters[1]}(
                 points,
                 map(x -> SVector(x), zip(view(W, :, :, :, 1, i), view(W, :, :, :, 2, i))),
             )
         end
     end
-    return Xg, Yg, Zg, normalize!.(wfuncs_out)
+    # TODO I disabled normalize! here to reproduce W90 output
+    # return Xg, Yg, Zg, normalize!.(wfuncs_out)
+    return Xg, Yg, Zg, wfuncs_out
 end
 
 function read_realspace_wf(
-    U::Vector{Matrix{Complex{T}}},
-    kpoints::Vector{Vec3{T}},
-    lattice,
-    n_supercells::Int,
-    unkdir::AbstractString;
-    R::AbstractVector{Int}=[0, 0, 0],
-) where {T<:Real}
+        U::AbstractArray{Complex{T}, 3},
+        kpoints::Vector{Vec3{T}},
+        lattice,
+        n_supercells::Int,
+        unkdir::AbstractString;
+        R::AbstractVector{Int} = [0, 0, 0],
+    ) where {T <: Real}
     return read_realspace_wf(
-        U, kpoints, lattice, [n_supercells, n_supercells, n_supercells], unkdir; R=R
+        U, kpoints, lattice, [n_supercells, n_supercells, n_supercells], unkdir; R = R
     )
 end
 
@@ -207,23 +216,23 @@ end
 
 Read `UNK` files, rotate gauge, and generate real space WFs.
 
-This is a more user-friendly version, which returns a tuple of `(RGrid, W)`,
-where `RGrid` is the grid on which `W` is defined, and `W` is volumetric data for WFs.
+This is a more user-friendly version, which returns a tuple of `(RealSpaceGrid, W)`,
+where `RealSpaceGrid` is the grid on which `W` is defined, and `W` is volumetric data for WFs.
 
 # Arguments
 - `lattice`: each column is a lattice vector
 - `U`: `n_bands * n_wann * n_kpts`, gauge rotation matrix
 """
 function read_realspace_wf(
-    lattice::AbstractMatrix{T},
-    U::Vector{Matrix{Complex{T}}},
-    kpoints::Vector{Vec3{T}},
-    n_supercells::Union{AbstractArray{Int},Int}=2,
-    unkdir::AbstractString=".";
-    R::AbstractVector{Int}=[0, 0, 0],
-) where {T<:Real}
-    X, Y, Z, W = read_realspace_wf(U, kpoints, lattice, n_supercells, unkdir; R=R)
-    rgrid = RGrid(lattice, X, Y, Z)
+        lattice::AbstractMatrix{T},
+        U::AbstractArray{Complex{T}, 3},
+        kpoints::Vector{Vec3{T}},
+        n_supercells::Union{AbstractArray{Int}, Int} = 2,
+        unkdir::AbstractString = ".";
+        R::AbstractVector{Int} = [0, 0, 0],
+    ) where {T <: Real}
+    X, Y, Z, W = read_realspace_wf(U, kpoints, lattice, n_supercells, unkdir; R = R)
+    rgrid = RealSpaceGrid(lattice, X, Y, Z)
     return rgrid, W
 end
 
@@ -233,21 +242,21 @@ end
 Read `UNK` files, rotate gauge, and generate real space WFs.
 
 This is a most user-friendly version, use `lattice`, `U` and `kpoints` from `model`
-and returns a tuple of `(RGrid, W)`,
-where `RGrid` is the grid on which `W` is defined, and `W` is volumetric data for WFs.
+and returns a tuple of `(RealSpaceGrid, W)`,
+where `RealSpaceGrid` is the grid on which `W` is defined, and `W` is volumetric data for WFs.
 
 # Arguments
 - `model`: a `Model`
 - `U`: `n_bands * n_wann * n_kpts`, gauge rotation matrix
 """
 function read_realspace_wf(
-    model::Model{T},
-    U::Vector{Matrix{Complex{T}}},
-    n_supercells::Union{AbstractArray{Int},Int}=2,
-    unkdir::AbstractString=".";
-    R::AbstractVector{Int}=[0, 0, 0],
-) where {T<:Real}
-    return read_realspace_wf(model.lattice, U, model.kpoints, n_supercells, unkdir; R=R)
+        model::Model{T},
+        U::AbstractArray{Complex{T}, 3},
+        n_supercells::Union{AbstractArray{Int}, Int} = 2,
+        unkdir::AbstractString = ".";
+        R::AbstractVector{Int} = [0, 0, 0],
+    ) where {T <: Real}
+    return read_realspace_wf(real_lattice(model), U, kpoints(model), n_supercells, unkdir; R = R)
 end
 
 """
@@ -256,34 +265,32 @@ end
 Read `UNK` files, rotate gauge, and generate real space WFs.
 
 This is a most user-friendly version, use `lattice`, `U` and `kpoints` from `model`
-and returns a tuple of `(RGrid, W)`,
-where `RGrid` is the grid on which `W` is defined, and `W` is volumetric data for WFs.
+and returns a tuple of `(RealSpaceGrid, W)`,
+where `RealSpaceGrid` is the grid on which `W` is defined, and `W` is volumetric data for WFs.
 
 # Arguments
 - `model`: a `Model`
 """
 function read_realspace_wf(
-    model::Model{T},
-    n_supercells::Union{AbstractArray{Int},Int}=2,
-    unkdir::AbstractString=".";
-    R::AbstractVector{Int}=[0, 0, 0],
-) where {T<:Real}
-    return read_realspace_wf(model, model.gauges, n_supercells, unkdir; R=R)
+        model::Model{T},
+        n_supercells::Union{AbstractArray{Int}, Int} = 2,
+        unkdir::AbstractString = ".";
+        R::AbstractVector{Int} = [0, 0, 0],
+    ) where {T <: Real}
+    return read_realspace_wf(model, model.gauges, n_supercells, unkdir; R = R)
 end
 
 """
-    write_realspace_wf(seedname, U, kpoints, lattice, atom_positions, atom_labels;
+    write_realspace_wf(seedname, crystal, U, kpoints;
         n_supercells=2, unkdir=".", part=real, format=:xsf, wf_center=nothing)
 
 Write real space WFs to `xsf` or `cube` files.
 
 # Arguments
 - `seedname`: the name prefix for `cube` files, e.g., `seedname_00001.cube`
+- `crystal`: the [`Crystal`](@ref) structure (lattice and atoms)
 - `U`: gauge rotation matrix
 - `kpoints`: each column is a kpoint, fractional coordinates
-- `lattice`: each column is a lattice vector
-- `atom_positions`: each column is an atom position, fractional coordinates w.r.t. lattice
-- `atom_labels`: each element is an atom label
 
 # Keyword arguments
 - `n_supercells`: number of supercells in each direction,
@@ -303,20 +310,19 @@ Write real space WFs to `xsf` or `cube` files.
     See also the section [Normalization convention of WFs](@ref) for further explanation.
 """
 function write_realspace_wf(
-    seedname::AbstractString,
-    U::AbstractArray,
-    kpoints::Vector,
-    lattice::AbstractMatrix,
-    atom_positions::AbstractVector,
-    atom_labels::AbstractVector{String};
-    n_supercells::Union{AbstractArray{Int},Int}=2,
-    unkdir::AbstractString=".",
-    part::Function=real,
-    format::Symbol=:xsf,
-    wf_center::Union{Nothing,AbstractMatrix}=nothing,
-)
+        seedname::AbstractString,
+        crystal::Crystal,
+        U::AbstractArray,
+        kpoints::Vector;
+        n_supercells::Union{AbstractArray{Int}, Int} = 2,
+        unkdir::AbstractString = ".",
+        part::Function = real,
+        format::Symbol = :xsf,
+        wf_center::Union{Nothing, AbstractMatrix} = nothing,
+    )
     format ∈ [:xsf, :cube] || error("format must be :xsf or :cube")
 
+    lattice = crystal.lattice
     rgrid, W = read_realspace_wf(lattice, U, kpoints, n_supercells, unkdir)
     n_wann = length(W)
     ns = nspin(W[1])
@@ -325,6 +331,7 @@ function write_realspace_wf(
         wf_center = map(c -> inv(lattice) * c, center(rgrid, W))
     end
 
+    # TODO I disabled normalize! before, so I skip this factor here
     # In principle, since we normalize Bloch wavefunction inside one unit cell,
     # thus the WF is normalized inside the n_kpts times unit cell.
     # However, W90 does not check the normalization of UNK files, it just plainly
@@ -336,11 +343,9 @@ function write_realspace_wf(
     else
         n_supcells = prod(n_supercells)
     end
-    W .*= sqrt(length(W[1].values) / n_supcells)
+    # W .*= sqrt(length(W[1].values) / n_supcells)
 
     # seems W90 always write the real part, so I use real as default
-    atom_numbers = get_atom_number(atom_labels)
-
     if format == :xsf
         for i in 1:n_wann
             for is in 1:ns
@@ -349,14 +354,7 @@ function write_realspace_wf(
                 else
                     @sprintf("%s_%05d_%05d.%s", seedname, i, is, "xsf")
                 end
-                write_xsf(
-                    filename,
-                    lattice,
-                    atom_positions,
-                    atom_numbers,
-                    rgrid,
-                    map(x -> part(x[is]), W[i].values),
-                )
+                write_xsf(filename, crystal, rgrid, map(x -> part(x[is]), W[i].values))
             end
         end
     elseif format == :cube
@@ -368,13 +366,7 @@ function write_realspace_wf(
                     @sprintf("%s_%05d_%05d.%s", seedname, i, is, "cube")
                 end
                 write_cube(
-                    filename,
-                    lattice,
-                    atom_positions,
-                    atom_numbers,
-                    wf_center[i],
-                    rgrid,
-                    map(x -> part(x[is]), W[i].values),
+                    filename, crystal, wf_center[i], rgrid, map(x -> part(x[is]), W[i].values)
                 )
             end
         end
@@ -391,25 +383,23 @@ Write real space WFs to `xsf` or `cube` files.
 This is a user-friendly version that use `model` to fill the arguments of `write_realspace_wf`.
 """
 function write_realspace_wf(
-    seedname::String,
-    model::Model;
-    n_supercells::Union{AbstractArray{Int},Int}=2,
-    unkdir::AbstractString=".",
-    part::Function=real,
-    format::Symbol=:xsf,
-)
+        seedname::String,
+        model::Model;
+        n_supercells::Union{AbstractArray{Int}, Int} = 2,
+        unkdir::AbstractString = ".",
+        part::Function = real,
+        format::Symbol = :xsf,
+    )
     wf_center = nothing
     if format == :cube
         # compute in recip space, more accurate than realspace
-        wf_center = map(c -> inv(model.lattice) * c, center(model))
+        wf_center = center(model; fractional = true)
     end
     return write_realspace_wf(
         seedname,
+        model.crystal,
         model.gauges,
-        model.kpoints,
-        model.lattice,
-        model.atom_positions,
-        model.atom_labels;
+        kpoints(model);
         n_supercells,
         unkdir,
         part,
@@ -420,10 +410,19 @@ end
 
 """
 Real space WannierFunction defined on a uniformly (in crystal coordinates) spaced r-grid.
+`N` is the number of spinor components, 1 or 2.
+
+# Fields
+$(FIELDS)
 """
-struct WannierFunction{N,T<:AbstractFloat} <: AbstractArray{SVector{N,Complex{T}},3}
-    points::Array{Vec3{T},3}
-    values::Array{SVector{N,Complex{T}},3}
+struct WannierFunction{N, T <: AbstractFloat} <: AbstractArray{SVector{N, Complex{T}}, 3}
+    """Cartesian coordinates of the grid points, `nx × ny × nz` array of
+    `Vec3`"""
+    points::Array{Vec3{T}, 3}
+
+    """value at each grid point, `nx × ny × nz` array of length-`N` spinor
+    `SVector`s"""
+    values::Array{SVector{N, Complex{T}}, 3}
 end
 
 function WannierFunction(point_func::Function, points::Array)
@@ -481,7 +480,7 @@ LinearAlgebra.normalize!(wfc::WannierFunction) = wfc ./= sqrt(norm(wfc))
 
 same_grid(w1::WannierFunction, w2::WannierFunction) = w1.points === w2.points
 
-function wan_op(op::Function, w1::W, w2::W) where {W<:WannierFunction}
+function wan_op(op::Function, w1::W, w2::W) where {W <: WannierFunction}
     @assert same_grid(w1, w2) "Wannier functions are not defined on the same grid"
     return WannierFunction(w1.points, op(w1.values, w2.values))
 end
@@ -505,26 +504,8 @@ end
 LinearAlgebra.dot(w1::WannierFunction, n::Number) = w1 * n
 LinearAlgebra.dot(n::Number, w1::WannierFunction) = n * w1
 
-function generate_wannierfunctions(
-    model,
-    unkdir::AbstractString,
-    wannier_plot_supercell::NTuple{3,Int}=(3, 3, 3),
-    wan_plot_list=1:size(U[1], 2);
-    R::Vec3{Int}=Vec3(0, 0, 0),
-)
-    return read_realspace_wf(
-        model.gauges,
-        model.kpoints,
-        model.lattice,
-        wannier_plot_supercell,
-        unkdir;
-        R,
-        wan_plot_list,
-    )[2]
-end
-
 # TODO clean up
-function bloch_sum(wfunc, kpoint; i_pos_offset=(0, 0, 0), i_neg_offset=(0, 0, 0))
+function bloch_sum(wfunc, kpoint; i_pos_offset = (0, 0, 0), i_neg_offset = (0, 0, 0))
     cell_boundaries = div.(size(wfunc.points), 3) .+ 1
     x = wfunc.points[cell_boundaries[1] + 1, 1, 1] .- wfunc.points[1]
     y = wfunc.points[1, cell_boundaries[2] + 1, 1] .- wfunc.points[1]
@@ -572,14 +553,14 @@ end
 
 "Calculates the angular momentum between two wavefunctions and around the center."
 function calc_angmom(
-    wfc1::WannierFunction{N,T}, wfc2::WannierFunction{N,T}, center::Vec3{T}, cutoff=Inf
-) where {N,T<:AbstractFloat}
+        wfc1::WannierFunction{N, T}, wfc2::WannierFunction{N, T}, center::Vec3{T}, cutoff = Inf
+    ) where {N, T <: AbstractFloat}
     points = wfc1.points
     origin = points[1, 1, 1]
     da = points[2, 1, 1] - origin
     db = points[1, 2, 1] - origin
     dc = points[1, 1, 2] - origin
-    V = SMatrix{3,3}(inv([convert(Array, da) convert(Array, db) convert(Array, dc)])')
+    V = SMatrix{3, 3}(inv([convert(Array, da) convert(Array, db) convert(Array, dc)])')
     L = zero(Vec3{Complex{T}})
     c2 = cutoff^2
     @inbounds for i2 in 2:size(wfc1, 3)
@@ -603,12 +584,12 @@ function calc_angmom(
 end
 
 function calc_spin(
-    wfc1::WannierFunction{2,T}, wfc2::WannierFunction{2,T}
-) where {T<:AbstractFloat}
+        wfc1::WannierFunction{2, T}, wfc2::WannierFunction{2, T}
+    ) where {T <: AbstractFloat}
     S = Vec3(
-        SMatrix{2,2}(0, 1, 1, 0) / 2,
-        SMatrix{2,2}(0, -1im, 1im, 0) / 2,
-        SMatrix{2,2}(1, 0, 0, -1) / 2,
+        SMatrix{2, 2}(0, 1, 1, 0) / 2,
+        SMatrix{2, 2}(0, -1im, 1im, 0) / 2,
+        SMatrix{2, 2}(1, 0, 0, -1) / 2,
     )
 
     outS = zero(Vec3{Complex{T}})
@@ -620,8 +601,8 @@ end
 
 "Calculates the dipole term between two wavefunctions. Make sure the wavefunctions are normalized!"
 function calc_dipole(
-    wfc1::WannierFunction{N,T}, wfc2::WannierFunction{N,T}
-) where {N,T<:AbstractFloat}
+        wfc1::WannierFunction{N, T}, wfc2::WannierFunction{N, T}
+    ) where {N, T <: AbstractFloat}
     out = zero(Vec3{Complex{T}})
     for (w1, w2, p) in zip(wfc1, wfc2, wfc1.points)
         out += w1' * w2 * p

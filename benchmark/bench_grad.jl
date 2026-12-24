@@ -1,17 +1,19 @@
 module BenchGrad
 
-using BenchmarkTools
-using Wannier
-using Wannier.Datasets
+    using BenchmarkTools
+    using Wannier
+    using Wannier.Datasets
 
-SUITE = BenchmarkGroup()
+    SUITE = BenchmarkGroup()
 
-model = load_dataset("Si2")
-bvectors = model.bvectors
-M = model.M
-U = model.U
+    model = read_w90(dataset"Si2/Si2")
+    kstencil = model.kstencil
+    overlaps = model.overlaps
+    gauges = model.gauges
 
-SUITE["omega_grad"] = @benchmarkable omega_grad($bvectors, $M, $U)
+    ws = Wannier.Workspace(model)
+    Wannier.compute_MU_UtMU!(ws, kstencil, overlaps, gauges)
+    SUITE["_omega_grad!"] = @benchmarkable Wannier._omega_grad!($(ws.GU), $kstencil, $overlaps, $ws)
 
 end  # module
 

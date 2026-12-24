@@ -10,6 +10,11 @@ CurrentModule = Wannier
 In this tutorial, we will Wannierize a single isolated band of CuBr2,
 by constructing the parallel transport gauge (PTG).
 
+!!! warning "Model reconstruction uses low-level fields"
+    The `Wannier.Model(...)` reconstruction below deliberately exposes the
+    overlap-stencil fields because replacing that stencil is the subject of this
+    tutorial. Ordinary interpolation does not require those details.
+
 However, the CuBr2 system has a special set of b-vectors: some nearest neighbors
 are not included. This breaks the requirement of the PTG, since it needs the
 overlap matrices of nearest neighbors along 6 directions. Therefore, we need to
@@ -37,7 +42,7 @@ generate a custom set of b-vectors, write them to a `nnkp` file, rerun
 # Load the package
 using Wannier
 using Wannier.Datasets
-using WannierPlots
+using QuantumEspressoIO
 
 #=
 ## Model construction
@@ -51,48 +56,49 @@ We will use the [`read_w90`](@ref) function to read the
     structure, you can use the following functions to auto generate a kpath
     ```julia
     win = read_win("CuBr2.win")
-    kp = get_kpath(win.unit_cell, win.atoms_frac, win.atom_labels)
-    kpi = Wannier.generate_w90_kpoint_path(kp, 100)
-    Wannier.write_w90_kpt_label("CuBr2", kpi)
+    kp = KPath(Crystal(win); n_points_first_segment = 100)
+    WannierIO.write_w90_band_kpt_labelinfo("CuBr2", kp)
     ```
     The outputs are two files: `CuBr2_band.kpt` and `CuBr2_band.labelinfo.dat`,
     which are exactly in the same format as the `Wannier90` output bands, you
     can inspect these two files and use them to populate the `kpoint_path` block
     in the `win` file, or the `K_POINTS` block in the `pw.x` bands calculation.
 =#
-model = load_dataset("CuBr2")
+model = read_w90(dataset"CuBr2/CuBr2")
 
 #=
 !!! note
 
     This is a simple system, you can even get good WFs with a simple
-    `max_localize(model)`. However, we will use this tutorial to demonstrate
+    `localize(model)`. However, we will use this tutorial to demonstrate
     the method to overcome the b-vector problem in PTG.
 =#
 
 # The initial spread is
-omega(model)
+spread(model)
 
 #=
 ## Custom b-vectors
 
-As shown here, the b-vectors are a bit strange that some nearest neighbors are not included,
+The b-vectors of the `mmn` file are a bit strange: some nearest neighbors are
+not included. The `KSpaceStencil` of the model lists them,
 =#
-using PlotlyJS
-WannierPlots.plot(model.bvectors)
-
-# thus we need to use a different set of b-vectors, which simply includes all the
-# 6 nearest neighbors.
-bvectors_nn = Wannier.generate_bvectors_nearest(model.kpoints, model.recip_lattice)
-WannierPlots.plot(bvectors_nn)
-
-# now write to a new `nnkp` file
-n_wann = model.n_wann
-exclude_bands = collect(1:16)
-Wannier.write_nnkp("CuBr2_nn.nnkp", bvectors_nn, n_wann, exclude_bands)
+model.kneighbors.kstencil
+# and indeed the 6 cubic nearest neighbors are not all there,
+Wannier.has_cubic_neighbors(model.kneighbors)
 
 #=
-now we can run `pw2wannier90.x` to generate a new `mmn` file.
+Thus we need a different set of b-vectors, which simply includes the 6 cubic
+nearest neighbors. [`generate_nnkp`](@ref) builds the `nnkp` of the `win`
+file with them instead of the default stencil; the `exclude_bands` of the
+`win` file is copied to the `nnkp` file, so that `pw2wannier90.x` computes
+the same bands,
+=#
+win = read_win(dataset"CuBr2/CuBr2.win")
+write_nnkp("CuBr2_nn.nnkp", generate_nnkp(win, Wannier.CubicNearestKSpaceStencil()))
+
+#=
+Now we can run `pw2wannier90.x` to generate a new `mmn` file.
 A template input file for `pw2wannier90.x` is provided here
 
 ```fortran
@@ -110,21 +116,18 @@ A template input file for `pw2wannier90.x` is provided here
 #=
 ## Parallel transport
 
-Now, we load the new `mmn` file, and construct a new [`Model`](@ref)
+The 6 neighbors are not complete b-vectors, so we cannot compute a spread with
+them. Passing zero weights as the 2nd argument constructs the
+[`KpointNeighbors`](@ref) of a stencil with zero weights,
 =#
-M_nn, _, _ = read_mmn("CuBr2_nn.mmn");
-model_nn = Wannier.Model(
-    model.lattice,
-    model.atom_positions,
-    model.atom_labels,
-    model.kgrid,
-    model.kpoints,
-    bvectors_nn,
-    model.frozen_bands,
-    M_nn,
-    model.U,
-    model.E,
-)
+kneighbors_nn = KpointNeighbors(read_nnkp("CuBr2_nn.nnkp"), zeros(6))
+# and the dataset already contains the `mmn` file computed by `pw2wannier90.x`
+overlaps_nn = read_mmn(dataset"CuBr2/CuBr2_nn.mmn").M;
+#=
+We then build a new [`Model`](@ref) that shares everything with the original
+model, only the `KpointNeighbors` and the overlap matrices are changed,
+=#
+model_nn = Wannier.Model(model; kneighbors = kneighbors_nn, overlaps = overlaps_nn)
 
 # finally, we run parallel transport
 U, _ = parallel_transport(model_nn)
@@ -133,15 +136,15 @@ U, _ = parallel_transport(model_nn)
 Since the b-vectors are not complete, computing spread on top of `model_nn`
 is meaningless, we assign back the gauge matrices to `model`
 =#
-model.U .= U;
+model.gauges .= U;
 
 # and the new spread is
-omega(model)
+spread(model)
 
 # then further maximal localize it
-U = max_localize(model)
-model.U .= U;
-omega(model)
+U = localize(model)
+model.gauges .= U;
+spread(model)
 
 #=
 ## Band interpolation
@@ -150,28 +153,34 @@ Finally, let's have a look at the band interpolation.
 
 First load the QE band structure
 =#
-kpoints_qe, E_qe = WannierIO.read_qe_band(dataset"CuBr2/reference/qe_bands.dat");
+kpoints_qe, E_qe = QuantumEspressoIO.read_band_dat(dataset"CuBr2/outputs/qe_bands.dat");
 # the Fermi energy from scf calculation
 ef = 4.6459
 
 # Force using `kpoint_path` in `win` file
 win = read_win(dataset"CuBr2/CuBr2.win")
-kpath = Wannier.get_kpath(win.unit_cell, win.kpoint_path)
+# the QE bands use 50 points per segment, so we use 50 here as well
+kpath = KPath(
+    reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"];
+    n_points_first_segment = 50,
+)
 
-interp_model = Wannier.InterpModel(model; kpath=kpath)
+tb = TightBindingModel(model)
 
 # interpolate band structure
-# the QE bands use 50 points per segment, so we use 50 here as well
-kpi = Wannier.generate_w90_kpoint_path(kpath, 50)
-E = Wannier.interpolate(interp_model, kpi)
+E = interpolate(tb, BandEnergy(), Wannier.kpoints(kpath)).band_energy
 
-# plot band difference
-fig = plot_band_diff(kpi, E_qe, E; fermi_energy=ef)
-fig.plot.layout.width = 500
-fig.plot.layout.height = 500
-fig.plot.layout.autosize = false
+# plot band difference, which needs a Makie backend
+using CairoMakie
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, E_qe, E;
+    kwargs1 = (label = "QE",),
+    kwargs2 = (label = "Wannier.jl", linestyle = :dash),
+    fermi_energy = ef,
+)
+# zoom in to the isolated band around the Fermi energy
+ylims!(ax, ef - 2, ef + 2)
 fig
-Main.HTMLPlot(fig, 500)  # hide
 
 #=
 That's all!

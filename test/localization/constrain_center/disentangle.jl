@@ -1,117 +1,121 @@
-using NLSolversBase
+@testmodule DisCenterEnv begin
+    # This code runs once and the module is cached
+    using Wannier
+    using Wannier: Vec3
+    using Wannier.Datasets
+    export model, prob, obj
 
-# A reusable fixture for a model
-# no disentanglement
-model = read_w90(joinpath(FIXTURE_PATH, "silicon/silicon"))
-r₀ = [
-    [Vec3(1.34940, 1.34940, 1.34940) for i in 1:(model.n_wann / 2)]
-    [Vec3(0.0, 0.0, 0.0) for i in 1:(model.n_wann / 2)]
-]
-λ = 10.0
-p = CenterSpreadPenalty(r₀, λ)
-fg! = Wannier.get_fg!_disentangle(p, model)
-
-@testitem "constraint center disentangle spread gradient" begin
-    U0 = deepcopy(model.U)
-
-    # analytical gradient
-    X, Y = Wannier.U_to_X_Y(U0, model.frozen_bands)
-    XY = Wannier.X_Y_to_XY(X, Y)
-    G = similar(XY)
-    fg!(nothing, G, XY)
-
-    # finite diff gradient
-    d = OnceDifferentiable(x -> fg!(1.0, nothing, x), XY, zero(eltype(real(XY))))
-    G_ref = NLSolversBase.gradient!(d, XY)
-
-    # The gradient for frozen bands need to be set as 0 explicitly
-    Wannier.zero_froz_grad!(G_ref, model.frozen_bands)
-    @test isapprox(G, G_ref; atol=1e-6)
-
-    # Test 2nd iteration
-    U1 = Wannier.disentangle(p, model; max_iter=1)
-    X, Y = Wannier.U_to_X_Y(U1, model.frozen_bands)
-    XY = Wannier.X_Y_to_XY(X, Y)
-
-    fg!(nothing, G, XY)
-    d = OnceDifferentiable(x -> fg!(1.0, nothing, x), XY, zero(eltype(real(XY))))
-    G_ref = NLSolversBase.gradient!(d, XY)
-    Wannier.zero_froz_grad!(G_ref, model.frozen_bands)
-    @test isapprox(G, G_ref; atol=1e-6)
+    model = read_w90(dataset"Si2_coarse/Si2")
+    # Note I shift a little bit to avoid the center constraint being zero
+    δ = 0.1
+    # In Cartesian coordinates
+    a1, a2 = atom_positions_cart(model.crystal)
+    r0 = [
+        [Vec3(a1 .+ δ) for i in 1:(n_wannier(model) / 2)]
+        [Vec3(a2) for i in 1:(n_wannier(model) / 2)]
+    ]
+    λ = 10.0
+    obj = Wannier.ConstrainedCenters(Wannier.MarzariVanderbilt(), r0, λ)
+    prob = Wannier.Problem(model, obj, Wannier.XYLayout())
 end
 
-@testitem "constraint center disentangle" begin
-    Umin = Wannier.disentangle(p, model; max_iter=4)
-    Ω = Wannier.omega(p, model.bvectors, model.M, Umin)
+@testitem "constraint center disentangle spread gradient" setup = [DisCenterEnv] begin
+    using NLSolversBase
 
-    display(Ω)
-    @test Ω.Ω ≈ Ω.ΩI + Ω.Ω̃
-    @test Ω.Ω̃ ≈ Ω.ΩOD + Ω.ΩD
-    @test isapprox(Ω.Ω, 18.13023065207267; atol=1e-7)
-    @test isapprox(Ω.ΩI, 11.672695160371777; atol=1e-7)
-    @test isapprox(Ω.ΩOD, 6.341223286965608; atol=1e-7)
-    @test isapprox(Ω.ΩD, 0.11631220473528359; atol=1e-7)
-    @test isapprox(Ω.Ω̃, 6.457535491700892; atol=1e-7)
+    # analytical gradient
+    XY = Wannier.initial_variables(model, Wannier.XYLayout())
+    G = similar(XY)
+    objective_and_gradient!(G, prob, XY)
+
+    # finite diff gradient
+    d = OnceDifferentiable(x -> objective_and_gradient!(nothing, prob, x), XY, zero(eltype(real(XY))))
+    G_ref = NLSolversBase.gradient!(d, XY)
+
+    @test isapprox(G, G_ref; atol = 1.0e-6)
+
+    # Test 2nd iteration
+    U1 = Wannier.localize(model, obj; max_iter = 1, show_every = 0)
+    model1 = deepcopy(model)
+    model1.gauges .= U1
+    XY = Wannier.initial_variables(model1, Wannier.XYLayout())
+
+    objective_and_gradient!(G, prob, XY)
+    d = OnceDifferentiable(x -> objective_and_gradient!(nothing, prob, x), XY, zero(eltype(real(XY))))
+    G_ref = NLSolversBase.gradient!(d, XY)
+    @test isapprox(G, G_ref; atol = 1.0e-6)
+end
+
+@testitem "constraint center disentangle" setup = [DisCenterEnv] begin
+    using Wannier: Vec3
+
+    Umin = Wannier.localize(model, obj; max_iter = 4, show_every = 0)
+    Ω = Wannier.evaluate(model, obj, Umin)
+
+    @test Ω.spread.Ω ≈ Ω.spread.ΩI + Ω.spread.Ωtilde
+    @test Ω.spread.Ωtilde ≈ Ω.spread.ΩOD + Ω.spread.ΩD
+    @test isapprox(Ω.spread.Ω, 12.547748075975804; atol = 1.0e-7)
+    @test isapprox(Ω.spread.ΩI, 7.26151163267514; atol = 1.0e-7)
+    @test isapprox(Ω.spread.ΩOD, 5.053835771792866; atol = 1.0e-7)
+    @test isapprox(Ω.spread.ΩD, 0.2324006715077962; atol = 1.0e-7)
 
     @test isapprox(
-        Ω.ω,
+        Ω.spread.ω,
         [
-            1.6720494155597025,
-            2.460415452388486,
-            2.4669444682373154,
-            2.4657363554531777,
-            1.6720635891342623,
-            2.4637620130565874,
-            2.4718181805922725,
-            2.457441177650863,
+            1.2250392970929476,
+            1.692208243017581,
+            1.6922082883000362,
+            1.6922082466702766,
+            1.2287573318601899,
+            1.6724421742524544,
+            1.6724422425099998,
+            1.6724422522723206,
         ];
-        atol=1e-7,
+        atol = 1.0e-7,
     )
     @test isapprox(
-        Ω.r,
+        Ω.spread.r,
         [
-            Vec3(1.3493218953976438, 1.3493613581763424, 1.3493454033039636),
-            Vec3(1.3487523304656146, 1.3491260454857306, 1.3493415966363236),
-            Vec3(1.349320637608541, 1.3491584356558521, 1.348968696047302),
-            Vec3(1.348788920937121, 1.349359045780774, 1.3489543861927666),
-            Vec3(8.250336965638709e-5, 3.423661589664105e-5, 5.730256938007102e-5),
-            Vec3(0.0006279664190044885, 0.00023781998769869842, 5.6624178504504735e-5),
-            Vec3(8.189201302412916e-5, 0.0002630773899438576, 0.0004277217819759191),
-            Vec3(0.0006247774390737991, 3.728918078729418e-5, 0.0004318068660840961),
+            [0.07726278880875197, 0.07726279743376369, 0.07726277449770608],
+            [0.07554436001670126, 0.07554436540363324, 0.08754854184598646],
+            [0.08754854392819636, 0.07554435975053093, 0.07554437488566383],
+            [0.07554437022981468, 0.08754854963404013, 0.07554437643984441],
+            [1.3796988502546963, 1.3796988790522562, 1.3796988735755522],
+            [1.374075575531994, 1.3740755579424486, 1.37120627300088],
+            [1.37120626146246, 1.3740755587136024, 1.3740755590792224],
+            [1.3740755679738366, 1.3712062621460146, 1.3740755498012156],
         ];
-        atol=1e-7,
+        atol = 1.0e-7,
     )
 
-    @test Ω.Ωt ≈ Ω.Ω + Ω.Ωc
-    @test isapprox(Ω.Ωc, 2.6352789712419767e-5; atol=1e-7)
-    @test isapprox(Ω.Ωt, 18.130257004862383; atol=1e-7)
+    @test Ω.Ωtotal ≈ Ω.spread.Ω + Ω.Ωc
+    @test isapprox(Ω.Ωc, 0.09240287146622556; atol = 1.0e-7)
+    @test isapprox(Ω.Ωtotal, 12.640150947442029; atol = 1.0e-7)
     @test isapprox(
         Ω.ωc,
         [
-            1.0574318662876213e-7,
-            4.979378545481902e-6,
-            2.5067482115453843e-6,
-            5.736665343582181e-6,
-            1.126253633027044e-7,
-            4.541064675376399e-6,
-            2.5886193767347236e-6,
-            5.781945009767707e-6,
+            0.01550942576835644,
+            0.013511952006648821,
+            0.013511946980524579,
+            0.013511939673883746,
+            0.014607737408166122,
+            0.0072499620092900076,
+            0.007249953719815391,
+            0.007249953899540431,
         ];
-        atol=1e-7,
+        atol = 1.0e-7,
     )
     @test isapprox(
-        Ω.ωt,
+        Ω.spread.ω .+ Ω.ωc,
         [
-            1.6720495213028892,
-            2.4604204317670315,
-            2.466946974985527,
-            2.4657420921185214,
-            1.6720637017596256,
-            2.4637665541212628,
-            2.471820769211649,
-            2.457446959595873,
+            1.240548722861304,
+            1.70572019502423,
+            1.7057202352805607,
+            1.7057201863441602,
+            1.243365069268356,
+            1.6796921362617445,
+            1.6796921962298152,
+            1.679692206171861,
         ];
-        atol=1e-7,
+        atol = 1.0e-7,
     )
-    @test Ω.ωt ≈ Ω.ω + Ω.ωc
 end

@@ -24,14 +24,15 @@ WFs to be centered at the bond centers, i.e., bonding and anti-bonding orbitals.
 ## Outline
 
 1. construct a [`Model`](@ref), by reading the `win`, `amn`, `mmn`, and `eig` files
-2. disentangle, without WF center penalty
-3. disentangle, with WF center penalty
+2. localize without WF center penalty — `localize(model)`
+3. localize with WF center penalty — `localize(model, ConstrainedCenters(MarzariVanderbilt(), r0, λ))`
 =#
 
 # ## Preparation
 # Load the package
 using Wannier
 using Wannier.Datasets
+using Wannier: Vec3
 
 #=
 ## Model construction
@@ -39,54 +40,60 @@ using Wannier.Datasets
 We will use the [`read_w90`](@ref) function to read the
 `win`, `amn`, `mmn`, and `eig` files, and construct a [`Model`](@ref) that abstracts the calculation
 =#
-model = load_dataset("Si2")
+model = read_w90(dataset"Si2/Si2")
 
 #=
-## Disentanglement
+## Localization without center penalty
 
-First let's disentangle the valence + conduction manifold, without WF center penalty
+First let's localize the valence + conduction manifold, without any WF
+center penalty.
 =#
-U = disentangle(model);
-# Now we arrive at `s, p` WFs centered at atom centers,
-omega(model, U)
+U = localize(model);
+# Now we arrive at `s, p` WFs centered at atom centers.
 
 #=
-## Disentanglement with constraint
+## Localization with center penalty
 
-As has been done in the [1. Maximal localization of isolated manifold](@ref) tutorial,
-we can use the [`find_nearests`](@ref) function to find the bond centers, which are
+The bond centers are the midpoints between the 1st Si atom and its four
+nearest neighbors, i.e. periodic images of the 2nd atom. [`find_neighbors`](@ref)
+returns the atom itself first, so we ask for 5 neighbors and drop the 1st,
 =#
-r₀ = [
-    0.67882 -0.67882 -0.67882 0.67882 0.67882 -0.67882 -0.67882 0.67882
-    -0.67882 -0.67882 0.67882 0.67882 -0.67882 -0.67882 0.67882 0.67882
-    -0.67882 0.67882 -0.67882 0.67882 -0.67882 0.67882 -0.67882 0.67882
-]
-#=
-note each column is a target center.
+(; lattice, atom_positions) = model.crystal
+distances, indices, translations = find_neighbors(lattice, atom_positions, 5, atom_positions[1])
+# the four neighbors all sit at the Si--Si bond length (Å),
+distances[2:5]
+# and the bond centers are the midpoints, in Cartesian coordinates (Å),
+bond_centers = map(zip(indices[2:5], translations[2:5])) do (i, t)
+    Vec3(lattice * (atom_positions[1] + atom_positions[i] + t) / 2)
+end
 
+#=
+We target each bond center with two WFs, the bonding and the anti-bonding
+combination,
+=#
+r0 = [bond_centers; bond_centers]
+
+#=
 We use `1.0` as the Lagrange multiplier,
 =#
 λ = 1.0
 
 #=
-First, we calculate the initial spread with WF center penalty,
-now we need to use [`omega_center`](@ref) instead of [`omega`](@ref),
+The fused penalty-aware spread + gradient is exposed through the
+[`ConstrainedCenters`](@ref) objective. Running [`localize`](@ref) on it
+dispatches to the same LBFGS driver used for the plain variance case, only
+with the WF-center penalty folded into every `fg!` sweep.
 =#
-Wannier.omega_center(model, r₀, λ)
-#=
-where the last three columns, `ω`, `ωc`, `ωt` are the
-MV spread, the penalty, and the total spread for each WF.
-As expected, there are large penalties on WFs due to there centers.
+U1 = localize(model, ConstrainedCenters(MarzariVanderbilt(), r0, λ); show_every = 50);
 
-Then disentangle with [`disentangle_center`](@ref) function,
+#=
+Inspect the final base spread and centers
 =#
-U1 = disentangle_center(model, r₀, λ);
-# the final spreads are
-Wannier.omega_center(model, U1, r₀, λ)
-#=
-Look, the the WF centers are positioned where we want, and now
-these are 4 degenerate bonding WFs, and 4 degenerate anti-bonding WFs!
+spread(model, U1)
 
-Note now the total spread is smaller than the `s, p` disentanglement case,
-since they are the bonding/anti-bonding combinations. 🎉
+#=
+The WFs are now positioned where we want, giving 4 degenerate bonding WFs
+and 4 degenerate anti-bonding WFs. The base spread is typically smaller than
+the plain `s, p` disentanglement case because these are
+bonding/anti-bonding combinations. 🎉
 =#

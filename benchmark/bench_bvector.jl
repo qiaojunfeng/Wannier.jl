@@ -1,16 +1,18 @@
 module BenchBvector
 
-using BenchmarkTools
-using Wannier
-using Wannier.Datasets
+    using BenchmarkTools
+    using Wannier
+    using Wannier.Datasets
 
-SUITE = BenchmarkGroup()
+    SUITE = BenchmarkGroup()
 
-win = read_win(dataset"Si2/Si2.win")
-kpoints = win.kpoints
-recip_lattice = reciprocal_lattice(win.unit_cell_cart)
+    win = read_win(dataset"Si2/Si2.win")
+    kpoints = win["kpoints"]
+    mp_grid = win["mp_grid"]
+    recip_lattice = reciprocal_lattice(win["unit_cell_cart"])
 
-SUITE["generate_bvectors"] = @benchmarkable generate_bvectors($kpoints, $recip_lattice)
+    SUITE["kspace_stencil"] =
+        @benchmarkable kspace_stencil($recip_lattice, $mp_grid, $kpoints)
 
 end  # module
 

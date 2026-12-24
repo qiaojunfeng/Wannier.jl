@@ -26,9 +26,10 @@ as the starting guess (computed by QE).
 
 1. plot QE band structure as a reference
 2. run two independent Wannierizations of spin-up and spin-down channels
-3. construct a [`MagModel`](@ref) that merges the two spin channels
-4. disentangle, with overlap constraint
-5. disentangle, with both WF center and overlap constraints
+3. construct a [`SpinModel`](@ref) that merges the two spin channels
+4. localize with overlap constraint — `localize(sm; λ_spin)`
+5. localize with both WF center and overlap constraints —
+    `localize(sm, CoupledSpins(ConstrainedCenters(MarzariVanderbilt(), r0, λc), λ_spin))`
 
 !!! tip
 
@@ -41,7 +42,9 @@ as the starting guess (computed by QE).
 # Load the packages
 using WannierIO
 using Wannier
-using WannierPlots
+using Wannier.Datasets
+using QuantumEspressoIO
+using CairoMakie
 
 #=
 ## Plot QE band structure
@@ -50,28 +53,36 @@ It's always good to check band-structure-interpolation qualities
 of WFs against DFT bands.
 To do this, let's first load QE band structure
 =#
-qe = WannierIO.read_qe_xml("qe_bands.xml")
+qe = QuantumEspressoIO.read_pw_xml(dataset"CrI3/outputs/qe_bands.xml")
 
 #=
 Note that I used Wannier90 generated kpath for QE bands calculation, to be
 comparable with Wannier-interpolated bands.
-To generate a kpath equivalent to Wannier90, here we use the [`get_kpath`](@ref)
-function, with `unit_cell` and `kpoint_path` parsed from `win` file
-by [`read_win`](@ref) function.
+To generate a kpath equivalent to Wannier90, we build a [`KPath`](@ref) from
+the `unit_cell_cart` and `kpoint_path` entries parsed from the `win` file
+by the [`read_win`](@ref) function.
 =#
-win = read_win("up/cri3_up.win")
-kpath = Wannier.get_kpath(win.unit_cell, win.kpoint_path)
+win = read_win(dataset"CrI3/CrI3_up.win")
+kpath = KPath(
+    reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"];
+    n_points_first_segment = 100,
+)
 
 #=
-then we construct an [`KPathInterpolant`](@ref) object which stores the exact
-kpoint coordinates to be interpolated, using 100 points in the 1st kpath segment
-(equivalent to Wannier90 input `bands_num_points`).
+The [`KPath`](@ref) already carries the interpolated kpoint coordinates, using
+100 points in the 1st segment (equivalent to Wannier90 input
+`bands_num_points`). The interpolation functions want them as a plain vector,
 =#
-kpi = Wannier.generate_w90_kpoint_path(kpath, 100)
+kpoints = Wannier.kpoints(kpath)
 
 # Now we can plot the QE bands for two spin channels
-P = plot_band_diff(kpi, qe.E_up, qe.E_dn; fermi_energy=qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe.eigenvalues_up, qe.eigenvalues_dn;
+    kwargs1 = (label = "QE spin-up",),
+    kwargs2 = (label = "QE spin-down", linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+fig
 
 #=
 ## Model construction
@@ -84,8 +95,8 @@ according to the `dis_froz_max` inside the two `win` files, respectively;
 in our case, they are both `dis_froz_max = -2 eV` since there are gaps
 in both spin channels.
 =#
-model_up = read_w90("up/cri3_up")
-model_dn = read_w90("dn/cri3_dn")
+model_up = read_w90(dataset"CrI3/CrI3_up")
+model_dn = read_w90(dataset"CrI3/CrI3_dn")
 
 #=
 ## Projection-only WFs
@@ -94,10 +105,10 @@ The projection-only WFs, i.e., without any disentanglement or maximal
 localization, are usually centered on each atom. This can be checked
 by computing WF centers and spreads
 =#
-omega(model_up)
+spread(model_up)
 
 # and for spin-down channel
-omega(model_dn)
+spread(model_dn)
 
 #=
 However, their band interpolations are often not good, so they shouldn't
@@ -107,25 +118,34 @@ In our case, the projection-only WFs are `Cr:4s,3d` and `I:5s,5p` orbitals
 centered on atoms. We will use Wannier interpolation for band structures,
 and compare them with QE bands.
 
-We first construct two [`InterpModel`](@ref)s for spin-up and spin-down channels,
-using the `kpoint_path` from `win` file (otherwise, by default the `InterpModel`
-will use `Brillouin.jl` to auto generate a kpath, which might be different
-from user's input)
+We first construct two [`TightBindingModel`](@ref)s for the spin-up and
+spin-down channels. The path is supplied separately when the band energy is
+requested.
 =#
-interpModel_up = Wannier.InterpModel(model_up; kpath=kpath)
-interpModel_dn = Wannier.InterpModel(model_dn; kpath=kpath)
+tb_up_projection = TightBindingModel(model_up)
+tb_dn_projection = TightBindingModel(model_dn)
 
 # then interpolate eigenvalues
-E_up_projonly = Wannier.interpolate(interpModel_up, kpi)
-E_dn_projonly = Wannier.interpolate(interpModel_dn, kpi)
+E_up_projonly = interpolate(tb_up_projection, BandEnergy(), kpoints).band_energy
+E_dn_projonly = interpolate(tb_dn_projection, BandEnergy(), kpoints).band_energy
 
 # and plot the spin-up bands compared with QE
-P = plot_band_diff(kpi, qe.E_up, E_up_projonly; fermi_energy=qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe.eigenvalues_up, E_up_projonly;
+    kwargs1 = (label = "QE",),
+    kwargs2 = (label = "projection-only", linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+fig
 
 # and the spin-down bands
-P = plot_band_diff(kpi, qe.E_dn, E_dn_projonly; fermi_energy=qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe.eigenvalues_dn, E_dn_projonly;
+    kwargs1 = (label = "QE",),
+    kwargs2 = (label = "projection-only", linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+fig
 
 #=
 As can be seen from the above two figures, the projection-only WFs do not
@@ -136,8 +156,13 @@ calculations.
 As a side node, we can also plot the Wannier-interpolated spin-up and down bands
 in one figure,
 =#
-P = plot_band_diff(kpi, E_up_projonly, E_dn_projonly; fermi_energy=qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, E_up_projonly, E_dn_projonly;
+    kwargs1 = (label = "spin-up",),
+    kwargs2 = (label = "spin-down", linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+fig
 
 #=
 Save the MLWF gauge into `chk` files, to allow other codes, e.g., Wannier90,
@@ -155,8 +180,8 @@ with `win` file.
     to be able to restart from the written binary `chk` file for other codes.
 =#
 exclude_bands = collect(1:8)
-Wannier.write_chk("up/wjl_up_projonly.chk", model_up; exclude_bands)
-Wannier.write_chk("dn/wjl_dn_projonly.chk", model_dn; exclude_bands)
+Wannier.write_chk("wjl_up_projonly.chk", model_up; exclude_bands)
+Wannier.write_chk("wjl_dn_projonly.chk", model_dn; exclude_bands)
 
 #=
 ## Independent Wannierizations of two spin channels
@@ -168,42 +193,42 @@ band structures.
 Note we just run 100 iterations here, this only converge to the order of
 5e-2, but is already good enough for band interpolation.
 =#
-U_up_mlwf = disentangle(model_up);
+U_up_mlwf = localize(model_up; show_every = 100);
 
-# and WF centers and spreads
-omega(model_up, U_up_mlwf)
-
-# For band interpolations, we explicitly construct [`InterpModel`](@ref)s by
-# reusing previous ``\bm{R}`` vectors, and compute Hamiltonian ``H(\bm{R})``.
-# This skips ``\bm{R}`` vector generation, a bit faster
-interpModel_up_mlwf = Wannier.InterpModel(
-    interpModel_up.kRvectors,
-    interpModel_up.kpath,
-    fourier(interpModel_up.kRvectors, Wannier.rotate_gauge(model_up.E, U_up_mlwf)),
-)
-E_up_mlwf = Wannier.interpolate(interpModel_up_mlwf, kpi)
+# For band interpolation, place the optimized gauge on a copy of the sampled
+# model and construct its Wannier operators.
+model_up_mlwf = deepcopy(model_up)
+model_up_mlwf.gauges .= U_up_mlwf
+tb_up_mlwf = TightBindingModel(model_up_mlwf)
+E_up_mlwf = interpolate(tb_up_mlwf, BandEnergy(), kpoints).band_energy
 
 # Now the MLWF bands are very accurate, much better than projection-only
-P = plot_band_diff(kpi, qe.E_up, E_up_mlwf; fermi_energy=qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe.eigenvalues_up, E_up_mlwf;
+    kwargs1 = (label = "QE",),
+    kwargs2 = (label = "MLWF", linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+fig
 
 # similarly, for spin-down channel
-U_dn_mlwf = disentangle(model_dn);
-# and WF centers and spreads
-omega(model_dn, U_dn_mlwf)
+U_dn_mlwf = localize(model_dn; show_every = 100);
 # and the interpolated bands
-interpModel_dn_mlwf = Wannier.InterpModel(
-    interpModel_dn.kRvectors,
-    interpModel_dn.kpath,
-    fourier(interpModel_dn.kRvectors, Wannier.rotate_gauge(model_dn.E, U_dn_mlwf)),
+model_dn_mlwf = deepcopy(model_dn)
+model_dn_mlwf.gauges .= U_dn_mlwf
+tb_dn_mlwf = TightBindingModel(model_dn_mlwf)
+E_dn_mlwf = interpolate(tb_dn_mlwf, BandEnergy(), kpoints).band_energy
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe.eigenvalues_dn, E_dn_mlwf;
+    kwargs1 = (label = "QE",),
+    kwargs2 = (label = "MLWF", linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
 )
-E_dn_mlwf = Wannier.interpolate(interpModel_dn_mlwf, kpi)
-P = plot_band_diff(kpi, qe.E_dn, E_dn_mlwf; fermi_energy=qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+fig
 
 # Save the gauge into `chk` files
-Wannier.write_chk("up/wjl_up_mlwf.chk", model_up, U_up_mlwf; exclude_bands)
-Wannier.write_chk("dn/wjl_dn_mlwf.chk", model_dn, U_dn_mlwf; exclude_bands)
+Wannier.write_chk("wjl_up_mlwf.chk", model_up, U_up_mlwf; exclude_bands)
+Wannier.write_chk("wjl_dn_mlwf.chk", model_dn, U_dn_mlwf; exclude_bands)
 
 #=
 Although the two sets of MLWFs accurately reproduce the band structures,
@@ -221,35 +246,35 @@ to disentangle simeultaneously the two sets of WFs, so that they can accurately
 interpolate band structures, and more importantly, have the same centers and
 spreads.
 
-We first construct a [`MagModel`](@ref) for the two spin channels,
+We first construct a [`SpinModel`](@ref) for the two spin channels,
 using the previous two `Model`s and an additional overlap matrix.
 
 The spin-up and down overlap matrices is written in the same format as `amn`
 =#
-Mud = read_amn("updn/cri3_updn.mud");
+Mud = read_amn(dataset"CrI3/CrI3_updn.mud").A;
 
-# then assemble into a [`MagModel`](@ref)
-model = Wannier.MagModel(model_up, model_dn, Mud)
+# then assemble into a [`SpinModel`](@ref)
+sm = SpinModel(model_up, model_dn, Mud)
 
 #=
-Now let's disentangle with spin overlap constraint.
-Here `λs` is the Lagrange multiplier for the constraint.
+Now let's localize with spin overlap constraint.
+Here `λ_spin` is the Lagrange multiplier for the constraint.
 =#
-λs = 10.0
-U_up, U_dn = disentangle(model, λs);
+λ_spin = 10.0
+U_up, U_dn = localize(sm; λ_spin);
 #=
 The resulting spin-up and spin-down WFs have very similar centers and spreads,
 however, their centers drift from the original positions which were centered
 on atoms.
 =#
-omega(model, U_up, U_dn, λs)
+evaluate(sm, CoupledSpins(MarzariVanderbilt(), λ_spin), (U_up, U_dn))
 
 # as a comparison, the spreads of independent Wannierizations are
-omega(model, U_up_mlwf, U_dn_mlwf, λs)
+evaluate(sm, CoupledSpins(MarzariVanderbilt(), λ_spin), (U_up_mlwf, U_dn_mlwf))
 
 # Save the gauge into `chk` files
-Wannier.write_chk("up/wjl_up_cowf.chk", model_up, U_up; exclude_bands)
-Wannier.write_chk("dn/wjl_dn_cowf.chk", model_dn, U_dn; exclude_bands)
+Wannier.write_chk("wjl_up_cowf.chk", model_up, U_up; exclude_bands)
+Wannier.write_chk("wjl_dn_cowf.chk", model_dn, U_dn; exclude_bands)
 
 #=
 As can be seen from the above spin-up-down overlaps `<↑|↓>`,
@@ -272,46 +297,35 @@ calculations, i.e., constructing a Heisenberg model with
 3. both spin channels accurately describe the electronic structure of
     the system.
 
-Since we want atom-centered WFs, our target centers are just atom positions.
-We store our target WF centers in a column-wise matrix,
+Since we want atom-centered WFs, our target centers are just atom positions,
+packed as a `Vector{Vec3{T}}` of length `n_wannier(sm.up)` in Cartesian
+coordinates (Å). The WF-to-atom assignment reflects the CrI₃ orbital layout:
+the first 6 WFs map to the `4s,3d` orbitals of the 1st `Cr`, the next 6 to the
+2nd `Cr`, and every subsequent block of 4 to a single `I` atom's `5s,5p`.
 =#
-r₀ = zeros(3, model.up.n_wann)
-# the first 6 WFs are the `4s,3d` orbitals of the 1st `Cr` atom
-r₀[:, 1:6] .= model_up.atom_positions[:, 1]
-# the next 6 WFs are the `4s,3d` orbitals of the 2nd `Cr` atom
-r₀[:, 7:12] .= model_up.atom_positions[:, 2]
-# the next 4 WFs are the `5s,5p` orbitals of `I` atom
-r₀[:, 13:16] .= model_up.atom_positions[:, 3]
-# and similarly for the remaining 5 `I` atoms
-r₀[:, 17:20] .= model_up.atom_positions[:, 4]
-r₀[:, 21:24] .= model_up.atom_positions[:, 5]
-r₀[:, 25:28] .= model_up.atom_positions[:, 6]
-r₀[:, 29:32] .= model_up.atom_positions[:, 7]
-r₀[:, 33:36] .= model_up.atom_positions[:, 8]
-
-# convert to Cartesian coordinates
-r₀ = model.up.lattice * r₀
+atom_idx = vcat(
+    fill(1, 6), fill(2, 6),                       # two Cr atoms, 6 WFs each
+    fill(3, 4), fill(4, 4), fill(5, 4),           # three I atoms, 4 WFs each
+    fill(6, 4), fill(7, 4), fill(8, 4),           # three more I atoms
+)
+r0 = [atom_positions_cart(sm.up.crystal)[i] for i in atom_idx]
 
 #=
 Now we need to choose the Lagrange multiplier factors for the two constraints.
-Here the `λc` is the Lagrange multiplier for the WF center constraint,
-and `λs` is for the spin overlap constraint.
-
-We use `10.0` for both `λc` and `λs` here, but you can try different values.
-
-On output, the second last column, ωc, is the penalty of the WF center
-constraint, i.e., the larger the ωc, the farther the WF center is from the
-target position r₀.
+`λc` is the Lagrange multiplier for the WF center constraint, `λ_spin` is for the
+spin overlap constraint. We use `10.0` for both; try other values.
 =#
 λc = 10.0
-λs = 10.0
-U_up, U_dn = disentangle_center(model, r₀, λc, λs);
+λ_spin = 10.0
+objective = CoupledSpins(ConstrainedCenters(MarzariVanderbilt(), r0, λc), λ_spin)
+U_up, U_dn = localize(sm, objective);
 
-# the final centers and spreads are
-omega(model, U_up, U_dn, r₀, λc, λs)
+# Inspect the breakdown of the objective at the co-optimized gauge: each
+# channel's spread with its center penalty, and the ↑↓ coupling
+evaluate(sm, objective, (U_up, U_dn))
 
-# as a comparison, the spreads of independent Wannierizations are
-omega(model, U_up_mlwf, U_dn_mlwf, r₀, λc, λs)
+# as a comparison, the same objective at the independent Wannierizations
+evaluate(sm, objective, (U_up_mlwf, U_dn_mlwf))
 
 #=
 Notice the 2nd last column of ωc, which is the penalty for WF centers:
@@ -326,30 +340,36 @@ map one-by-one to each spin-down WF (all `<↑|↓>` > 0.98).
 
 Finally, we check the interpolated bands.
 =#
-interpModel_up = Wannier.InterpModel(
-    interpModel_up.kRvectors,
-    interpModel_up.kpath,
-    fourier(interpModel_up.kRvectors, Wannier.rotate_gauge(model_up.E, U_up)),
-)
-interpModel_dn = Wannier.InterpModel(
-    interpModel_dn.kRvectors,
-    interpModel_dn.kpath,
-    fourier(interpModel_dn.kRvectors, Wannier.rotate_gauge(model_dn.E, U_dn)),
-)
-E_up = Wannier.interpolate(interpModel_up, kpi);
-E_dn = Wannier.interpolate(interpModel_dn, kpi);
+model_up_cooptimized = deepcopy(model_up)
+model_up_cooptimized.gauges .= U_up
+model_dn_cooptimized = deepcopy(model_dn)
+model_dn_cooptimized.gauges .= U_dn
+tb_up = TightBindingModel(model_up_cooptimized)
+tb_dn = TightBindingModel(model_dn_cooptimized)
+E_up = interpolate(tb_up, BandEnergy(), kpoints).band_energy;
+E_dn = interpolate(tb_dn, BandEnergy(), kpoints).band_energy;
 
 # and compare the up bands against QE
-P = plot_band_diff(kpi, qe.E_up, E_up; fermi_energy=qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe.eigenvalues_up, E_up;
+    kwargs1 = (label = "QE",),
+    kwargs2 = (label = "co-optimized", linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+fig
 
 # and the down bands
-P = plot_band_diff(kpi, qe.E_dn, E_dn; fermi_energy=qe.fermi_energy)
-Main.HTMLPlot(P, 500)  # hide
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, qe.eigenvalues_dn, E_dn;
+    kwargs1 = (label = "QE",),
+    kwargs2 = (label = "co-optimized", linestyle = :dash),
+    fermi_energy = qe.fermi_energy,
+)
+fig
 
 # Save the gauge into `chk` files
-Wannier.write_chk("up/wjl_up_cowf_c.chk", model_up, U_up; exclude_bands)
-Wannier.write_chk("dn/wjl_dn_cowf_c.chk", model_dn, U_dn; exclude_bands)
+Wannier.write_chk("wjl_up_cowf_c.chk", model_up, U_up; exclude_bands)
+Wannier.write_chk("wjl_dn_cowf_c.chk", model_dn, U_dn; exclude_bands)
 
 #=
 From the above two figures, we know that our WFs accurately reproduce the

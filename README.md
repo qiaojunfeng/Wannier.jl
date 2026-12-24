@@ -2,11 +2,11 @@
 
 [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://qiaojunfeng.github.io/Wannier.jl/stable)
 [![Dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://qiaojunfeng.github.io/Wannier.jl/dev)
+[![DOI](https://zenodo.org/badge/510433962.svg)](https://doi.org/10.5281/zenodo.18229743)
 [![CI](https://github.com/qiaojunfeng/Wannier.jl/workflows/CI/badge.svg)](https://github.com/qiaojunfeng/Wannier.jl/actions?query=workflow%3ACI)
-[![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 [![codecov](https://codecov.io/gh/qiaojunfeng/Wannier.jl/branch/main/graph/badge.svg?token=J2c9HRdk59)](https://codecov.io/gh/qiaojunfeng/Wannier.jl)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://github.com/pre-commit/pre-commit)
-[![Code Style: Blue](https://img.shields.io/badge/code%20style-blue-4495d1.svg)](https://github.com/invenia/BlueStyle)
+[![code style: runic](https://img.shields.io/badge/code_style-%E1%9A%B1%E1%9A%A2%E1%9A%BE%E1%9B%81%E1%9A%B2-black)](https://github.com/fredrikekre/Runic.jl)
 
 **A playground for experimentation with Wannier functions (WFs).**
 
@@ -42,30 +42,31 @@ or
 julia> using Pkg; Pkg.add("Wannier")
 ```
 
-### CLI
+### Command line
 
-Additionally, there is a command line interface
+The most common file-to-file operations are also a `wannier` command, installed
+as a [Pkg app](https://pkgdocs.julialang.org/v1/apps/) (Julia 1.13 or later):
 
-```bash
-julia --project deps/build.jl install  # install CLI
+```jl
+using Pkg
+Pkg.Apps.add(url = "https://github.com/qiaojunfeng/Wannier.jl.git", subdir = "cli", rev = "link-split")
 ```
 
-The executable will be installed in ```~/.julia/bin/wannier```.
-After appending `~/.julia/bin` to your `$PATH`, you can use the CLI as follows:
+After appending `~/.julia/bin` to your `$PATH`:
 
 ```bash
-$ wjl
+$ wannier --help
+usage: wannier <command> [<arguments>] [--<option>=<value> ...]
+       wannier <command> --help
 
-  wjl v0.3.4
-
-
-Usage
-
-  wjl <command>
-...
+commands:
+  nnkp             Write the nnkp file for pw2wannier90.x, as wannier90.x -pp.
+  ...
 ```
 
-Note since julia needs precompilation of the code, there will be some delay when running the CLI.
+Without installing, `julia --project -m Wannier.Tools <command> ...` runs the
+same entry point. Each command is a function of `Wannier.Tools`, which can be
+called from Julia as well.
 
 ## Usage
 
@@ -101,7 +102,6 @@ This allows us to add large tutorial files (e.g. `amn`, `mmn`) without bloating 
 Furthermore, it also contains the docs for another two packages:
 
 - [WannierIO.jl](https://github.com/qiaojunfeng/WannierIO.jl) for reading and writing files
-- [WannierPlots.jl](https://github.com/qiaojunfeng/WannierPlots.jl) for plotting band structure, etc.
 
 ## Contributing
 

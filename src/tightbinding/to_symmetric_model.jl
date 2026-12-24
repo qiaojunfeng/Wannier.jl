@@ -1,0 +1,153 @@
+# -----------------------------------------------------------------------------
+# Symmetry-reduced input for tight-binding models: builds, in memory, the
+# irreducible-zone data that pw2wannier90 writes for a DFT calculation (the
+# `BlochSymmetry` of the bands, in the conventions of `WannierIO.read_isym`,
+# and the IBZ overlaps, projections and eigenvalues), and from them a
+# `SymmetricModel`.
+#
+# Action of a (magnetic) space-group operation ĝ on the localized basis, as
+# stored in its `WannierSymmetry` (`D` = `orbital_reps[ig].D`, `R` =
+# `_row_translations`):
+#   ĝ w_α = Σ_β D_{βα}(g) w_β(r − R_β(g)),   ĝ τ_α = W τ_α + v = τ_β + R_β(g),
+# with `D(g)` unitary. Antiunitary operations act on
+# coefficient vectors as `D(g) K` (K = complex conjugation). In the Wannier90
+# Bloch-sum convention (no orbital-position phases) this gives
+#   ĝ |χ_αk⟩ = Σ_β D_{βα}(g) e^{-i (gk)·R_β(g)} |χ_{β,gk}⟩,
+# so the coefficients of ĝψ_k, expressed at the mesh point kf ≡ gk (mod G),
+# are S(g,k) K_g[C(k)] with S_{βα} = D_{βα} e^{-2πi kf·R_β} (integer R_β makes
+# the choice of representative irrelevant).
+#
+# `.isym` conventions: `littlegroup_d` store d(ĥ,k) = ⟨ψ_mk|ĥ ψ_nk⟩ of the
+# stored operation; `orbital_reps[ig].D` stores the matrix part D(g_ig) of the
+# action on the target Wannier functions (acting as D·c, or D·conj(c) for an
+# antiunitary operation), with the same SU(2) sign choice as d: the `u` field of the
+# operation, which is also what `WannierIO.Isym(raw)` gives for `.isym`
+# files. Consumers that need the inverse operation use `_inverse_matrix`.
+# -----------------------------------------------------------------------------
+
+using WannierIO: SymOp, OrbitalRep, LittleGroupRep
+
+"""Coefficient matrix `S(g, k → kf)` of operation `ig` on Bloch sums, see the header."""
+function _tb_symmetry_operator(basis::WannierSymmetry, ig::Integer, kf::AbstractVector)
+    phases = [exp(-2π * im * dot(kf, R)) for R in _row_translations(basis, ig)]
+    return Diagonal(phases) * basis.orbital_reps[ig].D
+end
+
+# Bloch states of `bands` for `ibz`, the reduction of the mesh under the
+# magnetic group of `basis`: eigenvalues `E_ibz` and eigenvectors `C_ibz` at
+# the IBZ kpoints (eigensolver gauge), and on the full mesh the reconstructed
+# states `Csym[ikf] = ĝ₀(kf) ψ_ki`, which `reconstruct_overlaps` assumes for
+# the states at k + b.
+function _tb_reconstructed_states(
+        tb::TightBindingModel, basis::WannierSymmetry, ibz::IrreducibleKpoints, bands::AbstractUnitRange,
+    )
+    symops = symmetry_operations(basis)
+    ibz.symops == symops ||
+        throw(ArgumentError("the kpoints must be reduced under the operations of the basis symmetry"))
+    (; kpoints_fbz, fbz2ibz, ibz2fbz) = ibz
+    C_ibz, E_ibz = _tb_bloch_states(tb, bands, kpoints(ibz))
+    Csym = map(enumerate(kpoints_fbz)) do (ikf, kf)
+        iki, ig = fbz2ibz[ikf]
+        _tb_symmetry_operator(basis, ig, kf) * _kconj(C_ibz[iki], symops[ig].time_reversal)
+    end
+    return (; kpts = kpoints_fbz, kpts_ibz = kpoints(ibz), ibz2fbz, fbz2ibz, C_ibz, E_ibz, Csym)
+end
+
+# The `BlochSymmetry` of the bands: the little-group representations
+# d(ĥ,k) = ⟨ψ_mk|ĥψ_nk⟩ at the IBZ kpoints, in the eigensolver gauge of
+# `states.C_ibz`.
+function _tb_bloch_symmetry(basis::WannierSymmetry, states::NamedTuple)
+    (; kpts_ibz, C_ibz) = states
+    reps = LittleGroupRep[]
+    for (iki, k) in enumerate(kpts_ibz), (ig, op) in enumerate(symmetry_operations(basis))
+        isequivalent(rotate_kpoint(k, op), k) || continue
+        Ck = C_ibz[iki]
+        d = Ck' * _tb_symmetry_operator(basis, ig, k) * _kconj(Ck, op.time_reversal)
+        isapprox(d' * d, I; atol = 1.0e-8) ||
+            error("little-group matrix not unitary at IBZ kpoint $iki, $(op.comment): the bands are not closed under the group")
+        push!(reps, LittleGroupRep(iki, ig, Matrix{ComplexF64}(d)))
+    end
+    return BlochSymmetry(symmetry_operations(basis), reps, kpts_ibz; spinors = isspinor(basis))
+end
+
+# IBZ overlaps in the global b ordering, using the reconstructed states at k + b.
+function _tb_ibz_overlaps(
+        tb::TightBindingModel, kneighbors::KpointNeighbors, states::NamedTuple, position::Symbol,
+    )
+    (; kpts_ibz, ibz2fbz, C_ibz, Csym) = states
+    bvecs = bvectors(kneighbors; fractional = true)
+    n_bands = size(first(C_ibz), 2)
+    M_ibz = zeros(ComplexF64, n_bands, n_bands, length(bvecs), length(kpts_ibz))
+    for (iki, k) in enumerate(kpts_ibz), (ib, b) in enumerate(bvecs)
+        ikpb = kneighbors.kpb_k[ib, ibz2fbz[iki]]
+        M_ibz[:, :, ib, iki] .= C_ibz[iki]' * _tb_shift_matrix(tb, position, k, b) * Csym[ikpb]
+    end
+    return M_ibz
+end
+
+# IBZ projections onto the trial functions `projections` (orbital indices or
+# a function of k, as in `Model(tb, ...)`), before any symmetrization.
+function _tb_ibz_projections(tb::TightBindingModel, projections, states::NamedTuple)
+    (; kpts_ibz, C_ibz) = states
+    return stack(
+        C_ibz[iki]' * _tb_trial_matrix(projections, n_wannier(tb), k)
+            for (iki, k) in enumerate(kpts_ibz)
+    )
+end
+
+"""
+    SymmetricModel(tb::TightBindingModel, basis::WannierSymmetry, kgrid;
+                   projections, target = basis, bands, position = :centers)
+
+Symmetry-constrained Wannierization input for the tight-binding model `tb` on
+the Γ-centered `kgrid = [n1, n2, n3]` mesh, generated in memory as
+[`read_w90_ibz`](@ref) reads it from the files of a DFT calculation.
+
+- `basis`: the [`WannierSymmetry`](@ref) of the basis orbitals of `tb` under
+  the magnetic group (its operations a `WannierIO.SymOp` list with consistent
+  `ig_inv`, its centers those of `tb`). It fixes how each operation acts on
+  the Bloch eigenvectors, and so the irreducible kpoints, the
+  reconstructed gauge of the IBZ overlaps and the little-group
+  representations.
+- `target`: the [`WannierSymmetry`](@ref) of the Wannier functions under the
+  same operations: `WannierSymmetry(basis, orbitals)` for a subset of the
+  basis orbitals, or its own for Wannier functions that are not basis
+  orbitals.
+- `projections`: the trial functions, as in [`Model(tb, ...)`](@ref Model):
+  orbital indices or a function of `k` returning the trial coefficients.
+  They are projected onto the covariant subspace and Löwdin-orthonormalized
+  into the initial gauge.
+- `bands`, `position`: the bands and the position operator of the overlaps,
+  as in [`Model(tb, ...)`](@ref Model).
+"""
+function SymmetricModel(
+        tb::TightBindingModel,
+        basis::WannierSymmetry,
+        kgrid::AbstractVector{<:Integer};
+        projections::Union{AbstractVector{<:Integer}, Function},
+        target::WannierSymmetry = basis,
+        bands::AbstractUnitRange = 1:n_wannier(tb),
+        position::Symbol = :centers,
+    )
+    n_wannier(basis) == n_wannier(tb) ||
+        throw(DimensionMismatch("the basis symmetry must act on the $(n_wannier(tb)) orbitals of the model"))
+    all(isapprox.(basis.centers, tb.centers; atol = 1.0e-6)) ||
+        throw(ArgumentError("the basis symmetry must have the centers of the model"))
+    symops = symmetry_operations(basis)
+    n_symmetry_operations(target) == n_symmetry_operations(basis) &&
+        all(a.W == b.W && a.time_reversal == b.time_reversal for (a, b) in zip(symmetry_operations(target), symops)) ||
+        throw(ArgumentError("the target must have the operations of the basis symmetry"))
+    isspinor(target) == isspinor(basis) ||
+        throw(ArgumentError("the target and the basis must both be spinors or both not"))
+
+    ibz = IrreducibleKpoints(kgrid, symops)
+    kpts = ibz.kpoints_fbz
+    kneighbors = KpointNeighbors(kspace_stencil(reciprocal_lattice(tb.crystal.lattice), kgrid, kpts), kpts)
+    states = _tb_reconstructed_states(tb, basis, ibz, bands)
+    eig_ibz = states.E_ibz
+    sc = SymmetryConstraint(kneighbors, _tb_bloch_symmetry(basis, states), target; eig_ibz)
+    M_ibz = _tb_ibz_overlaps(tb, kneighbors, states, position)
+    A_ibz = lowdin_orthonormalize(project_covariant(_tb_ibz_projections(tb, projections, states), sc))
+    frozen = falses(size(eig_ibz))
+    return SymmetricModel(tb.crystal, sc, M_ibz, A_ibz, eig_ibz, frozen, trues(size(frozen)))
+end

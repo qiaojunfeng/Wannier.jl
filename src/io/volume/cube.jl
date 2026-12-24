@@ -1,23 +1,17 @@
 # Cube format
 # Specification from http://paulbourke.net/dataformats/cube/
 
-export read_cube, write_cube
+# Methods of the `WannierIO` functions dispatch on `RealSpaceGrid`; reading returns a
+# `WannierIO.Cube`, whose grid is `RealSpaceGrid(cube)`.
+import WannierIO: write_cube
 
-# TODO update
 """
-    read_cube(filename::AbstractString)
+    RealSpaceGrid(cube::WannierIO.Cube)
 
-Read `cube` file.
-
-!!! note
-
-    By default, `cube` use Bohr unit, here all returns are in Cartesian coordinates, Å unit.
+The grid of a `cube` file read by [`WannierIO.read_cube`](@ref), on which
+`cube.W` is defined, in Cartesian coordinates, Å unit.
 """
-function read_cube(filename::AbstractString)
-    cube = WannierIO.read_cube(filename)
-    rgrid = RGrid(cube.voxel_vectors, cube.origin, cube.X, cube.Y, cube.Z)
-    return (; cube.atom_positions, cube.atom_numbers, rgrid, cube.W)
-end
+RealSpaceGrid(cube::WannierIO.Cube) = RealSpaceGrid(cube.voxel_vectors, cube.origin, cube.X, cube.Y, cube.Z)
 
 """
     write_cube(filename, lattice, atom_positions, atom_numbers, wf_center, rgrid, W; radius=4.0)
@@ -29,7 +23,7 @@ Write `cube` file for WF.
 - `atom_positions`: `3 * n_atoms`, fractional coordinates
 - `atom_numbers`: `n_atoms`, atomic numbers
 - `wf_centers`: `3`, fractional coordinates w.r.t. lattice
-- `rgrid`: `RGrid`
+- `rgrid`: `RealSpaceGrid`
 - `W`: `nx * ny * nz`, volumetric data
 
 # Keyword arguments
@@ -40,20 +34,20 @@ See also [`write_cube(filename, filename, atom_positions, atom_numbers, origin, 
 (@ref write_cube(filename, filename, atom_positions, atom_numbers, origin, span_vectors, W))
 """
 function write_cube(
-    filename::AbstractString,
-    lattice::AbstractMatrix{T},
-    atom_positions::AbstractMatrix{T},
-    atom_numbers::AbstractVector{Int},
-    wf_centers::AbstractVector{T},
-    rgrid::RGrid,
-    W::AbstractArray{T,3};
-    radius::T=4.0,
-) where {T<:Real}
+        filename::AbstractString,
+        lattice::AbstractMatrix{T},
+        atom_positions::AbstractMatrix{T},
+        atom_numbers::AbstractVector{Int},
+        wf_centers::AbstractVector{T},
+        rgrid::RealSpaceGrid,
+        W::AbstractArray{T, 3};
+        radius::T = 4.0,
+    ) where {T <: Real}
     O = origin(rgrid)
     spanvec = span_vectors(rgrid)
     # move atom closer to WF center
     n_atoms = size(atom_positions, 2)
-    atom_c = sum(atom_positions; dims=2) / n_atoms
+    atom_c = sum(atom_positions; dims = 2) / n_atoms
     # translations for atoms, and to cartesian
     t = round.(wf_centers .- atom_c)
     positions = lattice * (atom_positions .+ t)
@@ -80,4 +74,25 @@ function write_cube(
     # all_pos = hcat(all_pos, wfc)
 
     return WannierIO.write_cube(filename, all_pos, all_atoms, O, spanvec, W)
+end
+
+"""
+    write_cube(filename, crystal, wf_center, rgrid, W; radius=4.0)
+
+Write `cube` file for a WF centered at fractional `wf_center`, with the atoms
+of the [`Crystal`](@ref) `crystal`.
+"""
+function write_cube(
+        filename::AbstractString,
+        crystal::Crystal{T},
+        wf_center::AbstractVector,
+        rgrid::RealSpaceGrid,
+        W::AbstractArray{<:Real, 3};
+        kwargs...,
+    ) where {T <: Real}
+    atom_positions = Matrix{T}(reduce(hcat, crystal.atom_positions; init = zeros(T, 3, 0)))
+    return write_cube(
+        filename, Matrix{T}(crystal.lattice), atom_positions, crystal.atom_numbers,
+        Vector{T}(wf_center), rgrid, Array{T, 3}(W); kwargs...
+    )
 end

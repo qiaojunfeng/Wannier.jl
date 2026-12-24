@@ -1,36 +1,36 @@
-export read_nnkp_compute_bweights, write_nnkp
+# `write_nnkp(filename, ::KpointNeighbors)` is a method of the `WannierIO` function.
+import WannierIO: write_nnkp
+
+export generate_nnkp, snap_nnkp
 
 """
-    $(SIGNATURES)
+    KpointNeighbors(nnkp::WannierIO.Nnkp)
+    KpointNeighbors(nnkp::WannierIO.Nnkp, bweights)
 
-Read the `nnkp` file.
+The kpoints and neighbors of a wannier90 `nnkp` file parsed by
+[`read_nnkp`](@ref), e.g. `KpointNeighbors(read_nnkp("si.nnkp"))`. The
+b-vectors and their order are those of the first kpoint.
 
-This function calls `WannierIO.read_nnkp` to parse the file, compute the bweights
-of b-vectors, and returns a [`KspaceStencil`](@ref) (while `WannierIO.read_nnkp` only
-returns a `NamedTuple`).
+A `nnkp` file stores no b-vector weights: by default they are computed with
+[`compute_bweights`](@ref). Pass `bweights` when that is impossible, e.g. the
+6 cubic neighbors of [`generate_nnkp`](@ref) with `CubicNearestKSpaceStencil()`
+are not a complete stencil and [`parallel_transport`](@ref) does not need
+weights, so `zeros(6)` will do.
+
+The kpoints are restored from the eight decimals of the file to the exact
+mesh by [`snap_kpoints`](@ref).
 """
-function read_nnkp_compute_bweights(filename::AbstractString)
-    nnkp = WannierIO.read_nnkp(filename)
-    kpoints = nnkp.kpoints
+function KpointNeighbors(nnkp::WannierIO.Nnkp)
+    return KpointNeighbors(nnkp.recip_lattice, nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G)
+end
+
+function KpointNeighbors(nnkp::WannierIO.Nnkp, bweights::AbstractVector)
     recip_lattice = nnkp.recip_lattice
-    kpb_k = nnkp.kpb_k
-    kpb_G = nnkp.kpb_G
-    n_bvecs = length(kpb_k[1])
-
-    # Generate bvectors from 1st kpoint, in fractional coordinates
-    bvectors = zeros(Vec3{Float64}, n_bvecs)
-    ik = 1
-    for ib in 1:n_bvecs
-        ikpb = kpb_k[ik][ib]
-        G = kpb_G[ik][ib]
-        bvectors[ib] = recip_lattice * (kpoints[ikpb] + G - kpoints[ik])
-    end
-
-    bweights = compute_bweights(bvectors)
-    kgrid_size = guess_kgrid_size(kpoints)
-    return KspaceStencil(
-        recip_lattice, kgrid_size, kpoints, bvectors, bweights, kpb_k, kpb_G
-    )
+    kgrid = vec3(guess_kgrid(nnkp.kpoints))
+    kpoints = snap_kpoints(nnkp.kpoints, kgrid)
+    bvecs = bvectors(recip_lattice, kpoints, nnkp.kpb_k, nnkp.kpb_G)
+    kstencil = KSpaceStencil(recip_lattice, kgrid, bvecs, bweights)
+    return KpointNeighbors(kstencil, kpoints)
 end
 
 """
@@ -40,25 +40,251 @@ Write nnkp that can be used by `pw2wannier90`.
 
 # Arguments
 - `filename`: the filename to write to
-- `kstencil`: a [`KspaceStencil`](@ref) object
+- `kneighbors`: a [`KpointNeighbors`](@ref) object
 
 !!! tip
 
-    Some important tags in `nnkp` file (can be passed as keyword arguments):
-    - `n_wann`: the number of WFs, needed by `pw2wannier90`
+    The keyword arguments are the optional blocks of [`WannierIO.Nnkp`](@ref),
+    e.g.
     - `exclude_bands`: the bands (often semicore states) to exclude, needed by
         `pw2wannier90`
+    - `projections`, `spinor_projections` or `auto_projections`: the initial
+        projections, one of which `pw2wannier90` needs
 
-    For other keyword arguments, see [`WannierIO.write_nnkp`](@ref).
+The neighbors are listed in the per-kpoint order `order`, by default that of
+wannier90 ([`w90_bvector_order`](@ref)).
 """
-function write_nnkp(filename::AbstractString, kstencil::KspaceStencil; kwargs...)
-    return WannierIO.write_nnkp(
-        filename;
-        lattice=real_lattice(reciprocal_lattice(kstencil)),
-        recip_lattice=reciprocal_lattice(kstencil),
-        kstencil.kpoints,
-        kstencil.kpb_k,
-        kstencil.kpb_G,
-        kwargs...,
+function write_nnkp(
+        filename::AbstractString, kneighbors::KpointNeighbors;
+        order::AbstractMatrix{Int} = w90_bvector_order(kneighbors), kwargs...,
     )
+    kpb_k, kpb_G = kpb_tables(kneighbors, order)
+    nnkp = WannierIO.Nnkp(;
+        lattice = real_lattice(kneighbors), recip_lattice = reciprocal_lattice(kneighbors),
+        kneighbors.kpoints, kpb_k, kpb_G, kwargs...,
+    )
+    return WannierIO.write_nnkp(filename, nnkp)
+end
+
+"""
+    $(SIGNATURES)
+
+Check if the kpoint stencil (bvectors) contain 6 cubic neighbors.
+
+[`parallel_transport`](@ref) requires the 6 nearest neighbors.
+
+# Arguments
+- `kpoints`: the kpoints in fractional coordinates
+- `kpb_k`: indices of kpoint (in `kpoints`) that is translational equivalent to k+b
+- `kpb_G`: translation vector that maps k to k+b
+"""
+function has_cubic_neighbors(
+        kpoints::AbstractVector,
+        kpb_k::AbstractMatrix,
+        kpb_G::AbstractMatrix;
+        kgrid::AbstractVector = guess_kgrid(kpoints),
+        atol::AbstractFloat = 1.0e-6,
+    )
+    dkx, dky, dkz = 1 ./ kgrid
+    # In fractional coordinates
+    bvectors_cubic = [
+        [dkx, 0.0, 0.0],
+        [0.0, dky, 0.0],
+        [0.0, 0.0, dkz],
+        [-dkx, 0.0, 0.0],
+        [0.0, -dky, 0.0],
+        [0.0, 0.0, -dkz],
+    ]
+
+    # Only need to check the first kpoint
+    idx = 1
+    bvectors = kpoints[kpb_k[:, idx]] .+ kpb_G[:, idx] .- Ref(kpoints[idx])
+
+    for b in bvectors_cubic
+        if isnothing(findfirst(isapprox(b; atol), bvectors))
+            return false
+        end
+    end
+    return true
+end
+
+function has_cubic_neighbors(kneighbors::KpointNeighbors; atol::AbstractFloat = 1.0e-6)
+    return has_cubic_neighbors(
+        kneighbors.kpoints, kneighbors.kpb_k, kneighbors.kpb_G; kgrid = kgrid(kneighbors), atol
+    )
+end
+
+function has_cubic_neighbors(filename::AbstractString; atol::AbstractFloat = 1.0e-6)
+    nnkp = read_nnkp(filename)
+    return has_cubic_neighbors(nnkp.kpoints, nnkp.kpb_k, nnkp.kpb_G; atol)
+end
+
+"""
+    generate_nnkp(win, algo = default_kstencil_algo()) -> WannierIO.Nnkp
+
+The `nnkp` that `wannier90.x -pp` writes for the parsed `win`
+([`read_win`](@ref)), so that `pw2wannier90.x` can run without wannier90;
+write it with `write_nnkp(filename, nnkp)`.
+
+The b-vectors are generated by `algo` ([`kspace_stencil`](@ref)) and
+listed in wannier90's order at every kpoint. The default
+`Wannier.FirstOrderKSpaceStencil()` reproduces wannier90, with its
+`kmesh_tol` and `search_shells`; a `win` without them gets wannier90's
+defaults, and where those fail the first tolerance and shell count that
+satisfy the completeness condition ([`kspace_stencil`](@ref)), which
+`wannier90.x` then needs in the `win` as well; `Wannier.PositiveWeightKSpaceStencil()`
+uses the same options with positive weights only;
+`Wannier.CubicNearestKSpaceStencil()` gives
+only the 6 cubic neighbors needed by [`parallel_transport`](@ref). The
+projections are those of [`parse_projections`](@ref); without a
+`projections` block, or with `auto_projections`, the block is empty (and
+`pw2wannier90.x` builds SCDM projections for the latter). `exclude_bands` is
+copied.
+
+Throws an `ArgumentError` for the stencil options it does not implement:
+`shell_list`, `higher_order_nearest_shells` and `gamma_only`. A
+`higher_order_n` is passed to [`kspace_stencil`](@ref) as its `order`.
+"""
+function generate_nnkp(
+        win::AbstractDict, algo::KSpaceStencilAlgorithm = default_kstencil_algo()
+    )
+    unsupported = (
+        haskey(win, "shell_list") => "shell_list",
+        get(win, "higher_order_nearest_shells", false) => "higher_order_nearest_shells",
+        get(win, "gamma_only", false) => "gamma_only",
+    )
+    for (found, key) in unsupported
+        found && throw(ArgumentError("generate_nnkp does not support `$key`"))
+    end
+
+    lattice, kpoints = win["unit_cell_cart"], win["kpoints"]
+    kstencil, atol = _kspace_stencil(win, algo)
+    kneighbors = KpointNeighbors(kstencil, kpoints)
+    kpb_k, kpb_G = kpb_tables(kneighbors, w90_bvector_order(kneighbors; atol))
+
+    spinors = get(win, "spinors", false)
+    auto = get(win, "auto_projections", false)
+    # wannier90 accepts an empty projections block beside auto_projections
+    has_block = !isempty(get(win, "projections", String[]))
+    auto && has_block &&
+        throw(ArgumentError("the win has both auto_projections and a projections block"))
+    projections = if has_block
+        parse_projections(win)
+    else
+        spinors ? WannierIO.SpinorHydrogenOrbital[] : WannierIO.HydrogenOrbital[]
+    end
+
+    return WannierIO.Nnkp(;
+        lattice, recip_lattice = reciprocal_lattice(lattice), kpoints, kpb_k, kpb_G,
+        projections = spinors ? nothing : projections,
+        spinor_projections = spinors ? projections : nothing,
+        auto_projections = auto ? win["num_wann"] : nothing,
+        exclude_bands = get(win, "exclude_bands", Int[]),
+    )
+end
+
+"""
+    snap_nnkp(nnkp, win; atol = 1e-4) -> WannierIO.Nnkp
+
+The parsed `nnkp` with the full precision of the parsed `win` it was written
+from ([`read_win`](@ref)). `wannier90.x -pp` prints the lattice with 7
+digits, the kpoints with 8 and the projection centers and axes with fewer;
+the rounding strains the cell, which tilts the axes of rotations that are
+not along a principal axis of the strain (the in-plane twofold axes of a
+hexagonal cell, by ~1e-8), and the exact orbital representations
+([`orbital_reps`](@ref)) and the phases of every expansion matrix would
+carry it. The lattice and reciprocal
+lattice become those of `unit_cell_cart`, the kpoints those of `kpoints`
+restored to the exact `mp_grid` ([`snap_kpoints`](@ref)), and the projections
+those of the `projections` block ([`parse_projections`](@ref), exact centers
+and axes); without one (`auto_projections`, or projections that cannot be
+parsed, or that describe other orbitals than the nnkp, with a warning) the
+nnkp projections are kept, which define the columns of the amn, with their
+centers restored by [`snap_centers`](@ref). The neighbor tables and
+`exclude_bands` are kept.
+
+Throws an `ArgumentError` when the lattice or a kpoint differs by more than
+`atol` or the number of kpoints differs: the files are not of one structure.
+"""
+function snap_nnkp(nnkp::WannierIO.Nnkp, win::AbstractDict; atol::Real = 1.0e-4)
+    lattice = Mat3{Float64}(win["unit_cell_cart"])
+    isapprox(nnkp.lattice, lattice; atol) ||
+        throw(ArgumentError("the nnkp and win lattices differ by more than atol = $atol"))
+    kpoints = snap_kpoints(win["kpoints"], win["mp_grid"])
+    length(nnkp.kpoints) == length(kpoints) ||
+        throw(ArgumentError("the nnkp and win list different numbers of kpoints"))
+    all(isapprox.(nnkp.kpoints, kpoints; atol)) ||
+        throw(ArgumentError("the nnkp and win list different kpoints"))
+    projections = _snap_projections(nnkp.projections, win, atol)
+    spinor_projections = _snap_projections(nnkp.spinor_projections, win, atol)
+    return WannierIO.Nnkp(;
+        lattice, recip_lattice = reciprocal_lattice(lattice), kpoints,
+        projections, spinor_projections, nnkp.auto_projections,
+        nnkp.kpb_k, nnkp.kpb_G, nnkp.exclude_bands,
+    )
+end
+
+_snap_projections(::Nothing, win, atol) = nothing
+
+# The projections of the win block when it parses to the same orbitals (exact
+# centers and axes), otherwise those of the nnkp, which define the columns of
+# the amn, with their centers snapped to the win atoms
+function _snap_projections(projections::AbstractVector, win, atol)
+    isempty(projections) && return projections
+    parsed = isempty(get(win, "projections", String[])) ? nothing :
+        try
+            parse_projections(win)
+    catch err
+            err isa ArgumentError || rethrow()
+            nothing
+    end
+    if !isnothing(parsed)
+        _same_projections(parsed, projections, atol) && return parsed
+        @warn "the win projections are not those of the nnkp; keeping the nnkp ones, " *
+            "which define the amn columns"
+    end
+    centers = snap_centers([p.center for p in projections], win["atoms_frac"])
+    T = eltype(projections)
+    return [T(; NamedTuple(p)..., center = c) for (p, c) in zip(projections, centers)]
+end
+
+# the same orbitals up to the rounding of the nnkp (centers modulo a lattice vector)
+function _same_projections(parsed, projections, atol)
+    length(parsed) == length(projections) && eltype(parsed) == eltype(projections) || return false
+    return all(zip(parsed, projections)) do (p, q)
+        a, b = NamedTuple(p), NamedTuple(q)
+        all(keys(a)) do key
+            if key === :center
+                d = a.center - b.center
+                isapprox(d, round.(d); atol)
+            elseif a[key] isa AbstractVector || a[key] isa AbstractFloat
+                isapprox(a[key], b[key]; atol)
+            else
+                a[key] == b[key]
+            end
+        end
+    end
+end
+
+"""
+The stencil of a parsed `win` and the tolerance of its shells: the `kmesh_tol`
+and `search_shells` of the `win`, and without them the first that satisfy the
+completeness condition ([`kspace_stencil`](@ref)).
+"""
+function _kspace_stencil(win, algo::Union{FirstOrderKSpaceStencil, PositiveWeightKSpaceStencil})
+    recip_lattice = reciprocal_lattice(win["unit_cell_cart"])
+    return _kspace_stencil_with_tol(
+        recip_lattice, win["mp_grid"], win["kpoints"], algo;
+        atol = get(win, "kmesh_tol", nothing), max_shells = get(win, "search_shells", nothing),
+        order = _w90_higher_order(win),
+    )
+end
+
+"""The finite-difference order of a parsed `win`, its `higher_order_n` (default 1)."""
+_w90_higher_order(win) = parse(Int, strip(string(get(win, "higher_order_n", 1))))
+
+function _kspace_stencil(win, algo::CubicNearestKSpaceStencil)
+    recip_lattice = reciprocal_lattice(win["unit_cell_cart"])
+    kstencil = kspace_stencil(recip_lattice, win["mp_grid"], win["kpoints"], algo)
+    return kstencil, get(win, "kmesh_tol", default_w90_kmesh_tol())
 end

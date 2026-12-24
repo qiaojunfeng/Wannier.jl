@@ -62,34 +62,14 @@ julia --project=. -e 'using Pkg; Pkg.update(); Pkg.resolve(); Pkg.instantiate()'
 
 ### Command-line interface
 
-Additionally, there is a command-line interface (CLI)
+Install the `wannier` app from the repository's `cli/` package with Julia 1.13 or later:
 
-```bash
-cd Wannier.jl
-julia --project deps/build.jl install  # install CLI
+```julia
+using Pkg
+Pkg.Apps.add(url = "https://github.com/qiaojunfeng/Wannier.jl.git", subdir = "cli", rev = "link-split")
 ```
 
-The executable will be installed in ```~/.julia/bin/wjl```.
-
-After appending `~/.julia/bin` to your `$PATH`, you can use the CLI as follows:
-
-```bash
-$ wjl -h
-
-
-  wannier v0.1.0
-
-Julia package for Wannier functions.
-
-Usage
-
-  wannier <command>
-...
-```
-
-!!! note
-
-    Since julia needs precompilation of the code, there will be some delay when running the CLI.
+Add `~/.julia/bin` to your `PATH`, then run `wannier --help` to list the commands.
 
 ## Usage
 
@@ -99,7 +79,7 @@ For example, running a maximal localization can be easily achieved by
 using Wannier
 
 model = read_w90("silicon")
-U = max_localize(model)
+U = localize(model)
 write_amn("silicon.amn", U)
 ```
 
@@ -118,10 +98,10 @@ functionality are implemented inside standalone packages:
     [`WannierIO.jl`](https://github.com/qiaojunfeng/WannierIO.jl) repo,
     and its documentation at
     [io.wannierjl.org](https://io.wannierjl.org/)
-- The plotting related code is inside
-    [`WannierPlots.jl`](https://github.com/qiaojunfeng/WannierPlots.jl) repo,
-    and its documentation at
-    [plots.wannierjl.org](https://plots.wannierjl.org/)
+- The band-structure plotting functions (`Wannier.get_bandplot`,
+    `Wannier.get_projbandplot`, and the `bandplot`/`projbandplot` Makie
+    recipes) are a package extension, loaded together with any Makie
+    backend, e.g., `using CairoMakie`
 
 ### Pre-commit
 
