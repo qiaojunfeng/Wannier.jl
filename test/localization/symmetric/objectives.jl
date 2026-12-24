@@ -247,7 +247,8 @@ end
         end
         result = solve(Problem(sm, Frechet()), OptimLBFGS(; max_iter = 200, g_tol = 1.0e-8))
         @test result.converged
-        @test result.objective_value < evaluate(sm, Frechet()).Ω
+        # not above the start, which can already be the minimum to round-off
+        @test result.objective_value <= evaluate(sm, Frechet()).Ω * (1 + 1.0e-10)
     end
 end
 

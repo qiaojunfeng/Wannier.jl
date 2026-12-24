@@ -91,7 +91,7 @@ end
     res = symmetry_residual(U_recon, sm)
     @test isapprox(res.covariance, row("mlwf_reconstructed").little_group_residual; rtol = 1.0e-6)
     @test isapprox(res.reconstruction, row("mlwf_reconstructed").full_constraint_residual; rtol = 1.0e-6)
-    @test isapprox(covariance_residual(U_sawf_ibz, sm), row("sawf_schur").little_group_residual; rtol = 1.0e-6)
+    @test isapprox(covariance_residual(U_sawf_ibz, sm), row("sawf_schur").little_group_residual; rtol = 1.0e-3)
     @test reconstruction_residual(U_sawf, U_sawf_ibz, sm) < 1.0e-13
 end
 

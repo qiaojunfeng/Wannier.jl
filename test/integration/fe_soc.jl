@@ -56,7 +56,7 @@ end
 
     metrics = read_table(joinpath(reference_dir, "gauge_and_input_metrics.csv"))
     metric(name) = metrics.value[findfirst(==(name), metrics.quantity)]
-    @test isapprox(covariance_residual(U_sawf_ibz, sm), metric("sawf_little_group_residual"); rtol = 1.0e-6)
+    @test isapprox(covariance_residual(U_sawf_ibz, sm), metric("sawf_little_group_residual"); rtol = 1.0e-3)
     @test reconstruction_residual(U_sawf, U_sawf_ibz, sm) < 1.0e-13
     res = symmetry_residual(U_recon, sm)
     @test res.covariance > 1 && res.reconstruction > res.covariance

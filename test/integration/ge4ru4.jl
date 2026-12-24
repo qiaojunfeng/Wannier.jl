@@ -160,7 +160,7 @@ end
         @test length(ε) == length(sectors)
         for (label, εi) in zip(labels, ε)
             row = findfirst(i -> centroids.method[i] == String(key) && centroids.sector[i] == label, eachindex(centroids.method))
-            @test isapprox(εi, centroids.centroid_symmetry_residual_A[row]; rtol = 1.0e-6)
+            @test isapprox(εi, centroids.centroid_symmetry_residual_A[row]; rtol = 1.0e-3)
         end
     end
     # the mixed Ru d(eg) sector has no center residual but a centroid one

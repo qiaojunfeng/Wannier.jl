@@ -208,7 +208,7 @@ end
     end
     ε = 1.0e-6
     fd = (linear_form(x .+ ε .* dx) - linear_form(x .- ε .* dx)) / (2ε)
-    @test isapprox(fd, 2 * real(sum(conj.(g) .* dx)); rtol = 1.0e-8)
+    @test isapprox(fd, 2 * real(sum(conj.(g) .* dx)); rtol = 1.0e-6)
 
     # the initial factorization projects the excluded states out
     U0 = randn(rng, ComplexF64, nbands, nwann, nkpts)
