@@ -152,7 +152,12 @@ Optim.jl LBFGS driver. The run stops when any of these holds:
 - Optim's relative objective-change criterion `f_tol` fires (off by default:
   with `1e-7` it halted the Bi₂Se₃ localization at 91.4 instead of 88.2 Å²
   after one short step, at a gradient norm of 12);
-- `max_iter` iterations were taken, or the line search failed;
+- `max_iter` iterations were taken, or the line search failed. A line search
+  that finds no step while the gradient is above `g_tol` restarts the
+  optimizer at that point with an empty history, up to three times, before
+  the run stops as not converged (`:line_search_failure`, or
+  `:objective_tolerance` or `:variable_tolerance` when Optim reports the
+  stall as no change);
 - for an objective with the phase of the overlaps (the Marzari–Vanderbilt
   spread, not [`StengelSpaldin`](@ref) or [`Frechet`](@ref)), a diagonal overlap
   `⟨u_n(k)|u_n(k+b)⟩` of an accepted iterate fell below
@@ -363,24 +368,31 @@ mutable struct ProgressReport{P <: Problem}
 
     """whether the last iteration has been printed"""
     printed::Bool
+
+    """iterations taken before the optimizer was last restarted
+    (`STALL_RESTARTS`), added to the count of the current run"""
+    offset::Int
 end
 
 ProgressReport(prob::Problem, every::Integer) =
-    ProgressReport(prob, Int(every), NaN, (0, NaN, NaN, NaN, nothing), true)
+    ProgressReport(prob, Int(every), NaN, (0, NaN, NaN, NaN, nothing), true, 0)
 
 function (report::ProgressReport)(states)
     state = states isa AbstractVector ? last(states) : states
     x = pop!(state.metadata, "x", nothing)
     pop!(state.metadata, "g(x)", nothing)
+    # the first state of a restarted run is the last one of the run before
+    state.iteration == 0 && report.offset > 0 && return false
+    iteration = state.iteration + report.offset
     delta = state.value - report.previous
     report.previous = state.value
-    report.last = (state.iteration, state.value, delta, state.g_norm, x)
-    report.printed = state.iteration % report.every == 0
+    report.last = (iteration, state.value, delta, state.g_norm, x)
+    report.printed = iteration % report.every == 0
     report.printed || return false
 
     prob = report.prob
     Ω = _progress_spread(prob, finalize_result(prob.model, prob.layout, x))
-    state.iteration == 0 && _progress_header(stdout, prob, Ω, state.value)
+    iteration == 0 && _progress_header(stdout, prob, Ω, state.value)
     _progress_line(stdout, Ω, report.last)
     return false
 end
@@ -749,14 +761,14 @@ _optimizer_callback(prob::Problem) = (F, G, x) -> _objective_and_gradient!(F, G,
 # solve bindings
 # -------------------------------------------------------------------------
 
-function _run_optim(fg!, x0, man, solver::OptimLBFGS; P = nothing, callback = nothing)
+function _run_optim(fg!, x0, man, solver::OptimLBFGS; P = nothing, callback = nothing, max_iter = solver.max_iter)
     method = isnothing(P) ?
         Optim.LBFGS(; manifold = man, linesearch = solver.linesearch, m = solver.history_size) :
         Optim.LBFGS(; manifold = man, linesearch = solver.linesearch, m = solver.history_size, P, precondprep = (P, x) -> nothing)
     options = Optim.Options(;
         f_reltol = solver.f_tol,
         g_tol = solver.g_tol,
-        iterations = solver.max_iter,
+        iterations = max_iter,
         allow_f_increases = true,
         store_trace = solver.store_trace,
         # `show_every` is printed by `ProgressReport`, which reads the
@@ -784,14 +796,37 @@ function _optim_termination_reason(opt, vanishing)
     return :unknown
 end
 
-function _optim_trace(opt, store_trace)
-    store_trace || return LocalizationTraceEntry{Float64}[]
-    return [
-        LocalizationTraceEntry(
-            state.iteration, Float64(state.value), Float64(state.g_norm)
-        ) for state in Optim.trace(opt)
-    ]
+"""
+Append the trace of `opt` to `trace`, counting its iterations from `offset`,
+the iterations taken before a restart, whose last state is the first of `opt`.
+"""
+function _append_optim_trace!(trace, opt, store_trace, offset)
+    store_trace || return trace
+    for state in Optim.trace(opt)
+        state.iteration == 0 && offset > 0 && continue
+        push!(trace, LocalizationTraceEntry(state.iteration + offset, Float64(state.value), Float64(state.g_norm)))
+    end
+    return trace
 end
+
+# A line search that finds no step leaves the variables and the objective
+# where they were. Optim reports two such iterations in a row as converged
+# (`NoObjectiveChange`, `NoXChange`), whatever the gradient: the objective is
+# rough where the branch of a center `Im ln M` changes, and there the step
+# L-BFGS proposes from its history can fail although a descent step exists.
+# `solve` then restarts the optimizer at that point with an empty history, as
+# Wannier90 resets its conjugate-gradient direction, at most `STALL_RESTARTS`
+# times.
+const STALL_RESTARTS = 3
+
+"""
+Whether `opt` stopped because its line search found no step, not because
+`solver` asked for it: with `f_tol = 0` no objective change counts as
+convergence, so the two no-change stops of Optim are stalls.
+"""
+_stalled(opt, reason, solver::OptimLBFGS) =
+    (reason === :line_search_failure || (solver.f_tol == 0 && reason in (:objective_tolerance, :variable_tolerance))) &&
+    Optim.g_residual(opt) > solver.g_tol
 
 """
 Seeded perturbation of the starting variables `x` on the manifold `M`, so that
@@ -823,11 +858,28 @@ function solve(prob::Problem, solver::OptimLBFGS)
     end
     report = solver.show_every > 0 ? ProgressReport(prob, solver.show_every) : nothing
     start_time = time_ns()
-    opt = _run_optim(callback, initial, M, solver; P, callback = _optim_callback(solver, vanishing, report))
+    iterations = objective_calls = gradient_calls = restarts = 0
+    trace = LocalizationTraceEntry{Float64}[]
+    x = initial
+    local opt, reason
+    while true
+        opt = _run_optim(
+            callback, x, M, solver;
+            P, callback = _optim_callback(solver, vanishing, report), max_iter = solver.max_iter - iterations,
+        )
+        reason = _optim_termination_reason(opt, vanishing)
+        _append_optim_trace!(trace, opt, solver.store_trace, iterations)
+        iterations += Optim.iterations(opt)
+        objective_calls += Optim.f_calls(opt)
+        gradient_calls += Optim.g_calls(opt)
+        _stalled(opt, reason, solver) && restarts < STALL_RESTARTS && iterations < solver.max_iter || break
+        restarts += 1
+        x = copy(Optim.minimizer(opt))
+        isnothing(report) || (report.offset = iterations)
+    end
     elapsed_seconds = (time_ns() - start_time) / 1.0e9
     solution = finalize_result(model, layout, Optim.minimizer(opt))
-    reason = _optim_termination_reason(opt, vanishing)
-    reason === :vanishing_overlap && @warn "localization stopped at iteration $(Optim.iterations(opt)): the smallest \
+    reason === :vanishing_overlap && @warn "localization stopped at iteration $iterations: the smallest \
         diagonal overlap ⟨u_n(k)|u_n(k+b)⟩ fell to $(round(vanishing.smallest[]; sigdigits = 2)), below \
         $(round(threshold; sigdigits = 2)). The discretized spread is discontinuous where an overlap vanishes, \
         so this is not a converged minimum: the k-mesh is too coarse for these Wannier functions, or the \
@@ -836,13 +888,13 @@ function solve(prob::Problem, solver::OptimLBFGS)
         solution,
         Float64(Optim.minimum(opt)),
         Float64(Optim.g_residual(opt)),
-        Optim.iterations(opt),
-        Optim.f_calls(opt),
-        Optim.g_calls(opt),
+        iterations,
+        objective_calls,
+        gradient_calls,
         reason in (:spread_tolerance, :gradient_tolerance),
         reason,
         elapsed_seconds,
-        _optim_trace(opt, solver.store_trace),
+        trace,
     )
     isnothing(report) || _progress_summary(report, result)
     return result
