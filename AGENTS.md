@@ -21,6 +21,22 @@
 - Put new code in the `src/` folder of its layer, and its tests in the mirrored path: tests of `src/<folder>/<file>.jl` go in `test/<folder>/<file>.jl`, end-to-end dataset runs in `test/integration/`. The "Source layout" section of `docs/src/architecture.md` lists what each folder holds.
 - To test edits to a dataset without rebuilding its artifact, point `WANNIER_DATASETS_DIR` at a local `WannierDatasets/datasets` checkout; `dataset"..."` then resolves there. Build and test the artifact itself before a release, since it holds only the git-tracked files of the folder.
 
+## Test data
+- Tests and documentation pages read their input files from
+  [WannierDatasets](https://huggingface.co/datasets/atomology/WannierDatasets),
+  as the lazy artifacts of `Artifacts.toml`, through `dataset"<name>"`. Do not
+  bundle data files in this repository.
+- A feature that needs new input files gets a dataset there first, then a
+  test and, when it teaches something, a documentation page that read it.
+  The `AGENTS.md` of that repository says what a dataset ships, how to make
+  one and how a release is uploaded.
+- A download URL names a commit of the `artifacts` branch of that repository,
+  `…/resolve/<commit>/<name>.tar.gz`, never the branch: a URL through the
+  branch would serve another tarball after the next dataset release and fail
+  the hash check of every installed version.
+- Wannier.jl and WannierIO.jl bind the same version of a dataset: when a
+  binding changes here, change it in `test/Artifacts.toml` of WannierIO.jl too.
+
 ## Naming
 Name verbosity scales with distance from context: the closer a name sits to
 the user-facing API, the more of its meaning it must carry itself; the deeper
