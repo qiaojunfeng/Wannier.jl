@@ -175,6 +175,7 @@ makedocs(;
             "Initial projection" => "theory/initial_projection.md",
             "Localization" => "theory/algorithm.md",
             "Wannier Interpolation" => "theory/fourier.md",
+            "Symmetry noise in the input files" => "theory/symmetry_noise.md",
         ],
         "API" => [
             "Utility" => "api/util.md",
