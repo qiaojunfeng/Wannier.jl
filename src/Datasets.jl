@@ -117,7 +117,7 @@ function dataset_path(name::AbstractString)
     # only the dataset folder must exist: `name` may be a file prefix like "Si2/Si2"
     isdir(joinpath(root, folder)) ||
         throw(ArgumentError("dataset $folder not found under WANNIER_DATASETS_DIR = $root"))
-    return joinpath(root, name)
+    return joinpath(root, folder, rest...)
 end
 
 # The installed artifact of the dataset `folder`, downloaded if it is missing
