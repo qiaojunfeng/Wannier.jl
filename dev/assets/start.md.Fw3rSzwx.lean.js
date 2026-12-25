@@ -1,0 +1,1 @@
+import{_ as i,o as s,c as e,ao as t}from"./chunks/framework.BU7Dcvew.js";const c=JSON.parse('{"title":"Getting Started","description":"","frontmatter":{},"headers":[],"relativePath":"start.md","filePath":"start.md"}'),n={name:"start.md"};function l(h,a,p,r,o,k){return s(),e("div",null,[...a[0]||(a[0]=[t("",37)])])}const g=i(n,[["render",l]]);export{c as __pageData,g as default};
