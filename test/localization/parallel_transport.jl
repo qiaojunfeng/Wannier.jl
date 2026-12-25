@@ -87,7 +87,54 @@ end
         @test maximum(norm(U[:, :, i, 1] - I) for i in 1:n_k) < 1.0e-10
         @test U[:, :, :, end] ≈ O
         @test all(Wannier.isunitary(V) for V in eachslice(U; dims = 4))
+        @test maximum(abs(det(V) - 1) for V in eachslice(U; dims = (3, 4))) < 1.0e-10
     end
+end
+
+@testitem "matrix_transport: preserve the phase of general unitary paths" begin
+    using LinearAlgebra
+    for n in (1, 3)
+        O = zeros(ComplexF64, n, n, 5)
+        for i in 1:5
+            O[:, :, i] = Diagonal([ones(n - 1); cis(sinpi(2i / 5))])
+        end
+        U = Wannier.matrix_transport(O, [0.0, 0.5, 1.0])
+        @test maximum(norm(U[:, :, i, 1] - I) for i in 1:5) < 1.0e-10
+        @test U[:, :, :, end] ≈ O
+    end
+end
+
+@testitem "parallel_transport: change the Bloch basis on the QHZ mesh" begin
+    using LinearAlgebra, Logging, Random
+    using Wannier.AnalyticModels
+    model = Wannier.Model(SymmetricModel(QiHughesZhang(), 12))
+    rng = MersenneTwister(1)
+    G = [Matrix(qr(randn(rng, ComplexF64, 2, 2)).Q) for _ in axes(model.gauges, 3)]
+    M = similar(model.overlaps)
+    seed = similar(model.gauges)
+    for i in eachindex(G)
+        seed[:, :, i] = G[i]'
+        for b in axes(M, 3)
+            j = model.kneighbors.kpb_k[b, i]
+            M[:, :, b, i] = G[i]' * model.overlaps[:, :, b, i] * G[j]
+        end
+    end
+    rotated = Wannier.Model(model; overlaps = M, gauges = seed)
+    transport(m; kwargs...) = with_logger(NullLogger()) do
+        redirect_stdout(() -> localize(m, ParallelTransport(; kwargs...)), devnull)
+    end
+    # The same physical seed must reproduce the same transported states.
+    U = transport(model)
+    V = transport(rotated; use_U = true)
+    @test maximum(norm(G[i] * V[:, :, i] - U[:, :, i]) for i in eachindex(G)) < 1.0e-10
+
+    # Identity in the new basis changes the physical seed. This rotation
+    # used to strand the descent on a vanishing overlap at Ω ≈ 1.618.
+    start = transport(rotated)
+    prob = Problem(Wannier.Model(rotated; gauges = start), MarzariVanderbilt())
+    result = solve(prob, OptimLBFGS(; spread_tol = 0.0, g_tol = 1.0e-6))
+    @test result.termination_reason === :gradient_tolerance
+    @test spread(rotated, result.solution).Ω ≈ 0.466 atol = 5.0e-4
 end
 
 @testitem "parallel_transport neg coord" begin

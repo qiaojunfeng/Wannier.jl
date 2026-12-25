@@ -76,14 +76,13 @@ function choose_pole(
     end
 
     # Try the projected coordinate axes and then reproducible random points.
-    # The longest projected axis is nonzero even if e_col was already used.
-    pole = normalize(P[:, argmax(real.(diag(P)))])
+    # At least one axis has a nonzero projection. Keep the first candidate
+    # on numerical ties, since a different pole changes the entire path.
+    pole = P[:, col]
     max_dist = -Inf
     rng = MersenneTwister(0)
-    for m in 0:max(98, 2 * n_col)
-        if m == 0
-            candidate = P[:, col]
-        elseif m <= n_col
+    for m in 1:max(100, 2 * n_col)
+        if m <= n_col
             candidate = P[:, m]
         elseif m <= 2 * n_col
             candidate = -P[:, m - n_col]
@@ -93,7 +92,7 @@ function choose_pole(
         norm(candidate) > tol || continue
         normalize!(candidate)
         dist = minimum(norm(candidate + v) for v in eachcol(vec_path))
-        if dist > max_dist
+        if dist > max_dist + 128 * eps(real(T))
             pole = candidate
             max_dist = dist
         end
@@ -225,20 +224,20 @@ function interpolate_vec(
     return v
 end
 
+# The first N−1 orthonormal columns determine the last one up to phase.
+# Removing the determinant phase gives the unique completion in SU(N).
+function _complete_special_unitary!(V)
+    view(V, :, size(V, 2)) .*= cis(-angle(det(V)))
+    return V
+end
+
 """
-Contract the matrix_path to a single matrix point
-in the space of unitaries using parallel transport.
+Interpolate from the identity to the unitary matrices in `matrix_path`
+at the parameters `t`. The third index runs along a loop or, for
+`grid = (n1, n2)`, a column-major flattening of a torus (GLS2019 Sec. 4.2.1).
 
-i.e., contract Obs(k) matrices to constant vectors.
-
-size(matrix_path) = n_wann x n_wann x n_k
-t: vector of kpoint indexes along a different k direction
-
-`grid = (n1, n2)` declares that the `n_k = n1 * n2` path points are a
-column-major flattening of a torus `T²` (GLS2019 Sec. 4.2.1, 2-homotopies):
-the column contraction is pointwise and needs no change, only the phase of
-the last column is unwrapped on the torus instead of along a loop. With
-`grid = nothing` (default) the points form one closed loop (1-homotopy).
+After determinant winding is factored out, complete the last column in
+SU(N). For general unitary paths, unwrap its phase on the loop or torus.
 """
 function matrix_transport(
         matrix_path::AbstractArray{Complex{T}, 3}, t::AbstractVector{T};
@@ -264,6 +263,7 @@ function matrix_transport(
         true
     end
 
+    special = n_col > 1 && all(V -> abs(det(V) - 1) <= 128 * n_col * eps(T), eachslice(matrix_path; dims = 3))
     CT = Complex{T}
     columns = zeros(Int, 0)
     prev_poles = zeros(CT, n_col, n_col)
@@ -272,12 +272,17 @@ function matrix_transport(
     U = zeros(CT, n_col, n_col, n_k, n_t)
 
     for col in 1:n_col
-        # TODO ensure pole' * U[:, col+1, i, end] != -1
+        U = matrix_parallel_transport(frame_path, matrix_path, columns, true)
+        if special && col == n_col
+            for V in eachslice(U; dims = (3, 4))
+                _complete_special_unitary!(V)
+            end
+            break
+        end
+
         columns, pole = choose_pole(matrix_path, columns, prev_poles)
         prev_poles[:, col] = pole
         @debug "matrix_transport" columns pole
-
-        U = matrix_parallel_transport(frame_path, matrix_path, columns, true)
 
         # Compute the coefficients of the transported path on the basis of the poles,
         # and contract it to a point.
@@ -323,10 +328,12 @@ function matrix_transport(
     O = lowdin_orthonormalize(U[:, :, 1, 1])
     @debug "obstruction matrix" O
 
-    for i in 1:n_k
-        for j in 1:n_t
-            U[:, :, i, j] = powm(O', 1 - t[j]) * U[:, :, i, j]
-            # U[:, :, i, j] = lowdin_orthonormalize(U[:, :, i, j])
+    for j in 1:n_t
+        # Fractional powers of an SU(N) matrix can have determinant ≠ 1.
+        R = powm(O', 1 - t[j])
+        special && _complete_special_unitary!(R)
+        for i in 1:n_k
+            U[:, :, i, j] = R * view(U, :, :, i, j)
         end
     end
 
