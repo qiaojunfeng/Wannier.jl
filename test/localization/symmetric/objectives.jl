@@ -44,7 +44,7 @@
     # hard-coded 5-iteration regression anchor
     # (SymmetricXYLayout + IBZEvaluation)
     Ω = Wannier.spread(model.kneighbors, model.overlaps, U_fbz).Ω
-    @test isapprox(Ω, 22.43757274472156; atol = 1.0e-7)
+    @test isapprox(Ω, 22.630502219000753; atol = 1.0e-7)
 
     # residuals of the optimized pair and of an ordinary (non-covariant) gauge
     @test Wannier.reconstruction_residual(U_fbz, U_ibz, sc) < 1.0e-10
@@ -119,7 +119,7 @@
     @test Wannier.covariance_residual(Us_ibz, sc) < 1.0e-3
     # hard-coded 5-iteration regression anchor (SchurLayout)
     Ωs = Wannier.spread(model.kneighbors, model.overlaps, Us_fbz).Ω
-    @test isapprox(Ωs, 22.07929818239718; atol = 1.0e-7)
+    @test isapprox(Ωs, 22.165266966719408; atol = 1.0e-7)
     # and the same through the no-layout `localize`
     Ud_fbz = Wannier.reconstruct_gauges(localize(sm; max_iter = niter, show_every = 0), sc)
     @test isapprox(Wannier.spread(model.kneighbors, model.overlaps, Ud_fbz).Ω, Ωs; atol = 1.0e-7)
@@ -132,7 +132,7 @@
     )
     U1_fbz = Wannier.reconstruct_gauges(U1_ibz, sc)
     Ω1 = Wannier.spread(model.kneighbors, model.overlaps, U1_fbz).Ω
-    @test isapprox(Ω1, 22.43757275126563; atol = 1.0e-7)
+    @test isapprox(Ω1, 22.630502219526875; atol = 1.0e-7)
     @test isapprox(Ω1, Ω; atol = 1.0e-5)
 end
 

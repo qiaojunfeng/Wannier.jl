@@ -148,18 +148,23 @@ end
     row = findfirst(i -> spreads.mesh[i] == 6 && spreads.target[i] == "4d_s_4c_p", eachindex(spreads.mesh))
     @test spreads.omega_n_max_A2[row] > 0.8 * spreads.omega_sawf_A2[row]
 
-    # 4d on 4^3: the localization stops on a vanishing diagonal overlap
+    # 4d on 4^3: the Marzari-Vanderbilt localization stops on a vanishing
+    # diagonal overlap. The spread is discontinuous there, so the iteration of
+    # the stop and the spread it reaches depend on the path of the optimizer
+    # and are not compared
     sm = build(4, "4d")
     # with the seeded start of the reference (reference/generate.jl)
-    result = solve(Problem(sm, MarzariVanderbilt()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
+    solver = OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1)
+    result = solve(Problem(sm, MarzariVanderbilt()), solver)
     @test result.termination_reason == :vanishing_overlap && !result.converged
-    row = findfirst(i -> spreads.mesh[i] == 4 && spreads.target[i] == "4d", eachindex(spreads.mesh))
-    # the run stops where the spread is discontinuous, so the iteration of the
-    # stop and the spread there change with the round-off of the machine
-    @test abs(result.iterations - spreads.iterations[row]) <= 2
     U_fbz = reconstruct_gauges(result.solution, sm.constraint)
-    @test isapprox(spread(Wannier.Model(sm), U_fbz).Ω, Ω(4, "4d"); rtol = 1.0e-4)
     @test smallest_diagonal_overlap(Wannier.Model(sm), U_fbz) < Wannier.DIAGONAL_OVERLAP_TOL
+    # the Fréchet spread is smooth where an overlap vanishes: the same target
+    # converges, to a gauge whose overlaps stay far from zero
+    frechet = solve(Problem(sm, Frechet()), solver)
+    @test frechet.converged
+    @test isapprox(frechet.objective_value, 32.315987; rtol = 1.0e-6)
+    @test smallest_diagonal_overlap(Wannier.Model(sm), reconstruct_gauges(frechet.solution, sm.constraint)) > 0.1
 end
 
 @testitem "GaAs_wyckoff: MLWF bond orbitals on 16e" setup = [GaAsWyckoff] begin
