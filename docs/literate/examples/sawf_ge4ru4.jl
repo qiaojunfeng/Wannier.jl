@@ -62,7 +62,7 @@ no symmetry operation couples to each other: Ge s (4), Ge p (12), Ru s (4),
 Ru d(eg) (8), Ru d(t2g) (12). The Ru d shell, projected along the cubic axes,
 splits into the cubic ``e_g`` and ``t_{2g}`` harmonics, which the point group
 `23` does not mix. These are not the site irreps of Ru: the site group `3`
-gives ``d = A_1 + 2\,{}^1E{}^2E``, with ``t_{2g} → A_1 ⊕ {}^1E{}^2E``, so the
+gives ``d = A + 2E``, with ``t_{2g} → A ⊕ E``, so the
 partition depends on the projection basis (see the docstring). Here every
 operation permutes the functions of each sector, except on Ru d(eg), where it
 mixes the two functions on one site irreducibly. Either way, a

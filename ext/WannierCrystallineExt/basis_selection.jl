@@ -116,7 +116,7 @@ function _superset_system(
     tabulated = collect(
         zip(
             [_wyckoff_label(Crystalline.position(group(b.siteir))) for b in brs],
-            _site_irrep_labels(setting.spacegroup_number, brs, irreps.time_reversal),
+            _site_irrep_labels(brs),
         )
     )
     keys_found = unique(f.key for f in found)

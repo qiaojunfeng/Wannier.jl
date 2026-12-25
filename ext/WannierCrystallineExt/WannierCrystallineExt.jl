@@ -37,7 +37,6 @@ const M3 = SMatrix{3, 3, Float64, 9}
 const V3 = SVector{3, Float64}
 
 include("setting.jl")
-include("bcs_site_irrep_labels.jl")
 include("irreps.jl")
 include("induction.jl")
 include("decomposition.jl")

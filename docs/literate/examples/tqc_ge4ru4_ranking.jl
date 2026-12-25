@@ -82,32 +82,32 @@ end
 
 # The decomposition is unique on both meshes:
 bands = band_irreps(4)
-decomposition = read_table(joinpath(reference_dir, "decomposition.csv"))
 combination = only(decompose_band_representation(bands))
 
 #
-[decomposition.mesh decomposition.combination]
+only(decompose_band_representation(band_irreps(6)))
 
 #=
-Two copies of the ``A_1`` band representation of `4a` and two of the
-``{}^1E{}^2E`` one: 2 × 4 + 2 × 8 = 24 bands. The position `4a` has a free
+Two copies of the ``A`` band representation of `4a` and two of the
+``E`` one: 2 × 4 + 2 × 8 = 24 bands. The position `4a` has a free
 parameter, and Ge and Ru occupy two different orbits of it, so each copy can
 sit on either species.
 
 ## Many orbital sets
 
 At a site with symmetry 3, [`decompose_site_orbitals`](@ref) splits the
-shells into ``A_1`` (along the threefold axis) and ``{}^1E{}^2E`` (the pair
-perpendicular to it): s → A₁, p → A₁ + ¹E²E (``p_z`` and ``p_x, p_y``
-with the local z along the axis), d → A₁ + 2 ¹E²E (``d_{z^2}``, and the
+shells into ``A`` (along the threefold axis) and ``E`` (the pair
+perpendicular to it, ``{}^1E{}^2E`` in the tables of the Bilbao
+Crystallographic Server): s → A, p → A + E (``p_z`` and ``p_x, p_y``
+with the local z along the axis), d → A + 2 E (``d_{z^2}``, and the
 pairs ``d_{xz}, d_{yz}`` and ``d_{x^2-y^2}, d_{xy}``):
 =#
 Ru = findfirst(==("Ru"), setting.atom_labels)
 decompose_site_orbitals(setting, Ru, 2)
 
 #=
-Each ``A_1`` copy can therefore be an s, ``p_z`` or ``d_{z^2}`` orbital, and
-each ``{}^1E{}^2E`` copy a p⊥, ``(d_{xz}, d_{yz})`` or ``(d_{x^2-y^2},
+Each ``A`` copy can therefore be an s, ``p_z`` or ``d_{z^2}`` orbital, and
+each ``E`` copy a p⊥, ``(d_{xz}, d_{yz})`` or ``(d_{x^2-y^2},
 d_{xy})`` pair, on Ge or on Ru. [`projection_options`](@ref) enumerates the
 distinct sets, sorted by the total angular momentum; there are 225:
 =#
@@ -140,8 +140,8 @@ chemical_options = projection_options(combination, setting; orbitals = Dict("Ru"
 describe.(chemical_options)
 
 #=
-nine sets: two of the three ``A_1`` choices (Ge s, Ge ``p_z``, Ru
-``d_{z^2}``) times two of the three ``{}^1E{}^2E`` choices (Ge p⊥, and the
+nine sets: two of the three ``A`` choices (Ge s, Ge ``p_z``, Ru
+``d_{z^2}``) times two of the three ``E`` choices (Ge p⊥, and the
 two Ru d pairs).
 
 The dataset ships four targets. Two are among the nine chemical options, Ge
@@ -371,7 +371,7 @@ Ru d pair, or the Ge p orbitals by Ru s and a second Ru d pair (`s_dd`) or
 by Ru s and p⊥ (`s_pperp`), keeps the band representation, and the
 feasibility, but gives much larger functions or none that can be localized.
 
-- One band representation, 2×(4a|A₁) + 2×(4a|¹E²E), is induced by 225
+- One band representation, 2×(4a|A) + 2×(4a|E), is induced by 225
   orbital sets; restricting Ru to d and Ge to s, p leaves nine.
 - All are pointwise feasible, so the symmetry analysis cannot choose; the
   constrained spread can, and it ranks the targets the same way on both

@@ -6,7 +6,7 @@
     import Crystalline, Spglib
     using LinearAlgebra: norm, diag
     export root, targets, build, setting, isym, band_irreps, describe, species_of
-    export irreps_table, decomposition, feasibility, spreads, mlwf, sawf_gauge, smallest_diagonal_overlap
+    export irreps_table, feasibility, spreads, mlwf, sawf_gauge, smallest_diagonal_overlap
 
     root = dataset"Ge4Ru4_bandrep"
     reference_dir = joinpath(root, "reference")
@@ -47,7 +47,6 @@
         return (; (Symbol(name) => data[:, j] for (j, name) in enumerate(vec(header)))...)
     end
     irreps_table = read_table(joinpath(reference_dir, "irreps.csv"))
-    decomposition = read_table(joinpath(reference_dir, "decomposition.csv"))
     feasibility = read_table(joinpath(reference_dir, "feasibility.csv"))
     spreads = read_table(joinpath(reference_dir, "spreads.csv"))
     mlwf = read_table(joinpath(reference_dir, "mlwf.csv"))
@@ -63,7 +62,7 @@ end
             @test irrep_string(irreps) == reference(mesh, "bands", k)
         end
         combination = only(decompose_band_representation(bands))
-        @test join(string.(combination.terms), " + ") == only(decomposition.combination[decomposition.mesh .== mesh])
+        @test join(string.(combination.terms), " + ") == "2×(4a|A) + 2×(4a|E)"
         for target in targets
             r = induced_irreps(read_nnkp(joinpath(root, "k$mesh", target, "Ge4Ru4.nnkp")).projections, setting)
             @test r.irreps == bands.irreps

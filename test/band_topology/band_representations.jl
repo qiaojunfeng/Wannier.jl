@@ -329,8 +329,8 @@ end
     bands = bloch_irreps(BlochSymmetry(isym), eigenvalues, setting; bands = 1:16)
     @test bands.klabels == ["Γ", "R", "M", "X"]
     c = only(decompose_band_representation(bands))
-    # BCS names the complex pair of site symmetry 3 ¹E²E (Crystalline: E)
-    @test sprint(show, c) == "2×(4a|A₁) + (4a|¹E²E) [16 bands]"
+    # the complex pair of site symmetry 3 is E (¹E²E in the BCS tables)
+    @test sprint(show, c) == "2×(4a|A) + (4a|E) [16 bands]"
     orbitals = suggest_projections(c, setting)
     # the two A₁ copies sit on the Ge and Ru orbits, not at the zero parameter
     atoms = last.(win["atoms_frac"])
@@ -343,23 +343,16 @@ end
     @test isfeasible(wannier_feasibility(kneighbors, BlochSymmetry(isym), orbitals, win["unit_cell_cart"]))
 end
 
-@testitem "band representations: BCS site-irrep labels and unsupported data" begin
+@testitem "band representations: site-irrep labels and unsupported data" begin
     using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
     ext = Base.get_extension(Wannier, :WannierCrystallineExt)
     brs = bandreps(191, Val(3); timereversal = true)
-    labels = ext._site_irrep_labels(191, brs, true)
-    at(w, crystalline) = only(
-        labels[j] for (j, b) in enumerate(brs)
-            if ext._wyckoff_label(Crystalline.position(group(b.siteir))) == w && Crystalline.label(b.siteir) == crystalline
-    )
-    # Crystalline swaps B₂g/B₃g at the 3f site of P6/mmm relative to BCS
-    @test at("3f", "B₃g") == "B₂g" && at("3f", "B₂g") == "B₃g"
-    @test at("1a", "A₁g") == "A₁g"
-    # B₂ and B₃ of 222 at 8b of I4₁/acd induce the same irreps at every maximal
-    # kpoint; Crystalline's B₂ is BCS B₁, so its B₁ must not stay B₁
+    # the labels are the Mulliken labels of the site irreps of Crystalline
+    @test ext._site_irrep_labels(brs) == [Crystalline.label(b.siteir) for b in brs]
+    # the four irreps of 222 keep distinct labels
     for (sgnum, w) in ((142, "8b"), (230, "24c"))
         brs = bandreps(sgnum, Val(3); timereversal = true, include_nonmaximal = true)
-        labels = ext._site_irrep_labels(sgnum, brs, true)
+        labels = ext._site_irrep_labels(brs)
         @test sort(labels[[ext._wyckoff_label(Crystalline.position(group(b.siteir))) == w for b in brs]]) ==
             ["A", "B₁", "B₂", "B₃"]
     end
@@ -791,7 +784,7 @@ end
     eigenvalues = read_eig(prefix * ".ieig")
     bands = bloch_irreps(BlochSymmetry(isym), eigenvalues, setting; bands = 1:24)
     c = only(decompose_band_representation(bands))
-    @test sprint(show, c) == "2×(4a|A₁) + 2×(4a|¹E²E) [24 bands]"
+    @test sprint(show, c) == "2×(4a|A) + 2×(4a|E) [24 bands]"
 
     # every orbital as (species, l, mr); the local z of 4a is its threefold axis
     atoms = win["atoms_frac"]
@@ -856,11 +849,11 @@ end
     catch err
         err isa ArgumentError ? sprint(showerror, err) : rethrow()
     end
-    # s orbitals carry no ¹E²E
+    # s orbitals carry no E
     m = message(Dict("Ru" => [0], "Ge" => [0]))
-    @test occursin("¹E²E", m) && occursin("cannot be expressed 2 times", m) && occursin("Ru: l ∈ [0]", m)
-    # one orbit left for two A₁ copies with a single A₁ option each
-    @test occursin("A₁", message(Dict("Ru" => [2], "Ge" => Int[])))
+    @test occursin("site irrep E ", m) && occursin("cannot be expressed 2 times", m) && occursin("Ru: l ∈ [0]", m)
+    # one orbit left for two A copies with a single A option each
+    @test occursin("site irrep A ", message(Dict("Ru" => [2], "Ge" => Int[])))
     @test_throws ArgumentError projection_options(c, setting; orbitals = Dict("Ge" => [0, 1]), max_options = 0)
     @test occursin("neither an atom species", message(Dict("Si" => [0])))
     @test occursin("key its orbitals by species", message(Dict("4a" => [0])))

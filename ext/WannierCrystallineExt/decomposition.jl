@@ -43,15 +43,9 @@ end
 _nonnegative_solutions(B, target, dims, total, max_solutions; kwargs...) =
     _bounded_solutions(B, collect(target), collect(target), dims, total, max_solutions; kwargs...)
 
-# Site-irrep labels of `bandreps` in the BCS convention: those of Crystalline,
-# except where `BCS_SITE_IRREP_LABELS` records another name.
-function _site_irrep_labels(sgnum, brs, time_reversal)
-    return map(brs) do b
-        wyckoff = _wyckoff_label(Crystalline.position(group(b.siteir)))
-        label = Crystalline.label(b.siteir)
-        get(BCS_SITE_IRREP_LABELS, (sgnum, time_reversal, wyckoff, label), label)
-    end
-end
+# Site-irrep labels of the band representations `brs`: the Mulliken labels of
+# Crystalline, the names of the site irreps the code works with.
+_site_irrep_labels(brs) = [Crystalline.label(b.siteir) for b in brs]
 
 function _band_representation_term(b::BandRep, site_irrep, multiplicity, index)
     wp = Crystalline.position(group(b.siteir))
@@ -100,7 +94,7 @@ function _decomposition_system(irreps::MaximalKpointIrreps, basis::Symbol)
     end
     B = [multiplicities(b.n)[ik][a] for (ik, a) in rows, b in brs]
     dims = [occupation(b.n) for b in brs]
-    site_irreps = _site_irrep_labels(sgnum, brs, irreps.time_reversal)
+    site_irreps = _site_irrep_labels(brs)
     term(j, c) = _band_representation_term(brs[j], site_irreps[j], c, j)
     return (; B, target, row_labels, dims, upper = fill(typemax(Int), length(brs)), term)
 end
@@ -219,7 +213,7 @@ end
 Band representations whose site representation is a spinless site irrep
 ⊗ spin ½, realized by the lowest s, p or d option of that irrep (the targets
 w90 spinor projections can express), with their `bandreps` index and
-BCS site-irrep label, the site symmetry, and the capacity: the number of
+site-irrep label, the site symmetry, and the capacity: the number of
 copies the orbitals can carry (independent s, p, d options times the atom
 orbits of a position with free parameters); irreps without an s, p or d
 option are skipped.
@@ -228,7 +222,7 @@ function _projection_representations(setting, ops, time_reversal)
     P, p = M3(setting.transformation), V3(setting.origin_shift)
     sgnum = setting.spacegroup_number
     brs = bandreps(sgnum, Val(3); timereversal = time_reversal)
-    names = _site_irrep_labels(sgnum, brs, time_reversal)
+    names = _site_irrep_labels(brs)
     positions = Dict(label => τ0 for (label, τ0, _) in _maximal_positions(setting))
     out = Tuple{_InducedRep, Int, String, String, Int}[]
     sg = _spacegroup(sgnum)

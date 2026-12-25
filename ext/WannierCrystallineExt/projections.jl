@@ -225,14 +225,13 @@ _find_site(::StandardSetting, site, wps) = throw(
 
 """
 The realified site irreps of the Wyckoff position `wp` of `sg` and their
-labels: those of `bandreps` with BCS names at a maximal position,
-Crystalline's Mulliken labels otherwise.
+Mulliken labels, as Crystalline names them.
 """
 function _site_irreps(sg, wp)
     sgnum, wyckoff = Crystalline.num(sg), _wyckoff_label(wp)
     brs = bandreps(sgnum, Val(3); timereversal = true)
     at = [j for (j, b) in enumerate(brs) if _wyckoff_label(Crystalline.position(group(b.siteir))) == wyckoff]
-    isempty(at) || return [brs[j].siteir for j in at], _site_irrep_labels(sgnum, brs, true)[at]
+    isempty(at) || return [brs[j].siteir for j in at], _site_irrep_labels(brs)[at]
     siteirs = realify(Crystalline.siteirreps(Crystalline.sitegroup(sg, wp); mulliken = true))
     return collect(siteirs), Crystalline.label.(siteirs)
 end

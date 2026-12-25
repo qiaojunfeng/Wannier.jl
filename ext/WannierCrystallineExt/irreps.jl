@@ -453,7 +453,7 @@ function Wannier.induced_irreps(sites::AbstractVector{<:Pair}, setting::Standard
     sgnum = setting.spacegroup_number
     wps = wyckoffs(sgnum, Val(3))
     brs = bandreps(sgnum, Val(3); timereversal = true, include_nonmaximal = true)
-    labels = _site_irrep_labels(sgnum, brs, true)
+    labels = _site_irrep_labels(brs)
     wyckoffs_of = [_wyckoff_label(Crystalline.position(group(b.siteir))) for b in brs]
     counts = Dict{Int, Int}()
     for (site, irrep) in sites
