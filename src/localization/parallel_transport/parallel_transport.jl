@@ -292,7 +292,7 @@ function _transport_face_flux!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
 end
 
 """
-    parallel_transport(model::Model{T}; use_U=false, log_interp=false, tree=:comb, flux_weight=3.0)
+    parallel_transport(model::Model{T}; initial_frame=:identity, log_interp=false, tree=:comb, flux_weight=3.0)
 
 Construct a continuous Bloch frame by parallel transport from the first
 kpoint along `k1`, then `k2`, then `k3` (`tree = :comb`), or along a
@@ -317,12 +317,15 @@ Assumptions:
 - the kpoints are contained in a `N1 * N2 * N3` cartesian grid
 - the neighbor list must contain the six cartesian neighbors along x, y, z directions
 
-Only `U(Γ)` of the seed survives the transport, and only through the basis
-in which the contractions are performed; the result is a continuous gauge,
-not a smooth one, and is meant as the start of a maximal localization.
+The comb starts at the mesh origin (Γ on a Γ-centered mesh). Flux-adapted
+trees start at a corner of a plaquette with maximum flux. Transport propagates
+the starting frame along the tree, and the obstruction contractions make the
+result periodic. Use this gauge as the start of a maximal localization.
 
 # Keyword arguments
-- `use_U`: seed the transport with `model.gauges` instead of the identity
+- `initial_frame` selects the frame at the starting k-point `ik`. With
+  `:identity` (default), the columns are the Bloch states as supplied. With
+  `:model`, the columns are the combinations given by `model.gauges[:, :, ik]`.
 - `tree`: `:comb` transports along straight lines (GLS2019); every
   transverse link then carries the Berry flux of a whole strip, which is
   aliased when it exceeds π (see [`plaquette_flux`](@ref)). `:flux_adapted`
@@ -350,9 +353,14 @@ not a smooth one, and is meant as the start of a maximal localization.
   comparison with the algorithm of Cancès et al. (2017).
 """
 function parallel_transport(
-        model::Model{T}; use_U::Bool = false, log_interp::Bool = false, tree::Symbol = :comb,
-        flux_weight::Real = 3.0,
-    ) where {T <: Real}
+        model::Model; initial_frame::Symbol = :identity, log_interp::Bool = false,
+        tree::Symbol = :comb, flux_weight::Real = 3.0,
+    )
+    return _parallel_transport(model, ParallelTransport(; initial_frame, log_interp, tree, flux_weight))
+end
+
+function _parallel_transport(model::Model{T}, pt::ParallelTransport) where {T <: Real}
+    (; initial_frame, log_interp, tree, flux_weight) = pt
     n_kx, n_ky, n_kz = kgrid(model)
     n_kpts = n_kpoints(model)
     n_wann = n_wannier(model)
@@ -370,7 +378,7 @@ function parallel_transport(
     kneighbors = model.kneighbors
 
     # the new gauge
-    if use_U
+    if initial_frame === :model
         U = deepcopy(model.gauges)
     else
         U = identity_gauge(Complex{T}, n_wann, n_kpts)

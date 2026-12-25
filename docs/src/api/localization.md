@@ -39,11 +39,16 @@ U_fbz = reconstruct_gauges(U_ibz, symmetric_model.constraint)
 
 # Closed-form parallel-transport construction (no solver, no scalar functional)
 U = localize(model, ParallelTransport())
-U = localize(model, ParallelTransport(; use_U = true, log_interp = true))
+U = localize(model, ParallelTransport(; initial_frame = :model, log_interp = true))
 # flux-adapted transport tree of the whole mesh, then one linearized Coulomb-gauge step
-U = localize(model, ParallelTransport(; use_U = true, tree = :flux_adapted_3d))
+U = localize(model, ParallelTransport(; initial_frame = :model, tree = :flux_adapted_3d))
 U = coulomb_gauge(model, U)
 ```
+
+For parallel transport, `initial_frame = :identity` (the default) starts
+from the Bloch basis at the first k-point of the tree. Use
+`initial_frame = :model` to take the frame there from `model.gauges`.
+The tree determines which k-point comes first.
 
 Objective calls expand to
 
