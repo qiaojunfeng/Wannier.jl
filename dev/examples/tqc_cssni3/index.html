@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>5.9 Minimal basis of a window: CsSnI3 · Wannier.jl</title><meta name="title" content="5.9 Minimal basis of a window: CsSnI3 · Wannier.jl"/><meta property="og:title" content="5.9 Minimal basis of a window: CsSnI3 · Wannier.jl"/><meta property="twitter:title" content="5.9 Minimal basis of a window: CsSnI3 · Wannier.jl"/><meta name="description" content="Documentation for Wannier.jl."/><meta property="og:description" content="Documentation for Wannier.jl."/><meta property="twitter:description" content="Documentation for Wannier.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">Wannier.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../start/">Getting Started</a></li><li><span class="tocitem">Examples</span><ul><li><a class="tocitem" href="../../examples_foreword/">Foreword</a></li><li><input class="collapse-toggle" id="menuitem-3-2" type="checkbox"/><label class="tocitem" for="menuitem-3-2"><span class="docs-label">1 Maximally localized WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../maximal_localization/">1.1 Maximal localization</a></li><li><a class="tocitem" href="../disentanglement/">1.2 Disentanglement</a></li><li><a class="tocitem" href="../realspace_wf/">1.3 Real-space WFs</a></li><li><a class="tocitem" href="../center_constraint/">1.4 Constrain WF centers</a></li><li><a class="tocitem" href="../objectives_and_solvers/">1.5 Objectives, layouts &amp; solvers</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-3" type="checkbox"/><label class="tocitem" for="menuitem-3-3"><span class="docs-label">2 Interpolation</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../band_structure/">2.1 Band structure</a></li><li><a class="tocitem" href="../fermi_surface/">2.2 Fermi surface</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-4" type="checkbox"/><label class="tocitem" for="menuitem-3-4"><span class="docs-label">3 Parallel transport</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../parallel_transport/">3.1 Parallel transport: MoS2</a></li><li><a class="tocitem" href="../parallel_transport_bvectors/">3.2 PT with cubic b-vectors</a></li><li><a class="tocitem" href="../manifold_remixing/">3.3 Manifold remixing</a></li><li><a class="tocitem" href="../manifold_remixing_bvectors/">3.4 Remixing with cubic b-vectors</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-5" type="checkbox"/><label class="tocitem" for="menuitem-3-5"><span class="docs-label">4 Symmetry-adapted WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../sawf_graphene/">4.1 Graphene</a></li><li><a class="tocitem" href="../sawf_ge4ru4/">4.2 Ge4Ru4</a></li><li><a class="tocitem" href="../sawf_zrsis/">4.3 ZrSiS with SOC</a></li><li><a class="tocitem" href="../sawf_gaas/">4.4 GaAs: projectability with SOC</a></li><li><a class="tocitem" href="../sawf_fe/">4.5 Fe Berry curvature</a></li><li><a class="tocitem" href="../sawf_transfer/">4.6 Gauge transfer between meshes</a></li><li><a class="tocitem" href="../sawf_si_hse/">4.7 Representation noise: Si HSE</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-6" type="checkbox" checked/><label class="tocitem" for="menuitem-3-6"><span class="docs-label">5 Band representations</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../tqc_srvo3/">5.1 SrVO3 crystal field</a></li><li><a class="tocitem" href="../tqc_gaas/">5.2 GaAs versus Si</a></li><li><a class="tocitem" href="../tqc_ge4ru4_ranking/">5.3 Ranking targets: Ge4Ru4</a></li><li><a class="tocitem" href="../tqc_silicon/">5.4 Constructive test: Si</a></li><li><a class="tocitem" href="../tqc_bi2se3/">5.5 Constructive test: Bi2Se3</a></li><li><a class="tocitem" href="../tqc_kane_mele/">5.6 Constructive test: Kane-Mele</a></li><li><a class="tocitem" href="../tqc_quartic/">5.7 Quartic gradient energy: Dirac model</a></li><li><a class="tocitem" href="../tqc_csau3s2/">5.8 Constructive test: CsAu3S2</a></li><li class="is-active"><a class="tocitem" href>5.9 Minimal basis of a window: CsSnI3</a><ul class="internal"><li><a class="tocitem" href="#Preparation"><span>Preparation</span></a></li><li><a class="tocitem" href="#The-standard-setting"><span>The standard setting</span></a></li><li><a class="tocitem" href="#The-bands-around-the-gap"><span>The bands around the gap</span></a></li><li><a class="tocitem" href="#Band-representations-containing-a-frozen-window"><span>Band representations containing a frozen window</span></a></li><li><a class="tocitem" href="#Candidate-bases-from-one-set-of-projections"><span>Candidate bases from one set of projections</span></a></li><li><a class="tocitem" href="#Feasibility"><span>Feasibility</span></a></li><li><a class="tocitem" href="#Localization-and-interpolation-quality"><span>Localization and interpolation quality</span></a></li><li><a class="tocitem" href="#The-interpolated-bands"><span>The interpolated bands</span></a></li><li><a class="tocitem" href="#What-to-take-away"><span>What to take away</span></a></li></ul></li><li><a class="tocitem" href="../tqc_relativistic/">5.10 Relativistic orbitals</a></li><li><a class="tocitem" href="../select_basis_inp/">5.11 Selecting a basis: InP</a></li></ul></li></ul></li><li><span class="tocitem">Practical Guides</span><ul><li><a class="tocitem" href="../../performance/">Performance</a></li><li><a class="tocitem" href="../../theory/symmetry_noise/">Symmetry noise in the input files</a></li></ul></li><li><span class="tocitem">Theory</span><ul><li><a class="tocitem" href="../../theory/normalization/">Normalization</a></li><li><a class="tocitem" href="../../theory/discretization/"><span>$k$</span>-space Discretization</a></li><li><a class="tocitem" href="../../theory/initial_projection/">Initial projection</a></li><li><a class="tocitem" href="../../theory/algorithm/">Localization</a></li><li><a class="tocitem" href="../../theory/fourier/">Wannier Interpolation</a></li></ul></li><li><span class="tocitem">API</span><ul><li><a class="tocitem" href="../../api/util/">Utility</a></li><li><a class="tocitem" href="../../api/io/">Input/Output</a></li><li><a class="tocitem" href="../../api/model/">Model</a></li><li><a class="tocitem" href="../../api/bvector/"><span>$b$</span>-vector</a></li><li><a class="tocitem" href="../../api/localization/">Localization</a></li><li><a class="tocitem" href="../../api/chord_functionals/">Chord functionals</a></li><li><a class="tocitem" href="../../api/parallel_transport/">Parallel transport</a></li><li><a class="tocitem" href="../../api/symmetry/">Symmetry-adapted localization</a></li><li><a class="tocitem" href="../../api/symmetry_operations/">Symmetry operations</a></li><li><a class="tocitem" href="../../api/band_representations/">Band representations</a></li><li><a class="tocitem" href="../../api/realspace/">Real space</a></li><li><a class="tocitem" href="../../api/interpolation/">Interpolation</a></li><li><a class="tocitem" href="../../api/tools/">Tools</a></li></ul></li><li><span class="tocitem">Development</span><ul><li><a class="tocitem" href="../../architecture/">Architecture</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Examples</a></li><li><a class="is-disabled">5 Band representations</a></li><li class="is-active"><a href>5.9 Minimal basis of a window: CsSnI3</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>5.9 Minimal basis of a window: CsSnI3</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl/blob/main/docs/literate/examples/tqc_cssni3.jl" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Band-representations:-the-minimal-basis-of-an-energy-window-(CsSnI)"><a class="docs-heading-anchor" href="#Band-representations:-the-minimal-basis-of-an-energy-window-(CsSnI)">Band representations: the minimal basis of an energy window (CsSnI₃)</a><a id="Band-representations:-the-minimal-basis-of-an-energy-window-(CsSnI)-1"></a><a class="docs-heading-anchor-permalink" href="#Band-representations:-the-minimal-basis-of-an-energy-window-(CsSnI)" title="Permalink"></a></h1><p><a href="https://mybinder.org/v2/gh/qiaojunfeng/Wannier.jl/gh-pages?filepath=dev/examples/tqc_cssni3.ipynb"><img src="https://mybinder.org/badge_logo.svg" alt/></a> <a href="https://nbviewer.jupyter.org/github/qiaojunfeng/Wannier.jl/blob/gh-pages/dev/examples/tqc_cssni3.ipynb"><img src="https://img.shields.io/badge/show-nbviewer-579ACA.svg" alt/></a></p><p>Transport and electron-phonon calculations need Wannier functions only for the bands near the gap, and their cost grows at least quadratically with the number of functions. For the cubic halide perovskite CsSnI₃ the obvious basis of the bands around the gap is I 5p (9 functions, valence) + Sn 5p (3, conduction). Can fewer symmetry-adapted functions reproduce the bands at the gap edges, and which? This tutorial answers with the band-representation tools of Wannier.jl on an <em>entangled</em> window, instead of guessing orbitals and trying them:</p><ol><li>label the bands around the gap at the maximal kpoints,</li><li>find every band representation that contains the bands inside a frozen window and fits in the outer window, from the smallest up,</li><li>build the candidate bases from one <code>.iamn</code> of atomic orbitals, without a new <code>pw2wannier90.x</code> run per candidate,</li><li>compare their localization and how well they interpolate the frozen bands, and pick the smallest that is good enough.</li></ol><p>Every number below is compared with the <code>reference/</code> folder of the dataset.</p><h2 id="Preparation"><a class="docs-heading-anchor" href="#Preparation">Preparation</a><a id="Preparation-1"></a><a class="docs-heading-anchor-permalink" href="#Preparation" title="Permalink"></a></h2><pre><code class="language-julia hljs">using Wannier
+using Wannier.Datasets
+using LinearAlgebra
+using Printf
+using DelimitedFiles
+import Crystalline, Spglib
+
+root = dataset&quot;CsSnI3&quot;
+reference_dir = joinpath(root, &quot;reference&quot;)
+readdir(root)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">8-element Vector{String}:
+ &quot;README.md&quot;
+ &quot;gauges&quot;
+ &quot;k12&quot;
+ &quot;k4&quot;
+ &quot;k6&quot;
+ &quot;k8&quot;
+ &quot;outputs&quot;
+ &quot;reference&quot;</code></pre><p>The dataset holds, per Γ-centred mesh <span>$N^3$</span> (N = 4, 6, 8, 12), the IBZ files of QE bands 13–40 (the 12 semicore bands excluded): the 10 valence bands (I 5p + Sn 5s), the Sn 5p conduction triplet, the Cs 5d bands and higher states. They are projected onto a superset of atomic orbitals, Cs 6s 5d, Sn 5s 5p and I 5p (19 orbitals), read with <code>orthonormalize_projections = false</code> so that the raw projections can be recombined below. <code>k4/Sn_sp</code> holds the 4-orbital basis computed by <code>pw2wannier90.x</code> itself on <span>$4^3$</span>, for a cross-check.</p><pre><code class="language-julia hljs">prefix(mesh) = joinpath(root, &quot;k$mesh&quot;, &quot;CsSnI3&quot;)
+superset(mesh) = read_w90_ibz(prefix(mesh); orthonormalize_projections = false)
+sm = superset(4)
+
+# a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, &#39;,&#39;; header = true)
+    return (; (Symbol(name) =&gt; data[:, j] for (j, name) in enumerate(vec(header)))...)
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">read_table (generic function with 1 method)</code></pre><h2 id="The-standard-setting"><a class="docs-heading-anchor" href="#The-standard-setting">The standard setting</a><a id="The-standard-setting-1"></a><a class="docs-heading-anchor-permalink" href="#The-standard-setting" title="Permalink"></a></h2><p><a href="../../api/band_representations/#Wannier.standard_setting"><code>standard_setting</code></a> puts Cs on <code>1a</code>, Sn on <code>1b</code> and I on <code>3c</code> of <span>$Pm\bar 3m$</span> (the input setting is already the standard one).</p><pre><code class="language-julia hljs">win = read_win(prefix(4) * &quot;.win&quot;)
+setting = standard_setting(Crystal(win[&quot;unit_cell_cart&quot;], win[&quot;atoms_frac&quot;]))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">StandardSetting: space group 221 (Pm-3m)
+  lattice (Å):
+    a₁ = 6.28208208  0.0         0.0
+    a₂ = 0.0         6.28208208  0.0
+    a₃ = 0.0         0.0         6.28208208
+  atoms (fractional):
+    Cs    0.00000  0.00000  0.00000
+    Sn    0.50000  0.50000  0.50000
+    I     0.00000  0.50000  0.50000
+    I     0.50000  0.00000  0.50000
+    I     0.50000  0.50000  0.00000
+  standard setting, x_std = P x + p:
+    P[1,:] =   1.0000   0.0000   0.0000    p[1] =   0.0000
+    P[2,:] =   0.0000   1.0000   0.0000    p[2] =   0.0000
+    P[3,:] =   0.0000   0.0000   1.0000    p[3] =   0.0000
+    lattice (Å):
+      a₁ = 6.28208208  0.0         0.0
+      a₂ = 0.0         6.28208208  0.0
+      a₃ = 0.0         0.0         6.28208208
+    atoms (fractional x_std; 5 in this cell):
+      Cs    0.00000  0.00000  0.00000  1a
+      Sn    0.50000  0.50000  0.50000  1b
+      I     0.00000  0.50000  0.50000  3c
+      I     0.50000  0.00000  0.50000  3c
+      I     0.50000  0.50000  0.00000  3c</code></pre><h2 id="The-bands-around-the-gap"><a class="docs-heading-anchor" href="#The-bands-around-the-gap">The bands around the gap</a><a id="The-bands-around-the-gap-1"></a><a class="docs-heading-anchor-permalink" href="#The-bands-around-the-gap" title="Permalink"></a></h2><p>The band window of the <code>.isym</code> holds 28 bands, and its top band cuts a degenerate multiplet at X on every mesh, as a fixed band count always does somewhere once the window is wide. <a href="../../api/band_representations/#Wannier.bloch_irreps"><code>bloch_irreps</code></a> therefore takes an <em>energy</em> window, from the bottom of the valence bands to 9 eV, below the next group of states, and labels at each maximal kpoint the bands inside: their number varies with the kpoint, and <code>dimension</code> is the smallest.</p><pre><code class="language-julia hljs">WINDOW = (-6.0, 9.0)
+bands = bloch_irreps(sm, setting; window = WINDOW)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">MaximalKpointIrreps: 16 bands, space group 221 (Pm-3m), time-reversal coreps
+  Γ   ( 0.0000  0.0000  0.0000) k1    : 2Γ₁⁺(1) + Γ₃⁺(2) + Γ₅⁺(3) + 3Γ₄⁻(3) + Γ₅⁻(3)
+      bands 1:1          -2.3805 eV  Γ₁⁺(1)
+      bands 2:4          -0.6368 eV  Γ₄⁻(3)
+      bands 5:7           1.6550 eV  Γ₅⁻(3)
+      bands 8:10          1.7932 eV  Γ₄⁻(3)
+      bands 11:11         6.1026 eV  Γ₁⁺(1)
+      bands 12:13         7.0896 eV  Γ₃⁺(2)
+      bands 14:16         7.4064 eV  Γ₅⁺(3)
+      bands 17:19         8.4387 eV  Γ₄⁻(3)
+  X   ( 0.0000  0.0000 -0.5000) k3    : 3X₁⁺(1) + 2X₂⁺(1) + X₄⁺(1) + 3X₅⁺(2) + X₂⁻(1) + 3X₃⁻(1) + X₅⁻(2)
+      bands 1:1          -3.1726 eV  X₃⁻(1)
+      bands 2:3          -0.5290 eV  X₅⁺(2)
+      bands 4:4           0.9476 eV  X₁⁺(1)
+      bands 5:6           1.4258 eV  X₅⁻(2)
+      bands 7:7           1.5080 eV  X₂⁺(1)
+      bands 8:9           1.6868 eV  X₅⁺(2)
+      bands 10:10         2.2939 eV  X₃⁻(1)
+      bands 11:11         4.9559 eV  X₁⁺(1)
+      bands 12:12         7.5914 eV  X₁⁺(1)
+      bands 13:13         7.8190 eV  X₃⁻(1)
+      bands 14:15         8.0768 eV  X₅⁺(2)
+      bands 16:16         8.1614 eV  X₄⁺(1)
+      bands 17:17         8.1894 eV  X₂⁺(1)
+      bands 18:18         8.2471 eV  X₂⁻(1)
+  R   (-0.5000 -0.5000 -0.5000) k10   : R₁⁺(1) + 2R₅⁺(3) + 2R₂⁻(1) + R₃⁻(2) + R₄⁻(3) + R₅⁻(3)
+      bands 1:1          -4.4387 eV  R₂⁻(1)
+      bands 2:4           0.7618 eV  R₄⁻(3)
+      bands 5:6           1.4345 eV  R₃⁻(2)
+      bands 7:9           2.2115 eV  R₅⁻(3)
+      bands 10:10         3.7679 eV  R₂⁻(1)
+      bands 11:13         4.2022 eV  R₅⁺(3)
+      bands 14:14         6.9257 eV  R₁⁺(1)
+      bands 15:17         7.9274 eV  R₅⁺(3)
+  M   ( 0.0000 -0.5000 -0.5000) k6    : 3M₁⁺(1) + M₂⁺(1) + M₃⁺(1) + 3M₄⁺(1) + M₅⁺(2) + 2M₂⁻(1) + 2M₅⁻(2)
+      bands 1:1          -3.8283 eV  M₄⁺(1)
+      bands 2:2          -0.3820 eV  M₂⁻(1)
+      bands 3:3           0.6093 eV  M₁⁺(1)
+      bands 4:5           1.2912 eV  M₅⁻(2)
+      bands 6:7           1.3677 eV  M₅⁺(2)
+      bands 8:8           1.4261 eV  M₃⁺(1)
+      bands 9:9           2.1976 eV  M₂⁺(1)
+      bands 10:10         3.0355 eV  M₄⁺(1)
+      bands 11:12         4.6354 eV  M₅⁻(2)
+      bands 13:13         7.7354 eV  M₂⁻(1)
+      bands 14:14         8.1079 eV  M₁⁺(1)
+      bands 15:15         8.2783 eV  M₄⁺(1)
+      bands 16:16         8.7612 eV  M₁⁺(1)</code></pre><p>The same bands along the DFT path Γ–X–M–Γ–R–X|M–R of <code>outputs/qe_bands.xml</code> (the 12 semicore bands dropped, so the band indices are those of the window), colored by band group, with the multiplets of the table above marked at Γ and R by their band indices and irreps; the dotted lines are the energy window:</p><pre><code class="language-julia hljs">using QuantumEspressoIO
+using CairoMakie
+qe = QuantumEspressoIO.read_pw_xml(joinpath(root, &quot;outputs&quot;, &quot;qe_bands.xml&quot;))
+E_dft = qe.eigenvalues[13:end, :]   # the semicore bands excluded, as in the window
+kpath = KPath(
+    reciprocal_lattice(real_lattice(sm)), map(Vector{Float64}, qe.kpoints),
+    [1, 41, 81, 137, 206, 262, 263, 303], [&quot;Γ&quot;, &quot;X&quot;, &quot;M&quot;, &quot;Γ&quot;, &quot;R&quot;, &quot;X&quot;, &quot;M&quot;, &quot;R&quot;],
+)
+continuous = 1:262   # Γ–X–M–Γ–R–X, without the X|M jump
+kpath_plot = KPath(
+    reciprocal_lattice(real_lattice(sm)), map(Vector{Float64}, qe.kpoints[continuous]),
+    [1, 41, 81, 137, 206, 262], [&quot;Γ&quot;, &quot;X&quot;, &quot;M&quot;, &quot;Γ&quot;, &quot;R&quot;, &quot;X&quot;],
+)
+x = Wannier.CrystalBase.cumulative_distances(kpath_plot)
+groups = [(1:1, :darkorange, &quot;band 1: Sn 5s–I 5p bonding&quot;), (2:10, :grey30, &quot;bands 2–10: I 5p&quot;), (11:13, :firebrick, &quot;bands 11–13: Sn 5p at R, Cs 5d at Γ&quot;), (14:28, :grey70, &quot;bands 14–28&quot;)]
+fig_dft, ax = Wannier.get_bandplot(kpath_plot, E_dft[1:1, continuous]; label = groups[1][3], linecolor = groups[1][2], fermi_energy = qe.fermi_energy)
+for (range, color, label) in groups[2:end], (i, n) in enumerate(range)
+    lines!(ax, x, E_dft[n, continuous]; color, label = i == 1 ? label : nothing)
+end
+hlines!(ax, collect(WINDOW); color = :black, linestyle = :dot, label = &quot;energy window&quot;)
+# multiplet labels at Γ (conduction only, the valence ones crowd) and at R,
+# pushed at least 0.5 eV apart
+for (klabel, ik, align, keep) in ((&quot;Γ&quot;, 137, (:right, :center), m -&gt; first(m.bands) &gt;= 11), (&quot;R&quot;, 206, (:left, :center), m -&gt; true))
+    i = findfirst(==(klabel), bands.klabels)
+    multiplets = filter(keep, bands.multiplets[i])
+    ys = [m.energy for m in multiplets]
+    for j in 2:length(ys)
+        ys[j] = max(ys[j], ys[j - 1] + 0.5)
+    end
+    for (m, y) in zip(multiplets, ys)
+        label = (length(m.bands) == 1 ? &quot;$(first(m.bands))&quot; : &quot;$(first(m.bands))–$(last(m.bands))&quot;) * &quot; &quot; * irrep_string(m.irreps)
+        text!(ax, x[ik] + (align[1] == :left ? 0.03 : -0.03), y; text = label, align, fontsize = 11)
+    end
+end
+Legend(fig_dft[2, 1], ax; orientation = :horizontal, nbanks = 3, merge = true, framevisible = false)
+ylims!(ax, -5, 10)
+fig_dft</code></pre><img src="29e4a613.png" alt="Example block output" width="600" height="450"/><p>The valence band maximum, 3.77 eV, is the <span>$R_2^-$</span> singlet at R (band 10) and the conduction band minimum the <span>$R_5^+$</span> triplet right above it (bands 11–13, Sn 5p). At Γ, however, bands 11–13 are the Cs 5d states (<span>$\Gamma_1^+$</span>, <span>$\Gamma_3^+$</span>), and the Sn 5p <span>$\Gamma_4^-$</span> triplet lies above them: the 13 lowest bands are not an isolated group, and no band representation has their irreps. The 10 valence bands are, uniquely, I 5p + Sn 5s:</p><pre><code class="language-julia hljs">valence = bloch_irreps(sm, setting; bands = 1:10)
+decompose_band_representation(valence)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">1-element Vector{BandRepresentationCombination}:
+ (3c|A₂ᵤ) + (3c|Eᵤ) + (1b|A₁g) [10 bands]</code></pre><pre><code class="language-julia hljs">println(decompose_band_representation(bloch_irreps(sm, setting; bands = 1:13)))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">BandRepresentationCombination[]</code></pre><h2 id="Band-representations-containing-a-frozen-window"><a class="docs-heading-anchor" href="#Band-representations-containing-a-frozen-window">Band representations containing a frozen window</a><a id="Band-representations-containing-a-frozen-window-1"></a><a class="docs-heading-anchor-permalink" href="#Band-representations-containing-a-frozen-window" title="Permalink"></a></h2><p>For entangled bands the question is not which band representation the bands <em>are</em>, but which is the smallest that <em>contains</em> the states we need. With <code>frozen</code>, <a href="../../api/band_representations/#Wannier.decompose_band_representation"><code>decompose_band_representation</code></a> solves the pointwise inequality of disentanglement at the maximal kpoints, <span>$m_f \le m_w \le m_b$</span>: the irreps of the multiplets inside the frozen window must be in the Wannier representation, which must fit in the outer window. By default it returns the combinations of the smallest dimension that has any.</p><p>Freeze 3.0–5.6 eV, the top of the valence band around R and the bottom of the conduction bands (the states a transport calculation needs). The smallest band representation that contains them has four bands, and it is unique: <span>$A_{1g} + T_{1u}$</span> induced from the Sn site, i.e. Sn 5s + Sn 5p.</p><pre><code class="language-julia hljs">decompose_band_representation(bands; frozen = (3.0, 5.6))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">1-element Vector{BandRepresentationCombination}:
+ (1b|A₁g) + (1b|T₁ᵤ) [4 bands]</code></pre><p>Freezing all valence bands with the conduction band bottom needs 13 functions, Sn 5s 5p + I 5p; the usual I 5p + Sn 5p basis (12) is not the smallest band representation of any window, because without Sn 5s the lowest valence band (the Sn 5s–I 5p bonding band at −4.4 to −2.4 eV) cannot be reproduced; it appears once the bottom of the frozen window excludes that band and <code>dimension = 12</code> is asked for:</p><pre><code class="language-julia hljs">decompose_band_representation(bands; frozen = (-6.0, 5.6))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">1-element Vector{BandRepresentationCombination}:
+ (3c|A₂ᵤ) + (3c|Eᵤ) + (1b|A₁g) + (1b|T₁ᵤ) [13 bands]</code></pre><pre><code class="language-julia hljs">decompose_band_representation(bands; frozen = (-1.0, 5.6), dimension = 12)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">1-element Vector{BandRepresentationCombination}:
+ (3c|A₂ᵤ) + (3c|Eᵤ) + (1b|T₁ᵤ) [12 bands]</code></pre><p>Between 4 and 13 functions there are many band representations that contain the gap edges; the table lists them all, with the reference:</p><pre><code class="language-julia hljs">decomposition_reference = read_table(joinpath(reference_dir, &quot;decomposition.csv&quot;))
+all_combinations = decompose_band_representation(bands; frozen = (3.0, 5.6), dimension = 4:13, max_solutions = 1000)
+rows = (decomposition_reference.mesh .== 4) .&amp; (decomposition_reference.candidate .== &quot;gap_edges_4_13&quot;)
+println(length(all_combinations), &quot; combinations, reference &quot;, count(rows))
+for c in all_combinations
+    println(c)
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">45 combinations, reference 45
+(1b|A₁g) + (1b|T₁ᵤ) [4 bands]
+2×(1b|A₁g) + (1b|T₁ᵤ) [5 bands]
+(1b|A₁g) + (1b|T₁ᵤ) + (1a|A₁g) [5 bands]
+(3c|A₂ᵤ) + (1b|T₁ᵤ) [6 bands]
+(1b|A₁g) + 2×(1b|T₁ᵤ) [7 bands]
+(3d|A₁g) + (1b|A₁g) + (1b|T₁ᵤ) [7 bands]
+(3d|A₁g) + (1b|A₁g) + (1a|T₂g) [7 bands]
+(3c|A₂ᵤ) + (1b|A₁g) + (1b|T₁ᵤ) [7 bands]
+(3c|A₂ᵤ) + (1b|T₁ᵤ) + (1a|A₁g) [7 bands]
+(1b|A₁g) + (1b|T₁ᵤ) + (1b|T₂g) [7 bands]
+(1b|A₁g) + (1b|T₁ᵤ) + (1a|T₂g) [7 bands]
+2×(1b|A₁g) + 2×(1b|T₁ᵤ) [8 bands]
+2×(1b|A₁g) + (1b|T₁ᵤ) + (1b|T₂g) [8 bands]
+(1b|A₁g) + 2×(1b|T₁ᵤ) + (1a|A₁g) [8 bands]
+2×(1b|A₁g) + (1b|T₁ᵤ) + (1a|T₂g) [8 bands]
+(3c|A₂ᵤ) + (1b|A₁g) + (1b|T₁ᵤ) + (1a|A₁g) [8 bands]
+(1b|A₁g) + (1b|T₁ᵤ) + (1b|T₂g) + (1a|A₁g) [8 bands]
+(1b|A₁g) + (1b|T₁ᵤ) + (1a|A₁g) + (1a|T₂g) [8 bands]
+(3d|A₁g) + (3c|A₂ᵤ) + (1b|T₁ᵤ) [9 bands]
+(3d|A₁g) + (3c|A₂ᵤ) + (1a|T₂g) [9 bands]
+(3c|A₂ᵤ) + (1b|T₁ᵤ) + (1b|T₂g) [9 bands]
+(3c|A₂ᵤ) + (1b|T₁ᵤ) + (1a|T₂g) [9 bands]
+(3c|Eᵤ) + (1b|A₁g) + (1b|T₁ᵤ) [10 bands]
+(1b|A₁g) + 2×(1b|T₁ᵤ) + (1b|T₂g) [10 bands]
+(3d|A₁g) + (3c|A₂ᵤ) + (1b|A₁g) + (1b|T₁ᵤ) [10 bands]
+(3d|A₁g) + (3c|A₂ᵤ) + (1b|A₁g) + (1a|T₂g) [10 bands]
+(3d|A₁g) + (3c|A₂ᵤ) + (1b|T₁ᵤ) + (1a|A₁g) [10 bands]
+(3d|A₁g) + (3c|A₂ᵤ) + (1a|A₁g) + (1a|T₂g) [10 bands]
+(3d|A₁g) + (1b|A₁g) + (1b|T₁ᵤ) + (1a|T₂g) [10 bands]
+(3c|A₂ᵤ) + (1b|A₁g) + (1b|T₁ᵤ) + (1b|T₂g) [10 bands]
+(3c|A₂ᵤ) + (1b|A₁g) + (1b|T₁ᵤ) + (1a|T₂g) [10 bands]
+(3c|A₂ᵤ) + (1b|T₁ᵤ) + (1b|T₂g) + (1a|A₁g) [10 bands]
+(3c|A₂ᵤ) + (1b|T₁ᵤ) + (1a|A₁g) + (1a|T₂g) [10 bands]
+(3c|Eᵤ) + 2×(1b|A₁g) + (1b|T₁ᵤ) [11 bands]
+2×(1b|A₁g) + 2×(1b|T₁ᵤ) + (1b|T₂g) [11 bands]
+(3c|Eᵤ) + (1b|A₁g) + (1b|T₁ᵤ) + (1a|A₁g) [11 bands]
+(1b|A₁g) + 2×(1b|T₁ᵤ) + (1b|T₂g) + (1a|A₁g) [11 bands]
+(3c|A₂ᵤ) + (1b|A₁g) + (1b|T₁ᵤ) + (1b|T₂g) + (1a|A₁g) [11 bands]
+(3c|A₂ᵤ) + (1b|A₁g) + (1b|T₁ᵤ) + (1a|A₁g) + (1a|T₂g) [11 bands]
+(3c|A₂ᵤ) + (3c|Eᵤ) + (1b|T₁ᵤ) [12 bands]
+(3d|A₁g) + (3c|A₂ᵤ) + (1b|T₁ᵤ) + (1a|T₂g) [12 bands]
+(3c|A₂ᵤ) + (3c|Eᵤ) + (1b|A₁g) + (1b|T₁ᵤ) [13 bands]
+(3c|A₂ᵤ) + (3c|Eᵤ) + (1b|T₁ᵤ) + (1a|A₁g) [13 bands]
+(3d|A₁g) + (3c|A₂ᵤ) + (1b|A₁g) + (1b|T₁ᵤ) + (1a|T₂g) [13 bands]
+(3d|A₁g) + (3c|A₂ᵤ) + (1b|T₁ᵤ) + (1a|A₁g) + (1a|T₂g) [13 bands]</code></pre><p>Most of them add orbitals the DFT bands do not need (a second Sn 5s, Cs 6s or Cs 5d, Sn 5d, or an s orbital at the empty <code>3d</code> site); the three candidates compared below are the smallest band representation of each frozen window:</p><table><tr><th style="text-align: right">name</th><th style="text-align: right">frozen window (eV)</th><th style="text-align: right">combination</th><th style="text-align: right">WFs</th></tr><tr><td style="text-align: right"><code>Sn_sp</code></td><td style="text-align: right">3.0–5.6</td><td style="text-align: right">(1b|A₁g) + (1b|T₁ᵤ)</td><td style="text-align: right">4</td></tr><tr><td style="text-align: right"><code>Ip_Snp</code></td><td style="text-align: right">−1.0–5.6, <code>dimension = 12</code></td><td style="text-align: right">(3c|A₂ᵤ) + (3c|Eᵤ) + (1b|T₁ᵤ)</td><td style="text-align: right">12</td></tr><tr><td style="text-align: right"><code>Sn_sp_Ip</code></td><td style="text-align: right">−6.0–5.6</td><td style="text-align: right">(3c|A₂ᵤ) + (3c|Eᵤ) + (1b|A₁g) + (1b|T₁ᵤ)</td><td style="text-align: right">13</td></tr></table><pre><code class="language-julia hljs">CANDIDATES = [
+    (name = &quot;Sn_sp&quot;, frozen = (3.0, 5.6), dimension = nothing),
+    (name = &quot;Ip_Snp&quot;, frozen = (-1.0, 5.6), dimension = 12),
+    (name = &quot;Sn_sp_Ip&quot;, frozen = (-6.0, 5.6), dimension = nothing),
+]
+combination(bands, c) = only(decompose_band_representation(bands; c.frozen, c.dimension))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">combination (generic function with 1 method)</code></pre><h2 id="Candidate-bases-from-one-set-of-projections"><a class="docs-heading-anchor" href="#Candidate-bases-from-one-set-of-projections">Candidate bases from one set of projections</a><a id="Candidate-bases-from-one-set-of-projections-1"></a><a class="docs-heading-anchor-permalink" href="#Candidate-bases-from-one-set-of-projections" title="Permalink"></a></h2><p><a href="../../api/band_representations/#Wannier.suggest_projections"><code>suggest_projections</code></a> turns a combination into trial orbitals; for the I site (<code>3c</code>, <span>$4/mmm$</span>) the <span>$A_{2u}$</span> orbital is the p orbital along the Sn–I–Sn bond and <span>$E_u$</span> the pair perpendicular to it, in local axes adapted to each site.</p><pre><code class="language-julia hljs">orbitals = Dict(c.name =&gt; suggest_projections(combination(bands, c), setting) for c in CANDIDATES)
+print(format_projections(orbitals[&quot;Sn_sp&quot;]))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">begin projections
+f=0.5000000000,0.5000000000,0.5000000000:l=0,mr=1:z=0.0000000000,0.0000000000,1.0000000000:x=1.0000000000,0.0000000000,0.0000000000
+f=0.5000000000,0.5000000000,0.5000000000:l=1,mr=1:z=0.0000000000,0.0000000000,1.0000000000:x=1.0000000000,0.0000000000,0.0000000000
+f=0.5000000000,0.5000000000,0.5000000000:l=1,mr=2:z=0.0000000000,0.0000000000,1.0000000000:x=1.0000000000,0.0000000000,0.0000000000
+f=0.5000000000,0.5000000000,0.5000000000:l=1,mr=3:z=0.0000000000,0.0000000000,1.0000000000:x=1.0000000000,0.0000000000,0.0000000000
+end projections</code></pre><pre><code class="language-julia hljs">print(format_projections(orbitals[&quot;Ip_Snp&quot;]))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">begin projections
+f=0.0000000000,0.5000000000,0.5000000000:l=1,mr=2:z=0.0000000000,0.0000000000,1.0000000000:x=1.0000000000,0.0000000000,0.0000000000
+f=0.5000000000,0.0000000000,0.5000000000:l=1,mr=2:z=1.0000000000,0.0000000000,0.0000000000:x=0.0000000000,1.0000000000,0.0000000000
+f=0.5000000000,0.5000000000,0.0000000000:l=1,mr=2:z=0.0000000000,1.0000000000,0.0000000000:x=0.0000000000,0.0000000000,1.0000000000
+f=0.0000000000,0.5000000000,0.5000000000:l=1,mr=1:z=0.0000000000,0.0000000000,1.0000000000:x=1.0000000000,0.0000000000,0.0000000000
+f=0.0000000000,0.5000000000,0.5000000000:l=1,mr=3:z=0.0000000000,0.0000000000,1.0000000000:x=1.0000000000,0.0000000000,0.0000000000
+f=0.5000000000,0.0000000000,0.5000000000:l=1,mr=1:z=1.0000000000,0.0000000000,0.0000000000:x=0.0000000000,1.0000000000,0.0000000000
+f=0.5000000000,0.0000000000,0.5000000000:l=1,mr=3:z=1.0000000000,0.0000000000,0.0000000000:x=0.0000000000,1.0000000000,0.0000000000
+f=0.5000000000,0.5000000000,0.0000000000:l=1,mr=1:z=0.0000000000,1.0000000000,0.0000000000:x=0.0000000000,0.0000000000,1.0000000000
+f=0.5000000000,0.5000000000,0.0000000000:l=1,mr=3:z=0.0000000000,1.0000000000,0.0000000000:x=0.0000000000,0.0000000000,1.0000000000
+f=0.5000000000,0.5000000000,0.5000000000:l=1,mr=1:z=0.0000000000,0.0000000000,1.0000000000:x=1.0000000000,0.0000000000,0.0000000000
+f=0.5000000000,0.5000000000,0.5000000000:l=1,mr=2:z=0.0000000000,0.0000000000,1.0000000000:x=1.0000000000,0.0000000000,0.0000000000
+f=0.5000000000,0.5000000000,0.5000000000:l=1,mr=3:z=0.0000000000,0.0000000000,1.0000000000:x=1.0000000000,0.0000000000,0.0000000000
+end projections</code></pre><p>Computing an <code>.amn</code> for each candidate would take one <code>pw2wannier90.x</code> run per basis. Instead, <a href="../../api/model/#Wannier.SymmetricModel-Tuple{TightBindingModel, WannierSymmetry, AbstractVector{&lt;:Integer}}"><code>SymmetricModel(sm, projections, candidates)</code></a> writes every candidate orbital as a linear combination of the superset projections at its center (a subset here; rotated axes and hybrids work too), combines the columns of the superset gauge accordingly, projects onto the covariant subspace of the candidate&#39;s Wannier symmetry and orthonormalizes. The frozen window is then set per candidate with <a href="../../api/localization/#Wannier.set_disentanglement_states!-Tuple{Wannier.Model}"><code>set_disentanglement_states!</code></a>.</p><pre><code class="language-julia hljs">projections = read_nnkp(prefix(4) * &quot;.nnkp&quot;).projections
+function candidate_model(mesh, c)
+    model = SymmetricModel(superset(mesh), projections, orbitals[c.name])
+    set_disentanglement_states!(
+        model; dis_win_min = WINDOW[1], dis_win_max = WINDOW[2], dis_froz_min = c.frozen[1], dis_froz_max = c.frozen[2],
+    )
+    return model
+end
+sm_sp = candidate_model(4, CANDIDATES[1])</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">SymmetricModel{Float64}: CsI3Sn, 28 bands → 4 WFs, 10 IBZ kpoints (4 × 4 × 4), 6 b-vectors
+  Crystal{Float64}: CsI3Sn, 5 atoms
+    lattice (Å):
+      a₁ = 6.28208208  0.0         0.0
+      a₂ = 0.0         6.28208208  0.0
+      a₃ = 0.0         0.0         6.28208208
+    atoms (fractional):
+      Cs  0.0  0.0  0.0
+      Sn  0.5  0.5  0.5
+      I   0.0  0.5  0.5
+      I   0.5  0.0  0.5
+      I   0.5  0.5  0.0
+  WannierSymmetry{Float64}: 96 operations, 48 with time reversal, 4 WFs on 1 site
+    site  center (frac)  WFs
+       1  0.5  0.5  0.5    4
+  IBZ kpoints:
+             k (frac)      star  |G_k|  masked
+      1  0.0   0.0   0.0      1     96
+      2  0.0   0.0   0.25     6     16
+      3  0.0   0.0   0.5      3     32       1
+      4  0.0   0.25  0.25    12      8
+      5  0.0   0.25  0.5     12      8
+      6  0.0   0.5   0.5      3     32
+      7  0.25  0.25  0.25     8     12
+      8  0.25  0.25  0.5     12      8
+      9  0.25  0.5   0.5      6     16
+     10  0.5   0.5   0.5      1     96
+  KSpaceStencil{Float64}: 6 b-vectors, kgrid 4 × 4 × 4
+    recip_lattice (Å⁻¹):
+      b₁ = 1.00017562  0.0         0.0
+      b₂ = 0.0         1.00017562  0.0
+      b₃ = 0.0         0.0         1.00017562
+    b-vectors:
+                   [bx, by, bz] (Å⁻¹)          norm (Å⁻¹)  weight (Å²)
+        1   0.0         0.0         0.2500439   0.2500439    7.9971909
+        2   0.0         0.2500439   0.0         0.2500439    7.9971909
+        3   0.2500439   0.0         0.0         0.2500439    7.9971909
+        4   0.0         0.0        -0.2500439   0.2500439    7.9971909
+        5   0.0        -0.2500439   0.0         0.2500439    7.9971909
+        6  -0.2500439   0.0         0.0         0.2500439    7.9971909
+  projector: 3 group-average iterations, window cuts multiplets at 1 of 10 IBZ kpoints [3]</code></pre><p>The cross-check: the <code>Sn_sp</code> files computed by <code>pw2wannier90.x</code> with the Sn 5s 5p projections gives, after the same covariant projection and orthonormalization, the same starting gauge: the projections are the same columns of the same wave functions.</p><pre><code class="language-julia hljs">sm_sp_p2w = read_w90_ibz(joinpath(root, &quot;k4&quot;, &quot;Sn_sp&quot;, &quot;CsSnI3&quot;))
+set_disentanglement_states!(sm_sp_p2w; dis_win_min = WINDOW[1], dis_win_max = WINDOW[2], dis_froz_min = 3.0, dis_froz_max = 5.6)
+maximum(abs, sm_sp.gauges - sm_sp_p2w.gauges)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">1.1947800110396136e-15</code></pre><h2 id="Feasibility"><a class="docs-heading-anchor" href="#Feasibility">Feasibility</a><a id="Feasibility-1"></a><a class="docs-heading-anchor-permalink" href="#Feasibility" title="Permalink"></a></h2><p>The pointwise condition holds at every irreducible kpoint of every mesh for the three candidates, as <a href="../../api/band_representations/#Wannier.wannier_feasibility-Tuple{KpointNeighbors, BlochSymmetry, AbstractVector{&lt;:WannierIO.Orbital}, AbstractMatrix}"><code>wannier_feasibility</code></a> checks on the candidate models with their frozen windows; the frozen counts per kpoint range from 0 (Sn 5s + 5p freezes nothing at Γ, where the Sn 5p states are 8.4 eV) to the full basis.</p><pre><code class="language-julia hljs">feasibility = read_table(joinpath(reference_dir, &quot;feasibility.csv&quot;))
+@printf(&quot;%-5s %-9s %-4s %-6s %-9s %s\n&quot;, &quot;mesh&quot;, &quot;basis&quot;, &quot;WFs&quot;, &quot;frozen&quot;, &quot;feasible&quot;, &quot;reference&quot;)
+for i in eachindex(feasibility.mesh)
+    mesh, name = Int(feasibility.mesh[i]), String(feasibility.candidate[i])
+    local c = CANDIDATES[findfirst(c -&gt; c.name == name, CANDIDATES)]
+    local report = wannier_feasibility(candidate_model(mesh, c))
+    frozen = &quot;$(Int(feasibility.frozen_min[i]))-$(Int(feasibility.frozen_max[i]))&quot;
+    @printf(&quot;%-5d %-9s %-4d %-6s %-9s %s\n&quot;, mesh, name, Int(feasibility.n_wann[i]), frozen, isfeasible(report), feasibility.feasible[i])
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">mesh  basis     WFs  frozen feasible  reference
+4     Sn_sp     4    0-4    true      true
+4     Ip_Snp    12   9-12   true      true
+4     Sn_sp_Ip  13   10-13  true      true
+6     Sn_sp     4    0-4    true      true
+6     Ip_Snp    12   9-12   true      true
+6     Sn_sp_Ip  13   10-13  true      true
+8     Sn_sp     4    0-4    true      true
+8     Ip_Snp    12   9-12   true      true
+8     Sn_sp_Ip  13   10-13  true      true
+12    Sn_sp     4    0-4    true      true
+12    Ip_Snp    12   9-12   true      true
+12    Sn_sp_Ip  13   10-13  true      true</code></pre><h2 id="Localization-and-interpolation-quality"><a class="docs-heading-anchor" href="#Localization-and-interpolation-quality">Localization and interpolation quality</a><a id="Localization-and-interpolation-quality-1"></a><a class="docs-heading-anchor-permalink" href="#Localization-and-interpolation-quality" title="Permalink"></a></h2><p>The shipped gauges are the converged symmetry-adapted Wannier functions (<code>MarzariVanderbilt()</code> objective, Schur layout, L-BFGS) of each candidate on each mesh; the page reads them, and <code>WANNIER_EXAMPLES_RECOMPUTE=1</code> reruns them (a few minutes). Two numbers judge a basis: the spread, and the error of its interpolated bands against the DFT bands inside the frozen window along the DFT path above, <a href="../../api/interpolation/#Wannier.band_energy_residual-Tuple{AbstractMatrix{&lt;:Real}, AbstractMatrix{&lt;:Real}}"><code>band_energy_residual</code></a>. The window sits in the middle of the spectrum, so it is not known which interpolated band is the lowest one inside: at each kpoint the DFT states inside the window are matched one to one, in energy order, to the contiguous block of interpolated bands of least squared error (<code>block_search = true</code>). A basis that misses a state is charged for it, where a nearest-band match would let two states share one band.</p><pre><code class="language-julia hljs">spreads = read_table(joinpath(reference_dir, &quot;spreads.csv&quot;))
+# a long run returns its stored result, unless the environment sets
+# WANNIER_EXAMPLES_RECOMPUTE=1 to rerun it
+stored(compute, result) = get(ENV, &quot;WANNIER_EXAMPLES_RECOMPUTE&quot;, &quot;0&quot;) == &quot;1&quot; ? compute() : result
+results = Dict{Tuple{Int, String}, Any}()
+@printf(&quot;%-5s %-9s %-4s %10s %10s %8s %8s %10s %10s\n&quot;, &quot;mesh&quot;, &quot;basis&quot;, &quot;WFs&quot;, &quot;Ω (Å²)&quot;, &quot;reference&quot;, &quot;min ω&quot;, &quot;max ω&quot;, &quot;rms (meV)&quot;, &quot;max (meV)&quot;)
+for i in eachindex(spreads.mesh)
+    mesh, name = Int(spreads.mesh[i]), String(spreads.candidate[i])
+    local c = CANDIDATES[findfirst(c -&gt; c.name == name, CANDIDATES)]
+    local model = candidate_model(mesh, c)
+    U_ibz = stored(read_u_mat(joinpath(root, &quot;gauges&quot;, &quot;k$(mesh)_$(name)_u_ibz.mat&quot;)).U) do
+        localize(model; max_iter = 3000, g_tol = 1.0e-8, show_every = 0)
+    end
+    sp = spread(model, U_ibz)   # evaluated on the IBZ
+    tb = TightBindingModel(model, U_ibz; centers = :target)
+    E_tb = band_structure(tb, kpath).band_energy
+    err = band_energy_residual(E_tb, E_dft; window = c.frozen, block_search = true)
+    results[(mesh, name)] = (; model, U_ibz, sp, E_tb, err)
+    @printf(
+        &quot;%-5d %-9s %-4d %10.4f %10.4f %8.3f %8.3f %10.1f %10.1f\n&quot;, mesh, name, Wannier.n_wannier(model), sp.Ω,
+        spreads.omega_sawf_A2[i], minimum(sp.ω), maximum(sp.ω), 1000 * err.rms, 1000 * err.max
+    )
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">mesh  basis     WFs      Ω (Å²)  reference    min ω    max ω  rms (meV)  max (meV)
+4     Sn_sp     4       18.8932    18.8932    4.168    6.390      403.1     1325.0
+4     Ip_Snp    12      33.6617    33.6617    2.312    3.680        6.4       45.1
+4     Sn_sp_Ip  13      33.6360    33.6360    2.116    3.719        3.7       38.6
+6     Sn_sp     4       25.7845    25.7845    6.130    6.552       30.1      204.5
+6     Ip_Snp    12      35.7829    35.7829    2.364    4.026        1.2       12.8
+6     Sn_sp_Ip  13      35.4749    35.4749    2.172    4.065        0.7       11.0
+8     Sn_sp     4       26.7887    26.7887    6.534    6.752       17.9      110.8
+8     Ip_Snp    12      36.2114    36.2114    2.385    4.075        0.5        9.2
+8     Sn_sp_Ip  13      35.7881    35.7881    2.187    4.107        0.4        9.1
+12    Sn_sp     4       27.7296    27.7296    6.381    7.116        9.3       71.9
+12    Ip_Snp    12      36.9309    36.9309    2.398    4.202        0.2        6.2
+12    Sn_sp_Ip  13      36.4160    36.4160    2.200    4.234        0.2        6.3</code></pre><p>The same numbers as two mesh × basis tables: the interpolation error inside each basis&#39;s frozen window (rms / max, meV), and the spread per function (Å², the smallest and the largest):</p><pre><code class="language-julia hljs">using Markdown
+meshes = sort(unique(Int.(spreads.mesh)))
+columns = [&quot;`$(c.name)` ($(length(orbitals[c.name])) WFs)&quot; for c in CANDIDATES]
+function pivot(title, cell)
+    lines = [&quot;**$title**&quot;, &quot;&quot;, &quot;| mesh | &quot; * join(columns, &quot; | &quot;) * &quot; |&quot;, &quot;|---|&quot; * &quot;---|&quot;^length(CANDIDATES)]
+    for mesh in meshes
+        push!(lines, &quot;| $(mesh)³ | &quot; * join([cell(results[(mesh, c.name)]) for c in CANDIDATES], &quot; | &quot;) * &quot; |&quot;)
+    end
+    return join(lines, &quot;\n&quot;) * &quot;\n\n&quot;
+end
+Markdown.parse(
+    pivot(&quot;Interpolation error inside the frozen window, rms / max (meV)&quot;, r -&gt; @sprintf(&quot;%.1f / %.1f&quot;, 1000 * r.err.rms, 1000 * r.err.max)) *
+        pivot(&quot;Spread per function, smallest – largest (Å²)&quot;, r -&gt; @sprintf(&quot;%.2f – %.2f&quot;, minimum(r.sp.ω), maximum(r.sp.ω)))
+)</code></pre><div class="markdown"><p><strong>Interpolation error inside the frozen window, rms / max &#40;meV&#41;</strong></p>
+<table><tr><th align="right">mesh</th><th align="right"><code>Sn_sp</code> &#40;4 WFs&#41;</th><th align="right"><code>Ip_Snp</code> &#40;12 WFs&#41;</th><th align="right"><code>Sn_sp_Ip</code> &#40;13 WFs&#41;</th></tr><tr><td align="right">4³</td><td align="right">403.1 / 1325.0</td><td align="right">6.4 / 45.1</td><td align="right">3.7 / 38.6</td></tr><tr><td align="right">6³</td><td align="right">30.1 / 204.5</td><td align="right">1.2 / 12.8</td><td align="right">0.7 / 11.0</td></tr><tr><td align="right">8³</td><td align="right">17.9 / 110.8</td><td align="right">0.5 / 9.2</td><td align="right">0.4 / 9.1</td></tr><tr><td align="right">12³</td><td align="right">9.3 / 71.9</td><td align="right">0.2 / 6.2</td><td align="right">0.2 / 6.3</td></tr></table>
+<p><strong>Spread per function, smallest – largest &#40;Å²&#41;</strong></p>
+<table><tr><th align="right">mesh</th><th align="right"><code>Sn_sp</code> &#40;4 WFs&#41;</th><th align="right"><code>Ip_Snp</code> &#40;12 WFs&#41;</th><th align="right"><code>Sn_sp_Ip</code> &#40;13 WFs&#41;</th></tr><tr><td align="right">4³</td><td align="right">4.17 – 6.39</td><td align="right">2.31 – 3.68</td><td align="right">2.12 – 3.72</td></tr><tr><td align="right">6³</td><td align="right">6.13 – 6.55</td><td align="right">2.36 – 4.03</td><td align="right">2.17 – 4.07</td></tr><tr><td align="right">8³</td><td align="right">6.53 – 6.75</td><td align="right">2.38 – 4.08</td><td align="right">2.19 – 4.11</td></tr><tr><td align="right">12³</td><td align="right">6.38 – 7.12</td><td align="right">2.40 – 4.20</td><td align="right">2.20 – 4.23</td></tr></table>
+</div><p>The four Sn 5s 5p functions are large (6.4 Å² for s and 7.1 Å² for each p on <span>$12^3$</span>, against 2–4 Å² for the I 5p functions of the other two bases): they describe antibonding Sn–I states that extend over the octahedron, and the coarse meshes under-sample them. Their interpolation error inside the frozen window falls by a factor 40 from <span>$4^3$</span> to <span>$12^3$</span>, where it is 9 meV rms (72 meV at worst, at the top of the window); the 12- and 13-function bases are below 1 meV rms from <span>$8^3$</span> on (1.2 and 0.7 meV on <span>$6^3$</span>). On the <span>$12^3$</span> mesh the 4-function basis reproduces the gap edges with a third of the functions of the I 5p + Sn 5p basis. The band representations single this basis out before any optimization; the comparison quantifies what it costs, the dense mesh.</p><h2 id="The-interpolated-bands"><a class="docs-heading-anchor" href="#The-interpolated-bands">The interpolated bands</a><a id="The-interpolated-bands-1"></a><a class="docs-heading-anchor-permalink" href="#The-interpolated-bands" title="Permalink"></a></h2><p>The dense-mesh bands of the two extremes, with the DFT bands and the frozen window of the 4-function basis:</p><pre><code class="language-julia hljs">mesh_plot = maximum(Int.(spreads.mesh))
+fig, ax, plt = Wannier.get_bandplot(
+    kpath_plot, E_dft[:, continuous]; label = &quot;QE DFT&quot;, linecolor = :grey, fermi_energy = qe.fermi_energy,
+)
+for (name, color, label) in ((&quot;Sn_sp_Ip&quot;, :royalblue, &quot;Sn sp + I p (13)&quot;), (&quot;Sn_sp&quot;, :firebrick, &quot;Sn s + Sn p (4)&quot;))
+    E = results[(mesh_plot, name)].E_tb
+    for n in axes(E, 1)
+        lines!(ax, x, E[n, continuous]; color, linestyle = :dash, label = &quot;$label, $(mesh_plot)³&quot;)
+    end
+end
+hlines!(ax, [3.0, 5.6]; color = :black, linestyle = :dot, label = &quot;frozen window of Sn s + Sn p&quot;)
+Legend(fig[2, 1], ax; orientation = :horizontal, nbanks = 2, merge = true, framevisible = false)
+ylims!(ax, -6, 10)
+fig</code></pre><img src="008dbbb8.png" alt="Example block output" width="600" height="450"/><h2 id="What-to-take-away"><a class="docs-heading-anchor" href="#What-to-take-away">What to take away</a><a id="What-to-take-away-1"></a><a class="docs-heading-anchor-permalink" href="#What-to-take-away" title="Permalink"></a></h2><ul><li>An energy window of entangled bands has no band representation, but the smallest band representation <em>containing</em> its frozen states is well defined: <code>decompose_band_representation(bands; frozen)</code> finds it from the irreps at the maximal kpoints, with <code>dimension</code> for the larger ones.</li><li>For CsSnI₃ the gap edges need 4 functions, Sn 5s + Sn 5p, uniquely; the whole valence manifold with the conduction band bottom needs 13.</li><li>One <code>.amn</code> of atomic orbitals serves every candidate: <code>SymmetricModel(sm, projections, candidates)</code> recombines it, and the starting gauge equals the one <code>pw2wannier90.x</code> computes directly.</li><li>The smallest basis is the most delocalized and needs the densest mesh: the interpolation error inside the frozen window, not the spread alone, decides which mesh makes it usable.</li></ul><hr/><p><em>This page was generated using <a href="https://github.com/fredrikekre/Literate.jl">Literate.jl</a>.</em></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../tqc_csau3s2/">« 5.8 Constructive test: CsAu3S2</a><a class="docs-footer-nextpage" href="../tqc_relativistic/">5.10 Relativistic orbitals »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 25 December 2026 02:44">Friday 25 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

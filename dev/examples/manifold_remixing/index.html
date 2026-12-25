@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>3.3 Manifold remixing · Wannier.jl</title><meta name="title" content="3.3 Manifold remixing · Wannier.jl"/><meta property="og:title" content="3.3 Manifold remixing · Wannier.jl"/><meta property="twitter:title" content="3.3 Manifold remixing · Wannier.jl"/><meta name="description" content="Documentation for Wannier.jl."/><meta property="og:description" content="Documentation for Wannier.jl."/><meta property="twitter:description" content="Documentation for Wannier.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">Wannier.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../start/">Getting Started</a></li><li><span class="tocitem">Examples</span><ul><li><a class="tocitem" href="../../examples_foreword/">Foreword</a></li><li><input class="collapse-toggle" id="menuitem-3-2" type="checkbox"/><label class="tocitem" for="menuitem-3-2"><span class="docs-label">1 Maximally localized WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../maximal_localization/">1.1 Maximal localization</a></li><li><a class="tocitem" href="../disentanglement/">1.2 Disentanglement</a></li><li><a class="tocitem" href="../realspace_wf/">1.3 Real-space WFs</a></li><li><a class="tocitem" href="../center_constraint/">1.4 Constrain WF centers</a></li><li><a class="tocitem" href="../objectives_and_solvers/">1.5 Objectives, layouts &amp; solvers</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-3" type="checkbox"/><label class="tocitem" for="menuitem-3-3"><span class="docs-label">2 Interpolation</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../band_structure/">2.1 Band structure</a></li><li><a class="tocitem" href="../fermi_surface/">2.2 Fermi surface</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-4" type="checkbox" checked/><label class="tocitem" for="menuitem-3-4"><span class="docs-label">3 Parallel transport</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../parallel_transport/">3.1 Parallel transport: MoS2</a></li><li><a class="tocitem" href="../parallel_transport_bvectors/">3.2 PT with cubic b-vectors</a></li><li class="is-active"><a class="tocitem" href>3.3 Manifold remixing</a><ul class="internal"><li><a class="tocitem" href="#Outline"><span>Outline</span></a></li><li><a class="tocitem" href="#Preparation"><span>Preparation</span></a></li><li><a class="tocitem" href="#Model-construction"><span>Model construction</span></a></li><li><a class="tocitem" href="#Disentanglement"><span>Disentanglement</span></a></li><li><a class="tocitem" href="#Splitting-the-model"><span>Splitting the model</span></a></li><li><a class="tocitem" href="#Further-maximal-localization"><span>Further maximal localization</span></a></li><li><a class="tocitem" href="#Comparing-spreads"><span>Comparing spreads</span></a></li><li><a class="tocitem" href="#Band-structure"><span>Band structure</span></a></li></ul></li><li><a class="tocitem" href="../manifold_remixing_bvectors/">3.4 Remixing with cubic b-vectors</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-5" type="checkbox"/><label class="tocitem" for="menuitem-3-5"><span class="docs-label">4 Symmetry-adapted WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../sawf_graphene/">4.1 Graphene</a></li><li><a class="tocitem" href="../sawf_ge4ru4/">4.2 Ge4Ru4</a></li><li><a class="tocitem" href="../sawf_zrsis/">4.3 ZrSiS with SOC</a></li><li><a class="tocitem" href="../sawf_gaas/">4.4 GaAs: projectability with SOC</a></li><li><a class="tocitem" href="../sawf_fe/">4.5 Fe Berry curvature</a></li><li><a class="tocitem" href="../sawf_transfer/">4.6 Gauge transfer between meshes</a></li><li><a class="tocitem" href="../sawf_si_hse/">4.7 Representation noise: Si HSE</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-6" type="checkbox"/><label class="tocitem" for="menuitem-3-6"><span class="docs-label">5 Band representations</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../tqc_srvo3/">5.1 SrVO3 crystal field</a></li><li><a class="tocitem" href="../tqc_gaas/">5.2 GaAs versus Si</a></li><li><a class="tocitem" href="../tqc_ge4ru4_ranking/">5.3 Ranking targets: Ge4Ru4</a></li><li><a class="tocitem" href="../tqc_silicon/">5.4 Constructive test: Si</a></li><li><a class="tocitem" href="../tqc_bi2se3/">5.5 Constructive test: Bi2Se3</a></li><li><a class="tocitem" href="../tqc_kane_mele/">5.6 Constructive test: Kane-Mele</a></li><li><a class="tocitem" href="../tqc_quartic/">5.7 Quartic gradient energy: Dirac model</a></li><li><a class="tocitem" href="../tqc_csau3s2/">5.8 Constructive test: CsAu3S2</a></li><li><a class="tocitem" href="../tqc_cssni3/">5.9 Minimal basis of a window: CsSnI3</a></li><li><a class="tocitem" href="../tqc_relativistic/">5.10 Relativistic orbitals</a></li><li><a class="tocitem" href="../select_basis_inp/">5.11 Selecting a basis: InP</a></li></ul></li></ul></li><li><span class="tocitem">Practical Guides</span><ul><li><a class="tocitem" href="../../performance/">Performance</a></li><li><a class="tocitem" href="../../theory/symmetry_noise/">Symmetry noise in the input files</a></li></ul></li><li><span class="tocitem">Theory</span><ul><li><a class="tocitem" href="../../theory/normalization/">Normalization</a></li><li><a class="tocitem" href="../../theory/discretization/"><span>$k$</span>-space Discretization</a></li><li><a class="tocitem" href="../../theory/initial_projection/">Initial projection</a></li><li><a class="tocitem" href="../../theory/algorithm/">Localization</a></li><li><a class="tocitem" href="../../theory/fourier/">Wannier Interpolation</a></li></ul></li><li><span class="tocitem">API</span><ul><li><a class="tocitem" href="../../api/util/">Utility</a></li><li><a class="tocitem" href="../../api/io/">Input/Output</a></li><li><a class="tocitem" href="../../api/model/">Model</a></li><li><a class="tocitem" href="../../api/bvector/"><span>$b$</span>-vector</a></li><li><a class="tocitem" href="../../api/localization/">Localization</a></li><li><a class="tocitem" href="../../api/chord_functionals/">Chord functionals</a></li><li><a class="tocitem" href="../../api/parallel_transport/">Parallel transport</a></li><li><a class="tocitem" href="../../api/symmetry/">Symmetry-adapted localization</a></li><li><a class="tocitem" href="../../api/symmetry_operations/">Symmetry operations</a></li><li><a class="tocitem" href="../../api/band_representations/">Band representations</a></li><li><a class="tocitem" href="../../api/realspace/">Real space</a></li><li><a class="tocitem" href="../../api/interpolation/">Interpolation</a></li><li><a class="tocitem" href="../../api/tools/">Tools</a></li></ul></li><li><span class="tocitem">Development</span><ul><li><a class="tocitem" href="../../architecture/">Architecture</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Examples</a></li><li><a class="is-disabled">3 Parallel transport</a></li><li class="is-active"><a href>3.3 Manifold remixing</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>3.3 Manifold remixing</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl/blob/main/docs/literate/examples/manifold_remixing.jl" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Separating-the-valence-and-conduction-manifolds-of-silicon"><a class="docs-heading-anchor" href="#Separating-the-valence-and-conduction-manifolds-of-silicon">Separating the valence and conduction manifolds of silicon</a><a id="Separating-the-valence-and-conduction-manifolds-of-silicon-1"></a><a class="docs-heading-anchor-permalink" href="#Separating-the-valence-and-conduction-manifolds-of-silicon" title="Permalink"></a></h1><p><a href="https://mybinder.org/v2/gh/qiaojunfeng/Wannier.jl/gh-pages?filepath=dev/examples/manifold_remixing.ipynb"><img src="https://mybinder.org/badge_logo.svg" alt/></a> <a href="https://nbviewer.jupyter.org/github/qiaojunfeng/Wannier.jl/blob/gh-pages/dev/examples/manifold_remixing.ipynb"><img src="https://img.shields.io/badge/show-nbviewer-579ACA.svg" alt/></a></p><p>In the previous tutorial, we have seen how to use the <code>parallel_transport</code> function to automate the construction of WFs for isolated manifold.</p><p>In this tutorial, we will again use this technique, combined with disentanglement, to Wannierize the valence and conduction manifolds of silicon, separately.</p><p>Usually, Wannierization of valence or conduction manifold is difficult because there is no prior knowledge of the bonding or anti-bonding orbitals, except for simple system.</p><p>For the valence manifold, since it is isolated, we can</p><ul><li>use random Gaussian as initial projections, then run many iterations of maxiaml localization,</li><li>use SCDM for the isolated manifold, then run maximal localization.</li></ul><p>However, for the conduction manifold, it is entangled with higher energy bands, so the random Gaussian is not applicable. In such case, we can</p><ul><li>use SCDM with specified <span>$\mu$</span> and <span>$\sigma$</span> for the conduction manifold,   then run maximal localization.</li></ul><p>However, the quality of Wannierization sensitively depends on the <span>$\mu$</span> and <span>$\sigma$</span>, and also SCDM works in real space which is more memory consuming.</p><p>Now, our solution is</p><ul><li>run the normal disentanglement on valence + conduction manifold, the initial guess   can be the analytic spdf projectors, or using numerical atomic orbitals (NAOs)   from pseudopotentials (for plane-wave code like QE, this automates the initial   projections for the disentanglement).</li><li>separate the valence + conduction manifold into two, by diagonalizing the Wannier   gauge Hamiltonian, the eigenvectors are unitary matrices, in which the upper (lower)   part maps to the valence (conduction) manifold. Thus we have two separated submanifolds.</li><li>run the <code>parallel_transport</code> on the separated submanifolds, to construct the   parallel transport gauge (PTG) for valence and conduction, respectively.   We can further run optimal rotation and maximal localization to smoothen the gauge.</li></ul><p>The disentanglement generates a smooth &quot;total&quot; manifold, helping us getting rid of higher energy states, and the PTG automates the gauge construction for the two separated submanifolds. In final, we have an automated approach to Wannierize the valence and/or conduction manifolds without human intervention.</p><h2 id="Outline"><a class="docs-heading-anchor" href="#Outline">Outline</a><a id="Outline-1"></a><a class="docs-heading-anchor-permalink" href="#Outline" title="Permalink"></a></h2><ol><li>construct a <a href="../../api/model/#Wannier.Model"><code>Model</code></a>, by reading the <code>win</code>, <code>amn</code>, <code>mmn</code>, and <code>eig</code> files</li><li>split the <code>Model</code> by diagonalizing the Wannier gauge Hamiltonian</li><li>run <a href="../../api/parallel_transport/#Wannier.parallel_transport-Union{Tuple{Wannier.Model{T}}, Tuple{T}} where T&lt;:Real"><code>parallel_transport</code></a> on the two <code>Model</code>s to construct PTG for valence  and conduction, respectively</li><li>maxiaml localize to smoothen the PTG</li><li>interpolate band structures</li></ol><h2 id="Preparation"><a class="docs-heading-anchor" href="#Preparation">Preparation</a><a id="Preparation-1"></a><a class="docs-heading-anchor-permalink" href="#Preparation" title="Permalink"></a></h2><p>Load the package</p><pre><code class="language-julia hljs">using Wannier
+using Wannier.Datasets
+using CairoMakie</code></pre><h2 id="Model-construction"><a class="docs-heading-anchor" href="#Model-construction">Model construction</a><a id="Model-construction-1"></a><a class="docs-heading-anchor-permalink" href="#Model-construction" title="Permalink"></a></h2><p>We will use the <a href="../../api/io/#Wannier.read_w90-Tuple{AbstractString}"><code>read_w90</code></a> function to read the <code>win</code>, <code>amn</code>, <code>mmn</code>, and <code>eig</code> files, and construct a <a href="../../api/model/#Wannier.Model"><code>Model</code></a> that abstracts the calculation</p><pre><code class="language-julia hljs">model = read_w90(dataset&quot;Si2/Si2&quot;)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Model{Float64}: Si2, 16 bands → 8 WFs, 729 kpoints (9 × 9 × 9), 8 b-vectors
+  Crystal{Float64}: Si2, 2 atoms
+    lattice (Å):
+      a₁ = 0.0       2.715265  2.715265
+      a₂ = 2.715265  0.0       2.715265
+      a₃ = 2.715265  2.715265  0.0
+    atoms (fractional):
+      Si  0.0   0.0   0.0
+      Si  0.25  0.25  0.25
+  KSpaceStencil{Float64}: 8 b-vectors, kgrid 9 × 9 × 9
+    recip_lattice (Å⁻¹):
+      b₁ = -1.15701143   1.15701143   1.15701143
+      b₂ =  1.15701143  -1.15701143   1.15701143
+      b₃ =  1.15701143   1.15701143  -1.15701143
+    b-vectors:
+                    [bx, by, bz] (Å⁻¹)            norm (Å⁻¹)  weight (Å²)
+        1   0.12855683   0.12855683  -0.12855683  0.22266695   7.56344633
+        2   0.12855683  -0.12855683   0.12855683  0.22266695   7.56344633
+        3  -0.12855683   0.12855683   0.12855683  0.22266695   7.56344633
+        4   0.12855683   0.12855683   0.12855683  0.22266695   7.56344633
+        5  -0.12855683  -0.12855683   0.12855683  0.22266695   7.56344633
+        6  -0.12855683   0.12855683  -0.12855683  0.22266695   7.56344633
+        7   0.12855683  -0.12855683  -0.12855683  0.22266695   7.56344633
+        8  -0.12855683  -0.12855683  -0.12855683  0.22266695   7.56344633</code></pre><h2 id="Disentanglement"><a class="docs-heading-anchor" href="#Disentanglement">Disentanglement</a><a id="Disentanglement-1"></a><a class="docs-heading-anchor-permalink" href="#Disentanglement" title="Permalink"></a></h2><p>First let&#39;s disentangle the valence + conduction manifold,</p><pre><code class="language-julia hljs">U = localize(model);</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Input gauge: Ω = 19.68223145 (before imposing the constraints)
+Initial spread:
+   WF         center [rx, ry, rz] (Å)         spread (Å²)
+    1  -0.00000001   0.0          0.0          3.59290418
+    2   0.00000215  -0.0000173    0.00000003   4.91257268
+    3   0.0         -0.00001731  -0.00001661   4.9141283
+    4   0.00000202   0.00000001  -0.00001813   4.91880821
+    5   1.3576325    1.3576325    1.3576325    3.59290419
+    6   1.3576305    1.35764994   1.35763247   4.91642366
+    7   1.35763248   1.35764968   1.35764986   4.91687618
+    8   1.35763032   1.3576325    1.35764989   4.91221994
+Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD
+   ΩI  = 27.64380148
+   Ω̃   =  9.03303587
+   ΩOD =  8.73590502
+   ΩD  =  0.29713084
+   Ω   = 36.67683734
+
+ iter             Ω            ΩI           ΩOD            ΩD             Δ       |g|
+    0   36.67683734   27.64380148    8.73590502    0.29713084                3.133e-01
+   10   23.51044980   16.33495603    6.91479624    0.26069753   -0.03193307  3.897e-03
+   20   23.45155593   16.33167640    6.87238571    0.24749383   -0.00060478  4.602e-04
+   30   23.45091699   16.33356317    6.86847099    0.24888282   -0.00000147  2.186e-05
+   33   23.45091553   16.33340933    6.86853689    0.24896931   -0.00000022  9.450e-06
+
+Stopped after 33 iterations: gradient_tolerance, |g| = 9.450e-06
+Final spread:
+   WF         center [rx, ry, rz] (Å)         spread (Å²)
+    1   0.00000429  -0.00001088  -0.00001137   1.94179465
+    2   0.00001586  -0.00006311   0.00005656   3.26095435
+    3  -0.00001627  -0.00005927  -0.00006341   3.26108585
+    4   0.00001317   0.00005318  -0.00006645   3.26161499
+    5   1.35762805   1.35764318   1.35764403   1.94178865
+    6   1.35761796   1.35769014   1.35757618   3.26143347
+    7   1.35764885   1.35769704   1.35769398   3.26142018
+    8   1.35761738   1.35757957   1.35770153   3.2608234
+Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD
+   ΩI  = 16.33340933
+   Ω̃   =  7.1175062
+   ΩOD =  6.86853689
+   ΩD  =  0.24896931
+   Ω   = 23.45091553</code></pre><h2 id="Splitting-the-model"><a class="docs-heading-anchor" href="#Splitting-the-model">Splitting the model</a><a id="Splitting-the-model-1"></a><a class="docs-heading-anchor-permalink" href="#Splitting-the-model" title="Permalink"></a></h2><p>Then we split the model into two, by diagonalizing the Wannier gauge Hamiltonian, we need to pass it the number of valence bands, <code>n_val</code>,</p><pre><code class="language-julia hljs">n_val = 4
+(model_v, Uv), (model_c, Uc) = split_model(model, n_val)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">2-element Vector{Tuple{Any, Any}}:
+ (Model(Si2, 4 bands, 4 WFs, 729 kpoints), ComplexF64[0.3814041497534477 - 0.921317906477265im 2.3239346147649774e-10 + 4.873146031842584e-10im 5.573482720080917e-10 - 4.690025721227963e-10im 1.0051099058415832e-9 - 1.1016908063041825e-9im; 1.708966146261948e-9 + 3.122025504808122e-10im 0.08686831208013579 - 0.08872859682390366im -0.8881403906654181 - 0.19816269959904503im 0.08423686112674333 - 0.2748095691460409im; … ; 4.659083663144676e-10 - 1.3123526345600527e-10im -4.299433384115681e-8 - 3.1526010754636843e-8im 7.0765909890196685e-9 - 2.6672936149335227e-9im -1.986699447176208e-9 + 2.2389379560799035e-10im; -3.768996733420718e-9 + 5.843672684024228e-9im -5.435340011405998e-9 + 4.108719319634302e-9im -4.996134561618959e-9 - 7.268893889578187e-10im -0.12157633489094705 + 0.07831532197932267im;;; 0.0915881958312698 + 0.9927233235457974im 0.002975433170495631 - 0.0018111950361497653im 2.73977360810267e-11 + 1.0311492306300469e-10im -1.1380254130895528e-9 - 2.7179472272253376e-11im; -0.0031139259796286872 - 0.005699978106227313im 0.5624054146378872 - 0.7945017288671601im -2.4668247524698863e-9 - 6.053620553845161e-9im 3.9512130161274244e-8 - 2.8534590789984926e-8im; … ; 0.0007983865447491814 - 0.00047333670056332044im -0.02442592338452886 - 0.016032264476043584im -2.6404820471834812e-9 + 1.1966305991473145e-8im 3.028768311453246e-9 - 6.322726088120826e-9im; 3.973717564443708e-9 + 2.9934204131961666e-8im -1.2463121786416993e-7 + 5.693389064796461e-8im 2.976902814533222e-9 + 1.5065566513934592e-8im -0.01603742421571044 + 0.003360186846172203im;;; 0.7790376220130717 - 0.6210194365232348im -0.008267545936542109 - 0.0034813656742278265im -4.101431952529693e-10 - 1.1345642288087064e-10im 3.876351738909791e-9 + 2.7338178688669232e-9im; -0.01237482823487257 - 0.0063886532118651584im -0.02224430993594595 - 0.9813587640527708im 2.1576661555027724e-9 + 1.943026220913272e-9im -3.2430821098712154e-9 + 1.1293651815387224e-8im; … ; 0.01393397298033648 + 0.010413607822929806im 0.0010836696370366272 - 0.007549748890862552im 3.1082000530476267e-9 - 1.8251140885841516e-8im -2.96953794167205e-8 + 8.328899885719098e-8im; 3.986524866129391e-9 + 3.0965051308632537e-9im -2.9434057419616496e-9 + 1.0429412657713404e-9im -2.859305023132641e-8 - 4.201486505928109e-8im 0.02282898200575395 - 0.036031041250370405im;;; … ;;; 0.6243993114133024 - 0.7755961451012726im 0.003461494730032627 + 0.005577077511285389im 0.004832662377986501 - 0.002678343077515584im 5.58855312590765e-9 - 9.060247233901328e-10im; 0.006235694086097948 - 0.008153560582041142im -0.5383201429045386 - 0.8209383971945964im -0.05082014672133804 + 0.029844584921723177im -9.023505341145553e-9 + 2.1085042318824227e-9im; … ; 4.005899863012349e-9 - 7.54901144564097e-9im 2.6017555272079843e-9 + 3.48952980486407e-9im -2.4050988456016176e-9 + 5.956746848198808e-9im 0.18525309372365853 + 0.011099324552716878im; 0.016051054442398034 - 7.409788056986655e-5im -0.0023285648723048863 + 0.006734860512784557im -0.00659543165450947 - 0.002651776397473212im 7.969541564658927e-8 + 6.531961265860126e-8im;;; -0.9962233874617099 + 0.02502404718932047im -1.3577597379743622e-9 - 1.0397536720496703e-9im 0.004920467889024477 - 0.00012359665820264876im 1.145965025862938e-9 - 1.3519626153418966e-9im; 1.7100314220197532e-9 + 1.7682442454702851e-9im -0.38732409584082755 - 0.8990062271192018im -3.3110200553521096e-8 + 2.11420151385866e-8im 3.9793776326358566e-8 + 3.47322012261579e-8im; … ; -1.465887262746754e-8 - 9.370441794026574e-9im -0.02982757077458087 - 0.025342256394434597im -2.5146129912383998e-8 - 1.0732666977375516e-9im 1.4480350080837184e-7 + 1.6893138597877387e-8im; -0.015353999329497565 + 0.007526807000252073im 7.698818027535026e-9 - 1.7254377327954873e-8im -0.060923958576322275 + 0.02986599688066506im 6.450226630372111e-9 - 3.385596048114324e-8im;;; 0.8915134986855405 - 0.4461969032438312im -0.0027689132544055535 - 0.0021134685514044155im -3.8869969989312456e-10 + 1.4844410513865588e-10im -5.910054611127193e-9 - 2.216559374803623e-8im; -0.005086968690150587 - 0.004038444686812373im 0.20881013634521134 - 0.9507529505327814im -1.009336775538753e-9 + 4.497768687150673e-9im -1.6951992906248266e-7 + 1.5501032883073988e-7im; … ; -0.0005266489239771181 - 0.0007642713850852315im -0.014330232988771036 + 0.025461809133536975im 1.4031368599624612e-8 - 3.848558609748334e-9im 4.291262894776439e-8 - 2.7059173702468388e-8im; 4.152567302885435e-7 - 3.7278024285303096e-8im 2.3383382830387732e-7 + 4.1139828212574364e-7im 1.5004486250691507e-8 + 2.5718690168860525e-8im 0.001925002181118081 - 0.01627216408988165im])
+ (Model(Si2, 4 bands, 4 WFs, 729 kpoints), ComplexF64[3.7670655472965235e-11 - 2.9918060127822026e-11im -2.247621469787613e-10 + 9.392451464366483e-12im -8.646692822561299e-10 + 2.0549016414949026e-9im -6.886336703719732e-11 + 1.5633835875526204e-10im; 2.9847542329600895e-9 - 3.916373198623072e-9im 5.4108176985661645e-9 + 5.564997194953799e-9im 1.1650354642925974e-7 + 2.4757511003115277e-8im 1.7026653785108846e-9 - 3.730567065205451e-9im; … ; 5.249102452771677e-9 + 8.0515286883473e-10im -4.2744774742011176e-8 + 3.5041261036643476e-8im 6.2151848323107525e-9 - 3.811281050380974e-8im -0.12858926758084102 + 0.17414009627188426im; -1.0524017609167839e-8 - 3.0545281051903425e-9im -3.210399604347806e-8 + 7.767268132402981e-9im -3.684742965855634e-8 - 1.4273222571836214e-9im 4.6134968538263755e-9 - 3.416851209841729e-9im;;; -0.0017991832401742652 - 0.0060210482357175715im 3.246981033144839e-10 + 2.373023786947727e-9im 1.0650361016510027e-9 + 3.07921167299078e-9im -0.0018160994678823317 - 0.000922908939412978im; 0.013762947321359954 + 0.016394020755401917im -2.2172604469241963e-9 + 5.858119657753251e-9im -1.0793904208260149e-7 - 1.1846633790536408e-7im 0.012745506489138525 + 0.0007933985026546964im; … ; -0.02358421446112178 + 0.02125620005679585im 5.656058461894683e-8 - 3.999718946491171e-8im -2.2429030508481886e-7 + 9.084375506466038e-8im 0.006337239926683887 - 0.23452891293191822im; 1.4205217950300458e-8 + 2.8786583581413104e-8im -2.4704815979395556e-9 - 4.99347729832067e-10im 0.054265601296959565 + 0.2589977086612978im 3.6753133656544567e-7 + 5.8633775931966885e-8im;;; 0.007638492314324272 - 0.003992564409716451im -5.9295564187230926e-12 - 5.7035256916181775e-11im 1.7623041647471311e-10 - 1.2064535207054094e-9im -0.00015254761814770257 + 0.0020814652920820575im; 0.0060387150391066485 + 0.004764008380060719im -3.4173487349061645e-9 - 2.446625393218302e-11im 8.319172183301259e-9 - 8.92923811376386e-10im -0.017465420288832773 + 0.006337024023022386im; … ; -0.07627787190761448 - 0.08393905602729738im -1.0499438447396975e-7 - 5.931674405195639e-9im 7.557270227499167e-8 + 1.9592373157837176e-8im 0.37312426528800496 - 0.06898782405442497im; -1.8124652183512838e-8 - 3.8267943934380845e-8im -5.029995947536392e-9 + 4.4682557653885624e-10im -0.26313759880418386 - 0.16672256067115301im -6.157829956006173e-8 + 8.905865845096527e-10im;;; … ;;; -5.824728006698052e-9 + 5.240677339470086e-8im 0.0005029045922834013 + 0.0015050563295086472im -0.001604281623397751 + 0.005938032653494338im -0.0003236036970615114 - 7.008803908099045e-5im; 1.21203760738146e-8 - 1.3868688355653813e-7im -0.0015521911111513638 - 0.004286692539046469im 0.004367282069776981 - 0.017927926267395092im -0.024001643158798658 - 0.004575635763506988im; … ; 0.008226642798372714 - 0.13730545665644078im 7.652831209270533e-7 + 1.952452804423933e-6im 1.8197108584820977e-8 - 1.1342196219116769e-7im 1.8756752413905994e-7 + 2.3522667822539853e-8im; 1.5594229636592655e-6 - 1.0079087310578826e-6im 0.0997771469349401 - 0.15708683390846695im -0.07437221483767545 + 0.03308458004623882im -0.19899243834010188 - 0.3925867526017529im;;; -1.462532787195187e-9 + 3.952551623684608e-9im -5.290421711823257e-9 + 6.3700686669943e-9im -0.0038622683376589723 + 9.700902377343668e-5im -2.4156812661324523e-10 - 1.4887995974932622e-9im; 1.2194239177757477e-8 + 1.1293981527228504e-8im -0.00668978563861488 - 0.01552708416377756im 1.1160494632622697e-8 - 6.584785605667776e-9im -0.0017812515290439035 - 0.004134443097148721im; … ; 1.6728901771804205e-7 + 5.3417274314478474e-8im -0.012072550299411029 - 0.010256968269613816im -1.4595632402778641e-8 - 3.296495330318283e-7im -0.20906174793900578 - 0.1776245594291832im; -6.659382140767985e-10 + 6.28896235102863e-8im -1.932099439119761e-8 + 1.0461450508647552e-7im 0.31957814768021187 - 0.15666279061148994im -3.039781346220183e-7 + 6.135314380012469e-7im;;; 0.00495505381289571 - 0.0038649095503434094im 1.4447008392252566e-9 - 2.4279251151019237e-9im 1.353546418602184e-8 - 6.33057913633706e-9im -0.0001996287977197031 + 0.002027344609033966im; -0.01905874530373676 - 0.009744061648144457im 1.7470949569744845e-9 - 8.626966290944684e-10im 1.659396633678401e-7 + 1.8942649545819455e-7im 0.0120493146084871 - 0.004229827191389979im; … ; -0.02281437106123046 - 0.02208043943353838im -9.288417832084246e-8 - 1.415319208511398e-8im -2.8665002232302046e-6 - 6.552113075392014e-6im -0.23441571279211798 + 0.00965639349770761im; -8.123417969200165e-7 + 2.2148705029246878e-7im 4.0315992957257185e-9 - 2.1041733945514896e-9im -0.2627883921810303 - 0.031094980203841625im 5.5120243928703995e-6 - 1.0317555084748177e-5im])</code></pre><p>Returned are two separated <code>Model</code>s, and the two corresponding gauge transformation matrices from the total manifold to the two separated submanifolds. This is useful if you want to further rotate the gauge of some operators, or if you want to rotate the <code>UNK</code> files for plotting WFs, in that case you need to pass these two matrices to the function <a href="../../api/localization/#Wannier.split_unk-Union{Tuple{R}, Tuple{AbstractString, AbstractVector{&lt;:AbstractArray{&lt;:Complex, 3}}, AbstractVector{R}}} where R&lt;:AbstractString"><code>split_unk</code></a>.</p><p>Next, we construct PTG for the two <code>Model</code>s,</p><pre><code class="language-julia hljs">Uv, _ = parallel_transport(model_v)
+model_v.gauges .= Uv;</code></pre><p>and</p><pre><code class="language-julia hljs">Uc, _ = parallel_transport(model_c)
+model_c.gauges .= Uc;</code></pre><p>and take a look at the spread</p><pre><code class="language-julia hljs">spread(model_v)
+spread(model_c)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">   WF         center [rx, ry, rz] (Å)         spread (Å²)
+    1   0.31622889   0.16670537   0.33070499   6.85281519
+    2   0.05279902   0.12529843   0.17886005   7.74111334
+    3  -0.30184773   0.09307332   0.06981971   8.0882442
+    4  -0.06420371  -0.38058399  -0.57573725   7.6815115
+Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD
+   ΩI  = 17.11533237
+   Ω̃   = 13.24835186
+   ΩOD = 11.28813411
+   ΩD  =  1.96021775
+   Ω   = 30.36368422</code></pre><div class="admonition is-success" id="Tip-610f93b2016fb047"><header class="admonition-header">Tip<a class="admonition-anchor" href="#Tip-610f93b2016fb047" title="Permalink"></a></header><div class="admonition-body"><p>There is a <a href="../../api/localization/#Wannier.split_wannierize-Tuple{Wannier.Model, Int64}"><code>split_wannierize</code></a> function that combines the above steps, however, for pedagogical purpose we run them manually.</p></div></div><h2 id="Further-maximal-localization"><a class="docs-heading-anchor" href="#Further-maximal-localization">Further maximal localization</a><a id="Further-maximal-localization-1"></a><a class="docs-heading-anchor-permalink" href="#Further-maximal-localization" title="Permalink"></a></h2><p>We can further run maximal localization to smoothen the gauge,</p><pre><code class="language-julia hljs">Uv = localize(model_v)
+model_v.gauges .= Uv;</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Initial spread:
+   WF         center [rx, ry, rz] (Å)         spread (Å²)
+    1  -0.00352692  -0.06545798  -0.09514095   2.41815741
+    2  -0.08198701   0.14389707  -0.09123814   3.81714351
+    3   0.16565176   0.14332278   0.44514998   3.49038082
+    4  -0.07841711  -0.21815801  -0.25654436   3.77570378
+Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD
+   ΩI  =  7.08279335
+   Ω̃   =  6.41859217
+   ΩOD =  6.17869684
+   ΩD  =  0.23989534
+   Ω   = 13.50138552
+
+ iter             Ω            ΩI           ΩOD            ΩD             Δ       |g|
+    0   13.50138552    7.08279335    6.17869684    0.23989534                3.243e-01
+   10   11.28964539    7.08279335    3.94454540    0.26230664   -0.41291416  1.306e-02
+   20    7.73981661    7.08279335    0.62663882    0.03038444   -0.18481574  7.931e-03
+   30    7.38636011    7.08279335    0.30227316    0.00129360   -0.00541696  1.246e-03
+   40    7.37543910    7.08279335    0.29260222    0.00004353   -0.00017344  2.072e-04
+   50    7.37509710    7.08279335    0.29228509    0.00001867   -0.00000440  3.344e-05
+   59    7.37508646    7.08279335    0.29227489    0.00001823   -0.00000031  9.616e-06
+
+Stopped after 59 iterations: gradient_tolerance, |g| = 9.616e-06
+Final spread:
+   WF         center [rx, ry, rz] (Å)         spread (Å²)
+    1  -0.6788065   -0.67878107   0.67881438   1.84972867
+    2  -0.6787588    0.67887373  -0.67884131   1.84203538
+    3   0.67879282   0.6788244    0.67881818   1.84347896
+    4   0.67877482  -0.67892055  -0.67878493   1.83984345
+Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD
+   ΩI  = 7.08279335
+   Ω̃   = 0.29229312
+   ΩOD = 0.29227489
+   ΩD  = 0.00001823
+   Ω   = 7.37508646</code></pre><p>and</p><pre><code class="language-julia hljs">Uc = localize(model_c)
+model_c.gauges .= Uc;</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Initial spread:
+   WF         center [rx, ry, rz] (Å)         spread (Å²)
+    1   0.31622889   0.16670537   0.33070499   6.85281519
+    2   0.05279902   0.12529843   0.17886005   7.74111334
+    3  -0.30184773   0.09307332   0.06981971   8.0882442
+    4  -0.06420371  -0.38058399  -0.57573725   7.6815115
+Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD
+   ΩI  = 17.11533237
+   Ω̃   = 13.24835186
+   ΩOD = 11.28813411
+   ΩD  =  1.96021775
+   Ω   = 30.36368422
+
+ iter             Ω            ΩI           ΩOD            ΩD             Δ       |g|
+    0   30.36368422   17.11533237   11.28813411    1.96021775                2.960e-01
+   10   22.49621636   17.11533237    5.16936782    0.21151617   -0.15038634  8.436e-03
+   20   20.41086692   17.11533237    3.18540956    0.11012499   -0.13168128  6.680e-03
+   30   18.93190204   17.11533237    1.79160426    0.02496542   -0.09569619  6.852e-03
+   40   18.70452831   17.11533237    1.58788269    0.00131325   -0.00427283  1.158e-03
+   50   18.69447978   17.11533237    1.57894849    0.00019893   -0.00014688  2.327e-04
+   60   18.69408596   17.11533237    1.57858548    0.00016811   -0.00000741  5.841e-05
+   70   18.69406876   17.11533237    1.57857025    0.00016615   -0.00000024  1.052e-05
+   71   18.69406861   17.11533237    1.57857009    0.00016615   -0.00000016  7.829e-06
+
+Stopped after 71 iterations: gradient_tolerance, |g| = 7.829e-06
+Final spread:
+   WF         center [rx, ry, rz] (Å)         spread (Å²)
+    1   0.6786341    0.67880141   0.67900693   4.67274628
+    2  -0.67892035  -0.6787553    0.67860167   4.6847676
+    3  -0.67868358   0.67855033  -0.67902967   4.67334255
+    4   0.67936625  -0.6786645   -0.67862724   4.66321218
+Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD
+   ΩI  = 17.11533237
+   Ω̃   =  1.57873624
+   ΩOD =  1.57857009
+   ΩD  =  0.00016615
+   Ω   = 18.69406861</code></pre><div class="admonition is-success" id="Tip-261c656ff280879b"><header class="admonition-header">Tip<a class="admonition-anchor" href="#Tip-261c656ff280879b" title="Permalink"></a></header><div class="admonition-body"><p>For such simple case (few bands, very little kpoints) a direct maximal localization is sufficient. But for more complex scenarios, running the <code>WLayout</code> form (<code>localize(model, MarzariVanderbilt(), WLayout())</code>) might be helpful.</p></div></div><h2 id="Comparing-spreads"><a class="docs-heading-anchor" href="#Comparing-spreads">Comparing spreads</a><a id="Comparing-spreads-1"></a><a class="docs-heading-anchor-permalink" href="#Comparing-spreads" title="Permalink"></a></h2><p>The valence + conduction,</p><pre><code class="language-julia hljs">model.gauges .= U;
+spread(model)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">   WF         center [rx, ry, rz] (Å)         spread (Å²)
+    1   0.00000429  -0.00001088  -0.00001137   1.94179465
+    2   0.00001586  -0.00006311   0.00005656   3.26095435
+    3  -0.00001627  -0.00005927  -0.00006341   3.26108585
+    4   0.00001317   0.00005318  -0.00006645   3.26161499
+    5   1.35762805   1.35764318   1.35764403   1.94178865
+    6   1.35761796   1.35769014   1.35757618   3.26143347
+    7   1.35764885   1.35769704   1.35769398   3.26142018
+    8   1.35761738   1.35757957   1.35770153   3.2608234
+Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD
+   ΩI  = 16.33340933
+   Ω̃   =  7.1175062
+   ΩOD =  6.86853689
+   ΩD  =  0.24896931
+   Ω   = 23.45091553</code></pre><p>the valence,</p><pre><code class="language-julia hljs">spread(model_v)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">   WF         center [rx, ry, rz] (Å)         spread (Å²)
+    1  -0.6788065   -0.67878107   0.67881438   1.84972867
+    2  -0.6787588    0.67887373  -0.67884131   1.84203538
+    3   0.67879282   0.6788244    0.67881818   1.84347896
+    4   0.67877482  -0.67892055  -0.67878493   1.83984345
+Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD
+   ΩI  = 7.08279335
+   Ω̃   = 0.29229312
+   ΩOD = 0.29227489
+   ΩD  = 0.00001823
+   Ω   = 7.37508646</code></pre><p>the conduction,</p><pre><code class="language-julia hljs">spread(model_c)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">   WF         center [rx, ry, rz] (Å)         spread (Å²)
+    1   0.6786341    0.67880141   0.67900693   4.67274628
+    2  -0.67892035  -0.6787553    0.67860167   4.6847676
+    3  -0.67868358   0.67855033  -0.67902967   4.67334255
+    4   0.67936625  -0.6786645   -0.67862724   4.66321218
+Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD
+   ΩI  = 17.11533237
+   Ω̃   =  1.57873624
+   ΩOD =  1.57857009
+   ΩD  =  0.00016615
+   Ω   = 18.69406861</code></pre><p>Look, we have well-localized WFs for all the three cases, the initial 8 s,p orbitals are separated into 4 bonding and 4 anti-bonding orbitals! 🚀</p><h2 id="Band-structure"><a class="docs-heading-anchor" href="#Band-structure">Band structure</a><a id="Band-structure-1"></a><a class="docs-heading-anchor-permalink" href="#Band-structure" title="Permalink"></a></h2><p>Finally, let&#39;s compare band interpolation, Auto-generate kpath from Si crystal structure</p><pre><code class="language-julia hljs">using Spglib
+import Brillouin
+kpath = KPath(model; n_points_first_segment = 100)
+kpoints = Wannier.kpoints(kpath)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">451-element Vector{StaticArraysCore.SVector{3, Float64}}:
+ [0.0, 0.0, 0.0]
+ [0.005, 0.0, 0.005]
+ [0.01, 0.0, 0.01]
+ [0.015, 0.0, 0.015]
+ [0.02, 0.0, 0.02]
+ [0.025, 0.0, 0.025]
+ [0.03, 0.0, 0.03]
+ [0.035, 0.0, 0.035]
+ [0.04, 0.0, 0.04]
+ [0.045, 0.0, 0.045]
+ ⋮
+ [0.5, 0.04000000000000001, 0.54]
+ [0.5, 0.035, 0.535]
+ [0.5, 0.03, 0.53]
+ [0.5, 0.024999999999999994, 0.525]
+ [0.5, 0.01999999999999999, 0.52]
+ [0.5, 0.015000000000000013, 0.515]
+ [0.5, 0.010000000000000009, 0.51]
+ [0.5, 0.0050000000000000044, 0.505]
+ [0.5, 0.0, 0.5]</code></pre><p>the valence + conduction,</p><pre><code class="language-julia hljs">tb = TightBindingModel(model)
+E = interpolate(tb, BandEnergy(), kpoints).band_energy</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">8×451 Matrix{Float64}:
+ -5.82623  -5.8258   -5.82454  -5.82243  …  -1.67213  -1.67252  -1.67264
+  6.1656    6.16206   6.15192   6.13524     -1.66272  -1.66333  -1.66354
+  6.1656    6.16365   6.15779   6.14807      3.24304   3.24929   3.25144
+  6.1656    6.16398   6.15871   6.14996      3.26271   3.26588   3.26689
+  8.6838    8.68265   8.67943   8.67407      6.72585   6.71622   6.71301
+  8.6838    8.68602   8.69266   8.70371  …   6.77505   6.76456   6.76103
+  8.6838    8.68647   8.69428   8.70721     16.2641   16.275    16.2807
+  9.47713   9.48046   9.49039   9.50675     16.2884   16.2914   16.2904</code></pre><p>the valence,</p><pre><code class="language-julia hljs">tb_v = TightBindingModel(model_v)
+Ev = interpolate(tb_v, BandEnergy(), kpoints).band_energy</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">4×451 Matrix{Float64}:
+ -5.71382  -5.71283  -5.71088  -5.70799  …  -1.69059  -1.69268  -1.69359
+  6.96688   6.9577    6.94197   6.91984     -1.62861  -1.62879  -1.62833
+  6.96688   6.96813   6.96548   6.95889      3.43738   3.43885   3.43942
+  7.42915   7.42618   7.41304   7.38995      3.55294   3.55548   3.55593</code></pre><p>the conduction,</p><pre><code class="language-julia hljs">tb_c = TightBindingModel(model_c)
+Ec = interpolate(tb_c, BandEnergy(), kpoints).band_energy</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">4×451 Matrix{Float64}:
+  8.6838   8.64215   8.60882   8.58368  …  13.0624  13.0503  13.0431  13.0408
+  8.6838   8.67739   8.67983   8.69056     13.3676  13.3626  13.359   13.3568
+  8.6838   8.74363   8.81135   8.88719     15.9625  15.9544  15.9491  15.9469
+ 10.029   10.0325   10.0412   10.0551      16.0865  16.0757  16.0699  16.0692</code></pre><p>compare valence vs total,</p><pre><code class="language-julia hljs">fig, ax, plt = Wannier.get_bandplot(
+    kpath, E, Ev;
+    kwargs1 = (label = &quot;val+cond&quot;,),
+    kwargs2 = (label = &quot;valence&quot;, linestyle = :dash),
+)
+fig</code></pre><img src="bddd52a7.png" alt="Example block output" width="600" height="450"/><p>compare conduction vs total,</p><pre><code class="language-julia hljs">fig, ax, plt = Wannier.get_bandplot(
+    kpath, E, Ec;
+    kwargs1 = (label = &quot;val+cond&quot;,),
+    kwargs2 = (label = &quot;conduction&quot;, linestyle = :dash),
+)
+fig</code></pre><img src="35d51330.png" alt="Example block output" width="600" height="450"/><div class="admonition is-info" id="Note-9eec19ccb6368e9f"><header class="admonition-header">Note<a class="admonition-anchor" href="#Note-9eec19ccb6368e9f" title="Permalink"></a></header><div class="admonition-body"><p>Again, the interpolation quality is not good (especially for the conduction which has much larger spread WFs), because of the very coarse kgrid. Increase the kgrid and compare the resulting band structures.</p></div></div><p>Bravo, we have successfully Wannierized the valence and conduction manifolds, by splitting the gauge of a valence + conduction calculation!</p><hr/><p><em>This page was generated using <a href="https://github.com/fredrikekre/Literate.jl">Literate.jl</a>.</em></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../parallel_transport_bvectors/">« 3.2 PT with cubic b-vectors</a><a class="docs-footer-nextpage" href="../manifold_remixing_bvectors/">3.4 Remixing with cubic b-vectors »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 25 December 2026 02:44">Friday 25 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

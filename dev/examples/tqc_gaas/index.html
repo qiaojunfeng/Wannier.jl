@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>5.2 GaAs versus Si · Wannier.jl</title><meta name="title" content="5.2 GaAs versus Si · Wannier.jl"/><meta property="og:title" content="5.2 GaAs versus Si · Wannier.jl"/><meta property="twitter:title" content="5.2 GaAs versus Si · Wannier.jl"/><meta name="description" content="Documentation for Wannier.jl."/><meta property="og:description" content="Documentation for Wannier.jl."/><meta property="twitter:description" content="Documentation for Wannier.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">Wannier.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../start/">Getting Started</a></li><li><span class="tocitem">Examples</span><ul><li><a class="tocitem" href="../../examples_foreword/">Foreword</a></li><li><input class="collapse-toggle" id="menuitem-3-2" type="checkbox"/><label class="tocitem" for="menuitem-3-2"><span class="docs-label">1 Maximally localized WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../maximal_localization/">1.1 Maximal localization</a></li><li><a class="tocitem" href="../disentanglement/">1.2 Disentanglement</a></li><li><a class="tocitem" href="../realspace_wf/">1.3 Real-space WFs</a></li><li><a class="tocitem" href="../center_constraint/">1.4 Constrain WF centers</a></li><li><a class="tocitem" href="../objectives_and_solvers/">1.5 Objectives, layouts &amp; solvers</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-3" type="checkbox"/><label class="tocitem" for="menuitem-3-3"><span class="docs-label">2 Interpolation</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../band_structure/">2.1 Band structure</a></li><li><a class="tocitem" href="../fermi_surface/">2.2 Fermi surface</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-4" type="checkbox"/><label class="tocitem" for="menuitem-3-4"><span class="docs-label">3 Parallel transport</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../parallel_transport/">3.1 Parallel transport: MoS2</a></li><li><a class="tocitem" href="../parallel_transport_bvectors/">3.2 PT with cubic b-vectors</a></li><li><a class="tocitem" href="../manifold_remixing/">3.3 Manifold remixing</a></li><li><a class="tocitem" href="../manifold_remixing_bvectors/">3.4 Remixing with cubic b-vectors</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-5" type="checkbox"/><label class="tocitem" for="menuitem-3-5"><span class="docs-label">4 Symmetry-adapted WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../sawf_graphene/">4.1 Graphene</a></li><li><a class="tocitem" href="../sawf_ge4ru4/">4.2 Ge4Ru4</a></li><li><a class="tocitem" href="../sawf_zrsis/">4.3 ZrSiS with SOC</a></li><li><a class="tocitem" href="../sawf_gaas/">4.4 GaAs: projectability with SOC</a></li><li><a class="tocitem" href="../sawf_fe/">4.5 Fe Berry curvature</a></li><li><a class="tocitem" href="../sawf_transfer/">4.6 Gauge transfer between meshes</a></li><li><a class="tocitem" href="../sawf_si_hse/">4.7 Representation noise: Si HSE</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-6" type="checkbox" checked/><label class="tocitem" for="menuitem-3-6"><span class="docs-label">5 Band representations</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../tqc_srvo3/">5.1 SrVO3 crystal field</a></li><li class="is-active"><a class="tocitem" href>5.2 GaAs versus Si</a><ul class="internal"><li><a class="tocitem" href="#Preparation"><span>Preparation</span></a></li><li><a class="tocitem" href="#Silicon:-one-band-representation"><span>Silicon: one band representation</span></a></li><li><a class="tocitem" href="#GaAs:-four-equivalent-answers"><span>GaAs: four equivalent answers</span></a></li><li><a class="tocitem" href="#Six-targets"><span>Six targets</span></a></li><li><a class="tocitem" href="#Feasibility-on-the-two-meshes"><span>Feasibility on the two meshes</span></a></li><li><a class="tocitem" href="#Ranking-the-equivalent-targets-by-spread"><span>Ranking the equivalent targets by spread</span></a></li><li><a class="tocitem" href="#The-bond-orbitals:-a-lower,-unconstrained-minimum"><span>The bond orbitals: a lower, unconstrained minimum</span></a></li><li><a class="tocitem" href="#Figure"><span>Figure</span></a></li><li><a class="tocitem" href="#What-to-take-away"><span>What to take away</span></a></li></ul></li><li><a class="tocitem" href="../tqc_ge4ru4_ranking/">5.3 Ranking targets: Ge4Ru4</a></li><li><a class="tocitem" href="../tqc_silicon/">5.4 Constructive test: Si</a></li><li><a class="tocitem" href="../tqc_bi2se3/">5.5 Constructive test: Bi2Se3</a></li><li><a class="tocitem" href="../tqc_kane_mele/">5.6 Constructive test: Kane-Mele</a></li><li><a class="tocitem" href="../tqc_quartic/">5.7 Quartic gradient energy: Dirac model</a></li><li><a class="tocitem" href="../tqc_csau3s2/">5.8 Constructive test: CsAu3S2</a></li><li><a class="tocitem" href="../tqc_cssni3/">5.9 Minimal basis of a window: CsSnI3</a></li><li><a class="tocitem" href="../tqc_relativistic/">5.10 Relativistic orbitals</a></li><li><a class="tocitem" href="../select_basis_inp/">5.11 Selecting a basis: InP</a></li></ul></li></ul></li><li><span class="tocitem">Practical Guides</span><ul><li><a class="tocitem" href="../../performance/">Performance</a></li><li><a class="tocitem" href="../../theory/symmetry_noise/">Symmetry noise in the input files</a></li></ul></li><li><span class="tocitem">Theory</span><ul><li><a class="tocitem" href="../../theory/normalization/">Normalization</a></li><li><a class="tocitem" href="../../theory/discretization/"><span>$k$</span>-space Discretization</a></li><li><a class="tocitem" href="../../theory/initial_projection/">Initial projection</a></li><li><a class="tocitem" href="../../theory/algorithm/">Localization</a></li><li><a class="tocitem" href="../../theory/fourier/">Wannier Interpolation</a></li></ul></li><li><span class="tocitem">API</span><ul><li><a class="tocitem" href="../../api/util/">Utility</a></li><li><a class="tocitem" href="../../api/io/">Input/Output</a></li><li><a class="tocitem" href="../../api/model/">Model</a></li><li><a class="tocitem" href="../../api/bvector/"><span>$b$</span>-vector</a></li><li><a class="tocitem" href="../../api/localization/">Localization</a></li><li><a class="tocitem" href="../../api/chord_functionals/">Chord functionals</a></li><li><a class="tocitem" href="../../api/parallel_transport/">Parallel transport</a></li><li><a class="tocitem" href="../../api/symmetry/">Symmetry-adapted localization</a></li><li><a class="tocitem" href="../../api/symmetry_operations/">Symmetry operations</a></li><li><a class="tocitem" href="../../api/band_representations/">Band representations</a></li><li><a class="tocitem" href="../../api/realspace/">Real space</a></li><li><a class="tocitem" href="../../api/interpolation/">Interpolation</a></li><li><a class="tocitem" href="../../api/tools/">Tools</a></li></ul></li><li><span class="tocitem">Development</span><ul><li><a class="tocitem" href="../../architecture/">Architecture</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Examples</a></li><li><a class="is-disabled">5 Band representations</a></li><li class="is-active"><a href>5.2 GaAs versus Si</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>5.2 GaAs versus Si</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl/blob/main/docs/literate/examples/tqc_gaas.jl" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Band-representations:-GaAs-versus-Si"><a class="docs-heading-anchor" href="#Band-representations:-GaAs-versus-Si">Band representations: GaAs versus Si</a><a id="Band-representations:-GaAs-versus-Si-1"></a><a class="docs-heading-anchor-permalink" href="#Band-representations:-GaAs-versus-Si" title="Permalink"></a></h1><p><a href="https://mybinder.org/v2/gh/qiaojunfeng/Wannier.jl/gh-pages?filepath=dev/examples/tqc_gaas.ipynb"><img src="https://mybinder.org/badge_logo.svg" alt/></a> <a href="https://nbviewer.jupyter.org/github/qiaojunfeng/Wannier.jl/blob/gh-pages/dev/examples/tqc_gaas.ipynb"><img src="https://img.shields.io/badge/show-nbviewer-579ACA.svg" alt/></a></p><p>Silicon and zincblende GaAs have the same four valence bands in the same fcc lattice, yet their band representations tell different stories. The Si valence bands are an obstructed atomic insulator: they are one band representation, <span>$A_{1g}$</span> induced from the bond midpoints (Wyckoff <code>16c</code> of <span>$Fd\bar 3m$</span>), and the <span>$sp^3$</span> set on the atoms (<code>8a</code>) is rejected at Γ (see the silicon tutorial). GaAs (<span>$F\bar 43m$</span>) has no inversion. Its bond centers are no longer a Wyckoff position of their own but lie on the line <code>16e</code> <span>$(x,x,x)$</span> that joins the four maximal positions <code>4a</code> (Ga), <code>4c</code> (As), and the empty tetrahedral sites <code>4b</code>, <code>4d</code>. The band representation induced from the bonds is then that of an <span>$sp^3$</span> set on any of the four sites, all four carry the irreps of the valence bands, and all four are feasible: the irreps cannot choose between them. The constrained spread does.</p><p>Every number printed below is compared with the value shipped in the <code>reference/</code> folder of the <code>GaAs_wyckoff</code> dataset. We will</p><ol><li>contrast the decompositions of the Si and GaAs valence bands</li><li>compare the irreps induced by six four-orbital targets with those of the bands, and test their feasibility on the <span>$4^3$</span> and <span>$6^3$</span> meshes</li><li>rank the four equivalent <span>$sp^3$</span> targets by their constrained spread, and look at the two ways a target fails: a vanishing diagonal overlap, and a false pass on a mesh that misses W</li><li>compare with the unconstrained bond orbitals of maximal localization</li></ol><h2 id="Preparation"><a class="docs-heading-anchor" href="#Preparation">Preparation</a><a id="Preparation-1"></a><a class="docs-heading-anchor-permalink" href="#Preparation" title="Permalink"></a></h2><pre><code class="language-julia hljs">using Wannier
+using Wannier.Datasets
+using LinearAlgebra
+using Printf
+using DelimitedFiles
+import Crystalline, Spglib   # the band-representation extension
+
+root = dataset&quot;GaAs_wyckoff&quot;
+reference_dir = joinpath(root, &quot;reference&quot;)
+readdir(root)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">5-element Vector{String}:
+ &quot;README.md&quot;
+ &quot;gauges&quot;
+ &quot;k4&quot;
+ &quot;k6&quot;
+ &quot;reference&quot;</code></pre><h2 id="Silicon:-one-band-representation"><a class="docs-heading-anchor" href="#Silicon:-one-band-representation">Silicon: one band representation</a><a id="Silicon:-one-band-representation-1"></a><a class="docs-heading-anchor-permalink" href="#Silicon:-one-band-representation" title="Permalink"></a></h2><p>The Si valence bands on the <span>$8^3$</span> mesh of the <code>Si2_wyckoff</code> dataset, which contains every maximal kpoint, have exactly one decomposition:</p><pre><code class="language-julia hljs">si_root = dataset&quot;Si2_wyckoff&quot;
+si_win = read_win(joinpath(si_root, &quot;k8&quot;, &quot;16c&quot;, &quot;Si2.win&quot;))
+si_setting = standard_setting(Crystal(si_win[&quot;unit_cell_cart&quot;], si_win[&quot;atoms_frac&quot;]))
+si_bands = bloch_irreps(
+    BlochSymmetry(read_isym(joinpath(si_root, &quot;k8&quot;, &quot;16c&quot;, &quot;Si2.isym&quot;))), read_eig(joinpath(si_root, &quot;k8&quot;, &quot;Si2.ieig&quot;)), si_setting
+)
+println(si_bands)
+decompose_band_representation(si_bands)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">1-element Vector{BandRepresentationCombination}:
+ (16c|A₁g) [4 bands]</code></pre><p>The labels carry parities (<span>$\Gamma_5^+$</span>, <span>$L_2^-$</span>) because the group contains inversion; <span>$L_1^+ + L_2^- + L_3^-$</span> at L is what the atoms cannot provide.</p><h2 id="GaAs:-four-equivalent-answers"><a class="docs-heading-anchor" href="#GaAs:-four-equivalent-answers">GaAs: four equivalent answers</a><a id="GaAs:-four-equivalent-answers-1"></a><a class="docs-heading-anchor-permalink" href="#GaAs:-four-equivalent-answers" title="Permalink"></a></h2><p>The GaAs valence bands, QE bands 6–9 above the Ga 3d semicore bands, are the same for all targets (<code>kN/GaAs.{ieig,immn}</code>); only the projections and the representation data depend on the target (<code>kN/&lt;target&gt;/</code>).</p><pre><code class="language-julia hljs">build(mesh, target) = read_w90_ibz(
+    joinpath(root, &quot;k$mesh&quot;, target, &quot;GaAs&quot;)
+)
+win = read_win(joinpath(root, &quot;k4&quot;, &quot;4c&quot;, &quot;GaAs.win&quot;))
+setting = standard_setting(Crystal(win[&quot;unit_cell_cart&quot;], win[&quot;atoms_frac&quot;]))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">StandardSetting: space group 216 (F-43m)
+  lattice (Å):
+    a₁ = -2.827   0.0     2.827
+    a₂ =  0.0     2.827   2.827
+    a₃ = -2.827   2.827   0.0
+  atoms (fractional):
+    Ga    0.00000  0.00000  0.00000
+    As    0.25000  0.25000  0.25000
+  standard setting, x_std = P x + p:
+    P[1,:] =   0.0000  -0.5000  -0.5000    p[1] =   0.0000
+    P[2,:] =   0.5000   0.0000   0.5000    p[2] =   0.0000
+    P[3,:] =  -0.5000  -0.5000   0.0000    p[3] =   0.0000
+    lattice (Å):
+      a₁ =  0.0    -5.654   0.0
+      a₂ = -5.654   0.0     0.0
+      a₃ =  0.0     0.0    -5.654
+    atoms (fractional x_std; 8 in this cell):
+      Ga    0.00000  0.00000  0.00000  4a
+      As    0.75000  0.25000  0.75000  4c</code></pre><p>The valence irreps on the <span>$4^3$</span> mesh, the only one of the two that contains W:</p><pre><code class="language-julia hljs">valence(mesh) = bloch_irreps(build(mesh, &quot;4c&quot;), setting)
+bands = valence(4)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">MaximalKpointIrreps: 4 bands, space group 216 (F-43m), time-reversal coreps
+  Γ   ( 0.0000  0.0000  0.0000) k1    : Γ₁(1) + Γ₄(3)
+      bands 1:1          -6.1691 eV  Γ₁(1)
+      bands 2:4           6.5799 eV  Γ₄(3)
+  X   ( 0.0000 -0.5000 -0.5000) k7    : X₁(1) + X₃(1) + X₅(2)
+      bands 1:1          -3.6576 eV  X₃(1)
+      bands 2:2          -0.2650 eV  X₁(1)
+      bands 3:4           3.8882 eV  X₅(2)
+  W   ( 0.2500 -0.5000 -0.2500) k8    : W₁(1) + W₂(1) + W₃(1) + W₄(1)
+      bands 1:1          -3.5976 eV  W₄(1)
+      bands 2:2          -0.0771 eV  W₁(1)
+      bands 3:3           3.0096 eV  W₂(1)
+      bands 4:4           3.1959 eV  W₃(1)
+  L   ( 0.0000  0.0000 -0.5000) k3    : 2L₁(1) + L₃(2)
+      bands 1:1          -4.3980 eV  L₁(1)
+      bands 2:2          -0.0967 eV  L₁(1)
+      bands 3:4           5.4354 eV  L₃(2)</code></pre><p>Without inversion there are no parities, and the decomposition has four solutions, the <span>$sp^3$</span> set <span>$A_1 + T_2$</span> on each maximal position:</p><pre><code class="language-julia hljs"># a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, &#39;,&#39;; header = true)
+    return (; (Symbol(name) =&gt; data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
+decomposition = read_table(joinpath(reference_dir, &quot;decomposition.csv&quot;))
+combinations = decompose_band_representation(bands)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">4-element Vector{BandRepresentationCombination}:
+ (4d|A₁) + (4d|T₂) [4 bands]
+ (4c|A₁) + (4c|T₂) [4 bands]
+ (4b|A₁) + (4b|T₂) [4 bands]
+ (4a|A₁) + (4a|T₂) [4 bands]</code></pre><p>reference:</p><pre><code class="language-julia hljs">decomposition.combination[decomposition.mesh .== 4]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">4-element Vector{Any}:
+ &quot;(4d|A₁) + (4d|T₂)&quot;
+ &quot;(4c|A₁) + (4c|T₂)&quot;
+ &quot;(4b|A₁) + (4b|T₂)&quot;
+ &quot;(4a|A₁) + (4a|T₂)&quot;</code></pre><p>The <span>$6^3$</span> mesh misses W. The decomposition is then under-determined, and <a href="../../api/band_representations/#Wannier.decompose_band_representation"><code>decompose_band_representation</code></a> refuses it unless asked; with <code>allow_missing_kpoints = true</code> four mixed solutions join the <span>$sp^3$</span> sets: the irreps at Γ, X and L cannot tell them apart.</p><pre><code class="language-julia hljs">bands6 = valence(6)
+try
+    decompose_band_representation(bands6)
+catch e
+    println(sprint(showerror, e))
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">ArgumentError: the mesh misses the maximal kpoints W; the decomposition is under-determined. Use a mesh that contains them, or pass `allow_missing_kpoints = true`</code></pre><pre><code class="language-julia hljs">candidates6 = decompose_band_representation(bands6; allow_missing_kpoints = true)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">8-element Vector{BandRepresentationCombination}:
+ (4d|A₁) + (4d|T₂) [4 bands]
+ (4d|A₁) + (4c|T₂) [4 bands]
+ (4d|T₂) + (4c|A₁) [4 bands]
+ (4c|A₁) + (4c|T₂) [4 bands]
+ (4b|A₁) + (4b|T₂) [4 bands]
+ (4b|A₁) + (4a|T₂) [4 bands]
+ (4b|T₂) + (4a|A₁) [4 bands]
+ (4a|A₁) + (4a|T₂) [4 bands]</code></pre><p><a href="../../api/band_representations/#Wannier.induced_irreps"><code>induced_irreps</code></a> of each candidate gives its irreps at W as well, and the <span>$4^3$</span> bands, which contain W, keep exactly the four <span>$sp^3$</span> sets:</p><pre><code class="language-julia hljs">for c in candidates6
+    r = induced_irreps(c, setting)
+    W = irrep_string(r.irreps[findfirst(==(&quot;W&quot;), r.klabels)])
+    println(rpad(string(c), 32), &quot; W: &quot;, rpad(W, 22), isempty(irreps_mismatch(r, bands)) ? &quot;kept&quot; : &quot;rejected&quot;)
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(4d|A₁) + (4d|T₂) [4 bands]      W: W₁ + W₂ + W₃ + W₄     kept
+(4d|A₁) + (4c|T₂) [4 bands]      W: W₁ + W₂ + 2W₃         rejected
+(4d|T₂) + (4c|A₁) [4 bands]      W: W₁ + W₂ + 2W₄         rejected
+(4c|A₁) + (4c|T₂) [4 bands]      W: W₁ + W₂ + W₃ + W₄     kept
+(4b|A₁) + (4b|T₂) [4 bands]      W: W₁ + W₂ + W₃ + W₄     kept
+(4b|A₁) + (4a|T₂) [4 bands]      W: 2W₂ + W₃ + W₄         rejected
+(4b|T₂) + (4a|A₁) [4 bands]      W: 2W₁ + W₃ + W₄         rejected
+(4a|A₁) + (4a|T₂) [4 bands]      W: W₁ + W₂ + W₃ + W₄     kept</code></pre><p>At every one of the four sites (site symmetry <span>$\bar 43m$</span>) the s orbital carries <span>$A_1$</span> and the p shell <span>$T_2$</span>; <a href="../../api/band_representations/#Wannier.suggest_projections"><code>suggest_projections</code></a> turns each solution into the s + p orbitals on its site:</p><pre><code class="language-julia hljs">decompose_site_orbitals(setting, &quot;4d&quot;, 1)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">SiteOrbitalDecomposition: l = 1 at 4d (-43m), space group 216, center (0.75000 0.75000 0.75000)
+  p = T₂
+  T₂  pz, px, py  z = ( 0.0000  0.0000  1.0000), x = ( 1.0000  0.0000  0.0000)</code></pre><pre><code class="language-julia hljs">for c in combinations
+    println(c, &quot; → centers &quot;, unique([p.center for p in suggest_projections(c, setting)]))
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(4d|A₁) + (4d|T₂) [4 bands] → centers StaticArraysCore.SVector{3, Float64}[[0.75, 0.75, 0.75]]
+(4c|A₁) + (4c|T₂) [4 bands] → centers StaticArraysCore.SVector{3, Float64}[[0.25, 0.25, 0.25]]
+(4b|A₁) + (4b|T₂) [4 bands] → centers StaticArraysCore.SVector{3, Float64}[[0.5, 0.5, 0.5]]
+(4a|A₁) + (4a|T₂) [4 bands] → centers StaticArraysCore.SVector{3, Float64}[[0.0, 0.0, 0.0]]</code></pre><h2 id="Six-targets"><a class="docs-heading-anchor" href="#Six-targets">Six targets</a><a id="Six-targets-1"></a><a class="docs-heading-anchor-permalink" href="#Six-targets" title="Permalink"></a></h2><p>The dataset ships the four <span>$sp^3$</span> targets and two mixed ones: Ga s + As p (<code>4a_s_4c_p</code>) and an s orbital on the empty <code>4d</code> site with As p (<code>4d_s_4c_p</code>). <a href="../../api/band_representations/#Wannier.induced_irreps"><code>induced_irreps</code></a> of the trial orbitals needs no mesh, and gives the irreps at every maximal kpoint, W included. The four <span>$sp^3$</span> targets carry the valence irreps everywhere; <code>4a_s_4c_p</code> differs already at X, <code>4d_s_4c_p</code> only at W.</p><pre><code class="language-julia hljs">targets = (&quot;4c&quot;, &quot;4a&quot;, &quot;4b&quot;, &quot;4d&quot;, &quot;4a_s_4c_p&quot;, &quot;4d_s_4c_p&quot;)
+irreps_reference = read_table(joinpath(reference_dir, &quot;irreps.csv&quot;))
+@printf(&quot;%-10s %-4s %-22s %-22s %s\n&quot;, &quot;target&quot;, &quot;k&quot;, &quot;target irreps&quot;, &quot;valence bands&quot;, &quot;reference&quot;)
+for target in targets
+    projections = read_nnkp(joinpath(root, &quot;k4&quot;, target, &quot;GaAs.nnkp&quot;)).projections
+    r = induced_irreps(projections, setting)
+    for (klabel, irreps) in zip(r.klabels, r.irreps)
+        row = findfirst(
+            i -&gt; irreps_reference.mesh[i] == 4 &amp;&amp; irreps_reference.source[i] == target &amp;&amp; irreps_reference.klabel[i] == klabel,
+            eachindex(irreps_reference.mesh)
+        )
+        valence_irreps = bands.irreps[findfirst(==(klabel), bands.klabels)]
+        @printf(
+            &quot;%-10s %-4s %-22s %-22s %s\n&quot;, target, klabel, irrep_string(irreps),
+            irreps == valence_irreps ? &quot;same&quot; : irrep_string(valence_irreps), irreps_reference.irreps[row]
+        )
+    end
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">target     k    target irreps          valence bands          reference
+4c         Γ    Γ₁ + Γ₄                same                   Γ₁ + Γ₄
+4c         X    X₁ + X₃ + X₅           same                   X₁ + X₃ + X₅
+4c         W    W₁ + W₂ + W₃ + W₄      same                   W₁ + W₂ + W₃ + W₄
+4c         L    2L₁ + L₃               same                   2L₁ + L₃
+4a         Γ    Γ₁ + Γ₄                same                   Γ₁ + Γ₄
+4a         X    X₁ + X₃ + X₅           same                   X₁ + X₃ + X₅
+4a         W    W₁ + W₂ + W₃ + W₄      same                   W₁ + W₂ + W₃ + W₄
+4a         L    2L₁ + L₃               same                   2L₁ + L₃
+4b         Γ    Γ₁ + Γ₄                same                   Γ₁ + Γ₄
+4b         X    X₁ + X₃ + X₅           same                   X₁ + X₃ + X₅
+4b         W    W₁ + W₂ + W₃ + W₄      same                   W₁ + W₂ + W₃ + W₄
+4b         L    2L₁ + L₃               same                   2L₁ + L₃
+4d         Γ    Γ₁ + Γ₄                same                   Γ₁ + Γ₄
+4d         X    X₁ + X₃ + X₅           same                   X₁ + X₃ + X₅
+4d         W    W₁ + W₂ + W₃ + W₄      same                   W₁ + W₂ + W₃ + W₄
+4d         L    2L₁ + L₃               same                   2L₁ + L₃
+4a_s_4c_p  Γ    Γ₁ + Γ₄                same                   Γ₁ + Γ₄
+4a_s_4c_p  X    2X₁ + X₅               X₁ + X₃ + X₅           2X₁ + X₅
+4a_s_4c_p  W    2W₁ + W₂ + W₃          W₁ + W₂ + W₃ + W₄      2W₁ + W₂ + W₃
+4a_s_4c_p  L    2L₁ + L₃               same                   2L₁ + L₃
+4d_s_4c_p  Γ    Γ₁ + Γ₄                same                   Γ₁ + Γ₄
+4d_s_4c_p  X    X₁ + X₃ + X₅           same                   X₁ + X₃ + X₅
+4d_s_4c_p  W    W₁ + W₂ + 2W₃          W₁ + W₂ + W₃ + W₄      W₁ + W₂ + 2W₃
+4d_s_4c_p  L    2L₁ + L₃               same                   2L₁ + L₃</code></pre><h2 id="Feasibility-on-the-two-meshes"><a class="docs-heading-anchor" href="#Feasibility-on-the-two-meshes">Feasibility on the two meshes</a><a id="Feasibility-on-the-two-meshes-1"></a><a class="docs-heading-anchor-permalink" href="#Feasibility-on-the-two-meshes" title="Permalink"></a></h2><p>The pointwise test at every irreducible kpoint sees only the kpoints of the mesh. <code>4a_s_4c_p</code> is rejected at X on both meshes (and at W, or at the point <code>V(0.3333)</code> of the V line of the <span>$6^3$</span> mesh), named with <a href="../../api/band_representations/#Wannier.kpoint_locus"><code>kpoint_locus</code></a>. <code>4d_s_4c_p</code> is rejected at W on <span>$4^3$</span> and passes on <span>$6^3$</span>, which does not contain W: a false pass, as for the <code>16d</code> target of silicon on odd meshes.</p><pre><code class="language-julia hljs"># BCS label of the kpoint locus, with its free parameters off the special points: Σ(0.75)
+klabel(k) = string(kpoint_locus(setting, k))
+feasibility = read_table(joinpath(reference_dir, &quot;feasibility.csv&quot;))
+@printf(&quot;%-5s %-10s %-9s %-34s %s\n&quot;, &quot;mesh&quot;, &quot;target&quot;, &quot;feasible&quot;, &quot;violations (d: m_f, m_w, m_b)&quot;, &quot;reference&quot;)
+for i in eachindex(feasibility.mesh)
+    mesh, target = Int(feasibility.mesh[i]), String(feasibility.target[i])
+    local s = build(mesh, target)
+    report = wannier_feasibility(s)
+    violations = join([&quot;$(klabel(report.kpoints_ibz[iki])) d=$(c.dim)($(c.mf),$(c.mw),$(c.mb))&quot; for iki in infeasible_kpoints(report) for c in report[iki] if !c.feasible], &quot;; &quot;)
+    @printf(&quot;%-5d %-10s %-9s %-34s %s\n&quot;, mesh, target, isfeasible(report), violations, feasibility.feasible[i])
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">mesh  target     feasible  violations (d: m_f, m_w, m_b)      reference
+4     4c         true                                         true
+4     4a         true                                         true
+4     4b         true                                         true
+4     4d         true                                         true
+4     4a_s_4c_p  false     X d=1(1,2,1); X d=1(1,0,1); W d=1(1,2,1); W d=1(1,0,1) false
+4     4d_s_4c_p  false     W d=1(1,2,1); W d=1(1,0,1)         false
+6     4c         true                                         true
+6     4a         true                                         true
+6     4b         true                                         true
+6     4d         true                                         true
+6     4a_s_4c_p  false     X d=1(1,2,1); X d=1(1,0,1); V(0.3333) d=1(2,3,2); V(0.3333) d=1(2,1,2) false
+6     4d_s_4c_p  true                                         true</code></pre><p>The violations are all of the same kind: the target has more copies of a one-dimensional irrep than the bands (<span>$m_w &gt; m_b$</span>).</p><h2 id="Ranking-the-equivalent-targets-by-spread"><a class="docs-heading-anchor" href="#Ranking-the-equivalent-targets-by-spread">Ranking the equivalent targets by spread</a><a id="Ranking-the-equivalent-targets-by-spread-1"></a><a class="docs-heading-anchor-permalink" href="#Ranking-the-equivalent-targets-by-spread" title="Permalink"></a></h2><p>Every feasible target is localized under the constraint (Schur layout, L-BFGS, gradient tolerance <span>$10^{-8}$</span>), a minute in total. The smallest diagonal overlap <span>$|\langle u_n(\mathbf k)|u_n(\mathbf k+\mathbf b)\rangle|$</span> of each gauge tells how smooth it is: of order one for a converged gauge, below <span>$10^{-3}$</span> for the stopped <code>4d</code> run discussed next.</p><pre><code class="language-julia hljs">function smallest_diagonal_overlap(model, U)
+    kpb_k = model.kneighbors.kpb_k
+    smallest = Inf
+    for ik in axes(U, 3), ib in axes(kpb_k, 1)
+        N = view(U, :, :, ik)&#39; * view(model.overlaps, :, :, ib, ik) * view(U, :, :, kpb_k[ib, ik])
+        smallest = min(smallest, minimum(abs, diag(N)))
+    end
+    return smallest
+end
+spreads = read_table(joinpath(reference_dir, &quot;spreads.csv&quot;))
+function sawf_gauge(sm)
+    U_ibz = localize(sm; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1, show_every = 0)
+    return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
+end
+results = Dict{Tuple{Int, String}, Any}()
+@printf(&quot;%-5s %-10s %11s %11s %9s %9s %10s %10s\n&quot;, &quot;mesh&quot;, &quot;target&quot;, &quot;Ω (Å²)&quot;, &quot;reference&quot;, &quot;min ω_n&quot;, &quot;max ω_n&quot;, &quot;min |M_nn|&quot;, &quot;reference&quot;)
+for i in eachindex(spreads.mesh)
+    mesh, target = Int(spreads.mesh[i]), String(spreads.target[i])
+    local s = build(mesh, target)
+    U_fbz, U_ibz = sawf_gauge(s)
+    full = Wannier.Model(s)
+    sp = spread(full, U_fbz)
+    results[(mesh, target)] = (; sm = s, sp)
+    @printf(
+        &quot;%-5d %-10s %11.4f %11.4f %9.4f %9.4f %10.2e %10.2e\n&quot;, mesh, target, sp.Ω, spreads.omega_sawf_A2[i],
+        minimum(sp.ω), maximum(sp.ω), smallest_diagonal_overlap(full, U_fbz), spreads.min_diagonal_overlap[i]
+    )
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">mesh  target          Ω (Å²)   reference   min ω_n   max ω_n min |M_nn|  reference
+4     4c             10.1643     10.1643    1.6232    2.8470   7.83e-01   7.83e-01
+4     4a             14.0874     14.0874    2.4278    3.8865   7.37e-01   7.37e-01
+4     4b             22.4678     22.4678    5.0931    5.7916   6.11e-01   6.11e-01
+<span class="sgr33"><span class="sgr1">┌ Warning: </span></span>localization stopped at iteration 16: the smallest diagonal overlap ⟨u_n(k)|u_n(k+b)⟩ fell to 0.00048, below 0.001. The discretized spread is discontinuous where an overlap vanishes, so this is not a converged minimum: the k-mesh is too coarse for these Wannier functions, or the (constrained) target cannot be realized by a smooth gauge. Refine the mesh or change the target; `subspace_angles` tells whether the mesh resolves the subspaces.
+<span class="sgr33"><span class="sgr1">└ </span></span><span class="sgr90">@ Wannier ~/work/Wannier.jl/Wannier.jl/src/localization/solver.jl:882</span>
+4     4d            149.9523    149.9523   32.0210   39.3104   4.85e-04   4.85e-04
+6     4c             11.7675     11.7675    1.6868    3.3602   8.37e-01   8.37e-01
+6     4a             16.3563     16.3563    2.5478    4.6028   8.10e-01   8.10e-01
+6     4b             26.9885     26.9885    5.6302    7.1194   7.57e-01   7.57e-01
+6     4d             54.8716     54.8716    6.2347   16.2123   3.73e-01   3.73e-01
+6     4d_s_4c_p      52.5435     52.5435    3.3947   42.3594   8.38e-01   8.38e-01</code></pre><p>On <span>$6^3$</span> the ranking is As (10.2 Å² on <span>$4^3$</span>, 11.8 Å² on <span>$6^3$</span>) &lt; Ga &lt; empty <code>4b</code> &lt; empty <code>4d</code>: the valence charge sits closer to the anion, and an empty site is a poor center. The two empty sites are not equivalent either: <code>4b</code> has four As neighbors at the bond length, <code>4d</code> four Ga neighbors.</p><pre><code class="language-julia hljs">lattice = real_lattice(results[(6, &quot;4c&quot;)].sm)
+Ga, As = setting.atom_positions
+distance(x, y) = minimum(norm(lattice * (x - y + [i, j, k])) for i in -1:1, j in -1:1, k in -1:1)
+for (site, x) in ((&quot;4b&quot;, [0.5, 0.5, 0.5]), (&quot;4d&quot;, [0.75, 0.75, 0.75]))
+    @printf(&quot;%s: nearest Ga %.3f Å, nearest As %.3f Å\n&quot;, site, distance(x, Ga), distance(x, As))
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">4b: nearest Ga 2.827 Å, nearest As 2.448 Å
+4d: nearest Ga 2.448 Å, nearest As 2.827 Å</code></pre><p>The centers of the converged <code>4c</code>, <code>4a</code> and <code>4b</code> functions sit on their sites (fractional coordinates, <span>$6^3$</span>):</p><pre><code class="language-julia hljs">inv_lattice = inv(lattice)
+# `.+ 0.0` turns the -0.0 of a rounded coordinate into 0.0, so that `unique` sees one site
+[target =&gt; unique(round.(inv_lattice * r; digits = 4) .+ 0.0 for r in results[(6, target)].sp.r) for target in (&quot;4c&quot;, &quot;4a&quot;, &quot;4b&quot;, &quot;4d&quot;)]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">4-element Vector{Pair{String, Vector{StaticArraysCore.SVector{3, Float64}}}}:
+ &quot;4c&quot; =&gt; [[0.25, 0.25, 0.25]]
+ &quot;4a&quot; =&gt; [[0.0, 0.0, 0.0]]
+ &quot;4b&quot; =&gt; [[0.5, 0.5, 0.5]]
+ &quot;4d&quot; =&gt; [[0.75, 0.75, 0.75], [0.7083, 0.7083, 0.7083]]</code></pre><p>For <code>4d</code> on <span>$6^3$</span> only the s center does; the three p centers read <span>$\tfrac{17}{24}(1,1,1)$</span> instead of <span>$\tfrac34(1,1,1)$</span>, a fraction of a mesh spacing off the site: the finite-difference center of such extended functions is no longer reliable.</p><h3 id="A-vanishing-overlap:-4d-on-43"><a class="docs-heading-anchor" href="#A-vanishing-overlap:-4d-on-43">A vanishing overlap: <code>4d</code> on <span>$4^3$</span></a><a id="A-vanishing-overlap:-4d-on-43-1"></a><a class="docs-heading-anchor-permalink" href="#A-vanishing-overlap:-4d-on-43" title="Permalink"></a></h3><p>On the <span>$4^3$</span> mesh the <code>4d</code> localization does not converge. As the spread decreases, a diagonal overlap <span>$\langle u_n(\mathbf k)|u_n(\mathbf k+\mathbf b)\rangle$</span> approaches zero, where the phase term <span>$\operatorname{Im}\ln M_{nn}$</span> of the discretized spread is undefined; the gradient grows like <span>$1/|M_{nn}|$</span>, and L-BFGS stops once an overlap falls below <span>$10^{-3}$</span> with <code>termination_reason = :vanishing_overlap</code>. The run takes 16 iterations and is repeated here:</p><pre><code class="language-julia hljs">sm_4d = build(4, &quot;4d&quot;)
+result_4d = solve(Problem(sm_4d, MarzariVanderbilt()), OptimLBFGS(; max_iter = 2000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">LocalizationResult:
+  converged           = false
+  termination_reason  = vanishing_overlap
+  objective_value     = 149.9522821339566
+  gradient_norm       = 34.93821740191862
+  iterations          = 16
+  objective_calls     = 167
+  gradient_calls      = 168
+  elapsed_seconds     = 0.047628622
+  trace entries       = 0</code></pre><pre><code class="language-julia hljs">row_4d = findfirst(i -&gt; spreads.mesh[i] == 4 &amp;&amp; spreads.target[i] == &quot;4d&quot;, eachindex(spreads.mesh))
+sp_4d = spread(sm_4d, result_4d.solution)
+@printf(
+    &quot;termination %s (reference %s), %d iterations (reference %d), Ω = %.4f Å² (reference %.4f), |g| = %.1f\n&quot;,
+    result_4d.termination_reason, spreads.termination_reason[row_4d], result_4d.iterations, spreads.iterations[row_4d],
+    sp_4d.Ω, spreads.omega_sawf_A2[row_4d], result_4d.gradient_norm
+)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">termination vanishing_overlap (reference vanishing_overlap), 16 iterations (reference 16), Ω = 149.9523 Å² (reference 149.9523), |g| = 34.9</code></pre><p>The centers (fractional) and spreads of the stopped gauge, against the reference:</p><pre><code class="language-julia hljs">centers_4d = read_table(joinpath(reference_dir, &quot;centers_k4_4d.csv&quot;))
+for (n, (r, ω)) in enumerate(zip(sp_4d.r, sp_4d.ω))
+    x = inv(lattice) * r
+    @printf(
+        &quot;WF %d  center %8.5f %8.5f %8.5f  ω = %6.2f Å²   reference %8.5f %8.5f %8.5f  %6.2f\n&quot;, n, x..., ω,
+        centers_4d.x_frac[n], centers_4d.y_frac[n], centers_4d.z_frac[n], centers_4d.spread_A2[n]
+    )
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">WF 1  center -0.03125 -0.03125 -0.03125  ω =  32.02 Å²   reference -0.03125 -0.03125 -0.03125   32.02
+WF 2  center  0.21875  0.21875  0.21875  ω =  39.31 Å²   reference  0.21875  0.21875  0.21875   39.31
+WF 3  center  0.21875  0.21875  0.21875  ω =  39.31 Å²   reference  0.21875  0.21875  0.21875   39.31
+WF 4  center  0.21875  0.21875  0.21875  ω =  39.31 Å²   reference  0.21875  0.21875  0.21875   39.31</code></pre><p>The stopped gauge is not a minimum, and neither its spread nor its centers, the s function at <span>$-\tfrac1{32}(1,1,1)$</span> and the three p functions at <span>$\tfrac7{32}(1,1,1)$</span> instead of the site <span>$\tfrac34(1,1,1)$</span>, mean anything: the <span>$4^3$</span> mesh cannot resolve these functions. On <span>$6^3$</span> the same target converges, to the largest spread of the four <span>$sp^3$</span> targets.</p><h3 id="A-false-pass:-4d_s_4c_p-on-63"><a class="docs-heading-anchor" href="#A-false-pass:-4d_s_4c_p-on-63">A false pass: <code>4d_s_4c_p</code> on <span>$6^3$</span></a><a id="A-false-pass:-4d_s_4c_p-on-63-1"></a><a class="docs-heading-anchor-permalink" href="#A-false-pass:-4d_s_4c_p-on-63" title="Permalink"></a></h3><p>The mixed target differs from the bands only at W. On the <span>$6^3$</span> mesh, which misses W, it passes the pointwise test and the localization converges, but the s orbital on <code>4d</code> takes 42 Å² of the 52.5 Å² total and its center is pulled from <span>$\tfrac34(1,1,1)$</span> to <span>$0.486\,(1,1,1)$</span>: the obstruction at W, invisible to the mesh, shows up in the spread.</p><pre><code class="language-julia hljs">sp_mixed = results[(6, &quot;4d_s_4c_p&quot;)].sp
+[(round.(inv_lattice * r; digits = 4), round(ω; digits = 3)) for (r, ω) in zip(sp_mixed.r, sp_mixed.ω)]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">4-element Vector{Tuple{StaticArraysCore.SVector{3, Float64}, Float64}}:
+ ([0.4861, 0.4861, 0.4861], 42.359)
+ ([0.25, 0.25, 0.25], 3.395)
+ ([0.25, 0.25, 0.25], 3.395)
+ ([0.25, 0.25, 0.25], 3.395)</code></pre><pre><code class="language-julia hljs">centers_mixed = read_table(joinpath(reference_dir, &quot;centers_k6_4d_s_4c_p.csv&quot;))
+hcat(centers_mixed.x_frac, centers_mixed.y_frac, centers_mixed.z_frac, centers_mixed.spread_A2)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">4×4 Matrix{Float64}:
+ 0.486111  0.486111  0.486111  42.3594
+ 0.25      0.25      0.25       3.39469
+ 0.25      0.25      0.25       3.39469
+ 0.25      0.25      0.25       3.39469</code></pre><h2 id="The-bond-orbitals:-a-lower,-unconstrained-minimum"><a class="docs-heading-anchor" href="#The-bond-orbitals:-a-lower,-unconstrained-minimum">The bond orbitals: a lower, unconstrained minimum</a><a id="The-bond-orbitals:-a-lower,-unconstrained-minimum-1"></a><a class="docs-heading-anchor-permalink" href="#The-bond-orbitals:-a-lower,-unconstrained-minimum" title="Permalink"></a></h2><p>Maximal localization without the symmetry constraint, started from As <span>$sp^3$</span> hybrids pointing along the four As–Ga bonds, <span>$\tfrac12(s + \mathbf d \cdot \mathbf p)$</span> with <span>$\mathbf d = (1,1,1), (-1,-1,1), (-1,1,-1), (1,-1,-1)$</span>, reaches the bond orbitals: four equal spreads, well below the As-centered SAWF. Each run takes about a dozen iterations and is repeated here. Started from the As s + p projections themselves, the symmetric gauge is a stationary point and the MLWF stays at the SAWF spread of <code>4c</code>.</p><pre><code class="language-julia hljs"># the model with its projection gauge rotated into the four As sp³ hybrids
+function sp3_start(model)
+    # orbital order of the `4c` projections: s, pz, px, py
+    directions = [(1, 1, 1), (-1, -1, 1), (-1, 1, -1), (1, -1, -1)]
+    T = hcat([[1, d[3], d[1], d[2]] ./ 2 for d in directions]...)
+    gauges = similar(model.gauges)
+    for ik in axes(gauges, 3)
+        gauges[:, :, ik] = model.gauges[:, :, ik] * T
+    end
+    return Wannier.Model(model; gauges)
+end
+mlwf = read_table(joinpath(reference_dir, &quot;mlwf.csv&quot;))
+mlwf_results = Dict{Tuple{Int, String}, Any}()
+@printf(&quot;%-5s %-8s %11s %11s %9s %9s %s\n&quot;, &quot;mesh&quot;, &quot;start&quot;, &quot;Ω (Å²)&quot;, &quot;reference&quot;, &quot;min ω_n&quot;, &quot;max ω_n&quot;, &quot;stop&quot;)
+for i in eachindex(mlwf.mesh)
+    mesh, start = Int(mlwf.mesh[i]), String(mlwf.initial_gauge[i])
+    model = Wannier.Model(build(mesh, &quot;4c&quot;))
+    start == &quot;4c_sp3&quot; &amp;&amp; (model = sp3_start(model))
+    result = solve(Problem(model, MarzariVanderbilt()), OptimLBFGS(; max_iter = 4000, g_tol = 1.0e-8, perturbation = 1.0e-8, seed = 1))
+    sp = spread(model, result.solution)
+    mlwf_results[(mesh, start)] = sp
+    @printf(&quot;%-5d %-8s %11.4f %11.4f %9.4f %9.4f %s\n&quot;, mesh, start, sp.Ω, mlwf.omega_mlwf_A2[i], minimum(sp.ω), maximum(sp.ω), result.termination_reason)
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">mesh  start         Ω (Å²)   reference   min ω_n   max ω_n stop
+4     4c           10.1643     10.1643    1.6232    2.8470 spread_tolerance
+4     4c_sp3        7.1924      7.1924    1.7981    1.7981 spread_tolerance
+6     4c           11.7675     11.7675    1.6868    3.3602 spread_tolerance
+6     4c_sp3        8.4945      8.4945    2.1236    2.1236 spread_tolerance</code></pre><p>The bond-orbital centers lie on the Ga–As bonds, 61 % of the way from Ga to As and 0.956 Å from As on <span>$4^3$</span> (below: the fractional center, the fraction of the bond length from Ga, and the distance to As in Å): on the <code>16e</code> line, which is not a maximal position, so no maximal-site target can reach them.</p><pre><code class="language-julia hljs">sp_bond = mlwf_results[(4, &quot;4c_sp3&quot;)]
+bond_centers = [inv(lattice) * r for r in sp_bond.r]
+bond_length = distance(As, Ga)
+[(round.(x; digits = 4), round(distance(x, Ga) / bond_length; digits = 4), round(distance(x, As); digits = 4)) for x in bond_centers]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">4-element Vector{Tuple{StaticArraysCore.SVector{3, Float64}, Float64, Float64}}:
+ ([0.1524, 0.5428, 0.1524], 0.6096, 0.9559)
+ ([0.5428, 0.1524, 0.1524], 0.6096, 0.9559)
+ ([0.1524, 0.1524, 0.5428], 0.6096, 0.9559)
+ ([0.1524, 0.1524, 0.1524], 0.6096, 0.9559)</code></pre><p>The s orbitals on these four points (site symmetry <span>$3m$</span> of <code>16e</code>) induce the same irreps as the bands, and the candidate passes the feasibility test on the full mesh, without an <code>.amn</code>: the bond orbitals are a band representation induced from <code>16e</code>, equal to the <span>$sp^3$</span> sets of the maximal positions.</p><pre><code class="language-julia hljs">bond_orbitals = [
+    WannierIO.HydrogenOrbital(; center = x, n = 1, l = 0, m = 1, α = 1.0, zaxis = [0.0, 0.0, 1.0], xaxis = [1.0, 0.0, 0.0])
+        for x in bond_centers
+]
+println(induced_irreps(bond_orbitals, setting))
+println(&quot;valence bands: &quot;, bands)
+sm_4c = results[(4, &quot;4c&quot;)].sm
+isfeasible(wannier_feasibility(sm_4c, bond_orbitals))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">true</code></pre><h2 id="Figure"><a class="docs-heading-anchor" href="#Figure">Figure</a><a id="Figure-1"></a><a class="docs-heading-anchor-permalink" href="#Figure" title="Permalink"></a></h2><p>Constrained spreads of the four <span>$sp^3$</span> targets and of the mixed target on both meshes, against the MLWF bond orbitals. The stopped <code>4d</code> run on <span>$4^3$</span> is marked with a cross.</p><pre><code class="language-julia hljs">using CairoMakie
+
+fig = Figure(; size = (860, 400))
+ax = Axis(
+    fig[1, 1]; xticks = (1:5, [&quot;4c (As)&quot;, &quot;4a (Ga)&quot;, &quot;4b&quot;, &quot;4d&quot;, &quot;4d s + 4c p&quot;]), ylabel = &quot;Ω (Å²)&quot;,
+    yscale = log10, yticks = [5, 10, 20, 50, 100, 200], title = &quot;four valence bands of GaAs&quot;,
+)
+for (mesh, color, dx) in ((4, :steelblue, -0.1), (6, :firebrick, 0.1))
+    xs, ys, stopped = Float64[], Float64[], Int[]
+    for (x, target) in enumerate((&quot;4c&quot;, &quot;4a&quot;, &quot;4b&quot;, &quot;4d&quot;, &quot;4d_s_4c_p&quot;))
+        haskey(results, (mesh, target)) || continue
+        push!(xs, x + dx)
+        push!(ys, results[(mesh, target)].sp.Ω)
+        (mesh, target) == (4, &quot;4d&quot;) &amp;&amp; push!(stopped, length(ys))
+    end
+    scatter!(ax, xs, ys; color, markersize = 14, label = &quot;SAWF $(mesh)³&quot;)
+    scatter!(ax, xs[stopped], ys[stopped]; color = :black, marker = :xcross, markersize = 18)
+    hlines!(ax, [mlwf_results[(mesh, &quot;4c_sp3&quot;)].Ω]; color, linestyle = :dash, label = &quot;MLWF bond orbitals $(mesh)³&quot;)
+end
+Legend(fig[1, 2], ax)
+fig</code></pre><img src="55e83253.png" alt="Example block output" width="860" height="400"/><h2 id="What-to-take-away"><a class="docs-heading-anchor" href="#What-to-take-away">What to take away</a><a id="What-to-take-away-1"></a><a class="docs-heading-anchor-permalink" href="#What-to-take-away" title="Permalink"></a></h2><ul><li>Silicon&#39;s valence bands have one decomposition, <code>(16c|A₁g)</code> at the bond midpoints; GaAs&#39;s have four, the <span>$sp^3$</span> sets on <code>4a</code>, <code>4b</code>, <code>4c</code>, <code>4d</code>, because without inversion the bonds lie on a line that joins them.</li><li>All four are feasible on every mesh; the constrained spread ranks them As &lt; Ga &lt; <code>4b</code> &lt; <code>4d</code>, and on <span>$4^3$</span> the <code>4d</code> localization stops on a vanishing diagonal overlap instead of converging.</li><li>A mesh that misses W lets the mixed <code>4d</code> s + As p target pass the pointwise test; its spread, concentrated in one orbital, exposes it.</li><li>The unconstrained minimum is lower still: bond orbitals on the <code>16e</code> line, a band representation of a non-maximal position that maximal-site targets cannot reach.</li></ul><hr/><p><em>This page was generated using <a href="https://github.com/fredrikekre/Literate.jl">Literate.jl</a>.</em></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../tqc_srvo3/">« 5.1 SrVO3 crystal field</a><a class="docs-footer-nextpage" href="../tqc_ge4ru4_ranking/">5.3 Ranking targets: Ge4Ru4 »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 25 December 2026 02:44">Friday 25 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

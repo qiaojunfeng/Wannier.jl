@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>3.2 PT with cubic b-vectors · Wannier.jl</title><meta name="title" content="3.2 PT with cubic b-vectors · Wannier.jl"/><meta property="og:title" content="3.2 PT with cubic b-vectors · Wannier.jl"/><meta property="twitter:title" content="3.2 PT with cubic b-vectors · Wannier.jl"/><meta name="description" content="Documentation for Wannier.jl."/><meta property="og:description" content="Documentation for Wannier.jl."/><meta property="twitter:description" content="Documentation for Wannier.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">Wannier.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../start/">Getting Started</a></li><li><span class="tocitem">Examples</span><ul><li><a class="tocitem" href="../../examples_foreword/">Foreword</a></li><li><input class="collapse-toggle" id="menuitem-3-2" type="checkbox"/><label class="tocitem" for="menuitem-3-2"><span class="docs-label">1 Maximally localized WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../maximal_localization/">1.1 Maximal localization</a></li><li><a class="tocitem" href="../disentanglement/">1.2 Disentanglement</a></li><li><a class="tocitem" href="../realspace_wf/">1.3 Real-space WFs</a></li><li><a class="tocitem" href="../center_constraint/">1.4 Constrain WF centers</a></li><li><a class="tocitem" href="../objectives_and_solvers/">1.5 Objectives, layouts &amp; solvers</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-3" type="checkbox"/><label class="tocitem" for="menuitem-3-3"><span class="docs-label">2 Interpolation</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../band_structure/">2.1 Band structure</a></li><li><a class="tocitem" href="../fermi_surface/">2.2 Fermi surface</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-4" type="checkbox" checked/><label class="tocitem" for="menuitem-3-4"><span class="docs-label">3 Parallel transport</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../parallel_transport/">3.1 Parallel transport: MoS2</a></li><li class="is-active"><a class="tocitem" href>3.2 PT with cubic b-vectors</a><ul class="internal"><li><a class="tocitem" href="#Outline"><span>Outline</span></a></li><li><a class="tocitem" href="#Preparation"><span>Preparation</span></a></li><li><a class="tocitem" href="#Model-construction"><span>Model construction</span></a></li><li><a class="tocitem" href="#Custom-b-vectors"><span>Custom b-vectors</span></a></li><li><a class="tocitem" href="#Parallel-transport"><span>Parallel transport</span></a></li><li><a class="tocitem" href="#Band-interpolation"><span>Band interpolation</span></a></li></ul></li><li><a class="tocitem" href="../manifold_remixing/">3.3 Manifold remixing</a></li><li><a class="tocitem" href="../manifold_remixing_bvectors/">3.4 Remixing with cubic b-vectors</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-5" type="checkbox"/><label class="tocitem" for="menuitem-3-5"><span class="docs-label">4 Symmetry-adapted WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../sawf_graphene/">4.1 Graphene</a></li><li><a class="tocitem" href="../sawf_ge4ru4/">4.2 Ge4Ru4</a></li><li><a class="tocitem" href="../sawf_zrsis/">4.3 ZrSiS with SOC</a></li><li><a class="tocitem" href="../sawf_gaas/">4.4 GaAs: projectability with SOC</a></li><li><a class="tocitem" href="../sawf_fe/">4.5 Fe Berry curvature</a></li><li><a class="tocitem" href="../sawf_transfer/">4.6 Gauge transfer between meshes</a></li><li><a class="tocitem" href="../sawf_si_hse/">4.7 Representation noise: Si HSE</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-6" type="checkbox"/><label class="tocitem" for="menuitem-3-6"><span class="docs-label">5 Band representations</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../tqc_srvo3/">5.1 SrVO3 crystal field</a></li><li><a class="tocitem" href="../tqc_gaas/">5.2 GaAs versus Si</a></li><li><a class="tocitem" href="../tqc_ge4ru4_ranking/">5.3 Ranking targets: Ge4Ru4</a></li><li><a class="tocitem" href="../tqc_silicon/">5.4 Constructive test: Si</a></li><li><a class="tocitem" href="../tqc_bi2se3/">5.5 Constructive test: Bi2Se3</a></li><li><a class="tocitem" href="../tqc_kane_mele/">5.6 Constructive test: Kane-Mele</a></li><li><a class="tocitem" href="../tqc_quartic/">5.7 Quartic gradient energy: Dirac model</a></li><li><a class="tocitem" href="../tqc_csau3s2/">5.8 Constructive test: CsAu3S2</a></li><li><a class="tocitem" href="../tqc_cssni3/">5.9 Minimal basis of a window: CsSnI3</a></li><li><a class="tocitem" href="../tqc_relativistic/">5.10 Relativistic orbitals</a></li><li><a class="tocitem" href="../select_basis_inp/">5.11 Selecting a basis: InP</a></li></ul></li></ul></li><li><span class="tocitem">Practical Guides</span><ul><li><a class="tocitem" href="../../performance/">Performance</a></li><li><a class="tocitem" href="../../theory/symmetry_noise/">Symmetry noise in the input files</a></li></ul></li><li><span class="tocitem">Theory</span><ul><li><a class="tocitem" href="../../theory/normalization/">Normalization</a></li><li><a class="tocitem" href="../../theory/discretization/"><span>$k$</span>-space Discretization</a></li><li><a class="tocitem" href="../../theory/initial_projection/">Initial projection</a></li><li><a class="tocitem" href="../../theory/algorithm/">Localization</a></li><li><a class="tocitem" href="../../theory/fourier/">Wannier Interpolation</a></li></ul></li><li><span class="tocitem">API</span><ul><li><a class="tocitem" href="../../api/util/">Utility</a></li><li><a class="tocitem" href="../../api/io/">Input/Output</a></li><li><a class="tocitem" href="../../api/model/">Model</a></li><li><a class="tocitem" href="../../api/bvector/"><span>$b$</span>-vector</a></li><li><a class="tocitem" href="../../api/localization/">Localization</a></li><li><a class="tocitem" href="../../api/chord_functionals/">Chord functionals</a></li><li><a class="tocitem" href="../../api/parallel_transport/">Parallel transport</a></li><li><a class="tocitem" href="../../api/symmetry/">Symmetry-adapted localization</a></li><li><a class="tocitem" href="../../api/symmetry_operations/">Symmetry operations</a></li><li><a class="tocitem" href="../../api/band_representations/">Band representations</a></li><li><a class="tocitem" href="../../api/realspace/">Real space</a></li><li><a class="tocitem" href="../../api/interpolation/">Interpolation</a></li><li><a class="tocitem" href="../../api/tools/">Tools</a></li></ul></li><li><span class="tocitem">Development</span><ul><li><a class="tocitem" href="../../architecture/">Architecture</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Examples</a></li><li><a class="is-disabled">3 Parallel transport</a></li><li class="is-active"><a href>3.2 PT with cubic b-vectors</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>3.2 PT with cubic b-vectors</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl/blob/main/docs/literate/examples/parallel_transport_bvectors.jl" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Parallel-transport-using-custom-b-vectors"><a class="docs-heading-anchor" href="#Parallel-transport-using-custom-b-vectors">Parallel transport using custom <span>$b$</span>-vectors</a><a id="Parallel-transport-using-custom-b-vectors-1"></a><a class="docs-heading-anchor-permalink" href="#Parallel-transport-using-custom-b-vectors" title="Permalink"></a></h1><p><a href="https://mybinder.org/v2/gh/qiaojunfeng/Wannier.jl/gh-pages?filepath=dev/examples/parallel_transport_bvectors.ipynb"><img src="https://mybinder.org/badge_logo.svg" alt/></a> <a href="https://nbviewer.jupyter.org/github/qiaojunfeng/Wannier.jl/blob/gh-pages/dev/examples/parallel_transport_bvectors.ipynb"><img src="https://img.shields.io/badge/show-nbviewer-579ACA.svg" alt/></a></p><p>In this tutorial, we will Wannierize a single isolated band of CuBr2, by constructing the parallel transport gauge (PTG).</p><div class="admonition is-warning" id="Model-reconstruction-uses-low-level-fields-3cdc3a85f20f3bb1"><header class="admonition-header">Model reconstruction uses low-level fields<a class="admonition-anchor" href="#Model-reconstruction-uses-low-level-fields-3cdc3a85f20f3bb1" title="Permalink"></a></header><div class="admonition-body"><p>The <code>Wannier.Model(...)</code> reconstruction below deliberately exposes the overlap-stencil fields because replacing that stencil is the subject of this tutorial. Ordinary interpolation does not require those details.</p></div></div><p>However, the CuBr2 system has a special set of b-vectors: some nearest neighbors are not included. This breaks the requirement of the PTG, since it needs the overlap matrices of nearest neighbors along 6 directions. Therefore, we need to generate a custom set of b-vectors, write them to a <code>nnkp</code> file, rerun <code>pw2wannier90.x</code>, and use the new <code>mmn</code> file to construct the PTG.</p><div class="admonition is-warning" id="Warning-4719662b268a818e"><header class="admonition-header">Warning<a class="admonition-anchor" href="#Warning-4719662b268a818e" title="Permalink"></a></header><div class="admonition-body"><p>The generated b-vectors do not satisfy the completeness condition, therefore it should not be used to compute the spread and other physical operators.</p></div></div><h2 id="Outline"><a class="docs-heading-anchor" href="#Outline">Outline</a><a id="Outline-1"></a><a class="docs-heading-anchor-permalink" href="#Outline" title="Permalink"></a></h2><ol><li>construct a <a href="../../api/model/#Wannier.Model"><code>Model</code></a>, by reading the <code>win</code>, <code>amn</code>, <code>mmn</code>, and <code>eig</code> files</li><li>generate a new set of b-vectors containing only the 6 directions</li><li>write the new b-vectors to a <code>nnkp</code> file</li><li>launch <code>pw2wannier90.x</code> to compute a new <code>mmn</code> file</li><li>read the new <code>mmn</code> file, and construct the PTG</li><li>use the PTG gauge matrices in the <code>Model</code></li><li>maxiaml localize to smoothen the gauge</li><li>interpolate band structure</li></ol><h2 id="Preparation"><a class="docs-heading-anchor" href="#Preparation">Preparation</a><a id="Preparation-1"></a><a class="docs-heading-anchor-permalink" href="#Preparation" title="Permalink"></a></h2><p>Load the package</p><pre><code class="language-julia hljs">using Wannier
+using Wannier.Datasets
+using QuantumEspressoIO</code></pre><h2 id="Model-construction"><a class="docs-heading-anchor" href="#Model-construction">Model construction</a><a id="Model-construction-1"></a><a class="docs-heading-anchor-permalink" href="#Model-construction" title="Permalink"></a></h2><p>We will use the <a href="../../api/io/#Wannier.read_w90-Tuple{AbstractString}"><code>read_w90</code></a> function to read the <code>win</code>, <code>amn</code>, <code>mmn</code>, and <code>eig</code> files, and construct a <a href="../../api/model/#Wannier.Model"><code>Model</code></a></p><div class="admonition is-success" id="Tip-e01bb6ff6db0a865"><header class="admonition-header">Tip<a class="admonition-anchor" href="#Tip-e01bb6ff6db0a865" title="Permalink"></a></header><div class="admonition-body"><p>Before you do the actual calculations, if you don&#39;t know the kpath of your structure, you can use the following functions to auto generate a kpath</p><pre><code class="language-julia hljs">win = read_win(&quot;CuBr2.win&quot;)
+kp = KPath(Crystal(win); n_points_first_segment = 100)
+WannierIO.write_w90_band_kpt_labelinfo(&quot;CuBr2&quot;, kp)</code></pre><p>The outputs are two files: <code>CuBr2_band.kpt</code> and <code>CuBr2_band.labelinfo.dat</code>, which are exactly in the same format as the <code>Wannier90</code> output bands, you can inspect these two files and use them to populate the <code>kpoint_path</code> block in the <code>win</code> file, or the <code>K_POINTS</code> block in the <code>pw.x</code> bands calculation.</p></div></div><pre><code class="language-julia hljs">model = read_w90(dataset&quot;CuBr2/CuBr2&quot;)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Model{Float64}: Br2Cu, 1 bands → 1 WFs, 64 kpoints (4 × 4 × 4), 10 b-vectors
+  Crystal{Float64}: Br2Cu, 3 atoms
+    lattice (Å):
+      a₁ =  7.14         0.0          0.0
+      a₂ =  1.85703651   1.73        -3.07237943
+      a₃ = -1.85703651   1.73         3.07237943
+    atoms (fractional):
+      Cu  0.0    0.5    0.5
+      Br  0.24   0.985  0.015
+      Br  0.76   0.015  0.985
+  KSpaceStencil{Float64}: 10 b-vectors, kgrid 4 × 4 × 4
+    recip_lattice (Å⁻¹):
+      b₁ =  0.87999794   0.0          0.53189664
+      b₂ =  0.0          1.81594951  -1.02252756
+      b₃ =  0.0          1.81594951   1.02252756
+    b-vectors:
+                    [bx, by, bz] (Å⁻¹)            norm (Å⁻¹)  weight (Å²)
+        1   0.21999949   0.0          0.13297416  0.257064     7.49332524
+        2  -0.21999949   0.0         -0.13297416  0.257064     7.49332524
+        3  -0.21999949   0.0          0.37828962  0.43761034   2.53646626
+        4   0.21999949   0.0         -0.37828962  0.43761034   2.53646626
+        5  -0.43999897   0.0          0.24531546  0.5037646   -0.53127951
+        6   0.43999897   0.0         -0.24531546  0.5037646   -0.53127951
+        7   0.21999949   0.45398738  -0.12265773  0.51918131   1.21297668
+        8  -0.21999949   0.45398738   0.12265773  0.51918131   1.21297668
+        9  -0.21999949  -0.45398738   0.12265773  0.51918131   1.21297668
+       10   0.21999949  -0.45398738  -0.12265773  0.51918131   1.21297668</code></pre><div class="admonition is-info" id="Note-60e94237bb92e0b8"><header class="admonition-header">Note<a class="admonition-anchor" href="#Note-60e94237bb92e0b8" title="Permalink"></a></header><div class="admonition-body"><p>This is a simple system, you can even get good WFs with a simple <code>localize(model)</code>. However, we will use this tutorial to demonstrate the method to overcome the b-vector problem in PTG.</p></div></div><p>The initial spread is</p><pre><code class="language-julia hljs">spread(model)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">   WF         center [rx, ry, rz] (Å)         spread (Å²)
+    1   1.30124817  -1.18937501   0.77896274  95.06735627
+Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD
+   ΩI  =  5.16812248
+   Ω̃   = 89.89923379
+   ΩOD =  0.0
+   ΩD  = 89.89923379
+   Ω   = 95.06735627</code></pre><h2 id="Custom-b-vectors"><a class="docs-heading-anchor" href="#Custom-b-vectors">Custom b-vectors</a><a id="Custom-b-vectors-1"></a><a class="docs-heading-anchor-permalink" href="#Custom-b-vectors" title="Permalink"></a></h2><p>The b-vectors of the <code>mmn</code> file are a bit strange: some nearest neighbors are not included. The <code>KSpaceStencil</code> of the model lists them,</p><pre><code class="language-julia hljs">model.kneighbors.kstencil</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">KSpaceStencil{Float64}: 10 b-vectors, kgrid 4 × 4 × 4
+  recip_lattice (Å⁻¹):
+    b₁ =  0.87999794   0.0          0.53189664
+    b₂ =  0.0          1.81594951  -1.02252756
+    b₃ =  0.0          1.81594951   1.02252756
+  b-vectors:
+                  [bx, by, bz] (Å⁻¹)            norm (Å⁻¹)  weight (Å²)
+      1   0.21999949   0.0          0.13297416  0.257064     7.49332524
+      2  -0.21999949   0.0         -0.13297416  0.257064     7.49332524
+      3  -0.21999949   0.0          0.37828962  0.43761034   2.53646626
+      4   0.21999949   0.0         -0.37828962  0.43761034   2.53646626
+      5  -0.43999897   0.0          0.24531546  0.5037646   -0.53127951
+      6   0.43999897   0.0         -0.24531546  0.5037646   -0.53127951
+      7   0.21999949   0.45398738  -0.12265773  0.51918131   1.21297668
+      8  -0.21999949   0.45398738   0.12265773  0.51918131   1.21297668
+      9  -0.21999949  -0.45398738   0.12265773  0.51918131   1.21297668
+     10   0.21999949  -0.45398738  -0.12265773  0.51918131   1.21297668</code></pre><p>and indeed the 6 cubic nearest neighbors are not all there,</p><pre><code class="language-julia hljs">Wannier.has_cubic_neighbors(model.kneighbors)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">false</code></pre><p>Thus we need a different set of b-vectors, which simply includes the 6 cubic nearest neighbors. <a href="../../api/io/#Wannier.generate_nnkp"><code>generate_nnkp</code></a> builds the <code>nnkp</code> of the <code>win</code> file with them instead of the default stencil; the <code>exclude_bands</code> of the <code>win</code> file is copied to the <code>nnkp</code> file, so that <code>pw2wannier90.x</code> computes the same bands,</p><pre><code class="language-julia hljs">win = read_win(dataset&quot;CuBr2/CuBr2.win&quot;)
+write_nnkp(&quot;CuBr2_nn.nnkp&quot;, generate_nnkp(win, Wannier.CubicNearestKSpaceStencil()))</code></pre><p>Now we can run <code>pw2wannier90.x</code> to generate a new <code>mmn</code> file. A template input file for <code>pw2wannier90.x</code> is provided here</p><pre><code class="language-fortran hljs">&amp;INPUTPP
+    outdir = &#39;./out/&#39;
+    prefix = &#39;cubr2&#39;
+    seedname = &#39;CuBr2_nn&#39;
+    write_amn = .false.
+    write_eig = .false.
+    scdm_proj = .true.  ! this is useless, but we need it to avoid p2w error
+/</code></pre><h2 id="Parallel-transport"><a class="docs-heading-anchor" href="#Parallel-transport">Parallel transport</a><a id="Parallel-transport-1"></a><a class="docs-heading-anchor-permalink" href="#Parallel-transport" title="Permalink"></a></h2><p>The 6 neighbors are not complete b-vectors, so we cannot compute a spread with them. Passing zero weights as the 2nd argument constructs the <a href="../../api/bvector/#Wannier.KpointNeighbors"><code>KpointNeighbors</code></a> of a stencil with zero weights,</p><pre><code class="language-julia hljs">kneighbors_nn = KpointNeighbors(read_nnkp(&quot;CuBr2_nn.nnkp&quot;), zeros(6))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">KpointNeighbors{Float64}: 64 kpoints
+  KSpaceStencil{Float64}: 6 b-vectors, kgrid 4 × 4 × 4
+    recip_lattice (Å⁻¹):
+      b₁ =  0.87999794   0.0          0.53189664
+      b₂ =  0.0          1.81594951  -1.02252756
+      b₃ =  0.0          1.81594951   1.02252756
+    b-vectors:
+                    [bx, by, bz] (Å⁻¹)            norm (Å⁻¹)  weight (Å²)
+        1   0.21999949   0.0          0.13297416  0.257064            0.0
+        2  -0.21999949   0.0         -0.13297416  0.257064            0.0
+        3   0.0          0.45398738   0.25563189  0.52101075          0.0
+        4   0.0          0.45398738  -0.25563189  0.52101075          0.0
+        5   0.0         -0.45398738  -0.25563189  0.52101075          0.0
+        6   0.0         -0.45398738   0.25563189  0.52101075          0.0</code></pre><p>and the dataset already contains the <code>mmn</code> file computed by <code>pw2wannier90.x</code></p><pre><code class="language-julia hljs">overlaps_nn = read_mmn(dataset&quot;CuBr2/CuBr2_nn.mmn&quot;).M;</code></pre><p>We then build a new <a href="../../api/model/#Wannier.Model"><code>Model</code></a> that shares everything with the original model, only the <code>KpointNeighbors</code> and the overlap matrices are changed,</p><pre><code class="language-julia hljs">model_nn = Wannier.Model(model; kneighbors = kneighbors_nn, overlaps = overlaps_nn)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Model{Float64}: Br2Cu, 1 bands → 1 WFs, 64 kpoints (4 × 4 × 4), 6 b-vectors
+  Crystal{Float64}: Br2Cu, 3 atoms
+    lattice (Å):
+      a₁ =  7.14         0.0          0.0
+      a₂ =  1.85703651   1.73        -3.07237943
+      a₃ = -1.85703651   1.73         3.07237943
+    atoms (fractional):
+      Cu  0.0    0.5    0.5
+      Br  0.24   0.985  0.015
+      Br  0.76   0.015  0.985
+  KSpaceStencil{Float64}: 6 b-vectors, kgrid 4 × 4 × 4
+    recip_lattice (Å⁻¹):
+      b₁ =  0.87999794   0.0          0.53189664
+      b₂ =  0.0          1.81594951  -1.02252756
+      b₃ =  0.0          1.81594951   1.02252756
+    b-vectors:
+                    [bx, by, bz] (Å⁻¹)            norm (Å⁻¹)  weight (Å²)
+        1   0.21999949   0.0          0.13297416  0.257064            0.0
+        2  -0.21999949   0.0         -0.13297416  0.257064            0.0
+        3   0.0          0.45398738   0.25563189  0.52101075          0.0
+        4   0.0          0.45398738  -0.25563189  0.52101075          0.0
+        5   0.0         -0.45398738  -0.25563189  0.52101075          0.0
+        6   0.0         -0.45398738   0.25563189  0.52101075          0.0</code></pre><p>finally, we run parallel transport</p><pre><code class="language-julia hljs">U, _ = parallel_transport(model_nn)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(ComplexF64[1.0 + 0.0im;;; -0.25288371238492346 + 0.9674966811366432im;;; 0.983188128147266 - 0.18259546727746426im;;; … ;;; -0.997318007019394 + 0.07319011459797058im;;; 0.7122654344498521 - 0.7019102156885619im;;; 0.06633360666285476 + 0.9977975008122126im], nothing)</code></pre><p>Since the b-vectors are not complete, computing spread on top of <code>model_nn</code> is meaningless, we assign back the gauge matrices to <code>model</code></p><pre><code class="language-julia hljs">model.gauges .= U;</code></pre><p>and the new spread is</p><pre><code class="language-julia hljs">spread(model)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">   WF         center [rx, ry, rz] (Å)         spread (Å²)
+    1   0.21741066   0.32437499  -0.50315449  73.95857309
+Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD
+   ΩI  =  5.16812248
+   Ω̃   = 68.7904506
+   ΩOD =  0.0
+   ΩD  = 68.7904506
+   Ω   = 73.95857309</code></pre><p>then further maximal localize it</p><pre><code class="language-julia hljs">U = localize(model)
+model.gauges .= U;
+spread(model)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">   WF         center [rx, ry, rz] (Å)         spread (Å²)
+    1  -0.06366809   0.86499999   0.16281064   24.7049441
+Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD
+   ΩI  =  5.16812248
+   Ω̃   = 19.53682161
+   ΩOD =  0.0
+   ΩD  = 19.53682161
+   Ω   = 24.7049441</code></pre><h2 id="Band-interpolation"><a class="docs-heading-anchor" href="#Band-interpolation">Band interpolation</a><a id="Band-interpolation-1"></a><a class="docs-heading-anchor-permalink" href="#Band-interpolation" title="Permalink"></a></h2><p>Finally, let&#39;s have a look at the band interpolation.</p><p>First load the QE band structure</p><pre><code class="language-julia hljs">kpoints_qe, E_qe = QuantumEspressoIO.read_band_dat(dataset&quot;CuBr2/outputs/qe_bands.dat&quot;);</code></pre><p>the Fermi energy from scf calculation</p><pre><code class="language-julia hljs">ef = 4.6459</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">4.6459</code></pre><p>Force using <code>kpoint_path</code> in <code>win</code> file</p><pre><code class="language-julia hljs">win = read_win(dataset&quot;CuBr2/CuBr2.win&quot;)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">OrderedCollections.OrderedDict{String, Any} with 19 entries:
+  &quot;num_bands&quot;              =&gt; 1
+  &quot;num_wann&quot;               =&gt; 1
+  &quot;exclude_bands&quot;          =&gt; [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 1…
+  &quot;num_iter&quot;               =&gt; 200
+  &quot;conv_window&quot;            =&gt; 3
+  &quot;guiding_centres&quot;        =&gt; true
+  &quot;fermi_energy&quot;           =&gt; 4.6459
+  &quot;projections&quot;            =&gt; [&quot;Cu:s&quot;]
+  &quot;bands_plot&quot;             =&gt; true
+  &quot;bands_num_points&quot;       =&gt; 50
+  &quot;wannier_plot&quot;           =&gt; false
+  &quot;wannier_plot_radius&quot;    =&gt; &quot;10.5&quot;
+  &quot;wannier_plot_supercell&quot; =&gt; 7
+  &quot;wannier_plot_format&quot;    =&gt; &quot;cube&quot;
+  &quot;kpoint_path&quot;            =&gt; Vector{Pair{String, SVector{3, Float64}}}[[&quot;Γ&quot;=&gt;[…
+  &quot;unit_cell_cart&quot;         =&gt; [7.14 1.85704 -1.85704; 0.0 1.73 1.73; 0.0 -3.072…
+  &quot;atoms_frac&quot;             =&gt; Pair{String, SVector{3, Float64}}[&quot;Cu&quot;=&gt;[0.0, 0.5…
+  &quot;mp_grid&quot;                =&gt; [4, 4, 4]
+  &quot;kpoints&quot;                =&gt; SVector{3, Float64}[[0.0, 0.0, 0.0], [0.0, 0.0, 0…</code></pre><p>the QE bands use 50 points per segment, so we use 50 here as well</p><pre><code class="language-julia hljs">kpath = KPath(
+    reciprocal_lattice(win[&quot;unit_cell_cart&quot;]), win[&quot;kpoint_path&quot;];
+    n_points_first_segment = 50,
+)
+
+tb = TightBindingModel(model)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">TightBindingModel: Br2Cu, 1 WFs, 77 R-vectors
+  Crystal{Float64}: Br2Cu, 3 atoms
+    lattice (Å):
+      a₁ =  7.14         0.0          0.0
+      a₂ =  1.85703651   1.73        -3.07237943
+      a₃ = -1.85703651   1.73         3.07237943
+    atoms (fractional):
+      Cu  0.0    0.5    0.5
+      Br  0.24   0.985  0.015
+      Br  0.76   0.015  0.985
+  Wannier centers (fractional):
+     WF          fractional center
+      1  0.00486547  0.22350414  0.27649585
+  operators:
+    hamiltonian  scalar, T-even, hermitian
+  symmetry: none</code></pre><p>interpolate band structure</p><pre><code class="language-julia hljs">E = interpolate(tb, BandEnergy(), Wannier.kpoints(kpath)).band_energy</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">1×345 Matrix{Float64}:
+ 5.18356  5.1805  5.1714  5.15652  …  4.57052  4.57599  4.57935  4.58048</code></pre><p>plot band difference, which needs a Makie backend</p><pre><code class="language-julia hljs">using CairoMakie
+fig, ax, plt = Wannier.get_bandplot(
+    kpath, E_qe, E;
+    kwargs1 = (label = &quot;QE&quot;,),
+    kwargs2 = (label = &quot;Wannier.jl&quot;, linestyle = :dash),
+    fermi_energy = ef,
+)</code></pre><img src="caf951c6.png" alt="Example block output" width="600" height="450"/><p>zoom in to the isolated band around the Fermi energy</p><pre><code class="language-julia hljs">ylims!(ax, ef - 2, ef + 2)
+fig</code></pre><img src="1da681bd.png" alt="Example block output" width="600" height="450"/><p>That&#39;s all!</p><hr/><p><em>This page was generated using <a href="https://github.com/fredrikekre/Literate.jl">Literate.jl</a>.</em></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../parallel_transport/">« 3.1 Parallel transport: MoS2</a><a class="docs-footer-nextpage" href="../manifold_remixing/">3.3 Manifold remixing »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 25 December 2026 02:44">Friday 25 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

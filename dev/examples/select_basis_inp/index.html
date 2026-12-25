@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>5.11 Selecting a basis: InP · Wannier.jl</title><meta name="title" content="5.11 Selecting a basis: InP · Wannier.jl"/><meta property="og:title" content="5.11 Selecting a basis: InP · Wannier.jl"/><meta property="twitter:title" content="5.11 Selecting a basis: InP · Wannier.jl"/><meta name="description" content="Documentation for Wannier.jl."/><meta property="og:description" content="Documentation for Wannier.jl."/><meta property="twitter:description" content="Documentation for Wannier.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">Wannier.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../start/">Getting Started</a></li><li><span class="tocitem">Examples</span><ul><li><a class="tocitem" href="../../examples_foreword/">Foreword</a></li><li><input class="collapse-toggle" id="menuitem-3-2" type="checkbox"/><label class="tocitem" for="menuitem-3-2"><span class="docs-label">1 Maximally localized WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../maximal_localization/">1.1 Maximal localization</a></li><li><a class="tocitem" href="../disentanglement/">1.2 Disentanglement</a></li><li><a class="tocitem" href="../realspace_wf/">1.3 Real-space WFs</a></li><li><a class="tocitem" href="../center_constraint/">1.4 Constrain WF centers</a></li><li><a class="tocitem" href="../objectives_and_solvers/">1.5 Objectives, layouts &amp; solvers</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-3" type="checkbox"/><label class="tocitem" for="menuitem-3-3"><span class="docs-label">2 Interpolation</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../band_structure/">2.1 Band structure</a></li><li><a class="tocitem" href="../fermi_surface/">2.2 Fermi surface</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-4" type="checkbox"/><label class="tocitem" for="menuitem-3-4"><span class="docs-label">3 Parallel transport</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../parallel_transport/">3.1 Parallel transport: MoS2</a></li><li><a class="tocitem" href="../parallel_transport_bvectors/">3.2 PT with cubic b-vectors</a></li><li><a class="tocitem" href="../manifold_remixing/">3.3 Manifold remixing</a></li><li><a class="tocitem" href="../manifold_remixing_bvectors/">3.4 Remixing with cubic b-vectors</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-5" type="checkbox"/><label class="tocitem" for="menuitem-3-5"><span class="docs-label">4 Symmetry-adapted WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../sawf_graphene/">4.1 Graphene</a></li><li><a class="tocitem" href="../sawf_ge4ru4/">4.2 Ge4Ru4</a></li><li><a class="tocitem" href="../sawf_zrsis/">4.3 ZrSiS with SOC</a></li><li><a class="tocitem" href="../sawf_gaas/">4.4 GaAs: projectability with SOC</a></li><li><a class="tocitem" href="../sawf_fe/">4.5 Fe Berry curvature</a></li><li><a class="tocitem" href="../sawf_transfer/">4.6 Gauge transfer between meshes</a></li><li><a class="tocitem" href="../sawf_si_hse/">4.7 Representation noise: Si HSE</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-6" type="checkbox" checked/><label class="tocitem" for="menuitem-3-6"><span class="docs-label">5 Band representations</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../tqc_srvo3/">5.1 SrVO3 crystal field</a></li><li><a class="tocitem" href="../tqc_gaas/">5.2 GaAs versus Si</a></li><li><a class="tocitem" href="../tqc_ge4ru4_ranking/">5.3 Ranking targets: Ge4Ru4</a></li><li><a class="tocitem" href="../tqc_silicon/">5.4 Constructive test: Si</a></li><li><a class="tocitem" href="../tqc_bi2se3/">5.5 Constructive test: Bi2Se3</a></li><li><a class="tocitem" href="../tqc_kane_mele/">5.6 Constructive test: Kane-Mele</a></li><li><a class="tocitem" href="../tqc_quartic/">5.7 Quartic gradient energy: Dirac model</a></li><li><a class="tocitem" href="../tqc_csau3s2/">5.8 Constructive test: CsAu3S2</a></li><li><a class="tocitem" href="../tqc_cssni3/">5.9 Minimal basis of a window: CsSnI3</a></li><li><a class="tocitem" href="../tqc_relativistic/">5.10 Relativistic orbitals</a></li><li class="is-active"><a class="tocitem" href>5.11 Selecting a basis: InP</a><ul class="internal"><li><a class="tocitem" href="#Preparation"><span>Preparation</span></a></li><li><a class="tocitem" href="#The-request"><span>The request</span></a></li><li><a class="tocitem" href="#Selecting-a-basis"><span>Selecting a basis</span></a></li><li><a class="tocitem" href="#Using-the-selected-basis"><span>Using the selected basis</span></a></li><li><a class="tocitem" href="#Raising-the-window"><span>Raising the window</span></a></li><li><a class="tocitem" href="#Summary"><span>Summary</span></a></li></ul></li></ul></li></ul></li><li><span class="tocitem">Practical Guides</span><ul><li><a class="tocitem" href="../../performance/">Performance</a></li><li><a class="tocitem" href="../../theory/symmetry_noise/">Symmetry noise in the input files</a></li></ul></li><li><span class="tocitem">Theory</span><ul><li><a class="tocitem" href="../../theory/normalization/">Normalization</a></li><li><a class="tocitem" href="../../theory/discretization/"><span>$k$</span>-space Discretization</a></li><li><a class="tocitem" href="../../theory/initial_projection/">Initial projection</a></li><li><a class="tocitem" href="../../theory/algorithm/">Localization</a></li><li><a class="tocitem" href="../../theory/fourier/">Wannier Interpolation</a></li></ul></li><li><span class="tocitem">API</span><ul><li><a class="tocitem" href="../../api/util/">Utility</a></li><li><a class="tocitem" href="../../api/io/">Input/Output</a></li><li><a class="tocitem" href="../../api/model/">Model</a></li><li><a class="tocitem" href="../../api/bvector/"><span>$b$</span>-vector</a></li><li><a class="tocitem" href="../../api/localization/">Localization</a></li><li><a class="tocitem" href="../../api/chord_functionals/">Chord functionals</a></li><li><a class="tocitem" href="../../api/parallel_transport/">Parallel transport</a></li><li><a class="tocitem" href="../../api/symmetry/">Symmetry-adapted localization</a></li><li><a class="tocitem" href="../../api/symmetry_operations/">Symmetry operations</a></li><li><a class="tocitem" href="../../api/band_representations/">Band representations</a></li><li><a class="tocitem" href="../../api/realspace/">Real space</a></li><li><a class="tocitem" href="../../api/interpolation/">Interpolation</a></li><li><a class="tocitem" href="../../api/tools/">Tools</a></li></ul></li><li><span class="tocitem">Development</span><ul><li><a class="tocitem" href="../../architecture/">Architecture</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Examples</a></li><li><a class="is-disabled">5 Band representations</a></li><li class="is-active"><a href>5.11 Selecting a basis: InP</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>5.11 Selecting a basis: InP</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl/blob/main/docs/literate/examples/select_basis_inp.jl" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Selecting-a-basis-from-a-superset:-InP"><a class="docs-heading-anchor" href="#Selecting-a-basis-from-a-superset:-InP">Selecting a basis from a superset: InP</a><a id="Selecting-a-basis-from-a-superset:-InP-1"></a><a class="docs-heading-anchor-permalink" href="#Selecting-a-basis-from-a-superset:-InP" title="Permalink"></a></h1><p><a href="https://mybinder.org/v2/gh/qiaojunfeng/Wannier.jl/gh-pages?filepath=dev/examples/select_basis_inp.ipynb"><img src="https://mybinder.org/badge_logo.svg" alt/></a> <a href="https://nbviewer.jupyter.org/github/qiaojunfeng/Wannier.jl/blob/gh-pages/dev/examples/select_basis_inp.ipynb"><img src="https://img.shields.io/badge/show-nbviewer-579ACA.svg" alt/></a></p><p>Which orbitals make a good Wannier basis for the bands up to some energy? The valence shells of the atoms are the first guess, but the answer depends on how far up the bands should be reproduced, and the shells that have to be added first are not obvious from chemistry.</p><p><a href="../../api/band_representations/#Wannier.select_basis-Union{Tuple{T}, Tuple{SymmetricModel{T}, AbstractVector{&lt;:WannierIO.Orbital}, AbstractVector{&lt;:AbstractVector{&lt;:WannierIO.Orbital}}, AbstractVector, AbstractMatrix{&lt;:Real}}} where T"><code>select_basis</code></a> turns the question into a search. One projection run supplies a <em>superset</em> of pseudo-atomic orbitals, more than any basis needs. The search enumerates the symmetry-adapted bases that can be recombined from it, localizes them, and returns the smallest one that reproduces the DFT bands of a target window within a tolerance. No candidate needs a new <code>pw2wannier90.x</code> run.</p><p>This tutorial runs it on zincblende InP. We will</p><ol><li>look at the superset and at the overlaps between its orbitals,</li><li>select a basis for the bands up to 2 eV above the conduction-band minimum,</li><li>interpolate the bands with the selected basis,</li><li>raise the window, and read what the search reports when the mesh, and then the superset, are no longer enough.</li></ol><p>Every number below is compared with the <code>reference/</code> folder of the dataset.</p><h2 id="Preparation"><a class="docs-heading-anchor" href="#Preparation">Preparation</a><a id="Preparation-1"></a><a class="docs-heading-anchor-permalink" href="#Preparation" title="Permalink"></a></h2><pre><code class="language-julia hljs">using Wannier
+using Wannier.Datasets
+using LinearAlgebra
+using Printf
+using DelimitedFiles
+import WannierIO, TOML
+import Crystalline, Spglib
+using CairoMakie
+
+root = dataset&quot;InP&quot;
+prefix = joinpath(root, &quot;InP&quot;)
+readdir(root)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">13-element Vector{String}:
+ &quot;InP.iamn&quot;
+ &quot;InP.ieig&quot;
+ &quot;InP.immn&quot;
+ &quot;InP.isao&quot;
+ &quot;InP.isym&quot;
+ &quot;InP.nnkp&quot;
+ &quot;InP.orb&quot;
+ &quot;InP.win&quot;
+ &quot;README.md&quot;
+ &quot;qe_band.dat&quot;
+ &quot;qe_band.kpt&quot;
+ &quot;reference&quot;
+ &quot;select_basis.toml&quot;</code></pre><p>The dataset holds the IBZ files of 30 bands on the 8 × 8 × 8 mesh (29 irreducible kpoints), from one <code>pw2wannier90.x</code> run with <code>atom_proj</code>. Beside the usual files there are two that describe the projectors themselves.</p><p><code>InP.orb</code> lists them, one per column of the <code>.iamn</code>:</p><pre><code class="language-julia hljs">orb = WannierIO.read_orb(prefix * &quot;.orb&quot;)
+shells = Dict(&quot;In&quot; =&gt; [&quot;5s&quot;, &quot;4d&quot;, &quot;5p&quot;, &quot;5d&quot;], &quot;P&quot; =&gt; [&quot;3s&quot;, &quot;3p&quot;, &quot;3d&quot;])
+for o in orb.orbitals[[1, 2, 7, 10, 15, 16, 19]]
+    @printf(&quot;%-2s %-2s  l = %d  %d orbitals\n&quot;, o.species, shells[o.species][o.radial], o.l, 2 * o.l + 1)
+end
+length(orb.orbitals)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">23</code></pre><p>These are 23 pseudo-atomic orbitals. The pseudopotential files carry only In 5s, 5p, 4d and P 3s, 3p; the In 5d and P 3d shells come from the <code>pao</code> tool of PseudoAtomicOrbitals.jl, which writes every shell of the superset in one format.</p><p><code>InP.isao</code> holds the overlaps <span>$S_{ij}(\mathbf{k}) = ⟨φ_{i\mathbf{k}}|\hat{S}|φ_{j\mathbf{k}}⟩$</span> of the projectors at each irreducible kpoint. Orbitals on neighbouring atoms overlap, so <span>$S$</span> is far from the identity:</p><pre><code class="language-julia hljs">S = WannierIO.read_sao(prefix * &quot;.isao&quot;).S
+maximum(abs, S[:, :, 1] - I)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">0.7403166063550026</code></pre><p>The projectability of a Bloch state onto a set of non-orthogonal orbitals is <span>$A S^{-1} A^†$</span>, not <span>$A A^†$</span>. With the <code>.isao</code> next to the projections, <code>select_basis</code> uses this metric; without it, it falls back to the overlaps seen inside the bands of the file.</p><h2 id="The-request"><a class="docs-heading-anchor" href="#The-request">The request</a><a id="The-request-1"></a><a class="docs-heading-anchor-permalink" href="#The-request" title="Permalink"></a></h2><p>The search is driven by a request file, the same one the command line takes (<code>wannier select-basis InP select_basis.toml</code>):</p><pre><code class="language-julia hljs">request_file = joinpath(root, &quot;select_basis.toml&quot;)
+print(read(request_file, String))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi"># Request of `wannier select-basis InP select_basis.toml`: reproduce every band
+# up to 2 eV above the conduction-band minimum, within 3 meV rms and 10 meV at
+# the worst state of the reference bands.
+[energy]
+reference = 6.513134977575705    # eV, the conduction-band minimum (at Γ)
+target = [-inf, 2.0]             # the states to reproduce
+outer = [-inf, 23.9]             # the states the Wannier functions may mix: up to the top of the 30 bands
+
+[reference_bands]
+prefix = &quot;qe&quot;                    # qe_band.dat and qe_band.kpt
+
+[tolerance]
+rms = 0.003                      # eV
+max = 0.010
+
+[superset]
+# the shell of each radial key of InP.orb, in the order of the `pao` runs
+shells = { In = [&quot;5s&quot;, &quot;4d&quot;, &quot;5p&quot;, &quot;5d&quot;], P = [&quot;3s&quot;, &quot;3p&quot;, &quot;3d&quot;] }
+semicore = [&quot;In:4d&quot;, &quot;In:5s&quot;, &quot;P:3s&quot;]
+orthogonalized = false
+
+[search]
+detach = &quot;semicore&quot;
+max_candidates = 6</code></pre><ul><li><code>target</code> is the window to reproduce, here every band up to 2 eV above the conduction-band minimum, and <code>outer</code> the states the Wannier functions may mix.</li><li><code>reference_bands</code> names the DFT bands on a path, in the Wannier90 band format. A basis is judged on these kpoints, which lie between the points of the mesh.</li><li><code>tolerance</code> is the acceptable error on the target states.</li><li><code>superset</code> names the shell of each radial function of the <code>.orb</code>, and the shells that may be detached as semicore.</li></ul><h2 id="Selecting-a-basis"><a class="docs-heading-anchor" href="#Selecting-a-basis">Selecting a basis</a><a id="Selecting-a-basis-1"></a><a class="docs-heading-anchor-permalink" href="#Selecting-a-basis" title="Permalink"></a></h2><pre><code class="language-julia hljs">workdir = mktempdir()
+out = joinpath(workdir, &quot;selected&quot;)
+selection = redirect_stdout(devnull) do
+    select_basis(prefix, request_file; out_prefix = out)
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">BasisSelection: selected
+  selected a basis of 12 Wannier functions
+  * BasisCandidate(12 WFs, passed, rms 1.4 meV, max 8.5 meV)
+    BasisCandidate(13 WFs, not_run)
+    BasisCandidate(13 WFs, not_run)
+    BasisCandidate(14 WFs, not_run)
+    BasisCandidate(15 WFs, not_run)
+    BasisCandidate(15 WFs, not_run)
+    BasisCandidate(16 WFs, not_run)
+    BasisCandidate(16 WFs, not_run)
+    BasisCandidate(18 WFs, not_run)
+    BasisCandidate(10 WFs, not_run)
+    BasisCandidate(11 WFs, not_run)
+    BasisCandidate(13 WFs, not_run)
+    BasisCandidate(10 WFs, not_run)
+    BasisCandidate(12 WFs, not_run)
+    BasisCandidate(8 WFs, not_run)
+    BasisCandidate(10 WFs, not_run)
+    BasisCandidate(11 WFs, not_run)
+    BasisCandidate(13 WFs, not_run)
+    BasisCandidate(10 WFs, not_run)
+    BasisCandidate(12 WFs, not_run)
+    BasisCandidate(9 WFs, not_run)
+    BasisCandidate(7 WFs, not_run)
+    BasisCandidate(7 WFs, not_run)
+    BasisCandidate(9 WFs, not_run)
+</code></pre><p>The search selected 12 functions, and it localized only this one basis.</p><p>Before the search, the five In 4d bands were recognized as a <em>detached group</em>: bands separated by a gap from everything above and carried by the In 4d orbitals alone. They are taken out together with those orbitals:</p><pre><code class="language-julia hljs">group = only(selection.detached_groups)
+(; group.bands, group.gap, group.removed)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(bands = 1:5, gap = 2.7156634955810004, removed = true)</code></pre><p>The candidates are then tried in an order that favours the smallest basis whose frozen states lie almost entirely inside it (a projectability of at least 0.9). The basis that came first is</p><pre><code class="language-julia hljs">chosen = selection.candidates[selection.selected]
+chosen.combination</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">&quot;(4c|A₁) + (4c|E) + (4c|T₂) + (4a|A₁) + (4a|E) + (4a|T₂) [12 bands]&quot;</code></pre><p>that is, on each atom the s orbital (<span>$A_1$</span>), the p orbitals (<span>$T_2$</span>) and the <span>$E$</span> doublet of the d shell, <span>$d_{z^2}$</span> and <span>$d_{x^2-y^2}$</span>. The sp³ basis of 8 functions is a candidate too, but its frozen states are only 73 % inside it; the two d doublets raise that to 96 %:</p><pre><code class="language-julia hljs">@printf(
+    &quot;%d functions, projectability %.2f, rms %.1f meV, max %.1f meV\n&quot;, n_wannier(chosen),
+    chosen.projectability, 1000 * chosen.residual.rms, 1000 * chosen.residual.max
+)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">12 functions, projectability 0.96, rms 1.4 meV, max 8.5 meV</code></pre><p>The reference values of the dataset:</p><pre><code class="language-julia hljs">function read_table(path)
+    data, header = readdlm(path, &#39;,&#39;; header = true)
+    return (; (Symbol(name) =&gt; data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
+reference = read_table(joinpath(root, &quot;reference&quot;, &quot;selection.csv&quot;))
+(reference.n_wann[1], reference.residual_rms_meV[1], reference.residual_max_meV[1])</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(12, 1.4, 8.53)</code></pre><p>So the first d orbitals a basis of InP needs are not a whole d shell but its <span>$E$</span> doublets, on both atoms: four functions on top of sp³.</p><h2 id="Using-the-selected-basis"><a class="docs-heading-anchor" href="#Using-the-selected-basis">Using the selected basis</a><a id="Using-the-selected-basis-1"></a><a class="docs-heading-anchor-permalink" href="#Using-the-selected-basis" title="Permalink"></a></h2><p><code>select_basis</code> writes the IBZ files of the selected basis under <code>out_prefix</code>, with its gauge, so that any other tool can go on from there:</p><pre><code class="language-julia hljs">filter(startswith(&quot;selected&quot;), readdir(workdir))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">9-element Vector{String}:
+ &quot;selected.iamn&quot;
+ &quot;selected.ieig&quot;
+ &quot;selected.immn&quot;
+ &quot;selected.isym&quot;
+ &quot;selected.nnkp&quot;
+ &quot;selected.orb&quot;
+ &quot;selected.win&quot;
+ &quot;selected_select_basis.toml&quot;
+ &quot;selected_u_ibz.mat&quot;</code></pre><pre><code class="language-julia hljs">sm = read_w90_ibz(out)
+U = read_u_mat(out * &quot;_u_ibz.mat&quot;).U
+tb = TightBindingModel(sm, U)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">TightBindingModel: InP, 12 WFs, 861 R-vectors
+  Crystal{Float64}: InP, 2 atoms
+    lattice (Å):
+      a₁ = 0.0         2.97968148  2.97968148
+      a₂ = 2.97968148  0.0         2.97968148
+      a₃ = 2.97968148  2.97968148  0.0
+    atoms (fractional):
+      In   0.0    0.0    0.0
+      P    0.75   0.75  -0.25
+  Wannier centers (fractional):
+     WF   fractional center
+      1   0.75   0.75  -0.25
+      2   0.75   0.75  -0.25
+      3   0.75   0.75  -0.25
+      4   0.75   0.75  -0.25
+      5   0.75   0.75  -0.25
+      6   0.75   0.75  -0.25
+      7   0.0    0.0    0.0
+      8   0.0    0.0    0.0
+      9   0.0    0.0    0.0
+     10   0.0    0.0    0.0
+     11   0.0    0.0    0.0
+     12   0.0    0.0    0.0
+  operators:
+    hamiltonian  scalar, T-even, hermitian
+  symmetry: 48 operations</code></pre><p>The reference bands are those of the request. We interpolate on the same kpoints and compare:</p><pre><code class="language-julia hljs">dft_kpoints = WannierIO.read_w90_band_kpt(joinpath(root, &quot;qe_band.kpt&quot;)).kpoints
+E_dft = WannierIO.read_w90_band_dat(joinpath(root, &quot;qe_band.dat&quot;)).eigenvalues
+E_tb = interpolate(tb, BandEnergy(), dft_kpoints).band_energy
+
+E_ref = TOML.parsefile(request_file)[&quot;energy&quot;][&quot;reference&quot;]
+fig = Figure(; size = (800, 450))
+ax = Axis(fig[1, 1]; xlabel = &quot;kpoint along Γ–X–U, K–Γ–L–W–X&quot;, ylabel = &quot;E − E(CBM) (eV)&quot;)
+for n in axes(E_dft, 1)
+    lines!(ax, E_dft[n, :] .- E_ref; color = :gray60, linewidth = 2.5, label = n == 1 ? &quot;DFT&quot; : nothing)
+end
+for n in axes(E_tb, 1)
+    lines!(ax, E_tb[n, :] .- E_ref; color = :crimson, linestyle = :dash, label = n == 1 ? &quot;12 functions&quot; : nothing)
+end
+hlines!(ax, [2.0]; color = :black, linestyle = :dot, label = &quot;top of the target window&quot;)
+ylims!(ax, -13, 8)
+axislegend(ax; position = :rb)
+fig</code></pre><img src="b238f744.png" alt="Example block output" width="800" height="450"/><p>Below the dotted line the interpolated bands lie on the DFT ones. The In 4d bands, detached before the search, are not part of the basis.</p><h2 id="Raising-the-window"><a class="docs-heading-anchor" href="#Raising-the-window">Raising the window</a><a id="Raising-the-window-1"></a><a class="docs-heading-anchor-permalink" href="#Raising-the-window" title="Permalink"></a></h2><p>The same request with a higher target shows the two ways a search can end without a basis. We only change <code>target</code>:</p><pre><code class="language-julia hljs">function select(target_max)
+    request = TOML.parsefile(request_file)
+    request[&quot;energy&quot;][&quot;target&quot;] = [-Inf, target_max]
+    request[&quot;reference_bands&quot;][&quot;prefix&quot;] = joinpath(root, &quot;qe&quot;)
+    file = joinpath(workdir, &quot;target_$(target_max).toml&quot;)
+    open(io -&gt; TOML.print(io, request), file, &quot;w&quot;)
+    return redirect_stdout(devnull) do
+        select_basis(prefix, file; out_prefix = joinpath(workdir, &quot;target_$(target_max)&quot;))
+    end
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">select (generic function with 1 method)</code></pre><p>Up to 6 eV:</p><pre><code class="language-julia hljs">selection6 = select(6.0)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">BasisSelection: budget_exhausted
+  no candidate passes among those tested; the search did not reach every candidate, and the mesh is too coarse for the bases of 13, 15, 16, 18 functions
+    BasisCandidate(13 WFs, mesh_too_coarse, rms 4.0 meV, max 36.8 meV)
+    BasisCandidate(15 WFs, mesh_too_coarse, rms 3.7 meV, max 30.2 meV)
+    BasisCandidate(16 WFs, mesh_too_coarse, rms 3.8 meV, max 31.4 meV)
+    BasisCandidate(18 WFs, mesh_too_coarse, rms 3.1 meV, max 22.4 meV)
+    BasisCandidate(16 WFs, mesh_too_coarse, rms 2.2 meV, max 14.9 meV)
+    BasisCandidate(13 WFs, mesh_too_coarse, rms 2.1 meV, max 16.2 meV)
+    BasisCandidate(13 WFs, mesh_too_coarse, rms 3.8 meV, max 30.6 meV)
+    BasisCandidate(15 WFs, mesh_too_coarse, rms 7.0 meV, max 70.6 meV)
+    BasisCandidate(12 WFs, not_run)
+    BasisCandidate(10 WFs, not_run)
+    BasisCandidate(14 WFs, not_run)
+    BasisCandidate(11 WFs, not_run)
+    BasisCandidate(11 WFs, not_run)
+    BasisCandidate(13 WFs, not_run)
+    BasisCandidate(10 WFs, not_run)
+    BasisCandidate(12 WFs, not_run)
+    BasisCandidate(10 WFs, not_run)
+    BasisCandidate(12 WFs, not_run)
+    BasisCandidate(10 WFs, not_run)
+</code></pre><p>Eight bases of 13 to 18 functions were localized and none passes, although each one contains the frozen states and converged. The frozen states are reproduced exactly at the mesh points, so the remaining error is that of the interpolation between them: each candidate has the status <code>mesh_too_coarse</code>. A larger basis would not help; a denser mesh would. On a 12 × 12 × 12 mesh the same request selects 16 functions.</p><p>The search stops after eight failures (<code>max_failures</code>), with candidates left untested, hence the outcome:</p><pre><code class="language-julia hljs">(selection6.outcome, reference.outcome[2])</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(:budget_exhausted, &quot;budget_exhausted&quot;)</code></pre><p>Up to 8 eV:</p><pre><code class="language-julia hljs">selection8 = select(8.0)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">BasisSelection: projector_outside_superset
+  band 14 at IBZ kpoint 1 (14.304 eV) has projectability 0.021 onto the superset, below 0.9
+</code></pre><p>Here the search does not start. One band inside the window, at <span>$Γ$</span>, has almost no weight on any of the 23 orbitals, so no basis made from them can hold it. The message names the band and the kpoint: the superset has to grow, not the basis.</p><pre><code class="language-julia hljs">selection8.message</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">&quot;band 14 at IBZ kpoint 1 (14.304 eV) has projectability 0.021 onto the superset, below 0.9&quot;</code></pre><h2 id="Summary"><a class="docs-heading-anchor" href="#Summary">Summary</a><a id="Summary-1"></a><a class="docs-heading-anchor-permalink" href="#Summary" title="Permalink"></a></h2><ul><li>One projection run on a superset of pseudo-atomic orbitals, with its <code>.orb</code> and <code>.isao</code>, is enough to compare every basis that can be recombined from it.</li><li>For InP up to 2 eV above the conduction-band minimum, the answer is sp³ plus the <span>$E$</span> doublets of the In 5d and P 3d shells: 12 functions, 1.4 meV rms on the 8 × 8 × 8 mesh.</li><li>When no basis passes, the report says why: candidates that are <code>mesh_too_coarse</code> ask for a denser mesh, the outcome <code>projector_outside_superset</code> for more orbitals in the superset.</li></ul><hr/><p><em>This page was generated using <a href="https://github.com/fredrikekre/Literate.jl">Literate.jl</a>.</em></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../tqc_relativistic/">« 5.10 Relativistic orbitals</a><a class="docs-footer-nextpage" href="../../performance/">Performance »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 25 December 2026 02:44">Friday 25 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

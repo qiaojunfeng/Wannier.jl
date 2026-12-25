@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>4.2 Ge4Ru4 · Wannier.jl</title><meta name="title" content="4.2 Ge4Ru4 · Wannier.jl"/><meta property="og:title" content="4.2 Ge4Ru4 · Wannier.jl"/><meta property="twitter:title" content="4.2 Ge4Ru4 · Wannier.jl"/><meta name="description" content="Documentation for Wannier.jl."/><meta property="og:description" content="Documentation for Wannier.jl."/><meta property="twitter:description" content="Documentation for Wannier.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">Wannier.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../start/">Getting Started</a></li><li><span class="tocitem">Examples</span><ul><li><a class="tocitem" href="../../examples_foreword/">Foreword</a></li><li><input class="collapse-toggle" id="menuitem-3-2" type="checkbox"/><label class="tocitem" for="menuitem-3-2"><span class="docs-label">1 Maximally localized WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../maximal_localization/">1.1 Maximal localization</a></li><li><a class="tocitem" href="../disentanglement/">1.2 Disentanglement</a></li><li><a class="tocitem" href="../realspace_wf/">1.3 Real-space WFs</a></li><li><a class="tocitem" href="../center_constraint/">1.4 Constrain WF centers</a></li><li><a class="tocitem" href="../objectives_and_solvers/">1.5 Objectives, layouts &amp; solvers</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-3" type="checkbox"/><label class="tocitem" for="menuitem-3-3"><span class="docs-label">2 Interpolation</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../band_structure/">2.1 Band structure</a></li><li><a class="tocitem" href="../fermi_surface/">2.2 Fermi surface</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-4" type="checkbox"/><label class="tocitem" for="menuitem-3-4"><span class="docs-label">3 Parallel transport</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../parallel_transport/">3.1 Parallel transport: MoS2</a></li><li><a class="tocitem" href="../parallel_transport_bvectors/">3.2 PT with cubic b-vectors</a></li><li><a class="tocitem" href="../manifold_remixing/">3.3 Manifold remixing</a></li><li><a class="tocitem" href="../manifold_remixing_bvectors/">3.4 Remixing with cubic b-vectors</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-5" type="checkbox" checked/><label class="tocitem" for="menuitem-3-5"><span class="docs-label">4 Symmetry-adapted WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../sawf_graphene/">4.1 Graphene</a></li><li class="is-active"><a class="tocitem" href>4.2 Ge4Ru4</a><ul class="internal"><li><a class="tocitem" href="#Preparation"><span>Preparation</span></a></li><li><a class="tocitem" href="#The-IBZ-files-and-their-symmetry-sectors"><span>The IBZ files and their symmetry sectors</span></a></li><li><a class="tocitem" href="#Four-localization-methods"><span>Four localization methods</span></a></li><li><a class="tocitem" href="#Two-evaluations-of-one-objective"><span>Two evaluations of one objective</span></a></li><li><a class="tocitem" href="#Spreads-after-100-iterations"><span>Spreads after 100 iterations</span></a></li><li><a class="tocitem" href="#Symmetry-residuals"><span>Symmetry residuals</span></a></li><li><a class="tocitem" href="#Uniformity-within-each-sector"><span>Uniformity within each sector</span></a></li><li><a class="tocitem" href="#Converged-runs"><span>Converged runs</span></a></li><li><a class="tocitem" href="#Convergence-traces"><span>Convergence traces</span></a></li><li><a class="tocitem" href="#What-to-take-away"><span>What to take away</span></a></li></ul></li><li><a class="tocitem" href="../sawf_zrsis/">4.3 ZrSiS with SOC</a></li><li><a class="tocitem" href="../sawf_gaas/">4.4 GaAs: projectability with SOC</a></li><li><a class="tocitem" href="../sawf_fe/">4.5 Fe Berry curvature</a></li><li><a class="tocitem" href="../sawf_transfer/">4.6 Gauge transfer between meshes</a></li><li><a class="tocitem" href="../sawf_si_hse/">4.7 Representation noise: Si HSE</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-6" type="checkbox"/><label class="tocitem" for="menuitem-3-6"><span class="docs-label">5 Band representations</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../tqc_srvo3/">5.1 SrVO3 crystal field</a></li><li><a class="tocitem" href="../tqc_gaas/">5.2 GaAs versus Si</a></li><li><a class="tocitem" href="../tqc_ge4ru4_ranking/">5.3 Ranking targets: Ge4Ru4</a></li><li><a class="tocitem" href="../tqc_silicon/">5.4 Constructive test: Si</a></li><li><a class="tocitem" href="../tqc_bi2se3/">5.5 Constructive test: Bi2Se3</a></li><li><a class="tocitem" href="../tqc_kane_mele/">5.6 Constructive test: Kane-Mele</a></li><li><a class="tocitem" href="../tqc_quartic/">5.7 Quartic gradient energy: Dirac model</a></li><li><a class="tocitem" href="../tqc_csau3s2/">5.8 Constructive test: CsAu3S2</a></li><li><a class="tocitem" href="../tqc_cssni3/">5.9 Minimal basis of a window: CsSnI3</a></li><li><a class="tocitem" href="../tqc_relativistic/">5.10 Relativistic orbitals</a></li><li><a class="tocitem" href="../select_basis_inp/">5.11 Selecting a basis: InP</a></li></ul></li></ul></li><li><span class="tocitem">Practical Guides</span><ul><li><a class="tocitem" href="../../performance/">Performance</a></li><li><a class="tocitem" href="../../theory/symmetry_noise/">Symmetry noise in the input files</a></li></ul></li><li><span class="tocitem">Theory</span><ul><li><a class="tocitem" href="../../theory/normalization/">Normalization</a></li><li><a class="tocitem" href="../../theory/discretization/"><span>$k$</span>-space Discretization</a></li><li><a class="tocitem" href="../../theory/initial_projection/">Initial projection</a></li><li><a class="tocitem" href="../../theory/algorithm/">Localization</a></li><li><a class="tocitem" href="../../theory/fourier/">Wannier Interpolation</a></li></ul></li><li><span class="tocitem">API</span><ul><li><a class="tocitem" href="../../api/util/">Utility</a></li><li><a class="tocitem" href="../../api/io/">Input/Output</a></li><li><a class="tocitem" href="../../api/model/">Model</a></li><li><a class="tocitem" href="../../api/bvector/"><span>$b$</span>-vector</a></li><li><a class="tocitem" href="../../api/localization/">Localization</a></li><li><a class="tocitem" href="../../api/chord_functionals/">Chord functionals</a></li><li><a class="tocitem" href="../../api/parallel_transport/">Parallel transport</a></li><li><a class="tocitem" href="../../api/symmetry/">Symmetry-adapted localization</a></li><li><a class="tocitem" href="../../api/symmetry_operations/">Symmetry operations</a></li><li><a class="tocitem" href="../../api/band_representations/">Band representations</a></li><li><a class="tocitem" href="../../api/realspace/">Real space</a></li><li><a class="tocitem" href="../../api/interpolation/">Interpolation</a></li><li><a class="tocitem" href="../../api/tools/">Tools</a></li></ul></li><li><span class="tocitem">Development</span><ul><li><a class="tocitem" href="../../architecture/">Architecture</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Examples</a></li><li><a class="is-disabled">4 Symmetry-adapted WFs</a></li><li class="is-active"><a href>4.2 Ge4Ru4</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>4.2 Ge4Ru4</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl/blob/main/docs/literate/examples/sawf_ge4ru4.jl" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Symmetry-adapted-Wannier-functions:-GeRu"><a class="docs-heading-anchor" href="#Symmetry-adapted-Wannier-functions:-GeRu">Symmetry-adapted Wannier functions: Ge₄Ru₄</a><a id="Symmetry-adapted-Wannier-functions:-GeRu-1"></a><a class="docs-heading-anchor-permalink" href="#Symmetry-adapted-Wannier-functions:-GeRu" title="Permalink"></a></h1><p><a href="https://mybinder.org/v2/gh/qiaojunfeng/Wannier.jl/gh-pages?filepath=dev/examples/sawf_ge4ru4.ipynb"><img src="https://mybinder.org/badge_logo.svg" alt/></a> <a href="https://nbviewer.jupyter.org/github/qiaojunfeng/Wannier.jl/blob/gh-pages/dev/examples/sawf_ge4ru4.ipynb"><img src="https://img.shields.io/badge/show-nbviewer-579ACA.svg" alt/></a></p><p>This tutorial reproduces the Ge₄Ru₄ benchmark of the paper on symmetry-adapted Wannier functions (SAWF) optimized on the irreducible Brillouin zone (IBZ): the Ge₄Ru₄ table of the main text and the convergence and center tables of the Supplementary Material. Every number printed below is compared with the value shipped in the <code>reference/</code> folder of the dataset.</p><p>Ge₄Ru₄ is cubic with 24 point operations, 80 bands and 40 target Wannier functions on a 4 × 4 × 4 mesh, of which only 11 points are irreducible. The example compares four ways of reaching a localized gauge from the same irreducible data and asks a simple question of each result: are Wannier functions that the crystal symmetry maps onto each other really identical, in spread and in position?</p><p>We will</p><ol><li>read the IBZ files and look at the symmetry sectors of the Wannier functions</li><li>check that the IBZ-factorized evaluation equals the full-mesh one</li><li>load the shipped gauges of the four localization methods (or re-optimize)</li><li>compare spreads, real variable counts and symmetry residuals</li><li>test the spread and center uniformity within each sector</li><li>measure the spread cost of the symmetry constraint at convergence</li><li>draw the convergence traces</li></ol><h2 id="Preparation"><a class="docs-heading-anchor" href="#Preparation">Preparation</a><a id="Preparation-1"></a><a class="docs-heading-anchor-permalink" href="#Preparation" title="Permalink"></a></h2><pre><code class="language-julia hljs">using Wannier
+using Wannier.Datasets
+using LinearAlgebra
+using Printf
+using DelimitedFiles
+
+prefix = dataset&quot;Ge4Ru4/Ge4Ru4&quot;
+reference_dir = dataset&quot;Ge4Ru4/reference&quot;
+gauges_dir = dataset&quot;Ge4Ru4/gauges&quot;
+readdir(dataset&quot;Ge4Ru4&quot;)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">10-element Vector{String}:
+ &quot;Ge4Ru4.iamn&quot;
+ &quot;Ge4Ru4.ieig&quot;
+ &quot;Ge4Ru4.immn&quot;
+ &quot;Ge4Ru4.isym&quot;
+ &quot;Ge4Ru4.nnkp&quot;
+ &quot;Ge4Ru4.win&quot;
+ &quot;README.md&quot;
+ &quot;gauges&quot;
+ &quot;outputs&quot;
+ &quot;reference&quot;</code></pre><h2 id="The-IBZ-files-and-their-symmetry-sectors"><a class="docs-heading-anchor" href="#The-IBZ-files-and-their-symmetry-sectors">The IBZ files and their symmetry sectors</a><a id="The-IBZ-files-and-their-symmetry-sectors-1"></a><a class="docs-heading-anchor-permalink" href="#The-IBZ-files-and-their-symmetry-sectors" title="Permalink"></a></h2><p>The dataset ships only the IBZ files (<code>.iamn</code>, <code>.immn</code>, <code>.ieig</code>, <code>.isym</code>), no full-mesh ones: everything is reconstructed from the 11 irreducible k-points.</p><pre><code class="language-julia hljs">sm = read_w90_ibz(prefix)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">SymmetricModel{Float64}: Ge4Ru4, 80 bands → 40 WFs, 11 IBZ kpoints (4 × 4 × 4), 6 b-vectors
+  Crystal{Float64}: Ge4Ru4, 8 atoms
+    lattice (Å):
+      a₁ = 4.82606235  0.0         0.0
+      a₂ = 0.0         4.82606235  0.0
+      a₃ = 0.0         0.0         4.82606235
+    atoms (fractional):
+      Ge  0.41282889  0.91282889  0.58717111
+      Ge  0.91282889  0.58717111  0.41282889
+      Ge  0.58717111  0.41282889  0.91282889
+      Ge  0.08717111  0.08717111  0.08717111
+      Ru  0.12052828  0.62052828  0.87947172
+      Ru  0.62052828  0.87947172  0.12052828
+      Ru  0.87947172  0.12052828  0.62052828
+      Ru  0.37947172  0.37947172  0.37947172
+  WannierSymmetry{Float64}: 24 operations, 12 with time reversal, 40 WFs on 8 sites
+    site            center (frac)             WFs
+       1  0.41282889  0.91282889  0.58717111    4
+       2  0.91282889  0.58717111  0.41282889    4
+       3  0.58717111  0.41282889  0.91282889    4
+       4  0.08717111  0.08717111  0.08717111    4
+       5  0.12052828  0.62052828  0.87947172    6
+       6  0.62052828  0.87947172  0.12052828    6
+       7  0.87947172  0.12052828  0.62052828    6
+       8  0.37947172  0.37947172  0.37947172    6
+  IBZ kpoints:
+             k (frac)      star  |G_k|
+      1  0.0   0.0   0.0      1     24
+      2  0.0   0.0   0.25     6      4
+      3  0.0   0.0   0.5      3      8
+      4  0.0   0.25  0.25    12      2
+      5  0.0   0.25  0.5      6      4
+      6  0.0   0.5   0.5      3      8
+      7  0.25  0.25  0.25     8      3
+      8  0.25  0.25  0.5     12      2
+      9  0.25  0.5   0.5      6      4
+     10  0.5   0.5   0.5      1     24
+     11  0.0   0.5   0.25     6      4
+  KSpaceStencil{Float64}: 6 b-vectors, kgrid 4 × 4 × 4
+    recip_lattice (Å⁻¹):
+      b₁ = 1.30192792  0.0         0.0
+      b₂ = 0.0         1.30192792  0.0
+      b₃ = 0.0         0.0         1.30192792
+    b-vectors:
+                    [bx, by, bz] (Å⁻¹)            norm (Å⁻¹)  weight (Å²)
+        1   0.0          0.0          0.32548198  0.32548198   4.71971861
+        2   0.0          0.32548198   0.0         0.32548198   4.71971861
+        3   0.32548198   0.0          0.0         0.32548198   4.71971861
+        4   0.0          0.0         -0.32548198  0.32548198   4.71971861
+        5   0.0         -0.32548198   0.0         0.32548198   4.71971861
+        6  -0.32548198   0.0          0.0         0.32548198   4.71971861
+  projector: 2 group-average iterations</code></pre><p>The full mesh reconstructed from the IBZ files, on which every method is compared.</p><pre><code class="language-julia hljs">model = Wannier.Model(sm)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Model{Float64}: Ge4Ru4, 80 bands → 40 WFs, 64 kpoints (4 × 4 × 4), 6 b-vectors
+  Crystal{Float64}: Ge4Ru4, 8 atoms
+    lattice (Å):
+      a₁ = 4.82606235  0.0         0.0
+      a₂ = 0.0         4.82606235  0.0
+      a₃ = 0.0         0.0         4.82606235
+    atoms (fractional):
+      Ge  0.41282889  0.91282889  0.58717111
+      Ge  0.91282889  0.58717111  0.41282889
+      Ge  0.58717111  0.41282889  0.91282889
+      Ge  0.08717111  0.08717111  0.08717111
+      Ru  0.12052828  0.62052828  0.87947172
+      Ru  0.62052828  0.87947172  0.12052828
+      Ru  0.87947172  0.12052828  0.62052828
+      Ru  0.37947172  0.37947172  0.37947172
+  KSpaceStencil{Float64}: 6 b-vectors, kgrid 4 × 4 × 4
+    recip_lattice (Å⁻¹):
+      b₁ = 1.30192792  0.0         0.0
+      b₂ = 0.0         1.30192792  0.0
+      b₃ = 0.0         0.0         1.30192792
+    b-vectors:
+                    [bx, by, bz] (Å⁻¹)            norm (Å⁻¹)  weight (Å²)
+        1   0.0          0.0          0.32548198  0.32548198   4.71971861
+        2   0.0          0.32548198   0.0         0.32548198   4.71971861
+        3   0.32548198   0.0          0.0         0.32548198   4.71971861
+        4   0.0          0.0         -0.32548198  0.32548198   4.71971861
+        5   0.0         -0.32548198   0.0         0.32548198   4.71971861
+        6  -0.32548198   0.0          0.0         0.32548198   4.71971861</code></pre><p><a href="../../api/symmetry_operations/#Wannier.symmetry_sectors-Tuple{WannierSymmetry}"><code>symmetry_sectors</code></a> groups the 40 Wannier functions into the sets that no symmetry operation couples to each other: Ge s (4), Ge p (12), Ru s (4), Ru d(eg) (8), Ru d(t2g) (12). The Ru d shell, projected along the cubic axes, splits into the cubic <span>$e_g$</span> and <span>$t_{2g}$</span> harmonics, which the point group <code>23</code> does not mix. These are not the site irreps of Ru: the site group <code>3</code> gives <span>$d = A_1 + 2\,{}^1E{}^2E$</span>, with <span>$t_{2g} → A_1 ⊕ {}^1E{}^2E$</span>, so the partition depends on the projection basis (see the docstring). Here every operation permutes the functions of each sector, except on Ru d(eg), where it mixes the two functions on one site irreducibly. Either way, a symmetry-adapted gauge must give the members of one sector identical spreads, and the permuted ones symmetry-related centers.</p><pre><code class="language-julia hljs">sectors = symmetry_sectors(sm.constraint.wannier_symmetry)
+sector_labels = [&quot;Ge s&quot;, &quot;Ge p&quot;, &quot;Ru s&quot;, &quot;Ru d(eg)&quot;, &quot;Ru d(t2g)&quot;]
+[label =&gt; sector for (label, sector) in zip(sector_labels, sectors)]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">5-element Vector{Pair{String, Vector{Int64}}}:
+      &quot;Ge s&quot; =&gt; [1, 5, 9, 13]
+      &quot;Ge p&quot; =&gt; [2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15, 16]
+      &quot;Ru s&quot; =&gt; [17, 23, 29, 35]
+  &quot;Ru d(eg)&quot; =&gt; [18, 21, 24, 27, 30, 33, 36, 39]
+ &quot;Ru d(t2g)&quot; =&gt; [19, 20, 22, 25, 26, 28, 31, 32, 34, 37, 38, 40]</code></pre><p>The constraint is feasible everywhere: every irrep of the frozen space fits into the Wannier representation, which fits into the band space.</p><pre><code class="language-julia hljs">isfeasible(wannier_feasibility(sm))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">true</code></pre><h2 id="Four-localization-methods"><a class="docs-heading-anchor" href="#Four-localization-methods">Four localization methods</a><a id="Four-localization-methods-1"></a><a class="docs-heading-anchor-permalink" href="#Four-localization-methods" title="Permalink"></a></h2><table><tr><th style="text-align: right">key</th><th style="text-align: right">method</th></tr><tr><td style="text-align: right"><code>mlwf_reconstructed</code></td><td style="text-align: right">ordinary MLWF on the full mesh reconstructed from the IBZ</td></tr><tr><td style="text-align: right"><code>sawf_full_mesh</code></td><td style="text-align: right">SAWF, projector layout, full-mesh evaluation</td></tr><tr><td style="text-align: right"><code>sawf_factorized</code></td><td style="text-align: right">SAWF, projector layout, IBZ-factorized evaluation</td></tr><tr><td style="text-align: right"><code>sawf_schur</code></td><td style="text-align: right">SAWF, Schur layout (the default), IBZ-factorized evaluation</td></tr></table><p>All four are stopped after exactly 100 L-BFGS iterations, every other stopping rule disabled, which is the benchmark of the paper. The <a href="../../api/localization/#Wannier.Problem"><code>Problem</code></a> objects below are exactly those; their <a href="../../api/localization/#Wannier.n_real_variables-Tuple{Problem}"><code>n_real_variables</code></a> are the variable counts of the paper&#39;s table.</p><pre><code class="language-julia hljs">problems = (;
+    mlwf_reconstructed = Problem(model, MarzariVanderbilt()),
+    sawf_full_mesh = Problem(
+        sm, MarzariVanderbilt(), SymmetricXYLayout(); evaluation = FBZEvaluation()
+    ),
+    sawf_factorized = Problem(
+        sm, MarzariVanderbilt(), SymmetricXYLayout(); evaluation = IBZEvaluation()
+    ),
+    sawf_schur = Problem(sm, MarzariVanderbilt(), SchurLayout(sm)),
+)
+# a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, &#39;,&#39;; header = true)
+    return (; (Symbol(name) =&gt; data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
+# the row of `method` (a key of `gauges`) in a reference table
+method_row(t, method) = findfirst(==(String(method)), t.method)
+benchmark = read_table(joinpath(reference_dir, &quot;table_benchmark.csv&quot;))
+reference_variables = Dict(String.(benchmark.method) .=&gt; Int.(benchmark.real_variables))
+for key in keys(problems)
+    @printf(
+        &quot;%-18s %8d real variables   reference %8d\n&quot;, key,
+        n_real_variables(getproperty(problems, key)), reference_variables[String(key)]
+    )
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">mlwf_reconstructed   285582 real variables   reference   285582
+sawf_full_mesh        49188 real variables   reference    49188
+sawf_factorized       49188 real variables   reference    49188
+sawf_schur            11905 real variables   reference    11905</code></pre><h2 id="Two-evaluations-of-one-objective"><a class="docs-heading-anchor" href="#Two-evaluations-of-one-objective">Two evaluations of one objective</a><a id="Two-evaluations-of-one-objective-1"></a><a class="docs-heading-anchor-permalink" href="#Two-evaluations-of-one-objective" title="Permalink"></a></h2><p><code>sawf_full_mesh</code> and <code>sawf_factorized</code> minimize the same function of the same variables: the first reconstructs the gauge and the overlaps on all 64 k-points and evaluates the spread there, the second never leaves the 11 irreducible points. They are two groupings of the same chain rule, so at any common point their spreads and gradients must agree to roundoff. Here the point is the starting gauge of the projector layout, and one call of <a href="../../api/localization/#Wannier.objective_and_gradient!-Tuple{Any, Problem, Any}"><code>objective_and_gradient!</code></a> each suffices.</p><pre><code class="language-julia hljs">x = initial_variables(problems.sawf_factorized)
+G_full, G_factorized = zero(x), zero(x)
+Ω_full = objective_and_gradient!(G_full, problems.sawf_full_mesh, x)
+Ω_factorized = objective_and_gradient!(G_factorized, problems.sawf_factorized, x)
+equivalence = read_table(joinpath(reference_dir, &quot;evaluation_equivalence.csv&quot;))
+equivalence_reference(name) = equivalence.value[findfirst(==(name), equivalence.quantity)]
+@printf(
+    &quot;|ΔΩ| = %.1e Å²   (reference %.1e)\n&quot;, abs(Ω_full - Ω_factorized),
+    equivalence_reference(&quot;spread_difference_A2&quot;)
+)
+@printf(
+    &quot;‖ΔG‖/‖G‖ = %.1e   (reference %.1e)\n&quot;, norm(G_full - G_factorized) / norm(G_full),
+    equivalence_reference(&quot;relative_gradient_residual&quot;)
+)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">|ΔΩ| = 3.0e-12 Å²   (reference 3.4e-12)
+‖ΔG‖/‖G‖ = 4.8e-15   (reference 4.8e-15)</code></pre><p>The optimized gauges are shipped as Wannier90 <code>_u.mat</code> files: the MLWF ones on the full mesh, the SAWF ones on the 11 irreducible representatives, from which <a href="../../api/symmetry/#Wannier.reconstruct_gauges-Tuple{AbstractArray{&lt;:Complex, 3}, SymmetryConstraint}"><code>reconstruct_gauges</code></a> recovers the full mesh exactly. The page reads them. Set <code>WANNIER_EXAMPLES_RECOMPUTE=1</code> to rerun the four 100-iteration optimizations instead (about a minute on eight cores), and the two converged runs (several minutes), which stop on the gradient alone.</p><pre><code class="language-julia hljs"># a long run returns its stored result, unless the environment sets
+# WANNIER_EXAMPLES_RECOMPUTE=1 to rerun it
+stored(compute, result) = get(ENV, &quot;WANNIER_EXAMPLES_RECOMPUTE&quot;, &quot;0&quot;) == &quot;1&quot; ? compute() : result
+read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U
+expand(U_ibz) = reconstruct_gauges(U_ibz, sm.constraint)
+# the gauge `solver` reaches on `problem`, stored in the file `name`
+gauge(problem, solver, name) = stored(() -&gt; solve(problem, solver).solution, read_gauge(name))
+
+# exactly 100 iterations: every stopping rule disabled
+solver = OptimLBFGS(; max_iter = 100, f_tol = 0, g_tol = 0, spread_tol = 0)
+converged_solver(max_iter) = OptimLBFGS(; max_iter, f_tol = 0, g_tol = 1.0e-7, spread_tol = 0)
+gauges = (;
+    mlwf_reconstructed = gauge(problems.mlwf_reconstructed, solver, &quot;mlwf_reconstructed_u.mat&quot;),
+    sawf_full_mesh = expand(gauge(problems.sawf_full_mesh, solver, &quot;sawf_full_mesh_u_ibz.mat&quot;)),
+    sawf_factorized = expand(gauge(problems.sawf_factorized, solver, &quot;sawf_factorized_u_ibz.mat&quot;)),
+    sawf_schur = expand(gauge(problems.sawf_schur, solver, &quot;sawf_schur_u_ibz.mat&quot;)),
+    mlwf_reconstructed_converged = gauge(problems.mlwf_reconstructed, converged_solver(1200), &quot;mlwf_reconstructed_converged_u.mat&quot;),
+    sawf_schur_converged = expand(gauge(problems.sawf_schur, converged_solver(4000), &quot;sawf_schur_converged_u_ibz.mat&quot;)),
+)
+map(size, gauges)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(mlwf_reconstructed = (80, 40, 64), sawf_full_mesh = (80, 40, 64), sawf_factorized = (80, 40, 64), sawf_schur = (80, 40, 64), mlwf_reconstructed_converged = (80, 40, 64), sawf_schur_converged = (80, 40, 64))</code></pre><h2 id="Spreads-after-100-iterations"><a class="docs-heading-anchor" href="#Spreads-after-100-iterations">Spreads after 100 iterations</a><a id="Spreads-after-100-iterations-1"></a><a class="docs-heading-anchor-permalink" href="#Spreads-after-100-iterations" title="Permalink"></a></h2><p>The three SAWF methods reach nearly the same spread, slightly above the MLWF one; the Schur parameterization has one quarter of the variables of the projector layouts and one twenty-fourth of the full-mesh MLWF.</p><pre><code class="language-julia hljs">spreads = map(U -&gt; spread(model, U), gauges)
+methods = (:mlwf_reconstructed, :sawf_full_mesh, :sawf_factorized, :sawf_schur)
+for key in methods
+    @printf(&quot;%-18s Ω = %.10f Å²   reference %.10f\n&quot;, key, getproperty(spreads, key).Ω, benchmark.omega_A2[method_row(benchmark, key)])
+end
+Ω_sawf = [getproperty(spreads, key).Ω for key in methods[2:end]]
+@printf(
+    &quot;SAWF − MLWF: %.1e Å²; the three SAWF methods agree to %.1e Å²\n&quot;,
+    minimum(Ω_sawf) - spreads.mlwf_reconstructed.Ω, maximum(Ω_sawf) - minimum(Ω_sawf)
+)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">mlwf_reconstructed Ω = 46.1002943180 Å²   reference 46.1002943180
+sawf_full_mesh     Ω = 46.1303016674 Å²   reference 46.1303016674
+sawf_factorized    Ω = 46.1303016674 Å²   reference 46.1303016674
+sawf_schur         Ω = 46.1306554465 Å²   reference 46.1306554465
+SAWF − MLWF: 3.0e-02 Å²; the three SAWF methods agree to 3.5e-04 Å²</code></pre><p>The two projector-layout methods start from the same gauge and evaluate the same function, so they follow the same iterates and end at the same spread; the Schur layout repairs the frozen subspace within its symmetry blocks and starts elsewhere. What separates the methods is the cost of an iteration, which this page does not time: the wall times depend on the machine. In the paper&#39;s benchmark, the Schur method runs its 100 iterations 6.9 times faster than the full-mesh MLWF (Supplementary Material, Ge₄Ru₄ benchmark table).</p><h2 id="Symmetry-residuals"><a class="docs-heading-anchor" href="#Symmetry-residuals">Symmetry residuals</a><a id="Symmetry-residuals-1"></a><a class="docs-heading-anchor-permalink" href="#Symmetry-residuals" title="Permalink"></a></h2><p>Unlike graphene, where the unconstrained optimum happened to be nearly symmetric, the ordinary MLWF gauge of Ge₄Ru₄ is far from covariant: 40 functions in five sectors leave the optimizer many symmetry-breaking directions, and after 100 iterations it has used them. Both residuals of <a href="../../api/symmetry/#Wannier.symmetry_residual-Tuple{AbstractArray{&lt;:Complex, 3}, SymmetryConstraint}"><code>symmetry_residual</code></a> are O(0.1). The SAWF gauges are covariant to the noise of the representation matrices, and their full mesh is exactly the reconstruction of their irreducible part.</p><pre><code class="language-julia hljs">symmetry_residual(gauges.mlwf_reconstructed, sm)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(covariance = 0.2803117645712709, reconstruction = 0.4877183686459273)</code></pre><pre><code class="language-julia hljs">map(
+    U -&gt; covariance_residual(extract_ibz_gauges(U, sm.constraint), sm),
+    (; gauges.sawf_full_mesh, gauges.sawf_factorized, gauges.sawf_schur)
+)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(sawf_full_mesh = 1.031729931624398e-14, sawf_factorized = 1.0346641413046661e-14, sawf_schur = 1.085019721232504e-12)</code></pre><h2 id="Uniformity-within-each-sector"><a class="docs-heading-anchor" href="#Uniformity-within-each-sector">Uniformity within each sector</a><a id="Uniformity-within-each-sector-1"></a><a class="docs-heading-anchor-permalink" href="#Uniformity-within-each-sector" title="Permalink"></a></h2><p>If the gauge is symmetry-adapted, all members of a sector have the same spread. The range of spreads <span>$Δω$</span> within a sector is therefore a direct measure of symmetry breaking; the sector mean <span>$\bar ω$</span> shows that the spreads compared are finite and differ between sectors.</p><pre><code class="language-julia hljs">uniformity = read_table(joinpath(reference_dir, &quot;table_uniformity.csv&quot;))
+spread_range(s, sector) = maximum(s.ω[sector]) - minimum(s.ω[sector])
+@printf(&quot;%-9s %-4s %10s %12s %14s %14s\n&quot;, &quot;sector&quot;, &quot;size&quot;, &quot;ω̄ SAWF&quot;, &quot;Δω MLWF&quot;, &quot;Δω SAWF Schur&quot;, &quot;reference&quot;)
+for (i, (label, sector)) in enumerate(zip(sector_labels, sectors))
+    @printf(
+        &quot;%-9s %-4d %10.6f %12.1e %14.1e %14.1e\n&quot;, label, length(sector),
+        sum(spreads.sawf_schur.ω[sector]) / length(sector),
+        spread_range(spreads.mlwf_reconstructed, sector), spread_range(spreads.sawf_schur, sector),
+        uniformity.sawf_schur_delta_A2[i]
+    )
+end
+Δω_sawf = [spread_range(spreads.sawf_schur, sector) for sector in sectors]
+@printf(
+    &quot;MLWF Δω up to %.1e Å²; SAWF Δω from %.1e to %.1e Å²\n&quot;,
+    maximum(spread_range(spreads.mlwf_reconstructed, sector) for sector in sectors), extrema(Δω_sawf)...
+)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">sector    size     ω̄ SAWF      Δω MLWF  Δω SAWF Schur      reference
+Ge s      4      1.268379      1.5e-08        1.6e-09        1.6e-09
+Ge p      12     1.225936      2.7e-03        2.8e-09        2.8e-09
+Ru s      4      1.359333      6.6e-07        6.1e-09        6.1e-09
+Ru d(eg)  8      1.066875      1.1e-03        3.1e-07        3.1e-07
+Ru d(t2g) 12     1.031131      3.3e-03        5.9e-10        5.9e-10
+MLWF Δω up to 3.3e-03 Å²; SAWF Δω from 5.9e-10 to 3.1e-07 Å²</code></pre><p>The SAWF ranges sit at the noise floor of the representation data, largest in the Ru d(eg) sector, whose two functions on one site the operations mix.</p><p>The same holds for the positions. <a href="../../api/symmetry_operations/#Wannier.center_covariance_residual-Tuple{AbstractVector{&lt;:AbstractVector}, WannierSymmetry, AbstractMatrix}"><code>center_covariance_residual</code></a> applies every symmetry operation to every Wannier center and measures the distance to the center of the partner function the operation maps it to, modulo lattice translations. This is the geometric test of the paper&#39;s center tables; it is defined for the 32 functions on which every operation acts as a permutation (the Ru d(eg) sector mixes its members and is marked <code>NaN</code>).</p><pre><code class="language-julia hljs">geometry = read_table(joinpath(reference_dir, &quot;table_center_geometry.csv&quot;))
+lattice = real_lattice(model)
+center_residuals = map(s -&gt; center_covariance_residual(s.r, sm.constraint.wannier_symmetry, lattice), spreads)
+@printf(&quot;%-9s %14s %14s %14s\n&quot;, &quot;sector&quot;, &quot;Δr MLWF (Å)&quot;, &quot;Δr SAWF (Å)&quot;, &quot;reference SAWF&quot;)
+for (label, sector) in zip(sector_labels, sectors)
+    any(isnan, center_residuals.sawf_schur[sector]) &amp;&amp; continue
+    row = findfirst(i -&gt; geometry.method[i] == &quot;sawf_schur&quot; &amp;&amp; geometry.sector[i] == label, eachindex(geometry.method))
+    @printf(
+        &quot;%-9s %14.1e %14.1e %14.1e\n&quot;, label,
+        maximum(center_residuals.mlwf_reconstructed[sector]), maximum(center_residuals.sawf_schur[sector]),
+        geometry.max_center_mismatch_A[row]
+    )
+end
+@printf(
+    &quot;largest center mismatch: MLWF %.1e Å, SAWF %.1e Å\n&quot;,
+    maximum(filter(!isnan, center_residuals.mlwf_reconstructed)), maximum(filter(!isnan, center_residuals.sawf_schur))
+)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">sector       Δr MLWF (Å)    Δr SAWF (Å) reference SAWF
+Ge s             1.4e-02        4.1e-10        4.1e-10
+Ge p             2.0e-02        4.1e-10        4.1e-10
+Ru s             5.0e-02        9.1e-10        9.1e-10
+Ru d(t2g)        1.2e-02        4.0e-10        4.0e-10
+largest center mismatch: MLWF 5.0e-02 Å, SAWF 9.1e-10 Å</code></pre><p>The Ru d(eg) sector needs a test that does not depend on how its two functions on one site are mixed. <a href="../../api/symmetry_operations/#Wannier.centroid_covariance_residual-Tuple{AbstractArray{&lt;:Complex, 3}, Wannier.Model, WannierSymmetry}"><code>centroid_covariance_residual</code></a> compares the block centers instead, the centers of all functions of a sector on one site taken together, which a unitary mixing within the block leaves unchanged: this is the residual <span>$ε_r$</span> of the paper&#39;s center table, defined for every sector.</p><pre><code class="language-julia hljs">centroids = read_table(joinpath(reference_dir, &quot;table_center_uniformity.csv&quot;))
+centroid_reference(method, label) = centroids.centroid_symmetry_residual_A[
+    findfirst(i -&gt; centroids.method[i] == method &amp;&amp; centroids.sector[i] == label, eachindex(centroids.method)),
+]
+wannier_symmetry = sm.constraint.wannier_symmetry
+ε_mlwf = centroid_covariance_residual(gauges.mlwf_reconstructed, model, wannier_symmetry)
+ε_sawf = centroid_covariance_residual(gauges.sawf_schur, model, wannier_symmetry)
+@printf(&quot;%-9s %14s %14s %14s\n&quot;, &quot;sector&quot;, &quot;ε_r MLWF (Å)&quot;, &quot;ε_r SAWF (Å)&quot;, &quot;reference SAWF&quot;)
+for (i, label) in enumerate(sector_labels)
+    @printf(&quot;%-9s %14.1e %14.1e %14.1e\n&quot;, label, ε_mlwf[i], ε_sawf[i], centroid_reference(&quot;sawf_schur&quot;, label))
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">sector      ε_r MLWF (Å)   ε_r SAWF (Å) reference SAWF
+Ge s             1.4e-02        3.8e-10        3.8e-10
+Ge p             1.5e-02        2.5e-10        2.5e-10
+Ru s             5.0e-02        9.0e-10        9.0e-10
+Ru d(eg)         5.5e-03        1.7e-10        1.7e-10
+Ru d(t2g)        3.5e-03        1.8e-10        1.8e-10</code></pre><h2 id="Converged-runs"><a class="docs-heading-anchor" href="#Converged-runs">Converged runs</a><a id="Converged-runs-1"></a><a class="docs-heading-anchor-permalink" href="#Converged-runs" title="Permalink"></a></h2><p>Run to a gradient tolerance of <span>$10^{-7}$</span>, the SAWF spread ends <span>$7.5 \times 10^{-4}$</span> Å² above the MLWF one (rounded to <span>$8 \times 10^{-4}$</span> in the paper&#39;s main text): the symmetry constraint costs almost nothing in localization, while the largest sector spread mismatch stays at <span>$3.3 \times 10^{-7}$</span> Å² against <span>$7.1 \times 10^{-3}$</span> Å² for the MLWF.</p><pre><code class="language-julia hljs">converged = read_table(joinpath(reference_dir, &quot;table_converged.csv&quot;))
+for key in (:sawf_schur_converged, :mlwf_reconstructed_converged)
+    s, row = getproperty(spreads, key), method_row(converged, key)
+    @printf(
+        &quot;%-28s Ω = %.9f Å² (reference %.9f)   max sector Δω = %.1e (reference %.1e)\n&quot;,
+        key, s.Ω, converged.omega_A2[row], maximum(spread_range(s, o) for o in sectors), converged.max_sector_difference_A2[row]
+    )
+end
+constraint_cost = spreads.sawf_schur_converged.Ω - spreads.mlwf_reconstructed_converged.Ω
+@printf(&quot;constraint cost Ω_SAWF − Ω_MLWF = %.1e Å²\n&quot;, constraint_cost)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">sawf_schur_converged         Ω = 46.067325214 Å² (reference 46.067325214)   max sector Δω = 3.3e-07 (reference 3.3e-07)
+mlwf_reconstructed_converged Ω = 46.066574450 Å² (reference 46.066574450)   max sector Δω = 7.1e-03 (reference 7.1e-03)
+constraint cost Ω_SAWF − Ω_MLWF = 7.5e-04 Å²</code></pre><p>How hard does the constraint hold the converged SAWF gauge? <a href="../../api/symmetry/#Wannier.symmetry_cost-Union{Tuple{T}, Tuple{SymmetricModel{T}, AbstractArray{&lt;:Complex, 3}}} where T"><code>symmetry_cost</code></a> splits the free spread gradient at that gauge into the part the constraint allows, which vanishes at a constrained minimum (the stationarity residual), and the part it forbids, whose norm is the symmetry-breaking force <span>$f_{\rm sb}$</span>. A line search along the forbidden direction then gives the one-step gain <span>$ΔΩ_1$</span>, a lower bound on how far the spread lies above the unconstrained minimum. The force is sizable, but the gain recovers only a few percent of the constraint cost: the remaining cost needs the full unconstrained optimization.</p><pre><code class="language-julia hljs">cost = symmetry_cost(sm, extract_ibz_gauges(gauges.sawf_schur_converged, sm.constraint))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">SymmetryCost:
+   Ω (Å²)                       = 46.06732521
+   symmetry-breaking force (Å²) =  0.03472306
+   stationarity residual (Å²)   =  0.00000385
+   one-step gain ΔΩ₁ (Å²)       =  0.00002596
+   step                         =  0.00149534</code></pre><pre><code class="language-julia hljs">symmetry_costs = read_table(joinpath(reference_dir, &quot;symmetry_cost.csv&quot;))
+cost_row = method_row(symmetry_costs, :sawf_schur_converged)
+@printf(&quot;f_sb = %.3f Å²   (reference %.3f)\n&quot;, cost.force, symmetry_costs.force_A2[cost_row])
+@printf(&quot;ΔΩ₁ = %.1e Å²   (reference %.1e), %.0f%% of the constraint cost\n&quot;, cost.gain, symmetry_costs.gain_A2[cost_row], 100 * cost.gain / constraint_cost)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">f_sb = 0.035 Å²   (reference 0.035)
+ΔΩ₁ = 2.6e-05 Å²   (reference 2.6e-05), 3% of the constraint cost</code></pre><h2 id="Convergence-traces"><a class="docs-heading-anchor" href="#Convergence-traces">Convergence traces</a><a id="Convergence-traces-1"></a><a class="docs-heading-anchor-permalink" href="#Convergence-traces" title="Permalink"></a></h2><p>The optimizer traces of the four 100-iteration runs, from <code>reference/traces/</code>. Plotted against the converged MLWF spread on a logarithmic scale, the three SAWF methods follow one curve and the full-mesh MLWF another, slightly lower one: the constrained problem has fewer directions to relax along.</p><pre><code class="language-julia hljs">using CairoMakie
+
+Ω_converged = converged.omega_A2[method_row(converged, :mlwf_reconstructed_converged)]
+fig = Figure(; size = (700, 420))
+ax = Axis(fig[1, 1]; xlabel = &quot;L-BFGS iteration&quot;, ylabel = &quot;Ω − Ω_MLWF,conv (Å²)&quot;, yscale = log10)
+for (file, label, color) in (
+        (&quot;trace_mlwf_reconstructed.dat&quot;, &quot;full-mesh MLWF&quot;, :black),
+        (&quot;trace_sawf_full_mesh.dat&quot;, &quot;SAWF, X–Y, full-mesh evaluation&quot;, :steelblue),
+        (&quot;trace_sawf_factorized.dat&quot;, &quot;SAWF, X–Y, IBZ-factorized&quot;, :seagreen),
+        (&quot;trace_sawf_schur.dat&quot;, &quot;SAWF, Schur&quot;, :red),
+    )
+    trace = readdlm(joinpath(reference_dir, &quot;traces&quot;, file); skipstart = 1)
+    lines!(ax, trace[:, 1], trace[:, 2] .- Ω_converged; label, color)
+end
+axislegend(ax)
+fig</code></pre><img src="7a063d49.png" alt="Example block output" width="700" height="420"/><h2 id="What-to-take-away"><a class="docs-heading-anchor" href="#What-to-take-away">What to take away</a><a id="What-to-take-away-1"></a><a class="docs-heading-anchor-permalink" href="#What-to-take-away" title="Permalink"></a></h2><ul><li>The IBZ-factorized evaluation reproduces the full-mesh spread to <span>$10^{-11}$</span> Å² and its gradient to <span>$10^{-14}$</span> relative.</li><li>In 100 iterations the three SAWF methods agree among themselves to <span>$3.5 \times 10^{-4}$</span> Å² and lie <span>$3.0 \times 10^{-2}$</span> Å² above the MLWF, with 49 188, 49 188 and 11 905 real variables against 285 582.</li><li>Only the SAWF gauges make symmetry-related Wannier functions identical: sector spread ranges of <span>$5.9 \times 10^{-10}$</span> to <span>$3.1 \times 10^{-7}$</span> Å², center mismatches of <span>$9.1 \times 10^{-10}$</span> Å and block-center residuals below <span>$9.1 \times 10^{-10}$</span> Å, against up to <span>$3.3 \times 10^{-3}$</span> Å², <span>$5.0 \times 10^{-2}$</span> Å and <span>$3.5 \times 10^{-3}$</span> to <span>$5.0 \times 10^{-2}$</span> Å for the MLWF.</li><li>Converged, the constraint costs <span>$7.5 \times 10^{-4}$</span> Å² of spread; a step along the symmetry-breaking force recovers 3% of it.</li></ul><hr/><p><em>This page was generated using <a href="https://github.com/fredrikekre/Literate.jl">Literate.jl</a>.</em></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../sawf_graphene/">« 4.1 Graphene</a><a class="docs-footer-nextpage" href="../sawf_zrsis/">4.3 ZrSiS with SOC »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 25 December 2026 02:44">Friday 25 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

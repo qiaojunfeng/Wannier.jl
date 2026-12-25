@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>5.1 SrVO3 crystal field · Wannier.jl</title><meta name="title" content="5.1 SrVO3 crystal field · Wannier.jl"/><meta property="og:title" content="5.1 SrVO3 crystal field · Wannier.jl"/><meta property="twitter:title" content="5.1 SrVO3 crystal field · Wannier.jl"/><meta name="description" content="Documentation for Wannier.jl."/><meta property="og:description" content="Documentation for Wannier.jl."/><meta property="twitter:description" content="Documentation for Wannier.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">Wannier.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../start/">Getting Started</a></li><li><span class="tocitem">Examples</span><ul><li><a class="tocitem" href="../../examples_foreword/">Foreword</a></li><li><input class="collapse-toggle" id="menuitem-3-2" type="checkbox"/><label class="tocitem" for="menuitem-3-2"><span class="docs-label">1 Maximally localized WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../maximal_localization/">1.1 Maximal localization</a></li><li><a class="tocitem" href="../disentanglement/">1.2 Disentanglement</a></li><li><a class="tocitem" href="../realspace_wf/">1.3 Real-space WFs</a></li><li><a class="tocitem" href="../center_constraint/">1.4 Constrain WF centers</a></li><li><a class="tocitem" href="../objectives_and_solvers/">1.5 Objectives, layouts &amp; solvers</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-3" type="checkbox"/><label class="tocitem" for="menuitem-3-3"><span class="docs-label">2 Interpolation</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../band_structure/">2.1 Band structure</a></li><li><a class="tocitem" href="../fermi_surface/">2.2 Fermi surface</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-4" type="checkbox"/><label class="tocitem" for="menuitem-3-4"><span class="docs-label">3 Parallel transport</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../parallel_transport/">3.1 Parallel transport: MoS2</a></li><li><a class="tocitem" href="../parallel_transport_bvectors/">3.2 PT with cubic b-vectors</a></li><li><a class="tocitem" href="../manifold_remixing/">3.3 Manifold remixing</a></li><li><a class="tocitem" href="../manifold_remixing_bvectors/">3.4 Remixing with cubic b-vectors</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-5" type="checkbox"/><label class="tocitem" for="menuitem-3-5"><span class="docs-label">4 Symmetry-adapted WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../sawf_graphene/">4.1 Graphene</a></li><li><a class="tocitem" href="../sawf_ge4ru4/">4.2 Ge4Ru4</a></li><li><a class="tocitem" href="../sawf_zrsis/">4.3 ZrSiS with SOC</a></li><li><a class="tocitem" href="../sawf_gaas/">4.4 GaAs: projectability with SOC</a></li><li><a class="tocitem" href="../sawf_fe/">4.5 Fe Berry curvature</a></li><li><a class="tocitem" href="../sawf_transfer/">4.6 Gauge transfer between meshes</a></li><li><a class="tocitem" href="../sawf_si_hse/">4.7 Representation noise: Si HSE</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-6" type="checkbox" checked/><label class="tocitem" for="menuitem-3-6"><span class="docs-label">5 Band representations</span><i class="docs-chevron"></i></label><ul class="collapsed"><li class="is-active"><a class="tocitem" href>5.1 SrVO3 crystal field</a><ul class="internal"><li><a class="tocitem" href="#Preparation"><span>Preparation</span></a></li><li><a class="tocitem" href="#The-standard-setting"><span>The standard setting</span></a></li><li><a class="tocitem" href="#Crystal-field-splitting"><span>Crystal-field splitting</span></a></li><li><a class="tocitem" href="#Irreps-of-the-t_{2g}-bands"><span>Irreps of the <span>$t_{2g}$</span> bands</span></a></li><li><a class="tocitem" href="#The-band-representation-and-its-projections"><span>The band representation and its projections</span></a></li><li><a class="tocitem" href="#Feasibility,-before-and-after-the-.amn"><span>Feasibility, before and after the <code>.amn</code></span></a></li><li><a class="tocitem" href="#Symmetry-adapted-Wannier-functions"><span>Symmetry-adapted Wannier functions</span></a></li><li><a class="tocitem" href="#Irrep-labels-along-the-DFT-band-path"><span>Irrep labels along the DFT band path</span></a></li><li><a class="tocitem" href="#What-to-take-away"><span>What to take away</span></a></li></ul></li><li><a class="tocitem" href="../tqc_gaas/">5.2 GaAs versus Si</a></li><li><a class="tocitem" href="../tqc_ge4ru4_ranking/">5.3 Ranking targets: Ge4Ru4</a></li><li><a class="tocitem" href="../tqc_silicon/">5.4 Constructive test: Si</a></li><li><a class="tocitem" href="../tqc_bi2se3/">5.5 Constructive test: Bi2Se3</a></li><li><a class="tocitem" href="../tqc_kane_mele/">5.6 Constructive test: Kane-Mele</a></li><li><a class="tocitem" href="../tqc_quartic/">5.7 Quartic gradient energy: Dirac model</a></li><li><a class="tocitem" href="../tqc_csau3s2/">5.8 Constructive test: CsAu3S2</a></li><li><a class="tocitem" href="../tqc_cssni3/">5.9 Minimal basis of a window: CsSnI3</a></li><li><a class="tocitem" href="../tqc_relativistic/">5.10 Relativistic orbitals</a></li><li><a class="tocitem" href="../select_basis_inp/">5.11 Selecting a basis: InP</a></li></ul></li></ul></li><li><span class="tocitem">Practical Guides</span><ul><li><a class="tocitem" href="../../performance/">Performance</a></li><li><a class="tocitem" href="../../theory/symmetry_noise/">Symmetry noise in the input files</a></li></ul></li><li><span class="tocitem">Theory</span><ul><li><a class="tocitem" href="../../theory/normalization/">Normalization</a></li><li><a class="tocitem" href="../../theory/discretization/"><span>$k$</span>-space Discretization</a></li><li><a class="tocitem" href="../../theory/initial_projection/">Initial projection</a></li><li><a class="tocitem" href="../../theory/algorithm/">Localization</a></li><li><a class="tocitem" href="../../theory/fourier/">Wannier Interpolation</a></li></ul></li><li><span class="tocitem">API</span><ul><li><a class="tocitem" href="../../api/util/">Utility</a></li><li><a class="tocitem" href="../../api/io/">Input/Output</a></li><li><a class="tocitem" href="../../api/model/">Model</a></li><li><a class="tocitem" href="../../api/bvector/"><span>$b$</span>-vector</a></li><li><a class="tocitem" href="../../api/localization/">Localization</a></li><li><a class="tocitem" href="../../api/chord_functionals/">Chord functionals</a></li><li><a class="tocitem" href="../../api/parallel_transport/">Parallel transport</a></li><li><a class="tocitem" href="../../api/symmetry/">Symmetry-adapted localization</a></li><li><a class="tocitem" href="../../api/symmetry_operations/">Symmetry operations</a></li><li><a class="tocitem" href="../../api/band_representations/">Band representations</a></li><li><a class="tocitem" href="../../api/realspace/">Real space</a></li><li><a class="tocitem" href="../../api/interpolation/">Interpolation</a></li><li><a class="tocitem" href="../../api/tools/">Tools</a></li></ul></li><li><span class="tocitem">Development</span><ul><li><a class="tocitem" href="../../architecture/">Architecture</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Examples</a></li><li><a class="is-disabled">5 Band representations</a></li><li class="is-active"><a href>5.1 SrVO3 crystal field</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>5.1 SrVO3 crystal field</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl/blob/main/docs/literate/examples/tqc_srvo3.jl" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Band-representations:-SrVO-crystal-field-and-band-labels"><a class="docs-heading-anchor" href="#Band-representations:-SrVO-crystal-field-and-band-labels">Band representations: SrVO₃ crystal field and band labels</a><a id="Band-representations:-SrVO-crystal-field-and-band-labels-1"></a><a class="docs-heading-anchor-permalink" href="#Band-representations:-SrVO-crystal-field-and-band-labels" title="Permalink"></a></h1><p><a href="https://mybinder.org/v2/gh/qiaojunfeng/Wannier.jl/gh-pages?filepath=dev/examples/tqc_srvo3.ipynb"><img src="https://mybinder.org/badge_logo.svg" alt/></a> <a href="https://nbviewer.jupyter.org/github/qiaojunfeng/Wannier.jl/blob/gh-pages/dev/examples/tqc_srvo3.ipynb"><img src="https://img.shields.io/badge/show-nbviewer-579ACA.svg" alt/></a></p><p>SrVO₃ is the textbook correlated metal: a cubic perovskite (<span>$Pm\bar 3m$</span>) whose three bands at the Fermi level are the V <span>$t_{2g}$</span> states, separated from the O 2p bands below and, at every kpoint, from the <span>$e_g$</span> bands above. This tutorial walks through the band-representation tools of Wannier.jl on this simple case, from the local question (which site irreps does the V d shell carry?) to the global one (which band representation do the three bands form, and which trial orbitals realize it?), and ends with irrep labels along the DFT band path. Every number printed below is compared with the value shipped in the <code>reference/</code> folder of the dataset.</p><p>We will</p><ol><li>find the standard setting, in which Wyckoff letters and irrep labels are defined</li><li>split the V d and O p shells in the crystal field of their sites</li><li>label the <span>$t_{2g}$</span> bands at Γ, X, M, R, decompose them into a band representation, and turn it into projections</li><li>test the projections for feasibility, before and after the <code>.amn</code></li><li>load the symmetry-adapted Wannier functions (SAWF) and their spreads</li><li>label the Wannier-interpolated bands along the DFT path</li></ol><h2 id="Preparation"><a class="docs-heading-anchor" href="#Preparation">Preparation</a><a id="Preparation-1"></a><a class="docs-heading-anchor-permalink" href="#Preparation" title="Permalink"></a></h2><pre><code class="language-julia hljs">using Wannier
+using Wannier.Datasets
+using LinearAlgebra
+using Printf
+using DelimitedFiles
+
+root = dataset&quot;SrVO3&quot;
+reference_dir = joinpath(root, &quot;reference&quot;)
+readdir(root)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">6-element Vector{String}:
+ &quot;README.md&quot;
+ &quot;gauges&quot;
+ &quot;k4&quot;
+ &quot;k6&quot;
+ &quot;outputs&quot;
+ &quot;reference&quot;</code></pre><p>Two targets, each with its own band window, on the Γ-centred <span>$4^3$</span> and <span>$6^3$</span> meshes (both contain Γ, X, M, R): <code>t2g</code> (the three isolated <span>$t_{2g}$</span> bands, 3 WFs) and <code>dp</code> (V d + O p, 14 WFs disentangled from 29 bands with a frozen window). Every file of <code>kN/&lt;target&gt;/</code> depends on the band window, so each mesh and target is read on its own.</p><pre><code class="language-julia hljs">prefix(mesh, target) = joinpath(root, &quot;k$mesh&quot;, target, &quot;SrVO3&quot;)
+build(mesh, target) = read_w90_ibz(prefix(mesh, target))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">build (generic function with 1 method)</code></pre><h2 id="The-standard-setting"><a class="docs-heading-anchor" href="#The-standard-setting">The standard setting</a><a id="The-standard-setting-1"></a><a class="docs-heading-anchor-permalink" href="#The-standard-setting" title="Permalink"></a></h2><p>Loading <code>Crystalline</code> and <code>Spglib</code> activates the band-representation extension (<code>import</code>, not <code>using</code>, to avoid name clashes). <a href="../../api/band_representations/#Wannier.standard_setting"><code>standard_setting</code></a> finds the space group and the change of setting to the conventional one of the Bilbao Crystallographic Server (BCS).</p><pre><code class="language-julia hljs">import Crystalline, Spglib
+win = read_win(prefix(4, &quot;t2g&quot;) * &quot;.win&quot;)
+setting = standard_setting(Crystal(win[&quot;unit_cell_cart&quot;], win[&quot;atoms_frac&quot;]))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">StandardSetting: space group 221 (Pm-3m)
+  lattice (Å):
+    a₁ = 3.8425  0.0     0.0
+    a₂ = 0.0     3.8425  0.0
+    a₃ = 0.0     0.0     3.8425
+  atoms (fractional):
+    V     0.00000  0.00000  0.00000
+    Sr    0.50000  0.50000  0.50000
+    O     0.50000  0.00000  0.00000
+    O     0.00000  0.50000  0.00000
+    O     0.00000  0.00000  0.50000
+  standard setting, x_std = P x + p:
+    P[1,:] =   1.0000   0.0000   0.0000    p[1] =   0.5000
+    P[2,:] =   0.0000   1.0000   0.0000    p[2] =   0.5000
+    P[3,:] =   0.0000   0.0000   1.0000    p[3] =   0.5000
+    lattice (Å):
+      a₁ = 3.8425  0.0     0.0
+      a₂ = 0.0     3.8425  0.0
+      a₃ = 0.0     0.0     3.8425
+    atoms (fractional x_std; 5 in this cell):
+      V     0.50000  0.50000  0.50000  1b
+      Sr    0.00000  0.00000  0.00000  1a
+      O     0.00000  0.50000  0.50000  3c
+      O     0.50000  0.00000  0.50000  3c
+      O     0.50000  0.50000  0.00000  3c</code></pre><p>The input files put V at the origin; the standard setting shifts the origin by <span>$(\tfrac12, \tfrac12, \tfrac12)$</span> and puts Sr on <code>1a</code>, V on <code>1b</code> and O on <code>3c</code>. Both origins are equally standard: they are related by an element of the Euclidean normalizer of <span>$Pm\bar 3m$</span>, which swaps <code>1a</code> ↔ <code>1b</code> and <code>3c</code> ↔ <code>3d</code> and relabels the irreps at X, M and R. Wyckoff letters and irrep labels are therefore meaningful only together with a setting, and <a href="../../api/band_representations/#Wannier.standard_setting"><code>standard_setting</code></a> fixes one by putting the atoms on the lowest letters. We come back to the other choice below.</p><h2 id="Crystal-field-splitting"><a class="docs-heading-anchor" href="#Crystal-field-splitting">Crystal-field splitting</a><a id="Crystal-field-splitting-1"></a><a class="docs-heading-anchor-permalink" href="#Crystal-field-splitting" title="Permalink"></a></h2><p><a href="../../api/band_representations/#Wannier.decompose_site_orbitals"><code>decompose_site_orbitals</code></a> splits the <span>$2l+1$</span> real harmonics of a shell into the irreps of the site-symmetry group, and gives the real harmonics that carry each irrep in adapted local axes. At the octahedral V site (<span>$m\bar 3m$</span>) the d shell splits into <span>$E_g + T_{2g}$</span>: <span>$d_{z^2}, d_{x^2-y^2}$</span> point at the O neighbors, <span>$d_{xz}, d_{yz}, d_{xy}$</span> between them.</p><pre><code class="language-julia hljs">V = findfirst(==(&quot;V&quot;), setting.atom_labels)
+O = findfirst(==(&quot;O&quot;), setting.atom_labels)
+decompose_site_orbitals(setting, V, 2)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">SiteOrbitalDecomposition: l = 2 at 1b (m-3m), space group 221, center (0.00000 0.00000 0.00000)
+  d = Eg + T₂g
+  Eg   dz2, dx2-y2    z = ( 0.0000  0.0000  1.0000), x = ( 1.0000  0.0000  0.0000)
+  T₂g  dxz, dyz, dxy  z = ( 0.0000  0.0000  1.0000), x = ( 1.0000  0.0000  0.0000)</code></pre><p>The O site (<code>3c</code>, <span>$4/mmm$</span>) has a lower symmetry, with its fourfold axis along the V–O–V bond: the p shell splits into the σ orbital along the bond (<span>$A_{2u}$</span>) and the π pair perpendicular to it (<span>$E_u$</span>),</p><pre><code class="language-julia hljs">decompose_site_orbitals(setting, O, 1)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">SiteOrbitalDecomposition: l = 1 at 3c (4/mmm), space group 221, center (0.50000 0.00000 0.00000)
+  p = A₂ᵤ + Eᵤ
+  A₂ᵤ  px      z = ( 0.0000  0.0000  1.0000), x = ( 1.0000  0.0000  0.0000)
+  Eᵤ   pz, py  z = ( 0.0000  0.0000  1.0000), x = ( 1.0000  0.0000  0.0000)</code></pre><p>and a d shell would split into four irreps instead of two:</p><pre><code class="language-julia hljs">decompose_site_orbitals(setting, O, 2)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">SiteOrbitalDecomposition: l = 2 at 3c (4/mmm), space group 221, center (0.50000 0.00000 0.00000)
+  d = A₁g + B₁g + B₂g + Eg
+  A₁g  dz2       z = ( 1.0000  0.0000  0.0000), x = ( 0.0000  1.0000  0.0000)
+  B₁g  dx2-y2    z = ( 1.0000  0.0000  0.0000), x = ( 0.0000  1.0000  0.0000)
+  B₂g  dxy       z = ( 1.0000  0.0000  0.0000), x = ( 0.0000  1.0000  0.0000)
+  Eg   dxz, dyz  z = ( 1.0000  0.0000  0.0000), x = ( 0.0000  1.0000  0.0000)</code></pre><p>Not every irrep of a shell is carried by a subset of its real harmonics in some local axes. The V f shell splits into <span>$A_{2u} + T_{1u} + T_{2u}$</span>; only <span>$A_{2u}$</span> (<span>$f_{xyz}$</span>) is a single harmonic, and the two triplets, which no candidate local axes isolate as sets of real harmonics, are reported by their label and multiplicity only:</p><pre><code class="language-julia hljs">decompose_site_orbitals(setting, V, 3)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">SiteOrbitalDecomposition: l = 3 at 1b (m-3m), space group 221, center (0.00000 0.00000 0.00000)
+  f = A₂ᵤ + T₁ᵤ + T₂ᵤ
+  A₂ᵤ  fxyz                                                  z = ( 0.0000  0.0000  1.0000), x = ( 1.0000  0.0000  0.0000)
+  T₁ᵤ  no set of real harmonics in any candidate local axes
+  T₂ᵤ  no set of real harmonics in any candidate local axes</code></pre><h2 id="Irreps-of-the-t_{2g}-bands"><a class="docs-heading-anchor" href="#Irreps-of-the-t_{2g}-bands">Irreps of the <span>$t_{2g}$</span> bands</a><a id="Irreps-of-the-t_{2g}-bands-1"></a><a class="docs-heading-anchor-permalink" href="#Irreps-of-the-t_{2g}-bands" title="Permalink"></a></h2><p>The <code>.isym</code> file holds the little-group representation matrices of the bands in the window. <a href="../../api/band_representations/#Wannier.bloch_irreps"><code>bloch_irreps</code></a> names them in the BCS labels, multiplet by multiplet, at the maximal kpoints of the space group:</p><pre><code class="language-julia hljs"># a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, &#39;,&#39;; header = true)
+    return (; (Symbol(name) =&gt; data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
+irreps_reference = read_table(joinpath(reference_dir, &quot;irreps.csv&quot;))
+function reference_irreps(mesh, source, klabel)
+    t = irreps_reference
+    i = findfirst(i -&gt; t.mesh[i] == mesh &amp;&amp; t.source[i] == source &amp;&amp; t.klabel[i] == klabel, eachindex(t.mesh))
+    return t.irreps[i]
+end
+t2g_bands(mesh) = bloch_irreps(build(mesh, &quot;t2g&quot;), setting)
+bands = t2g_bands(6)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">MaximalKpointIrreps: 3 bands, space group 221 (Pm-3m), time-reversal coreps
+  Γ   ( 0.0000  0.0000  0.0000) k1    : Γ₅⁺(3)
+      bands 1:3          11.6553 eV  Γ₅⁺(3)
+  X   ( 0.0000  0.0000 -0.5000) k4    : X₂⁻(1) + X₅⁻(2)
+      bands 1:1          11.7755 eV  X₂⁻(1)
+      bands 2:3          13.5722 eV  X₅⁻(2)
+  R   (-0.5000 -0.5000 -0.5000) k20   : R₄⁻(3)
+      bands 1:3          14.1425 eV  R₄⁻(3)
+  M   ( 0.0000 -0.5000 -0.5000) k10   : M₁⁺(1) + M₅⁺(2)
+      bands 1:2          13.5533 eV  M₅⁺(2)
+      bands 3:3          13.9175 eV  M₁⁺(1)</code></pre><p>identical on both meshes and to the reference:</p><pre><code class="language-julia hljs">for mesh in (4, 6)
+    r = t2g_bands(mesh)
+    for (klabel, irreps) in zip(r.klabels, r.irreps)
+        @printf(&quot;%d³ %-2s %-10s reference %s\n&quot;, mesh, klabel, irrep_string(irreps), reference_irreps(mesh, &quot;bands_t2g&quot;, klabel))
+    end
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">4³ Γ  Γ₅⁺        reference Γ₅⁺
+4³ X  X₂⁻ + X₅⁻  reference X₂⁻ + X₅⁻
+4³ R  R₄⁻        reference R₄⁻
+4³ M  M₁⁺ + M₅⁺  reference M₁⁺ + M₅⁺
+6³ Γ  Γ₅⁺        reference Γ₅⁺
+6³ X  X₂⁻ + X₅⁻  reference X₂⁻ + X₅⁻
+6³ R  R₄⁻        reference R₄⁻
+6³ M  M₁⁺ + M₅⁺  reference M₁⁺ + M₅⁺</code></pre><h2 id="The-band-representation-and-its-projections"><a class="docs-heading-anchor" href="#The-band-representation-and-its-projections">The band representation and its projections</a><a id="The-band-representation-and-its-projections-1"></a><a class="docs-heading-anchor-permalink" href="#The-band-representation-and-its-projections" title="Permalink"></a></h2><p><a href="../../api/band_representations/#Wannier.decompose_band_representation"><code>decompose_band_representation</code></a> finds all combinations of band representations induced from the maximal Wyckoff positions with these irreps. There is exactly one, <span>$T_{2g}$</span> induced from the V site:</p><pre><code class="language-julia hljs">decomposition_reference = read_table(joinpath(reference_dir, &quot;decomposition.csv&quot;))
+combinations = decompose_band_representation(bands)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">1-element Vector{BandRepresentationCombination}:
+ (1b|T₂g) [3 bands]</code></pre><p>The reference, on both meshes:</p><pre><code class="language-julia hljs">rows = decomposition_reference.group .== &quot;bands_t2g&quot;
+[decomposition_reference.mesh[rows] decomposition_reference.combination[rows]]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">2×2 Matrix{Any}:
+ 4  &quot;(1b|T₂g)&quot;
+ 6  &quot;(1b|T₂g)&quot;</code></pre><p><a href="../../api/band_representations/#Wannier.suggest_projections"><code>suggest_projections</code></a> turns the combination into trial orbitals, the <span>$t_{2g}$</span> harmonics on V (<code>l = 2</code>, <code>mr = 2, 3, 5</code>),</p><pre><code class="language-julia hljs">projections = suggest_projections(only(combinations), setting)
+print(format_projections(projections))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">begin projections
+f=0.0000000000,0.0000000000,0.0000000000:l=2,mr=2:z=0.0000000000,0.0000000000,1.0000000000:x=1.0000000000,0.0000000000,0.0000000000
+f=0.0000000000,0.0000000000,0.0000000000:l=2,mr=3:z=0.0000000000,0.0000000000,1.0000000000:x=1.0000000000,0.0000000000,0.0000000000
+f=0.0000000000,0.0000000000,0.0000000000:l=2,mr=5:z=0.0000000000,0.0000000000,1.0000000000:x=1.0000000000,0.0000000000,0.0000000000
+end projections</code></pre><p>which are the projections of the dataset&#39;s <code>.win</code> file:</p><pre><code class="language-julia hljs">nnkp_projections = read_nnkp(prefix(6, &quot;t2g&quot;) * &quot;.nnkp&quot;).projections
+[(p.center, p.l, p.m) for p in projections] == [(p.center, p.l, p.m) for p in nnkp_projections]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">true</code></pre><p>The same tools read the <span>$d\text{-}p$</span> window. Its lowest 9 bands are the O 2p group, <span>$A_{2u} + E_u$</span> induced from <code>3c</code> (the σ and π orbitals above), and the lowest 12 add the <span>$t_{2g}$</span> group. The lowest 14 cut a threefold multiplet at R, which <a href="../../api/band_representations/#Wannier.bloch_irreps"><code>bloch_irreps</code></a> refuses: there is no isolated V d + O p group, and the <code>dp</code> target has to be disentangled.</p><pre><code class="language-julia hljs">dp_isym, dp_eig = read_isym(prefix(6, &quot;dp&quot;) * &quot;.isym&quot;), read_eig(prefix(6, &quot;dp&quot;) * &quot;.ieig&quot;)
+for n in (9, 12)
+    r = bloch_irreps(BlochSymmetry(dp_isym), dp_eig, setting; bands = 1:n)
+    println(n, &quot; bands: &quot;, join(string.(decompose_band_representation(r)), &quot; | &quot;))
+end
+rows = decomposition_reference.mesh .== 6
+[decomposition_reference.group[rows] decomposition_reference.combination[rows]]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">3×2 Matrix{SubString{String}}:
+ &quot;bands_t2g&quot;      &quot;(1b|T₂g)&quot;
+ &quot;bands_O2p&quot;      &quot;(3c|A₂ᵤ) + (3c|Eᵤ)&quot;
+ &quot;bands_O2p+t2g&quot;  &quot;(3c|A₂ᵤ) + (3c|Eᵤ) + (1b|T₂g)&quot;</code></pre><pre><code class="language-julia hljs">try
+    bloch_irreps(BlochSymmetry(dp_isym), dp_eig, setting; bands = 1:14)
+catch e
+    println(sprint(showerror, e))
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">ArgumentError: bands = 1:14 cuts a degenerate multiplet at R (IBZ kpoint 20)</code></pre><h3 id="The-other-origin"><a class="docs-heading-anchor" href="#The-other-origin">The other origin</a><a id="The-other-origin-1"></a><a class="docs-heading-anchor-permalink" href="#The-other-origin" title="Permalink"></a></h3><p>The labels above belong to the setting with Sr on <code>1a</code>. To see the effect of the Euclidean normalizer, build the setting with the origin on V by hand: the same bands then read <span>$(1a|T_{2g})$</span>, and the labels at X, M and R change, while Γ, which is invariant under the origin shift, keeps <span>$\Gamma_5^+$</span>.</p><pre><code class="language-julia hljs">v_origin = StandardSetting(
+    setting.spacegroup_number, setting.international_symbol, setting.transformation,
+    zero(setting.origin_shift), setting.lattice, setting.atom_positions, setting.atom_labels,
+    [&quot;1a&quot;, &quot;1b&quot;, &quot;3d&quot;, &quot;3d&quot;, &quot;3d&quot;], setting.symprec,
+)
+bands_v_origin = bloch_irreps(build(6, &quot;t2g&quot;), v_origin)
+println(bands_v_origin)
+decompose_band_representation(bands_v_origin)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">1-element Vector{BandRepresentationCombination}:
+ (1a|T₂g) [3 bands]</code></pre><p>Both descriptions are correct; only the pair (setting, label) is meaningful. Everything else on this page uses the <code>standard_setting</code> choice.</p><h2 id="Feasibility,-before-and-after-the-.amn"><a class="docs-heading-anchor" href="#Feasibility,-before-and-after-the-.amn">Feasibility, before and after the <code>.amn</code></a><a id="Feasibility,-before-and-after-the-.amn-1"></a><a class="docs-heading-anchor-permalink" href="#Feasibility,-before-and-after-the-.amn" title="Permalink"></a></h2><p>The constrained localization needs the pointwise condition <span>$m_f \le m_w \le m_b$</span> for every irrep at every irreducible kpoint: frozen multiplicity ≤ target multiplicity ≤ band multiplicity. <a href="../../api/band_representations/#Wannier.wannier_feasibility-Tuple{KpointNeighbors, BlochSymmetry, AbstractVector{&lt;:WannierIO.Orbital}, AbstractMatrix}"><code>wannier_feasibility</code></a> of a model and a list of candidate orbitals checks it on the bands of the model before any <code>.amn</code> is computed for the candidates, from their analytic orbital representation:</p><pre><code class="language-julia hljs">sm = build(6, &quot;t2g&quot;)
+candidate_report = wannier_feasibility(sm, projections)
+isfeasible(candidate_report)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">true</code></pre><p>The same test on the shipped IBZ files of both targets and meshes, with the frozen window of <code>dp</code>:</p><pre><code class="language-julia hljs">feasibility = read_table(joinpath(reference_dir, &quot;feasibility.csv&quot;))
+@printf(&quot;%-5s %-6s %-9s %s\n&quot;, &quot;mesh&quot;, &quot;target&quot;, &quot;feasible&quot;, &quot;reference&quot;)
+for i in eachindex(feasibility.mesh)
+    mesh, target = Int(feasibility.mesh[i]), String(feasibility.target[i])
+    @printf(&quot;%-5d %-6s %-9s %s\n&quot;, mesh, target, isfeasible(wannier_feasibility(build(mesh, target))), feasibility.feasible[i])
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">mesh  target feasible  reference
+4     t2g    true      true
+4     dp     true      true
+6     t2g    true      true
+6     dp     true      true</code></pre><p>The <code>t2g</code> report at every irreducible kpoint of the <span>$6^3$</span> mesh: one copy of every irrep in the target and in the bands.</p><pre><code class="language-julia hljs">wannier_feasibility(sm)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">WannierFeasibility: 20 IBZ kpoints, feasible everywhere
+  per kpoint: irrep(dimension) (m_f, m_w, m_b), unlabeled ones as d=dimension; ✗ marks m_f ≤ m_w ≤ m_b violated
+  k1   ( 0.0000  0.0000  0.0000) |G_k|=96 :  d=3 (1,1,1)
+  k2   ( 0.0000  0.0000  0.1667) |G_k|=16 :  d=2 (1,1,1)  d=1 (1,1,1)
+  k3   ( 0.0000  0.0000  0.3333) |G_k|=16 :  d=2 (1,1,1)  d=1 (1,1,1)
+  k4   ( 0.0000  0.0000  0.5000) |G_k|=32 :  d=1 (1,1,1)  d=2 (1,1,1)
+  k5   ( 0.0000  0.1667  0.1667) |G_k|= 8 :  d=1 (1,1,1)  d=1 (1,1,1)  d=1 (1,1,1)
+  k6   ( 0.0000  0.1667  0.3333) |G_k|= 4 :  d=1 (2,2,2)  d=1 (1,1,1)
+  k7   ( 0.0000  0.1667  0.5000) |G_k|= 8 :  d=1 (1,1,1)  d=1 (1,1,1)  d=1 (1,1,1)
+  k8   ( 0.0000  0.3333  0.3333) |G_k|= 8 :  d=1 (1,1,1)  d=1 (1,1,1)  d=1 (1,1,1)
+  k9   ( 0.0000  0.3333  0.5000) |G_k|= 8 :  d=1 (1,1,1)  d=1 (1,1,1)  d=1 (1,1,1)
+  k10  ( 0.0000  0.5000  0.5000) |G_k|=32 :  d=2 (1,1,1)  d=1 (1,1,1)
+  k11  ( 0.1667  0.1667  0.1667) |G_k|=12 :  d=1 (1,1,1)  d=2 (1,1,1)
+  k12  ( 0.1667  0.1667  0.3333) |G_k|= 4 :  d=1 (2,2,2)  d=1 (1,1,1)
+  k13  ( 0.1667  0.1667  0.5000) |G_k|= 8 :  d=1 (1,1,1)  d=1 (1,1,1)  d=1 (1,1,1)
+  k14  ( 0.1667  0.3333  0.3333) |G_k|= 4 :  d=1 (2,2,2)  d=1 (1,1,1)
+  k15  ( 0.1667  0.3333  0.5000) |G_k|= 4 :  d=1 (2,2,2)  d=1 (1,1,1)
+  k16  ( 0.1667  0.5000  0.5000) |G_k|=16 :  d=1 (1,1,1)  d=2 (1,1,1)
+  k17  ( 0.3333  0.3333  0.3333) |G_k|=12 :  d=1 (1,1,1)  d=2 (1,1,1)
+  k18  ( 0.3333  0.3333  0.5000) |G_k|= 8 :  d=1 (1,1,1)  d=1 (1,1,1)  d=1 (1,1,1)
+  k19  ( 0.3333  0.5000  0.5000) |G_k|=16 :  d=2 (1,1,1)  d=1 (1,1,1)
+  k20  ( 0.5000  0.5000  0.5000) |G_k|=96 :  d=3 (1,1,1)</code></pre><h2 id="Symmetry-adapted-Wannier-functions"><a class="docs-heading-anchor" href="#Symmetry-adapted-Wannier-functions">Symmetry-adapted Wannier functions</a><a id="Symmetry-adapted-Wannier-functions-1"></a><a class="docs-heading-anchor-permalink" href="#Symmetry-adapted-Wannier-functions" title="Permalink"></a></h2><p>The constrained localization (Schur layout, L-BFGS, gradient tolerance <span>$10^{-8}$</span>) on the irreducible kpoints converges in under a minute. On <span>$4^3$</span> the symmetry-adapted starting gauge of <code>t2g</code> is already stationary; the three <span>$t_{2g}$</span> functions have equal spreads, and every center sits on its site.</p><pre><code class="language-julia hljs">spreads = read_table(joinpath(reference_dir, &quot;spreads.csv&quot;))
+function sawf_gauge(sm)
+    U_ibz = localize(sm; max_iter = 2000, g_tol = 1.0e-8, show_every = 0)
+    return reconstruct_gauges(U_ibz, sm.constraint), U_ibz
+end
+results = Dict{Tuple{Int, String}, Any}()
+@printf(&quot;%-5s %-6s %12s %12s %10s %10s\n&quot;, &quot;mesh&quot;, &quot;target&quot;, &quot;Ω (Å²)&quot;, &quot;reference&quot;, &quot;min ω_n&quot;, &quot;max ω_n&quot;)
+for i in eachindex(spreads.mesh)
+    mesh, target = Int(spreads.mesh[i]), String(spreads.target[i])
+    local s = build(mesh, target)
+    U_fbz, U_ibz = sawf_gauge(s)
+    full = Wannier.Model(s)
+    sp = spread(full, U_fbz)
+    results[(mesh, target)] = (; sm = s, U_ibz, sp)
+    @printf(&quot;%-5d %-6s %12.6f %12.6f %10.4f %10.4f\n&quot;, mesh, target, sp.Ω, spreads.omega_sawf_A2[i], minimum(sp.ω), maximum(sp.ω))
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">mesh  target       Ω (Å²)    reference    min ω_n    max ω_n
+4     t2g        4.957478     4.957478     1.6525     1.6525
+4     dp        11.025618    11.025618     0.5374     0.9600
+6     t2g        5.458536     5.458536     1.8195     1.8195
+6     dp        11.370841    11.370841     0.5561     0.9910</code></pre><p>The <code>dp</code> centers on <span>$6^3$</span>, fractional: five d functions on V, then the three p functions of each O.</p><pre><code class="language-julia hljs">sp_dp = results[(6, &quot;dp&quot;)].sp
+[round.(inv(real_lattice(sm)) * r; digits = 6) .+ 0.0 for r in sp_dp.r]   # `.+ 0.0`: no -0.0</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">14-element Vector{StaticArraysCore.SVector{3, Float64}}:
+ [0.0, 0.0, 0.0]
+ [0.0, 0.0, 0.0]
+ [0.0, 0.0, 0.0]
+ [0.0, 0.0, 0.0]
+ [0.0, 0.0, 0.0]
+ [0.5, 0.0, 0.0]
+ [0.5, 0.0, 0.0]
+ [0.5, 0.0, 0.0]
+ [0.0, 0.5, 0.0]
+ [0.0, 0.5, 0.0]
+ [0.0, 0.5, 0.0]
+ [0.0, 0.0, 0.5]
+ [0.0, 0.0, 0.5]
+ [0.0, 0.0, 0.5]</code></pre><h2 id="Irrep-labels-along-the-DFT-band-path"><a class="docs-heading-anchor" href="#Irrep-labels-along-the-DFT-band-path">Irrep labels along the DFT band path</a><a id="Irrep-labels-along-the-DFT-band-path-1"></a><a class="docs-heading-anchor-permalink" href="#Irrep-labels-along-the-DFT-band-path" title="Permalink"></a></h2><p>The SAWF tight-binding model carries its orbital representation, so <a href="../../api/band_representations/#Wannier.kpath_irreps"><code>kpath_irreps</code></a> labels its bands at every kpoint of a path, with the little-group irreps of maximal kpoints, lines and planes. We take the path of the DFT band structure in <code>outputs/qe_bands.xml</code>, Γ–X–M–Γ–R–X|M–R, and compare the interpolated <span>$t_{2g}$</span> bands with the DFT bands 21–23.</p><pre><code class="language-julia hljs">using QuantumEspressoIO
+qe = QuantumEspressoIO.read_pw_xml(joinpath(root, &quot;outputs&quot;, &quot;qe_bands.xml&quot;))
+kpath = KPath(
+    reciprocal_lattice(real_lattice(sm)), map(Vector{Float64}, qe.kpoints),
+    [1, 41, 81, 137, 206, 262, 263, 303], [&quot;Γ&quot;, &quot;X&quot;, &quot;M&quot;, &quot;Γ&quot;, &quot;R&quot;, &quot;X&quot;, &quot;M&quot;, &quot;R&quot;],
+)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">KPath{Float64}: 2 subpaths, 303 kpoints
+  recip_lattice (Å⁻¹):
+    b₁ = 1.6351816  0.0        0.0
+    b₂ = 0.0        1.6351816  0.0
+    b₃ = 0.0        0.0        1.6351816
+  1: 262 kpoints  ticks Γ@1 X@41 M@81 Γ@137 R@206 X@262
+  2: 41 kpoints  ticks M@263 R@303</code></pre><pre><code class="language-julia hljs">r6 = results[(6, &quot;t2g&quot;)]
+tb = TightBindingModel(r6.sm, r6.U_ibz; centers = :target)
+kpath_labels = kpath_irreps(tb, setting, kpath)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">KPathIrreps: bands 1:3 on 303 kpoints, space group 221 (Pm-3m), time-reversal coreps
+  Γ   k 1         ( 0.0000  0.0000  0.0000) : Γ₅⁺(3)
+  Δ   k 2–40      ( 0.0000  0.0125  0.0000) : Δ₃(1), Δ₅(2)
+  X   k 41        ( 0.0000  0.5000  0.0000) : X₂⁻(1), X₅⁻(2)
+  Z   k 42–43     ( 0.0125  0.5000  0.0000) : Z₂(1), Z₁(1) + Z₃(1)
+  Z   k 44–46     ( 0.0375  0.5000  0.0000) : Z₂(1), Z₁(1), Z₃(1)
+  Z   k 47        ( 0.0750  0.5000  0.0000) : Z₂(1), Z₁(1) + Z₃(1)
+  Z   k 48–80     ( 0.0875  0.5000  0.0000) : Z₂(1), Z₃(1), Z₁(1)
+  M   k 81        ( 0.5000  0.5000  0.0000) : M₅⁺(2), M₁⁺(1)
+  Σ   k 82–136    ( 0.4911  0.4911  0.0000) : Σ₃(1), Σ₄(1), Σ₁(1)
+  Γ   k 137       ( 0.0000  0.0000  0.0000) : Γ₅⁺(3)
+  Λ   k 138–205   ( 0.0072  0.0072  0.0072) : Λ₁(1), Λ₃(2)
+  R   k 206       ( 0.5000  0.5000  0.5000) : R₄⁻(3)
+  S   k 207–261   ( 0.4911  0.5000  0.4911) : S₃(1), S₁(1), S₂(1)
+  X   k 262       ( 0.0000  0.5000  0.0000) : X₂⁻(1), X₅⁻(2)
+  M   k 263       ( 0.5000  0.5000  0.0000) : M₅⁺(2), M₁⁺(1)
+  T   k 264–302   ( 0.5000  0.5000  0.0125) : T₅(2), T₁(1)
+  R   k 303       ( 0.5000  0.5000  0.5000) : R₄⁻(3)
+  max Hamiltonian covariance residual 3.8e-14 eV
+  compatibility relations: satisfied</code></pre><p>At the maximal kpoints the labels agree with those of the DFT bands on the mesh, and along the lines they obey the compatibility relations, e.g. <span>$\Gamma_5^+ \to \Delta_3 + \Delta_5$</span> and <span>$R_4^- \to \Lambda_1 + \Lambda_3$</span>. The Hamiltonian covariance residual is at rounding level: the SAWF model is closed under the space group.</p><pre><code class="language-julia hljs">multiplet_labels(multiplets) = [irrep_string(m.irreps) for m in multiplets]
+for (klabel, dft_multiplets) in zip(bands.klabels, bands.multiplets)
+    ik = findfirst(==(klabel), kpath_labels.klabels)
+    println(rpad(klabel, 3), multiplet_labels(kpath_labels.multiplets[ik]), &quot;  DFT: &quot;, multiplet_labels(dft_multiplets))
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Γ  [&quot;Γ₅⁺&quot;]  DFT: [&quot;Γ₅⁺&quot;]
+X  [&quot;X₂⁻&quot;, &quot;X₅⁻&quot;]  DFT: [&quot;X₂⁻&quot;, &quot;X₅⁻&quot;]
+R  [&quot;R₄⁻&quot;]  DFT: [&quot;R₄⁻&quot;]
+M  [&quot;M₅⁺&quot;, &quot;M₁⁺&quot;]  DFT: [&quot;M₅⁺&quot;, &quot;M₁⁺&quot;]</code></pre><p>The interpolated bands of the <span>$6^3$</span> mesh reproduce the DFT ones along the path with an RMS deviation of 3.09 meV, 10.91 meV at most:</p><pre><code class="language-julia hljs">E_tb = band_structure(tb, kpath).band_energy
+E_dft = qe.eigenvalues
+residual = band_energy_residual(E_tb, E_dft; bands = 21:23)   # the t2g bands of DFT
+@printf(&quot;RMS %.2f meV, max %.2f meV\n&quot;, 1000 * residual.rms, 1000 * residual.max)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">RMS 3.09 meV, max 10.91 meV</code></pre><p>The figure shows the continuous part of the path, Γ–X–M–Γ–R–X: the DFT bands from the top of the O 2p group to the <span>$e_g$</span> bands, the interpolated <span>$t_{2g}$</span> bands on top, and the irrep labels at the special kpoints.</p><pre><code class="language-julia hljs">using CairoMakie
+
+continuous = 1:262
+kpath_plot = KPath(
+    reciprocal_lattice(real_lattice(sm)), map(Vector{Float64}, qe.kpoints[continuous]),
+    [1, 41, 81, 137, 206, 262], [&quot;Γ&quot;, &quot;X&quot;, &quot;M&quot;, &quot;Γ&quot;, &quot;R&quot;, &quot;X&quot;],
+)
+fig, ax, plt = Wannier.get_bandplot(
+    kpath_plot, E_dft[12:28, continuous], E_tb[:, continuous];
+    kwargs1 = (label = &quot;QE DFT&quot;, linecolor = :grey),
+    kwargs2 = (
+        label = &quot;SAWF t₂g, 6³&quot;, linecolor = :firebrick, linestyle = :dash,
+        irreps = kpath_irreps(tb, setting, kpath_plot),
+    ),
+    fermi_energy = qe.fermi_energy,
+)
+ylims!(ax, 9.5, 16.5)
+fig</code></pre><img src="f9dbf988.png" alt="Example block output" width="600" height="450"/><h2 id="What-to-take-away"><a class="docs-heading-anchor" href="#What-to-take-away">What to take away</a><a id="What-to-take-away-1"></a><a class="docs-heading-anchor-permalink" href="#What-to-take-away" title="Permalink"></a></h2><ul><li>The crystal field of the V site splits the d shell into <span>$E_g + T_{2g}$</span>; the three bands at the Fermi level carry the irreps of <span>$(1b|T_{2g})$</span>, uniquely, and <code>suggest_projections</code> returns the <span>$d_{xz}, d_{yz}, d_{xy}$</span> orbitals on V that the dataset uses.</li><li>Wyckoff letters and irrep labels are defined only together with a setting: with the origin on V the same bands are <span>$(1a|T_{2g})$</span>.</li><li>The candidate orbitals can be tested for feasibility from the <code>.isym</code> alone; the SAWF gauge then gives three equal spreads, centers on V, and a tight-binding model whose bands carry exact irrep labels along any path.</li></ul><hr/><p><em>This page was generated using <a href="https://github.com/fredrikekre/Literate.jl">Literate.jl</a>.</em></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../sawf_si_hse/">« 4.7 Representation noise: Si HSE</a><a class="docs-footer-nextpage" href="../tqc_gaas/">5.2 GaAs versus Si »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 25 December 2026 02:44">Friday 25 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

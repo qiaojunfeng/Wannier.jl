@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>5.6 Constructive test: Kane-Mele · Wannier.jl</title><meta name="title" content="5.6 Constructive test: Kane-Mele · Wannier.jl"/><meta property="og:title" content="5.6 Constructive test: Kane-Mele · Wannier.jl"/><meta property="twitter:title" content="5.6 Constructive test: Kane-Mele · Wannier.jl"/><meta name="description" content="Documentation for Wannier.jl."/><meta property="og:description" content="Documentation for Wannier.jl."/><meta property="twitter:description" content="Documentation for Wannier.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">Wannier.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../start/">Getting Started</a></li><li><span class="tocitem">Examples</span><ul><li><a class="tocitem" href="../../examples_foreword/">Foreword</a></li><li><input class="collapse-toggle" id="menuitem-3-2" type="checkbox"/><label class="tocitem" for="menuitem-3-2"><span class="docs-label">1 Maximally localized WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../maximal_localization/">1.1 Maximal localization</a></li><li><a class="tocitem" href="../disentanglement/">1.2 Disentanglement</a></li><li><a class="tocitem" href="../realspace_wf/">1.3 Real-space WFs</a></li><li><a class="tocitem" href="../center_constraint/">1.4 Constrain WF centers</a></li><li><a class="tocitem" href="../objectives_and_solvers/">1.5 Objectives, layouts &amp; solvers</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-3" type="checkbox"/><label class="tocitem" for="menuitem-3-3"><span class="docs-label">2 Interpolation</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../band_structure/">2.1 Band structure</a></li><li><a class="tocitem" href="../fermi_surface/">2.2 Fermi surface</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-4" type="checkbox"/><label class="tocitem" for="menuitem-3-4"><span class="docs-label">3 Parallel transport</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../parallel_transport/">3.1 Parallel transport: MoS2</a></li><li><a class="tocitem" href="../parallel_transport_bvectors/">3.2 PT with cubic b-vectors</a></li><li><a class="tocitem" href="../manifold_remixing/">3.3 Manifold remixing</a></li><li><a class="tocitem" href="../manifold_remixing_bvectors/">3.4 Remixing with cubic b-vectors</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-5" type="checkbox"/><label class="tocitem" for="menuitem-3-5"><span class="docs-label">4 Symmetry-adapted WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../sawf_graphene/">4.1 Graphene</a></li><li><a class="tocitem" href="../sawf_ge4ru4/">4.2 Ge4Ru4</a></li><li><a class="tocitem" href="../sawf_zrsis/">4.3 ZrSiS with SOC</a></li><li><a class="tocitem" href="../sawf_gaas/">4.4 GaAs: projectability with SOC</a></li><li><a class="tocitem" href="../sawf_fe/">4.5 Fe Berry curvature</a></li><li><a class="tocitem" href="../sawf_transfer/">4.6 Gauge transfer between meshes</a></li><li><a class="tocitem" href="../sawf_si_hse/">4.7 Representation noise: Si HSE</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-6" type="checkbox" checked/><label class="tocitem" for="menuitem-3-6"><span class="docs-label">5 Band representations</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../tqc_srvo3/">5.1 SrVO3 crystal field</a></li><li><a class="tocitem" href="../tqc_gaas/">5.2 GaAs versus Si</a></li><li><a class="tocitem" href="../tqc_ge4ru4_ranking/">5.3 Ranking targets: Ge4Ru4</a></li><li><a class="tocitem" href="../tqc_silicon/">5.4 Constructive test: Si</a></li><li><a class="tocitem" href="../tqc_bi2se3/">5.5 Constructive test: Bi2Se3</a></li><li class="is-active"><a class="tocitem" href>5.6 Constructive test: Kane-Mele</a><ul class="internal"><li><a class="tocitem" href="#Preparation"><span>Preparation</span></a></li><li><a class="tocitem" href="#An-in-memory-symmetric-dataset"><span>An in-memory symmetric dataset</span></a></li><li><a class="tocitem" href="#The-table"><span>The table</span></a></li><li><a class="tocitem" href="#The-false-pass-on-K-free-meshes"><span>The false pass on K-free meshes</span></a></li><li><a class="tocitem" href="#Time-reversal-alone:-the-eigenvalue-invisible-obstruction"><span>Time reversal alone: the eigenvalue-invisible obstruction</span></a></li><li><a class="tocitem" href="#Irreps-and-band-representations"><span>Irreps and band representations</span></a></li><li><a class="tocitem" href="#Figure"><span>Figure</span></a></li><li><a class="tocitem" href="#What-to-take-away"><span>What to take away</span></a></li></ul></li><li><a class="tocitem" href="../tqc_quartic/">5.7 Quartic gradient energy: Dirac model</a></li><li><a class="tocitem" href="../tqc_csau3s2/">5.8 Constructive test: CsAu3S2</a></li><li><a class="tocitem" href="../tqc_cssni3/">5.9 Minimal basis of a window: CsSnI3</a></li><li><a class="tocitem" href="../tqc_relativistic/">5.10 Relativistic orbitals</a></li><li><a class="tocitem" href="../select_basis_inp/">5.11 Selecting a basis: InP</a></li></ul></li></ul></li><li><span class="tocitem">Practical Guides</span><ul><li><a class="tocitem" href="../../performance/">Performance</a></li><li><a class="tocitem" href="../../theory/symmetry_noise/">Symmetry noise in the input files</a></li></ul></li><li><span class="tocitem">Theory</span><ul><li><a class="tocitem" href="../../theory/normalization/">Normalization</a></li><li><a class="tocitem" href="../../theory/discretization/"><span>$k$</span>-space Discretization</a></li><li><a class="tocitem" href="../../theory/initial_projection/">Initial projection</a></li><li><a class="tocitem" href="../../theory/algorithm/">Localization</a></li><li><a class="tocitem" href="../../theory/fourier/">Wannier Interpolation</a></li></ul></li><li><span class="tocitem">API</span><ul><li><a class="tocitem" href="../../api/util/">Utility</a></li><li><a class="tocitem" href="../../api/io/">Input/Output</a></li><li><a class="tocitem" href="../../api/model/">Model</a></li><li><a class="tocitem" href="../../api/bvector/"><span>$b$</span>-vector</a></li><li><a class="tocitem" href="../../api/localization/">Localization</a></li><li><a class="tocitem" href="../../api/chord_functionals/">Chord functionals</a></li><li><a class="tocitem" href="../../api/parallel_transport/">Parallel transport</a></li><li><a class="tocitem" href="../../api/symmetry/">Symmetry-adapted localization</a></li><li><a class="tocitem" href="../../api/symmetry_operations/">Symmetry operations</a></li><li><a class="tocitem" href="../../api/band_representations/">Band representations</a></li><li><a class="tocitem" href="../../api/realspace/">Real space</a></li><li><a class="tocitem" href="../../api/interpolation/">Interpolation</a></li><li><a class="tocitem" href="../../api/tools/">Tools</a></li></ul></li><li><span class="tocitem">Development</span><ul><li><a class="tocitem" href="../../architecture/">Architecture</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Examples</a></li><li><a class="is-disabled">5 Band representations</a></li><li class="is-active"><a href>5.6 Constructive test: Kane-Mele</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>5.6 Constructive test: Kane-Mele</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl/blob/main/docs/literate/examples/tqc_kane_mele.jl" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Band-representations:-constructive-test,-the-Kane–Mele-model"><a class="docs-heading-anchor" href="#Band-representations:-constructive-test,-the-Kane–Mele-model">Band representations: constructive test, the Kane–Mele model</a><a id="Band-representations:-constructive-test,-the-Kane–Mele-model-1"></a><a class="docs-heading-anchor-permalink" href="#Band-representations:-constructive-test,-the-Kane–Mele-model" title="Permalink"></a></h1><p><a href="https://mybinder.org/v2/gh/qiaojunfeng/Wannier.jl/gh-pages?filepath=dev/examples/tqc_kane_mele.ipynb"><img src="https://mybinder.org/badge_logo.svg" alt/></a> <a href="https://nbviewer.jupyter.org/github/qiaojunfeng/Wannier.jl/blob/gh-pages/dev/examples/tqc_kane_mele.ipynb"><img src="https://img.shields.io/badge/show-nbviewer-579ACA.svg" alt/></a></p><p>This tutorial reproduces the Kane–Mele rows of the constructive band-representation table of the paper on symmetry-adapted Wannier functions (SAWF) optimized on the irreducible Brillouin zone. Every number printed below is compared with the value shipped in the <code>reference/</code> folder of the dataset. No DFT data is involved: <a href="../../api/model/#Wannier.SymmetricModel-Tuple{Wannier.AnalyticModels.KaneMele, Integer}"><code>SymmetricModel(::KaneMele, ::Integer)</code></a> generates the overlaps, projections and little-group representations analytically from the Bloch coefficients, so this page also serves as a DFT-free regression test of the whole constrained pipeline.</p><p>The Kane–Mele Hamiltonian with a staggered sublattice potential, <span>$H = t\sum_{\langle ij\rangle} c_i^\dagger c_j + i\lambda_{SO}\sum_{\langle\langle ij\rangle\rangle}\nu_{ij} c_i^\dagger s_z c_j + \lambda_v \sum_i \xi_i c_i^\dagger c_i$</span> (<span>$t = 1$</span>, <span>$\lambda_{SO} = 0.06$</span>), is a <span>$\mathbb Z_2$</span> topological insulator for <span>$|\lambda_v| &lt; 3\sqrt3\,\lambda_{SO} \simeq 0.31$</span> and a trivial atomic insulator beyond. Its two occupied bands are Wannierized against a Kramers pair of <span>$p_z$</span> orbitals on sublattice A or B, or at the hexagon center, under a constraint group that can be chosen as any subgroup of <span>$C_{6v} \times \Theta$</span>. The model exposes both failure modes of a constructive test: an eigenvalue-detectable rejection at K, and an eigenvalue-invisible one when only time reversal is imposed. The second shows up only under mesh refinement, as a constrained spread that grows like <span>$\ln N$</span> and a quartic gradient energy whose gap to the unconstrained minimum grows like <span>$N^2$</span>. In three dimensions the spread no longer diverges and the quartic gradient energy takes over; see the <a href="../tqc_quartic/#Quartic-gradient-energy:-lattice-Dirac-model">lattice Dirac model</a>.</p><h2 id="Preparation"><a class="docs-heading-anchor" href="#Preparation">Preparation</a><a id="Preparation-1"></a><a class="docs-heading-anchor-permalink" href="#Preparation" title="Permalink"></a></h2><pre><code class="language-julia hljs">using Wannier
+using Wannier.Datasets
+using Wannier.AnalyticModels
+using LinearAlgebra
+using Printf
+using Random
+using DelimitedFiles
+
+# a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, &#39;,&#39;; header = true)
+    return (; (Symbol(name) =&gt; data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
+reference_dir = joinpath(dataset&quot;KaneMele_model&quot;, &quot;reference&quot;)
+reference = read_table(joinpath(reference_dir, &quot;tqc_table.csv&quot;))
+keys(reference)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(:lambda_v, :target, :group, :time_reversal, :N, :nk_ibz, :n_symops, :feasible, :infeasible_kpoints, :omega_sawf, :omega_sawf_iterations, :omega_sawf_gradient_norm, :covariance_residual, :omega_mlwf, :mlwf_covariance_residual)</code></pre><h2 id="An-in-memory-symmetric-dataset"><a class="docs-heading-anchor" href="#An-in-memory-symmetric-dataset">An in-memory symmetric dataset</a><a id="An-in-memory-symmetric-dataset-1"></a><a class="docs-heading-anchor-permalink" href="#An-in-memory-symmetric-dataset" title="Permalink"></a></h2><p>The <a href="../../api/symmetry/#Wannier.SymmetricModel"><code>SymmetricModel</code></a> of an <span>$N \times N$</span> mesh is built in memory, with the little-group and orbital representations a DFT calculation would write to its <code>.isym</code> file; it carries the <a href="../../api/symmetry/#Wannier.SymmetryConstraint"><code>SymmetryConstraint</code></a>, and <code>Model(sm)</code> reconstructs the full-mesh <a href="../../api/model/#Wannier.Model"><code>Model</code></a>. Spreads are in units of the lattice constant squared.</p><pre><code class="language-julia hljs">kane_mele = KaneMele(; sublattice_potential = 0.5)
+sm = SymmetricModel(kane_mele, 6; target = :B)
+model = Wannier.Model(sm)
+sc = sm.constraint
+(n_kpoints(model), n_kpoints(sm), n_symmetry_operations(sm))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(36, 7, 12)</code></pre><p>The reconstruction identities hold to floating-point precision; see the package tests for the full set. Here, the full-mesh eigenvalues rebuilt from the irreducible ones agree with a direct diagonalization.</p><pre><code class="language-julia hljs">direct = Wannier.Model(TightBindingModel(KaneMele(; sublattice_potential = 0.5)), [6, 6, 1]; bands = 1:2, projections = 3:4)
+eigenvalue_mismatch(model, direct)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">1.7763568394002505e-15</code></pre><h2 id="The-table"><a class="docs-heading-anchor" href="#The-table">The table</a><a id="The-table-1"></a><a class="docs-heading-anchor-permalink" href="#The-table" title="Permalink"></a></h2><p>For every row of the paper&#39;s table: the pointwise feasibility verdict with the offending k-points, the converged SAWF spread where feasible, and the unconstrained MLWF spread started from a parallel-transport gauge (the symmetric projection is a stationary point on the symmetric manifold, so an optimizer started there would never break time reversal).</p><p>The spreads are read from the stored table unless <code>WANNIER_EXAMPLES_RECOMPUTE=1</code> is set, in which case every entry is recomputed (about a minute and a half more).</p><pre><code class="language-julia hljs">function klabel(k)
+    k2 = mod.(k[1:2], 1)
+    near(a, b) = all(isapprox.(a, b; atol = 1.0e-6))
+    near(k2, [0, 0]) &amp;&amp; return &quot;Γ&quot;
+    (near(k2, [1 / 3, 1 / 3]) || near(k2, [2 / 3, 2 / 3])) &amp;&amp; return &quot;K&quot;
+    (near(k2, [0.5, 0]) || near(k2, [0, 0.5]) || near(k2, [0.5, 0.5])) &amp;&amp; return &quot;M&quot;
+    return string(round.(k2; digits = 4))
+end
+
+function mlwf_spread(model)
+    Random.seed!(20260916)
+    U0 = localize(model, ParallelTransport())
+    U = localize(Wannier.Model(model; gauges = U0); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, perturbation = 1.0e-8, seed = 1, show_every = 0)
+    return spread(model, U).Ω
+end
+
+# a long run returns its stored result, unless the environment sets
+# WANNIER_EXAMPLES_RECOMPUTE=1 to rerun it
+stored(compute, result) = get(ENV, &quot;WANNIER_EXAMPLES_RECOMPUTE&quot;, &quot;0&quot;) == &quot;1&quot; ? compute() : result
+function row(λ_v, target, group, N)
+    t = reference
+    i = findfirst(j -&gt; t.lambda_v[j] == λ_v &amp;&amp; t.target[j] == string(target) &amp;&amp; t.group[j] == string(group) &amp;&amp; t.N[j] == N, eachindex(t.N))
+    kane_mele = KaneMele(; sublattice_potential = λ_v)
+    sm = SymmetricModel(kane_mele, N; target, group)
+    model = Wannier.Model(sm)
+    report = wannier_feasibility(sm)
+    bad = join(unique(klabel.(report.kpoints_ibz[infeasible_kpoints(report)])), &quot;,&quot;)
+    Ω_sawf = stored(t.omega_sawf[i]) do
+        isfeasible(report) || return NaN
+        spread(sm, localize(sm; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, perturbation = 1.0e-8, seed = 1, show_every = 0)).Ω
+    end
+    Ω_mlwf = stored(() -&gt; mlwf_spread(model), t.omega_mlwf[i])
+    return (; feasible = isfeasible(report), bad, Ω_sawf, Ω_mlwf, ref_feasible = t.feasible[i], ref_bad = t.infeasible_kpoints[i], ref_sawf = t.omega_sawf[i], ref_mlwf = t.omega_mlwf[i])
+end
+
+@printf(&quot;%-4s %-6s %-5s %3s  %-14s %10s %10s   %s\n&quot;, &quot;λ_v&quot;, &quot;target&quot;, &quot;group&quot;, &quot;N&quot;, &quot;feasible&quot;, &quot;Ω SAWF&quot;, &quot;Ω MLWF&quot;, &quot;reference&quot;)
+for (λ_v, target, group, meshes) in (
+            (0.5, :B, :p3m1, (6, 12, 18, 24, 36)),
+            (0.5, :A, :p3m1, (6, 12)),
+            (0.1, :A, :p3m1, (6, 12)),
+            (0.1, :B, :p3m1, (6, 12)),
+            (0.0, :center, :p6mm, (6, 12)),
+        ), N in meshes
+    r = row(λ_v, target, group, N)
+    @printf(
+        &quot;%-4.1f %-6s %-5s %3d  %-14s %10.4f %10.4f   %s %s / %.4f\n&quot;, λ_v, target, group, N,
+        r.feasible ? &quot;yes&quot; : &quot;no @ &quot; * r.bad, r.Ω_sawf, r.Ω_mlwf, r.ref_feasible, r.ref_bad, r.ref_sawf
+    )
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">λ_v  target group   N  feasible           Ω SAWF     Ω MLWF   reference
+0.5  B      p3m1    6  yes                0.2816     0.2816   true  / 0.2816
+0.5  B      p3m1   12  yes                0.3447     0.3447   true  / 0.3447
+0.5  B      p3m1   18  yes                0.3660     0.3660   true  / 0.3660
+0.5  B      p3m1   24  yes                0.3752     0.3752   true  / 0.3752
+0.5  B      p3m1   36  yes                0.3824     0.3824   true  / 0.3824
+0.5  A      p3m1    6  no @ K                NaN     0.2816   false K / NaN
+0.5  A      p3m1   12  no @ K                NaN     0.3447   false K / NaN
+0.1  A      p3m1    6  no @ K                NaN     0.7858   false K / NaN
+0.1  A      p3m1   12  no @ K                NaN     0.6259   false K / NaN
+0.1  B      p3m1    6  no @ K                NaN     0.7858   false K / NaN
+0.1  B      p3m1   12  no @ K                NaN     0.6259   false K / NaN
+0.0  center p6mm    6  no @ Γ                NaN     0.5148   false Γ / NaN
+0.0  center p6mm   12  no @ Γ                NaN     0.6210   false Γ / NaN</code></pre><p>Read the rows:</p><ul><li><span>$\lambda_v = 0.5$</span> (trivial), target on B: feasible everywhere, the SAWF spread converges to the MLWF value (0.2816, 0.3447, 0.3660, 0.3752, 0.3824 for N = 6 to 36). Target on A: rejected exactly at K, where the one-dimensional <span>$C_3$</span> irreps of the occupied pair belong to B.</li><li><span>$\lambda_v = 0.1$</span> (<span>$\mathbb Z_2$</span>): both sublattice targets are rejected at K, because the transition exchanged the double-group irreps of the occupied pair. Eigenvalue-detectable.</li><li><span>$\lambda_v = 0$</span> with the full <span>$C_{6v} \times \Theta$</span>: the hexagon-center pair is rejected at Γ by the parity count and accepted at M.</li></ul><h2 id="The-false-pass-on-K-free-meshes"><a class="docs-heading-anchor" href="#The-false-pass-on-K-free-meshes">The false pass on K-free meshes</a><a id="The-false-pass-on-K-free-meshes-1"></a><a class="docs-heading-anchor-permalink" href="#The-false-pass-on-K-free-meshes" title="Permalink"></a></h2><p>Meshes with <span>$3 \nmid N$</span> do not sample K. The A target at <span>$\lambda_v = 0.1$</span> then passes the pointwise test everywhere, and only the growth of the constrained spread with N reveals the obstruction, the analogue of the odd-mesh silicon test.</p><pre><code class="language-julia hljs">for N in (4, 8, 16)
+    r = row(0.1, :A, :p3m1, N)
+    @printf(&quot;N = %2d: feasible = %-5s  Ω SAWF = %.4f  (reference %.4f)\n&quot;, N, r.feasible, r.Ω_sawf, r.ref_sawf)
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">N =  4: feasible = true   Ω SAWF = 0.6032  (reference 0.6032)
+N =  8: feasible = true   Ω SAWF = 0.8886  (reference 0.8886)
+N = 16: feasible = true   Ω SAWF = 1.1207  (reference 1.1207)</code></pre><h2 id="Time-reversal-alone:-the-eigenvalue-invisible-obstruction"><a class="docs-heading-anchor" href="#Time-reversal-alone:-the-eigenvalue-invisible-obstruction">Time reversal alone: the eigenvalue-invisible obstruction</a><a id="Time-reversal-alone:-the-eigenvalue-invisible-obstruction-1"></a><a class="docs-heading-anchor-permalink" href="#Time-reversal-alone:-the-eigenvalue-invisible-obstruction" title="Permalink"></a></h2><p>With only <span>$\Theta$</span> imposed (<code>group = :p1</code>), the only little-group structure is Kramers degeneracy, and every target passes the pointwise test at every k-point. The constrained spread nevertheless grows with the mesh in the <span>$\mathbb Z_2$</span> phase, for the pair on A or on B, under <span>$\Theta$</span> alone or with a mirror, while the time-reversal-breaking MLWF started from a parallel-transport gauge converges to about 0.68. This is the obstruction of Soluyanov and Vanderbilt: invisible to the eigenvalues, exposed only by mesh refinement. The same target in the trivial phase converges to the MLWF value with <span>$\Theta$</span> alone, so the growth is attributable to time reversal.</p><p>The MLWF column is converged from <span>$12 \times 12$</span> on, and reached reliably from the transport gauge. Its <span>$6 \times 6$</span> entries are not minima: the minimization from the transport gauge stops there on a vanishing diagonal overlap (see <a href="../../api/localization/#Wannier.OptimLBFGS"><code>OptimLBFGS</code></a>), and the coarse mesh has several time-reversal-breaking minima; see the notes on the spread landscape in <a href="../../api/model/#Wannier.SymmetricModel-Tuple{Wannier.AnalyticModels.KaneMele, Integer}"><code>SymmetricModel(::KaneMele, ::Integer)</code></a>. Started instead from the converged <span>$12 \times 12$</span> MLWF carried to the coarse mesh with <a href="../../api/symmetry/#Wannier.transfer_gauges-Tuple{AbstractArray{&lt;:Complex, 3}, AbstractArray{&lt;:Complex, 3}, AbstractVector, AbstractArray{&lt;:Complex, 3}, AbstractVector}"><code>transfer_gauges</code></a> (the <a href="../sawf_transfer/#Symmetry-adapted-Wannier-functions:-transferring-a-gauge-between-meshes">gauge-transfer tutorial</a> shows how), it converges, to the value in <code>mlwf_transfer.csv</code>:</p><pre><code class="language-julia hljs">@printf(&quot;%-4s %-6s %-5s %3s %10s %10s   %s\n&quot;, &quot;λ_v&quot;, &quot;target&quot;, &quot;group&quot;, &quot;N&quot;, &quot;Ω SAWF&quot;, &quot;Ω MLWF&quot;, &quot;reference SAWF / MLWF&quot;)
+for (λ_v, target, group, meshes) in (
+            (0.1, :A, :p1, (6, 12, 18, 24, 36)),
+            (0.1, :B, :p1, (6, 12, 18, 24, 36)),
+            (0.1, :A, :pm, (6, 12, 18, 24, 36)),
+            (0.5, :B, :p1, (6, 12, 18, 24, 36)),
+        ), N in meshes
+    r = row(λ_v, target, group, N)
+    @printf(&quot;%-4.1f %-6s %-5s %3d %10.4f %10.4f   %.4f / %.4f\n&quot;, λ_v, target, group, N, r.Ω_sawf, r.Ω_mlwf, r.ref_sawf, r.ref_mlwf)
+end
+transfer = read_table(joinpath(reference_dir, &quot;mlwf_transfer.csv&quot;))
+@printf(&quot;6×6 MLWF from the transferred 12×12 MLWF: Ω = %.4f (%s)\n&quot;, only(transfer.omega_mlwf), only(transfer.termination))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">λ_v  target group   N     Ω SAWF     Ω MLWF   reference SAWF / MLWF
+0.1  A      p1      6     0.8301     0.7563   0.8301 / 0.7563
+0.1  A      p1     12     1.0495     0.6259   1.0495 / 0.6259
+0.1  A      p1     18     1.1710     0.6579   1.1710 / 0.6579
+0.1  A      p1     24     1.2546     0.6708   1.2546 / 0.6708
+0.1  A      p1     36     1.3696     0.6807   1.3696 / 0.6807
+0.1  B      p1      6     0.7664     0.7563   0.7664 / 0.7563
+0.1  B      p1     12     0.9347     0.6259   0.9347 / 0.6259
+0.1  B      p1     18     1.0310     0.6579   1.0310 / 0.6579
+0.1  B      p1     24     1.1020     0.6708   1.1020 / 0.6708
+0.1  B      p1     36     1.2064     0.6807   1.2064 / 0.6807
+0.1  A      pm      6     0.8512     0.7797   0.8512 / 0.7797
+0.1  A      pm     12     1.0547     0.6259   1.0547 / 0.6259
+0.1  A      pm     18     1.1730     0.6579   1.1730 / 0.6579
+0.1  A      pm     24     1.2555     0.6708   1.2555 / 0.6708
+0.1  A      pm     36     1.3699     0.6807   1.3699 / 0.6807
+0.5  B      p1      6     0.2816     0.2816   0.2816 / 0.2816
+0.5  B      p1     12     0.3447     0.3447   0.3447 / 0.3447
+0.5  B      p1     18     0.3660     0.3660   0.3660 / 0.3660
+0.5  B      p1     24     0.3752     0.3752   0.3752 / 0.3752
+0.5  B      p1     36     0.3824     0.3824   0.3824 / 0.3824
+6×6 MLWF from the transferred 12×12 MLWF: Ω = 0.5158 (spread_tolerance)</code></pre><h3 id="Logarithmic-growth"><a class="docs-heading-anchor" href="#Logarithmic-growth">Logarithmic growth</a><a id="Logarithmic-growth-1"></a><a class="docs-heading-anchor-permalink" href="#Logarithmic-growth" title="Permalink"></a></h3><p>The increment of the constrained spread per doubling of the mesh stays nearly constant in the <span>$\mathbb Z_2$</span> phase and shrinks toward zero in the trivial one. A least-squares fit <span>$\Omega \simeq c_1 \ln N + c_0$</span> over <span>$N = 6$</span> to <span>$36$</span> therefore describes the <span>$\mathbb Z_2$</span> series well, with <span>$c_1 = 0.30$</span> for the pair on A under <span>$\Theta$</span> alone and residuals below 0.01. A fit over a finite range of meshes is consistent with divergence; it does not prove it.</p><pre><code class="language-julia hljs">function sawf_series(λ_v, target, group)
+    t = reference
+    rows = sort([i for i in eachindex(t.N) if t.lambda_v[i] == λ_v &amp;&amp; t.target[i] == target &amp;&amp; t.group[i] == group &amp;&amp; t.feasible[i] == true]; by = i -&gt; t.N[i])
+    return Float64.(t.N[rows]), Float64.(t.omega_sawf[rows])
+end
+# Ω ≃ c₁ ln N + c₀ by least squares, with its largest residual
+function log_fit(n, Ω)
+    c₁, c₀ = [log.(n) ones(length(n))] \ Ω
+    return (; c₁, c₀, max_residual = maximum(abs.(Ω .- (c₁ .* log.(n) .+ c₀))))
+end
+doubling(n, Ω, lo, hi) = Ω[findfirst(==(hi), n)] - Ω[findfirst(==(lo), n)]
+
+log_fits = read_table(joinpath(reference_dir, &quot;log_fit.csv&quot;))
+series = (
+    (name = &quot;theta_A&quot;, λ_v = 0.1, target = &quot;A&quot;, group = &quot;p1&quot;),
+    (name = &quot;theta_B&quot;, λ_v = 0.1, target = &quot;B&quot;, group = &quot;p1&quot;),
+    (name = &quot;mirror_A&quot;, λ_v = 0.1, target = &quot;A&quot;, group = &quot;pm&quot;),
+    (name = &quot;trivial_B&quot;, λ_v = 0.5, target = &quot;B&quot;, group = &quot;p1&quot;),
+)
+@printf(&quot;%-10s %7s %7s %9s   %-23s   %s\n&quot;, &quot;series&quot;, &quot;c₁&quot;, &quot;c₀&quot;, &quot;max res.&quot;, &quot;doubling 6→12, 12→24, 18→36&quot;, &quot;reference c₁&quot;)
+for s in series
+    n, Ω = sawf_series(s.λ_v, s.target, s.group)
+    fit = log_fit(n, Ω)
+    i = findfirst(==(s.name), log_fits.series)
+    @printf(
+        &quot;%-10s %7.4f %7.4f %9.4f   %.3f, %.3f, %.3f             %.4f\n&quot;, s.name, fit.c₁, fit.c₀, fit.max_residual,
+        doubling(n, Ω, 6, 12), doubling(n, Ω, 12, 24), doubling(n, Ω, 18, 36), log_fits.slope[i]
+    )
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">series          c₁      c₀  max res.   doubling 6→12, 12→24, 18→36   reference c₁
+theta_A     0.3014  0.2952    0.0058   0.219, 0.205, 0.199             0.3014
+theta_B     0.2446  0.3268    0.0031   0.168, 0.167, 0.175             0.2446
+mirror_A    0.2898  0.3334    0.0022   0.203, 0.201, 0.197             0.2898
+trivial_B   0.0569  0.1915    0.0130   0.063, 0.030, 0.016             0.0569</code></pre><p>The pair on B lies 8–12 % below the pair on A at every mesh, with the same logarithmic law and a smaller prefactor. Under <span>$\Theta$</span> alone the two targets prescribe the same local Kramers matrix and <span>$\Theta$</span> carries no cell shift, so the two series are not two symmetry manifolds but two starts on one constrained landscape, which has several nearby local minima: both are converged stationary points, and their values depend on the start at the ten-percent level. Their growth with <span>$N$</span> does not, so the fitted slope is a property of the basin, and not shown to be that of the global constrained minimum.</p><h3 id="Kramers-partners"><a class="docs-heading-anchor" href="#Kramers-partners">Kramers partners</a><a id="Kramers-partners-1"></a><a class="docs-heading-anchor-permalink" href="#Kramers-partners" title="Permalink"></a></h3><p>The MLWF stays bounded because it breaks time reversal. The convention-free measure of that is the Kramers overlap <span>$|\langle w_1|\Theta\, w_2\rangle|$</span> of the two Wannier functions the target pairs (<a href="../../api/symmetry/#Wannier.kramers_overlap-Tuple{AbstractArray{&lt;:Complex, 3}, SymmetryConstraint}"><code>kramers_overlap</code></a>): it is 1 exactly when <span>$\Theta w_2$</span> is <span>$w_1$</span> up to a phase. The covariance residual of the MLWF, the <code>mlwf_covariance_residual</code> column of the table, is close to its maximum <span>$\sqrt2$</span> in both phases and says nothing here: it is measured against the fixed phase convention of the target, and a common phase <span>$i$</span> on a covariant Kramers pair already gives <span>$\sqrt2$</span>.</p><h3 id="The-quartic-gradient-energy"><a class="docs-heading-anchor" href="#The-quartic-gradient-energy">The quartic gradient energy</a><a id="The-quartic-gradient-energy-1"></a><a class="docs-heading-anchor-permalink" href="#The-quartic-gradient-energy" title="Permalink"></a></h3><p>The quartic gradient energy (<a href="../../api/localization/#Wannier.Quartic"><code>Quartic</code></a>, <a href="../../api/localization/#Wannier.quartic_energy-Union{Tuple{T}, Tuple{KpointNeighbors{T}, AbstractArray{&lt;:Complex, 4}, AbstractArray{&lt;:Complex, 3}}} where T"><code>quartic_energy</code></a>), <span>$Q_4 = \langle \rho_{\mathbf k}^2 \rangle = \Omega^2 + \mathrm{Var}(\rho)$</span> with <span>$\rho_{\mathbf k}$</span> the spread density whose mesh average is <span>$\Omega$</span>, weights a singular frame much more strongly than the spread. For each mesh we minimize it twice from the spread minimizers, as the warm-start tip of <a href="../../api/localization/#Wannier.Quartic"><code>Quartic</code></a> recommends: under <span>$\Theta$</span> alone from the constrained spread minimizer, and without constraint from the MLWF. Their difference <span>$\Delta Q_4$</span> is the cost of the constraint. On the <span>$6 \times 6$</span> mesh the unconstrained run starts from the shipped MLWF of the transferred start (<code>gauges/km_z2_theta_mlwf_N6_u.mat</code>), since the transport start stops there. Each mesh takes a few seconds; the <span>$36 \times 36$</span> row is quoted from the reference.</p><pre><code class="language-julia hljs">kramers_reference = read_table(joinpath(reference_dir, &quot;kramers_overlap.csv&quot;))
+quartic_reference = read_table(joinpath(reference_dir, &quot;quartic.csv&quot;))
+lbfgs(max_iter) = OptimLBFGS(; max_iter, g_tol = 1.0e-8, f_tol = 0.0, perturbation = 1.0e-8, seed = 1)
+function theta_only(λ_v, target, N)
+    sm = SymmetricModel(KaneMele(; sublattice_potential = λ_v), N; target, group = :p1)
+    model = Wannier.Model(sm)
+    # the Kramers-paired spread minimum, and the constrained Q4 minimum from it
+    r_sawf = solve(Problem(sm, MarzariVanderbilt()), lbfgs(3000))
+    r_Q4 = solve(Problem(SymmetricModel(sm; gauges = r_sawf.solution), Quartic()), lbfgs(10000))
+    # the unconstrained MLWF from parallel transport, and the free Q4 minimum from it
+    Random.seed!(20260916)
+    U0 = localize(model, ParallelTransport())
+    r_mlwf = solve(Problem(Wannier.Model(model; gauges = U0), MarzariVanderbilt()), lbfgs(3000))
+    U_start = r_mlwf.solution
+    transferred = joinpath(dataset&quot;KaneMele_model&quot;, &quot;gauges&quot;, &quot;km_z2_theta_mlwf_N6_u.mat&quot;)
+    λ_v == 0.1 &amp;&amp; N == 6 &amp;&amp; (U_start = read_u_mat(transferred).U)
+    r_free = solve(Problem(Wannier.Model(model; gauges = U_start), Quartic()), lbfgs(10000))
+    Q4_theta, Q4_free = quartic_energy(sm, r_Q4.solution).Q4, quartic_energy(model, r_free.solution).Q4
+    return (;
+        Ω_sawf = spread(sm, r_sawf.solution).Ω, Ω_mlwf = spread(model, r_mlwf.solution).Ω, mlwf_stop = r_mlwf.termination_reason,
+        κ_sawf = first(kramers_overlap(reconstruct_gauges(r_sawf.solution, sm.constraint), sm)),
+        κ_mlwf = first(kramers_overlap(r_mlwf.solution, sm)), Q4_theta, Q4_free, ΔQ4 = Q4_theta - Q4_free,
+    )
+end
+function reference_row(t, λ_v, target, N; method = nothing)
+    return findfirst(eachindex(t.N)) do i
+        t.lambda_v[i] == λ_v &amp;&amp; t.target[i] == target &amp;&amp; t.group[i] == &quot;p1&quot; &amp;&amp; t.N[i] == N &amp;&amp; (isnothing(method) || t.method[i] == method)
+    end
+end
+
+@printf(
+    &quot;%-4s %-6s %3s %8s %8s %-18s %7s %7s %8s %8s %8s   %s\n&quot;, &quot;λ_v&quot;, &quot;target&quot;, &quot;N&quot;, &quot;Ω SAWF&quot;, &quot;Ω MLWF&quot;, &quot;MLWF stop&quot;,
+    &quot;κ SAWF&quot;, &quot;κ MLWF&quot;, &quot;Q4 Θ&quot;, &quot;Q4 free&quot;, &quot;ΔQ4&quot;, &quot;reference κ MLWF / ΔQ4&quot;
+)
+for (λ_v, target) in ((0.1, :A), (0.5, :B)), N in (6, 12, 18, 24)
+    r = theta_only(λ_v, target, N)
+    κ_ref = kramers_reference.kramers_overlap[reference_row(kramers_reference, λ_v, string(target), N; method = &quot;mlwf&quot;)]
+    ΔQ4_ref = quartic_reference.delta_quartic[reference_row(quartic_reference, λ_v, string(target), N)]
+    @printf(
+        &quot;%-4.1f %-6s %3d %8.4f %8.4f %-18s %7.4f %7.4f %8.4f %8.4f %8.4f   %.4f / %.4f\n&quot;, λ_v, target, N, r.Ω_sawf, r.Ω_mlwf,
+        r.mlwf_stop, r.κ_sawf, r.κ_mlwf, r.Q4_theta, r.Q4_free, r.ΔQ4, κ_ref, ΔQ4_ref
+    )
+end
+let i = reference_row(quartic_reference, 0.1, &quot;A&quot;, 36), j = reference_row(kramers_reference, 0.1, &quot;A&quot;, 36; method = &quot;mlwf&quot;)
+    @printf(&quot;reference N = 36, λ_v = 0.1, A: κ MLWF = %.4f, ΔQ4 = %.4f\n&quot;, kramers_reference.kramers_overlap[j], quartic_reference.delta_quartic[i])
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">λ_v  target   N   Ω SAWF   Ω MLWF MLWF stop           κ SAWF  κ MLWF     Q4 Θ  Q4 free      ΔQ4   reference κ MLWF / ΔQ4
+<span class="sgr33"><span class="sgr1">┌ Warning: </span></span>localization stopped at iteration 20: the smallest diagonal overlap ⟨u_n(k)|u_n(k+b)⟩ fell to 0.00065, below 0.001. The discretized spread is discontinuous where an overlap vanishes, so this is not a converged minimum: the k-mesh is too coarse for these Wannier functions, or the (constrained) target cannot be realized by a smooth gauge. Refine the mesh or change the target; `subspace_angles` tells whether the mesh resolves the subspaces.
+<span class="sgr33"><span class="sgr1">└ </span></span><span class="sgr90">@ Wannier ~/work/Wannier.jl/Wannier.jl/src/localization/solver.jl:882</span>
+0.1  A        6   0.8301   0.7563 vanishing_overlap   1.0000  0.7539   1.0526   0.5255   0.5271   0.7539 / 0.5271
+0.1  A       12   1.0495   0.6259 spread_tolerance    1.0000  0.5073   3.9282   0.9334   2.9948   0.5073 / 2.9948
+0.1  A       18   1.1710   0.6579 spread_tolerance    1.0000  0.5049   8.4584   1.1385   7.3199   0.5049 / 7.3199
+0.1  A       24   1.2546   0.6708 spread_tolerance    1.0000  0.5055  14.4834   1.2482  13.2351   0.5055 / 13.2352
+0.5  B        6   0.2816   0.2816 spread_tolerance    1.0000  1.0000   0.1468   0.1468  -0.0000   1.0000 / -0.0000
+0.5  B       12   0.3447   0.3447 spread_tolerance    1.0000  1.0000   0.3267   0.3267  -0.0000   1.0000 / -0.0000
+0.5  B       18   0.3660   0.3660 spread_tolerance    1.0000  1.0000   0.4543   0.4543  -0.0000   1.0000 / -0.0000
+0.5  B       24   0.3752   0.3752 spread_tolerance    1.0000  1.0000   0.5375   0.5375  -0.0000   1.0000 / -0.0000
+reference N = 36, λ_v = 0.1, A: κ MLWF = 0.5049, ΔQ4 = 29.4051</code></pre><p>Read the columns:</p><ul><li>The Kramers overlap is 1 for every SAWF and for the trivial-phase MLWF, but about 0.505 for the <span>$\mathbb Z_2$</span> MLWF from <span>$N = 12$</span> on: the unconstrained Wannier functions are not time-reversal images of each other, and the breaking does not decrease under mesh refinement, as a gauge of bounded spread requires. On the <span>$6 \times 6$</span> mesh the transport-started MLWF is the stalled gauge, not a minimum.</li><li><span>$\Delta Q_4$</span> grows about fourfold with each doubling of <span>$N$</span>, from 0.53 at <span>$N = 6$</span> to 29.41 at <span>$N = 36$</span>: <span>$\Delta Q_4 \propto N^2$</span>, the rate <span>$h^{d-p}$</span> of a point defect for <span>$p = 4$</span> in <span>$d = 2$</span>, against the logarithm <span>$h^0$</span> of the spread. In the trivial phase the constrained minimizer is the free one and the gap vanishes. In three dimensions the spread of a point defect converges and only the quartic gradient energy still diverges, linearly in <span>$N$</span>: see the <a href="../tqc_quartic/#Quartic-gradient-energy:-lattice-Dirac-model">lattice Dirac model</a>.</li><li>The free minimization at <span>$N = 6$</span> is started from the transferred MLWF, as in the reference. The coarse-mesh landscape has several minima, so a start from the stalled transport gauge reaches a slightly different one.</li></ul><h2 id="Irreps-and-band-representations"><a class="docs-heading-anchor" href="#Irreps-and-band-representations">Irreps and band representations</a><a id="Irreps-and-band-representations-1"></a><a class="docs-heading-anchor-permalink" href="#Irreps-and-band-representations" title="Permalink"></a></h2><p>Loading <code>Crystalline</code> and <code>Spglib</code> activates the band-representation extension. The standard setting is that of the constraint group (<code>symops</code>), which can be smaller than the crystal&#39;s; the two sublattices are equivalent only without the staggered potential. Spinful irreps are identified numerically, with provisional labels (Crystalline has no double-group tables), and this 2D model has no kz = π kpoints on its N × N × 1 mesh, so the decomposition is asked for with <code>allow_missing_kpoints = true</code>. Each such call warns that the maximal kpoints off the plane (H, A and L, or Z, U, R and T for <code>p1</code>) are missing; the warning is expected here and silenced.</p><p>The rejections of the table are reproduced: in the <span>$\mathbb Z_2$</span> phase no sublattice pair induces the band irreps. But in both <span>$\mathbb Z_2$</span> rows the irreps at the maximal kpoints are those of an elementary band representation at the empty hexagon center, an s-like Kramers pair for <span>$C_{3v} \times \Theta$</span> and a d-like one (the <span>$j = 5/2$</span>-type corep) for <span>$C_{6v} \times \Theta$</span>. <a href="../../api/band_representations/#Wannier.classify_band_topology"><code>classify_band_topology</code></a> says why: its indicator group, the invariant factors of the Smith normal form of the band-representation matrix (Po, Vishwanath, Watanabe 2017), is trivial for these groups, since without inversion every set of irreps that satisfies the compatibility relations is an integer combination of elementary band representations. The <span>$\mathbb Z_2$</span> phase itself is therefore eigenvalue-invisible, and only particular targets are eigenvalue-detectable.</p><pre><code class="language-julia hljs">import Crystalline, Spglib
+import Logging
+# run f with warnings off: the missing kz = π kpoints are expected for this layer
+without_warnings(f) = Logging.with_logger(f, Logging.ConsoleLogger(stderr, Logging.Error))
+function constraint_setting(λ_v, target, group)
+    sm = SymmetricModel(KaneMele(; sublattice_potential = λ_v), 6; target, group)
+    return sm, standard_setting(sm.crystal; symops = symmetry_operations(sm))
+end
+function band_representations(λ_v, target, group)
+    sm, setting = constraint_setting(λ_v, target, group)
+    irreps = bloch_irreps(sm, setting)
+    combinations = without_warnings(() -&gt; decompose_band_representation(irreps; allow_missing_kpoints = true))
+    topology = without_warnings(() -&gt; classify_band_topology(irreps; allow_missing_kpoints = true))
+    return setting, irreps, combinations, topology
+end
+for (λ_v, target, group) in ((0.5, :B, :p3m1), (0.1, :B, :p3m1), (0.0, :center, :p6mm), (0.1, :A, :p1))
+    setting, irreps, combinations, topology = band_representations(λ_v, target, group)
+    @printf(
+        &quot;λ_v = %.1f  %-5s (sg %3d, atoms on %s): %s\n      decompositions: %s\n      %s\n&quot;, λ_v, group,
+        setting.spacegroup_number, join(setting.atom_wyckoff, &quot;,&quot;), irreps, join(string.(combinations), &quot; | &quot;), topology
+    )
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">λ_v = 0.5  p3m1  (sg 156, atoms on 1a,1b): MaximalKpointIrreps(2 bands: Γ: Γ[2a], K: K[1a] + K[1c], M: M[1a]M[1b])
+      decompositions: (1b|2a(s½)) [2 bands]
+      BandTopology(band_representation, trivial indicator group, without H, A, L)
+λ_v = 0.1  p3m1  (sg 156, atoms on 1a,1b): MaximalKpointIrreps(2 bands: Γ: Γ[2a], K: K[1a] + K[1b], M: M[1a]M[1b])
+      decompositions: (1c|2a(s½)) [2 bands]
+      BandTopology(band_representation, trivial indicator group, without H, A, L)
+λ_v = 0.0  p6mm  (sg 183, atoms on 2b,2b): MaximalKpointIrreps(2 bands: Γ: Γ[2a], K: K[2a], M: M[2a])
+      decompositions: (1a|2c(d½)) [2 bands]
+      BandTopology(band_representation, trivial indicator group, without H, A, L)
+λ_v = 0.1  p1    (sg   1, atoms on 1a,1a): MaximalKpointIrreps(2 bands: Y: Y[1a]Y[1a], Γ: Γ[1a]Γ[1a], X: X[1a]X[1a], V: V[1a]V[1a])
+      decompositions: (1a|2a(s½)) [2 bands]
+      BandTopology(band_representation, trivial indicator group, without Z, U, R, T)</code></pre><p>The <code>p6mm</code> decomposition names its band representation <code>(1a|2c(d½))</code>, the third Kramers pair at the hexagon center. Crystalline tabulates no double-valued site irreps, so <a href="../../api/band_representations/#Wannier.site_irreps"><code>site_irreps</code></a> with <code>spinful = true</code> finds them numerically, labelled by dimension, a letter in order of first appearance and the spinor shell they first appear in. The bands carry the pair that first appears in <span>$d \otimes \tfrac12$</span>, the <span>$m_j = \pm 5/2$</span> pair of the sixfold axis, not the s-like <code>2a(s½)</code> the target induces: the rejection at Γ excludes the chosen target, not every atomic limit.</p><pre><code class="language-julia hljs">site_irreps(constraint_setting(0.0, :center, :p6mm)[2], &quot;1a&quot;; spinful = true)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">SiteIrreps: 1a (6mm), double-valued, space group 183, center (0.00000 0.00000 0.34560)
+  2a(s½)  dimension 2, lowest l = 0 (s ⊗ ½)
+  2b(p½)  dimension 2, lowest l = 1 (p ⊗ ½)
+  2c(d½)  dimension 2, lowest l = 2 (d ⊗ ½)</code></pre><p>The mesh sees only the kz = 0 kpoints Γ, K and M, so the indicator group above is that of the rows present. The irreps a target induces need no mesh and carry every maximal kpoint of the 3D space groups P3m1 (156) and P6mm (183), whose indicator groups are trivial too, as tabulated by Po et al.:</p><pre><code class="language-julia hljs">for (λ_v, target, group) in ((0.1, :B, :p3m1), (0.0, :center, :p6mm))
+    sm_target, setting = constraint_setting(λ_v, target, group)
+    topology = classify_band_topology(induced_irreps(sm_target, setting))
+    println(group, &quot; (sg &quot;, setting.spacegroup_number, &quot;): &quot;, topology)
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">p3m1 (sg 156): BandTopology(band_representation, trivial indicator group)
+p6mm (sg 183): BandTopology(band_representation, trivial indicator group)</code></pre><h3 id="Wyckoff-positions-of-the-targets"><a class="docs-heading-anchor" href="#Wyckoff-positions-of-the-targets">Wyckoff positions of the targets</a><a id="Wyckoff-positions-of-the-targets-1"></a><a class="docs-heading-anchor-permalink" href="#Wyckoff-positions-of-the-targets" title="Permalink"></a></h3><p>The constraint groups are plane groups: no operation of <code>p3m1</code> or <code>p6mm</code> moves z. Embedded in 3D with a free z they are the space groups P3m1 (No. 156) and P6mm (No. 183), whose Wyckoff positions are those of the plane groups with z appended, letters included; this is the group that <code>standard_setting</code> finds from <code>symops</code>. <a href="../../api/band_representations/#Wannier.wyckoff_position"><code>wyckoff_position</code></a> then labels any point given in the model&#39;s fractional coordinates.</p><p>The letters depend on the origin. The model&#39;s cell has it at the hexagon center, as the ITA setting of <code>p6mm</code> does, so <code>p6mm</code> needs no shift. In <code>p3m1</code> the three 3-fold axes, through the center, A and B, are equivalent under the Euclidean normalizer, and <code>standard_setting</code> picks the one that puts the atoms on the lowest letters: it shifts the origin to A, where A, B and the center are <code>1a</code>, <code>1b</code> and <code>1c</code>, against <code>1b</code>, <code>1c</code> and <code>1a</code> in the model&#39;s cell.</p><p>Without <code>symops</code>, Spglib also finds the mirror z → −z of the planar honeycomb and returns P-6m2 (No. 187) or P6/mmm (No. 191). Their letters are not those of the layer: the translation along the vacuum axis makes the plane z = ½ a second mirror plane, whose special positions take letters in between those at z = 0 (A on <code>1c</code> and B on <code>1e</code> of No. 187, say). A constraint group with that mirror would need the tables of the layer groups.</p><pre><code class="language-julia hljs">sites = (&quot;A&quot; =&gt; [1 / 3, 2 / 3, 0], &quot;B&quot; =&gt; [2 / 3, 1 / 3, 0], &quot;hexagon center&quot; =&gt; [0, 0, 0], &quot;bond center&quot; =&gt; [1 / 2, 0, 0])
+for (λ_v, target, group) in ((0.5, :B, :p3m1), (0.0, :center, :p6mm))
+    _, setting = constraint_setting(λ_v, target, group)
+    @printf(
+        &quot;%-5s → sg %d (%s), origin shift p = %s\n&quot;, group, setting.spacegroup_number,
+        setting.international_symbol, round.(setting.origin_shift; digits = 4)
+    )
+    for (name, x) in sites
+        @printf(&quot;    %-15s %s\n&quot;, name, wyckoff_position(setting, x))
+    end
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">p3m1  → sg 156 (P3m1), origin shift p = [0.6667, 0.3333, 0.0]
+    A               1a
+    B               1b
+    hexagon center  1c
+    bond center     3d
+p6mm  → sg 183 (P6mm), origin shift p = [0.0, 0.0, 0.0]
+    A               2b
+    B               2b
+    hexagon center  1a
+    bond center     3c</code></pre><h2 id="Figure"><a class="docs-heading-anchor" href="#Figure">Figure</a><a id="Figure-1"></a><a class="docs-heading-anchor-permalink" href="#Figure" title="Permalink"></a></h2><p>Against the mesh size <span>$N$</span> on a logarithmic axis: (a) the constrained spread of the three <span>$\mathbb Z_2$</span> series with their fits <span>$\Omega = c_1\ln N + c_0$</span> (dashed), the trivial <span>$\Theta$</span>-only series and the unconstrained <span>$\mathbb Z_2$</span> MLWF (crosses, the <span>$N = 6$</span> point from the transferred start; dotted guides), and (b) the gap <span>$\Delta Q_4$</span> between the constrained and the free quartic minimum for the same four series, from the shipped <code>quartic.csv</code>.</p><pre><code class="language-julia hljs">using CairoMakie
+
+styles = (
+    theta_A = (label = &quot;ℤ₂, Θ, pair on A&quot;, color = :firebrick, marker = :circle),
+    theta_B = (label = &quot;ℤ₂, Θ, pair on B&quot;, color = :mediumvioletred, marker = :rect),
+    mirror_A = (label = &quot;ℤ₂, mirror × Θ, pair on A&quot;, color = :darkorange, marker = :utriangle),
+    trivial_B = (label = &quot;trivial, Θ, pair on B&quot;, color = :steelblue, marker = :diamond),
+)
+ticks = ([6, 12, 18, 24, 36], [&quot;6&quot;, &quot;12&quot;, &quot;18&quot;, &quot;24&quot;, &quot;36&quot;])
+fig = Figure(; size = (900, 480))
+ax = Axis(fig[1, 1]; xscale = log10, xticks = ticks, xlabel = &quot;mesh size N (N × N, log axis)&quot;, ylabel = &quot;Ω (a²)&quot;, title = &quot;(a) spread&quot;)
+bx = Axis(fig[1, 2]; xscale = log10, xticks = ticks, xlabel = &quot;mesh size N (N × N, log axis)&quot;, ylabel = &quot;ΔQ₄ = Q₄(Θ) − Q₄(free) (a⁴)&quot;, title = &quot;(b) quartic gradient energy&quot;)
+for s in series
+    style = styles[Symbol(s.name)]
+    n, Ω = sawf_series(s.λ_v, s.target, s.group)
+    scatter!(ax, n, Ω; style.marker, color = :white, strokecolor = style.color, strokewidth = 1.5, markersize = 10, style.label)
+    if s.name == &quot;trivial_B&quot;
+        lines!(ax, n, Ω; style.color, linestyle = :dot)
+    else
+        fit = log_fit(n, Ω)
+        grid = exp.(range(log(first(n)), log(last(n)); length = 50))
+        lines!(ax, grid, fit.c₁ .* log.(grid) .+ fit.c₀; style.color, linestyle = :dash)
+    end
+    rows = sort([i for i in eachindex(quartic_reference.N) if quartic_reference.lambda_v[i] == s.λ_v &amp;&amp; quartic_reference.target[i] == s.target &amp;&amp; quartic_reference.group[i] == s.group]; by = i -&gt; quartic_reference.N[i])
+    scatterlines!(
+        bx, Float64.(quartic_reference.N[rows]), Float64.(quartic_reference.delta_quartic[rows]); style.marker, style.color,
+        markercolor = :white, strokecolor = style.color, strokewidth = 1.5, markersize = 10, linestyle = :dot, style.label
+    )
+end
+# the unconstrained MLWF of the Z2 phase: the transferred start at N = 6, the transport start from N = 12 on
+n_mlwf, _ = sawf_series(0.1, &quot;A&quot;, &quot;p1&quot;)
+Ω_mlwf = [Float64(reference.omega_mlwf[reference_row(reference, 0.1, &quot;A&quot;, Int(N))]) for N in n_mlwf]
+Ω_mlwf[1] = only(transfer.omega_mlwf)
+scatterlines!(ax, n_mlwf, Ω_mlwf; color = :gray35, marker = :xcross, markersize = 10, linestyle = :dot, label = &quot;ℤ₂, unconstrained MLWF&quot;)
+Legend(fig[2, 1], ax; orientation = :horizontal, nbanks = 3, framevisible = false, labelsize = 11, tellwidth = false)
+axislegend(bx; position = :lt, framevisible = false, labelsize = 11)
+fig</code></pre><img src="b092bd59.png" alt="Example block output" width="900" height="480"/><h2 id="What-to-take-away"><a class="docs-heading-anchor" href="#What-to-take-away">What to take away</a><a id="What-to-take-away-1"></a><a class="docs-heading-anchor-permalink" href="#What-to-take-away" title="Permalink"></a></h2><ul><li>A target whose induced representation differs from the bands at K is rejected there; a mesh that misses K passes it and the spread then grows.</li><li>With time reversal as the only constraint, no k-point can reject the target, and only the mesh-refinement test exposes the <span>$\mathbb Z_2$</span> obstruction: the constrained spread grows like <span>$\ln N$</span> in two dimensions, while the trivial phase and the time-reversal-breaking MLWF converge. A finite fit is evidence of the divergence, not a proof.</li><li>The MLWF that stays bounded breaks time reversal, which the Kramers overlap measures without reference to a phase convention.</li><li>The quartic gradient energy separates the constrained from the free minimum more sharply, <span>$\Delta Q_4 \propto N^2$</span>; in three dimensions it is the only one of the two that diverges (<a href="../tqc_quartic/#Quartic-gradient-energy:-lattice-Dirac-model">lattice Dirac model</a>, <a href="../tqc_bi2se3/#Band-representations:-constructive-test,-BiSe">Bi₂Se₃</a>).</li></ul><hr/><p><em>This page was generated using <a href="https://github.com/fredrikekre/Literate.jl">Literate.jl</a>.</em></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../tqc_bi2se3/">« 5.5 Constructive test: Bi2Se3</a><a class="docs-footer-nextpage" href="../tqc_quartic/">5.7 Quartic gradient energy: Dirac model »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 25 December 2026 02:44">Friday 25 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

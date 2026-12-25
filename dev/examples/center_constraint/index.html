@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>1.4 Constrain WF centers · Wannier.jl</title><meta name="title" content="1.4 Constrain WF centers · Wannier.jl"/><meta property="og:title" content="1.4 Constrain WF centers · Wannier.jl"/><meta property="twitter:title" content="1.4 Constrain WF centers · Wannier.jl"/><meta name="description" content="Documentation for Wannier.jl."/><meta property="og:description" content="Documentation for Wannier.jl."/><meta property="twitter:description" content="Documentation for Wannier.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">Wannier.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../start/">Getting Started</a></li><li><span class="tocitem">Examples</span><ul><li><a class="tocitem" href="../../examples_foreword/">Foreword</a></li><li><input class="collapse-toggle" id="menuitem-3-2" type="checkbox" checked/><label class="tocitem" for="menuitem-3-2"><span class="docs-label">1 Maximally localized WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../maximal_localization/">1.1 Maximal localization</a></li><li><a class="tocitem" href="../disentanglement/">1.2 Disentanglement</a></li><li><a class="tocitem" href="../realspace_wf/">1.3 Real-space WFs</a></li><li class="is-active"><a class="tocitem" href>1.4 Constrain WF centers</a><ul class="internal"><li><a class="tocitem" href="#Outline"><span>Outline</span></a></li><li><a class="tocitem" href="#Preparation"><span>Preparation</span></a></li><li><a class="tocitem" href="#Model-construction"><span>Model construction</span></a></li><li><a class="tocitem" href="#Localization-without-center-penalty"><span>Localization without center penalty</span></a></li><li><a class="tocitem" href="#Localization-with-center-penalty"><span>Localization with center penalty</span></a></li></ul></li><li><a class="tocitem" href="../objectives_and_solvers/">1.5 Objectives, layouts &amp; solvers</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-3" type="checkbox"/><label class="tocitem" for="menuitem-3-3"><span class="docs-label">2 Interpolation</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../band_structure/">2.1 Band structure</a></li><li><a class="tocitem" href="../fermi_surface/">2.2 Fermi surface</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-4" type="checkbox"/><label class="tocitem" for="menuitem-3-4"><span class="docs-label">3 Parallel transport</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../parallel_transport/">3.1 Parallel transport: MoS2</a></li><li><a class="tocitem" href="../parallel_transport_bvectors/">3.2 PT with cubic b-vectors</a></li><li><a class="tocitem" href="../manifold_remixing/">3.3 Manifold remixing</a></li><li><a class="tocitem" href="../manifold_remixing_bvectors/">3.4 Remixing with cubic b-vectors</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-5" type="checkbox"/><label class="tocitem" for="menuitem-3-5"><span class="docs-label">4 Symmetry-adapted WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../sawf_graphene/">4.1 Graphene</a></li><li><a class="tocitem" href="../sawf_ge4ru4/">4.2 Ge4Ru4</a></li><li><a class="tocitem" href="../sawf_zrsis/">4.3 ZrSiS with SOC</a></li><li><a class="tocitem" href="../sawf_gaas/">4.4 GaAs: projectability with SOC</a></li><li><a class="tocitem" href="../sawf_fe/">4.5 Fe Berry curvature</a></li><li><a class="tocitem" href="../sawf_transfer/">4.6 Gauge transfer between meshes</a></li><li><a class="tocitem" href="../sawf_si_hse/">4.7 Representation noise: Si HSE</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-6" type="checkbox"/><label class="tocitem" for="menuitem-3-6"><span class="docs-label">5 Band representations</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../tqc_srvo3/">5.1 SrVO3 crystal field</a></li><li><a class="tocitem" href="../tqc_gaas/">5.2 GaAs versus Si</a></li><li><a class="tocitem" href="../tqc_ge4ru4_ranking/">5.3 Ranking targets: Ge4Ru4</a></li><li><a class="tocitem" href="../tqc_silicon/">5.4 Constructive test: Si</a></li><li><a class="tocitem" href="../tqc_bi2se3/">5.5 Constructive test: Bi2Se3</a></li><li><a class="tocitem" href="../tqc_kane_mele/">5.6 Constructive test: Kane-Mele</a></li><li><a class="tocitem" href="../tqc_quartic/">5.7 Quartic gradient energy: Dirac model</a></li><li><a class="tocitem" href="../tqc_csau3s2/">5.8 Constructive test: CsAu3S2</a></li><li><a class="tocitem" href="../tqc_cssni3/">5.9 Minimal basis of a window: CsSnI3</a></li><li><a class="tocitem" href="../tqc_relativistic/">5.10 Relativistic orbitals</a></li><li><a class="tocitem" href="../select_basis_inp/">5.11 Selecting a basis: InP</a></li></ul></li></ul></li><li><span class="tocitem">Practical Guides</span><ul><li><a class="tocitem" href="../../performance/">Performance</a></li><li><a class="tocitem" href="../../theory/symmetry_noise/">Symmetry noise in the input files</a></li></ul></li><li><span class="tocitem">Theory</span><ul><li><a class="tocitem" href="../../theory/normalization/">Normalization</a></li><li><a class="tocitem" href="../../theory/discretization/"><span>$k$</span>-space Discretization</a></li><li><a class="tocitem" href="../../theory/initial_projection/">Initial projection</a></li><li><a class="tocitem" href="../../theory/algorithm/">Localization</a></li><li><a class="tocitem" href="../../theory/fourier/">Wannier Interpolation</a></li></ul></li><li><span class="tocitem">API</span><ul><li><a class="tocitem" href="../../api/util/">Utility</a></li><li><a class="tocitem" href="../../api/io/">Input/Output</a></li><li><a class="tocitem" href="../../api/model/">Model</a></li><li><a class="tocitem" href="../../api/bvector/"><span>$b$</span>-vector</a></li><li><a class="tocitem" href="../../api/localization/">Localization</a></li><li><a class="tocitem" href="../../api/chord_functionals/">Chord functionals</a></li><li><a class="tocitem" href="../../api/parallel_transport/">Parallel transport</a></li><li><a class="tocitem" href="../../api/symmetry/">Symmetry-adapted localization</a></li><li><a class="tocitem" href="../../api/symmetry_operations/">Symmetry operations</a></li><li><a class="tocitem" href="../../api/band_representations/">Band representations</a></li><li><a class="tocitem" href="../../api/realspace/">Real space</a></li><li><a class="tocitem" href="../../api/interpolation/">Interpolation</a></li><li><a class="tocitem" href="../../api/tools/">Tools</a></li></ul></li><li><span class="tocitem">Development</span><ul><li><a class="tocitem" href="../../architecture/">Architecture</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Examples</a></li><li><a class="is-disabled">1 Maximally localized WFs</a></li><li class="is-active"><a href>1.4 Constrain WF centers</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>1.4 Constrain WF centers</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl/blob/main/docs/literate/examples/center_constraint.jl" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Constraining-Wannier-function-centers"><a class="docs-heading-anchor" href="#Constraining-Wannier-function-centers">Constraining Wannier function centers</a><a id="Constraining-Wannier-function-centers-1"></a><a class="docs-heading-anchor-permalink" href="#Constraining-Wannier-function-centers" title="Permalink"></a></h1><p><a href="https://mybinder.org/v2/gh/qiaojunfeng/Wannier.jl/gh-pages?filepath=dev/examples/center_constraint.ipynb"><img src="https://mybinder.org/badge_logo.svg" alt/></a> <a href="https://nbviewer.jupyter.org/github/qiaojunfeng/Wannier.jl/blob/gh-pages/dev/examples/center_constraint.ipynb"><img src="https://img.shields.io/badge/show-nbviewer-579ACA.svg" alt/></a></p><p>The matrix manifold based view point of Wannierization provides a transparent way to apply constraint on WF centers, during both disentanglement and maximal localization. Instead of localizing the MV spread functional, we optimize</p><p class="math-container">\[\Omega_r = \Omega + \lambda(\langle \bm{r} \rangle - \bm{r}_0)^{2},\]</p><p>where <span>$\lambda$</span> is a Lagrange multiplier, and <span>$r_0$</span> is the desired center.</p><p>In this tutorial, we will start from the <code>s, p</code> initial projections of silicon valence + conduction bands, add WF center penalty, to force the WFs to be centered at the bond centers, i.e., bonding and anti-bonding orbitals.</p><h2 id="Outline"><a class="docs-heading-anchor" href="#Outline">Outline</a><a id="Outline-1"></a><a class="docs-heading-anchor-permalink" href="#Outline" title="Permalink"></a></h2><ol><li>construct a <a href="../../api/model/#Wannier.Model"><code>Model</code></a>, by reading the <code>win</code>, <code>amn</code>, <code>mmn</code>, and <code>eig</code> files</li><li>localize without WF center penalty — <code>localize(model)</code></li><li>localize with WF center penalty — <code>localize(model, ConstrainedCenters(MarzariVanderbilt(), r0, λ))</code></li></ol><h2 id="Preparation"><a class="docs-heading-anchor" href="#Preparation">Preparation</a><a id="Preparation-1"></a><a class="docs-heading-anchor-permalink" href="#Preparation" title="Permalink"></a></h2><p>Load the package</p><pre><code class="language-julia hljs">using Wannier
+using Wannier.Datasets
+using Wannier: Vec3</code></pre><h2 id="Model-construction"><a class="docs-heading-anchor" href="#Model-construction">Model construction</a><a id="Model-construction-1"></a><a class="docs-heading-anchor-permalink" href="#Model-construction" title="Permalink"></a></h2><p>We will use the <a href="../../api/io/#Wannier.read_w90-Tuple{AbstractString}"><code>read_w90</code></a> function to read the <code>win</code>, <code>amn</code>, <code>mmn</code>, and <code>eig</code> files, and construct a <a href="../../api/model/#Wannier.Model"><code>Model</code></a> that abstracts the calculation</p><pre><code class="language-julia hljs">model = read_w90(dataset&quot;Si2/Si2&quot;)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Model{Float64}: Si2, 16 bands → 8 WFs, 729 kpoints (9 × 9 × 9), 8 b-vectors
+  Crystal{Float64}: Si2, 2 atoms
+    lattice (Å):
+      a₁ = 0.0       2.715265  2.715265
+      a₂ = 2.715265  0.0       2.715265
+      a₃ = 2.715265  2.715265  0.0
+    atoms (fractional):
+      Si  0.0   0.0   0.0
+      Si  0.25  0.25  0.25
+  KSpaceStencil{Float64}: 8 b-vectors, kgrid 9 × 9 × 9
+    recip_lattice (Å⁻¹):
+      b₁ = -1.15701143   1.15701143   1.15701143
+      b₂ =  1.15701143  -1.15701143   1.15701143
+      b₃ =  1.15701143   1.15701143  -1.15701143
+    b-vectors:
+                    [bx, by, bz] (Å⁻¹)            norm (Å⁻¹)  weight (Å²)
+        1   0.12855683   0.12855683  -0.12855683  0.22266695   7.56344633
+        2   0.12855683  -0.12855683   0.12855683  0.22266695   7.56344633
+        3  -0.12855683   0.12855683   0.12855683  0.22266695   7.56344633
+        4   0.12855683   0.12855683   0.12855683  0.22266695   7.56344633
+        5  -0.12855683  -0.12855683   0.12855683  0.22266695   7.56344633
+        6  -0.12855683   0.12855683  -0.12855683  0.22266695   7.56344633
+        7   0.12855683  -0.12855683  -0.12855683  0.22266695   7.56344633
+        8  -0.12855683  -0.12855683  -0.12855683  0.22266695   7.56344633</code></pre><h2 id="Localization-without-center-penalty"><a class="docs-heading-anchor" href="#Localization-without-center-penalty">Localization without center penalty</a><a id="Localization-without-center-penalty-1"></a><a class="docs-heading-anchor-permalink" href="#Localization-without-center-penalty" title="Permalink"></a></h2><p>First let&#39;s localize the valence + conduction manifold, without any WF center penalty.</p><pre><code class="language-julia hljs">U = localize(model);</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Input gauge: Ω = 19.68223145 (before imposing the constraints)
+Initial spread:
+   WF         center [rx, ry, rz] (Å)         spread (Å²)
+    1  -0.00000001   0.0          0.0          3.59290418
+    2   0.00000215  -0.0000173    0.00000003   4.91257268
+    3   0.0         -0.00001731  -0.00001661   4.9141283
+    4   0.00000202   0.00000001  -0.00001813   4.91880821
+    5   1.3576325    1.3576325    1.3576325    3.59290419
+    6   1.3576305    1.35764994   1.35763247   4.91642366
+    7   1.35763248   1.35764968   1.35764986   4.91687618
+    8   1.35763032   1.3576325    1.35764989   4.91221994
+Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD
+   ΩI  = 27.64380148
+   Ω̃   =  9.03303587
+   ΩOD =  8.73590502
+   ΩD  =  0.29713084
+   Ω   = 36.67683734
+
+ iter             Ω            ΩI           ΩOD            ΩD             Δ       |g|
+    0   36.67683734   27.64380148    8.73590502    0.29713084                3.133e-01
+   10   23.51044980   16.33495603    6.91479624    0.26069753   -0.03193307  3.897e-03
+   20   23.45155593   16.33167640    6.87238571    0.24749383   -0.00060478  4.602e-04
+   30   23.45091699   16.33356317    6.86847099    0.24888282   -0.00000147  2.186e-05
+   33   23.45091553   16.33340933    6.86853689    0.24896931   -0.00000022  9.450e-06
+
+Stopped after 33 iterations: gradient_tolerance, |g| = 9.450e-06
+Final spread:
+   WF         center [rx, ry, rz] (Å)         spread (Å²)
+    1   0.00000429  -0.00001088  -0.00001137   1.94179465
+    2   0.00001586  -0.00006311   0.00005656   3.26095435
+    3  -0.00001627  -0.00005927  -0.00006341   3.26108585
+    4   0.00001317   0.00005318  -0.00006645   3.26161499
+    5   1.35762805   1.35764318   1.35764403   1.94178865
+    6   1.35761796   1.35769014   1.35757618   3.26143347
+    7   1.35764885   1.35769704   1.35769398   3.26142018
+    8   1.35761738   1.35757957   1.35770153   3.2608234
+Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD
+   ΩI  = 16.33340933
+   Ω̃   =  7.1175062
+   ΩOD =  6.86853689
+   ΩD  =  0.24896931
+   Ω   = 23.45091553</code></pre><p>Now we arrive at <code>s, p</code> WFs centered at atom centers.</p><h2 id="Localization-with-center-penalty"><a class="docs-heading-anchor" href="#Localization-with-center-penalty">Localization with center penalty</a><a id="Localization-with-center-penalty-1"></a><a class="docs-heading-anchor-permalink" href="#Localization-with-center-penalty" title="Permalink"></a></h2><p>The bond centers are the midpoints between the 1st Si atom and its four nearest neighbors, i.e. periodic images of the 2nd atom. <a href="../../api/util/#Wannier.find_neighbors-Union{Tuple{T}, Tuple{AbstractMatrix, AbstractVector, Integer, AbstractVector{T}}} where T&lt;:(AbstractVector)"><code>find_neighbors</code></a> returns the atom itself first, so we ask for 5 neighbors and drop the 1st,</p><pre><code class="language-julia hljs">(; lattice, atom_positions) = model.crystal
+distances, indices, translations = find_neighbors(lattice, atom_positions, 5, atom_positions[1])</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">([0.0, 2.3514884680067536, 2.3514884680067536, 2.3514884680067536, 2.3514884680067536], [1, 2, 2, 2, 2], StaticArraysCore.SVector{3, Int64}[[0, 0, 0], [0, 0, -1], [0, -1, 0], [-1, 0, 0], [0, 0, 0]])</code></pre><p>the four neighbors all sit at the Si–Si bond length (Å),</p><pre><code class="language-julia hljs">distances[2:5]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">4-element Vector{Float64}:
+ 2.3514884680067536
+ 2.3514884680067536
+ 2.3514884680067536
+ 2.3514884680067536</code></pre><p>and the bond centers are the midpoints, in Cartesian coordinates (Å),</p><pre><code class="language-julia hljs">bond_centers = map(zip(indices[2:5], translations[2:5])) do (i, t)
+    Vec3(lattice * (atom_positions[1] + atom_positions[i] + t) / 2)
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">4-element Vector{StaticArraysCore.SVector{3, Float64}}:
+ [-0.67881625, -0.67881625, 0.67881625]
+ [-0.6788162499999999, 0.67881625, -0.67881625]
+ [0.67881625, -0.6788162499999999, -0.6788162499999999]
+ [0.67881625, 0.67881625, 0.67881625]</code></pre><p>We target each bond center with two WFs, the bonding and the anti-bonding combination,</p><pre><code class="language-julia hljs">r0 = [bond_centers; bond_centers]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">8-element Vector{StaticArraysCore.SVector{3, Float64}}:
+ [-0.67881625, -0.67881625, 0.67881625]
+ [-0.6788162499999999, 0.67881625, -0.67881625]
+ [0.67881625, -0.6788162499999999, -0.6788162499999999]
+ [0.67881625, 0.67881625, 0.67881625]
+ [-0.67881625, -0.67881625, 0.67881625]
+ [-0.6788162499999999, 0.67881625, -0.67881625]
+ [0.67881625, -0.6788162499999999, -0.6788162499999999]
+ [0.67881625, 0.67881625, 0.67881625]</code></pre><p>We use <code>1.0</code> as the Lagrange multiplier,</p><pre><code class="language-julia hljs">λ = 1.0</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">1.0</code></pre><p>The fused penalty-aware spread + gradient is exposed through the <a href="../../api/localization/#Wannier.ConstrainedCenters"><code>ConstrainedCenters</code></a> objective. Running <a href="../../api/localization/#Wannier.localize"><code>localize</code></a> on it dispatches to the same LBFGS driver used for the plain variance case, only with the WF-center penalty folded into every <code>fg!</code> sweep.</p><pre><code class="language-julia hljs">U1 = localize(model, ConstrainedCenters(MarzariVanderbilt(), r0, λ); show_every = 50);</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Input gauge: Ωtotal = 52.85882969 (before imposing the constraints)
+Initial spread:
+   WF         center [rx, ry, rz] (Å)         spread (Å²)   ωc (Å²)    ω + ωc (Å²)
+    1  -0.00000001   0.0          0.0          3.59290418  1.38237449   4.97527868
+    2   0.00000215  -0.0000173    0.00000003   4.91257268  1.38240094   6.29497363
+    3   0.0         -0.00001731  -0.00001661   4.9141283   1.38232845   6.29645675
+    4   0.00000202   0.00000001  -0.00001813   4.91880821  1.38239637   6.30120458
+    5   1.3576325    1.3576325    1.3576325    3.59290419  8.75503852  12.34794271
+    6   1.3576305    1.35764994   1.35763247   4.91642366  8.7550539   13.67147756
+    7   1.35763248   1.35764968   1.35764986   4.91687618  8.75517917  13.67205535
+    8   1.35763032   1.3576325    1.35764989   4.91221994  1.38239516   6.2946151
+Sum spread: Ωtotal = Ω + Ωc
+   Ωtotal = 69.85400434
+   Ωc     = 33.177167
+   Ω      = 36.67683734
+
+ iter        Ωtotal            Ωc             Ω            ΩI           ΩOD            ΩD             Δ       |g|
+    0   69.85400434   33.17716700   36.67683734   27.64380148    8.73590502    0.29713084                3.152e-01
+   50   30.85677189    3.13223599   27.72453590   19.49819739    7.72721200    0.49912650   -0.17899549  1.118e-02
+  100   24.67409777    0.93218042   23.74191735   18.15378225    5.36663615    0.22149895   -0.04155963  4.588e-03
+  150   22.69216869    0.30170710   22.39046160   17.16609608    5.05481706    0.16954845   -0.10175553  8.384e-03
+  200   22.04267595    0.17895936   21.86371658   17.06071200    4.65383062    0.14917396   -0.00027056  4.102e-04
+  250   22.02919389    0.01828465   22.01090923   17.06762801    4.79900781    0.14427341   -0.00034521  5.438e-04
+  300   22.02482006    0.00451331   22.02030675   17.06484382    4.81040546    0.14505747   -0.00000638  7.741e-05
+  350   22.02446059    0.00009822   22.02436238   17.06909494    4.81035006    0.14491738   -0.00000631  6.751e-05
+  375   22.02440273    0.00002413   22.02437860   17.06687483    4.81252768    0.14497609   -0.00000077  2.324e-05
+
+Stopped after 375 iterations: spread_tolerance, |g| = 2.324e-05
+Final spread:
+   WF         center [rx, ry, rz] (Å)         spread (Å²)   ωc (Å²)    ω + ωc (Å²)
+    1  -0.67919035  -0.67890247   0.67762283   1.61857774  0.00000157   1.61857931
+    2  -0.67890539   0.67876028  -0.67867461   3.88819522  0.00000003   3.88819525
+    3   0.6785767   -0.67905487  -0.67907977   1.61746675  0.00000018   1.61746694
+    4   0.67978486   0.67925168   0.67577613   1.61786487  0.00001037   1.61787524
+    5  -0.6783515   -0.67868873   0.67992778   3.88744013  0.00000147   3.8874416
+    6  -0.67877051   0.67931659  -0.67858735   1.61777819  0.0000003    1.61777849
+    7   0.6790487   -0.67884877  -0.67857423   3.88800232  0.00000011   3.88800243
+    8   0.67751306   0.67875214   0.68171243   3.88905338  0.00001009   3.88906348
+Sum spread: Ωtotal = Ω + Ωc
+   Ωtotal = 22.02440273
+   Ωc     =  0.00002413
+   Ω      = 22.0243786</code></pre><p>Inspect the final base spread and centers</p><pre><code class="language-julia hljs">spread(model, U1)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">   WF         center [rx, ry, rz] (Å)         spread (Å²)
+    1  -0.67919035  -0.67890247   0.67762283   1.61857774
+    2  -0.67890539   0.67876028  -0.67867461   3.88819522
+    3   0.6785767   -0.67905487  -0.67907977   1.61746675
+    4   0.67978486   0.67925168   0.67577613   1.61786487
+    5  -0.6783515   -0.67868873   0.67992778   3.88744013
+    6  -0.67877051   0.67931659  -0.67858735   1.61777819
+    7   0.6790487   -0.67884877  -0.67857423   3.88800232
+    8   0.67751306   0.67875214   0.68171243   3.88905338
+Sum spread: Ω = ΩI + Ω̃, Ω̃ = ΩOD + ΩD
+   ΩI  = 17.06687483
+   Ω̃   =  4.95750377
+   ΩOD =  4.81252768
+   ΩD  =  0.14497609
+   Ω   = 22.0243786</code></pre><p>The WFs are now positioned where we want, giving 4 degenerate bonding WFs and 4 degenerate anti-bonding WFs. The base spread is typically smaller than the plain <code>s, p</code> disentanglement case because these are bonding/anti-bonding combinations. 🎉</p><hr/><p><em>This page was generated using <a href="https://github.com/fredrikekre/Literate.jl">Literate.jl</a>.</em></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../realspace_wf/">« 1.3 Real-space WFs</a><a class="docs-footer-nextpage" href="../objectives_and_solvers/">1.5 Objectives, layouts &amp; solvers »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 25 December 2026 02:44">Friday 25 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>

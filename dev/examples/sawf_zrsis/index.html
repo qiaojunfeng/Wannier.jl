@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>4.3 ZrSiS with SOC · Wannier.jl</title><meta name="title" content="4.3 ZrSiS with SOC · Wannier.jl"/><meta property="og:title" content="4.3 ZrSiS with SOC · Wannier.jl"/><meta property="twitter:title" content="4.3 ZrSiS with SOC · Wannier.jl"/><meta name="description" content="Documentation for Wannier.jl."/><meta property="og:description" content="Documentation for Wannier.jl."/><meta property="twitter:description" content="Documentation for Wannier.jl."/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">Wannier.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../start/">Getting Started</a></li><li><span class="tocitem">Examples</span><ul><li><a class="tocitem" href="../../examples_foreword/">Foreword</a></li><li><input class="collapse-toggle" id="menuitem-3-2" type="checkbox"/><label class="tocitem" for="menuitem-3-2"><span class="docs-label">1 Maximally localized WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../maximal_localization/">1.1 Maximal localization</a></li><li><a class="tocitem" href="../disentanglement/">1.2 Disentanglement</a></li><li><a class="tocitem" href="../realspace_wf/">1.3 Real-space WFs</a></li><li><a class="tocitem" href="../center_constraint/">1.4 Constrain WF centers</a></li><li><a class="tocitem" href="../objectives_and_solvers/">1.5 Objectives, layouts &amp; solvers</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-3" type="checkbox"/><label class="tocitem" for="menuitem-3-3"><span class="docs-label">2 Interpolation</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../band_structure/">2.1 Band structure</a></li><li><a class="tocitem" href="../fermi_surface/">2.2 Fermi surface</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-4" type="checkbox"/><label class="tocitem" for="menuitem-3-4"><span class="docs-label">3 Parallel transport</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../parallel_transport/">3.1 Parallel transport: MoS2</a></li><li><a class="tocitem" href="../parallel_transport_bvectors/">3.2 PT with cubic b-vectors</a></li><li><a class="tocitem" href="../manifold_remixing/">3.3 Manifold remixing</a></li><li><a class="tocitem" href="../manifold_remixing_bvectors/">3.4 Remixing with cubic b-vectors</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-5" type="checkbox" checked/><label class="tocitem" for="menuitem-3-5"><span class="docs-label">4 Symmetry-adapted WFs</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../sawf_graphene/">4.1 Graphene</a></li><li><a class="tocitem" href="../sawf_ge4ru4/">4.2 Ge4Ru4</a></li><li class="is-active"><a class="tocitem" href>4.3 ZrSiS with SOC</a><ul class="internal"><li><a class="tocitem" href="#Preparation"><span>Preparation</span></a></li><li><a class="tocitem" href="#The-spinor-IBZ-files"><span>The spinor IBZ files</span></a></li><li><a class="tocitem" href="#Optimized-gauges"><span>Optimized gauges</span></a></li><li><a class="tocitem" href="#Interpolants-and-frozen-states"><span>Interpolants and frozen states</span></a></li><li><a class="tocitem" href="#Interpolation-along-Γ–X–M–Γ–Z–R–A–Z"><span>Interpolation along Γ–X–M–Γ–Z–R–A–Z</span></a></li><li><a class="tocitem" href="#Protected-quartets-at-X,-M,-R,-A"><span>Protected quartets at X, M, R, A</span></a></li><li><a class="tocitem" href="#A-realization-that-is-not-covariant:-Wigner–Seitz-replicas"><span>A realization that is not covariant: Wigner–Seitz replicas</span></a></li><li><a class="tocitem" href="#OS-requires-a-covariant-gauge"><span>OS requires a covariant gauge</span></a></li><li><a class="tocitem" href="#Figure"><span>Figure</span></a></li><li><a class="tocitem" href="#What-to-take-away"><span>What to take away</span></a></li></ul></li><li><a class="tocitem" href="../sawf_gaas/">4.4 GaAs: projectability with SOC</a></li><li><a class="tocitem" href="../sawf_fe/">4.5 Fe Berry curvature</a></li><li><a class="tocitem" href="../sawf_transfer/">4.6 Gauge transfer between meshes</a></li><li><a class="tocitem" href="../sawf_si_hse/">4.7 Representation noise: Si HSE</a></li></ul></li><li><input class="collapse-toggle" id="menuitem-3-6" type="checkbox"/><label class="tocitem" for="menuitem-3-6"><span class="docs-label">5 Band representations</span><i class="docs-chevron"></i></label><ul class="collapsed"><li><a class="tocitem" href="../tqc_srvo3/">5.1 SrVO3 crystal field</a></li><li><a class="tocitem" href="../tqc_gaas/">5.2 GaAs versus Si</a></li><li><a class="tocitem" href="../tqc_ge4ru4_ranking/">5.3 Ranking targets: Ge4Ru4</a></li><li><a class="tocitem" href="../tqc_silicon/">5.4 Constructive test: Si</a></li><li><a class="tocitem" href="../tqc_bi2se3/">5.5 Constructive test: Bi2Se3</a></li><li><a class="tocitem" href="../tqc_kane_mele/">5.6 Constructive test: Kane-Mele</a></li><li><a class="tocitem" href="../tqc_quartic/">5.7 Quartic gradient energy: Dirac model</a></li><li><a class="tocitem" href="../tqc_csau3s2/">5.8 Constructive test: CsAu3S2</a></li><li><a class="tocitem" href="../tqc_cssni3/">5.9 Minimal basis of a window: CsSnI3</a></li><li><a class="tocitem" href="../tqc_relativistic/">5.10 Relativistic orbitals</a></li><li><a class="tocitem" href="../select_basis_inp/">5.11 Selecting a basis: InP</a></li></ul></li></ul></li><li><span class="tocitem">Practical Guides</span><ul><li><a class="tocitem" href="../../performance/">Performance</a></li><li><a class="tocitem" href="../../theory/symmetry_noise/">Symmetry noise in the input files</a></li></ul></li><li><span class="tocitem">Theory</span><ul><li><a class="tocitem" href="../../theory/normalization/">Normalization</a></li><li><a class="tocitem" href="../../theory/discretization/"><span>$k$</span>-space Discretization</a></li><li><a class="tocitem" href="../../theory/initial_projection/">Initial projection</a></li><li><a class="tocitem" href="../../theory/algorithm/">Localization</a></li><li><a class="tocitem" href="../../theory/fourier/">Wannier Interpolation</a></li></ul></li><li><span class="tocitem">API</span><ul><li><a class="tocitem" href="../../api/util/">Utility</a></li><li><a class="tocitem" href="../../api/io/">Input/Output</a></li><li><a class="tocitem" href="../../api/model/">Model</a></li><li><a class="tocitem" href="../../api/bvector/"><span>$b$</span>-vector</a></li><li><a class="tocitem" href="../../api/localization/">Localization</a></li><li><a class="tocitem" href="../../api/chord_functionals/">Chord functionals</a></li><li><a class="tocitem" href="../../api/parallel_transport/">Parallel transport</a></li><li><a class="tocitem" href="../../api/symmetry/">Symmetry-adapted localization</a></li><li><a class="tocitem" href="../../api/symmetry_operations/">Symmetry operations</a></li><li><a class="tocitem" href="../../api/band_representations/">Band representations</a></li><li><a class="tocitem" href="../../api/realspace/">Real space</a></li><li><a class="tocitem" href="../../api/interpolation/">Interpolation</a></li><li><a class="tocitem" href="../../api/tools/">Tools</a></li></ul></li><li><span class="tocitem">Development</span><ul><li><a class="tocitem" href="../../architecture/">Architecture</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Examples</a></li><li><a class="is-disabled">4 Symmetry-adapted WFs</a></li><li class="is-active"><a href>4.3 ZrSiS with SOC</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>4.3 ZrSiS with SOC</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/qiaojunfeng/Wannier.jl/blob/main/docs/literate/examples/sawf_zrsis.jl" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Symmetry-adapted-Wannier-functions:-ZrSiS-with-spin–orbit-coupling"><a class="docs-heading-anchor" href="#Symmetry-adapted-Wannier-functions:-ZrSiS-with-spin–orbit-coupling">Symmetry-adapted Wannier functions: ZrSiS with spin–orbit coupling</a><a id="Symmetry-adapted-Wannier-functions:-ZrSiS-with-spin–orbit-coupling-1"></a><a class="docs-heading-anchor-permalink" href="#Symmetry-adapted-Wannier-functions:-ZrSiS-with-spin–orbit-coupling" title="Permalink"></a></h1><p><a href="https://mybinder.org/v2/gh/qiaojunfeng/Wannier.jl/gh-pages?filepath=dev/examples/sawf_zrsis.ipynb"><img src="https://mybinder.org/badge_logo.svg" alt/></a> <a href="https://nbviewer.jupyter.org/github/qiaojunfeng/Wannier.jl/blob/gh-pages/dev/examples/sawf_zrsis.ipynb"><img src="https://img.shields.io/badge/show-nbviewer-579ACA.svg" alt/></a></p><p>This tutorial reproduces the ZrSiS example of the paper on symmetry-adapted Wannier functions (SAWF) optimized on the irreducible Brillouin zone (IBZ): the nonsymmorphic, fully relativistic case. Every number printed below is compared with the value shipped in the <code>reference/</code> folder of the dataset.</p><p>ZrSiS (space group P4/nmm) has band crossings along the Brillouin-zone boundary that the nonsymmorphic symmetry protects: at X, M, R and A the spin–orbit-coupled bands come in fourfold degenerate quartets. None of these points lies on the coarse mesh the Wannier functions are built on, so their degeneracy tests the interpolant off the mesh. An ordinary MLWF interpolant splits the quartets by tens to hundreds of meV. The symmetry-adapted gauge alone keeps them degenerate to <span>$10^{-7}$</span> meV: with minimum-distance replicas, a covariant gauge gives a covariant interpolant, and what is left is the covariance residual of the optimizer. The operator symmetrization (OS), one little-group average of the IBZ inputs before the Fourier sum, removes that residual (SAWF + OS). Off-mesh <em>symmetry</em> is thus set by the gauge, while off-mesh <em>accuracy</em>, the RMS error against DFT, is set by the mesh density and is comparable for MLWF and SAWF.</p><p>The dataset is the 5 × 5 × 3 comparison mesh of the Supplementary Material (75 full-mesh, 12 irreducible k-points). The 7 × 7 × 5 mesh of the main-text figure (245 / 30 k-points) is not shipped; its numbers are quoted at the end.</p><p>We will</p><ol><li>read the spinor IBZ files and check feasibility</li><li>load the shipped gauges and compare spreads and residuals</li><li>interpolate along Γ–X–M–Γ–Z–R–A–Z and compare with DFT</li><li>measure the quartet widths at X, M, R, A and the doublets at Z</li><li>repeat the interpolation with Wigner–Seitz replicas, a realization that is not covariant, and apply OS to an MLWF gauge, which is not covariant</li><li>draw the bands and the quartet widths</li></ol><h2 id="Preparation"><a class="docs-heading-anchor" href="#Preparation">Preparation</a><a id="Preparation-1"></a><a class="docs-heading-anchor-permalink" href="#Preparation" title="Permalink"></a></h2><pre><code class="language-julia hljs">using Wannier
+using Wannier.Datasets
+using LinearAlgebra
+using Printf
+using DelimitedFiles
+using TOML
+
+dataset_dir = dataset&quot;ZrSiS_soc&quot;
+prefix = joinpath(dataset_dir, &quot;ZrSiS&quot;)
+reference_dir = joinpath(dataset_dir, &quot;reference&quot;)
+gauges_dir = joinpath(dataset_dir, &quot;gauges&quot;)
+readdir(dataset_dir)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">10-element Vector{String}:
+ &quot;README.md&quot;
+ &quot;ZrSiS.iamn&quot;
+ &quot;ZrSiS.ieig&quot;
+ &quot;ZrSiS.immn&quot;
+ &quot;ZrSiS.isym&quot;
+ &quot;ZrSiS.nnkp&quot;
+ &quot;ZrSiS.win&quot;
+ &quot;gauges&quot;
+ &quot;reference&quot;
+ &quot;test&quot;</code></pre><h2 id="The-spinor-IBZ-files"><a class="docs-heading-anchor" href="#The-spinor-IBZ-files">The spinor IBZ files</a><a id="The-spinor-IBZ-files-1"></a><a class="docs-heading-anchor-permalink" href="#The-spinor-IBZ-files" title="Permalink"></a></h2><p>The IBZ files (<code>.iamn</code>, <code>.immn</code>, <code>.ieig</code>, <code>.isym</code>) exclude the 16 Zr semicore spinor bands, keep 80 bands and target 56 spinor Wannier functions: Zr s and d, Si s and p, S s and p, each with both spin components. The five decimals of the <code>.nnkp</code> file do not preserve the <span>$z$</span> parameters of the 2c sites, so <a href="../../api/io/#Wannier.read_w90_ibz-Tuple{AbstractString}"><code>read_w90_ibz</code></a> snaps each center to the full-precision atom position of the <code>.win</code> file (see <a href="../../api/symmetry_operations/#Wannier.snap_centers-Tuple{AbstractVector, AbstractVector}"><code>snap_centers</code></a>).</p><pre><code class="language-julia hljs">sm = read_w90_ibz(prefix)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">SymmetricModel{Float64}: S2Si2Zr2, 80 bands → 56 WFs, 12 IBZ kpoints (5 × 5 × 3), 6 b-vectors
+  Crystal{Float64}: S2Si2Zr2, 6 atoms
+    lattice (Å):
+      a₁ = 3.54960738  0.0         0.0
+      a₂ = 0.0         3.54960738  0.0
+      a₃ = 0.0         0.0         8.16369555
+    atoms (fractional):
+      Zr  0.5         0.0         0.23173615
+      Zr  0.0         0.5         0.76826385
+      Si  0.5         0.5         0.5
+      Si  0.0         0.0         0.5
+      S   0.0         0.5         0.12237615
+      S   0.5         0.0         0.87762385
+  WannierSymmetry{Float64}: 32 operations, 16 with time reversal, 56 spinor WFs on 6 sites
+    site            center (frac)             WFs
+       1  0.5         0.0         0.23173615   12
+       2  0.0         0.5         0.76826385   12
+       3  0.5         0.5         0.5           8
+       4  0.0         0.0         0.5           8
+       5  0.0         0.5         0.12237615    8
+       6  0.5         0.0         0.87762385    8
+  IBZ kpoints:
+                      k (frac)               star  |G_k|
+      1  0.0         0.0         0.0            1     32
+      2  0.0         0.0         0.33333333     2     16
+      3  0.0         0.2         0.0            4      8
+      4  0.0         0.2         0.33333333     8      4
+      5  0.0         0.4         0.0            4      8
+      6  0.0         0.4         0.33333333     8      4
+      7  0.2         0.2         0.0            4      8
+      8  0.2         0.2         0.33333333     8      4
+      9  0.2         0.4         0.0            8      4
+     10  0.2         0.4         0.33333333    16      2
+     11  0.4         0.4         0.0            4      8
+     12  0.4         0.4         0.33333333     8      4
+  KSpaceStencil{Float64}: 6 b-vectors, kgrid 5 × 5 × 3
+    recip_lattice (Å⁻¹):
+      b₁ = 1.77010712  0.0         0.0
+      b₂ = 0.0         1.77010712  0.0
+      b₃ = 0.0         0.0         0.76964964
+    b-vectors:
+                    [bx, by, bz] (Å⁻¹)            norm (Å⁻¹)  weight (Å²)
+        1   0.0          0.0          0.25654988  0.25654988   7.59672451
+        2   0.0          0.0         -0.25654988  0.25654988   7.59672451
+        3   0.0          0.35402142   0.0         0.35402142   3.98943058
+        4   0.35402142   0.0          0.0         0.35402142   3.98943058
+        5   0.0         -0.35402142   0.0         0.35402142   3.98943058
+        6  -0.35402142   0.0          0.0         0.35402142   3.98943058
+  projector: 2 group-average iterations</code></pre><p>The frozen window comes from <code>dis_froz_max</code> in the <code>.win</code> file: every state up to <span>$E_F + 2$</span> eV is frozen, 28 to 40 states per k-point. The symmetric problem is feasible everywhere. The frozen counts are those of the 12 IBZ k-points, which the symmetry copies to the rest of the mesh.</p><pre><code class="language-julia hljs">frozen_counts = vec(sum(sm.frozen_states; dims = 1))
+(extrema(frozen_counts), isfeasible(wannier_feasibility(sm)))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">((28, 40), true)</code></pre><h2 id="Optimized-gauges"><a class="docs-heading-anchor" href="#Optimized-gauges">Optimized gauges</a><a id="Optimized-gauges-1"></a><a class="docs-heading-anchor-permalink" href="#Optimized-gauges" title="Permalink"></a></h2><p>Two gauges are shipped: the ordinary MLWF optimized on the reconstructed full mesh (<code>mlwf_reconstructed</code>), and the SAWF gauge on the irreducible representatives (<code>sawf_schur</code>).</p><p>The page reads the stored gauges; set <code>WANNIER_EXAMPLES_RECOMPUTE=1</code> to rerun the optimizations (about 20 minutes for the MLWF, under a minute for the SAWF, on eight cores). Both stop on the gradient alone. The SAWF converges. The capped MLWF run does not, and its landscape has a discrete set of nearby minima, so the start decides which one it reaches. The shipped MLWF gauge is the lowest of ten restarts, from the plain projection start and from nine seeded perturbations of size <span>$10^{-2}$</span> of it (<code>perturbation</code> and <code>seed</code> of <a href="../../api/localization/#Wannier.OptimLBFGS"><code>OptimLBFGS</code></a>); the dataset&#39;s <code>reference/generate.jl --optimize</code> reruns all ten. The plain start alone, the single run below, ends about 0.5 Å² higher.</p><pre><code class="language-julia hljs"># a long run returns its stored result, unless the environment sets
+# WANNIER_EXAMPLES_RECOMPUTE=1 to rerun it
+stored(compute, result) = get(ENV, &quot;WANNIER_EXAMPLES_RECOMPUTE&quot;, &quot;0&quot;) == &quot;1&quot; ? compute() : result
+read_gauge(name) = read_u_mat(joinpath(gauges_dir, name)).U</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">read_gauge (generic function with 1 method)</code></pre><p>the full mesh reconstructed from the IBZ files, for the MLWF</p><pre><code class="language-julia hljs">model = Wannier.Model(sm)
+
+solver = (; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0, spread_tol = 0, show_every = 0)
+U_recon = stored(() -&gt; localize(model; solver...), read_gauge(&quot;mlwf_reconstructed_u.mat&quot;))
+U_sawf_ibz = stored(() -&gt; localize(sm; solver...), read_gauge(&quot;sawf_schur_u_ibz.mat&quot;))
+U_sawf = reconstruct_gauges(U_sawf_ibz, sm.constraint)
+size(U_recon), size(U_sawf_ibz)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">((80, 56, 75), (80, 56, 12))</code></pre><p>The SAWF spread is <span>$11$</span> Å² larger than the MLWF one: with 56 functions and a window that freezes up to 40 states per k-point, the symmetry constraint costs real localization here. The paper&#39;s point is what it buys. The reference is the sum of the per-function spreads of the shipped gauge in <code>wannier_functions_&lt;method&gt;.csv</code>, which is also the final objective of the optimizer run in <code>method_metrics.csv</code>.</p><pre><code class="language-julia hljs"># a reference table as a named tuple of its columns, keyed by the CSV header
+function read_table(path)
+    data, header = readdlm(path, &#39;,&#39;; header = true)
+    return (; (Symbol(name) =&gt; data[:, j] for (j, name) in enumerate(vec(header)))...)
+end
+# one row of a reference table, by its `method` column
+reference_row(table, method) = map(column -&gt; column[findfirst(==(method), table.method)], table)
+Ω_reference(method) = sum(read_table(joinpath(reference_dir, &quot;wannier_functions_$method.csv&quot;)).spread_A2)
+for (name, key, U) in (
+        (&quot;reconstructed MLWF&quot;, &quot;mlwf_reconstructed&quot;, U_recon),
+        (&quot;SAWF&quot;, &quot;sawf_schur&quot;, U_sawf),
+    )
+    @printf(&quot;%-20s Ω = %.9f Å²   reference %.9f\n&quot;, name, spread(model, U).Ω, Ω_reference(key))
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">reconstructed MLWF   Ω = 98.305263724 Å²   reference 98.305263724
+SAWF                 Ω = 109.243389400 Å²   reference 109.243389400</code></pre><p>The MLWF gauge is far from covariant; the SAWF gauge is covariant to the noise of the spinor representation matrices.</p><pre><code class="language-julia hljs">symmetry_residual(U_recon, sm)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(covariance = 5.615835635859694, reconstruction = 8.142394081172462)</code></pre><pre><code class="language-julia hljs">(covariance_residual(U_sawf_ibz, sm), reconstruction_residual(U_sawf, U_sawf_ibz, sm))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(4.885362105667293e-12, 0.0)</code></pre><h2 id="Interpolants-and-frozen-states"><a class="docs-heading-anchor" href="#Interpolants-and-frozen-states">Interpolants and frozen states</a><a id="Interpolants-and-frozen-states-1"></a><a class="docs-heading-anchor-permalink" href="#Interpolants-and-frozen-states" title="Permalink"></a></h2><p>Three tight-binding models with the default minimum-distance (MD) replicas: the Fourier interpolant of the MLWF gauge, the raw Fourier interpolant of the reconstructed SAWF gauge, and SAWF + OS: <a href="../../api/interpolation/#Wannier.TightBindingModel"><code>TightBindingModel</code></a> of a <code>SymmetricModel</code> takes the symmetry from the constraint and symmetrizes the operators once, around the Wannier centers computed from the gauge, so it shares the replica selection of the raw one. For a covariant gauge the MD realization is already closed under the symmetry: the symmetrization adds no lattice vector.</p><pre><code class="language-julia hljs">interpolants(scheme) = (;
+    mlwf_reconstructed = TightBindingModel(model, U_recon; Rspace_scheme = scheme),
+    sawf_raw = TightBindingModel(model, U_sawf; Rspace_scheme = scheme),
+    sawf_os = TightBindingModel(sm, U_sawf_ibz; Rspace_scheme = scheme, atol = 1.0e-6),
+)
+tb_md = interpolants(MinimumDistance())
+(n_Rvectors(tb_md.sawf_raw), n_Rvectors(tb_md.sawf_os))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(241, 241)</code></pre><p>Frozen states survive in the SAWF subspace: through the gauge, its Fourier interpolant on the mesh, and SAWF + OS.</p><pre><code class="language-julia hljs">mesh_validation = reference_row(read_table(joinpath(reference_dir, &quot;mesh_validation.csv&quot;)), &quot;sawf_schur&quot;)
+@printf(
+    &quot;frozen-eigenvalue residual: gauge %.3e, raw Fourier %.3e, SAWF + OS %.3e eV (reference %.3e, %.3e, %.3e)\n&quot;,
+    frozen_eigenvalue_residual(model, U_sawf), frozen_eigenvalue_residual(model, tb_md.sawf_raw),
+    frozen_eigenvalue_residual(model, tb_md.sawf_os), mesh_validation.projected_frozen_max_error_eV,
+    mesh_validation.raw_fourier_frozen_max_error_eV, mesh_validation.os_fourier_frozen_max_error_eV
+)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">frozen-eigenvalue residual: gauge 2.380e-13, raw Fourier 2.256e-13, SAWF + OS 5.427e-13 eV (reference 2.363e-13, 2.309e-13, 5.418e-13)</code></pre><h2 id="Interpolation-along-Γ–X–M–Γ–Z–R–A–Z"><a class="docs-heading-anchor" href="#Interpolation-along-Γ–X–M–Γ–Z–R–A–Z">Interpolation along Γ–X–M–Γ–Z–R–A–Z</a><a id="Interpolation-along-Γ–X–M–Γ–Z–R–A–Z-1"></a><a class="docs-heading-anchor-permalink" href="#Interpolation-along-Γ–X–M–Γ–Z–R–A–Z" title="Permalink"></a></h2><p>The path has 40 points on the first segment, 292 in total, and the DFT reference bands (Quantum ESPRESSO <code>bands.x</code>) were computed on exactly these points.</p><pre><code class="language-julia hljs">win = read_win(&quot;$prefix.win&quot;)
+generated = KPath(reciprocal_lattice(win[&quot;unit_cell_cart&quot;]), win[&quot;kpoint_path&quot;]; n_points_first_segment = 40)
+points = [Wannier.Vec3(round.(k; digits = 14)) for k in kpoints(generated)]
+kpath = KPath(reciprocal_lattice(generated), points, ticks(generated)...)
+x = cumulative_distances(kpath)
+tick_index = Dict(zip(ticks(kpath).labels, ticks(kpath).indices))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Dict{String, Int64} with 6 entries:
+  &quot;Z&quot; =&gt; 292
+  &quot;G&quot; =&gt; 138
+  &quot;X&quot; =&gt; 41
+  &quot;M&quot; =&gt; 81
+  &quot;R&quot; =&gt; 195
+  &quot;A&quot; =&gt; 235</code></pre><p>The DFT bands, 96 per k-point, from the gnuplot output of <code>bands.x</code>.</p><pre><code class="language-julia hljs">gnu = read(joinpath(reference_dir, &quot;ZrSiS_bands.dat.gnu&quot;), String)
+blocks = [readdlm(IOBuffer(block)) for block in split(strip(gnu), &quot;\n\n&quot;)]
+E_dft = permutedims(reduce(hcat, [block[:, 2] for block in blocks]))   # 96 × 292
+size(E_dft)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(96, 292)</code></pre><p>The Fermi energy, the excluded semicore bands and the frozen window are those of the <code>.win</code> file. The interpolated bands are <code>n_wannier × n_kpoints</code>, as are the columns of one method in the reference table.</p><pre><code class="language-julia hljs">E_F = win[&quot;fermi_energy&quot;]
+excluded = length(win[&quot;exclude_bands&quot;])
+interpolated_bands(tbs) = map(tb -&gt; interpolate(tb, BandEnergy(), points).band_energy, tbs)
+# the columns &lt;method&gt;_band&lt;i&gt;_eV of one method in `dir`/bands.csv
+function reference_energies(dir, method)
+    table = read_table(joinpath(dir, &quot;bands.csv&quot;))
+    return permutedims(reduce(hcat, [getproperty(table, Symbol(&quot;$(method)_band$(i)_eV&quot;)) for i in 1:n_wannier(model)]))
+end
+bands_md = interpolated_bands(tb_md)
+maximum(abs, bands_md.sawf_os - reference_energies(reference_dir, &quot;sawf_os&quot;))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">5.306866057708248e-14</code></pre><p>The interpolation error is measured as the RMS over every DFT state below the frozen-window cutoff, <a href="../../api/interpolation/#Wannier.band_energy_residual-Tuple{AbstractMatrix{&lt;:Real}, AbstractMatrix{&lt;:Real}}"><code>band_energy_residual</code></a>, comparing energy-ordered eigenvalues by index: the lowest Wannier band belongs to the lowest DFT band above the excluded ones. On this coarse mesh the SAWF is a few meV worse than the MLWF; on the 7 × 7 × 5 mesh of the paper it is slightly better (10.29 against 11.49 meV for the MLWF). The RMS is set by the off-mesh truncation of the mesh, not by the symmetry, and its difference between gauges has no systematic sign.</p><pre><code class="language-julia hljs">labels = (; mlwf_reconstructed = &quot;reconstructed MLWF&quot;, sawf_raw = &quot;SAWF&quot;, sawf_os = &quot;SAWF + OS&quot;)
+frozen_rms_meV(E) = 1000 * band_energy_residual(
+    E, E_dft; bands = (excluded + 1):size(E_dft, 1), window = (-Inf, win[&quot;dis_froz_max&quot;])
+).rms
+# the RMS of the three interpolants against the reference table of `dir`
+function print_rms(bands, dir)
+    table = read_table(joinpath(dir, &quot;table_interpolation.csv&quot;))
+    for key in keys(labels)
+        @printf(
+            &quot;%-20s frozen-window RMS = %.4f meV   reference %.4f\n&quot;, labels[key],
+            frozen_rms_meV(bands[key]), reference_row(table, String(key)).frozen_rms_meV
+        )
+    end
+    return nothing
+end
+print_rms(bands_md, reference_dir)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">reconstructed MLWF   frozen-window RMS = 28.4554 meV   reference 28.4554
+SAWF                 frozen-window RMS = 32.5789 meV   reference 32.5789
+SAWF + OS            frozen-window RMS = 32.5789 meV   reference 32.5789</code></pre><h2 id="Protected-quartets-at-X,-M,-R,-A"><a class="docs-heading-anchor" href="#Protected-quartets-at-X,-M,-R,-A">Protected quartets at X, M, R, A</a><a id="Protected-quartets-at-X,-M,-R,-A-1"></a><a class="docs-heading-anchor-permalink" href="#Protected-quartets-at-X,-M,-R,-A" title="Permalink"></a></h2><p>The reference states are DFT bands 37–48, three quartets around the Fermi level at each of the four boundary points. To compare, the twelve DFT states at a k-point are matched to Wannier eigenvalues by an order-preserving minimum-squared-error matching, the same rule as the paper: the contiguous block of twelve Wannier bands of least squared error (<code>band_energy_residual</code> with <code>block_search = true</code>); the width of a matched quartet is then the largest minus the smallest of its four Wannier energies.</p><pre><code class="language-julia hljs">function matched_bands(E, ik, selected)
+    residual = band_energy_residual(view(E, :, ik:ik), view(E_dft, :, ik:ik); bands = selected, block_search = true)
+    return only(residual.first_band) .+ (0:(length(selected) - 1))
+end
+
+selected = 37:48     # the DFT bands of the three quartets
+quartets = [(point, quartet) for point in (&quot;X&quot;, &quot;M&quot;, &quot;R&quot;, &quot;A&quot;) for quartet in (37:40, 41:44, 45:48)]
+width(E, ik, idx) = 1000 * (maximum(E[idx, ik]) - minimum(E[idx, ik]))
+# the width (meV) of every quartet in the matched Wannier spectrum `E`
+function quartet_widths(E)
+    return map(quartets) do (point, quartet)
+        ik = tick_index[point]
+        matched = matched_bands(E, ik, selected)
+        width(E, ik, matched[indexin(quartet, selected)])
+    end
+end
+# the widths of the three interpolants against the reference table of `dir`
+function print_widths(bands, dir)
+    degeneracies = read_table(joinpath(dir, &quot;table_degeneracies.csv&quot;))
+    widths = map(quartet_widths, bands)
+    @printf(&quot;%-3s %-6s %10s %20s %12s %12s\n&quot;, &quot;k&quot;, &quot;bands&quot;, &quot;DFT&quot;, values(labels)...)
+    for (i, (point, quartet)) in enumerate(quartets)
+        @printf(
+            &quot;%-3s %-6s %10.3e %20.3e %12.3e %12.3e\n&quot;, point, &quot;$(first(quartet))-$(last(quartet))&quot;,
+            width(E_dft, tick_index[point], quartet), (widths[key][i] for key in keys(labels))...
+        )
+    end
+    for key in keys(labels)
+        reference = getproperty(degeneracies, Symbol(&quot;$(key)_gap_meV&quot;))
+        @printf(&quot;%-20s max width %.3e meV (reference %.3e)\n&quot;, labels[key], maximum(widths[key]), maximum(reference))
+    end
+    return widths
+end
+widths_md = print_widths(bands_md, reference_dir);</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">k   bands         DFT   reconstructed MLWF         SAWF    SAWF + OS
+X   37-40   0.000e+00            3.755e+01    1.084e-10    4.263e-11
+X   41-44   0.000e+00            1.886e+02    1.179e-07    3.197e-11
+X   45-48   0.000e+00            4.649e+01    3.941e-08    1.599e-11
+M   37-40   0.000e+00            2.865e+01    3.109e-10    3.020e-11
+M   41-44   0.000e+00            3.042e+01    3.713e-10    3.730e-11
+M   45-48   0.000e+00            5.905e+01    4.528e-09    4.441e-11
+R   37-40   0.000e+00            4.835e+01    8.065e-10    3.197e-11
+R   41-44   0.000e+00            2.192e+02    4.158e-08    4.086e-11
+R   45-48   0.000e+00            4.416e+01    1.304e-08    1.954e-11
+A   37-40   0.000e+00            1.900e+01    3.636e-09    3.730e-11
+A   41-44   0.000e+00            3.288e+01    2.913e-10    4.796e-11
+A   45-48   0.000e+00            5.961e+01    6.288e-10    1.599e-11
+reconstructed MLWF   max width 2.192e+02 meV (reference 2.192e+02)
+SAWF                 max width 1.179e-07 meV (reference 1.179e-07)
+SAWF + OS            max width 4.796e-11 meV (reference 5.329e-11)</code></pre><p>The smallest and largest quartet width (meV) of the MLWF interpolant:</p><pre><code class="language-julia hljs">extrema(widths_md.mlwf_reconstructed)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(19.00340109710008, 219.1692997682839)</code></pre><p>The SAWF + OS widths are roundoff, which changes with the BLAS threading and summation order, so they agree with the reference only in magnitude. The MLWF interpolant splits the protected quartets by tens to hundreds of meV, the range above. The raw interpolant of the SAWF gauge keeps them degenerate to <span>$10^{-7}$</span> meV: the symmetry comes from the gauge, and what remains is its covariance residual, at the optimizer tolerance. SAWF + OS removes that residual and reaches roundoff, <span>$10^{-11}$</span> meV. The symmetrization changes the SAWF interpolant by no more than it changes it on the mesh, a few <span>$10^{-9}$</span> eV:</p><pre><code class="language-julia hljs">md_summary = TOML.parsefile(joinpath(reference_dir, &quot;summary.toml&quot;))
+@printf(
+    &quot;max |raw SAWF − SAWF + OS| along the path: %.3e eV (reference %.3e)\n&quot;,
+    maximum(abs, bands_md.sawf_raw - bands_md.sawf_os), md_summary[&quot;max_raw_to_os_sawf_difference_eV&quot;]
+)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">max |raw SAWF − SAWF + OS| along the path: 2.826e-09 eV (reference 2.826e-09)</code></pre><h3 id="Doublets-at-Z"><a class="docs-heading-anchor" href="#Doublets-at-Z">Doublets at Z</a><a id="Doublets-at-Z-1"></a><a class="docs-heading-anchor-permalink" href="#Doublets-at-Z" title="Permalink"></a></h3><p>At Z the DFT bands 45–48 form two distinct Kramers doublets 16 meV apart. The splitting <em>within</em> a doublet tests the symmetry, the separation of the two doublet means tests the accuracy of the energies. The MLWF splits the doublets by several meV and SAWF + OS does not; on this coarse mesh every interpolant misplaces the upper doublet by 80 meV or more, so neither reproduces the separation: exact degeneracies and accurate doublet energies are distinct properties.</p><pre><code class="language-julia hljs">iz = tick_index[&quot;Z&quot;]
+doublets = read_table(joinpath(reference_dir, &quot;table_Z_doublets.csv&quot;))
+@printf(&quot;%-20s %16s %16s %16s\n&quot;, &quot;interpolant&quot;, &quot;45-46 split&quot;, &quot;47-48 split&quot;, &quot;separation (meV)&quot;)
+@printf(&quot;%-20s %16.3e %16.3e %16.3f\n&quot;, &quot;DFT&quot;, width(E_dft, iz, 45:46), width(E_dft, iz, 47:48), 1000 * (sum(E_dft[47:48, iz]) - sum(E_dft[45:46, iz])) / 2)
+for key in (:mlwf_reconstructed, :sawf_os)
+    E = bands_md[key]
+    matched = matched_bands(E, iz, selected)
+    low, high = matched[indexin(45:46, selected)], matched[indexin(47:48, selected)]
+    reference = reference_row(doublets, String(key))   # the first row of `key`, doublet 45-46
+    @printf(
+        &quot;%-20s %16.3e %16.3e %16.3f   (reference separation %.3f)\n&quot;, labels[key], width(E, iz, low),
+        width(E, iz, high), 1000 * (sum(E[high, iz]) - sum(E[low, iz])) / 2, reference.doublet_separation_meV
+    )
+end</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">interpolant               45-46 split      47-48 split separation (meV)
+DFT                         0.000e+00        0.000e+00           16.400
+reconstructed MLWF          4.036e+00        6.858e+00          139.276   (reference separation 139.276)
+SAWF + OS                   3.553e-12        7.105e-12           89.479   (reference separation 89.479)</code></pre><h2 id="A-realization-that-is-not-covariant:-Wigner–Seitz-replicas"><a class="docs-heading-anchor" href="#A-realization-that-is-not-covariant:-Wigner–Seitz-replicas">A realization that is not covariant: Wigner–Seitz replicas</a><a id="A-realization-that-is-not-covariant:-Wigner–Seitz-replicas-1"></a><a class="docs-heading-anchor-permalink" href="#A-realization-that-is-not-covariant:-Wigner–Seitz-replicas" title="Permalink"></a></h2><p>The MD scheme selects the lattice vectors of each hopping by distance between Wannier centers alone, so a covariant gauge gives a covariant realization. The Wigner–Seitz (WS) scheme without replica selection puts every hopping on the Wigner–Seitz supercell of the home cell, whatever the centers; for a cell with several sites, as here, it is not covariant. The same gauges with <code>Rspace_scheme = WignerSeitz()</code>: the symmetrization now has to complete the stars of R-vectors that the realization cut,</p><pre><code class="language-julia hljs">wigner_seitz_dir = joinpath(reference_dir, &quot;wigner_seitz&quot;)
+tb_ws = interpolants(WignerSeitz())
+(n_Rvectors(tb_ws.sawf_raw), n_Rvectors(tb_ws.sawf_os))</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">(75, 147)</code></pre><p>and the raw SAWF interpolant splits the quartets as the MLWF does, while SAWF + OS keeps them degenerate in this realization too.</p><pre><code class="language-julia hljs">bands_ws = interpolated_bands(tb_ws)
+widths_ws = print_widths(bands_ws, wigner_seitz_dir);</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">k   bands         DFT   reconstructed MLWF         SAWF    SAWF + OS
+X   37-40   0.000e+00            1.831e+01    7.631e+00    2.487e-11
+X   41-44   0.000e+00            1.941e+02    8.324e+01    2.842e-11
+X   45-48   0.000e+00            3.107e+01    1.131e+01    3.375e-11
+M   37-40   0.000e+00            6.467e+01    1.381e+01    3.375e-11
+M   41-44   0.000e+00            3.952e+01    6.800e+00    3.020e-11
+M   45-48   0.000e+00            6.196e+01    1.673e+01    3.730e-11
+R   37-40   0.000e+00            3.502e+01    7.865e+00    4.619e-11
+R   41-44   0.000e+00            2.200e+02    1.146e+02    2.487e-11
+R   45-48   0.000e+00            3.047e+01    6.285e+01    2.665e-11
+A   37-40   0.000e+00            3.084e+01    3.443e+01    3.730e-11
+A   41-44   0.000e+00            3.250e+01    6.525e+00    3.730e-11
+A   45-48   0.000e+00            7.035e+01    5.902e+00    2.309e-11
+reconstructed MLWF   max width 2.200e+02 meV (reference 2.200e+02)
+SAWF                 max width 1.146e+02 meV (reference 1.146e+02)
+SAWF + OS            max width 4.619e-11 meV (reference 3.197e-11)</code></pre><p>The enforced degeneracies of SAWF + OS do not depend on the realization; its off-mesh energies still do, through the truncation error:</p><pre><code class="language-julia hljs">print_rms(bands_ws, wigner_seitz_dir)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">reconstructed MLWF   frozen-window RMS = 30.5418 meV   reference 30.5418
+SAWF                 frozen-window RMS = 35.4620 meV   reference 35.4620
+SAWF + OS            frozen-window RMS = 33.6057 meV   reference 33.6057</code></pre><h2 id="OS-requires-a-covariant-gauge"><a class="docs-heading-anchor" href="#OS-requires-a-covariant-gauge">OS requires a covariant gauge</a><a id="OS-requires-a-covariant-gauge-1"></a><a class="docs-heading-anchor-permalink" href="#OS-requires-a-covariant-gauge" title="Permalink"></a></h2><p>The symmetrization averages the Wannier-gauge operators with the SAWF orbital representations. For a covariant gauge it is the identity on the mesh, up to the residual it removes. The MLWF gauge does not transform under those representations: the same average applied to it destroys the reproduction of the input eigenvalues on the mesh, by eV. <a href="../../api/interpolation/#Wannier.TightBindingModel"><code>TightBindingModel</code></a> of a <code>Model</code> takes the symmetry as the <code>symmetry</code> keyword.</p><pre><code class="language-julia hljs">mesh = kpoints(model)
+mesh_shift(a, b) = maximum(abs, interpolate(a, BandEnergy(), mesh).band_energy - interpolate(b, BandEnergy(), mesh).band_energy)
+tb_recon_os = TightBindingModel(model, U_recon; symmetry = sm.constraint.wannier_symmetry)
+@printf(
+    &quot;on-mesh eigenvalue shift by OS: MLWF %.3f eV (reference %.3f), SAWF %.3e eV (reference %.3e)\n&quot;,
+    mesh_shift(tb_recon_os, tb_md.mlwf_reconstructed), md_summary[&quot;mlwf_os_mesh_shift_eV&quot;],
+    mesh_shift(tb_md.sawf_os, tb_md.sawf_raw), md_summary[&quot;sawf_os_mesh_shift_eV&quot;]
+)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">on-mesh eigenvalue shift by OS: MLWF 6.644 eV (reference 6.644), SAWF 2.826e-09 eV (reference 2.826e-09)</code></pre><h2 id="Figure"><a class="docs-heading-anchor" href="#Figure">Figure</a><a id="Figure-1"></a><a class="docs-heading-anchor-permalink" href="#Figure" title="Permalink"></a></h2><p>Left: bands along the path around the Fermi level, DFT against SAWF + OS. Right: the quartet widths on a logarithmic scale, with MD replicas (filled) and for the raw SAWF also with WS replicas (open); zero widths are drawn at <span>$10^{-12}$</span> meV.</p><pre><code class="language-julia hljs">using CairoMakie
+
+fig = Figure(; size = (1000, 420))
+ax = Axis(fig[1, 1]; ylabel = &quot;E − E_F (eV)&quot;, title = &quot;ZrSiS with SOC, $(join(kgrid(model), &quot;×&quot;)) mesh&quot;)
+Wannier.bandplot!(ax, kpath, E_dft .- E_F; linecolor = :black, label = &quot;DFT&quot;)
+Wannier.bandplot!(ax, kpath, bands_md.sawf_os .- E_F; linecolor = :red, linestyle = :dash, label = &quot;SAWF + OS&quot;)
+ax.xticks = (x[ticks(kpath).indices], unicode_kpoint_labels(ticks(kpath).labels))
+xlims!(ax, extrema(x)...)
+ylims!(ax, -0.5, 1.5)
+axislegend(ax; position = :rt)
+
+wax = Axis(fig[1, 2]; yscale = log10, ylabel = &quot;quartet width (meV)&quot;, xticks = (1:12, [&quot;$p $(first(q))–$(last(q))&quot; for (p, q) in quartets]), xticklabelrotation = π / 3)
+for (values, label, color, marker) in (
+        (widths_md.mlwf_reconstructed, &quot;reconstructed MLWF&quot;, :seagreen, :utriangle),
+        (widths_md.sawf_raw, &quot;SAWF&quot;, :darkorange, :diamond),
+        (widths_md.sawf_os, &quot;SAWF + OS&quot;, :red, :rect),
+    )
+    scatter!(wax, 1:12, max.(values, 1.0e-12); color, marker, markersize = 11, label)
+end
+scatter!(
+    wax, 1:12, widths_ws.sawf_raw; color = :transparent, strokecolor = :darkorange, strokewidth = 1.5,
+    marker = :diamond, markersize = 11, label = &quot;SAWF, WS replicas&quot;
+)
+axislegend(wax; position = :rc)
+fig</code></pre><img src="2ecdcef6.png" alt="Example block output" width="1000" height="420"/><h2 id="What-to-take-away"><a class="docs-heading-anchor" href="#What-to-take-away">What to take away</a><a id="What-to-take-away-1"></a><a class="docs-heading-anchor-permalink" href="#What-to-take-away" title="Permalink"></a></h2><ul><li>The spinor IBZ files (12 of 75 k-points) reconstruct the full mesh; the symmetric problem is feasible with 28 to 40 frozen states per k-point.</li><li>The SAWF gauge costs about 11 Å² of spread. Its RMS error against DFT is comparable to that of the MLWF: a few meV worse on this mesh, slightly better on the 7 × 7 × 5 mesh of the paper.</li><li>Off-mesh symmetry is set by the gauge: with minimum-distance replicas the SAWF interpolant keeps every quartet degenerate to <span>$10^{-7}$</span> meV, against tens to hundreds of meV for the MLWF, and SAWF + OS to roundoff. On the 7 × 7 × 5 mesh the numbers are 27 meV for the MLWF, <span>$4 \times 10^{-7}$</span> meV for the SAWF and below <span>$5 \times 10^{-11}$</span> meV for SAWF + OS.</li><li>Wigner–Seitz replicas break the symmetry of every raw interpolant; SAWF + OS keeps the quartets degenerate in either realization. OS needs a covariant gauge: applied to the MLWF gauge it shifts the mesh eigenvalues by eV.</li></ul><hr/><p><em>This page was generated using <a href="https://github.com/fredrikekre/Literate.jl">Literate.jl</a>.</em></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../sawf_ge4ru4/">« 4.2 Ge4Ru4</a><a class="docs-footer-nextpage" href="../sawf_gaas/">4.4 GaAs: projectability with SOC »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Friday 25 December 2026 02:44">Friday 25 December 2026</span>. Using Julia version 1.13.5.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
