@@ -60,80 +60,44 @@ vector path of the columns of matrix_path
 function choose_pole(
         matrix_path::AbstractArray{T, 3}, columns::Vector{Int}, prev_poles::AbstractMatrix{T}
     ) where {T <: Complex}
-    # Number of iterations to find a pole far enough from the path
-    n_iter = 100
-
-    if isempty(columns)
-        columns = [1]
-    else
-        columns = [columns; length(columns) + 1]
-    end
-
+    col = length(columns) + 1
+    columns = [columns; col]
     n_col = size(matrix_path, 2)
-    n_k = size(matrix_path, 3)
+    vec_path = view(matrix_path, :, col, :)
 
-    col = columns[end]
-    @assert col <= n_col
-
-    vec_path = matrix_path[:, col, :]
-
-    # diameter
-    diam = maximum([norm(vec_path[:, i] - vec_path[:, j]) for i in 1:n_k, j in 1:n_k])
-    @debug "diamater = $diam"
-
-    pole = zero(vec_path[:, 1])
-    pole[col] = 1.0
-
-    m = 1
-    max_dist = 0.0
-    max_pole = deepcopy(pole)
-    # fixed seed: the fallback poles are arbitrary, but the gauge must be reproducible
-    rng = MersenneTwister(0)
-
-    if diam > 1.5
-        # If the diameter of the path on the sphere is too big,
-        # try a list of cardinal points as poles.
-        while m < n_iter
-            dist = minimum([norm(pole + vec_path[:, i]) for i in 1:n_k])
-
-            if dist > max_dist
-                max_pole = deepcopy(pole)
-                max_dist = dist
-            end
-
-            if m <= n_col
-                pole = zero(pole)
-                pole[m] = 1
-            elseif m > n_col && m <= 2 * n_col
-                pole = zero(pole)
-                pole[m - n_col] = -1
-            else
-                pole = randn(rng, n_col) + randn(rng, n_col) * im
-            end
-
-            P = Matrix{T}(I, n_col, n_col) - prev_poles * prev_poles'
-            pole = P * pole
-            pole = pole / norm(pole)
-
-            m += 1
-        end
-
-        pole = max_pole
-
-        if m <= 2 * n_col
-            @debug "Pole chosen by cardinal point" max_dist
-        else
-            @debug "Pole chosen randomly" max_dist
-        end
-    else
-        # If the diameter of the path is small, the Barycenter of the path is a good pole.
-        @debug "Pole chosen by Barycenter of path"
-        pole = dropdims(sum(vec_path; dims = 2); dims = 2)
-
-        @assert norm(pole) > 1.0e-1
-        pole = pole / norm(pole)
+    # At t = 0 the earlier columns are fixed at their poles. Every candidate,
+    # including the barycenter, must lie in the remaining orthogonal complement.
+    P = I - prev_poles * prev_poles'
+    tol = sqrt(eps(real(T)))
+    diam = maximum(norm(x - y) for x in eachcol(vec_path), y in eachcol(vec_path))
+    if diam <= 1.5
+        pole = P * vec(sum(vec_path; dims = 2))
+        norm(pole) > tol && return columns, normalize!(pole)
     end
 
+    # Try the projected coordinate axes and then reproducible random points.
+    # The longest projected axis is nonzero even if e_col was already used.
+    pole = normalize(P[:, argmax(real.(diag(P)))])
+    max_dist = -Inf
+    rng = MersenneTwister(0)
+    for m in 0:max(98, 2 * n_col)
+        if m == 0
+            candidate = P[:, col]
+        elseif m <= n_col
+            candidate = P[:, m]
+        elseif m <= 2 * n_col
+            candidate = -P[:, m - n_col]
+        else
+            candidate = P * (randn(rng, real(T), n_col) + im * randn(rng, real(T), n_col))
+        end
+        norm(candidate) > tol || continue
+        normalize!(candidate)
+        dist = minimum(norm(candidate + v) for v in eachcol(vec_path))
+        if dist > max_dist
+            pole = candidate
+            max_dist = dist
+        end
+    end
     return columns, pole
 end
 
@@ -325,15 +289,12 @@ function matrix_transport(
             e1[1] = 1
 
             for ik in 1:n_k
-                Us = zeros(CT, n_col, n_c, n_k)
-
-                # compute GLS2019 Eq. (7): c(k,t=1)
+                # GLS2019 Eq. (7): express the pole in the transported
+                # complement at t = 0, where the contraction starts.
                 for j in 1:n_c
-                    Us[:, j, ik] = U[:, col + j - 1, ik, end]
-                    c[j, ik, 1] = Us[:, j, ik]' * pole
+                    c[j, ik, 1] = dot(view(U, :, col + j - 1, ik, 1), pole)
                 end
 
-                # from c(k,t=1) to c(k,t)
                 for j in 1:n_t
                     c[:, ik, j] = (1 - t[j]) * c[:, ik, 1] + t[j] * e1
                     c[:, ik, j] /= norm(c[:, ik, j])
