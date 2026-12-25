@@ -64,7 +64,7 @@ struct MaximalKpointIrreps
     """number of bands or orbitals"""
     dimension::Int
 
-    """the maximal kpoints found, e.g. `["Γ", "X", "W", "L"]`"""
+    """the maximal kpoints found, e.g. `["Γ", "X", "L", "W"]`"""
     klabels::Vector{String}
 
     """those kpoints in the user's fractional coordinates"""
@@ -234,7 +234,7 @@ struct BandRepresentationTerm
     dimension::Int
 
     """the position of the band representation in Crystalline's
-    `calc_bandreps` list for the space group (spinless site irreps, also for
+    `bandreps` list for the space group (spinless site irreps, also for
     the spinful `:projections` basis, whose site representation is that irrep
     ⊗ spin ½), or in the list of numerically induced elementary band
     representations (spinful `:elementary` basis)"""
@@ -624,7 +624,7 @@ close). A non-empty result is necessary, not sufficient, for Wannier
 functions of that symmetry: check candidates on the full mesh with
 [`wannier_feasibility`](@ref) and with mesh refinement.
 
-Spinless: the band representations of Crystalline's `calc_bandreps`.
+Spinless: the band representations of Crystalline's `bandreps`.
 Spinful, two bases:
 - `basis = :elementary`: every elementary band representation (the site
   coreps of the s to f spinor shells). This is the statement of topological

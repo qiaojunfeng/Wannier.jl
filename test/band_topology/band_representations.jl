@@ -201,7 +201,7 @@ end
 
 @testitem "bloch_irreps, induced_irreps: Si valence bands and trial orbitals" setup = [BandRepresentationSi] begin
     bands = bloch_irreps(BlochSymmetry(isym), eigenvalues, setting)
-    @test bands.klabels == ["Γ", "X", "W", "L"]
+    @test bands.klabels == ["Γ", "X", "L", "W"]
     @test isempty(bands.missing_klabels)
     @test bands.time_reversal
     content = Dict(zip(bands.klabels, Dict.(bands.irreps)))
@@ -263,7 +263,7 @@ end
 
 @testitem "suggest_projections: every s/p/d site irrep of Fd-3m, loud failure otherwise" setup = [BandRepresentationSi] begin
     using Crystalline
-    brs = calc_bandreps(227, Val(3); timereversal = true)
+    brs = bandreps(227, Val(3); timereversal = true)
     expressible = Dict{String, Vector{String}}()
     for (j, b) in enumerate(brs)
         wp = Crystalline.position(group(b.siteir))
@@ -327,7 +327,7 @@ end
     isym = read_isym(prefix * ".isym")
     eigenvalues = read_eig(prefix * ".ieig")
     bands = bloch_irreps(BlochSymmetry(isym), eigenvalues, setting; bands = 1:16)
-    @test bands.klabels == ["Γ", "X", "R", "M"]
+    @test bands.klabels == ["Γ", "R", "M", "X"]
     c = only(decompose_band_representation(bands))
     # BCS names the complex pair of site symmetry 3 ¹E²E (Crystalline: E)
     @test sprint(show, c) == "2×(4a|A₁) + (4a|¹E²E) [16 bands]"
@@ -346,7 +346,7 @@ end
 @testitem "band representations: BCS site-irrep labels and unsupported data" begin
     using Wannier, Wannier.Datasets, WannierIO, Crystalline, Spglib
     ext = Base.get_extension(Wannier, :WannierCrystallineExt)
-    brs = calc_bandreps(191, Val(3); timereversal = true)
+    brs = bandreps(191, Val(3); timereversal = true)
     labels = ext._site_irrep_labels(191, brs, true)
     at(w, crystalline) = only(
         labels[j] for (j, b) in enumerate(brs)
@@ -358,7 +358,7 @@ end
     # B₂ and B₃ of 222 at 8b of I4₁/acd induce the same irreps at every maximal
     # kpoint; Crystalline's B₂ is BCS B₁, so its B₁ must not stay B₁
     for (sgnum, w) in ((142, "8b"), (230, "24c"))
-        brs = calc_bandreps(sgnum, Val(3); timereversal = true, include_nonmaximal = true)
+        brs = bandreps(sgnum, Val(3); timereversal = true, include_nonmaximal = true)
         labels = ext._site_irrep_labels(sgnum, brs, true)
         @test sort(labels[[ext._wyckoff_label(Crystalline.position(group(b.siteir))) == w for b in brs]]) ==
             ["A", "B₁", "B₂", "B₃"]
@@ -378,7 +378,7 @@ end
     @test_throws ArgumentError decompose_band_representation(irreps)
 end
 
-@testitem "spinful band representations: complete site coreps (BCS double-group table)" begin
+@testitem "spinful band representations: complete site coreps (Crystalline double groups)" begin
     using Wannier, Crystalline, Spglib, LinearAlgebra
     ext = Base.get_extension(Wannier, :WannierCrystallineExt)
     # a crystal of the group: the orbit of a generic point in the primitive cell
@@ -391,7 +391,8 @@ end
     end
     # the numerically induced elementary band representations (site coreps of
     # the s–f spinor shells, time-reversal paired by the Herring test) match the
-    # BCS spinful table in number and dimension at every maximal position
+    # spinful band representations of Crystalline, induced from its double-group
+    # site irreps, in number and dimension at every maximal position
     for sgnum in (2, 47, 129, 139, 164, 166, 191, 194, 216, 227)
         setting = setting_for(sgnum)
         @test setting.spacegroup_number == sgnum
@@ -402,7 +403,8 @@ end
         end
         bcs = Dict{String, Vector{Int}}()
         for b in bandreps(sgnum, 3; spinful = true, timereversal = true)
-            push!(get!(bcs, b.wyckpos, Int[]), b.dim)
+            wyckoff = ext._wyckoff_label(Crystalline.position(group(b.siteir)))
+            push!(get!(bcs, wyckoff, Int[]), occupation(b.n))
         end
         @test Dict(w => sort(d) for (w, d) in mine) == Dict(w => sort(d) for (w, d) in bcs)
     end
@@ -767,7 +769,7 @@ end
     coarse_eigenvalues = read_eig(joinpath(root, "k5", "Si2.ieig"))
     Wannier.clean_littlegroup_reps!(coarse_isym.littlegroup_reps, coarse_eigenvalues)
     coarse = bloch_irreps(BlochSymmetry(coarse_isym), coarse_eigenvalues, setting; bands = 1:4)
-    @test coarse.missing_klabels == ["X", "W", "L"]
+    @test coarse.missing_klabels == ["X", "L", "W"]
     candidates = @test_logs (:warn,) decompose_band_representation(coarse; allow_missing_kpoints = true)
     @test Set(only(c.terms).wyckoff for c in candidates) == Set(["16c", "16d"])
     bands = bloch_irreps(BlochSymmetry(isym), eigenvalues, setting; bands = 1:4)

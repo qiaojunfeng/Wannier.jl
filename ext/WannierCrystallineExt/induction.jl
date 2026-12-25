@@ -197,7 +197,7 @@ const _GENERIC_PARAMETERS = V3(0.1234, 0.2345, 0.3456)
 """Representative point (input setting) of each maximal Wyckoff position of the setting's group."""
 function _maximal_positions(setting::StandardSetting)
     P, p = M3(setting.transformation), V3(setting.origin_shift)
-    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = true)
+    brs = bandreps(setting.spacegroup_number, Val(3); timereversal = true)
     positions = Tuple{String, V3, Int}[]
     for b in brs
         wp = Crystalline.position(group(b.siteir))

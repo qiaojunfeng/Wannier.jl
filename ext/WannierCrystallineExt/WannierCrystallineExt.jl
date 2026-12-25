@@ -9,7 +9,7 @@ module WannierCrystallineExt
 # - `sg`     the Crystalline space group (conventional setting, all
 #            centering copies), `lg` a little group, `lgirs` its irreps
 #            (time-reversal coreps when requested)
-# - `brs`    `calc_bandreps` of the space group (maximal Wyckoff positions)
+# - `brs`    `bandreps` of the space group (maximal Wyckoff positions)
 # - `siteg`  the site group of a Wyckoff position, `siteirs` its site irreps
 #            (realified: time-reversal coreps)
 # - `seitz`  a `(W, w)` pair of `SMatrix`/`SVector`, composed exactly
@@ -23,8 +23,8 @@ using Wannier.DocStringExtensions: FIELDS
 using Wannier: StandardSetting, IrrepMultiplet, MaximalKpointIrreps
 using Wannier: BandRepresentationTerm, BandRepresentationCombination, RelativisticHydrogenOrbital
 using WannierIO: WannierIO, SymOp, HydrogenOrbital, SpinorHydrogenOrbital
-using Crystalline: Crystalline, SymOperation, LGIrrep, NewBandRep, SiteGroup,
-    WyckoffPosition, calc_bandreps, wyckoffs, orbit, operations, rotation,
+using Crystalline: Crystalline, SymOperation, LGIrrep, BandRep, SiteGroup,
+    WyckoffPosition, bandreps, wyckoffs, orbit, operations, rotation,
     translation, multiplicity, group, klabel, realify, cosets, multiplicities,
     occupation
 using Spglib: Spglib, get_dataset, get_dataset_with_hall_number, get_spacegroup_type
@@ -37,6 +37,7 @@ const M3 = SMatrix{3, 3, Float64, 9}
 const V3 = SVector{3, Float64}
 
 include("setting.jl")
+include("bcs_site_irrep_labels.jl")
 include("irreps.jl")
 include("induction.jl")
 include("decomposition.jl")

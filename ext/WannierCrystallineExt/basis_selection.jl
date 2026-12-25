@@ -111,8 +111,8 @@ function _superset_system(
             end
         end
     end
-    # columns in the order of `calc_bandreps`, then those of the other positions
-    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = irreps.time_reversal)
+    # columns in the order of `bandreps`, then those of the other positions
+    brs = bandreps(setting.spacegroup_number, Val(3); timereversal = irreps.time_reversal)
     tabulated = collect(
         zip(
             [_wyckoff_label(Crystalline.position(group(b.siteir))) for b in brs],
