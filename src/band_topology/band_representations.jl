@@ -316,8 +316,8 @@ struct SiteIrreps
     """the site in the user's fractional coordinates"""
     center::Vec3{Float64}
 
-    """the labels of the site irreps, as in [`SiteIrrepTerm`](@ref): BCS
-    or Mulliken names when single-valued, provisional `"2c(d½)"` labels when
+    """the labels of the site irreps, as in [`SiteIrrepTerm`](@ref): Mulliken
+    names when single-valued, provisional `"2c(d½)"` labels when
     double-valued (see [`decompose_band_representation`](@ref))"""
     labels::Vector{String}
 
@@ -792,7 +792,7 @@ labels of the same basis.
 `site` and the labels are as in [`decompose_site_orbitals`](@ref): an atom
 index into `setting.atom_positions`, a Wyckoff label of the standard
 setting or a point in the user's fractional coordinates, and the time-reversal coreps (physically real irreps) of the site
-symmetry, with BCS names at the maximal Wyckoff positions.
+symmetry, with the Mulliken names of Crystalline.
 
 Requires `using Crystalline, Spglib` (package extension).
 """
@@ -824,11 +824,12 @@ irreps when it isolates every copy. A copy that mixes harmonics in every
 candidate local axes is left out of `orbitals` (see
 [`SiteIrrepTerm`](@ref)), while its content is still reported.
 
-Labels: at the maximal Wyckoff positions, the BCS names of the site irreps,
-as in [`decompose_band_representation`](@ref); at the other positions,
-Crystalline's Mulliken labels (`siteirreps(...; mulliken = true)`, realified),
-which may differ from the BCS tables for some orientations of the site
-symmetry (e.g. `E` for the `¹E²E` pair of a threefold axis).
+Labels: Crystalline's Mulliken labels of the site irreps
+(`siteirreps(...; mulliken = true)`, realified), as in
+[`decompose_band_representation`](@ref). The tables of the Bilbao
+Crystallographic Server name some of them differently: `¹E²E` for the `E`
+pair of a threefold or fourfold axis, `A₁` for the `A` of 3 and 222, and the
+`B` irreps of 222, mm2 and mmm in another order at some sites.
 
 A site irrep that no `l ≤ 3` shell contains never appears here, e.g. A₂ of
 -43m; [`site_irreps`](@ref) lists them all.
