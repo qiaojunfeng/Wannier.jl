@@ -173,6 +173,7 @@ flux" (the outer face last). Returns the primal tree links `(:h, a, b)` joining
 """
 function _face_dual_tree(Φbox::AbstractMatrix, root::NTuple{2, Int})
     nfa, nfb = size(Φbox)
+    tol = _flux_tolerance(eltype(Φbox))
     n_a, n_b = nfa + 1, nfb + 1
     face(a, b) = (1 <= a <= nfa && 1 <= b <= nfb) ? a + (b - 1) * nfa : nfa * nfb + 1
     outer = nfa * nfb + 1
@@ -194,7 +195,7 @@ function _face_dual_tree(Φbox::AbstractMatrix, root::NTuple{2, Int})
             f1, f2 = link[4], link[5]
             xor(intree[f1], intree[f2]) || continue
             f = intree[f1] ? f2 : f1
-            if flux(f) > bestflux || best == 0
+            if flux(f) > bestflux + tol || best == 0
                 best, bestflux = ib, flux(f)
             end
         end
@@ -230,7 +231,7 @@ function _transport_face_flux!(U, model::Model{T}, xyz_k, tx, ty, log_interp::Bo
 
     # 1. flux map of the k1k2 plane, indexed by the lower corner of each plaquette
     Φ = plaquette_flux(model, U)[:, :, 1, 3]
-    ih, jh = Tuple(argmax(Φ))
+    ih, jh = Tuple(_hottest_plaquette(Φ))
     # rectangle coordinates (a, b) ↦ mesh indices, with the hottest plaquette at the centre
     ah, bh = n_kx ÷ 2, n_ky ÷ 2
     mi(a) = mod1(a + ih - ah, n_kx)
