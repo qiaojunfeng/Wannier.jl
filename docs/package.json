@@ -4,8 +4,6 @@
     "@types/markdown-it-footnote": "^3.0.4"
   },
   "scripts": {
-    "predocs:build": "node prepare.mjs",
-    "predocs:dev": "node prepare.mjs",
     "docs:dev": "vitepress dev build/.documenter",
     "docs:build": "vitepress build build/.documenter",
     "docs:preview": "vite preview --outDir build/1 --host 127.0.0.1 --port 4173 --strictPort"

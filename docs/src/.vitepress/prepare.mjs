@@ -1,4 +1,4 @@
-// Prepare the local VitePress preview after Documenter writes its Markdown.
+// Prepare the VitePress inputs after Documenter writes its Markdown.
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -23,7 +23,7 @@ function update(file, transform) {
 // Link to the static Pluto export without passing it through the Vue router.
 update('theory/initial_projection.md', text => text.replace(
   '[click here to download](theory/pluto_fourier.html)',
-  '<a href="/theory/pluto_fourier.html" download>Download the notebook</a>'
+  '<a href="./pluto_fourier.html" download>Download the notebook</a>'
 ))
 
 // A few docstrings retain literal @ref links. Use the rendered API anchors

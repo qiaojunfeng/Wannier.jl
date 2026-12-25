@@ -110,7 +110,8 @@ end
 # Literate fills the badge URLs from the CI environment only; elsewhere it
 # leaves `<unknown>`, which Documenter flags as a missing local file. Local
 # builds point the badges at the dev docs, as a push to `main` would.
-literate_config = if haskey(ENV, "GITHUB_ACTIONS")
+event = get(ENV, "GITHUB_EVENT_NAME", "")
+literate_config = if event == "push"
     Dict{String, Any}()
 else
     Dict{String, Any}(
@@ -161,12 +162,22 @@ for (i, (group, pages)) in enumerate(EXAMPLES)
     push!(examples_pages, "$i $group" => numbered)
 end
 
-# generate the HTML pages by Documenter.jl
+# Build each version at its own base URL. Pull requests build without publishing.
+repo = "github.com/qiaojunfeng/Wannier.jl"
+devbranch = "main"
+deploy_decision = if event == "pull_request"
+    Documenter.DeployDecision(; all_ok = false, subfolder = "dev")
+else
+    nothing
+end
+
 makedocs(;
     sitename = "Wannier.jl",
     format = DocumenterVitepress.MarkdownVitepress(;
-        repo = "github.com/qiaojunfeng/Wannier.jl", devbranch = "main",
-        deploy_url = "https://wannierjl.org", build_vitepress = false,
+        repo, devbranch, deploy_decision,
+        deploy_url = "https://wannierjl.org",
+        # Literate points Binder and nbviewer at the full release tag.
+        keep = :patch,
     ),
     authors = "Junfeng Qiao and contributors.",
     clean = true,
@@ -204,5 +215,22 @@ makedocs(;
         "Development" => ["Architecture" => "development/architecture.md"],
     ],
     plugins = [links, fallbacks],
-    warnonly = true,
+    warnonly = Documenter.except(:example_block),
 )
+
+# Check the actual static outputs before publishing any version. The Markdown
+# alone can build successfully even when GitHub Pages would return a 404.
+if event in ("pull_request", "push")
+    build = joinpath(@__DIR__, "build")
+    for (i, base) in enumerate(readlines(joinpath(build, "bases.txt")))
+        site = joinpath(build, string(i))
+        for name in example_names, ext in ("html", "ipynb", "jl")
+            file = joinpath(site, "examples", "$name.$ext")
+            isfile(file) || error("Missing example file for $base: $file")
+        end
+    end
+end
+
+if event == "push"
+    DocumenterVitepress.deploydocs(; repo, devbranch)
+end

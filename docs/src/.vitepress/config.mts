@@ -1,3 +1,4 @@
+import './prepare.mjs'
 import { defineConfig } from 'vitepress'
 import { tabsMarkdownPlugin } from 'vitepress-plugin-tabs'
 import { mathjaxPlugin } from './mathjax-plugin'
@@ -14,8 +15,16 @@ for (const section of navigation.sidebar) {
   }
 }
 
+const { base } = { base: 'REPLACE_ME_DOCUMENTER_VITEPRESS' }
+const versioned = base !== '/'
+
 export default defineConfig({
-  base: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
+  base,
+  head: versioned ? [
+    // REPLACE_ME_DOCUMENTER_VITEPRESS_NOINDEX
+    ['script', { src: 'REPLACE_ME_DOCUMENTER_VITEPRESS_VERSIONS_JS' }],
+    ['script', { src: base + 'siteinfo.js' }]
+  ] : [],
   title: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
   description: 'Wannier functions and electronic structure interpolation in Julia',
   outDir: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
@@ -43,7 +52,8 @@ export default defineConfig({
       { text: 'Guide', link: '/start' },
       { text: 'Examples', link: '/examples/' },
       { text: 'Theory', link: '/theory/normalization' },
-      { text: 'API', link: '/api/model' }
+      { text: 'API', link: '/api/model' },
+      ...(versioned ? [{ component: 'VersionPicker' }] : [])
     ],
     sidebar: navigation.sidebar,
     socialLinks: [{ icon: 'github', link: 'REPLACE_ME_DOCUMENTER_VITEPRESS' }]
