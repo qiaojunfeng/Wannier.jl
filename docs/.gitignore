@@ -3,3 +3,6 @@ build/
 # Keep this rule here because Documenter would copy src/.gitignore
 # into the build and Git would skip the published Literate examples.
 /src/examples/
+
+/node_modules/
+/package-lock.json

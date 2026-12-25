@@ -1,16 +1,22 @@
-# Foreword to the examples
+# Examples
 
 ```@meta
 CurrentModule = Wannier
 ```
 
-If you have already been familiar with the Wannierization workflow using
-Wannierization workflow using Quantum ESPRESSO and wannier90, the following
-examples should be easy to follow.
-As a side note, some good wannier90 tutorials can be found at
+Start with silicon to learn the basic workflow, or choose a group to browse
+examples by calculation. Each example includes Julia code and a notebook.
 
-- `examples` and `tutorials.pdf` of [`Wannier90`](https://github.com/wannier-developers/wannier90/tree/develop/examples)
-- <https://github.com/wannier-developers/wannier-tutorials>
+```@raw html
+<script setup>
+import ExampleIndex from './components/ExampleIndex.vue'
+</script>
+
+<ExampleIndex />
+```
+
+For background on the Quantum ESPRESSO and Wannier90 workflow, see the
+[Wannier90 tutorials](https://github.com/wannier-developers/wannier-tutorials).
 
 !!! warning
 

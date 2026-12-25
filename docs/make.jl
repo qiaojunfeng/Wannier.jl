@@ -1,4 +1,5 @@
 using Documenter
+import DocumenterVitepress
 using DocumenterInterLinks
 using Literate
 using Wannier
@@ -151,8 +152,8 @@ for name in example_names
 end
 println("\n**** Literate.jl finished ****\n")
 
-# The Foreword page, then the groups and their pages, numbered
-examples_pages = Any["Foreword" => "examples_foreword.md"]
+# The example index, then the groups and their pages, numbered
+examples_pages = Any["All examples" => "examples_foreword.md"]
 for (i, (group, pages)) in enumerate(EXAMPLES)
     numbered = ["$i.$j $name" => path for (j, (name, path)) in enumerate(pages)]
     push!(examples_pages, "$i $group" => numbered)
@@ -161,6 +162,10 @@ end
 # generate the HTML pages by Documenter.jl
 makedocs(;
     sitename = "Wannier.jl",
+    format = DocumenterVitepress.MarkdownVitepress(;
+        repo = "github.com/qiaojunfeng/Wannier.jl", devbranch = "main",
+        deploy_url = "https://wannierjl.org", build_vitepress = false,
+    ),
     authors = "Junfeng Qiao and contributors.",
     clean = true,
     modules = [Wannier],
@@ -199,7 +204,3 @@ makedocs(;
     plugins = [links, fallbacks],
     warnonly = true,
 )
-
-# Documenter will auto dectect build environment; on local machine it will be
-# skipped, so it's safe to run this script
-deploydocs(; repo = "github.com/qiaojunfeng/Wannier.jl.git", devbranch = "main")
