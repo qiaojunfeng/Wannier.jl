@@ -6,4 +6,3 @@ build/
 !/src/examples/index.md
 
 /node_modules/
-/package-lock.json
