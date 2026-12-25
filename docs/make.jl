@@ -167,16 +167,17 @@ makedocs(;
     pages = [
         "Home" => "index.md",
         "Getting Started" => "start.md",
-        "Performance" => "performance.md",
-        "Architecture" => "architecture.md",
         "Examples" => examples_pages,
+        "Practical Guides" => [
+            "Performance" => "performance.md",
+            "Symmetry noise in the input files" => "theory/symmetry_noise.md",
+        ],
         "Theory" => [
             "Normalization" => "theory/normalization.md",
             "``k``-space Discretization" => "theory/discretization.md",
             "Initial projection" => "theory/initial_projection.md",
             "Localization" => "theory/algorithm.md",
             "Wannier Interpolation" => "theory/fourier.md",
-            "Symmetry noise in the input files" => "theory/symmetry_noise.md",
         ],
         "API" => [
             "Utility" => "api/util.md",
@@ -193,6 +194,7 @@ makedocs(;
             "Interpolation" => "api/interpolation.md",
             "Tools" => "api/tools.md",
         ],
+        "Development" => ["Architecture" => "architecture.md"],
     ],
     plugins = [links, fallbacks],
     warnonly = true,
