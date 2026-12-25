@@ -33,10 +33,9 @@ for mesh in (4, 6)
 end
 
 bands = band_irreps(4)
-decomposition = read_table(joinpath(reference_dir, "decomposition.csv"))
 combination = only(decompose_band_representation(bands))
 
-[decomposition.mesh decomposition.combination]
+only(decompose_band_representation(band_irreps(6)))
 
 Ru = findfirst(==("Ru"), setting.atom_labels)
 decompose_site_orbitals(setting, Ru, 2)
