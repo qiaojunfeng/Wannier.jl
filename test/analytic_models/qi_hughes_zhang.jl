@@ -114,21 +114,21 @@ end
 # frame is singular at Γ alone, a finite H¹ cost in three dimensions.
 @testitem "Qi-Hughes-Zhang Kramers-paired spread converges" begin
     using Wannier.AnalyticModels
-    using Random
 
     qhz = QiHughesZhang()
     function spreads(N)
         sm = SymmetricModel(qhz, N)
-        model, sc = Wannier.Model(sm), sm.constraint
         @test all(c.feasible for k in Wannier.wannier_feasibility(sm) for c in k)
         Ω_start = Wannier.spread(sm, Wannier._initial_U_ibz(sm)).Ω
         U_ibz = Wannier.localize(sm, Wannier.MarzariVanderbilt(), Wannier.SchurLayout(sm); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
-        @test Wannier.covariance_residual(U_ibz, sc) < 1.0e-10
+        @test Wannier.covariance_residual(U_ibz, sm.constraint) < 1.0e-10
         Ω_sawf = Wannier.spread(sm, U_ibz).Ω
-        # the time-reversal-broken minimum, from a smooth parallel-transport start
-        Random.seed!(20260916)
-        U0 = Wannier.localize(model, Wannier.ParallelTransport())
-        U = Wannier.localize(Wannier.Model(model; gauges = U0); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
+        # In the QHZ Hamiltonian above, τ_x anticommutes with H(k). Its +1
+        # doublet projects onto the occupied space with weight 1/2 everywhere,
+        # giving a smooth Θ-breaking start independent of the Bloch eigenbasis.
+        trial = ComplexF64[1 0; 0 1; 1 0; 0 1] / sqrt(2)
+        model = Wannier.Model(TightBindingModel(qhz), fill(N, 3); bands = 1:2, projections = k -> trial)
+        U = Wannier.localize(model; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
         return (; Ω_start, Ω_sawf, Ω_mlwf = Wannier.spread(model, U).Ω)
     end
     Ω4, Ω8, Ω12 = spreads(4), spreads(8), spreads(12)
@@ -142,8 +142,7 @@ end
     # 0.527 for N = 8, 12, 16, 20), as does the time-reversal-broken one below it
     @test Ω12.Ω_sawf - Ω8.Ω_sawf < 0.6 * (Ω8.Ω_sawf - Ω4.Ω_sawf)
     @test Ω12.Ω_sawf < 0.52
-    # (reference 0.432, 0.466, 0.477, 0.482; the 4³ transport start is too
-    # coarse and stops on a vanishing overlap, so only 8³ → 12³ is compared)
+    # The Θ-broken spreads on the two finer meshes are about 0.432 and 0.466.
     @test Ω12.Ω_mlwf < Ω12.Ω_sawf
     @test 0 < Ω12.Ω_mlwf - Ω8.Ω_mlwf < 0.05
 end
