@@ -11,6 +11,15 @@
 # non-contractible holonomy, and the seam face `O_d : T² → U(N)` collected over
 # the transverse torus is contracted by one 2-homotopy per seam.
 
+# Symmetry-related plaquettes can differ by roundoff in the polar factors
+# and eigenphases. Keep the first in mesh order within this angular tolerance.
+_flux_tolerance(::Type{T}) where {T} = 128 * eps(T)
+
+function _hottest_plaquette(Φ)
+    cutoff = maximum(Φ) - _flux_tolerance(eltype(Φ))
+    return findfirst(>=(cutoff), Φ)
+end
+
 """
 Dijkstra shortest-path tree of the open box `(n1, n2, n3)` from the vertex `root`,
 with the link cost `1 + flux_weight * Φ_link` where `Φ_link` is the largest
@@ -18,7 +27,10 @@ with the link cost `1 + flux_weight * Φ_link` where `Φ_link` is the largest
 Returns the parent vertex and the parent link direction for every vertex
 (`0` for the root), in visiting order of increasing distance.
 """
-function _flux_dijkstra(n::NTuple{3, Int}, root::CartesianIndex{3}, link_flux, flux_weight::Real)
+function _flux_dijkstra(
+        n::NTuple{3, Int}, root::CartesianIndex{3}, link_flux, flux_weight::Real;
+        tol = _flux_tolerance(Float64),
+    )
     dist = fill(Inf, n)
     parent = fill(CartesianIndex(0, 0, 0), n)
     parent_dir = zeros(Int, n)
@@ -26,11 +38,14 @@ function _flux_dijkstra(n::NTuple{3, Int}, root::CartesianIndex{3}, link_flux, f
     dist[root] = 0.0
     order = CartesianIndex{3}[]
     unit(d) = CartesianIndex(ntuple(e -> e == d ? 1 : 0, 3))
+    # The cost includes one per link. Scale the comparison by the path
+    # cost so equal routes keep the first vertex and parent encountered.
+    shorter(a, b) = a + tol * a < b
     for _ in 1:prod(n)
         # O(V²) selection: the meshes are a few thousand points at most
         best, bestdist = CartesianIndex(0, 0, 0), Inf
         for v in CartesianIndices(n)
-            if !done[v] && dist[v] < bestdist
+            if !done[v] && shorter(dist[v], bestdist)
                 best, bestdist = v, dist[v]
             end
         end
@@ -43,7 +58,7 @@ function _flux_dijkstra(n::NTuple{3, Int}, root::CartesianIndex{3}, link_flux, f
             done[w] && continue
             lower = s == 1 ? best : w                 # the link is `lower → lower + ê_d`
             c = bestdist + 1 + flux_weight * link_flux(lower, d)
-            if c < dist[w]
+            if shorter(c, dist[w])
                 dist[w] = c
                 parent[w] = best
                 parent_dir[w] = d
@@ -238,7 +253,7 @@ function _transport_cube_flux!(
             _transport_cube_flux!(Uk, model, xyz_k, t, log_interp, flux_weight; cube_tree = kind)
             θmax, n_torn, n_links = link_eigenphases(model, Uk)
             @debug "flux-adapted 3D tree: $kind tree leaves $n_torn of $n_links links above 2 rad (largest $(round(θmax; digits = 3)) rad)"
-            if (n_torn, θmax) < bestkey
+            if n_torn < bestkey[1] || (n_torn == bestkey[1] && θmax + _flux_tolerance(T) < bestkey[2])
                 best, bestkey = (kind, Uk), (n_torn, θmax)
             end
         end
@@ -252,7 +267,7 @@ function _transport_cube_flux!(
 
     # 1. flux map and the placement of the cut: hottest plaquette at the centre of the box
     Φ = plaquette_flux(model, U)
-    hot = argmax(Φ)
+    hot = _hottest_plaquette(Φ)
     ih = CartesianIndex(Tuple(hot)[1:3])
     centre = CartesianIndex(ntuple(d -> max(n[d] ÷ 2, 1), 3))
     shift = ih - centre
@@ -277,7 +292,7 @@ function _transport_cube_flux!(
         Φbox = [Φ[mesh(CartesianIndex(a, b, centre[3])), 3] for a in 1:(n[1] - 1), b in 1:(n[2] - 1)]
         order, parent, parent_dir = _box_tree_layered(n, centre, Φbox)
     elseif cube_tree === :dijkstra || cube_tree === :layered
-        order, parent, parent_dir = _flux_dijkstra(n, centre, link_flux, flux_weight)
+        order, parent, parent_dir = _flux_dijkstra(n, centre, link_flux, flux_weight; tol = _flux_tolerance(T))
     else
         throw(ArgumentError("cube_tree must be :auto, :dijkstra or :layered, got $cube_tree"))
     end

@@ -6,8 +6,7 @@
     export bhz3d, shifted_bhz3d
 
     # On the Γ-centered mesh, 12 symmetry-related plaquettes tie for largest
-    # flux. Roundoff selects the tree root and can change which overlap first
-    # vanishes during localization. For comparisons between transport paths,
+    # flux. For comparisons between transport paths with a unique maximum,
     # sample the same Hamiltonian off the symmetry planes. Keep the centered
     # mesh for the tests of band inversion and singular projections.
     shifted_bhz3d() = bhz3d(; shift = (1 / 4, 1 / 8, 3 / 8))
@@ -124,9 +123,11 @@ end
         redirect_stdout(() -> localize(m, ParallelTransport(; kwargs...)), devnull)
     end
     # The same physical seed must reproduce the same transported states.
-    U = transport(model)
-    V = transport(rotated; use_U = true)
-    @test maximum(norm(G[i] * V[:, :, i] - U[:, :, i]) for i in eachindex(G)) < 1.0e-10
+    for tree in (:comb, :flux_adapted, :flux_adapted_3d)
+        U = transport(model; tree)
+        V = transport(rotated; tree, use_U = true)
+        @test maximum(norm(G[i] * V[:, :, i] - U[:, :, i]) for i in eachindex(G)) < 1.0e-10
+    end
 
     # Identity in the new basis changes the physical seed. This rotation
     # used to strand the descent on a vanishing overlap at Ω ≈ 1.618.
@@ -135,6 +136,29 @@ end
     result = solve(prob, OptimLBFGS(; spread_tol = 0.0, g_tol = 1.0e-6))
     @test result.termination_reason === :gradient_tolerance
     @test spread(rotated, result.solution).Ω ≈ 0.466 atol = 5.0e-4
+end
+
+@testitem "flux trees: resolve numerical ties in mesh order" begin
+    # Roundoff can move the hottest face or reverse the order of two
+    # equidistant vertices. A resolved difference must still change the tree.
+    δ = 4 * eps(Float64)
+    Φ = [0.5 0.5 + δ; 0.2 0.1]
+    @test Wannier._hottest_plaquette(Φ) == CartesianIndex(1, 1)
+    Φ[1, 2] += 1.0e-6
+    @test Wannier._hottest_plaquette(Φ) == CartesianIndex(1, 2)
+    faces = fill(0.5, 2, 2)
+    links = Wannier._face_dual_tree(faces, (1, 1))
+    faces[2, 1] += δ
+    @test Wannier._face_dual_tree(faces, (1, 1)) == links
+
+    function square_parent(offset)
+        root = CartesianIndex(1, 1, 1)
+        flux(a, d) = a == root && d == 1 ? offset : 0.0
+        _, parent, _ = Wannier._flux_dijkstra((2, 2, 1), root, flux, 1.0)
+        return parent[2, 2, 1]
+    end
+    @test square_parent(δ) == square_parent(0.0) == CartesianIndex(2, 1, 1)
+    @test square_parent(1.0e-6) == CartesianIndex(1, 2, 1)
 end
 
 @testitem "parallel_transport neg coord" begin
