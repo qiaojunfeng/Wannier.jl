@@ -1,4 +1,3 @@
-import { mkdirSync, writeFileSync } from 'node:fs'
 import { defineConfig } from 'vitepress'
 import { tabsMarkdownPlugin } from 'vitepress-plugin-tabs'
 import { mathjaxPlugin } from './mathjax-plugin'
@@ -21,17 +20,6 @@ export default defineConfig({
   description: 'Wannier functions and electronic structure interpolation in Julia',
   outDir: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
   cleanUrls: true,
-  // Keep bookmarks to Documenter's trailing-slash pages working.
-  buildEnd({ pages, outDir }) {
-    for (const page of pages) {
-      if (path.basename(page) === 'index.md') continue
-      const dir = path.join(outDir, page.slice(0, -3))
-      mkdirSync(dir, { recursive: true })
-      const url = '../' + path.basename(dir) + '.html'
-      writeFileSync(path.join(dir, 'index.html'),
-        `<!doctype html><script>location.replace('${url}'+location.search+location.hash)</script><a href="${url}">Continue</a>`)
-    }
-  },
   markdown: {
     codeTransformers: [juliaReplTransformer()],
     config(md) {
@@ -53,7 +41,7 @@ export default defineConfig({
     search: { provider: 'local' },
     nav: [
       { text: 'Guide', link: '/start' },
-      { text: 'Examples', link: '/examples_foreword' },
+      { text: 'Examples', link: '/examples/' },
       { text: 'Theory', link: '/theory/normalization' },
       { text: 'API', link: '/api/model' }
     ],

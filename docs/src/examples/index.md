@@ -9,7 +9,7 @@ examples by calculation. Each example includes Julia code and a notebook.
 
 ```@raw html
 <script setup>
-import ExampleIndex from './components/ExampleIndex.vue'
+import ExampleIndex from '../components/ExampleIndex.vue'
 </script>
 
 <ExampleIndex />
