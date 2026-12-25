@@ -213,25 +213,34 @@ end
     # and the localization refuses it; a transport gauge is needed
     ti = bhz3d(; m = -2.0)
     @test_throws DomainError ml(ti, ti.gauges)
-    # Compare the two starts on the same shifted mesh. On the coarse mesh
-    # either descent can stop on a vanishing overlap before convergence.
+    # Compare the two starts on the same shifted mesh. The Marzari-Vanderbilt
+    # descent runs into a vanishing diagonal overlap from either start, where
+    # the spread is discontinuous: the spread it stops at depends on the path
+    # of the optimizer. The Fréchet spread is smooth there, and converges from
+    # both starts to the same value.
     ti = shifted_bhz3d()
-    U = with_logger(NullLogger()) do
-        redirect_stdout(devnull) do
-            localize(ti, ParallelTransport(; initial_frame = :model))
-        end
+    descend(U, objective) = with_logger(NullLogger()) do
+        solve(
+            Problem(Wannier.Model(ti; gauges = U), objective),
+            OptimLBFGS(; max_iter = 300, g_tol = 1.0e-6, show_every = 0),
+        )
     end
-    @test Wannier.isunitary(U)
-    Ω_pt = ml(ti, U)
-    @test Ω_pt < 0.44
-    # The pointwise logarithm strands the descent at a higher spread.
-    U_log = with_logger(NullLogger()) do
-        redirect_stdout(devnull) do
-            localize(ti, ParallelTransport(; initial_frame = :model, log_interp = true))
+    transports = (ParallelTransport(; initial_frame = :model), ParallelTransport(; initial_frame = :model, log_interp = true))
+    Ω_frechet = map(transports) do pt
+        U = with_logger(NullLogger()) do
+            redirect_stdout(devnull) do
+                localize(ti, pt)
+            end
         end
+        @test Wannier.isunitary(U)
+        mv = descend(U, MarzariVanderbilt())
+        @test mv.termination_reason === :vanishing_overlap && !mv.converged
+        frechet = descend(U, Frechet())
+        @test frechet.converged
+        frechet.objective_value
     end
-    @test Wannier.isunitary(U_log)
-    @test ml(ti, U_log) > Ω_pt
+    @test isapprox(Ω_frechet[1], 0.44509; atol = 1.0e-4)
+    @test isapprox(Ω_frechet[1], Ω_frechet[2]; atol = 1.0e-5)
     # trivial phase: both contractions give the same continuous gauge and the atomic-limit MLWF
     triv = bhz3d(; m = -4.0)
     for pt in (ParallelTransport(; initial_frame = :model), ParallelTransport(; initial_frame = :model, log_interp = true))

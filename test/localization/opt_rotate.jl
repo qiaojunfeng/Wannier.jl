@@ -38,7 +38,7 @@ end
 end
 
 @testitem "opt_rotate valence" setup = [OptRotEnv] begin
-    using Wannier.Datasets
+    using Wannier.Datasets, LinearAlgebra
     # reset initial gauge
     U0 = read_amn_ortho(dataset"Si2_valence_coarse/outputs/ptg.amn")
     model.gauges .= U0
@@ -51,7 +51,9 @@ end
         0.605102 + 0.559885im   -0.173099 - 0.05895im    0.194089 + 0.0331043im   0.490533 + 0.0869002im
     ]
     # display(Wmin)
-    # Wref was recorded with an older stopping rule; the rotation is only defined to
-    # the convergence of the minimization (~1e-4 in the entries)
-    @test isapprox(Wmin, Wref; atol = 1.0e-3)
+    # The spread does not change with the phase of a Wannier function, so the
+    # rotation is defined up to a phase per column, and to the convergence of
+    # the minimization (~1e-4 in the entries; Wref was recorded with an older
+    # stopping rule): the columns of the two rotations pair up one to one
+    @test maximum(abs, abs.(Wmin' * Wref) - I) < 1.0e-3
 end

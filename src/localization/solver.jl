@@ -1,5 +1,7 @@
 import Random
 using Optim: Optim
+using LineSearches: LineSearches
+using NLSolversBase: NLSolversBase
 using LinearAlgebra: I
 
 export solve, objective_and_gradient!, LocalizationResult, LocalizationTraceEntry, OptimLBFGS, ManoptLBFGS
@@ -135,7 +137,7 @@ end
 
 """
     OptimLBFGS(; spread_tol=1e-6, spread_window=5, g_tol=1e-5, f_tol=0,
-                max_iter=1000, history_size=3, linesearch=Optim.HagerZhang(),
+                max_iter=1000, history_size=3, linesearch=LineSearches.HagerZhang(),
                 store_trace=false, show_every=0,
                 precondition=:none, precondition_alpha=NaN,
                 perturbation=0, seed=1)
@@ -223,7 +225,7 @@ struct OptimLBFGS{LS} <: Solver
     """L-BFGS history length"""
     history_size::Int
 
-    """Optim.jl line search, e.g. `Optim.HagerZhang()`"""
+    """line search of LineSearches.jl, e.g. `LineSearches.HagerZhang()`"""
     linesearch::LS
 
     """retain scalar per-iteration diagnostics in the result"""
@@ -254,7 +256,7 @@ function OptimLBFGS(;
         f_tol::Real = 0.0,
         max_iter::Integer = 1000,
         history_size::Integer = 3,
-        linesearch = Optim.HagerZhang(),
+        linesearch = LineSearches.HagerZhang(),
         store_trace::Bool = false,
         show_every::Integer = 0,
         precondition::Symbol = :none,
@@ -294,8 +296,7 @@ function _spread_window_callback(tol::Real, window::Integer)
     previous = Ref(NaN)
     streak = Ref(0)
     return function (state)
-        # Optim hands the whole trace when `store_trace` is on, else the current state
-        value = (state isa AbstractVector ? last(state) : state).value
+        value = state.value
         streak[] = abs(value - previous[]) < tol ? streak[] + 1 : 0
         previous[] = value
         return streak[] >= window
@@ -377,10 +378,9 @@ end
 ProgressReport(prob::Problem, every::Integer) =
     ProgressReport(prob, Int(every), NaN, (0, NaN, NaN, NaN, nothing), true, 0)
 
-function (report::ProgressReport)(states)
-    state = states isa AbstractVector ? last(states) : states
-    x = pop!(state.metadata, "x", nothing)
-    pop!(state.metadata, "g(x)", nothing)
+function (report::ProgressReport)(state)
+    # the optimizer overwrites its iterate; the summary reads this one later
+    x = copy(state.x)
     # the first state of a restarted run is the last one of the run before
     state.iteration == 0 && report.offset > 0 && return false
     iteration = state.iteration + report.offset
@@ -453,10 +453,18 @@ function _optim_callback(solver, vanishing, report)
     window = _spread_window_callback(solver.spread_tol, solver.spread_window)
     # report first: it drops the iterate copy the stopping rules do not need;
     # every rule runs on every iteration (the window keeps a running state)
-    return function (states)
-        isnothing(report) || report(states)
-        stop_vanishing = vanishing.stop(states)
-        stop_window = isnothing(window) ? false : window(states)
+    # Optim calls back with its solver state after the starting point and
+    # after every iteration; the rules read the iterate from this view of it
+    iteration = Ref(-1)
+    return function (optim_state)
+        iteration[] += 1
+        state = (;
+            iteration = iteration[], value = optim_state.f_x,
+            g_norm = Optim.g_residual(optim_state), x = optim_state.x,
+        )
+        isnothing(report) || report(state)
+        stop_vanishing = vanishing.stop(state)
+        stop_window = isnothing(window) ? false : window(state)
         return stop_vanishing || stop_window
     end
 end
@@ -491,8 +499,7 @@ function _vanishing_overlap_guard(fg!, threshold::Real, ws)
         F === nothing || (evaluated[Float64(Ω)] = _smallest_diagonal_overlap(ws))
         return Ω
     end
-    stop = function (states)
-        state = states isa AbstractVector ? last(states) : states
+    stop = function (state)
         m = get(evaluated, Float64(state.value), nothing)
         empty!(evaluated)
         isnothing(m) && return false
@@ -751,7 +758,7 @@ function _objective_and_gradient!(F, G, prob::Problem, x)
 end
 
 """
-Build an `Optim.only_fg!`-compatible `fg!(F, G, x)` closure for `prob`: the
+Build an `NLSolversBase.only_fg!`-compatible `fg!(F, G, x)` closure for `prob`: the
 adapter from [`objective_and_gradient!`](@ref) to the Optim.jl convention,
 in which `F === nothing` asks for the gradient alone.
 """
@@ -771,17 +778,17 @@ function _run_optim(fg!, x0, man, solver::OptimLBFGS; P = nothing, callback = no
         iterations = max_iter,
         allow_f_increases = true,
         store_trace = solver.store_trace,
-        # `show_every` is printed by `ProgressReport`, which reads the
-        # accepted iterate from the extended trace
-        extended_trace = solver.show_every > 0,
         callback,
     )
     # BLAS on one thread for the whole run, not toggled around every kpoint loop
-    return _with_single_threaded_blas(() -> Optim.optimize(Optim.only_fg!(fg!), x0, method, options))
+    return _with_single_threaded_blas(() -> Optim.optimize(NLSolversBase.only_fg!(fg!), x0, method, options))
 end
 
 function _optim_termination_reason(opt, vanishing)
     vanishing.tripped[] && return :vanishing_overlap
+    # before the code: Optim labels a failed line search by the zero change of
+    # the variables it leaves behind (`NoXChange`)
+    opt.stopped_by.ls_failed && return :line_search_failure
     code = Optim.termination_code(opt)
     code == Optim.TerminationCode.Callback && return :spread_tolerance
     code == Optim.TerminationCode.GradientNorm && return :gradient_tolerance
@@ -803,20 +810,21 @@ the iterations taken before a restart, whose last state is the first of `opt`.
 function _append_optim_trace!(trace, opt, store_trace, offset)
     store_trace || return trace
     for state in Optim.trace(opt)
-        state.iteration == 0 && offset > 0 && continue
+        state.iteration == 0 && !isempty(trace) && continue
         push!(trace, LocalizationTraceEntry(state.iteration + offset, Float64(state.value), Float64(state.g_norm)))
     end
     return trace
 end
 
 # A line search that finds no step leaves the variables and the objective
-# where they were. Optim reports two such iterations in a row as converged
-# (`NoObjectiveChange`, `NoXChange`), whatever the gradient: the objective is
-# rough where the branch of a center `Im ln M` changes, and there the step
-# L-BFGS proposes from its history can fail although a descent step exists.
-# `solve` then restarts the optimizer at that point with an empty history, as
-# Wannier90 resets its conjugate-gradient direction, at most `STALL_RESTARTS`
-# times.
+# where they were: the objective is rough where the branch of a center
+# `Im ln M` changes, and there the step L-BFGS proposes from its history can
+# fail although a descent step exists. Optim retries such a search once along
+# the steepest descent and then stops; `solve` restarts the optimizer at that
+# point with an empty history, as Wannier90 resets its conjugate-gradient
+# direction, at most `STALL_RESTARTS` times. An accepted step that changes
+# nothing is the same stall, which Optim reports as converged
+# (`NoObjectiveChange`, `NoXChange`), whatever the gradient.
 const STALL_RESTARTS = 3
 
 """
@@ -869,7 +877,8 @@ function solve(prob::Problem, solver::OptimLBFGS)
         )
         reason = _optim_termination_reason(opt, vanishing)
         _append_optim_trace!(trace, opt, solver.store_trace, iterations)
-        iterations += Optim.iterations(opt)
+        # Optim counts the iteration whose line search failed; it took no step
+        iterations += Optim.iterations(opt) - (reason === :line_search_failure)
         objective_calls += Optim.f_calls(opt)
         gradient_calls += Optim.g_calls(opt)
         _stalled(opt, reason, solver) && restarts < STALL_RESTARTS && iterations < solver.max_iter || break

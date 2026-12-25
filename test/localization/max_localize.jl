@@ -99,24 +99,21 @@ end
 
 @testitem "a stalled line search restarts the optimizer" setup = [MaxlocEnv] begin
     problem = Wannier.Problem(model, Wannier.MarzariVanderbilt())
-    # a line search that never finds a step: Optim reports no change as
-    # convergence, `solve` restarts it `STALL_RESTARTS` times and reports the
-    # run as not converged, counting the iterations of all the runs. The
-    # gradient tolerance is below the gradient of the starting gauge, and the
-    # spread window, which would take five unchanged iterations for a
-    # converged spread, is off
-    no_step(d, x, s, α, x_new, ϕ_0, dϕ_0) = (zero(α), ϕ_0)
-    g_tol, spread_tol = 1.0e-12, 0.0
-    result = solve(problem, OptimLBFGS(; linesearch = no_step, g_tol, spread_tol, store_trace = true, show_every = 0))
+    # a line search that never finds a step: Optim stops with a failed line
+    # search, `solve` restarts it `STALL_RESTARTS` times and reports the run as
+    # not converged, without counting iterations that took no step. The
+    # gradient tolerance is below the gradient of the starting gauge
+    searches = Ref(0)
+    no_step(d, x, s, α, x_new, ϕ_0, dϕ_0) = (searches[] += 1; copyto!(x_new, x); (zero(α), ϕ_0))
+    g_tol = 1.0e-12
+    result = solve(problem, OptimLBFGS(; linesearch = no_step, g_tol, store_trace = true, show_every = 0))
     @test !result.converged
-    @test result.termination_reason in (:objective_tolerance, :variable_tolerance, :line_search_failure)
+    @test result.termination_reason === :line_search_failure
     @test result.gradient_norm > g_tol
     @test result.solution ≈ Wannier.initial_variables(model, problem.layout)
-    @test result.iterations >= Wannier.STALL_RESTARTS + 1
+    @test searches[] >= Wannier.STALL_RESTARTS + 1
+    @test result.iterations == 0
     @test [entry.iteration for entry in result.trace] == 0:result.iterations
-    # an objective tolerance asks for that stop: no restart
-    once = solve(problem, OptimLBFGS(; linesearch = no_step, g_tol, spread_tol, f_tol = 1.0e-12, show_every = 0))
-    @test once.iterations < result.iterations
 end
 
 @testitem "solver display" begin
