@@ -17,13 +17,10 @@ R = Wannier.rand_gauge(
     n_wannier(model_val),
     n_kpoints(model_val),
 )
-
 model_val.gauges .= R;
-
 spread(model_val)
 
-U2, _ = parallel_transport(model_val; use_U = true)
-
+U2, _ = parallel_transport(model_val; initial_frame = :model)
 spread(model_val, U2)
 
 model_val.gauges .= U2;
