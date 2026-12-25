@@ -70,6 +70,26 @@ end
     @test all(U[:, :, i, j]' * U[:, :, i, j] ≈ I for i in 1:n_k, j in eachindex(t))
 end
 
+@testitem "matrix_transport: multiband loops and faces start at the identity" begin
+    using LinearAlgebra, Random
+    rng = MersenneTwister(18)
+    for n in (3, 7), grid in (nothing, (5, 5))
+        # A periodic traceless Hamiltonian gives an SU(n) obstruction.
+        A, B, C = (Hermitian(randn(rng, ComplexF64, n, n)) for _ in 1:3)
+        n_k = isnothing(grid) ? 12 : prod(grid)
+        O = zeros(ComplexF64, n, n, n_k)
+        for i in 0:(n_k - 1)
+            x, y = isnothing(grid) ? (2π * i / n_k, 0.0) : (2π * mod(i, 5) / 5, 2π * div(i, 5) / 5)
+            H = 0.35 * (A * cos(x) + B * sin(x) + C * cos(y))
+            O[:, :, i + 1] = exp(im * (H - I * tr(H) / n))
+        end
+        U = Wannier.matrix_transport(O, collect(0:0.1:1); grid)
+        @test maximum(norm(U[:, :, i, 1] - I) for i in 1:n_k) < 1.0e-10
+        @test U[:, :, :, end] ≈ O
+        @test all(Wannier.isunitary(V) for V in eachslice(U; dims = 4))
+    end
+end
+
 @testitem "parallel_transport neg coord" begin
     using Wannier.Datasets
     # Test PTG with a kgrid that have negative coordinates, i.e., -0.25 instead of 0.75
