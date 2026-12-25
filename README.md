@@ -7,7 +7,7 @@
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://github.com/pre-commit/pre-commit)
 [![code style: runic](https://img.shields.io/badge/code_style-%E1%9A%B1%E1%9A%A2%E1%9A%BE%E1%9B%81%E1%9A%B2-black)](https://github.com/fredrikekre/Runic.jl)
 
-Construct Wannier functions and interpolate electronic bands in Julia.
+Construct Wannier functions and interpolate operators in Julia.
 
 Wannier.jl reads the files of a [wannier90](https://wannier.org) calculation
 (`win`, `amn`, `mmn`, `eig`, ...), finds a localized gauge, and builds the
@@ -71,7 +71,7 @@ For your own calculation, pass the prefix of its files:
 
 ## Command line
 
-The same tasks are available without writing Julia, as a `wannier` command.
+The same tasks are available without writing Julia scripts, using a `wannier` command.
 It is a [Pkg app](https://pkgdocs.julialang.org/v1/apps/) and needs Julia
 1.13 or later:
 
