@@ -66,7 +66,7 @@ Install the `wannier` app from the repository's `cli/` package with Julia 1.13 o
 
 ```julia
 using Pkg
-Pkg.Apps.add(url = "https://github.com/qiaojunfeng/Wannier.jl.git", subdir = "cli", rev = "link-split")
+Pkg.Apps.add(url = "https://github.com/qiaojunfeng/Wannier.jl.git", subdir = "cli")
 ```
 
 Add `~/.julia/bin` to your `PATH`, then run `wannier --help` to list the commands.

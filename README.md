@@ -1,113 +1,158 @@
 # Wannier.jl
 
-[![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://qiaojunfeng.github.io/Wannier.jl/stable)
-[![Dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://qiaojunfeng.github.io/Wannier.jl/dev)
-[![DOI](https://zenodo.org/badge/510433962.svg)](https://doi.org/10.5281/zenodo.18229743)
-[![CI](https://github.com/qiaojunfeng/Wannier.jl/workflows/CI/badge.svg)](https://github.com/qiaojunfeng/Wannier.jl/actions?query=workflow%3ACI)
+[![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://wannierjl.org/dev/)
+[![CI](https://github.com/qiaojunfeng/Wannier.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/qiaojunfeng/Wannier.jl/actions/workflows/CI.yml)
 [![codecov](https://codecov.io/gh/qiaojunfeng/Wannier.jl/branch/main/graph/badge.svg?token=J2c9HRdk59)](https://codecov.io/gh/qiaojunfeng/Wannier.jl)
+[![DOI](https://zenodo.org/badge/510433962.svg)](https://doi.org/10.5281/zenodo.18229743)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://github.com/pre-commit/pre-commit)
 [![code style: runic](https://img.shields.io/badge/code_style-%E1%9A%B1%E1%9A%A2%E1%9A%BE%E1%9B%81%E1%9A%B2-black)](https://github.com/fredrikekre/Runic.jl)
 
-**A playground for experimentation with Wannier functions (WFs).**
+Construct Wannier functions and interpolate electronic bands in Julia.
+
+Wannier.jl reads the files of a [wannier90](https://wannier.org) calculation
+(`win`, `amn`, `mmn`, `eig`, ...), finds a localized gauge, and builds the
+tight-binding model that interpolates band structures and other operators.
+The package is under active development, and its API may change.
 
 ## Features
 
-- Wannierization
-
-  - maximal localization for isolated bands, e.g. insulators
-  - disentanglement for entangled bands, e.g. metal
-  - parallel transport gauge
-  - split valence and conduction WFs
-    - automated initial projection for valence or conduction WFs
-  - constrain WF center
-
-- Interpolation of operators, e.g. band structure
-- Real space WFs
-
-  - output `xsf` or `cube` file
-  - evaluate operators in real space
+- **Localization**: maximal localization of isolated bands, disentanglement
+  of entangled bands, constraints on the Wannier centers, and a choice of
+  objectives, gauge layouts and solvers.
+- **Parallel transport**: a smooth gauge without initial projections, and
+  the remixing of a manifold into separately localized sets, e.g. valence
+  and conduction.
+- **Symmetry-adapted Wannier functions**: localization in the irreducible
+  Brillouin zone, with or without spin-orbit coupling.
+- **Band representations**: the decomposition of bands into elementary band
+  representations, and the selection of the smallest basis of an energy
+  window.
+- **Interpolation**: band structures, band velocities, Fermi energies and
+  Fermi surfaces from a tight-binding model.
+- **Real space**: Wannier functions on a grid, written as `xsf` or `cube`.
+- **Command line**: a `wannier` command for the common file-to-file tasks.
 
 ## Installation
 
-Install with the Julia package manager [Pkg](https://pkgdocs.julialang.org/),
-just like any other registered Julia package:
+Wannier.jl needs Julia 1.12 or later. The version documented here is not yet
+in the General registry, where `Pkg.add("Wannier")` still installs the 0.3
+series with its earlier API. Until 0.4 is registered, install from this
+repository:
 
-```jl
-pkg> add Wannier  # Press ']' to enter the Pkg REPL mode.
-```
-
-or
-
-```jl
-julia> using Pkg; Pkg.add("Wannier")
-```
-
-### Command line
-
-The most common file-to-file operations are also a `wannier` command, installed
-as a [Pkg app](https://pkgdocs.julialang.org/v1/apps/) (Julia 1.13 or later):
-
-```jl
+```julia
 using Pkg
-Pkg.Apps.add(url = "https://github.com/qiaojunfeng/Wannier.jl.git", subdir = "cli", rev = "link-split")
+Pkg.add(url = "https://github.com/qiaojunfeng/Wannier.jl.git")
 ```
 
-After appending `~/.julia/bin` to your `$PATH`:
+## Quick start
 
-```bash
+The input files of the examples are downloaded on first use from
+[WannierDatasets](https://huggingface.co/datasets/atomology/WannierDatasets),
+so this runs as it is:
+
+```julia
+using Wannier
+using Wannier.Datasets
+
+# Read the win, amn, mmn and eig files of silicon, valence and conduction bands
+model = read_w90(dataset"Si2/Si2")
+
+# Disentangle and minimize the spread; U is the gauge of the Wannier functions
+U = localize(model)
+spread(model, U)
+
+# Interpolate the bands along the kpoint path of the win file
+tb = TightBindingModel(model, U)
+win = read_win(dataset"Si2/Si2.win")
+kpath = KPath(reciprocal_lattice(win["unit_cell_cart"]), win["kpoint_path"])
+bands = interpolate(tb, BandEnergy(), kpoints(kpath)).band_energy
+```
+
+For your own calculation, pass the prefix of its files:
+`read_w90("path/to/silicon")`.
+
+## Command line
+
+The same tasks are available without writing Julia, as a `wannier` command.
+It is a [Pkg app](https://pkgdocs.julialang.org/v1/apps/) and needs Julia
+1.13 or later:
+
+```julia
+using Pkg
+Pkg.Apps.add(url = "https://github.com/qiaojunfeng/Wannier.jl.git", subdir = "cli")
+```
+
+With `~/.julia/bin` on your `PATH`:
+
+```console
 $ wannier --help
 usage: wannier <command> [<arguments>] [--<option>=<value> ...]
        wannier <command> --help
 
 commands:
   nnkp             Write the nnkp file for pw2wannier90.x, as wannier90.x -pp.
+  localize         Wannierize from the wannier90 files and write the gauge.
+  band-structure   Interpolate the bands along the band path of the win file.
   ...
 ```
 
-Without installing, `julia --project -m Wannier.Tools <command> ...` runs the
-same entry point. Each command is a function of `Wannier.Tools`, which can be
-called from Julia as well.
+Each command is a function of `Wannier.Tools` and can be called from Julia as
+well. From a checkout of the repository, `julia --project -m Wannier.Tools
+<command> ...` runs the same entry point without installing the app.
 
-## Usage
+## Documentation
 
-For example, running a maximal localization can be easily achieved by
+The documentation is at <https://wannierjl.org>:
 
-```jl
-using Wannier
+- [Getting started](https://wannierjl.org/dev/start)
+- [Examples](https://wannierjl.org/dev/examples/), each with its Julia script
+  and notebook
+- [Package architecture](https://wannierjl.org/dev/development/architecture)
 
-model = read_w90("silicon")
-U = max_localize(model)
-write_amn("silicon.amn", U)
-```
-
-For a much more detailed overview, please see
-[the User Guide documentation](https://qiaojunfeng.github.io/Wannier.jl/stable/user/).
+Reading and writing of the file formats lives in
+[WannierIO.jl](https://github.com/qiaojunfeng/WannierIO.jl), documented at
+<https://io.wannierjl.org>.
 
 ## Development
 
-- clone repo: `git clone https://github.com/qiaojunfeng/Wannier.jl`
-- install pre-commit: `pre-commit install`
-- test:
+```bash
+git clone https://github.com/qiaojunfeng/Wannier.jl.git
+cd Wannier.jl
+julia --project -e 'using Pkg; Pkg.instantiate()'
+pre-commit install
+```
 
-  ```bash
-  julia --project=.  # start REPL
-  ]                  # activate Pkg mode
-  test               # run tests
-  ```
+Run the tests, or only some files of them:
 
-### Documentation
+```bash
+julia --project=test test/runtests.jl
+julia --project=test test/runtests.jl test/symmetry/symops.jl
+```
 
-The docs are maintained in a dedicated repo [WannierDocs.jl](https://github.com/qiaojunfeng/WannierDocs.jl).
-This allows us to add large tutorial files (e.g. `amn`, `mmn`) without bloating the main repo.
-Furthermore, it also contains the docs for another two packages:
+Build the documentation:
 
-- [WannierIO.jl](https://github.com/qiaojunfeng/WannierIO.jl) for reading and writing files
+```bash
+julia --project=docs docs/make.jl
+```
+
+[AGENTS.md](AGENTS.md) holds the conventions of the code base: naming,
+argument order, and where tests and test data go.
 
 ## Contributing
 
-The code initially started with Antoine Levitt's repo
-[wannier](https://github.com/antoine-levitt/wannier), and went through a series of
-refactorization, bug fixes, and feature additions.
+Issues and pull requests are welcome.
 
-This is a research code mainly for development and testing.
-Issues and pull requests are welcome!
+## Citation
+
+If you use Wannier.jl in your work, please cite it with the metadata of
+[CITATION.cff](CITATION.cff).
+
+## Acknowledgements
+
+The code started from Antoine Levitt's
+[wannier](https://github.com/antoine-levitt/wannier) repository, and has
+since been rewritten and extended.
+
+## License
+
+[MIT](LICENSE)
