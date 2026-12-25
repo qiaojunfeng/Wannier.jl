@@ -34,14 +34,12 @@ The package is under active development, and its API may change.
 
 ## Installation
 
-Wannier.jl needs Julia 1.12 or later. The version documented here is not yet
-in the General registry, where `Pkg.add("Wannier")` still installs the 0.3
-series with its earlier API. Until 0.4 is registered, install from this
-repository:
+Wannier.jl needs Julia 1.12 or later. Install it with the Julia package
+manager:
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/qiaojunfeng/Wannier.jl.git")
+Pkg.add("Wannier")
 ```
 
 ## Quick start
