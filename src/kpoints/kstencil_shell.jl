@@ -349,7 +349,7 @@ function search_shells(
 
     # 2. KDTree to search nearest neighbors
     kdtree = KDTree(supercell_cart)
-    idxs, dists = knn(kdtree, kpt_orig, max_neighbors, true)
+    idxs, dists = knn(kdtree, kpt_orig, max_neighbors)
     # activate debug info with: JULIA_DEBUG=Main julia
     # @debug "KDTree nearest neighbors" dists
     # @debug "KDTree nearest neighbors" idxs

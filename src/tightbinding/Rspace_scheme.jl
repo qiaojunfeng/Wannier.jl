@@ -178,7 +178,7 @@ function _wigner_seitz_selection(
     tree = KDTree(translation_cartesian)
     number_neighbors = min(8, length(translation_cartesian))
     nearest_indices, nearest_distances = knn(
-        tree, candidate_cartesian, number_neighbors, true
+        tree, candidate_cartesian, number_neighbors
     )
     origin_index = findfirst(==(origin), translations)
     isnothing(origin_index) && error("R-space search does not contain the origin")

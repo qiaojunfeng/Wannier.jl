@@ -41,7 +41,7 @@ function find_neighbors(
     periodic_atoms_cart = map(p -> Vec3(lattice * p), periodic_atoms)
     kdtree = KDTree(periodic_atoms_cart)
     points_cart = map(p -> Vec3(lattice * p), points)
-    idxs, distances = knn(kdtree, points_cart, n_neighbors, true)
+    idxs, distances = knn(kdtree, points_cart, n_neighbors)
 
     # find corresponding atoms in the original unit cell
     translations = [periodic_translations[idx] for idx in idxs]
