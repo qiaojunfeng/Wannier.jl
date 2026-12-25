@@ -1,7 +1,7 @@
 export localize, ParallelTransport
 
 """
-    ParallelTransport(; use_U=false, log_interp=false, tree=:comb, flux_weight=3.0)
+    ParallelTransport(; initial_frame=:identity, log_interp=false, tree=:comb, flux_weight=3.0)
 
 Closed-form gauge construction by parallel transport along a MP-like
 k-grid plus obstruction pullbacks (GLS2019). Produces a smooth gauge
@@ -10,7 +10,9 @@ no `Problem`, no `fg!`, no solver. `localize(model, ParallelTransport())`
 routes to the underlying [`parallel_transport`](@ref) algorithm.
 
 # Keyword arguments
-- `use_U`: seed from the current `model.gauges` instead of the identity.
+- `initial_frame` selects the orthonormal frame at the starting k-point of
+  the transport tree. Use `:identity` (default) for the Bloch basis or
+  `:model` for the frame specified by `model.gauges` at that k-point.
 - `tree`: `:comb` (straight lines, GLS2019), `:flux_adapted` (spanning tree
   of the `k3 = 0` face chosen from the plaquette-flux map, comb along `k3`)
   or `:flux_adapted_3d` (flux-adapted tree of the whole mesh, the three seams
@@ -34,10 +36,15 @@ routes to the underlying [`parallel_transport`](@ref) algorithm.
     converges instead of stopping after nine iterations.
 """
 Base.@kwdef struct ParallelTransport
-    use_U::Bool = false
+    initial_frame::Symbol = :identity
     log_interp::Bool = false
     tree::Symbol = :comb
     flux_weight::Float64 = 3.0
+
+    function ParallelTransport(initial_frame::Symbol, log_interp::Bool, tree::Symbol, flux_weight::Real)
+        initial_frame in (:identity, :model) || throw(ArgumentError("initial_frame must be :identity or :model, got $initial_frame"))
+        return new(initial_frame, log_interp, tree, flux_weight)
+    end
 end
 
 """
@@ -110,6 +117,6 @@ function _checked_solution(result::LocalizationResult)
 end
 
 function localize(model::Model, pt::ParallelTransport; kwargs...)
-    U, _ = parallel_transport(model; use_U = pt.use_U, log_interp = pt.log_interp, tree = pt.tree, flux_weight = pt.flux_weight)
+    U, _ = _parallel_transport(model, pt)
     return U
 end

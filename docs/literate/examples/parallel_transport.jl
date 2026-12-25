@@ -83,13 +83,14 @@ not particularly bad but this is mostly due to luck.
 
 ## Parallel transport
 
-In such case, we run the [`parallel_transport`](@ref) which will construct a smooth gauge.
+[`parallel_transport`](@ref) constructs a gauge by propagating an orthonormal
+frame from the starting k-point of a tree. The default
+`initial_frame = :identity` starts with the Bloch states as supplied.
+With `initial_frame = :model`, the columns of the model's gauge matrix at
+the starting k-point select linear combinations of those states.
 
-Before running PTG, let me assure you that indeed there is no initial projection:
-we will generate a series of random unitary matrices, and run PTG starting from
-those matrices.
-
-However, to make the tutorial reproducible, we will use a fixed random seed.
+To see how transport works without trial projections, we replace the model
+gauges with random unitary matrices. We fix the random seed for reproducibility.
 =#
 using Random
 Random.seed!(12345)
@@ -99,19 +100,12 @@ R = Wannier.rand_gauge(
     n_wannier(model_val),
     n_kpoints(model_val),
 )
-# and assign it to the `model_val`
 model_val.gauges .= R;
-# of course now we have totally destroyed the gauge 😈
 spread(model_val)
-# and we will ask `parallel_transport` to explicitly use our random matrices,
-# by setting argument `use_U = true`,
-U2, _ = parallel_transport(model_val; use_U = true)
-#=
-note the function returns a lit bit extra information which is irrelevant to this tutorial,
-so we discard it by a `_`.
 
-Then we inspect the new gauge
-=#
+# The default comb tree starts at Γ on this mesh. It uses the random frame
+# there and constructs the frames at the other k-points by transport.
+U2, _ = parallel_transport(model_val; initial_frame = :model)
 spread(model_val, U2)
 
 #=
