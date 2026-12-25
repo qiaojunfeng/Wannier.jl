@@ -116,22 +116,16 @@ end
     using Wannier.AnalyticModels
 
     qhz = QiHughesZhang()
-    function spreads(N)
-        sm = SymmetricModel(qhz, N)
+    function spreads(sm)
         @test all(c.feasible for k in Wannier.wannier_feasibility(sm) for c in k)
         Ω_start = Wannier.spread(sm, Wannier._initial_U_ibz(sm)).Ω
         U_ibz = Wannier.localize(sm, Wannier.MarzariVanderbilt(), Wannier.SchurLayout(sm); max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
         @test Wannier.covariance_residual(U_ibz, sm.constraint) < 1.0e-10
         Ω_sawf = Wannier.spread(sm, U_ibz).Ω
-        # In the QHZ Hamiltonian above, τ_x anticommutes with H(k). Its +1
-        # doublet projects onto the occupied space with weight 1/2 everywhere,
-        # giving a smooth Θ-breaking start independent of the Bloch eigenbasis.
-        trial = ComplexF64[1 0; 0 1; 1 0; 0 1] / sqrt(2)
-        model = Wannier.Model(TightBindingModel(qhz), fill(N, 3); bands = 1:2, projections = k -> trial)
-        U = Wannier.localize(model; max_iter = 2000, g_tol = 1.0e-8, f_tol = 0.0, show_every = 0)
-        return (; Ω_start, Ω_sawf, Ω_mlwf = Wannier.spread(model, U).Ω)
+        return (; Ω_start, Ω_sawf)
     end
-    Ω4, Ω8, Ω12 = spreads(4), spreads(8), spreads(12)
+    sm12 = SymmetricModel(qhz, 12)
+    Ω4, Ω8, Ω12 = spreads(SymmetricModel(qhz, 4)), spreads(SymmetricModel(qhz, 8)), spreads(sm12)
 
     # the start is the Löwdin projection of the even pair, completed at Γ:
     # the exactly Kramers-paired frame of finite second moment, whose discrete
@@ -139,10 +133,20 @@ end
     @test isapprox(Ω8.Ω_start, 0.522387; atol = 2.0e-6)
     @test isapprox(Ω12.Ω_start, 0.534464; atol = 2.0e-6)
     # the Kramers-paired minimum converges (reference 0.482, 0.506, 0.519,
-    # 0.527 for N = 8, 12, 16, 20), as does the time-reversal-broken one below it
+    # 0.527 for N = 8, 12, 16, 20)
     @test Ω12.Ω_sawf - Ω8.Ω_sawf < 0.6 * (Ω8.Ω_sawf - Ω4.Ω_sawf)
     @test Ω12.Ω_sawf < 0.52
-    # The Θ-broken spreads on the two finer meshes are about 0.432 and 0.466.
-    @test Ω12.Ω_mlwf < Ω12.Ω_sawf
-    @test 0 < Ω12.Ω_mlwf - Ω8.Ω_mlwf < 0.05
+
+    # On 8³ the unconstrained descent stops on a vanishing diagonal overlap.
+    # On 12³ require gradient convergence to the Θ-broken reference in
+    # the QiHughesZhang docstring, quoted to three decimal places.
+    model = Wannier.Model(sm12)
+    U0 = localize(model, ParallelTransport())
+    prob = Problem(Wannier.Model(model; gauges = U0), MarzariVanderbilt())
+    result = solve(prob, OptimLBFGS(; spread_tol = 0.0, g_tol = 1.0e-6))
+    @test result.termination_reason === :gradient_tolerance
+    @test symmetry_residual(result.solution, sm12.constraint).reconstruction > 1
+    Ω_mlwf = spread(model, result.solution).Ω
+    @test isapprox(Ω_mlwf, 0.466; atol = 5.0e-4)
+    @test Ω_mlwf < Ω12.Ω_sawf
 end
