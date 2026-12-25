@@ -225,12 +225,12 @@ _find_site(::StandardSetting, site, wps) = throw(
 
 """
 The realified site irreps of the Wyckoff position `wp` of `sg` and their
-labels: those of `calc_bandreps` with BCS names at a maximal position,
+labels: those of `bandreps` with BCS names at a maximal position,
 Crystalline's Mulliken labels otherwise.
 """
 function _site_irreps(sg, wp)
     sgnum, wyckoff = Crystalline.num(sg), _wyckoff_label(wp)
-    brs = calc_bandreps(sgnum, Val(3); timereversal = true)
+    brs = bandreps(sgnum, Val(3); timereversal = true)
     at = [j for (j, b) in enumerate(brs) if _wyckoff_label(Crystalline.position(group(b.siteir))) == wyckoff]
     isempty(at) || return [brs[j].siteir for j in at], _site_irrep_labels(sgnum, brs, true)[at]
     siteirs = realify(Crystalline.siteirreps(Crystalline.sitegroup(sg, wp); mulliken = true))
@@ -398,7 +398,7 @@ of `multiplicity` distinct pieces sorted by their total angular momentum
 (then by `(l, option, orbit)`, lowest first, which spreads copies over the
 orbits before raising l).
 """
-function _term_choices(b::NewBandRep, term::BandRepresentationTerm, setting::StandardSetting, sg, preferences)
+function _term_choices(b::BandRep, term::BandRepresentationTerm, setting::StandardSetting, sg, preferences)
     P, p, A = M3(setting.transformation), V3(setting.origin_shift), M3(setting.lattice)
     siteg = group(b.siteir)
     wp = Crystalline.position(siteg)
@@ -455,7 +455,7 @@ function _projection_options(combination::BandRepresentationCombination, setting
     max_options >= 1 || throw(ArgumentError("max_options = $max_options must be positive"))
     preferences = _orbital_preferences(orbitals, setting)
     sg = _spacegroup(sgnum)
-    brs = calc_bandreps(sgnum, Val(3); timereversal = combination.time_reversal)
+    brs = bandreps(sgnum, Val(3); timereversal = combination.time_reversal)
     elementary = combination.spinful && combination.basis === :elementary
     if elementary
         # a spinful term of the :elementary basis is a site corep, realized
@@ -555,7 +555,7 @@ operations).
 function _spinor_induction_check(combination::BandRepresentationCombination, setting::StandardSetting, candidates::AbstractDict)
     ops = _operations(_setting_symops(setting), setting.lattice)
     P = M3(setting.transformation)
-    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = combination.time_reversal)
+    brs = bandreps(setting.spacegroup_number, Val(3); timereversal = combination.time_reversal)
     kpoints = map(Crystalline.irreps(first(brs).n)) do lgirs
         lg = group(first(lgirs))
         k = transpose(P) * V3(Crystalline.position(lg)())

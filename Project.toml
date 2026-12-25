@@ -52,7 +52,7 @@ WannierManoptExt = ["Manopt", "Manifolds"]
 [compat]
 Artifacts = "1"
 CrystalBase = "0.3"
-Crystalline = "0.6.28"
+Crystalline = "0.7"
 DocStringExtensions = "0.9"
 FastLapackInterface = "2"
 LazyArtifacts = "1"

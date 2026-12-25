@@ -43,41 +43,17 @@ end
 _nonnegative_solutions(B, target, dims, total, max_solutions; kwargs...) =
     _bounded_solutions(B, collect(target), collect(target), dims, total, max_solutions; kwargs...)
 
-# Site-irrep labels of `calc_bandreps` in the BCS convention: Crystalline
-# names some site irreps differently from the BCS tables (B₂g ↔ B₃g at the
-# 3f/3g sites of P6/mmm, `E` for the `¹E²E` pair of C₃, ...). A band
-# representation whose irrep content equals exactly one BCS elementary band
-# representation at the same Wyckoff position takes its label. Site irreps
-# whose band representations coincide at the maximal kpoints (B₂ and B₃ of
-# 222 at 8b of I4₁/acd) match several: each keeps Crystalline's label when it
-# is one of them, else takes one left over, so the labels at a position stay
-# distinct. The others (composite ones, absent from the BCS tables) keep
-# Crystalline's.
+# Site-irrep labels of `bandreps` in the BCS convention: those of Crystalline,
+# except where `BCS_SITE_IRREP_LABELS` records another name.
 function _site_irrep_labels(sgnum, brs, time_reversal)
-    table = Crystalline.bandreps(sgnum, 3; timereversal = time_reversal, spinful = false, allpaths = false)
-    labels = vcat([Crystalline.label.(lgirs) for lgirs in Crystalline.irreps(first(brs).n)]...)
-    content(pairs) = Dict(p for p in pairs if p[2] != 0)
-    hits = map(brs) do b
+    return map(brs) do b
         wyckoff = _wyckoff_label(Crystalline.position(group(b.siteir)))
-        mine = content(zip(labels, vcat(multiplicities(b.n)...)))
-        [replace(r.label, "↑G" => "") for r in table if r.wyckpos == wyckoff && content(zip(table.irlabs, r.irvec)) == mine]
+        label = Crystalline.label(b.siteir)
+        get(BCS_SITE_IRREP_LABELS, (sgnum, time_reversal, wyckoff, label), label)
     end
-    names = [length(h) == 1 ? only(h) : Crystalline.label(b.siteir) for (b, h) in zip(brs, hits)]
-    wyckoffs = [_wyckoff_label(Crystalline.position(group(b.siteir))) for b in brs]
-    for w in unique(wyckoffs)
-        ambiguous = [j for j in eachindex(brs) if wyckoffs[j] == w && length(hits[j]) > 1]
-        taken = Set(names[j] for j in eachindex(brs) if wyckoffs[j] == w && length(hits[j]) == 1)
-        keep = [j for j in ambiguous if names[j] in hits[j] && !(names[j] in taken)]
-        union!(taken, names[keep])
-        for j in setdiff(ambiguous, keep)
-            names[j] = first(h for h in hits[j] if !(h in taken))
-            push!(taken, names[j])
-        end
-    end
-    return names
 end
 
-function _band_representation_term(b::NewBandRep, site_irrep, multiplicity, index)
+function _band_representation_term(b::BandRep, site_irrep, multiplicity, index)
     wp = Crystalline.position(group(b.siteir))
     return BandRepresentationTerm(
         _wyckoff_label(wp), b.siteir.pglabel, site_irrep, multiplicity, occupation(b.n), index,
@@ -108,7 +84,7 @@ of `c` copies of column `j`.
 function _decomposition_system(irreps::MaximalKpointIrreps, basis::Symbol)
     irreps.spinful && return _spinful_system(irreps, basis)
     sgnum = irreps.setting.spacegroup_number
-    brs = calc_bandreps(sgnum, Val(3); timereversal = irreps.time_reversal)
+    brs = bandreps(sgnum, Val(3); timereversal = irreps.time_reversal)
     rows, row_labels, target = Tuple{Int, Int}[], Tuple{Int, String}[], Int[]
     for (ik, lgirs) in enumerate(Crystalline.irreps(first(brs).n))
         i = findfirst(==(klabel(first(lgirs))), irreps.klabels)
@@ -242,7 +218,7 @@ end
 """
 Band representations whose site representation is a spinless site irrep
 ⊗ spin ½, realized by the lowest s, p or d option of that irrep (the targets
-w90 spinor projections can express), with their `calc_bandreps` index and
+w90 spinor projections can express), with their `bandreps` index and
 BCS site-irrep label, the site symmetry, and the capacity: the number of
 copies the orbitals can carry (independent s, p, d options times the atom
 orbits of a position with free parameters); irreps without an s, p or d
@@ -251,7 +227,7 @@ option are skipped.
 function _projection_representations(setting, ops, time_reversal)
     P, p = M3(setting.transformation), V3(setting.origin_shift)
     sgnum = setting.spacegroup_number
-    brs = calc_bandreps(sgnum, Val(3); timereversal = time_reversal)
+    brs = bandreps(sgnum, Val(3); timereversal = time_reversal)
     names = _site_irrep_labels(sgnum, brs, time_reversal)
     positions = Dict(label => τ0 for (label, τ0, _) in _maximal_positions(setting))
     out = Tuple{_InducedRep, Int, String, String, Int}[]
@@ -275,7 +251,7 @@ end
 
 # labels and site-symmetry labels of the elementary site coreps
 function _elementary_labels(setting, ebrs)
-    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = true)
+    brs = bandreps(setting.spacegroup_number, Val(3); timereversal = true)
     pglabel = Dict(_wyckoff_label(Crystalline.position(group(b.siteir))) => b.siteir.pglabel for b in brs)
     return [(label, pglabel[e.wyckoff]) for (e, label) in zip(ebrs, _corep_labels(ebrs))]
 end
@@ -306,7 +282,7 @@ function _spinful_system(irreps::MaximalKpointIrreps, basis::Symbol)
     target, row_labels = Int[], Tuple{Int, String}[]
     # the labels are defined at the canonical star members k0 = Pᵀ kv
     P = M3(setting.transformation)
-    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = irreps.time_reversal)
+    brs = bandreps(setting.spacegroup_number, Val(3); timereversal = irreps.time_reversal)
     canonical = Dict(
         klabel(first(lgirs)) => transpose(P) * V3(Crystalline.position(group(first(lgirs)))())
             for lgirs in Crystalline.irreps(first(brs).n)

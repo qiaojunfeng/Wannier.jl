@@ -150,7 +150,7 @@ function _bloch_irreps(
     sg = _spacegroup(setting.spacegroup_number)
     time_reversal = _time_reversal(all_symops)
     _check_symops(sg, P, p, all_symops)
-    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
+    brs = bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
     # spinful: no tabulated double-group irreps; label by the irreducible
     # characters of the numerically induced elementary band representations
     unitary = [ih for ih in eachindex(all_symops) if !all_symops[ih].time_reversal]
@@ -299,7 +299,7 @@ function Wannier.induced_irreps(
     symops = _symops(sg, P, p)
     reps = Wannier.orbital_reps(projections, symops, setting.lattice)
     centers = [V3(o.center) for o in projections]
-    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
+    brs = bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
     klabels, kpoints, irreps = String[], Wannier.Vec3{Float64}[], Vector{Pair{String, Int}}[]
     for lgirs in Crystalline.irreps(first(brs).n)
         lg = group(first(lgirs))
@@ -338,7 +338,7 @@ end
 # the irreducible basis that `ebrs` induce
 function _spinful_induced_irreps(χ, setting, symops, ops, ebrs, time_reversal, dimension)
     P = M3(setting.transformation)
-    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
+    brs = bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
     klabels, kpoints, irreps = String[], Wannier.Vec3{Float64}[], Vector{Pair{String, Int}}[]
     for lgirs in Crystalline.irreps(first(brs).n)
         lg = group(first(lgirs))
@@ -367,7 +367,7 @@ function Wannier.induced_irreps(symmetry::Wannier.WannierSymmetry, setting::Stan
     unitary = [ih for ih in eachindex(all_symops) if !all_symops[ih].time_reversal]
     centers = [V3(c) for c in symmetry.centers]
     χisym(ih, k) = _orbital_character(symmetry.orbital_reps[ih].D, all_symops[ih], centers, k)
-    brs = calc_bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
+    brs = bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
     if symmetry.spinors
         symops = _setting_symops(setting)
         ops = _operations(symops, setting.lattice)
@@ -452,7 +452,7 @@ function Wannier.induced_irreps(sites::AbstractVector{<:Pair}, setting::Standard
     isempty(sites) && throw(ArgumentError("no site irreps to induce from"))
     sgnum = setting.spacegroup_number
     wps = wyckoffs(sgnum, Val(3))
-    brs = calc_bandreps(sgnum, Val(3); timereversal = true, include_nonmaximal = true)
+    brs = bandreps(sgnum, Val(3); timereversal = true, include_nonmaximal = true)
     labels = _site_irrep_labels(sgnum, brs, true)
     wyckoffs_of = [_wyckoff_label(Crystalline.position(group(b.siteir))) for b in brs]
     counts = Dict{Int, Int}()
@@ -501,7 +501,7 @@ function Wannier.induced_irreps(combination::BandRepresentationCombination, sett
                 "for a combination of the :projections basis",
         ),
     )
-    brs = calc_bandreps(sgnum, Val(3); timereversal = combination.time_reversal)
+    brs = bandreps(sgnum, Val(3); timereversal = combination.time_reversal)
     columns = [(t.index, t.multiplicity) for t in combination.terms]
     return _band_representation_irreps(setting, brs, columns, combination.time_reversal)
 end

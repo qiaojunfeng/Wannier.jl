@@ -183,7 +183,7 @@ end
     # are those of DFT; bands 1:24 end on a gap at every maximal kpoint
     @test all(k -> all(sm.frozen_states[1:27, k]), axes(sm.frozen_states, 2))
     dft = bloch_irreps(sm, setting; bands = 1:24)
-    @test dft.klabels == ["Γ", "X", "R", "M"]
+    @test dft.klabels == ["Γ", "R", "M", "X"]
     r = kpath_irreps(tb, setting, dft.kpoints; bands = 1:24)
     @test r.klabels == dft.klabels
     @test maximum(r.residuals) < 1.0e-10
