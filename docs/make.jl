@@ -124,9 +124,11 @@ mark_draft(str) = "# ```@meta\n# Draft = true\n# ```\n\n" * str
 LITERATE_SRCDIR = joinpath(@__DIR__, "literate/examples")
 LITERATE_OUTDIR = joinpath(@__DIR__, "src/examples")
 
-# Regenerate the pages from scratch, so that a page dropped from `EXAMPLES`
-# does not linger and get processed by Documenter.jl.
-isdir(LITERATE_OUTDIR) && rm(LITERATE_OUTDIR; recursive = true)
+# Remove stale Literate outputs while keeping the handwritten example index.
+for file in readdir(LITERATE_OUTDIR; join = true)
+    basename(file) == "index.md" && continue
+    isfile(file) && splitext(file)[2] in (".md", ".jl", ".ipynb") && rm(file)
+end
 
 example_names = [splitext(basename(path))[1] for (_, pages) in EXAMPLES for (_, path) in pages]
 executed = executed_examples(example_names)
@@ -153,7 +155,7 @@ end
 println("\n**** Literate.jl finished ****\n")
 
 # The example index, then the groups and their pages, numbered
-examples_pages = Any["All examples" => "examples_foreword.md"]
+examples_pages = Any["All examples" => "examples/index.md"]
 for (i, (group, pages)) in enumerate(EXAMPLES)
     numbered = ["$i.$j $name" => path for (j, (name, path)) in enumerate(pages)]
     push!(examples_pages, "$i $group" => numbered)
@@ -174,8 +176,8 @@ makedocs(;
         "Getting Started" => "start.md",
         "Examples" => examples_pages,
         "Practical Guides" => [
-            "Performance" => "performance.md",
-            "Symmetry noise in the input files" => "theory/symmetry_noise.md",
+            "Performance" => "guides/performance.md",
+            "Symmetry noise in the input files" => "guides/symmetry_noise.md",
         ],
         "Theory" => [
             "Normalization" => "theory/normalization.md",
@@ -199,7 +201,7 @@ makedocs(;
             "Interpolation" => "api/interpolation.md",
             "Tools" => "api/tools.md",
         ],
-        "Development" => ["Architecture" => "architecture.md"],
+        "Development" => ["Architecture" => "development/architecture.md"],
     ],
     plugins = [links, fallbacks],
     warnonly = true,

@@ -17,7 +17,7 @@ const examples = [
         <p class="lead">Construct Wannier functions and interpolate electronic bands in Julia.</p>
         <div class="actions">
           <a :href="withBase('/start')">Get started <span>→</span></a>
-          <a :href="withBase('/examples_foreword')">Explore examples</a>
+          <a :href="withBase('/examples/')">Explore examples</a>
         </div>
       </div>
       <svg viewBox="0 0 540 430" role="img" aria-label="Schematic orbital with four lobes of alternating sign on a crystal lattice">
@@ -52,7 +52,7 @@ const examples = [
     <section class="work">
       <div class="heading">
         <h2>Worked examples</h2>
-        <a :href="withBase('/examples_foreword')">All examples →</a>
+        <a :href="withBase('/examples/')">All examples →</a>
       </div>
       <div class="examples">
         <a v-for="[number,material,title,summary,slug] in examples" :key="slug"
@@ -64,7 +64,7 @@ const examples = [
       </div>
     </section>
     <footer>Wannier.jl is under active development. The API may change.
-      <a :href="withBase('/architecture')">Package architecture →</a>
+      <a :href="withBase('/development/architecture')">Package architecture →</a>
     </footer>
   </div>
 </template>
