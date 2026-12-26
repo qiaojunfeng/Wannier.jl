@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Page not found · Wannier.jl</title>
+<!--
+Hand-written; lives only at the root of the gh-pages branch. The docs deploy
+writes inside the version folders (dev/, v*/) and leaves this file alone.
+
+GitHub Pages serves it for every missing URL of the site. The pages used to
+be directories (/dev/theory/fourier/) and are now flat files
+(/dev/theory/fourier.html, also served without the extension), so a link
+with a trailing slash finds nothing. The script below retries such a URL
+without the slash. A URL that is still missing comes back here without a
+slash and gets the message, so there is no redirect loop.
+-->
+<script>
+function withoutTrailingSlash(pathname) {
+    var target = pathname.replace(/(\/index\.html|\/)+$/, "");
+    // "/" and "/dev/" are real directories: nothing to retry.
+    return target !== pathname && target.split("/").length > 2 ? target : null;
+}
+var target = withoutTrailingSlash(location.pathname);
+if (target !== null) {
+    location.replace(target + location.search + location.hash);
+} else {
+    document.documentElement.className = "missing";
+}
+</script>
+<style>
+    :root { color-scheme: light dark; }
+    body {
+        margin: 0;
+        min-height: 100vh;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        line-height: 1.6;
+        text-align: center;
+    }
+    .missing body { display: flex; }
+    main { padding: 2rem; max-width: 32rem; }
+    h1 { font-size: 4rem; margin: 0; font-weight: 600; }
+    p { margin: 0.75rem 0; }
+    code { word-break: break-all; }
+</style>
+</head>
+<body>
+<main>
+    <h1>404</h1>
+    <p>There is no page at <code id="path"></code>.</p>
+    <p>It may have moved: <a href="/">go to the Wannier.jl documentation</a>
+    and use the search there.</p>
+</main>
+<noscript><style>body { display: flex; }</style></noscript>
+<script>
+document.getElementById("path").textContent = location.pathname;
+</script>
+</body>
+</html>
