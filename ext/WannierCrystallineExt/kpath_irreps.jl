@@ -354,7 +354,7 @@ function _label_kpoints(
     symops = symmetry.symops
     # spinless operations carry u = 1; spinor ones an SU(2) matrix, ±1 only for E and I
     any(op -> !op.time_reversal && !isapprox(op.u, I) && !isapprox(op.u, -I), symops) && throw(
-        ArgumentError("spinful models are not supported: Crystalline has no double-group little-group irreps")
+        ArgumentError("spinful models are not supported")
     )
     P, p = M3(setting.transformation), V3(setting.origin_shift)
     sg = _spacegroup(setting.spacegroup_number)

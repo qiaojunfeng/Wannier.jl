@@ -31,7 +31,7 @@ function _site_blocks(setting::StandardSetting, ops, i::Integer, ls)
 end
 
 # The same for spinor shells: the site coreps of the site group of `x0`, in
-# the provisional labels of `_corep_labels`, each carried by the spinor
+# the labels of `_site_corep_labels`, each carried by the spinor
 # projections of a shell (a superset of l ⊗ ½ shells) or by its relativistic
 # |l j m_j⟩ orbitals (a superset of such shells).
 function _spinor_site_blocks(setting::StandardSetting, irreps, projections, x0, ls)
@@ -41,7 +41,7 @@ function _spinor_site_blocks(setting::StandardSetting, irreps, projections, x0, 
     coreps = _site_representations(ops, "", x0, true, irreps.time_reversal)
     j_resolved = Wannier._is_j_resolved(projections)
     blocks = NamedTuple[]
-    for (e, label) in zip(coreps, _corep_labels(coreps))
+    for (e, label) in zip(coreps, _site_corep_labels(setting, ops, coreps, irreps.time_reversal))
         χ = e.site_character
         corep = (; χ, dimension = round(Int, real(χ[identity])), ν = sum(abs2, χ) / length(stabilizer))
         for (copy, option) in enumerate(_spinor_site_options(ops, stabilizer, corep, ls))

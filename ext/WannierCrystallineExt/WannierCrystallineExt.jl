@@ -39,6 +39,7 @@ const V3 = SVector{3, Float64}
 include("setting.jl")
 include("irreps.jl")
 include("induction.jl")
+include("double_groups.jl")
 include("decomposition.jl")
 include("projections.jl")
 include("kpath_irreps.jl")

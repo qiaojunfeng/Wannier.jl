@@ -42,9 +42,8 @@ end
 
 Irrep content of a set of Bloch bands or of trial orbitals at the maximal
 kpoints of the space group, in the BCS labels of the standard setting
-`setting` (spinless), or in provisional labels `"Γ[2a]"` (spinful: kpoint,
-irrep dimension, and a letter in order of first appearance in the
-elementary band representations; not BCS labels). Returned by
+`setting`. A double-valued irrep (spinful) carries a trailing `ˢ` in place
+of the bar of the BCS, as in Crystalline: `"Γ₆ˢ"`. Returned by
 [`bloch_irreps`](@ref) and [`induced_irreps`](@ref) and decomposed by
 [`decompose_band_representation`](@ref).
 
@@ -78,8 +77,7 @@ struct MaximalKpointIrreps
     irreps::Vector{Vector{Pair{String, Int}}}
 
     """the dimension of every BCS label at the maximal kpoints, which the
-    labels themselves do not show (`L₃⁻` is two-dimensional in Fd-3m);
-    empty for the spinful provisional labels, which carry it (`Γ[2a]`)"""
+    labels themselves do not show (`L₃⁻` is two-dimensional in Fd-3m)"""
     irrep_dimensions::Dict{String, Int}
 
     """per kpoint, the band multiplets with their energies and irreps; empty
@@ -125,7 +123,7 @@ function Base.show(io::IO, ::MIME"text/plain", r::MaximalKpointIrreps)
     println(
         io, "MaximalKpointIrreps: ", r.dimension, " ", kind, ", space group ",
         r.setting.spacegroup_number, " (", r.setting.international_symbol, ")",
-        r.spinful ? ", double-valued (provisional labels)" : "",
+        r.spinful ? ", double-valued" : "",
         r.time_reversal ? ", time-reversal coreps" : ""
     )
     for (i, klabel) in enumerate(r.klabels)
@@ -310,15 +308,15 @@ struct SiteIrreps
     site_symmetry::String
 
     """whether the irreps are double-valued (the site coreps of spinor
-    shells, with provisional labels) or single-valued"""
+    shells) or single-valued"""
     spinful::Bool
 
     """the site in the user's fractional coordinates"""
     center::Vec3{Float64}
 
-    """the labels of the site irreps, as in [`SiteIrrepTerm`](@ref): Mulliken
-    names when single-valued, provisional `"2c(d½)"` labels when
-    double-valued (see [`decompose_band_representation`](@ref))"""
+    """the labels of the site irreps, as in [`SiteIrrepTerm`](@ref): the
+    Mulliken names of Crystalline, with a trailing `ˢ` when double-valued
+    (`"E₁gˢ"`; see [`decompose_band_representation`](@ref))"""
     labels::Vector{String}
 
     """the dimension of each site irrep"""
@@ -519,9 +517,9 @@ function wyckoff_position end
                  window = nothing, atol_degeneracy = 1e-4) -> MaximalKpointIrreps
 
 Irrep content of the Bloch bands `bands` at the maximal kpoints of the space
-group of `setting` ([`standard_setting`](@ref)), multiplet by multiplet: BCS
-labels for spinless data, provisional labels for spinful data (see
-[`induced_irreps`](@ref) for the other side of the comparison, and below).
+group of `setting` ([`standard_setting`](@ref)), multiplet by multiplet, in
+BCS labels (see [`induced_irreps`](@ref) for the other side of the
+comparison, and below).
 
 `bands` is one band range for every kpoint, an isolated group. An energy
 window `window = (min, max)` in eV selects instead, at each maximal kpoint,
@@ -550,17 +548,17 @@ of the `.isym` file, the physical action ``ĝ ψ(r) = ψ(ĝ^{-1} r)``) with the 
 Crystalline, which use ``D(\\{E|t\\}) = e^{+ik·t}`` and are complex
 conjugated for the comparison.
 
-Spinful (double-valued) irreps are not tabulated by Crystalline. They are
-identified numerically instead, as the irreducible characters of the
-elementary band representations induced from the site coreps of the s to f
-spinor shells at the maximal Wyckoff positions, with the SU(2) sign choice
-of the `u` field of the operations (that of the little-group matrices;
-pw2wannier90 writes find_u(R) to the `.isym`). Labels such as `"Γ[2a]"` give the
-kpoint, the dimension and a letter in order of first appearance; a pair of
-complex-conjugate irreps at a time-reversal-invariant kpoint is one corep,
-labeled `"Γ[1a]Γ[1b]"`. The labels are provisional (not BCS names) but
-consistent among Bloch bands, induced representations and
-[`decompose_band_representation`](@ref) of one `setting`: all are evaluated
+Spinful characters are compared with the double-valued irreps of
+Crystalline in the same way. They depend on the sign of the SU(2) matrix of
+each operation: the characters are taken with the sign choice of the `u`
+field of the operations (that of the little-group matrices; pw2wannier90
+writes find_u(R) to the `.isym`), and each operation is matched to the
+double-group operation of Crystalline with that SU(2) matrix. The labels
+are those of the BCS with a trailing `ˢ` for the bar, `"Γ₆ˢ"`; with time
+reversal, irreps that it pairs are one corep, labeled by both
+(`"W₅ˢW₆ˢ"`, or `"Γ₂ˢΓ₂ˢ"` for a real irrep doubled into a Kramers pair).
+Bloch bands, induced representations and
+[`decompose_band_representation`](@ref) of one `setting` are all evaluated
 at one canonical member of each star, with the operations of the setting.
 
 Throws when a multiplicity is not a non-negative integer, e.g. when `bands`
@@ -628,14 +626,13 @@ Spinless: the band representations of Crystalline's `bandreps`.
 Spinful, two bases:
 - `basis = :elementary`: every elementary band representation (the site
   coreps of the s to f spinor shells). This is the statement of topological
-  quantum chemistry: an empty result is evidence of topology. Crystalline
-  tabulates no double-valued site irreps, so these coreps carry provisional
-  labels `"2c(d½)"`: the dimension, a letter counting the coreps of that
-  dimension at the Wyckoff position in order of first appearance when the
-  shells s⊗½, p⊗½, d⊗½, f⊗½ are scanned in turn, and the shell where it
-  first appears. At `1a` of p6mm the three Kramers pairs are `2a(s½)`,
-  `2b(p½)` and `2c(d½)`, the m_j = ±1/2, ±3/2 and ±5/2 pairs of the sixfold
-  axis; [`site_irreps`](@ref) lists only the single-valued irreps.
+  quantum chemistry: an empty result is evidence of topology. The coreps
+  are found numerically, in the shells s⊗½, p⊗½, d⊗½, f⊗½ scanned in turn,
+  and named as the double-valued site irreps of Crystalline: the Mulliken
+  names of the BCS with a trailing `ˢ` for the bar. At `1a` of p6mm the
+  three Kramers pairs are `E₁ˢ`, `E₃ˢ` and `E₂ˢ`, the m_j = ±1/2, ±3/2 and
+  ±5/2 pairs of the sixfold axis; [`site_irreps`](@ref) lists them with
+  `spinful = true`.
 - `basis = :projections`: spinless site irrep ⊗ spin ½, the targets w90
   spinor projections can express (see [`suggest_projections`](@ref)), with
   each multiplicity bounded by the independent s, p, d orbitals available.
@@ -780,12 +777,13 @@ from; those with `lowest_l ≤ 3` are the ones [`decompose_site_orbitals`](@ref)
 can return, and the others can be carried by no w90 projection.
 
 With `spinful = true`, the double-valued coreps (with time reversal) of the
-site symmetry, found numerically in the spinor shells s ⊗ ½ to f ⊗ ½ as
-Crystalline tabulates none, with the provisional labels of the spinful
-`:elementary` basis of [`decompose_band_representation`](@ref) and
-`lowest_l` the shell each first appears in. At the hexagon center `1a` of
-p6mm they are `2a(s½)`, `2b(p½)` and `2c(d½)`, the Kramers pairs with
-``m_j = ±1/2``, ``±3/2`` and ``±5/2`` under the sixfold axis.
+site symmetry, found numerically in the spinor shells s ⊗ ½ to f ⊗ ½, with
+the labels of the spinful `:elementary` basis of
+[`decompose_band_representation`](@ref) (the Mulliken names of
+Crystalline's double-valued site irreps) and `lowest_l` the shell each
+first appears in. At the hexagon center `1a` of p6mm they are `E₁ˢ`, `E₃ˢ`
+and `E₂ˢ`, the Kramers pairs with ``m_j = ±1/2``, ``±3/2`` and ``±5/2``
+under the sixfold axis.
 [`induced_irreps`](@ref) of the result gives what each induces, in the
 labels of the same basis.
 

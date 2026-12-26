@@ -244,23 +244,15 @@ function _projection_representations(setting, ops, time_reversal)
 end
 
 # labels and site-symmetry labels of the elementary site coreps
-function _elementary_labels(setting, ebrs)
+function _elementary_labels(setting, ops, ebrs, time_reversal)
     brs = bandreps(setting.spacegroup_number, Val(3); timereversal = true)
     pglabel = Dict(_wyckoff_label(Crystalline.position(group(b.siteir))) => b.siteir.pglabel for b in brs)
-    return [(label, pglabel[e.wyckoff]) for (e, label) in zip(ebrs, _corep_labels(ebrs))]
-end
-
-# provisional labels of site coreps, `"2c(d½)"`: the dimension, a letter per
-# Wyckoff position and dimension in order of appearance, and the lowest
-# spinor shell containing the corep
-function _corep_labels(reps)
-    counts = Dict{Tuple{String, Int}, Int}()
-    return map(reps) do e
-        d = length(e.site_character) > 0 ? round(Int, real(e.site_character[1])) : 0
-        key = (e.wyckoff, d)
-        counts[key] = get(counts, key, 0) + 1
-        "$(d)$('a' + counts[key] - 1)($("spdf"[e.l + 1])½)"
+    labels = Vector{String}(undef, length(ebrs))
+    for τ0 in unique(e.τ0 for e in ebrs)
+        at = findall(e -> e.τ0 == τ0, ebrs)
+        labels[at] = _site_corep_labels(setting, ops, ebrs[at], time_reversal)
     end
+    return [(label, pglabel[e.wyckoff]) for (e, label) in zip(ebrs, labels)]
 end
 
 function _spinful_system(irreps::MaximalKpointIrreps, basis::Symbol)
@@ -268,7 +260,7 @@ function _spinful_system(irreps::MaximalKpointIrreps, basis::Symbol)
     ops = _operations(irreps.symops, setting.lattice)
     ebrs = _elementary_representations(setting, ops, true, irreps.time_reversal)
     candidates = if basis === :elementary
-        [(e, j, name, pg, typemax(Int)) for (j, (e, (name, pg))) in enumerate(zip(ebrs, _elementary_labels(setting, ebrs)))]
+        [(e, j, name, pg, typemax(Int)) for (j, (e, (name, pg))) in enumerate(zip(ebrs, _elementary_labels(setting, ops, ebrs, irreps.time_reversal)))]
     else
         _projection_representations(setting, ops, irreps.time_reversal)
     end
@@ -276,17 +268,14 @@ function _spinful_system(irreps::MaximalKpointIrreps, basis::Symbol)
     target, row_labels = Int[], Tuple{Int, String}[]
     # the labels are defined at the canonical star members k0 = Pᵀ kv
     P = M3(setting.transformation)
-    brs = bandreps(setting.spacegroup_number, Val(3); timereversal = irreps.time_reversal)
-    canonical = Dict(
-        klabel(first(lgirs)) => transpose(P) * V3(Crystalline.position(group(first(lgirs)))())
-            for lgirs in Crystalline.irreps(first(brs).n)
-    )
+    double_irreps = _double_irreps(setting, irreps.time_reversal)
     for (i, klabel) in enumerate(irreps.klabels)
-        k = canonical[klabel]
+        lgirs = double_irreps[klabel]
+        k = transpose(P) * V3(Crystalline.position(group(first(lgirs)))())
         hs = _littlegroup(ops, k)
-        irreducible, labels = _irreducible_basis(ebrs, ops, hs, true, k, klabel; irreps.time_reversal)
+        irreducible, labels = _irreducible_basis(setting, ops, hs, lgirs)
         content = Dict(irreps.irreps[i])
-        issubset(keys(content), labels) || throw(ArgumentError("irrep labels $(collect(keys(content))) at $klabel do not match the induced basis"))
+        issubset(keys(content), labels) || throw(ArgumentError("irrep labels $(collect(keys(content))) at $klabel are not the double-valued irreps of Crystalline there"))
         append!(target, [get(content, l, 0) for l in labels])
         append!(row_labels, [(i, l) for l in labels])
         for (c, (e, _, _, _, _)) in enumerate(candidates)

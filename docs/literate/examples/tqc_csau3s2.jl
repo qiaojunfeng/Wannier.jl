@@ -92,10 +92,10 @@ report[iΓ]
 #=
 ## Irreps and band representations of the quartet
 
-Spinful irreps are identified numerically (Crystalline has no
-double-group tables), with provisional labels that are consistent among
-bands, trial orbitals and decompositions; `Γ[1a]Γ[1b]` is a Kramers pair of
-complex-conjugate irreps. The ``6^3`` mesh contains every maximal kpoint.
+With spin the irreps are double-valued, named as in Crystalline with a
+trailing `ˢ` for the bar of the Bilbao Crystallographic Server; `Γ₄ˢΓ₅ˢ` is
+a Kramers pair of complex-conjugate irreps. The ``6^3`` mesh contains every
+maximal kpoint.
 =#
 irreps(target) = bloch_irreps(build(6, target), setting)
 quartet = irreps("frag_S_pz")
@@ -211,7 +211,7 @@ classify_band_topology(complement)
 #
 terms(c) = join(string.(c.terms), " + ")
 chemical = filter(
-    c -> occursin("4×(3f|2a(s½))", terms(c)) && occursin("(2d|2b(p½))", terms(c)) && occursin("(1b|2a(s½))", terms(c)) && !occursin("3e", terms(c)),
+    c -> occursin("4×(3f|Egˢ)", terms(c)) && occursin("(2d|Eˢ)", terms(c)) && occursin("(1b|E₁gˢ)", terms(c)) && !occursin("3e", terms(c)),
     decompose_band_representation(complement)
 )
 terms(only(chemical))

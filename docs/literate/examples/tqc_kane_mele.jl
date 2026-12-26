@@ -353,9 +353,9 @@ Read the columns:
 Loading `Crystalline` and `Spglib` activates the band-representation
 extension. The standard setting is that of the constraint group (`symops`),
 which can be smaller than the crystal's; the two sublattices are equivalent
-only without the staggered potential. Spinful irreps are identified
-numerically, with provisional labels (Crystalline has no double-group
-tables), and this 2D model has no kz = π kpoints on its N × N × 1 mesh, so
+only without the staggered potential. Spinful irreps are double-valued,
+named as in Crystalline with a trailing `ˢ`, and this 2D model has no
+kz = π kpoints on its N × N × 1 mesh, so
 the decomposition is asked for with `allow_missing_kpoints = true`. Each such
 call warns that the maximal kpoints off the plane (H, A and L, or Z, U, R and
 T for `p1`) are missing; the warning is expected here and silenced.
@@ -397,13 +397,12 @@ for (λ_v, target, group) in ((0.5, :B, :p3m1), (0.1, :B, :p3m1), (0.0, :center,
 end
 
 #=
-The `p6mm` decomposition names its band representation `(1a|2c(d½))`, the
-third Kramers pair at the hexagon center. Crystalline tabulates no
-double-valued site irreps, so [`site_irreps`](@ref) with `spinful = true`
-finds them numerically, labelled by dimension, a letter in order of first
-appearance and the spinor shell they first appear in. The bands carry the
+The `p6mm` decomposition names its band representation `(1a|E₂ˢ)`, one of
+the three Kramers pairs at the hexagon center. [`site_irreps`](@ref) with
+`spinful = true` lists these double-valued site irreps, with their Mulliken
+names and the spinor shell each first appears in. The bands carry the
 pair that first appears in ``d \otimes \tfrac12``, the ``m_j = \pm 5/2`` pair
-of the sixfold axis, not the s-like `2a(s½)` the target induces: the
+of the sixfold axis, not the s-like `E₁ˢ` the target induces: the
 rejection at Γ excludes the chosen target, not every atomic limit.
 =#
 site_irreps(constraint_setting(0.0, :center, :p6mm)[2], "1a"; spinful = true)

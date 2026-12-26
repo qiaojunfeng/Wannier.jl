@@ -81,13 +81,13 @@ end
         @test isempty(Crystalline.nontrivial_factors(Crystalline.bandreps(sgnum, 3; spinful = true, timereversal = true)))
     end
     # Θ alone (P1): the trivial little group has one real irrep, doubled by
-    # Θ² = −1 into a Kramers pair (Wigner type b, label `Γ[1a]Γ[1a]`); counting
+    # Θ² = −1 into a Kramers pair (Wigner type b, label `Γ₂ˢΓ₂ˢ`); counting
     # it twice would leave a spurious ℤ₂ in the indicator group
     sm = SymmetricModel(KaneMele(; sublattice_potential = 0.1), 6; target = :A, group = :p1)
     setting = standard_setting(sm.crystal; symops = symmetry_operations(sm))
     @test setting.spacegroup_number == 1
     bands = bloch_irreps(sm, setting)
-    @test all(content == ["$(k)[1a]$(k)[1a]" => 1] for (k, content) in zip(bands.klabels, bands.irreps))
+    @test all(content == ["$(k)₂ˢ$(k)₂ˢ" => 1] for (k, content) in zip(bands.klabels, bands.irreps))
     @test isempty(classify_band_topology(bands; allow_missing_kpoints = true).indicator_group)
     @test isempty(classify_band_topology(induced_irreps(sm, setting)).indicator_group)
 end
