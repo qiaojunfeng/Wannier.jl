@@ -45,7 +45,7 @@ struct KSpaceStencil{T <: Real}
     """number of kpoints along three reciprocal lattice vectors"""
     kgrid::Vec3{Int}
 
-    """\\mathbf{b}-vectors, length-`n_bvectors` vector, each element is a `Vec3`
+    """``\\mathbf{b}``-vectors, length-`n_bvectors` vector, each element is a `Vec3`
     in Cartesian coordinates, in Å⁻¹ unit"""
     bvectors::Vector{Vec3{T}}
 
@@ -94,7 +94,7 @@ struct KpointNeighbors{T <: Real}
     Should be a uniformlly-spaced kpoint grid."""
     kpoints::Vector{Vec3{T}}
 
-    """Indices of kpoints that are periodic images of \\mathbf{k+b} vectors.
+    """Indices of kpoints that are periodic images of ``\\mathbf{k+b}`` vectors.
     the real ``\\mathbf{k+b}`` vector has periodic image ``\\mathbf{k^\\prime}``
     kpoint inside the reciprocal lattice, the `kpb_k[ib, ik]` is the index
     of this ``\\mathbf{k^\\prime}`` kpoint of the `kpoints` variable, i.e.,

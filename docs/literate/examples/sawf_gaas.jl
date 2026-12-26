@@ -84,7 +84,7 @@ sm_j = read_w90_ibz(joinpath(dataset_dir, "atom_proj", "GaAs"))
 #=
 ## Why the Fréchet spread
 
-The two bases differ only within each shell of each atom. At the T_d sites
+The two bases differ only within each shell of each atom. At the ``T_d`` sites
 of GaAs the symmetry pins every Wannier center to its atom, so in the
 continuum the spread ``\sum_n \langle r^2 \rangle_n - |\langle \mathbf r
 \rangle_n|^2`` cannot tell them apart: ``\sum_n \langle r^2 \rangle_n`` is a
@@ -135,7 +135,7 @@ ga_p = 3:8
 ## The on-site Hamiltonian
 
 The physics of the j basis shows in the on-site block ``H(\mathbf R = 0)``.
-At a T_d site, spin–orbit coupling splits a p shell into ``j = 3/2`` and
+At a ``T_d`` site, spin–orbit coupling splits a p shell into ``j = 3/2`` and
 ``j = 1/2`` multiplets, two different irreducible representations of the
 double group, so the on-site Hamiltonian is diagonal in the j basis. In the
 l basis the same coupling appears as off-diagonal elements. The eigenvalues
@@ -299,7 +299,7 @@ splitting_dft(m, n) = E_dft[excluded + n, segment] - E_dft[excluded + m, segment
 )
 
 #=
-In the ``k_z = 0`` plane, T_d symmetry fixes the direction of the spin of the
+In the ``k_z = 0`` plane, ``T_d`` symmetry fixes the direction of the spin of the
 split conduction band near Γ along the Dresselhaus vector
 ``\mathbf g(\mathbf k) = (k_x(k_y^2 - k_z^2), k_y(k_z^2 - k_x^2), k_z(k_x^2 - k_y^2))``:
 in the plane it is tangential, ``\propto k_x k_y (k_y, -k_x, 0)``, and vanishes
@@ -355,7 +355,7 @@ fig_spin
 - `pw2wannier90.x` with `atom_proj` and `irr_bz` writes the IBZ files of the
   pseudo-atomic orbitals together with their `.orb` list, from which
   `read_w90_ibz` takes the centers and the exact orbital representations.
-- On a T_d site the l and j bases span the same Wannier subspace; with the
+- On a ``T_d`` site the l and j bases span the same Wannier subspace; with the
   Fréchet spread the two SAWFs coincide on any mesh, while the
   Marzari–Vanderbilt spread separates them by a small, mesh-dependent amount
   because it is not linear in the overlaps.
@@ -367,5 +367,5 @@ fig_spin
 - The spin matrices of the IBZ run (`.ispn`) give the spin of the
   interpolated bands. On this mesh the SAWF follows the Dresselhaus
   splitting of DFT to about a meV near Γ, and its spin texture has the
-  direction the T_d symmetry prescribes.
+  direction the ``T_d`` symmetry prescribes.
 =#
