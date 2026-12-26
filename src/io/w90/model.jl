@@ -94,6 +94,7 @@ function read_w90(
             recip_lattice, win["mp_grid"], kpoints, kstencil_algorithm;
             atol = get(win, "kmesh_tol", nothing),
             max_shells = get(win, "search_shells", nothing), order,
+            gamma_only = get(win, "gamma_only", false),
         )
         @assert n_bvectors(kstencil) == n_bvecs "different n_bvectors in mmn and win files"
         kneighbors = KpointNeighbors(kstencil, kpoints)

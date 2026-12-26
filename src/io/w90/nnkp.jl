@@ -147,8 +147,9 @@ The kpoints are those of the `win`, restored to the exact `mp_grid` mesh by
 the lattice and the projection centers and axes of the `win`.
 
 Throws an `ArgumentError` for the stencil options it does not implement:
-`shell_list`, `higher_order_nearest_shells` and `gamma_only`. A
-`higher_order_n` is passed to [`kspace_stencil`](@ref) as its `order`.
+`shell_list` and `higher_order_nearest_shells`. A `higher_order_n` is passed
+to [`kspace_stencil`](@ref) as its `order`, and `gamma_only` as its keyword
+of that name.
 """
 function generate_nnkp(
         win::AbstractDict, algo::KSpaceStencilAlgorithm = default_kstencil_algo()
@@ -156,7 +157,6 @@ function generate_nnkp(
     unsupported = (
         haskey(win, "shell_list") => "shell_list",
         get(win, "higher_order_nearest_shells", false) => "higher_order_nearest_shells",
-        get(win, "gamma_only", false) => "gamma_only",
     )
     for (found, key) in unsupported
         found && throw(ArgumentError("generate_nnkp does not support `$key`"))
@@ -282,7 +282,7 @@ function _kspace_stencil(win, algo::Union{FirstOrderKSpaceStencil, PositiveWeigh
     return _kspace_stencil_with_tol(
         recip_lattice, win["mp_grid"], win["kpoints"], algo;
         atol = get(win, "kmesh_tol", nothing), max_shells = get(win, "search_shells", nothing),
-        order = _w90_higher_order(win),
+        order = _w90_higher_order(win), gamma_only = get(win, "gamma_only", false),
     )
 end
 
@@ -290,6 +290,8 @@ end
 _w90_higher_order(win) = parse(Int, strip(string(get(win, "higher_order_n", 1))))
 
 function _kspace_stencil(win, algo::CubicNearestKSpaceStencil)
+    get(win, "gamma_only", false) &&
+        throw(ArgumentError("generate_nnkp does not support `gamma_only` with the cubic stencil"))
     recip_lattice = reciprocal_lattice(win["unit_cell_cart"])
     kstencil = kspace_stencil(recip_lattice, win["mp_grid"], win["kpoints"], algo)
     return kstencil, get(win, "kmesh_tol", default_w90_kmesh_tol())

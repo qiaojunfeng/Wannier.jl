@@ -70,9 +70,18 @@ end
 @testitem "generate_nnkp unsupported options" begin
     using Wannier.Datasets
     win = read_win(dataset"Si2_valence/Si2_valence.win")
-    for (key, value) in ("shell_list" => "1", "higher_order_nearest_shells" => true, "gamma_only" => true)
+    for (key, value) in ("shell_list" => "1", "higher_order_nearest_shells" => true)
         @test_throws ArgumentError generate_nnkp(merge(win, Dict(key => value)))
     end
+    # `gamma_only` is for the Γ point alone, not this 6×6×6 mesh
+    @test_throws ArgumentError generate_nnkp(merge(win, Dict("gamma_only" => true)))
+    # at the Γ point alone it halves the neighbors, one of each pair ±b
+    Γ = merge(win, Dict("mp_grid" => [1, 1, 1], "kpoints" => [Wannier.Vec3(0.0, 0.0, 0.0)]))
+    full, half = generate_nnkp(Γ), generate_nnkp(merge(Γ, Dict("gamma_only" => true)))
+    @test size(full.kpb_k, 1) == 2 * size(half.kpb_k, 1)
+    @test issubset(half.kpb_G[:, 1], full.kpb_G[:, 1])
+    @test all(G -> !(-G in half.kpb_G[:, 1]), half.kpb_G[:, 1])
+    @test_throws ArgumentError generate_nnkp(merge(Γ, Dict("gamma_only" => true)), Wannier.CubicNearestKSpaceStencil())
     # wannier90's defaults are accepted
     nnkp = generate_nnkp(win)
     for (key, value) in ("higher_order_n" => "1", "gamma_only" => false)
