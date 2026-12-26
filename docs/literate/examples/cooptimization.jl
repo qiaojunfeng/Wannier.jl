@@ -242,7 +242,7 @@ calculations.
 ## Disentanglement with spin-up-down overlap constraint
 
 In this section, we will impose spin-up and spin-down WF overlap constraint,
-to disentangle simeultaneously the two sets of WFs, so that they can accurately
+to disentangle simultaneously the two sets of WFs, so that they can accurately
 interpolate band structures, and more importantly, have the same centers and
 spreads.
 
@@ -286,7 +286,7 @@ thus the two Hamiltonians are not using the same real-space basis functions.
 ## Disentanglement with both WF center and overlap constraints
 
 Now, we impose both WF center constraints and spin-up-down WF overlap
-constraints, to disentangle simeultaneously the two sets of WFs.
+constraints, to disentangle simultaneously the two sets of WFs.
 Thus, our final WFs can accurately interpolate band structures,
 have the same WF centers and spreads, and are atom-centered.
 These WFs satisfy the assumptions for magnetic exchange constants
