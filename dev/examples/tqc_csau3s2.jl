@@ -102,7 +102,7 @@ classify_band_topology(complement)
 
 terms(c) = join(string.(c.terms), " + ")
 chemical = filter(
-    c -> occursin("4×(3f|2a(s½))", terms(c)) && occursin("(2d|2b(p½))", terms(c)) && occursin("(1b|2a(s½))", terms(c)) && !occursin("3e", terms(c)),
+    c -> occursin("4×(3f|Egˢ)", terms(c)) && occursin("(2d|Eˢ)", terms(c)) && occursin("(1b|E₁gˢ)", terms(c)) && !occursin("3e", terms(c)),
     decompose_band_representation(complement)
 )
 terms(only(chemical))
