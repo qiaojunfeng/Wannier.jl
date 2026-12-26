@@ -112,6 +112,14 @@ function Model(
     kstencil, atol = _kspace_stencil_with_tol(
         chk.recip_lattice, chk.kgrid, chk.kpoints, default_kstencil_algo(); atol = kmesh_tol
     )
+    # the chk does not record `gamma_only`; half of the b-vectors at the Γ
+    # point alone means it
+    if chk.n_kpts == 1 && n_bvectors(kstencil) == 2 * chk.n_bvecs
+        kstencil, atol = _kspace_stencil_with_tol(
+            chk.recip_lattice, chk.kgrid, chk.kpoints, default_kstencil_algo();
+            atol = kmesh_tol, gamma_only = true,
+        )
+    end
     kneighbors = KpointNeighbors(kstencil, chk.kpoints)
     @warn "The generated bvectors might be different from that used in the " *
         "chk file, if the wannier90 input parameter `kmesh_tol` is different from " *

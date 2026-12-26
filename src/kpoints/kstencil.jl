@@ -877,6 +877,12 @@ wannier90 at `kpoints[1]`; apply the stencil to them with
     `higher_order_coefficients(order)`; e.g.
     [`fitted_higher_order_coefficients`](@ref) trades moment conditions for a
     kernel closer to the variance on the circle.
+- `gamma_only`: wannier90's keyword of that name
+    (`FirstOrderKSpaceStencil`, `PositiveWeightKSpaceStencil`), for the Γ
+    point alone (a 1×1×1 mesh): keep one b-vector of every pair `b`, `-b`,
+    the one wannier90 keeps, with twice the weight, since
+    ``M^{(\\Gamma, -\\mathbf{b})} = M^{(\\Gamma, \\mathbf{b})\\dagger}`` there.
+    Without it (default) a 1×1×1 mesh has both, as in wannier90.
 
 # Return
 - a [`KSpaceStencil`](@ref) struct
@@ -908,9 +914,10 @@ function kspace_stencil(
         max_shells::Union{Nothing, Integer} = nothing,
         order::Integer = 1,
         coefficients::AbstractVector = higher_order_coefficients(order),
+        gamma_only::Bool = false,
     )
     kstencil, _ = _kspace_stencil_with_tol(
-        recip_lattice, kgrid, kpoints, algo; atol, max_shells, order, coefficients
+        recip_lattice, kgrid, kpoints, algo; atol, max_shells, order, coefficients, gamma_only
     )
     return kstencil
 end
@@ -932,9 +939,10 @@ function _kspace_stencil_with_tol(
         max_shells::Union{Nothing, Integer} = nothing,
         order::Integer = 1,
         coefficients::AbstractVector = higher_order_coefficients(order),
+        gamma_only::Bool = false,
     )
     shells = KSpaceStencilShells(
-        _bweights_solver(algo), recip_lattice, kgrid, kpoints; atol, max_shells
+        _bweights_solver(algo), recip_lattice, kgrid, kpoints; atol, max_shells, gamma_only
     )
     length(coefficients) == order || throw(
         ArgumentError("expected $order coefficients, one per multiple, got $(length(coefficients))")

@@ -418,17 +418,25 @@ end
 @testitem "kspace_stencil of a Γ-point calculation" begin
     using LinearAlgebra
     # the Na chain of wannier90's test-suite (`testw90_na_chain_gamma`), a
-    # 30 × 10 × 10 Å cell with the Γ point alone. A Γ-point calculation keeps
-    # one b-vector of each pair ±b, with twice the weight: the one wannier90
-    # keeps, which has negative components in the second shell
+    # 30 × 10 × 10 Å cell with the Γ point alone. With `gamma_only` the stencil
+    # keeps one b-vector of each pair ±b, with twice the weight: the one
+    # wannier90 keeps, which has negative components in the second shell
     recip_lattice = Wannier.reciprocal_lattice(Wannier.Mat3(Diagonal([30.0, 10.0, 10.0])))
-    kstencil = Wannier.kspace_stencil(
-        recip_lattice, [1, 1, 1], [Wannier.Vec3(0.0, 0.0, 0.0)], Wannier.FirstOrderKSpaceStencil()
-    )
+    Γ = [Wannier.Vec3(0.0, 0.0, 0.0)]
+    kstencil = Wannier.kspace_stencil(recip_lattice, [1, 1, 1], Γ; gamma_only = true)
     bx, by = 2π / 30, 2π / 10
     @test kstencil.bvectors ≈ [[bx, 0, 0], [bx, by, 0], [bx, 0, by], [bx, 0, -by], [bx, -by, 0]]
     # the weights of the `wout`
     @test kstencil.bweights ≈ [17.731207, 1.266515, 1.266515, 1.266515, 1.266515] atol = 1.0e-6
     # completeness, Marzari–Vanderbilt Eq. (B1), with half of the b-vectors
     @test sum(w * b * b' for (w, b) in zip(kstencil.bweights, kstencil.bvectors)) ≈ I
+    # without it the same mesh has both of each pair, as in wannier90
+    full = Wannier.kspace_stencil(recip_lattice, [1, 1, 1], Γ)
+    @test Wannier.n_bvectors(full) == 10
+    @test sort(full.bweights) ≈ sort(repeat(kstencil.bweights ./ 2, 2))
+    @test all(b -> any(c -> c ≈ -b, full.bvectors), full.bvectors)
+    @test sum(w * b * b' for (w, b) in zip(full.bweights, full.bvectors)) ≈ I
+    # `gamma_only` is for the Γ point alone
+    kpoints = Wannier.uniform_kpoints([2, 1, 1])
+    @test_throws ArgumentError Wannier.kspace_stencil(recip_lattice, [2, 1, 1], kpoints; gamma_only = true)
 end

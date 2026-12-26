@@ -73,12 +73,13 @@ function KSpaceStencilShells(
         recip_lattice, kgrid, kpoints;
         atol::Union{Nothing, Real} = nothing,
         max_shells::Union{Nothing, Integer} = nothing,
+        gamma_only::Bool = false,
     )
-    return KSpaceStencilShells(compute_bweights, recip_lattice, kgrid, kpoints; atol, max_shells)
+    return KSpaceStencilShells(compute_bweights, recip_lattice, kgrid, kpoints; atol, max_shells, gamma_only)
 end
 
 """
-    KSpaceStencilShells(solve_bweights, recip_lattice, kgrid, kpoints; atol, max_shells)
+    KSpaceStencilShells(solve_bweights, recip_lattice, kgrid, kpoints; atol, max_shells, gamma_only)
 
 The shells of the stencil whose weights `solve_bweights(shells; atol)` chooses
 among the candidate shells of [`search_shells`](@ref), returning the kept
@@ -92,11 +93,19 @@ number of shells and then every shell the neighbor search holds, the tolerances 
 shells that satisfy Eq. (B1), so more candidates never change a stencil that
 fewer already give. The first combination that satisfies it is kept, its
 tolerance in the field `atol`, and reported when it is not the first one.
+
+With `gamma_only` (wannier90's keyword, for the Γ point alone) each shell
+keeps one b-vector of every pair `b`, `-b`, with twice the weight
+([`delete_shells_Γ`](@ref)).
 """
 function KSpaceStencilShells(
         solve_bweights, recip_lattice, kgrid, kpoints;
         atol::Union{Nothing, Real} = nothing,
         max_shells::Union{Nothing, Integer} = nothing,
+        gamma_only::Bool = false,
+    )
+    gamma_only && !(length(kpoints) == 1 && all(kgrid .== 1) && all(iszero, kpoints[1])) && throw(
+        ArgumentError("`gamma_only` needs the Γ point alone, a 1×1×1 mesh; got the mesh $(join(kgrid, "×")) with $(length(kpoints)) kpoints")
     )
     atols = isnothing(atol) ? default_kmesh_tols() : (atol,)
     shell_counts = isnothing(max_shells) ?
@@ -104,7 +113,7 @@ function KSpaceStencilShells(
     failure = nothing
     for n in shell_counts, tol in atols
         shells = try
-            _stencil_shells(solve_bweights, recip_lattice, kgrid, kpoints, tol, n)
+            _stencil_shells(solve_bweights, recip_lattice, kgrid, kpoints, tol, n, gamma_only)
         catch e
             e isa ErrorException || rethrow()
             isnothing(failure) && (failure = e)
@@ -123,7 +132,7 @@ function KSpaceStencilShells(
 end
 
 """The shells of one tolerance `atol` and shell count `max_shells`; throws if they do not satisfy Eq. (B1)."""
-function _stencil_shells(solve_bweights, recip_lattice, kgrid, kpoints, atol, max_shells)
+function _stencil_shells(solve_bweights, recip_lattice, kgrid, kpoints, atol, max_shells, gamma_only)
     # find shells
     shells = search_shells(recip_lattice, kgrid, kpoints; atol, max_shells)
     keep_shells = check_parallel(shells)
@@ -140,10 +149,8 @@ function _stencil_shells(solve_bweights, recip_lattice, kgrid, kpoints, atol, ma
             error("a b-vector shell lacks the opposite of one of its b-vectors")
     end
 
-    # Γ-point calculation only keep half of the bvectors
-    if all(kgrid .== 1)
-        shells = delete_shells_Γ(shells)
-    end
+    # a Γ-point calculation keeps half of the b-vectors
+    gamma_only && (shells = delete_shells_Γ(shells))
 
     check_completeness(shells; atol)
     return shells
