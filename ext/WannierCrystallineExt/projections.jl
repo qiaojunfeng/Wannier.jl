@@ -294,7 +294,7 @@ function Wannier.site_irreps(setting::StandardSetting, site; spinful::Bool = fal
         ops = _operations(_setting_symops(setting), setting.lattice)
         reps = _site_representations(ops, _wyckoff_label(wp), center, true, true)
         return Wannier.SiteIrreps(
-            sgnum, _wyckoff_label(wp), first(siteirs).pglabel, true, center, _corep_labels(reps),
+            sgnum, _wyckoff_label(wp), first(siteirs).pglabel, true, center, _site_corep_labels(setting, ops, reps, true),
             [size(e.V, 2) ÷ length(e.sites) for e in reps], [e.l for e in reps],
         )
     end

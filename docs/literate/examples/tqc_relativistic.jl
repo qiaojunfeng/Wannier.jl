@@ -50,10 +50,9 @@ summarize(orbitals) = join(unique(describe.(orbitals)), "\n")
 
 Diamond Si (space group ``Fd\bar 3m``) has atoms on 8a with site symmetry
 ``\bar 43m`` and bond centers on 16c with ``\bar 3m``. With spin, the
-site representations of a shell are *double-valued coreps*, labelled
-numerically here (`2b(p½)`: the second two-dimensional corep of the site,
-first found in the ``p ⊗ ½`` shell), since Crystalline carries no
-double-group tables.
+site representations of a shell are *double-valued coreps*. They carry the
+Mulliken names of Crystalline, those of the Bilbao Crystallographic Server
+(BCS) with a trailing `ˢ` for its bar: `E₂ˢ` is ``\bar E_2``.
 =#
 root = dataset"Si2_wyckoff"
 win = read_win(joinpath(root, "k8", "16c", "Si2.win"))
@@ -61,8 +60,8 @@ setting = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
 site_irreps(setting, "8a"; spinful = true)
 
 #=
-At ``\bar 43m`` the ``p ⊗ ½`` shell splits into `2b(p½)` and `4a(p½)`
-(``\bar Γ_7 ⊕ \bar Γ_8`` in the BCS notation), two and four dimensional: the
+At ``\bar 43m`` the ``p ⊗ ½`` shell splits into `E₂ˢ` and `Fˢ`
+(``\bar Γ_7 ⊕ \bar Γ_8`` as irreps of the point group), two and four dimensional: the
 ``p_{1/2}`` doublet and the ``p_{3/2}`` quartet. For each
 corep, [`suggest_projections`](@ref) looks for a copy among the spinor
 projections of the shell first, then among the relativistic orbitals, in
@@ -81,16 +80,16 @@ end
 suggestions(setting, "8a")
 
 #=
-Only the ``s`` pair `2a(s½)` is a spinor projection; `2b(p½)` is the
-``p_{1/2}`` doublet and `4a(p½)` the ``p_{3/2}`` quartet (the decomposition
+Only the ``s`` pair `E₁ˢ` is a spinor projection; `E₂ˢ` is the
+``p_{1/2}`` doublet and `Fˢ` the ``p_{3/2}`` quartet (the decomposition
 names the quartet's position 8b, the equivalent diamond site of the other
 sublattice). At the bond centers the picture is richer: the axis of the
 site is a threefold axis, and a corep can be a pure ``m_j`` subset of a
-multiplet quantized along it. `2b(p½)` (``\bar Γ_4^-``) has a
+multiplet quantized along it. `E₁ᵤˢ` has a
 spinor-projection copy, ``p_z ⊗ ½`` along the bond, which is preferred over
-the equivalent ``p_{1/2}``; `2c(p½)`, the Kramers pair ``\bar Γ_5^- \bar
-Γ_6^-``, is ``m_j = ±3/2`` of ``p_{3/2}`` on that axis and has no
-spinor-projection form, and neither has its even counterpart `2d(d½)`,
+the equivalent ``p_{1/2}``; `Eᵤˢ`, a Kramers pair of complex-conjugate
+irreps, is ``m_j = ±3/2`` of ``p_{3/2}`` on that axis and has no
+spinor-projection form, and neither has its even counterpart `Egˢ`,
 ``m_j = ±3/2`` of ``d_{3/2}``, first found in the ``d ⊗ ½`` shell.
 =#
 suggestions(setting, "16c")

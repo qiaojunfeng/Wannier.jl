@@ -151,8 +151,8 @@ function _bloch_irreps(
     time_reversal = _time_reversal(all_symops)
     _check_symops(sg, P, p, all_symops)
     brs = bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
-    # spinful: no tabulated double-group irreps; label by the irreducible
-    # characters of the numerically induced elementary band representations
+    # spinful: the double-valued irreps of Crystalline, on the canonical
+    # operations of the setting (`double_groups.jl`)
     unitary = [ih for ih in eachindex(all_symops) if !all_symops[ih].time_reversal]
     symops = all_symops[unitary]
     if spinors
@@ -161,7 +161,7 @@ function _bloch_irreps(
         # .isym operations map onto it as ĝ_isym = σ t_R ĝ_set
         symops = _setting_symops(setting)
         ops = _operations(symops, setting.lattice)
-        ebrs = _elementary_representations(setting, ops, true, time_reversal)
+        double_irreps = _double_irreps(setting, time_reversal)
         to_isym = _to_isym(ops, all_symops)
     end
 
@@ -187,7 +187,7 @@ function _bloch_irreps(
             # characters at the IBZ member ki are carried there
             k0 = transpose(P) * V3(Crystalline.position(lg)())
             hs0 = _littlegroup(ops, k0)
-            basis, labels = _irreducible_basis(ebrs, ops, hs0, true, k0, klabel(lg); time_reversal)
+            basis, labels = _irreducible_basis(setting, ops, hs0, double_irreps[klabel(lg)])
             ki = kpoints_ibz[iki]
             transport = _star_transport(ops, k0, ki, hs0, time_reversal)
             # d_set(ĥ) = σ e^{2πi k·R} d_isym(ĥ) for ĝ_isym = σ t_R ĝ_set
@@ -232,7 +232,7 @@ function _bloch_irreps(
     dimension = isnothing(window) ? length(all_bands) : (isempty(counts) ? 0 : minimum(counts))
     return MaximalKpointIrreps(
         setting, time_reversal, spinors, dimension, klabels, kpoints, indices, irreps,
-        spinors ? Dict{String, Int}() : _irrep_dimensions(brs), multiplets, missing, symops,
+        spinors ? _double_irrep_dimensions(setting, time_reversal) : _irrep_dimensions(brs), multiplets, missing, symops,
     )
 end
 
@@ -319,39 +319,38 @@ function Wannier.induced_irreps(
     )
 end
 
-# spinor trial orbitals: induced characters against the numerically induced
-# elementary band representations, with the SU(2) sign choice pw2wannier90 makes
+# spinor trial orbitals: induced characters, with the SU(2) sign choice
+# pw2wannier90 makes, against the double-valued irreps of Crystalline
 function Wannier.induced_irreps(
         projections::AbstractVector{<:Union{SpinorHydrogenOrbital, RelativisticHydrogenOrbital}}, setting::StandardSetting;
         time_reversal::Bool = true,
     )
     symops = _setting_symops(setting)
     ops = _operations(symops, setting.lattice)
-    ebrs = _elementary_representations(setting, ops, true, time_reversal)
-    return _spinful_induced_irreps(setting, symops, ops, ebrs, time_reversal, length(projections)) do hs, k
+    return _spinful_induced_irreps(setting, symops, ops, time_reversal, length(projections)) do hs, k
         [_orbital_list_character(projections, ops[h], k) for h in hs]
     end
 end
 
 # irreps at the maximal kpoints of a spinful representation of `dimension`
-# bands with characters `χ(hs, k)` on `ops[hs]`, in the provisional labels of
-# the irreducible basis that `ebrs` induce
-function _spinful_induced_irreps(χ, setting, symops, ops, ebrs, time_reversal, dimension)
+# bands with characters `χ(hs, k)` on `ops[hs]`, in the double-valued irreps
+# of Crystalline
+function _spinful_induced_irreps(χ, setting, symops, ops, time_reversal, dimension)
     P = M3(setting.transformation)
-    brs = bandreps(setting.spacegroup_number, Val(3); timereversal = time_reversal)
+    brs = _double_bandreps(setting, time_reversal)
     klabels, kpoints, irreps = String[], Wannier.Vec3{Float64}[], Vector{Pair{String, Int}}[]
     for lgirs in Crystalline.irreps(first(brs).n)
         lg = group(first(lgirs))
         k = transpose(P) * V3(Crystalline.position(lg)())
         hs = _littlegroup(ops, k)
-        basis, labels = _irreducible_basis(ebrs, ops, hs, true, k, klabel(lg); time_reversal)
+        basis, labels = _irreducible_basis(setting, ops, hs, lgirs)
         push!(klabels, klabel(lg))
         push!(kpoints, k)
         push!(irreps, _basis_multiplicities(basis, labels, χ(hs, k), "orbitals at $(klabel(lg))"))
     end
     return MaximalKpointIrreps(
         setting, time_reversal, true, dimension, klabels, kpoints, Int[], irreps,
-        Dict{String, Int}(), Vector{IrrepMultiplet}[], String[], symops,
+        _irrep_dimensions(brs), Vector{IrrepMultiplet}[], String[], symops,
     )
 end
 
@@ -371,7 +370,7 @@ function Wannier.induced_irreps(symmetry::Wannier.WannierSymmetry, setting::Stan
     if symmetry.spinors
         symops = _setting_symops(setting)
         ops = _operations(symops, setting.lattice)
-        ebrs = _elementary_representations(setting, ops, true, time_reversal)
+        double_irreps = _double_irreps(setting, time_reversal)
         to_isym = _to_isym(ops, all_symops)
     else
         symops = all_symops[unitary]
@@ -383,7 +382,7 @@ function Wannier.induced_irreps(symmetry::Wannier.WannierSymmetry, setting::Stan
         context = "orbitals at $(klabel(lg))"
         content = if symmetry.spinors
             hs = _littlegroup(ops, k)
-            basis, labels = _irreducible_basis(ebrs, ops, hs, true, k, klabel(lg); time_reversal)
+            basis, labels = _irreducible_basis(setting, ops, hs, double_irreps[klabel(lg)])
             χ = [(x = to_isym[c]; x[2] * cispi(2 * dot(k, x[3])) * χisym(x[1], k)) for c in hs]
             _basis_multiplicities(basis, labels, χ, context)
         else
@@ -401,7 +400,7 @@ function Wannier.induced_irreps(symmetry::Wannier.WannierSymmetry, setting::Stan
     end
     return MaximalKpointIrreps(
         setting, time_reversal, symmetry.spinors, Wannier.n_wannier(symmetry), klabels, kpoints, Int[], irreps,
-        symmetry.spinors ? Dict{String, Int}() : _irrep_dimensions(brs), Vector{IrrepMultiplet}[], String[], symops,
+        symmetry.spinors ? _double_irrep_dimensions(setting, time_reversal) : _irrep_dimensions(brs), Vector{IrrepMultiplet}[], String[], symops,
     )
 end
 
@@ -482,10 +481,9 @@ function Wannier.induced_irreps(irreps::Wannier.SiteIrreps, setting::StandardSet
     irreps.spinful || return [Wannier.induced_irreps([irreps.wyckoff => label], setting) for label in irreps.labels]
     symops = _setting_symops(setting)
     ops = _operations(symops, setting.lattice)
-    ebrs = _elementary_representations(setting, ops, true, true)
     reps = _site_representations(ops, irreps.wyckoff, V3(irreps.center), true, true)
     return map(reps) do e
-        _spinful_induced_irreps(setting, symops, ops, ebrs, true, size(e.V, 2)) do hs, k
+        _spinful_induced_irreps(setting, symops, ops, true, size(e.V, 2)) do hs, k
             _induced_characters(e, ops, hs, true, k)
         end
     end

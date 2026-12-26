@@ -159,7 +159,7 @@ end
     @test induced_irreps(read_w90_ibz(joinpath(root, "k8", "16c", "Si2")).constraint.wannier_symmetry, setting).irreps ==
         induced_irreps(target_projections("16c"), setting).irreps
 
-    # spinful Bi2Se3: the Se p ⊗ ½ Kramers pairs, in provisional labels
+    # spinful Bi2Se3: the Se p ⊗ ½ Kramers pairs, in double-valued irreps
     prefix = joinpath(dataset"Bi2Se3_soc", "k6", "Bi2Se3")
     win = read_win(prefix * ".win")
     bi2se3 = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
@@ -186,7 +186,7 @@ end
     @test_throws ArgumentError bloch_irreps(sm, setting; bands = 1:2)
     @test_throws ArgumentError bloch_irreps(sm, setting; bands = 1:(n_bands(sm) + 1))
 
-    # spinful Bi2Se3: provisional labels from the induced elementary band representations
+    # spinful Bi2Se3: double-valued irreps
     prefix = joinpath(dataset"Bi2Se3_soc", "k6", "Bi2Se3")
     win = read_win(prefix * ".win")
     bi2se3 = standard_setting(Crystal(win["unit_cell_cart"], win["atoms_frac"]))
@@ -357,7 +357,7 @@ end
             ["A", "B₁", "B₂", "B₃"]
     end
 
-    # spinful data are labeled numerically; this mesh misses most maximal
+    # spinful data; this mesh misses most maximal
     # kpoints, so the decomposition is refused unless explicitly allowed
     prefix = joinpath(dataset"ZrSiS_soc", "ZrSiS")
     win = read_win(prefix * ".win")
@@ -371,35 +371,52 @@ end
     @test_throws ArgumentError decompose_band_representation(irreps)
 end
 
-@testitem "spinful band representations: complete site coreps (Crystalline double groups)" begin
+@testitem "spinful band representations: site coreps and irreps of Crystalline's double groups" begin
     using Wannier, Crystalline, Spglib, LinearAlgebra
     ext = Base.get_extension(Wannier, :WannierCrystallineExt)
-    # a crystal of the group: the orbit of a generic point in the primitive cell
-    function setting_for(sgnum)
+    # a crystal of the group, in a Cartesian frame turned by `Q`: three generic
+    # orbits of different species (one orbit alone can have more symmetry)
+    function setting_for(sgnum, Q)
         sg = Crystalline.spacegroup(sgnum, Val(3))
-        A = hcat(Crystalline.directbasis(sgnum, Val(3))...) * Crystalline.primitivebasismatrix(Crystalline.centering(sg))
-        x0 = [0.1123, 0.2711, 0.3917]
-        points = unique(p -> round.(p; digits = 6), [mod.(rotation(g) * x0 + translation(g), 1) for g in Crystalline.primitivize(sg)])
-        return standard_setting(A, points, fill("X", length(points)))
+        A = Q * hcat(Crystalline.directbasis(sgnum, Val(3))...) * Crystalline.primitivebasismatrix(Crystalline.centering(sg))
+        positions, labels = Vector{Float64}[], String[]
+        for (x0, label) in zip(([0.1123, 0.2711, 0.3917], [0.4319, 0.0577, 0.1733], [0.3391, 0.4127, 0.0811]), ("X", "Y", "Z"))
+            points = unique(p -> round.(p; digits = 6), [mod.(rotation(g) * x0 + translation(g), 1) for g in Crystalline.primitivize(sg)])
+            append!(positions, points)
+            append!(labels, fill(label, length(points)))
+        end
+        return standard_setting(A, positions, labels)
     end
-    # the numerically induced elementary band representations (site coreps of
-    # the s–f spinor shells, time-reversal paired by the Herring test) match the
-    # spinful band representations of Crystalline, induced from its double-group
-    # site irreps, in number and dimension at every maximal position
-    for sgnum in (2, 47, 129, 139, 164, 166, 191, 194, 216, 227)
-        setting = setting_for(sgnum)
+    # the SU(2) matrices of Crystalline refer to a Cartesian frame, so the
+    # names must not depend on how the crystal is oriented
+    turned = Matrix(qr([0.3 -0.8 0.5; 0.9 0.1 -0.4; 0.2 0.6 0.7]).Q)
+    turned *= sign(det(turned))
+    # The band representations induced numerically from the site coreps of
+    # the s to f spinor shells are those Crystalline induces from its
+    # double-valued site irreps: the same site irreps at every maximal Wyckoff
+    # position, each with the same irreps at every maximal kpoint
+    for (sgnum, Q) in [(n, I(3)) for n in (2, 47, 75, 129, 143, 164, 166, 191, 194, 216, 227)] ∪ [(n, turned) for n in (129, 194, 227)]
+        setting = setting_for(sgnum, Q)
         @test setting.spacegroup_number == sgnum
-        ops = ext._operations(ext._setting_symops(setting), setting.lattice)
-        mine = Dict{String, Vector{Int}}()
-        for e in ext._elementary_representations(setting, ops, true, true)
-            push!(get!(mine, e.wyckoff, Int[]), size(e))      # number of bands
-        end
-        bcs = Dict{String, Vector{Int}}()
-        for b in bandreps(sgnum, 3; spinful = true, timereversal = true)
+        brs = bandreps(sgnum, 3; spinful = true, timereversal = true)
+        klabels = [klabel(first(lgirs)) for lgirs in Crystalline.irreps(first(brs).n)]
+        tabulated = Dict{String, Dict{String, Any}}()
+        for b in brs
+            content = [
+                [Crystalline.label(ir) => m for (ir, m) in zip(lgirs, ms) if m > 0]
+                    for (lgirs, ms) in zip(Crystalline.irreps(b.n), Crystalline.multiplicities(b.n))
+            ]
             wyckoff = ext._wyckoff_label(Crystalline.position(group(b.siteir)))
-            push!(get!(bcs, wyckoff, Int[]), occupation(b.n))
+            get!(tabulated, wyckoff, Dict{String, Any}())[Crystalline.label(b.siteir)] = content
         end
-        @test Dict(w => sort(d) for (w, d) in mine) == Dict(w => sort(d) for (w, d) in bcs)
+        for (wyckoff, expected) in tabulated
+            s = site_irreps(setting, wyckoff; spinful = true)
+            @test sort(s.labels) == sort(collect(keys(expected)))
+            for (label, induced) in zip(s.labels, induced_irreps(s, setting))
+                @test induced.klabels == klabels
+                @test induced.irreps == expected[label]
+            end
+        end
     end
 end
 
@@ -498,28 +515,28 @@ end
     end
     quantum_numbers(orbitals) = sort(unique((o.l, o.j, abs(o.mj)) for o in orbitals))
 
-    # -43m at 8a: Γ̄₆ = s ⊗ ½ (spinor projections), Γ̄₇ = p₁/₂, Γ̄₈ = p₃/₂, two sites
+    # -43m at 8a: E₁ˢ = s ⊗ ½ (spinor projections), E₂ˢ = p₁/₂, Fˢ = p₃/₂, two sites
     si = suggested(setting, "8a")
-    @test si["2a(s½)"] isa Vector{Spinor} && length(si["2a(s½)"]) == 4
-    @test all(o -> o isa Rel, si["2b(p½)"]) && quantum_numbers(si["2b(p½)"]) == [(1, 1 // 2, 1 // 2)]
-    @test all(o -> o isa Rel, si["4a(p½)"]) && quantum_numbers(si["4a(p½)"]) == [(1, 3 // 2, 1 // 2), (1, 3 // 2, 3 // 2)]
-    # -3m at 16c: Γ̄₄⁻ has a spinor-projection copy, p_z ⊗ ½ along the threefold
-    # axis, preferred over p₁/₂; Γ̄₅⁻Γ̄₆⁻ is the m_j = ±3/2 pair of p₃/₂ on that axis
+    @test si["E₁ˢ"] isa Vector{Spinor} && length(si["E₁ˢ"]) == 4
+    @test all(o -> o isa Rel, si["E₂ˢ"]) && quantum_numbers(si["E₂ˢ"]) == [(1, 1 // 2, 1 // 2)]
+    @test all(o -> o isa Rel, si["Fˢ"]) && quantum_numbers(si["Fˢ"]) == [(1, 3 // 2, 1 // 2), (1, 3 // 2, 3 // 2)]
+    # -3m at 16c: E₁ᵤˢ has a spinor-projection copy, p_z ⊗ ½ along the threefold
+    # axis, preferred over p₁/₂; Eᵤˢ is the m_j = ±3/2 pair of p₃/₂ on that axis
     bond = suggested(setting, "16c")
-    @test bond["2a(s½)"] isa Vector{Spinor}
-    @test bond["2b(p½)"] isa Vector{Spinor} && all(o -> o.l == 1 && o.m == 1 && o.spin_qaxis == o.zaxis, bond["2b(p½)"])
-    @test all(o -> all(abs.(normalize(o.zaxis)) .≈ 1 / sqrt(3)), bond["2b(p½)"])   # along a ⟨111⟩ axis
-    @test all(o -> o isa Rel, bond["2c(p½)"]) && quantum_numbers(bond["2c(p½)"]) == [(1, 3 // 2, 3 // 2)]
-    @test all(o -> o isa Rel && o.l == 2 && abs(o.mj) == 3 // 2, bond["2d(d½)"])
+    @test bond["E₁gˢ"] isa Vector{Spinor}
+    @test bond["E₁ᵤˢ"] isa Vector{Spinor} && all(o -> o.l == 1 && o.m == 1 && o.spin_qaxis == o.zaxis, bond["E₁ᵤˢ"])
+    @test all(o -> all(abs.(normalize(o.zaxis)) .≈ 1 / sqrt(3)), bond["E₁ᵤˢ"])   # along a ⟨111⟩ axis
+    @test all(o -> o isa Rel, bond["Eᵤˢ"]) && quantum_numbers(bond["Eᵤˢ"]) == [(1, 3 // 2, 3 // 2)]
+    @test all(o -> o isa Rel && o.l == 2 && abs(o.mj) == 3 // 2, bond["Egˢ"])
 
     # 6mm at 1a of the Kane-Mele layer: the m_j = ±3/2 pair of p₃/₂ and the
     # m_j = ±5/2 pair of d₅/₂ along the sixfold axis
     sm = SymmetricModel(KaneMele(; sublattice_potential = 0.0), 6; target = :center, group = :p6mm)
     setting_km = standard_setting(sm.crystal; symops = symmetry_operations(sm))
     km = suggested(setting_km, "1a")
-    @test km["2a(s½)"] isa Vector{Spinor}
-    @test quantum_numbers(km["2b(p½)"]) == [(1, 3 // 2, 3 // 2)] && all(o -> o.zaxis ≈ [0, 0, 1], km["2b(p½)"])
-    @test quantum_numbers(km["2c(d½)"]) == [(2, 5 // 2, 5 // 2)]
+    @test km["E₁ˢ"] isa Vector{Spinor}
+    @test quantum_numbers(km["E₃ˢ"]) == [(1, 3 // 2, 3 // 2)] && all(o -> o.zaxis ≈ [0, 0, 1], km["E₃ˢ"])
+    @test quantum_numbers(km["E₂ˢ"]) == [(2, 5 // 2, 5 // 2)]
     # a mixed set: the s pair as spinor projections, the d pair relativistic
     s = site_irreps(setting_km, "1a"; spinful = true)
     both = induced_irreps(s, setting_km)
@@ -550,24 +567,24 @@ end
         return setting.spacegroup_number, [string(c) for c in combinations]
     end
     # C3v × Θ: trivial phase, a Kramers pair on the B sublattice
-    @test decompositions(0.5, :B, :p3m1) == (156, ["(1b|2a(s½)) [2 bands]"])
+    @test decompositions(0.5, :B, :p3m1) == (156, ["(1b|E₁ˢ) [2 bands]"])
     # Z2 phase: not on either sublattice (rejected there at K), but the irreps
     # are those of a pair at the empty hexagon center
-    @test decompositions(0.1, :B, :p3m1) == (156, ["(1c|2a(s½)) [2 bands]"])
+    @test decompositions(0.1, :B, :p3m1) == (156, ["(1c|E₁ˢ) [2 bands]"])
     # Θ only: a Kramers pair at 1a of P1 in both phases (eigenvalue-invisible)
-    @test decompositions(0.5, :B, :p1) == (1, ["(1a|2a(s½)) [2 bands]"])
-    @test decompositions(0.1, :B, :p1) == (1, ["(1a|2a(s½)) [2 bands]"])
+    @test decompositions(0.5, :B, :p1) == (1, ["(1a|AˢAˢ) [2 bands]"])
+    @test decompositions(0.1, :B, :p1) == (1, ["(1a|AˢAˢ) [2 bands]"])
     # C6v × Θ, λ_v = 0: the s-like hexagon-center pair is rejected at Γ, but
     # the irreps are those of the third Kramers pair at the center, which
     # first appears in the d ⊗ ½ shell: the m_j = ±5/2 corep of the sixfold
     # axis, χ(C₆) = 2 cos(5π/6) = −√3 (±1/2 has +√3, ±3/2 has 0)
-    @test decompositions(0.0, :center, :p6mm) == (183, ["(1a|2c(d½)) [2 bands]"])
+    @test decompositions(0.0, :center, :p6mm) == (183, ["(1a|E₂ˢ) [2 bands]"])
     sm = SymmetricModel(KaneMele(; sublattice_potential = 0.0), 6; target = :center, group = :p6mm)
     setting = standard_setting(sm.crystal; symops = symmetry_operations(sm))
     s = site_irreps(setting, "1a"; spinful = true)
-    @test s.spinful && s.labels == ["2a(s½)", "2b(p½)", "2c(d½)"]
+    @test s.spinful && s.labels == ["E₁ˢ", "E₃ˢ", "E₂ˢ"]
     @test s.dimensions == [2, 2, 2] && s.lowest_l == [0, 1, 2]
-    @test sprint(show, s) == "SiteIrreps(1a (6mm), double-valued: 2a(s½), 2b(p½), 2c(d½))"
+    @test sprint(show, s) == "SiteIrreps(1a (6mm), double-valued: E₁ˢ, E₃ˢ, E₂ˢ)"
     @test occursin("lowest l = 2 (d ⊗ ½)", sprint(show, MIME"text/plain"(), s))
     @test !site_irreps(setting, "1a").spinful
     # the bands carry 2c, the s-like target 2a, and they differ at Γ only
@@ -685,15 +702,15 @@ end
         "A₁" => (1, 0), "A₂" => (1, 6), "E" => (2, 2), "T₂" => (3, 1), "T₁" => (3, 3)
     )
     @test site_irreps(setting, 1).center == setting.atom_positions[1]
-    # double-valued coreps of -43m × Θ: Γ̄₆ from s ⊗ ½, Γ̄₇ and Γ̄₈ both from
-    # p ⊗ ½ (T₂ ⊗ Γ̄₆ = Γ̄₇ + Γ̄₈); d ⊗ ½ adds none. Two sites per primitive cell
+    # double-valued coreps of -43m × Θ: E₁ˢ from s ⊗ ½, E₂ˢ and Fˢ both from
+    # p ⊗ ½ (T₂ ⊗ E₁ˢ = E₂ˢ + Fˢ); d ⊗ ½ adds none. Two sites per primitive cell
     d = site_irreps(setting, "8a"; spinful = true)
-    @test d.spinful && d.labels == ["2a(s½)", "2b(p½)", "4a(p½)"]
+    @test d.spinful && d.labels == ["E₁ˢ", "E₂ˢ", "Fˢ"]
     @test d.dimensions == [2, 2, 4] && d.lowest_l == [0, 1, 1]
     @test [r.dimension for r in induced_irreps(d, setting)] == [4, 4, 8]
-    # -3m × Θ at 16c: Γ̄₄⁺ (s), Γ̄₄⁻ and the Γ̄₅⁻Γ̄₆⁻ pair (p), the Γ̄₅⁺Γ̄₆⁺ pair (d)
+    # -3m × Θ at 16c: E₁gˢ (s), E₁ᵤˢ and the pair Eᵤˢ (p), the pair Egˢ (d)
     c = site_irreps(setting, "16c"; spinful = true)
-    @test c.labels == ["2a(s½)", "2b(p½)", "2c(p½)", "2d(d½)"] && c.lowest_l == [0, 1, 1, 2]
+    @test c.labels == ["E₁gˢ", "E₁ᵤˢ", "Eᵤˢ", "Egˢ"] && c.lowest_l == [0, 1, 1, 2]
     # a fractional point: an atom, a bond center on 16c, and a general point
     @test site_irreps(setting, setting.atom_positions[1]).wyckoff == "8a"
     bond = (setting.atom_positions[1] + setting.atom_positions[2]) / 2

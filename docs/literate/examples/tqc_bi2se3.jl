@@ -98,12 +98,10 @@ has to be found otherwise ([below](@ref "Time reversal alone: an eigenvalue-invi
 The feasibility test compares representation matrices without naming them.
 Loading `Crystalline` and `Spglib` activates the band-representation
 extension, which labels the irreps at the maximal kpoints and decomposes
-them into band representations. Crystalline has no double-group irreps, so
-spinful irreps are identified numerically, from the elementary band
-representations induced by the spinor shells at the maximal Wyckoff
-positions; the labels (`Γ[2a]`, and `Γ[1a]Γ[1b]` for a Kramers pair of
-complex-conjugate irreps) are provisional, not BCS names, but consistent
-among bands, trial orbitals and decompositions.
+them into band representations. With spin the irreps are double-valued:
+they carry the names of Crystalline, those of the Bilbao Crystallographic
+Server with a trailing `ˢ` for its bar (`Γ₈ˢ`), and a pair of irreps that
+time reversal joins into one corep carries both (`Γ₄ˢΓ₅ˢ`).
 =#
 import Crystalline, Spglib
 prefix6 = joinpath(root, "k6", "Bi2Se3")
