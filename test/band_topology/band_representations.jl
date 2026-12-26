@@ -394,8 +394,9 @@ end
     # The band representations induced numerically from the site coreps of
     # the s to f spinor shells are those Crystalline induces from its
     # double-valued site irreps: the same site irreps at every maximal Wyckoff
-    # position, each with the same irreps at every maximal kpoint
-    for (sgnum, Q) in [(n, I(3)) for n in (2, 47, 75, 129, 143, 164, 166, 191, 194, 216, 227)] ∪ [(n, turned) for n in (129, 194, 227)]
+    # position, each with the same irreps at every maximal kpoint, in all 230
+    # space groups (about 30 s)
+    for (sgnum, Q) in [(n, I(3)) for n in 1:230] ∪ [(n, turned) for n in (129, 194, 227)]
         setting = setting_for(sgnum, Q)
         @test setting.spacegroup_number == sgnum
         brs = bandreps(sgnum, 3; spinful = true, timereversal = true)
